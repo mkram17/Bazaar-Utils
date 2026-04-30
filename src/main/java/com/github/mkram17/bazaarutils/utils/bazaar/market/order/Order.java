@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.bazaar.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrdersChangeEvent;
 import com.github.mkram17.bazaarutils.events.AbstractListener;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.features.notification.OutbidOrderHandler;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
@@ -20,8 +21,8 @@ import lombok.ToString;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.List;
@@ -80,7 +81,7 @@ public class Order extends OrderInfo implements AbstractListener {
      *
      * <p>The order is inert until {@link #attach()} — constructing one does not put it on the event bus.
      */
-    public Order(@NonNull String name, int volume, double pricePerItem, TransactionType.Side side, @Nullable ItemInfo itemInfo) {
+    public Order(@NotNull String name, int volume, double pricePerItem, @NotNull TransactionType.Side side, @Nullable ItemInfo itemInfo) {
         super(name, side, OrderStatus.SET, volume, pricePerItem, itemInfo);
     }
 
@@ -112,12 +113,12 @@ public class Order extends OrderInfo implements AbstractListener {
     }
 
     @Subscription
-    private void onDataUpdate(BazaarDataUpdateEvent event) {
+    private void onDataUpdate(@NotNull BazaarDataUpdateEvent event) {
         handleOutbidStatusChange();
     }
 
     @Subscription
-    private void onUserOrderChange(UserOrdersChangeEvent event) {
+    private void onUserOrderChange(@NotNull UserOrdersChangeEvent event) {
         if (event.getChangeType() == UserOrdersChangeEvent.ChangeTypes.REMOVE || event.getOrder() != this) {
             return;
         }

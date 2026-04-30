@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.ResourceManager;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.ResourceManager;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,6 +13,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.repolib.api.RepoAPI;
 import tech.thatgravyboat.skyblockapi.api.data.SkyBlockCategory;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypeItemStackKt;
@@ -36,13 +37,13 @@ public final class ItemsRepo extends BUListener {
     public ItemsRepo() {}
 
     @Subscription
-    private void onHypixelJoin(HypixelJoinEvent event) {
+    private void onHypixelJoin(@NotNull HypixelJoinEvent event) {
         IN_HYPIXEL_SESSION = true;
         buildSkyBlockItemsCache();
     }
 
     @Subscription
-    private void onServerDisconnect(ServerDisconnectEvent event) {
+    private void onServerDisconnect(@NotNull ServerDisconnectEvent event) {
         IN_HYPIXEL_SESSION = false;
     }
 
@@ -62,13 +63,13 @@ public final class ItemsRepo extends BUListener {
          * Filters vanilla items by a Minecraft item tag.
          * Examples: {@code minecraft:logs}, {@code c:ores}
          */
-        record VanillaTag(Identifier tagId) implements ItemFilter {}
+        record VanillaTag(@NotNull Identifier tagId) implements ItemFilter {}
 
         /**
          * Filters SkyBlock items by their {@link SkyBlockCategory}.
          * Example: {@code skyblock:SWORD}
          */
-        record SkyBlockCategory(String category) implements ItemFilter {}
+        record SkyBlockCategory(@NotNull String category) implements ItemFilter {}
 
         /**
          * Filters SkyBlock items to those tradeable on the Bazaar —
@@ -80,7 +81,7 @@ public final class ItemsRepo extends BUListener {
          * Parses a raw {@code @ItemTag} annotation value into a typed filter.
          * Never returns {@code null}.
          */
-        static ItemFilter parse(@Nullable String raw) {
+        static @NotNull ItemFilter parse(@Nullable String raw) {
             if (raw == null || raw.isBlank()) return new All();
 
             String normalized = raw.contains(":") ? raw : "minecraft:" + raw;
@@ -118,13 +119,13 @@ public final class ItemsRepo extends BUListener {
      * Resolves a persisted ID string back to an {@link ItemStack}.
      * Tries SkyBlock first (if ready), then falls back to the vanilla registry.
      */
-    public static @Nullable ItemStack resolve(String rawId) {
+    public static @Nullable ItemStack resolve(@NotNull String rawId) {
         ItemStackTemplate template = resolveTemplate(rawId);
 
         return template != null ? template.create() : null;
     }
 
-    public static @Nullable ItemStackTemplate resolveTemplate(String rawId) {
+    public static @Nullable ItemStackTemplate resolveTemplate(@Nullable String rawId) {
         if (rawId == null || rawId.isEmpty()) return null;
 
         return RESOLVED_CACHE.computeIfAbsent(rawId, id -> {
@@ -142,7 +143,7 @@ public final class ItemsRepo extends BUListener {
      * SkyBlock stacks use their Hypixel item ID ({@code "HYPERION"});
      * vanilla stacks use their registry key ({@code "minecraft:diamond"}).
      */
-    public static String identify(ItemStack stack) {
+    public static @NotNull String identify(@NotNull ItemStack stack) {
         if (SKYBLOCK_REPO_READY) {
             String sbId = DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getID());
 
@@ -153,17 +154,17 @@ public final class ItemsRepo extends BUListener {
     }
 
     /** Returns all items matching a raw {@code @ItemTag} annotation value. */
-    public static List<ItemStack> getItems(@Nullable String filterRaw) {
+    public static @NotNull List<ItemStack> getItems(@Nullable String filterRaw) {
         return getItems(ItemFilter.parse(filterRaw));
     }
 
     /** Returns all items (no filter). */
-    public static List<ItemStack> getItems() {
+    public static @NotNull List<ItemStack> getItems() {
         return getItems(new ItemFilter.All());
     }
 
     /** Returns all items matching a pre-parsed {@link ItemFilter}. */
-    public static List<ItemStack> getItems(ItemFilter filter) {
+    public static @NotNull List<ItemStack> getItems(@NotNull ItemFilter filter) {
         return switch (filter) {
             case ItemFilter.All ignored -> {
                 List<ItemStack> vanilla = getVanillaItems(null);
@@ -187,7 +188,7 @@ public final class ItemsRepo extends BUListener {
         };
     }
 
-    private static @Nullable ItemStack resolveVanilla(String id) {
+    private static @Nullable ItemStack resolveVanilla(@NotNull String id) {
         Identifier identifier = Identifier.tryParse(id);
         if (identifier == null) return null;
 
@@ -196,7 +197,7 @@ public final class ItemsRepo extends BUListener {
                 .orElse(null);
     }
 
-    private static @Nullable ItemStackTemplate resolveVanillaTemplate(String id) {
+    private static @Nullable ItemStackTemplate resolveVanillaTemplate(@NotNull String id) {
         Identifier identifier = Identifier.tryParse(id);
         if (identifier == null) return null;
 
@@ -205,7 +206,7 @@ public final class ItemsRepo extends BUListener {
                 .orElse(null);
     }
 
-    private static List<ItemStack> getVanillaItems(@Nullable Identifier tagId) {
+    private static @NotNull List<ItemStack> getVanillaItems(@Nullable Identifier tagId) {
         Stream<Item> items = BuiltInRegistries.ITEM.stream();
 
         if (tagId != null) {
@@ -217,13 +218,13 @@ public final class ItemsRepo extends BUListener {
     }
 
     /** Returns the live SkyBlock items list, building it on first call if needed. */
-    private static List<ItemStack> skyBlockItems() {
+    private static @NotNull List<ItemStack> skyBlockItems() {
         List<ItemStack> cached = SKYBLOCK_ITEMS_CACHE;
 
         return cached.isEmpty() ? buildSkyBlockItems() : cached;
     }
 
-    private static List<ItemStack> getSkyBlockByCategory(String category) {
+    private static @NotNull List<ItemStack> getSkyBlockByCategory(@NotNull String category) {
         SkyBlockCategory target = SkyBlockCategory.Companion.create(category);
 
         return skyBlockItems().stream()
@@ -238,7 +239,7 @@ public final class ItemsRepo extends BUListener {
     /**
      * Filters SkyBlock items to those tradeable on the Bazaar.
      */
-    private static List<ItemStack> getSkyBlockBazaarItems() {
+    private static @NotNull List<ItemStack> getSkyBlockBazaarItems() {
         ResourceManager.ensureConversionsLoaded();
         Map<String, String> conversions = ResourceManager.getNameToProductIdCache();
 
@@ -254,7 +255,7 @@ public final class ItemsRepo extends BUListener {
                 .toList();
     }
 
-    private static List<ItemStack> buildSkyBlockItems() {
+    private static @NotNull List<ItemStack> buildSkyBlockItems() {
         return RepoAPI.items().items().keySet().stream()
                 .map(SkyBlockItemsRepo.INSTANCE::getItemStack)
                 .filter(Objects::nonNull)

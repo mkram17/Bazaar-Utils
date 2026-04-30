@@ -12,6 +12,7 @@ import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
@@ -28,6 +29,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.IgnoreFiller;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.MustBeContainer;
@@ -118,11 +120,11 @@ public class OrderStatusHighlight extends BUListener implements ToggleableFeatur
             .concurrencyLevel(1)
             .makeMap();
 
-    public static Optional<PricingPosition> get(ItemStack stack) {
+    public static @NotNull Optional<PricingPosition> get(@NotNull ItemStack stack) {
         return Optional.ofNullable(cache.get(stack));
     }
 
-    private static void stamp(ItemStack stack, PricingPosition position) {
+    private static void stamp(@NotNull ItemStack stack, @NotNull PricingPosition position) {
         cache.put(stack, position);
     }
 
@@ -130,7 +132,7 @@ public class OrderStatusHighlight extends BUListener implements ToggleableFeatur
         cache.clear();
     }
 
-    private static void resolve(ItemStack stack, int slotIndex) {
+    private static void resolve(@NotNull ItemStack stack, int slotIndex) {
         Order order = OrderUtil.getUserOrderFromIndex(slotIndex)
                 .filter(it -> it.getStatus() != null && it.getStatus() == OrderStatus.SET)
                 .orElse(null);
@@ -153,7 +155,7 @@ public class OrderStatusHighlight extends BUListener implements ToggleableFeatur
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
-    private void onContainerLoaded(ContainerLoadedEvent event) {
+    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         for (Slot slot : event.getContainerSlots()) {
             if (slot.hasItem()) resolve(slot.getItem(), slot.getContainerSlot());
         }
@@ -165,7 +167,7 @@ public class OrderStatusHighlight extends BUListener implements ToggleableFeatur
     @MustBeContainer
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
     @IgnoreFiller
-    private void onInventoryChange(InventoryChangeEvent event) {
+    private void onInventoryChange(@NotNull InventoryChangeEvent event) {
         resolve(event.getItem(), event.getSlot().getContainerSlot());
     }
 
@@ -173,17 +175,17 @@ public class OrderStatusHighlight extends BUListener implements ToggleableFeatur
     // avoids the predicate's screen-resolution ordering hazard for ContainerInitializedEvent.
     @Subscription
     @OnlyOnSkyBlock
-    private void onContainerInitialized(ContainerInitializedEvent ignored) {
+    private void onContainerInitialized(@NotNull ContainerInitializedEvent ignored) {
         clearAll();
     }
 
     @Subscription
     @OnlyWhenEnabled
-    private void onContainerClose(ContainerCloseEvent ignored) {
+    private void onContainerClose(@NotNull ContainerCloseEvent ignored) {
         clearAll();
     }
 
-    private static int getArgbFromPricingPosition(PricingPosition position) {
+    private static int getArgbFromPricingPosition(@NotNull PricingPosition position) {
         return switch (position) {
             case COMPETITIVE -> InventoryConfig.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR;
             case MATCHED -> InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR;
@@ -191,7 +193,7 @@ public class OrderStatusHighlight extends BUListener implements ToggleableFeatur
         };
     }
 
-    private static int findSlotIndex(ItemStack stack) {
+    private static int findSlotIndex(@NotNull ItemStack stack) {
         AbstractContainerScreen<?> screen = ScreenManager.getScreen(AbstractContainerScreen.class).orElse(null);
         if (screen == null) return -1;
 
@@ -203,7 +205,7 @@ public class OrderStatusHighlight extends BUListener implements ToggleableFeatur
         return -1;
     }
 
-    private static Component styledText(String content, int rgb, boolean bold) {
+    private static @NotNull Component styledText(@NotNull String content, int rgb, boolean bold) {
         return Component.literal(content).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(rgb)).withBold(bold));
     }
 }

@@ -11,7 +11,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderUtil;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
@@ -45,8 +45,8 @@ interface SignInputState {
 
 public abstract class SignInputHelper<T extends SignInputState> extends InputHelper<T> {
     public sealed interface ResolvedInput permits ResolvedInput.Value, ResolvedInput.ItemSearch {
-        record Value(Number amount) implements ResolvedInput {
-            public String format() {
+        record Value(@NotNull Number amount) implements ResolvedInput {
+            public @NotNull String format() {
                 double d = amount.doubleValue();
 
                 return d == (long) d
@@ -55,8 +55,8 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
             }
         }
 
-        record ItemSearch(String searchTerm) implements ResolvedInput {
-            public String format() {
+        record ItemSearch(@NotNull String searchTerm) implements ResolvedInput {
+            public @NotNull String format() {
                 return searchTerm;
             }
         }
@@ -78,11 +78,11 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
         @Nullable
         private ResolvedInput resolved;
 
-        WorkingValue(T state) {
+        WorkingValue(@NotNull T state) {
             this.state = state;
         }
 
-        public Optional<ResolvedInput> get() {
+        public @Nullable Optional<ResolvedInput> get() {
             if (resolved == null) resolved = resolveInput(state).orElse(null);
 
             return Optional.ofNullable(resolved);
@@ -101,7 +101,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
         this.inputSignRef = inputSignRef;
     }
 
-    protected Optional<ItemInfo> getInputSign(Container inventory) {
+    protected @NotNull Optional<ItemInfo> getInputSign(@NotNull Container inventory) {
         return inputSignRef.query(inventory).first(inventory);
     }
 
@@ -109,7 +109,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
      * Returns the live {@link WorkingValue} for this container load, creating it on first access.
      * All render and action paths read through here so {@link #resolveInput} is called at most once.
      */
-    protected WorkingValue getWorkingValue(T state) {
+    protected @NotNull WorkingValue getWorkingValue(@NotNull T state) {
         if (workingValue == null) workingValue = createWorkingValue(state);
 
         return workingValue;
@@ -120,7 +120,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
      * The default implementation returns a plain {@link WorkingValue} backed by
      * {@link #resolveInput}.
      */
-    protected WorkingValue createWorkingValue(T state) {
+    protected @NotNull WorkingValue createWorkingValue(@NotNull T state) {
         return new WorkingValue(state);
     }
 
@@ -128,7 +128,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
      * The working value as the button's stack-size overlay, or blank while it cannot be resolved —
      * a button showing nothing reads better than one showing a placeholder that isn't a real amount.
      */
-    protected String formatWorkingValue(T state) {
+    protected @NotNull String formatWorkingValue(@NotNull T state) {
         return getWorkingValue(state).get().map(ResolvedInput::format).orElse("");
     }
 
@@ -160,7 +160,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
         });
     }
 
-    protected abstract Optional<ResolvedInput> resolveInput(T state);
+    protected abstract Optional<ResolvedInput> resolveInput(@NotNull T state);
 
     public abstract static class TransactionAmount extends SignInputHelper<TransactionAmount.TransactionState> {
         public record TransactionState(
@@ -254,9 +254,9 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
                     : Optional.empty();
         }
 
-        protected abstract int computeFixedValue(TransactionState state);
+        protected abstract int computeFixedValue(@NotNull TransactionState state);
 
-        protected abstract OptionalInt computeMaxValue(TransactionState state);
+        protected abstract OptionalInt computeMaxValue(@NotNull TransactionState state);
     }
 
     public abstract static class TransactionCost extends SignInputHelper<TransactionCost.TransactionState> {
@@ -280,7 +280,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
          */
         protected abstract PricingPosition getPricingPosition();
 
-        protected Optional<String> getItemProductId(ItemInfo inputSign) {
+        protected @NotNull Optional<String> getItemProductId(@NotNull ItemInfo inputSign) {
             return ScreenManager.getInstance()
                     .findBack(BazaarScreenType.PRODUCT_PAGE)
                     .flatMap(ProductPageLayout::getDisplayProductInfo);
@@ -336,7 +336,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
             return matchToUserOrder(loreLines).map(Order::getProductID);
         }
 
-        private Optional<Order> matchToUserOrder(List<Component> loreLines) {
+        private @NotNull Optional<Order> matchToUserOrder(@NotNull List<Component> loreLines) {
             Optional<PriceInfo> priceInfo = getOrderPriceInfo(loreLines);
             Optional<Integer> volume = getVolumeUnclaimed(loreLines);
 
@@ -354,7 +354,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
             return tempOrder.findOrderInList(OrderUtil.getUserOrders());
         }
 
-        private Optional<PriceInfo> getOrderPriceInfo(List<Component> loreLines) {
+        private @NotNull Optional<PriceInfo> getOrderPriceInfo(@NotNull List<Component> loreLines) {
             if (loreLines.size() <= INPUT_LORE_LINE_PRICE) return Optional.empty();
 
             Matcher matcher = PRICE_PATTERN.matcher(loreLines.get(INPUT_LORE_LINE_PRICE).getString());
@@ -370,7 +370,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
             return Optional.empty();
         }
 
-        private Optional<Integer> getVolumeUnclaimed(List<Component> loreLines) {
+        private @NotNull Optional<Integer> getVolumeUnclaimed(@NotNull List<Component> loreLines) {
             if (loreLines.size() <= INPUT_LORE_LINE_VOLUME) return Optional.empty();
 
             Matcher matcher = VOLUME_PATTERN.matcher(loreLines.get(INPUT_LORE_LINE_VOLUME).getString());

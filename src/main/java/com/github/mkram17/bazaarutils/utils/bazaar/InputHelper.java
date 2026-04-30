@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.SoundUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
@@ -33,7 +33,7 @@ public abstract class InputHelper<T> implements ItemButton {
     @NotNull
     private transient Optional<T> state = Optional.empty();
 
-    protected abstract Optional<T> makeState(ContainerLoadedEvent event);
+    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
 
     protected void resetState() {
         state = Optional.empty();
@@ -61,7 +61,7 @@ public abstract class InputHelper<T> implements ItemButton {
                 .build());
     }
 
-    public void onContainerLoaded(ContainerLoadedEvent event) {
+    public void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         if (!inCorrectScreen(event)) {
             resetState();
 
@@ -71,7 +71,7 @@ public abstract class InputHelper<T> implements ItemButton {
         state = makeState(event);
     }
 
-    public Result onButtonClicked(int button) {
+    public @NotNull Result onButtonClicked(int button) {
         if (state.isEmpty()) {
             Util.logMessage("Cannot handle action for " + name + ", state is empty.");
 
@@ -87,11 +87,11 @@ public abstract class InputHelper<T> implements ItemButton {
 
     //    Button stuff
 
-    protected abstract Component getButtonItemText(T state);
+    protected abstract Component getButtonItemText(@NotNull T state);
 
-    protected abstract String getButtonItemStackSize(T state);
+    protected abstract String getButtonItemStackSize(@NotNull T state);
 
     //    Action stuff
 
-    protected abstract void handleAction(T state, Runnable callback);
+    protected abstract void handleAction(@NotNull T state, @NotNull Runnable callback);
 }

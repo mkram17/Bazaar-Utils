@@ -9,12 +9,12 @@ import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.InstantSellParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellSacksParser;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.BazaarDataUtil;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.SellablePageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.google.common.collect.MapMaker;
@@ -22,6 +22,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypeItemStackKt;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypes;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -56,9 +57,9 @@ public class SellableAPI extends BUListener implements ScreenConstrained {
     private record SellDataState(
             @Nullable InstantSellParser.InstantSellResult instantSell,
             @Nullable SellSacksParser.SellSacksResult sellSacks,
-            Map<ItemStack, TransactionType> targets
+            @NotNull Map<ItemStack, TransactionType> targets
     ) {
-        static SellDataState empty() {
+        static @NotNull SellDataState empty() {
             return new SellDataState(null, null, new MapMaker().weakKeys().concurrencyLevel(1).makeMap());
         }
     }
@@ -70,19 +71,19 @@ public class SellableAPI extends BUListener implements ScreenConstrained {
             return STATE.get().instantSell() != null;
         }
 
-        public static List<OrderInfo> orders() {
+        public static @NotNull List<OrderInfo> orders() {
             var cache = STATE.get().instantSell();
 
             return cache != null ? cache.items() : List.of();
         }
 
-        public static Optional<InstantSellParser.InstantSellResult.OtherItems> otherItems() {
+        public static @NotNull Optional<InstantSellParser.InstantSellResult.OtherItems> otherItems() {
             var cache = STATE.get().instantSell();
 
             return cache != null ? cache.otherItems() : Optional.empty();
         }
 
-        public static void parse(ItemStack stack, ScreenContext context) {
+        public static void parse(@NotNull ItemStack stack, @NotNull ScreenContext context) {
             var result = context.is(BazaarScreenType.PRODUCT_PAGE)
                     ? InstantSellParser.parseProductPageOrder(stack).orElse(new InstantSellParser.InstantSellResult(List.of(), Optional.empty()))
                     : InstantSellParser.parseInstantSellOrders(stack);
@@ -96,19 +97,19 @@ public class SellableAPI extends BUListener implements ScreenConstrained {
             return STATE.get().sellSacks() != null;
         }
 
-        public static List<OrderInfo> orders() {
+        public static @NotNull List<OrderInfo> orders() {
             var cache = STATE.get().sellSacks();
 
             return cache != null ? cache.items() : List.of();
         }
 
-        public static Optional<SellSacksParser.SellSacksResult.OtherItems> otherItems() {
+        public static @NotNull Optional<SellSacksParser.SellSacksResult.OtherItems> otherItems() {
             var cache = STATE.get().sellSacks();
 
             return cache != null ? cache.otherItems() : Optional.empty();
         }
 
-        public static void parse(ItemStack stack) {
+        public static void parse(@NotNull ItemStack stack) {
             var result = SellSacksParser.parseSackOrders(stack);
 
             STATE.updateAndGet(data -> new SellDataState(data.instantSell(), result, data.targets()));
@@ -116,19 +117,19 @@ public class SellableAPI extends BUListener implements ScreenConstrained {
     }
 
     public static final class Targets {
-        static void stamp(ItemStack stack, TransactionType type) {
+        static void stamp(@NotNull ItemStack stack, @NotNull TransactionType type) {
             STATE.get().targets().put(stack, type);
         }
 
-        public static Optional<TransactionType> get(ItemStack stack) {
+        public static @NotNull Optional<TransactionType> get(@NotNull ItemStack stack) {
             return Optional.ofNullable(STATE.get().targets().get(stack));
         }
 
-        public static boolean containsKey(ItemStack stack) {
+        public static boolean containsKey(@NotNull ItemStack stack) {
             return STATE.get().targets().containsKey(stack);
         }
 
-        public static void parse(ContainerLoadedEvent event, List<OrderInfo> orders, TransactionType type) {
+        public static void parse(@NotNull ContainerLoadedEvent event, @NotNull List<OrderInfo> orders, @NotNull TransactionType type) {
             if (orders.isEmpty()) return;
 
             Minecraft client = Minecraft.getInstance();
@@ -151,7 +152,7 @@ public class SellableAPI extends BUListener implements ScreenConstrained {
             }
         }
 
-        public static void parseOtherItems(ContainerLoadedEvent event, int volumeBound, TransactionType type) {
+        public static void parseOtherItems(@NotNull ContainerLoadedEvent event, int volumeBound, @NotNull TransactionType type) {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null) return;
 
@@ -172,7 +173,7 @@ public class SellableAPI extends BUListener implements ScreenConstrained {
             }
         }
 
-        private static boolean hasActiveBuyOrders(String name) {
+        private static boolean hasActiveBuyOrders(@NotNull String name) {
             Optional<String> productId = BazaarDataUtil.findProductIdOptional(name);
             if (productId.isEmpty()) return false;
 
@@ -194,7 +195,7 @@ public class SellableAPI extends BUListener implements ScreenConstrained {
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onContainerLoaded(ContainerLoadedEvent event) {
+    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         var context = event.asContext();
 
         SellablePageLayout.getInstantSellItem(context).ifPresent(info -> {
@@ -213,7 +214,7 @@ public class SellableAPI extends BUListener implements ScreenConstrained {
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
-    private void onInventoryChange(PlayerInventoryChangeEvent event) {
+    private void onInventoryChange(@NotNull PlayerInventoryChangeEvent event) {
         if (InstantSell.orders().isEmpty() && SellSacks.orders().isEmpty()) return;
 
         ItemStack item = event.getItem();
@@ -233,7 +234,7 @@ public class SellableAPI extends BUListener implements ScreenConstrained {
     }
 
     @Subscription
-    private void onScreenChange(ScreenChangeEvent.Post ignored) {
+    private void onScreenChange(@NotNull ScreenChangeEvent.Post ignored) {
         clearAll();
     }
 

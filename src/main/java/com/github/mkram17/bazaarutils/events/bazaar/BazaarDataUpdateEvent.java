@@ -1,8 +1,9 @@
 package com.github.mkram17.bazaarutils.events.bazaar;
 
-import com.github.mkram17.bazaarutils.utils.bazaar.data.wrappers.CustomBazaarReply;
+import com.github.mkram17.bazaarutils.data.bazaar.book.remote.CustomBazaarReply;
 import lombok.Getter;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Event fired when bazaar data is updated from the Hypixel API.
@@ -19,7 +20,7 @@ public final class BazaarDataUpdateEvent extends SkyBlockEvent {
     @Getter
     private final CustomBazaarReply bazaarReply;
 
-    public BazaarDataUpdateEvent(CustomBazaarReply bazaarReply) {
+    public BazaarDataUpdateEvent(@NotNull CustomBazaarReply bazaarReply) {
         this.bazaarReply = bazaarReply;
     }
 }

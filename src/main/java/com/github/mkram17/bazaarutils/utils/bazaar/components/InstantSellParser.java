@@ -8,10 +8,12 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TaxContext;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +26,7 @@ import java.util.regex.Pattern;
  */
 public final class InstantSellParser {
     /** Parsed result from an Instant Sell container. */
-    public record InstantSellResult(List<OrderInfo> items, Optional<OtherItems> otherItems) {
+    public record InstantSellResult(@NotNull List<OrderInfo> items, @NotNull Optional<OtherItems> otherItems) {
         /** Volume folded under the "Other items" aggregation line — volume and total value actionable only, no per-product breakdown. */
         public record OtherItems(int volume, double totalValue) {}
     }
@@ -47,7 +49,7 @@ public final class InstantSellParser {
      *  <li>{@code PRODUCTS_CATALOG_PAGE}: {@code BazaarSlots.PRODUCTS_CATALOG_PAGE.SELL_INVENTORY}</li>
      * </ul>
      */
-    public static InstantSellResult parseInstantSellOrders(ItemStack instantSellStack) {
+    public static @NotNull InstantSellResult parseInstantSellOrders(@NotNull ItemStack instantSellStack) {
         List<OrderInfo> items = new ArrayList<>();
         Optional<InstantSellResult.OtherItems> otherItems = Optional.empty();
 
@@ -106,7 +108,7 @@ public final class InstantSellParser {
      *  <li>{@code PRODUCT_PAGE}: {@code BazaarSlots.PRODUCT_PAGE.SELL_INSTANTLY},</li>
      * </ul>
      */
-    public static Optional<InstantSellResult> parseProductPageOrder(ItemStack sellInstantlyStack) {
+    public static @Nullable Optional<InstantSellResult> parseProductPageOrder(@NotNull ItemStack sellInstantlyStack) {
         List<Component> lines = LoreParser.lines(sellInstantlyStack);
 
         // Name is still read positionally — line 0 is always the item name

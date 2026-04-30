@@ -1,8 +1,12 @@
-package com.github.mkram17.bazaarutils.utils.bazaar.data.wrappers;
+package com.github.mkram17.bazaarutils.data.bazaar.book.remote;
 
+import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
+import com.github.mkram17.bazaarutils.data.bazaar.book.ProductOrder;
 import com.github.mkram17.bazaarutils.mixin.AccessorSkyBlockBazaarReply;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +15,7 @@ import java.util.stream.Collectors;
 
 public final class APIConversionUtil {
     
-    public static CustomBazaarReply fromSkyBlockReply(SkyBlockBazaarReply reply) {
+    public static @NotNull CustomBazaarReply fromSkyBlockReply(@NotNull SkyBlockBazaarReply reply) {
         AccessorSkyBlockBazaarReply accessor = (AccessorSkyBlockBazaarReply) reply;
 
         Map<String, SkyBlockBazaarReply.Product> sourceProducts = reply.getProducts();
@@ -20,7 +24,7 @@ public final class APIConversionUtil {
         return new CustomBazaarReply(accessor.getLastUpdated(), converted);
     }
 
-    public static Map<String, ProductData> convertAPIProducts(Map<String, SkyBlockBazaarReply.Product> apiProducts) {
+    public static @NotNull Map<String, ProductData> convertAPIProducts(@Nullable Map<String, SkyBlockBazaarReply.Product> apiProducts) {
         if (apiProducts == null || apiProducts.isEmpty()) {
             return Map.of();
         }
@@ -31,7 +35,7 @@ public final class APIConversionUtil {
                 ));
     }
 
-    public static ProductData fromAPIProduct(String productId, SkyBlockBazaarReply.Product apiProduct) {
+    public static @NotNull ProductData fromAPIProduct(@NotNull String productId, @NotNull SkyBlockBazaarReply.Product apiProduct) {
         List<ProductOrder> sell = new ArrayList<>();
         List<ProductOrder> buy = new ArrayList<>();
 
@@ -48,7 +52,7 @@ public final class APIConversionUtil {
         return new ProductData(productId, sell, buy);
     }
 
-    public static List<ProductOrder> convertAPIProductSummaries(List<SkyBlockBazaarReply.Product.Summary> apiSummaries, TransactionType transactionType) {
+    public static @NotNull List<ProductOrder> convertAPIProductSummaries(@Nullable List<SkyBlockBazaarReply.Product.Summary> apiSummaries, @NotNull TransactionType transactionType) {
         if (apiSummaries == null || apiSummaries.isEmpty()) {
             return List.of();
         }
@@ -57,7 +61,7 @@ public final class APIConversionUtil {
                 .toList();
     }
 
-    public static ProductOrder fromAPIProductSummary(SkyBlockBazaarReply.Product.Summary apiSummary, TransactionType transactionType) {
+    public static @NotNull ProductOrder fromAPIProductSummary(@NotNull SkyBlockBazaarReply.Product.Summary apiSummary, @NotNull TransactionType transactionType) {
         return new ProductOrder(
                 transactionType.getPriceType(),
                 apiSummary.getPricePerUnit(),

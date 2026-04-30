@@ -1,7 +1,8 @@
-package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
+package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
 import com.mojang.serialization.Codec;
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Describes a bazaar transaction using both its side (buy/sell) and method (instant/order).
@@ -32,14 +33,14 @@ public class TransactionType {
         /**
          * Returns the opposite player intent side.
          */
-        public Side opposite() {
+        public @NotNull Side opposite() {
             return this == BUY ? SELL : BUY;
         }
 
         /**
          * Maps this side to the matching instant market bucket.
          */
-        public PriceType asPriceType() {
+        public @NotNull PriceType asPriceType() {
             return this == BUY ? PriceType.INSTABUY : PriceType.INSTASELL;
         }
 
@@ -69,12 +70,12 @@ public class TransactionType {
     @Getter
     private final Method method;
 
-    private TransactionType(Side side, Method method) {
+    private TransactionType(@NotNull Side side, @NotNull Method method) {
         this.side = side; this.method = method;
         this.priceType = resolvePriceType(side, method);
     }
 
-    public static TransactionType of(Side side, Method method) {
+    public static @NotNull TransactionType of(@NotNull Side side, @NotNull Method method) {
         return new TransactionType(side, method);
     }
 
@@ -82,7 +83,7 @@ public class TransactionType {
      * Resolves the {@link PriceType} for this side+method pair.
      * Instant transactions use the same side; orders use the opposite side.
      */
-    public static PriceType resolvePriceType(Side side, Method method) {
+    public static @NotNull PriceType resolvePriceType(@NotNull Side side, @NotNull Method method) {
         if(method == Method.INSTANT) return side.asPriceType();
         else return side.asPriceType().opposite();
     }
@@ -106,7 +107,7 @@ public class TransactionType {
     /**
      * Helper to easily check if this transaction resolves to a specific PriceType.
      */
-    public boolean is(PriceType targetPriceType) {
+    public boolean is(@NotNull PriceType targetPriceType) {
         return this.priceType == targetPriceType;
     }
 
@@ -115,7 +116,7 @@ public class TransactionType {
      *
      * <p>This compares market bucket equivalence, not exact side/method identity.</p>
      */
-     public boolean is(TransactionType targetTransactionType) {
+     public boolean is(@NotNull TransactionType targetTransactionType) {
          return this.priceType == targetTransactionType.getPriceType();
      }
 
@@ -131,11 +132,11 @@ public class TransactionType {
      * @param targetTransactionType transaction to compare against
      * @return {@code true} when method and side are identical
      */
-    public boolean isStrictly(TransactionType targetTransactionType) {
+    public boolean isStrictly(@NotNull TransactionType targetTransactionType) {
         return this.method == targetTransactionType.getMethod() && this.side == targetTransactionType.getSide();
     }
 
-    public String getString() {
+    public @NotNull String getString() {
         return method + " " + side;
     }
 }

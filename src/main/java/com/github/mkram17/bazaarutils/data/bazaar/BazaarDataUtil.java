@@ -1,12 +1,15 @@
-package com.github.mkram17.bazaarutils.utils.bazaar.data;
+package com.github.mkram17.bazaarutils.data.bazaar;
 
-import com.github.mkram17.bazaarutils.utils.ResourceManager;
+import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarDataManager;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.ResourceManager;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.wrappers.CustomBazaarReply;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.wrappers.ProductData;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.wrappers.ProductOrder;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.PriceType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.data.bazaar.book.remote.CustomBazaarReply;
+import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
+import com.github.mkram17.bazaarutils.data.bazaar.book.ProductOrder;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +22,7 @@ public class BazaarDataUtil {
      * Returns summary volume at an exact price, despite the method name suggesting order count.
      * @return zero if no price matches; empty if data or inputs are unavailable
      */
-    public static OptionalInt getOrderCountOptional(String productId, TransactionType transactionType, double price) {
+    public static @NotNull OptionalInt getOrderCountOptional(@Nullable String productId, @Nullable TransactionType transactionType, double price) {
         CustomBazaarReply reply = BazaarDataManager.getCurrentReply();
 
         if (transactionType == null) {
@@ -69,7 +72,7 @@ public class BazaarDataUtil {
      * @param transactionType the transaction type whose {@link PriceType} controls which summary is queried
      * @return an {@link OptionalDouble} containing the resolved price per unit, or empty if unavailable
      */
-    public static OptionalDouble findItemPriceOptional(String productId, TransactionType transactionType) {
+    public static @NotNull OptionalDouble findItemPriceOptional(@Nullable String productId, @Nullable TransactionType transactionType) {
         CustomBazaarReply reply = BazaarDataManager.getCurrentReply();
         if (transactionType == null) {
             return OptionalDouble.empty();
@@ -120,7 +123,7 @@ public class BazaarDataUtil {
      * Checks whether the provided string is a known bazaar product ID.
      * Uses in-memory data only (current reply + conversion cache).
      */
-    public static boolean isValidProductId(String productId) {
+    public static boolean isValidProductId(@Nullable String productId) {
         if (productId == null || productId.isBlank()) {
             return false;
         }
@@ -135,7 +138,7 @@ public class BazaarDataUtil {
     }
 
     /** Looks up a case-insensitive display name without trimming; unknown names return empty. */
-    public static Optional<String> findProductIdOptional(String naturalName) {
+    public static @NotNull Optional<String> findProductIdOptional(@Nullable String naturalName) {
         if (naturalName == null || naturalName.isBlank()) {
             return Optional.empty();
         }

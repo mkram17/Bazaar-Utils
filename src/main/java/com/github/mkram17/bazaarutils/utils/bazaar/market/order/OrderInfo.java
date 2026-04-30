@@ -1,7 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.BazaarDataUtil;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataUtil;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
@@ -10,6 +11,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -93,7 +95,7 @@ public class OrderInfo extends PriceInfo {
      * @param itemName name to validate
      * @return {@code true} when a product ID exists for the name
      */
-    public static boolean isValidName(String itemName) {
+    public static boolean isValidName(@Nullable String itemName) {
         return itemName != null && BazaarDataUtil.findProductIdOptional(itemName).isPresent();
     }
 
@@ -102,7 +104,7 @@ public class OrderInfo extends PriceInfo {
      *
      * @return status reflecting how this order compares to current prices, if calculable
      */
-    public Optional<PricingPosition> findPricingPosition() {
+    public @NotNull Optional<PricingPosition> findPricingPosition() {
         if (this.pricePerItem == null) {
             return Optional.empty();
         }
@@ -142,7 +144,7 @@ public class OrderInfo extends PriceInfo {
         return Optional.of(PricingPosition.COMPETITIVE);
     }
 
-    public double getMarketPrice(TransactionType.Side transactionSide) {
+    public double getMarketPrice(@NotNull TransactionType.Side transactionSide) {
         return OrderUtil.getPriceForPosition(productID, PricingPosition.MATCHED, TransactionType.of(transactionSide, TransactionType.Method.ORDER));
     }
 
@@ -153,7 +155,7 @@ public class OrderInfo extends PriceInfo {
      * @param isStrict requires equal volumes; otherwise allows 5% deviation or the unclaimed quantity
      * @return {@code true} if the two orders can be considered the same
      */
-    public boolean isSimilarTo(Order other, boolean isStrict) {
+    public boolean isSimilarTo(@NotNull Order other, boolean isStrict) {
         String otherOrderName = other.getName();
         Double otherOrderPrice = other.getPricePerItem();
         Integer otherOrderVolume = other.getVolume();
@@ -167,21 +169,21 @@ public class OrderInfo extends PriceInfo {
         return isLooselySimilarTo(otherOrderName, otherOrderPrice, otherOrderVolume, otherOrderAmountUnclaimed, transactionType);
     }
 
-    private boolean isStrictlySimilarTo(String otherOrderName, Double otherOrderPrice, Integer otherOrderVolume, TransactionType transactionType) {
+    private boolean isStrictlySimilarTo(@NotNull String otherOrderName, @NotNull Double otherOrderPrice, @NotNull Integer otherOrderVolume, @NotNull TransactionType transactionType) {
         return (areAnyNull(this.pricePerItem, otherOrderPrice) || isSimilarPrice(otherOrderPrice)) &&
                 (areAnyNull(this.volume, otherOrderVolume) || this.volume.equals(otherOrderVolume)) &&
                 (areAnyNull(this.name, otherOrderName) || this.name.equalsIgnoreCase(otherOrderName)) &&
                 (areAnyNull(this.transactionType, transactionType) || this.transactionType.getSide() == transactionType.getSide());
     }
 
-    private boolean isLooselySimilarTo(String otherOrderName, Double otherOrderPrice, Integer otherOrderVolume, int otherOrderAmountUnclaimed, TransactionType transactionType) {
+    private boolean isLooselySimilarTo(@NotNull String otherOrderName, @NotNull Double otherOrderPrice, @NotNull Integer otherOrderVolume, int otherOrderAmountUnclaimed, @NotNull TransactionType transactionType) {
         return (areAnyNull(this.pricePerItem, otherOrderPrice) || this.isSimilarPrice(otherOrderPrice)) &&
                 (areAnyNull(this.volume, otherOrderVolume) || Util.genericIsSimilarValue(this.getVolume(), otherOrderVolume, 0.05 * otherOrderVolume) || this.getVolume().equals(otherOrderAmountUnclaimed)) && // sometimes the only volume that can be found is the amount that is unclaimed, like in FlipHelper
                 (areAnyNull(this.name, otherOrderName) || this.getName().equalsIgnoreCase(otherOrderName)) &&
                 (areAnyNull(this.transactionType, transactionType) || this.getTransactionType().getSide() == transactionType.getSide());
     }
 
-    private boolean areAnyNull(Object... objects) {
+    private boolean areAnyNull(@NotNull Object... objects) {
         for (Object object : objects) {
             if (object == null) {
                 return true;
@@ -197,7 +199,7 @@ public class OrderInfo extends PriceInfo {
      * @param list list of existing orders to search
      * @return best matching order if one exists
      */
-    public Optional<Order> findOrderInList(List<Order> list) {
+    public @NotNull Optional<Order> findOrderInList(@NotNull List<Order> list) {
         List<Order> itemList = findAllMatchesInList(list);
 
         if (itemList.size() > 1) {
@@ -217,7 +219,7 @@ public class OrderInfo extends PriceInfo {
      * @param list candidate orders
      * @return strict matches, or loose matches only when there are no strict matches; preserves input order
      */
-    public List<Order> findAllMatchesInList(List<Order> list) {
+    public @NotNull List<Order> findAllMatchesInList(@NotNull List<Order> list) {
         List<Order> itemList = new ArrayList<>();
 
         for (Order item : list) {
@@ -251,7 +253,7 @@ public class OrderInfo extends PriceInfo {
      * @param variable accessor used to extract a value from each order
      * @return immutable list of extracted values
      */
-    public static <T> List<T> getVariables(Function<Order, T> variable) {
+    public static <T> @NotNull List<T> getVariables(@NotNull Function<Order, T> variable) {
         return OrderUtil.getUserOrders()
                 .stream()
                 .map(variable)
@@ -260,13 +262,13 @@ public class OrderInfo extends PriceInfo {
     /** Used for when there are duplicate matches found and the best should be chosen to use.
      * Typically, volume is the variable that is different, but it can also be price
     */
-    private Order findBestMatch(List<Order> list) {
+    private @NotNull Order findBestMatch(@NotNull List<Order> list) {
         return list.stream()
                 .min(getVolumeThenPriceComparator())
                 .orElse(list.getFirst());
     }
 
-    private Comparator<Order> getVolumeThenPriceComparator() {
+    private @NotNull Comparator<Order> getVolumeThenPriceComparator() {
         Comparator<Order> volumeComparator = Comparator.comparingDouble(order -> {
             if (areAnyNull(this.getVolume(), order.getVolume())) {
                 return Double.MAX_VALUE;
@@ -289,7 +291,7 @@ public class OrderInfo extends PriceInfo {
     /**
      * Creates an inert Order without copying ItemInfo; OrderUtil.trackUserOrder starts tracking it.
      */
-    public Order toBazaarOrder() {
+    public @NotNull Order toBazaarOrder() {
         return new Order(name, volume, pricePerItem, transactionType.getSide(), null);
     }
 }

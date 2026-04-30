@@ -2,10 +2,11 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.price;
 
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Container for market price metadata of a single product. For actual user orders, prefer
@@ -26,7 +27,7 @@ public class PriceInfo {
     /**
      * Rounds price to one decimal place and defaults a null type to sell order; setters do neither.
      */
-    public PriceInfo(Double pricePerItem, TransactionType transactionType) {
+    public PriceInfo(@Nullable Double pricePerItem, @Nullable TransactionType transactionType) {
         this.transactionType = transactionType;
 
         if (pricePerItem != null) {

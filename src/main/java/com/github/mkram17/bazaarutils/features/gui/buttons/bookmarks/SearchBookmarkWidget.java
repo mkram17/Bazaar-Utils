@@ -11,7 +11,7 @@ import com.github.mkram17.bazaarutils.utils.SoundUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
@@ -25,6 +25,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,7 +40,7 @@ public class SearchBookmarkWidget {
     public static final WidgetSprites SLOT_BUTTON_TEXTURES = new WidgetSprites(DEFAULT_WIDGET_TEXTURE, HOVER_WIDGET_TEXTURE);
 
     @RegisterWidget
-    public static List<ItemSlotButtonWidget> getWidgets() {
+    public static @NotNull List<ItemSlotButtonWidget> getWidgets() {
         var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.values());
         if (dimensions.isEmpty()) return Collections.emptyList();
 
@@ -87,11 +88,11 @@ public class SearchBookmarkWidget {
     }
 
     /** Deletes the stored bookmark; existing widgets remain until the screen is reopened. */
-    public static void onWidgetShiftClick(Bookmark bookmark) {
+    public static void onWidgetShiftClick(@NotNull Bookmark bookmark) {
         BookmarksStorage.remove(bookmark);
     }
 
-    public static void onWidgetLeftClick(Bookmark bookmark) {
+    public static void onWidgetLeftClick(@NotNull Bookmark bookmark) {
         SoundUtil.playSound(ItemButton.BUTTON_SOUND, ItemButton.BUTTON_VOLUME);
 
         Optional<Integer> inventorySlot = SlotLookup.findScreenSlotByProductId(bookmark.productId());

@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.TextSearch;
 import net.minecraft.core.component.DataComponents;
@@ -18,6 +19,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.network.chat.Component;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,7 +49,7 @@ public final class OrderUpdater extends BUListener {
 
     @Subscription(priority = Priority.HIGH)
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
-    private void onGUI(ContainerLoadedEvent event) {
+    private void onGUI(@NotNull ContainerLoadedEvent event) {
         lowerChestInventory = event.getContainer();
 
         List<ItemStack> allInventoryStacks = event.getContainerSlots().stream().map(Slot::getItem).toList();
@@ -55,7 +58,7 @@ public final class OrderUpdater extends BUListener {
         updateWatchedOrders(orderStacks);
     }
 
-    private static void updateWatchedOrders(List<ItemStack> orderStacks) {
+    private static void updateWatchedOrders(@NotNull List<ItemStack> orderStacks) {
         List<OrderInfo> parsedOrders = orderStacks.stream()
                 .map(OrderUpdater::parseOrderFromItemStack)
                 .toList();
@@ -63,7 +66,7 @@ public final class OrderUpdater extends BUListener {
         updateOrders(parsedOrders);
     }
 
-    private static void updateOrders(List<OrderInfo> parsedOrders) {
+    private static void updateOrders(@NotNull List<OrderInfo> parsedOrders) {
         var stored = UserOrdersStorage.INSTANCE.get();
         if (stored == null) return;
 
@@ -93,7 +96,7 @@ public final class OrderUpdater extends BUListener {
         }
     }
 
-    private static void updateBazaarOrder(Order order, ItemInfo parsedItemInfo) {
+    private static void updateBazaarOrder(@NotNull Order order, @Nullable ItemInfo parsedItemInfo) {
         if (parsedItemInfo == null) {
             Util.notifyError("Error while updating order info", new Throwable("ItemInfo is null"));
 
@@ -132,7 +135,7 @@ public final class OrderUpdater extends BUListener {
 
     }
 
-    private static OrderInfo parseOrderFromItemStack(ItemStack stack) {
+    private static @Nullable OrderInfo parseOrderFromItemStack(@Nullable ItemStack stack) {
         String title = stack.getHoverName().getString();
         Optional<ItemLore> loreComponent = Optional.ofNullable(stack.get(DataComponents.LORE));
 
@@ -173,7 +176,7 @@ public final class OrderUpdater extends BUListener {
         return new OrderInfo(cleanName, side, null, volume, unitPrice, itemInfo);
     }
 
-    private static TransactionType.Side detectTransactionSide(String title) {
+    private static @Nullable TransactionType.Side detectTransactionSide(@NotNull String title) {
         if (title.contains(PREFIX_BUY)) {
             return TransactionType.Side.BUY;
         }
@@ -185,13 +188,13 @@ public final class OrderUpdater extends BUListener {
         return null;
     }
 
-    private static String stripPrefix(String title, TransactionType.Side side) {
+    private static @NotNull String stripPrefix(@NotNull String title, @NotNull TransactionType.Side side) {
         String prefix = (side == TransactionType.Side.BUY ? PREFIX_BUY : PREFIX_SELL) + " ";
 
         return title.startsWith(prefix) ? title.substring(prefix.length()) : title;
     }
 
-    private static double parseUnitPrice(List<Component> lore) {
+    private static double parseUnitPrice(@NotNull List<Component> lore) {
         Component line = TextSearch.findLine(lore, LORE_PER_UNIT).orElse(null);
 
         if (line == null) {
@@ -207,7 +210,7 @@ public final class OrderUpdater extends BUListener {
         }
     }
 
-    private static int parseVolume(List<Component> lore) {
+    private static int parseVolume(@NotNull List<Component> lore) {
         Component line = TextSearch.findLine(lore, LORE_ORDER_AMOUNT).orElse(null);
 
         if (line == null) {
@@ -226,7 +229,7 @@ public final class OrderUpdater extends BUListener {
         }
     }
 
-    private static int parseAmountFilled(List<Component> lore) {
+    private static int parseAmountFilled(@NotNull List<Component> lore) {
         Component filledLine = TextSearch.findLine(lore, LORE_FILLED).orElse(null);
 
         if (filledLine == null) {
@@ -248,7 +251,7 @@ public final class OrderUpdater extends BUListener {
         }
     }
 
-    private static int parseAmountClaimed(List<Component> lore, int amountFilled) {
+    private static int parseAmountClaimed(@NotNull List<Component> lore, int amountFilled) {
         if (amountFilled < 0) {
             return -1;
         }
@@ -281,7 +284,7 @@ public final class OrderUpdater extends BUListener {
         }
     }
 
-    private static List<ItemStack> extractOrderStacks(List<ItemStack> screenStacks) {
+    private static @NotNull List<ItemStack> extractOrderStacks(@NotNull List<ItemStack> screenStacks) {
         List<ItemStack> result = new ArrayList<>();
         for (ItemStack stack : screenStacks) {
             if (stack.is(Items.STAINED_GLASS_PANE.black())) continue;
@@ -291,7 +294,7 @@ public final class OrderUpdater extends BUListener {
         return result;
     }
 
-    private static int mapScreenIndexToInventoryIndex(ItemStack target) {
+    private static int mapScreenIndexToInventoryIndex(@NotNull ItemStack target) {
         if (lowerChestInventory == null) return -1;
         for (int i = 0; i < lowerChestInventory.getContainerSize(); i++) {
             ItemStack current = lowerChestInventory.getItem(i);

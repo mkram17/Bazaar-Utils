@@ -1,11 +1,12 @@
-package com.github.mkram17.bazaarutils.utils;
+package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.BazaarDataManager;
+import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarDataManager;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -16,6 +17,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -126,7 +128,7 @@ public class ResourceManager {
         });
     }
 
-    private static void downloadLatestResources(String downloadUrl, String latestSha) {
+    private static void downloadLatestResources(@NotNull String downloadUrl, @NotNull String latestSha) {
         Path tempPath = LOCAL_RESOURCES_PATH.resolveSibling("bazaar-resources.json.tmp");
         try (InputStream in = new URI(downloadUrl).toURL().openStream()) {
             Files.copy(in, tempPath, StandardCopyOption.REPLACE_EXISTING);
@@ -150,7 +152,7 @@ public class ResourceManager {
      * Reads synchronously; only I/O failures trigger bundled fallback, not malformed JSON.
      * @return conversion map, or an empty object if neither resource can be read
      */
-    public static JsonObject getResourceJson() {
+    public static @NotNull JsonObject getResourceJson() {
         try {
             String content = Files.readString(LOCAL_RESOURCES_PATH);
             return JsonParser.parseString(content).getAsJsonObject();

@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.commands.BUCommand;
 import com.github.mkram17.bazaarutils.commands.DeveloperCommands;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.BazaarDataUtil;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataUtil;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
 @Command(parent = DeveloperCommands.class)
 public final class ConvertNameDeveloperCommand implements BUCommand {
@@ -27,7 +28,7 @@ public final class ConvertNameDeveloperCommand implements BUCommand {
         return base.then(ClientCommands.argument("item name", StringArgumentType.string()).executes(this::convertNameToId));
     }
 
-    private int convertNameToId(CommandContext<FabricClientCommandSource> context) {
+    private int convertNameToId(@NotNull CommandContext<FabricClientCommandSource> context) {
         if (!DeveloperCommands.isEnabled()) return 0;
 
         String name = StringArgumentType.getString(context, "item name").replaceAll("_", " ");

@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.utils.bazaar.data;
+package com.github.mkram17.bazaarutils.data.bazaar.book.remote;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.utils.APIUtil;
@@ -7,9 +7,8 @@ import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.wrappers.APIConversionUtil;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.wrappers.CustomBazaarReply;
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -102,7 +101,7 @@ public final class BazaarDataManager {
         });
     }
 
-    private static void handleFetchFailure(String messagePrefix, Throwable cause, boolean includeFailureCount) {
+    private static void handleFetchFailure(@NotNull String messagePrefix, @NotNull Throwable cause, boolean includeFailureCount) {
         int failureCount = includeFailureCount ? consecutiveFailures.incrementAndGet() : consecutiveFailures.get();
         String message = includeFailureCount ? messagePrefix + " (failures=" + failureCount + ")" : messagePrefix;
         Util.notifyError(message, cause);
@@ -113,7 +112,7 @@ public final class BazaarDataManager {
         scheduleFetch(BAZAAR_DATA_SETTINGS.FAILURE_RETRY_MS);
     }
 
-    private static void handleSnapshotResult(CustomBazaarReply reply, long snapshotTs) {
+    private static void handleSnapshotResult(@NotNull CustomBazaarReply reply, long snapshotTs) {
         if (snapshotTs != lastSnapshotTs) {
             handleNewSnapshot(reply, snapshotTs);
             return;
@@ -122,7 +121,7 @@ public final class BazaarDataManager {
         handleUnchangedSnapshot(snapshotTs);
     }
 
-    private static void handleNewSnapshot(CustomBazaarReply reply, long snapshotTs) {
+    private static void handleNewSnapshot(@NotNull CustomBazaarReply reply, long snapshotTs) {
         long previousSnapshotTs = lastSnapshotTs;
         lastSnapshotTs = snapshotTs;
         currentReply = reply;
