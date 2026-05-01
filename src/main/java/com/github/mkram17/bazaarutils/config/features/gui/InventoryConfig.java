@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.Restri
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import com.teamresourceful.resourcefulconfig.api.annotations.*;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -82,6 +83,17 @@ public final class InventoryConfig {
             translation = "bazaarutils.config.inventory.order_status_highlight.style.hint"
     )
     public static SlotHighlight.HighlightStyle ORDER_STATUS_HIGHLIGHT_STYLE = SlotHighlight.HighlightStyle.BACKGROUND;
+
+    @ConfigEntry(
+            id = "order_status_highlight:settled_color",
+            translation = "bazaarutils.config.inventory.order_status_highlight.settled_color.label"
+    )
+    @Comment(
+            value = "The color to highlight orders which have been fully filled or have expired and are awaiting flip or claim.",
+            translation = "bazaarutils.config.inventory.order_status_highlight.settled_color.hint"
+    )
+    @ConfigOption.Color(alpha = true)
+    public static int ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR = 0xFFEEEEEE;
 
     @ConfigEntry(
             id = "order_status_highlight:competitive_color",
@@ -181,7 +193,7 @@ public final class InventoryConfig {
         )
         public static final List<StringRestrictionControl> RESTRICTIONS_STRING_RULES = new ArrayList<>();
 
-        public static List<RestrictionControl<?>> restrictors(RestrictionTarget target) {
+        public static @NotNull List<RestrictionControl<?>> restrictors(@NotNull RestrictionTarget target) {
             return Stream.concat(RESTRICTIONS_NUMERIC_RULES.stream(), RESTRICTIONS_STRING_RULES.stream())
                     .filter(rule -> rule.appliesTo(target))
                     .collect(Collectors.toList());
