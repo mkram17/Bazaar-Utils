@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -9,11 +10,11 @@ import java.util.EnumSet;
 public final class BazaarScreenMatcher {
     private BazaarScreenMatcher() {}
 
-    public static ScreenMatcher<BazaarScreenType> any() {
+    public static @NotNull ScreenMatcher<BazaarScreenType> any() {
         return ScreenMatcher.any(BazaarScreenType.class);
     }
 
-    public static ScreenMatcher<BazaarScreenType> of(BazaarScreenType first, BazaarScreenType... rest) {
+    public static @NotNull ScreenMatcher<BazaarScreenType> of(@NotNull BazaarScreenType first, @NotNull BazaarScreenType... rest) {
         return ScreenMatcher.of(BazaarScreenType.class, EnumSet.of(first, rest));
     }
 
@@ -23,7 +24,7 @@ public final class BazaarScreenMatcher {
      * {@link EnumSet#copyOf(java.util.Collection)} cannot infer the element type from an empty
      * collection and would otherwise throw {@code IllegalArgumentException: Collection is empty}.
      */
-    public static ScreenMatcher<BazaarScreenType> of(BazaarScreenType[] types) {
+    public static @NotNull ScreenMatcher<BazaarScreenType> of(@NotNull BazaarScreenType[] types) {
         if (types.length == 0) return ScreenMatcher.of(BazaarScreenType.class, EnumSet.noneOf(BazaarScreenType.class));
         return ScreenMatcher.of(BazaarScreenType.class, EnumSet.copyOf(Arrays.asList(types)));
     }
