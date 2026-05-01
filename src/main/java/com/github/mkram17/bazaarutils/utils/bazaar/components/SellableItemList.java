@@ -5,11 +5,11 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,11 +51,11 @@ public record SellableItemList(
             Pattern.compile("(?<volume>[\\d,]+)x (?<product>.+?) for (?<price>[\\d,.]+) coins");
 
     /** Shared item-line parser used by both {@link InstantSellParser#parseInstantSellOrders} and {@link SellSacksParser#parseSackOrders}. */
-    static SellableItemList parse(ItemStack stack, String logContext) {
+    static SellableItemList parse(ItemInfo item, String logContext) {
         List<OrderInfo> items = new ArrayList<>();
         Optional<OtherItems> otherItems = Optional.empty();
 
-        for (Component line : LoreParser.lines(stack)) {
+        for (Component line : LoreParser.lines(item.itemStack())) {
             String plain = Util.stripFormatCodes(line.getString());
             Matcher matcher = ITEM_LINE_PATTERN.matcher(plain);
             if (!matcher.find()) continue;
