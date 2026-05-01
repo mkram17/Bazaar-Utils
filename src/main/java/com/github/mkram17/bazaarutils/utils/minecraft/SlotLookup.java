@@ -1,13 +1,15 @@
 package com.github.mkram17.bazaarutils.utils.minecraft;
 
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerQuery;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Objects;
@@ -51,8 +53,8 @@ public class SlotLookup {
                         ItemStack stack = mainStacks.get(i);
 
                         boolean matches = !stack.isEmpty()
-                                && BazaarDataUtil.findProductIdOptional(stack.getHoverName().getString())
-                                .map(id -> id.equals(productId))
+                                && ProductInfo.fromDisplayName(stack.getHoverName().getString())
+                                .map(info -> info.getProductId().equals(productId))
                                 .orElse(false);
 
                         if (!matches) continue;
@@ -66,6 +68,34 @@ public class SlotLookup {
 
                     return Optional.empty();
                 });
+    }
+
+    /**
+     * Computes how many additional units of {@code productId} fit into {@code inventory}'s
+     * non-equipment slots, using {@code referenceStack.getMaxStackSize()} as the stack limit.
+     */
+    public static int remainingInventoryCapacity(
+            @NotNull Inventory inventory,
+            @NotNull ItemStack referenceStack,
+            @NotNull String productId) {
+        int maxStackSize = Math.max(1, referenceStack.getMaxStackSize());
+        int capacity = 0;
+
+        for (ItemStack stack : inventory.getNonEquipmentItems()) {
+            if (stack.isEmpty()) {
+                capacity += maxStackSize;
+            } else {
+                boolean sameProduct = ProductInfo.fromItemStack(stack)
+                        .map(info -> info.getProductId().equals(productId))
+                        .orElse(false);
+
+                if (sameProduct) {
+                    capacity += Math.max(0, maxStackSize - stack.getCount());
+                }
+            }
+        }
+
+        return capacity;
     }
 
 
