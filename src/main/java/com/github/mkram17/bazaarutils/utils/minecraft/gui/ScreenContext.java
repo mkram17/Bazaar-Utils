@@ -1,27 +1,26 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
 public final class ScreenContext {
-    private final Screen screen;
+    private final @NotNull Screen screen;
 
-    private final ScreenType type;
+    private final @Nullable ScreenType type;
 
-    public ScreenContext(Screen screen, @Nullable ScreenType type) {
+    public ScreenContext(@NotNull Screen screen, @Nullable ScreenType type) {
         this.screen = screen;
         this.type = type;
     }
 
-    public Screen screen() {
+    public @NotNull Screen screen() {
         return screen;
     }
 
-    public Optional<ScreenType> type() {
+    public @NotNull Optional<ScreenType> type() {
         return Optional.ofNullable(type);
     }
 
@@ -31,23 +30,23 @@ public final class ScreenContext {
         return wanted.includes(type);
     }
 
-    public <T extends AbstractContainerScreen<?>> Optional<T> as(Class<T> type) {
+    public <T extends Screen> @NotNull Optional<T> as(@NotNull Class<T> type) {
         return type.isInstance(screen)
                 ? Optional.of(type.cast(screen))
                 : Optional.empty();
     }
 
-    public <T extends AbstractContainerScreen<?>> Optional<T> asIf(ScreenType wanted, Class<T> screenClass) {
+    public <T extends Screen> @NotNull Optional<T> asIf(@NotNull ScreenType wanted, @NotNull Class<T> screenClass) {
         if (!is(wanted)) return Optional.empty();
 
         return as(screenClass);
     }
 
-    public boolean isAnyOf(ScreenType... wanted) {
+    public boolean isAnyOf(@NotNull ScreenType... wanted) {
         if (type == null) return false;
 
         for (ScreenType w : wanted) {
-            if (is(w)) return true; // delegate to is() for hierarchy
+            if (is(w)) return true;
         }
 
         return false;
