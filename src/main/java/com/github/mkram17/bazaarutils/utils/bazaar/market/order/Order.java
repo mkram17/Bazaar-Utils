@@ -1,235 +1,587 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
-import com.github.mkram17.bazaarutils.config.features.notification.NotificationsConfig;
-import com.github.mkram17.bazaarutils.config.features.DeveloperConfig;
-import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.bazaar.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.events.bazaar.UserOrdersChangeEvent;
-import com.github.mkram17.bazaarutils.events.AbstractListener;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
+import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import com.github.mkram17.bazaarutils.features.notification.OutbidOrderHandler;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import com.github.mkram17.bazaarutils.utils.SoundUtil;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.ToString;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import net.minecraft.core.UUIDUtil;
+import org.jetbrains.annotations.NotNull;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
 
-import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
-
-//TODO figure out how to handle rounding with price
-//TODO use last viewed item in bazaar to help with finding accurate price instead of just chat message
 /**
- * Extension of {@link OrderInfo} that tracks live Bazaar orders and reacts to events such
- * as outbids, user order changes, and price updates.
+ * Immutable snapshot of a player's tracked Bazaar order.
+ *
+ * <p>{@code id} is a random {@link UUID} assigned at synthesis time — not a Hypixel identifier.
+ * Stable across the order's lifetime; never reused after eviction.
+ *
+ * <p>{@code price} is a {@link PriceInfo} carrying both the per-unit price and its provenance
+ * precision ({@link PriceInfo.Exact}, {@link PriceInfo.Implied}, or {@link PriceInfo.Unknown}).
+ * Exact prices compare strictly; implied prices compare within their combined tolerance bands via
+ * {@link PriceInfo#matches}; unknown prices match nothing until observed on screen.
  */
-@ToString(callSuper=true)
-public class Order extends OrderInfo implements AbstractListener {
+public record Order(
+        @NotNull UUID id,
+        @NotNull String productId,
+        @NotNull TransactionType.Side side,
+        @NotNull PriceInfo price,
+        int originalAmount,
+        @NotNull OrderFill fill,
+        int claimedAmount,
+        @NotNull OrderSlotPosition slotPosition,
+        @NotNull OrderStatus status,
+        long placedAt,
+        long lastUpdatedAt,
+        @NotNull OrderAttribution attribution,
+        @NotNull Optional<Long> expiresAt
+) implements Describable {
+    /** Standard Hypixel Bazaar order lifetime: 7 days in milliseconds. */
+    public static final long ORDER_EXPIRY_MS = 7L * 24 * 3_600_000L;
+
     public static final Codec<Order> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.STRING
-                    .fieldOf("name")
-                    .forGetter(Order::getName),
-            Codec.INT
-                    .fieldOf("volume")
-                    .forGetter(Order::getVolume),
-            Codec.DOUBLE
-                    .fieldOf("price_per_item")
-                    .forGetter(Order::getPricePerItem),
-            TransactionType.Side.CODEC
-                    .fieldOf("side")
-                    .forGetter(order -> order.getTransactionType().getSide()),
-            Codec.INT
-                    .optionalFieldOf("amount_claimed", 0)
-                    .forGetter(Order::getAmountClaimed),
-            Codec.INT
-                    .optionalFieldOf("amount_filled", 0)
-                    .forGetter(Order::getAmountFilled),
-            // Written out only. Decoding still re-derives it in the OrderInfo constructor, which resolves
-            // it from BazaarDataUtil.
-            Codec.STRING
-                    .optionalFieldOf("product_id", "")
-                    .forGetter(order -> order.getProductID() == null ? "" : order.getProductID())
-    ).apply(instance, (name, volume, pricePerItem, side, amountClaimed, amountFilled, productId) -> {
-        Order order = new Order(name, volume, pricePerItem, side, null);
-        order.setAmountClaimed(amountClaimed);
-        order.setAmountFilled(amountFilled); // restores OrderStatus via existing logic
-        return order;
-    }));
+            UUIDUtil.STRING_CODEC.fieldOf("id").forGetter(Order::id),
+            Codec.STRING.fieldOf("productId").forGetter(Order::productId),
+            TransactionType.Side.CODEC.fieldOf("side").forGetter(Order::side),
+            PriceInfo.CODEC.fieldOf("price").forGetter(Order::price),
+            Codec.INT.fieldOf("originalAmount").forGetter(Order::originalAmount),
+            OrderFill.CODEC.fieldOf("fill").forGetter(Order::fill),
+            Codec.INT.fieldOf("claimedAmount").forGetter(Order::claimedAmount),
+            OrderSlotPosition.CODEC.fieldOf("slotPosition").forGetter(Order::slotPosition),
+            OrderStatus.CODEC.fieldOf("status").forGetter(Order::status),
+            Codec.LONG.fieldOf("placedAt").forGetter(Order::placedAt),
+            Codec.LONG.fieldOf("lastUpdatedAt").forGetter(Order::lastUpdatedAt),
+            OrderAttribution.CODEC.fieldOf("attribution").forGetter(Order::attribution),
+            Codec.LONG.optionalFieldOf("expiresAt").forGetter(Order::expiresAt)
+    ).apply(instance, Order::new));
 
-    public static final int OUTBID_ORDER_NOTIFICATIONS = 3; // number of notifications to send when an order becomes outdated
+    public Order {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(productId, "productId");
+        Objects.requireNonNull(side, "side");
+        Objects.requireNonNull(price, "price");
+        Objects.requireNonNull(fill, "fill");
+        Objects.requireNonNull(slotPosition, "slotPosition");
+        Objects.requireNonNull(status, "status");
+        Objects.requireNonNull(attribution, "attribution");
+        Objects.requireNonNull(expiresAt, "expiresAt");
 
-    @Getter @Setter
-    private int amountClaimed = 0;
-    @Getter
-    private int amountFilled = 0;
+        if (originalAmount <= 0) {
+            throw new IllegalArgumentException("Order originalAmount must be positive: " + originalAmount);
+        }
+        if (fill.amount() < 0 || fill.amount() > originalAmount) {
+            throw new IllegalArgumentException(
+                    "Order fill amount (%d) must be in [0, %d]".formatted(fill.amount(), originalAmount));
+        }
+        if (claimedAmount < 0 || claimedAmount > fill.confirmedAmount()) {
+            throw new IllegalArgumentException(
+                    "Order claimedAmount (%d) must be in [0, %d]".formatted(claimedAmount, fill.confirmedAmount()));
+        }
+        if ((status instanceof OrderStatus.Terminal) != (slotPosition instanceof OrderSlotPosition.Terminal)) {
+            throw new IllegalArgumentException(
+                    "Order status (%s) and slotPosition (%s) must agree on terminality"
+                            .formatted(status.describe(), slotPosition.describe()));
+        }
+    }
+
+    // ── Fill accessors ────────────────────────────────────────────────────────
+
+    public int filledAmount() {
+        return fill.amount();
+    }
+
+    public int confirmedFilledAmount() {
+        return fill.confirmedAmount();
+    }
+
+    public boolean isFillConfirmed() {
+        return fill.isConfirmed();
+    }
+
+    public boolean isFillExact() {
+        return fill.isExact();
+    }
+
+    public boolean isConfirmedFilled() {
+        return isFilled() && isFillConfirmed();
+    }
+
+    // ── Price accessors ───────────────────────────────────────────────────────
+
+    /** {@code true} when {@link #price()} carries a known numeric price. */
+    public boolean hasKnownPrice() {
+        return !(price instanceof PriceInfo.Unknown);
+    }
+
+    /** Per-unit price in coins. Only valid when {@link #hasKnownPrice()} is {@code true}. */
+    public double pricePerItem() {
+        return price.pricePerItem();
+    }
+
+    /** {@code true} when {@link #price()} has zero tolerance (read directly or below the rounding fold). */
+    public boolean isPriceExact() {
+        return price.isExact();
+    }
+
+    /** Per-unit tolerance band for fuzzy matching ({@code 0.0} when exact). */
+    public double tolerance() {
+        return price.tolerance();
+    }
+
+    // ── Computed quantities ───────────────────────────────────────────────────
+
+    /** Units not yet filled. */
+    public int unfilledAmount() {
+        return originalAmount - fill.amount();
+    }
+
+    /** Units (BUY) or coin batches (SELL, batch = price per unit) that have been filled but not yet claimed. */
+    public int unclaimedFilled() {
+        return fill.amount() - claimedAmount;
+    }
+
+    /** Returns the known expiry, or {@code placedAt + 7 days} if none has been observed yet. */
+    public long effectiveExpiresAt() {
+        return expiresAt.orElse(placedAt + ORDER_EXPIRY_MS);
+    }
+
+    // ── Position predicates ───────────────────────────────────────────────────
 
     /**
-     * Creates a Bazaar order, initializing ItemInfo with slot index and ItemStack of the order.
-     *
-     * <p>The order is inert until {@link #attach()} — constructing one does not put it on the event bus.
+     * {@code true} when the order is currently rendered on the Orders page
+     * ({@link OrderSlotPosition.OnScreen}).
      */
-    public Order(@NonNull String name, int volume, double pricePerItem, TransactionType.Side side, @Nullable ItemInfo itemInfo) {
-        super(name, side, OrderStatus.SET, volume, pricePerItem, itemInfo);
+    public boolean isVisible() {
+        return slotPosition.isVisible();
     }
+
+    // ── Fill priority ─────────────────────────────────────────────────────────
+
+    /**
+     * Returns a comparator ordering orders resting on {@code type}'s side of the book by the
+     * priority the market fills them: best price first — highest when
+     * {@link PriceType#higherIsBetter()}, lowest otherwise — then earliest {@code placedAt}.
+     *
+     * <p>{@code type} names the side the orders rest on, not the player's intent: buy orders rest
+     * on the {@code INSTASELL} (bid) side, so pass {@link TransactionType#getPriceType()} of the
+     * order transaction rather than reasoning from "buy" or "sell".
+     */
+    public static Comparator<Order> byFillPriority(PriceType type) {
+        Comparator<Order> byPrice = Comparator.comparingDouble(Order::pricePerItem);
+
+        if (type.higherIsBetter()) {
+            byPrice = byPrice.reversed(); // higher price fills first
+        }
+
+        return byPrice.thenComparingLong(Order::placedAt); // FIFO tiebreak
+    }
+
+    // ── Status & filter predicates ────────────────────────────────────────────
+
+    /** Finds the first order in {@code list} matching {@code id}. */
+    public static Optional<Order> findById(@NotNull List<Order> list, @NotNull UUID id) {
+        return list.stream().filter(order -> order.id().equals(id)).findFirst();
+    }
+
+    /** Matches orders for {@code productId}, regardless of side. */
+    public static Predicate<Order> forProduct(@NotNull String productId) {
+        return order -> order.productId().equals(productId);
+    }
+
+    /** @see #forProduct(String) — narrowed to orders on {@code side}. */
+    public static Predicate<Order> forProduct(@NotNull String productId, @NotNull TransactionType.Side side) {
+        return forProduct(productId).and(order -> order.side() == side);
+    }
+
+    /** Matches orders with exact IEEE equality on {@code pricePerItem}. */
+    public static Predicate<Order> forExactPrice(double price) {
+        return order -> order.hasKnownPrice() && Double.compare(order.pricePerItem(), price) == 0;
+    }
+
+    /** Matches orders resting at {@code price} using the order's {@link PriceInfo#matches(double)} precision. */
+    public static Predicate<Order> forPrice(double price) {
+        return order -> order.price().matches(price);
+    }
+
+    /** Matches orders resting at {@code reference}'s price using symmetric {@link PriceInfo#matches(PriceInfo)} precision. */
+    public static Predicate<Order> forPrice(@NotNull PriceInfo reference) {
+        return order -> order.price().matches(reference);
+    }
+
+    public boolean isBuyOrder() {
+        return side == TransactionType.Side.BUY;
+    }
+
+    public boolean isSellOffer() {
+        return side == TransactionType.Side.SELL;
+    }
+
+    public boolean hasExpired() {
+        return status instanceof OrderStatus.Expired;
+    }
+
+    /**
+     * {@code true} when the order still has a live position resting in the book —
+     * {@link OrderStatus.Set} or {@link OrderStatus.Partial}. Always {@code false}
+     * once expired, regardless of what it interrupted — an expired position has
+     * already left the book.
+     */
+    public boolean isOpen() {
+        return status instanceof OrderStatus.BookState;
+    }
+
+    /**
+     * {@code true} when every unit has filled — delegates to {@link OrderStatus#isFilled()},
+     * which looks through an {@link OrderStatus.Expired} to whatever it interrupted.
+     */
+    public boolean isFilled() {
+        return status.isFilled();
+    }
+
+    /**
+     * {@code true} when filled volume remains unclaimed, independent of whether the order
+     * is currently visible on-screen.
+     */
+    public boolean hasUnclaimedFill() {
+        return unclaimedFilled() > 0;
+    }
+
+    /**
+     * {@code true} when the order still has unfilled volume to return and no unclaimed
+     * fill outstanding. Unlike {@link #isOpen()}, this looks through
+     * {@link OrderStatus.Expired} via {@link OrderStatus#hasUnfilledRemainder()} — an
+     * expired order that interrupted a partial fill is still cancellable once its
+     * filled portion is claimed, exactly like a still-open one.
+     */
+    public boolean isCancellable() {
+        return status.hasUnfilledRemainder() && !hasUnclaimedFill();
+    }
+
+    /**
+     * {@code true} when this BUY order can be flipped.
+     *
+     * <p>Conditions (all must hold):
+     * <ol>
+     *   <li>Side is BUY.</li>
+     *   <li>Status is {@link OrderStatus.Filled} (or {@link OrderStatus.Expired} wrapping it).</li>
+     *   <li>There is at least one unclaimed unit ({@link #hasUnclaimedFill()}).</li>
+     * </ol>
+     */
+    public boolean isFlippable() {
+        return isBuyOrder() && isFilled() && hasUnclaimedFill();
+    }
+
+    /**
+     * {@code true} when the order has filled volume not yet retrieved AND is currently
+     * rendered on the Orders page — off-screen orders cannot be clicked from the UI.
+     */
+    public boolean isClaimable() {
+        return isVisible() && hasUnclaimedFill();
+    }
+
+    /** {@code true} when some action — fill, claim, or cancellation — could still happen to this order. */
+    public boolean isActionable() {
+        return status instanceof OrderStatus.Actionable;
+    }
+
+    /** {@code true} when this order is fully resolved with the player — nothing further can happen to it. */
+    public boolean isTerminal() {
+        return status instanceof OrderStatus.Terminal;
+    }
+
+    /**
+     * {@code true} when clicking this order opens the Order Options screen.
+     */
+    public boolean canOpenOptions() {
+        return isCancellable() || isFlippable();
+    }
+
+    /**
+     * Whether {@code observed} — a screen-confirmed fill reading — is a value this order's
+     * {@link #fill()} could legally have advanced (or settled) to.
+     */
+    public boolean canHaveAdvancedTo(@NotNull OrderFill.Confirmed observed) {
+        boolean notRegressed = fill.canAdvanceTo(observed, claimedAmount);
+        boolean frozenRespected = status.hasUnfilledRemainder()
+                || !fill.isConfirmed()
+                || observed.amount() <= fill.amount() + fill.confirmed().tolerance();
+
+        return notRegressed && frozenRespected;
+    }
+
+    /**
+     * {@code true} when {@code other} represents the same economic order identity
+     * (product, side, original volume, matching price, and mutually compatible attribution).
+     */
+    public boolean isEquivalentTo(@NotNull Order other) {
+        return productId.equals(other.productId)
+                && side == other.side
+                && originalAmount == other.originalAmount
+                && price.matches(other.price)
+                && (attribution.compatibleWith(other.attribution)
+                || other.attribution.compatibleWith(attribution));
+    }
+
+    /**
+     * {@code true} when every persisted field except {@code id} and {@code lastUpdatedAt}
+     * matches {@code other}.
+     */
+    public boolean hasSameStateAs(@NotNull Order other) {
+        return productId.equals(other.productId)
+                && side == other.side
+                && originalAmount == other.originalAmount
+                && slotPosition.equals(other.slotPosition)
+                && fill.equals(other.fill)
+                && claimedAmount == other.claimedAmount
+                && status.equals(other.status)
+                && price.equals(other.price)
+                && attribution.equals(other.attribution)
+                && placedAt == other.placedAt
+                && Objects.equals(expiresAt, other.expiresAt);
+    }
+
+    // ── Market position ───────────────────────────────────────────────────────
+
+    /**
+     * Queries the live market to build a context for the given order.
+     *
+     * <p>Operates entirely through {@link BazaarDataQuery}, keeping this context
+     * decoupled from the book's internal layered structure. Performs the position
+     * and order-count lookups exactly once; call {@link PricingPosition.PositionContext#classify(boolean)} on the
+     * result as many times as needed at no further cost.
+     *
+     * @param userOrders snapshot of the player's tracked orders
+     *
+     * @return the raw market context, or empty if the product has no book data
+     */
+    public Optional<PricingPosition.PositionContext> positionContext(List<Order> userOrders) {
+        if (!hasKnownPrice()) return Optional.empty();
+
+        var transaction = TransactionType.of(this.side(), TransactionType.Method.ORDER);
+
+        var bookOpt = BazaarDataQuery.product(this.productId());
+        if (bookOpt.isEmpty()) return Optional.empty();
+
+        var standing = bookOpt.get().side(transaction).standingOf(this.pricePerItem());
+        if (standing.levelsAhead() > 0) {
+            return Optional.of(new PricingPosition.PositionContext(standing.levelsAhead(), 0, 0));
+        }
+
+        var atPrice = standing.atPrice();
+        if (atPrice == null) return Optional.empty();
+
+        int ownAtPrice = (int) userOrders.stream()
+                .filter(Order::isOpen)
+                .filter(Order.forProduct(this.productId(), this.side()))
+                .filter(Order.forExactPrice(this.pricePerItem()))
+                .count();
+
+        return Optional.of(new PricingPosition.PositionContext(0, atPrice.orderCount(), ownAtPrice));
+    }
+
+    /**
+     * Evaluates the competitive standing of a tracked order against the current market.
+     * Intended for <b>status display only</b> — not for price calculation.
+     *
+     * @param userOrders caller-supplied snapshot of all tracked orders;
+     *                   used to count self-owned positions at this price level
+     * @param selfOutbid when {@code true}, own orders at this price level are counted as
+     *                   external competition; when {@code false}, they are excluded so a
+     *                   position occupied solely by the player's own volume reports COMPETITIVE
+     *
+     * @return the evaluated standing, or empty if the product has no book data
+     */
+    public Optional<PricingPosition> position(@NotNull List<Order> userOrders, boolean selfOutbid) {
+        return positionContext(userOrders).map(ctx -> ctx.classify(selfOutbid));
+    }
+
+    // ── Mutation-returning helpers ─────────────────────────────────────────────
+
+    /** Returns a copy with a different {@code id}. */
+    public Order withId(UUID id) {
+        return new Order(id, productId, side, price, originalAmount,
+                fill, claimedAmount, slotPosition, status, placedAt, lastUpdatedAt, attribution, expiresAt);
+    }
+
+    /**
+     * Returns a copy with a refined {@code expiresAt} stamp. Does not advance
+     * {@code lastUpdatedAt} — a metadata correction, not a state transition.
+     */
+    public Order withExpiresAt(long timestamp) {
+        return new Order(id, productId, side, price, originalAmount,
+                fill, claimedAmount, slotPosition, status,
+                placedAt, lastUpdatedAt, attribution, Optional.of(timestamp));
+    }
+
+    /**
+     * Returns a copy with a corrected {@code placedAt}. Does not advance
+     * {@code lastUpdatedAt} — a metadata correction, not a state transition,
+     * matching {@link #withExpiresAt}'s own reasoning.
+     */
+    public Order withPlacedAt(long placedAt) {
+        return new Order(id, productId, side, price, originalAmount,
+                fill, claimedAmount, slotPosition, status,
+                placedAt, lastUpdatedAt, attribution, expiresAt);
+    }
+
+    /**
+     * Returns a copy with {@code slotPosition} updated per the value of {@code slot}.
+     *
+     * <p>{@code lastUpdatedAt} is intentionally preserved — slot reanchoring is
+     * positional bookkeeping, not a data event, and must not affect eviction logic.
+     */
+    public Order reanchored(OrderSlotPosition slot) {
+        return new Order(id, productId, side, price, originalAmount,
+                fill, claimedAmount, slot, status, placedAt, lastUpdatedAt, attribution, expiresAt);
+    }
+
+    /**
+     * Returns a cancelled copy, with {@code slotPosition} moved to
+     * {@link OrderSlotPosition.Terminal}.
+     *
+     * @throws IllegalStateException if the order is already {@link OrderStatus.Terminal} —
+     *         a {@code Cancelled} or {@code Claimed} order has nothing left to cancel. An
+     *         {@link OrderStatus.Expired} order is still cancellable: that is how the
+     *         player recovers its unfilled escrow via Options.
+     */
+    public Order cancelled(BazaarDataOrigin origin) throws IllegalStateException {
+        if (!(status instanceof OrderStatus.Actionable)) {
+            throw new IllegalStateException("Cannot cancel an order that's already terminal: " + describe());
+        }
+
+        return new Order(id, productId, side, price, originalAmount,
+                fill, claimedAmount, OrderSlotPosition.Terminal.INSTANCE,
+                new OrderStatus.Cancelled(origin.timestamp()), placedAt, origin.timestamp(), attribution, expiresAt);
+    }
+
+    /**
+     * Returns a copy transitioned to {@link OrderStatus.Expired}, wrapping the order's
+     * current {@link OrderStatus.FillState} — {@code Set}, {@code Partial}, or
+     * {@code Filled}. No-ops (returning {@code this}) if the order is already
+     * {@link OrderStatus.Expired}, preserving its original {@code expiredAt}.
+     *
+     * @throws IllegalStateException if the order is already {@link OrderStatus.Terminal}
+     */
+    public Order expired(BazaarDataOrigin origin) throws IllegalStateException {
+        if (status instanceof OrderStatus.Expired) return this;
+
+        var previous = status.fillState().orElseThrow(() -> new IllegalStateException("Cannot expire an order that isn't currently on the market: " + describe()));
+
+        return new Order(id, productId, side, price, originalAmount,
+                fill, claimedAmount, slotPosition,
+                new OrderStatus.Expired(origin.timestamp(), previous),
+                placedAt, origin.timestamp(), attribution, expiresAt);
+    }
+
+    /**
+     * Returns a copy with {@code amount} confirmed units added to {@link #fill()}, clamped to
+     * {@code originalAmount}, and its status advanced to match via {@link OrderStatus#reconciledWith}.
+     *
+     * @throws IllegalStateException if the order is already {@link OrderStatus.Terminal}
+     */
+    public Order withConfirmedFill(int amount, BazaarDataOrigin origin) throws IllegalStateException {
+        if (!(status instanceof OrderStatus.Actionable)) {
+            throw new IllegalStateException("Cannot fill an order that's already terminal: " + describe());
+        }
+        if (amount <= 0) return this;
+
+        OrderFill nextFill = fill.withConfirmedDelta(amount, originalAmount);
+        if (nextFill.equals(fill)) return this;
+
+        OrderStatus newStatus = status.reconciledWith(fill, nextFill, originalAmount, hasExpired(), origin.timestamp());
+
+        return new Order(id, productId, side, price, originalAmount,
+                nextFill, claimedAmount, slotPosition, newStatus, placedAt, origin.timestamp(), attribution, expiresAt);
+    }
+
+    /**
+     * Returns a copy with {@code amount} estimated units added to {@link #fill()}, clamped to
+     * {@code originalAmount}, and its status advanced to match via {@link OrderStatus#reconciledWith}.
+     *
+     * @throws IllegalStateException if the order is already {@link OrderStatus.Terminal}
+     */
+    public Order withEstimatedFill(int amount, BazaarDataOrigin origin) throws IllegalStateException {
+        if (!(status instanceof OrderStatus.Actionable)) {
+            throw new IllegalStateException("Cannot fill an order that's already terminal: " + describe());
+        }
+        if (amount <= 0) return this;
+
+        OrderFill nextFill = fill.withEstimatedDelta(amount, originalAmount);
+        if (nextFill.equals(fill)) return this;
+
+        OrderStatus newStatus = status.reconciledWith(fill, nextFill, originalAmount, hasExpired(), origin.timestamp());
+
+        return new Order(id, productId, side, price, originalAmount,
+                nextFill, claimedAmount, slotPosition, newStatus, placedAt, origin.timestamp(), attribution, expiresAt);
+    }
+
+    /**
+     * Promotes an estimated fill to confirmed exact at its current {@code amount()}.
+     *
+     * @throws IllegalStateException if the order is already {@link OrderStatus.Terminal}
+     */
+    public Order confirmFill(BazaarDataOrigin origin) throws IllegalStateException {
+        if (!(status instanceof OrderStatus.Actionable)) {
+            throw new IllegalStateException("Cannot confirm fill on an order that's already terminal: " + describe());
+        }
+        if (fill.isConfirmed()) return this;
+
+        OrderFill nextFill = fill.confirmedAtCurrent();
+        OrderStatus newStatus = status.reconciledWith(fill, nextFill, originalAmount, hasExpired(), origin.timestamp());
+
+        return new Order(id, productId, side, price, originalAmount,
+                nextFill, claimedAmount, slotPosition, newStatus, placedAt, origin.timestamp(), attribution, expiresAt);
+    }
+
+    /**
+     * Returns a copy with {@code amount} added to {@code claimedAmount}, capped at
+     * {@code fill.amount()}.
+     *
+     * <p>Once {@link OrderStatus#hasUnfilledRemainder()} is {@code false} — nothing was
+     * ever left to fill — and every filled unit has now been claimed, the status becomes
+     * terminal {@link OrderStatus.Claimed} and {@code slotPosition} moves to
+     * {@link OrderSlotPosition.Terminal}.
+     *
+     * @throws IllegalStateException    if the order is already {@link OrderStatus.Terminal}
+     * @throws IllegalArgumentException if {@code amount} is negative
+     */
+    public Order withClaim(int amount, BazaarDataOrigin origin) {
+        if (!(status instanceof OrderStatus.Actionable)) {
+            throw new IllegalStateException("Cannot claim an order that's already terminal: " + describe());
+        }
+        if (amount < 0) {
+            throw new IllegalArgumentException("Claim amount must be non-negative: " + amount);
+        }
+
+        int claim = (int) Math.min((long) claimedAmount + amount, fill.amount());
+        OrderFill nextFill = fill.withMinimumConfirmed(claim);
+        boolean fullyResolved = !status.hasUnfilledRemainder() && claim >= nextFill.amount();
+
+        OrderStatus newStatus = fullyResolved ? new OrderStatus.Claimed(origin.timestamp()) : status;
+        OrderSlotPosition newPos = fullyResolved ? OrderSlotPosition.Terminal.INSTANCE : slotPosition;
+
+        return new Order(id, productId, side, price, originalAmount,
+                nextFill, claim, newPos, newStatus,
+                placedAt, origin.timestamp(), attribution, expiresAt);
+    }
+
+    // ── Display ───────────────────────────────────────────────────────────────
 
     @Override
-    public void subscribe() {
-        EVENT_BUS.register(this);
-    }
-
-    /**
-     * Starts tracking this order: resolves its initial pricing position and puts it on the event bus.
-     *
-     * <p>An order is registered on the bus if and only if it belongs to the currently loaded profile's
-     * order list, so this is only for {@link OrderUtil} to call — either when an order is first tracked
-     * or when a profile's stored orders are loaded.
-     */
-    void attach() {
-        // Seeds the pricing position without notifying.
-        findPricingPosition().ifPresent(position -> this.pricingPosition = position);
-
-        subscribe();
-    }
-
-    /**
-     * Stops tracking this order. Without it a discarded order stays subscribed for the rest of the
-     * session and keeps reacting to every {@link BazaarDataUpdateEvent}. Safe no-op if never attached.
-     */
-    void detach() {
-        EVENT_BUS.unregister(this);
-    }
-
-    @Subscription
-    private void onDataUpdate(BazaarDataUpdateEvent event) {
-        handleOutbidStatusChange();
-    }
-
-    @Subscription
-    private void onUserOrderChange(UserOrdersChangeEvent event) {
-        if (event.getChangeType() == UserOrdersChangeEvent.ChangeTypes.REMOVE || event.getOrder() != this) {
-            return;
-        }
-
-        handleOutbidStatusChange();
-    }
-
-    private void handleOutbidStatusChange() {
-        Optional<PricingPosition> pricingPositionOptional = findPricingPosition();
-
-        if (pricingPositionOptional.isEmpty()) {
-            return;
-        }
-
-        PricingPosition newPosition = pricingPositionOptional.get();
-
-        if (this.pricingPosition != newPosition) {
-            this.pricingPosition = newPosition;
-            onOutbid(newPosition == PricingPosition.OUTBID);
-        }
-    }
-
-    private void onOutbid(boolean isOutbid) {
-        NotificationsConfig.NotificationSettings settings = NotificationsConfig.ORDER_NOTIFICATIONS_OUTBID;
-
-        // Only the guards that apply to every channel gate the method; each channel then checks its
-        // own toggle, so chat, sound and auto-open are independent as the config presents them.
-        if (!settings.isEnabled() || !OrderUtil.getUserOrders().contains(this)) {
-            return;
-        }
-
-        if (getStatus() == OrderStatus.FILLED) {
-            return;
-        }
-
-        if (isOutbid) {
-            if (settings.autoOpenBazaar) {
-                OrderUtil.openBazaar();
-            }
-
-            if (settings.emitClientSound && Minecraft.getInstance().player != null) {
-                SoundUtil.notifyMultipleTimes(OUTBID_ORDER_NOTIFICATIONS);
-            }
-
-            if (settings.emitChatMessage) {
-                MutableComponent message = OutbidOrderHandler.getOutbidMessage(this);
-
-                if (DeveloperConfig.DEVELOPER_MODE_TOGGLE) {
-                    message.append(Component.literal(". Market Price: " + this.getMarketPrice(this.getTransactionType().getSide()) + " Order Price: " + this.getPricePerItem()));
-                }
-
-                Util.tickExecuteLater(2, () -> PlayerActionUtil.notifyChatCommand(message, "managebazaarorders"));
-            }
-
-            return;
-        }
-
-        if (!settings.emitChatMessage) {
-            return;
-        }
-
-        MutableComponent message = getPricingPosition() == PricingPosition.COMPETITIVE
-                ? OutbidOrderHandler.getCompetitiveMessage(this)
-                : OutbidOrderHandler.getMatchedMessage(this);
-
-        Util.tickExecuteLater(2, () -> PlayerActionUtil.notifyAll(message));
-    }
-
-
-    /**
-     * @return index of this order within the persisted user order list.
-     */
-    public int getIndex() {
-        return OrderUtil.getUserOrders().indexOf(this);
-    }
-
-    /**
-     * Updates the tracked filled amount and automatically marks the order as filled when the volume is reached.
-     */
-    public void setAmountFilled(int amountFilled) {
-        this.amountFilled = amountFilled;
-
-        if (this.amountFilled >= volume) {
-            setFilled();
-        } else {
-            this.status = OrderStatus.SET;
-        }
-    }
-
-    /**
-     * Marks the order as fully filled and syncs the filled amount with the expected volume.
-     */
-    public void setFilled() {
-        this.amountFilled = volume;
-        this.status = OrderStatus.FILLED;
-    }
-
-    /**
-     * Removes this order from the tracked user orders list and notifies listeners.
-     */
-    public void removeFromUserOrders() {
-        List<Order> userOrders = UserOrdersStorage.INSTANCE.get();
-
-        if (userOrders == null || !userOrders.remove(this)) {
-            Util.notifyError("Error removing " + name + " from user orders. Item couldn't be found.", null);
-        }
-
-        new UserOrdersChangeEvent(this, UserOrdersChangeEvent.ChangeTypes.REMOVE).post(EVENT_BUS);
-
-        detach();
-
-        UserOrdersStorage.INSTANCE.save();
+    public @NotNull String describe() {
+        return "#%s %s %s %s/%dx@%s %s %s | %s".formatted(
+                id().toString().substring(0, 6),
+                productId(), side(), fill().describe(), originalAmount(),
+                price().describe(), slotPosition().describe(), attribution().describe(),
+                status().describe());
     }
 }

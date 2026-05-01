@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
+import com.github.mkram17.bazaarutils.utils.codecs.EnumCodec;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import lombok.Getter;
 
 import java.util.Objects;
@@ -38,16 +38,7 @@ public final class TransactionType {
         BUY,
         SELL;
 
-        public static final Codec<Side> CODEC = Codec.STRING.comapFlatMap(
-                raw -> {
-                    try {
-                        return DataResult.success(Side.valueOf(raw));
-                    } catch (IllegalArgumentException e) {
-                        return DataResult.error(() -> "Unknown TransactionType.Side: " + raw);
-                    }
-                },
-                Enum::name
-        );
+        public static final Codec<Side> CODEC = EnumCodec.of(Side.class);
 
         /**
          * Returns the opposite player intent side.
