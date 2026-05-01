@@ -81,7 +81,7 @@ public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount imp
     @ShowIf(SignInputHelper.TransactionAmount.WhenFixedStrategy.class)
     public int fixedAmount = 1;
 
-    public TransactionType transactionType = TransactionType.of(TransactionType.Side.SELL, TransactionType.Method.ORDER);
+    public TransactionType transactionType = TransactionType.SELL_OFFER;
 
     @Override
     public ItemRef getItemRef() {
@@ -113,9 +113,7 @@ public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount imp
     protected OptionalInt computeMaxValue(TransactionState state) {
         return OptionalInt.of(state.playerInventory().getNonEquipmentItems().stream()
                 .filter(stack -> !stack.isEmpty())
-                .filter(stack -> Optional.ofNullable(stack.getCustomName())
-                        .map(Component::getString)
-                        .flatMap(ProductInfo::fromDisplayName)
+                .filter(stack -> ProductInfo.fromItemStack(stack)
                         .map(info -> info.getProductId().equals(state.productInfo().getProductId()))
                         .orElse(false))
                 .mapToInt(ItemStack::getCount)
