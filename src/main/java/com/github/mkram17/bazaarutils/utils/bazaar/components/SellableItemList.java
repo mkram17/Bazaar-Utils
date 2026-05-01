@@ -2,14 +2,15 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,11 +52,11 @@ public record SellableItemList(
             Pattern.compile("(?<volume>[\\d,]+)x (?<product>.+?) for (?<price>[\\d,.]+) coins");
 
     /** Shared item-line parser used by both {@link InstantSellParser#parseInstantSellOrders} and {@link SellSacksParser#parseSackOrders}. */
-    static SellableItemList parse(ItemStack stack, String logContext) {
+    static SellableItemList parse(ItemInfo item, String logContext) {
         List<OrderInfo> items = new ArrayList<>();
         Optional<OtherItems> otherItems = Optional.empty();
 
-        for (Component line : LoreParser.lines(stack)) {
+        for (Component line : LoreParser.lines(item.itemStack())) {
             String plain = Util.stripFormatCodes(line.getString());
             Matcher matcher = ITEM_LINE_PATTERN.matcher(plain);
             if (!matcher.find()) continue;
@@ -63,7 +64,7 @@ public record SellableItemList(
             String product = matcher.group("product").trim();
 
             try {
-                int volume = Util.parseNumber(matcher.group("volume"));
+                int volume = AbbreviationScale.parseInt(matcher.group("volume"));
 
                 // Items with no buy orders appear with 0 quantity — skip them
                 // rather than dividing by zero or producing a meaningless order.

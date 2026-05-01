@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import net.minecraft.world.item.ItemStack;
+import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 
 /**
  * @see com.github.mkram17.bazaarutils.data.SellableAPI
@@ -20,8 +20,8 @@ public final class SellSacksParser {
      *  <li>{@code PRODUCTS_CATALOG_PAGE}: {@code BazaarSlots.PRODUCTS_CATALOG_PAGE.SELL_SACKS}</li>
      * </ul>
      */
-    public static SellableItemList parseSackOrders(ItemStack sellSacksStack) {
-        var parsed = SellableItemList.parse(sellSacksStack, "parseSackOrders");
+    public static SellableItemList parseSackOrders(ItemInfo sellSacksItem) {
+        var parsed = SellableItemList.parse(sellSacksItem, "parseSackOrders");
 
         PlayerActionUtil.notifyAll(
                 "SellSacks parsed: %d known items | %d folded to \"Other Items\""
