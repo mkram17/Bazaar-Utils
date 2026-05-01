@@ -52,7 +52,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
 
                 return d == (long) d
                         ? String.valueOf((long) d)
-                        : String.valueOf(Util.truncateNum(d));
+                        : String.valueOf(PriceInfo.truncateNum(d));
             }
         }
 
