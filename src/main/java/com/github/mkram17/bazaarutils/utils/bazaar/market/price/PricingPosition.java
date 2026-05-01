@@ -54,16 +54,15 @@ public enum PricingPosition {
 
     /**
      * Evaluates competitive standing from ahead-level count, market {@link PriceLevel.Occupancy},
-     * and the player's own tolerated occupancy under {@code basis}.
+     * and the player's own tolerated occupancy under {@link PriceLevel#ownershipBasis()}.
      */
     public static @NotNull PricingPosition of(
             int ahead,
             @NotNull PriceLevel.Occupancy market,
-            @NotNull PriceLevel.Occupancy toleratedSelf,
-            @NotNull PriceLevel.Basis basis) {
+            @NotNull PriceLevel.Occupancy toleratedSelf) {
         if (ahead > 0) return OUTBID;
 
-        return basis.hasExternal(market, toleratedSelf) ? MATCHED : COMPETITIVE;
+        return !toleratedSelf.covers(market, PriceLevel.ownershipBasis()) ? MATCHED : COMPETITIVE;
     }
 
     /**
@@ -88,21 +87,15 @@ public enum PricingPosition {
         }
 
         /**
-         * Classifies this standing into a {@link PricingPosition} under explicit {@code basis}.
+         * Classifies this standing into a {@link PricingPosition} under {@link PriceLevel#ownershipBasis()}.
          *
          * @param selfOutbid when {@code true}, only {@link #subject()} is excluded from external
          *                   competition; when {@code false}, all {@link #own()} orders are excluded
-         * @param basis      which occupancy coordinates to compare against market supply
          *
          * @return the resulting competitive position
          */
-        public @NotNull PricingPosition classify(boolean selfOutbid, @NotNull PriceLevel.Basis basis) {
-            return of(ahead, market, selfOutbid ? subject : own, basis);
-        }
-
-        /** @see #classify(boolean, PriceLevel.Basis) */
         public @NotNull PricingPosition classify(boolean selfOutbid) {
-            return classify(selfOutbid, PriceLevel.ownershipBasis());
+            return of(ahead, market, selfOutbid ? subject : own);
         }
 
         @Override

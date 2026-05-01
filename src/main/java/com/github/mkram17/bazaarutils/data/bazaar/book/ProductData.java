@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.book;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
+import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedMap;
 import com.google.common.collect.Sets;
 import lombok.Getter;
@@ -196,9 +197,55 @@ public final class ProductData implements ProductInfo {
         return sideFor(type).updateOverlay(ops, origin);
     }
 
-    /** Walks this side's tradable book in price order, decrementing each level {@code op} admits. */
-    public boolean walk(@NotNull PriceType type, @NotNull WalkOp op, @NotNull BazaarDataOrigin.UserPositionEvent origin) {
+    /**
+     * Walks this side's tradable book in price order, decrementing each level {@code op} admits.
+     *
+     * @return the exact set of prices whose overlay changed, or empty if no level was mutated.
+     */
+    public @NotNull ImmutableSet<Double> walk(@NotNull PriceType type, @NotNull WalkOp op, @NotNull BazaarDataOrigin.UserPositionEvent origin) {
         return sideFor(type).walk(op, origin);
+    }
+
+    /** Outcome of an atomic single-level truncation reconciliation attempt. */
+    public enum ReconciliationResult {
+        /** Reconciliation succeeded and wrote a new overlay level (or vacated tombstone). */
+        APPLIED_CHANGED,
+        /** Reconciliation succeeded and the prevailing level already matched — no write needed. */
+        APPLIED_UNCHANGED,
+        /** Level was absent, shared with external orders, or outside the trust band — caller should apply nominal mutations. */
+        FALLBACK
+    }
+
+    /** Closed signed interval {@code [min, max]} of acceptable post-nominal volume residuals for reconciliation. */
+    public record ResidualBounds(long min, long max) {
+        public ResidualBounds {
+            if (min > max) {
+                throw new IllegalArgumentException(
+                        "ResidualBounds min (%d) must be <= max (%d)".formatted(min, max));
+            }
+        }
+
+        /** Returns {@code true} when {@code residual} sits inside {@code [min - target.lowerSlack(), max + target.upperSlack()]}. */
+        public boolean contains(long residual, @NotNull PriceLevel.Occupancy target) {
+            return residual >= min - target.lowerSlack() && residual <= max + target.upperSlack();
+        }
+    }
+
+    /**
+     * Atomically reconciles {@code price} on {@code type}'s side against post-transition own
+     * {@code target} occupancy when the unclamped result of applying {@code (netVolumeDelta, netCountDelta)}
+     * proves no external orders rest here and its residual against {@code target.totalVolume()} lies
+     * within {@code residualBounds} widened by {@code target}'s own truncation slack.
+     */
+    public @NotNull ReconciliationResult reconcile(
+            @NotNull PriceType type,
+            double price,
+            long netVolumeDelta,
+            int netCountDelta,
+            @NotNull PriceLevel.Occupancy target,
+            @NotNull ResidualBounds residualBounds,
+            @NotNull BazaarDataOrigin.UserPositionEvent origin) {
+        return sideFor(type).reconcile(price, netVolumeDelta, netCountDelta, target, residualBounds, origin);
     }
 
     /**
@@ -598,12 +645,12 @@ public final class ProductData implements ProductInfo {
          * level {@code op} admits by however much of its remaining budget it can
          * take.
          *
-         * @return {@code true} if any level was mutated.
+         * @return the exact set of prices whose overlay changed, or empty if none.
          */
-        synchronized boolean walk(@NotNull WalkOp op, @NotNull BazaarDataOrigin.UserPositionEvent origin) {
+        synchronized @NotNull ImmutableSet<Double> walk(@NotNull WalkOp op, @NotNull BazaarDataOrigin.UserPositionEvent origin) {
             var book = tradableLevels();
             long remaining = op.budget();
-            boolean changed = false;
+            ImmutableSet.Builder<Double> mutated = null;
 
             for (var entry : book.entrySet()) {
                 if (remaining <= 0L) break;
@@ -612,17 +659,64 @@ public final class ProductData implements ProductInfo {
 
                 long taking = Math.min(remaining, entry.getValue().totalVolume());
                 if (applyOverlayUnchecked(price, OverlayOp.decrement(taking, false), origin) == OverlayOutcome.CHANGED) {
-                    changed = true;
+                    if (mutated == null) mutated = ImmutableSet.builder();
+                    mutated.add(price);
                 }
                 remaining -= taking;
             }
 
-            if (changed) {
+            if (mutated != null) {
                 lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
                 invalidate();
+                return mutated.build();
             }
 
-            return changed;
+            return ImmutableSet.of();
+        }
+
+        synchronized @NotNull ReconciliationResult reconcile(
+                double price,
+                long netVolumeDelta,
+                int netCountDelta,
+                @NotNull PriceLevel.Occupancy target,
+                @NotNull ResidualBounds residualBounds,
+                @NotNull BazaarDataOrigin.UserPositionEvent origin) {
+            var priorOverlay = overlay.get(price);
+            if (priorOverlay != null && !origin.outranks(priorOverlay.origin())) {
+                return ReconciliationResult.APPLIED_UNCHANGED;
+            }
+
+            var seed = seedAt(price);
+            if (seed == null || !seed.hasLiquidity()) {
+                return ReconciliationResult.FALLBACK;
+            }
+
+            int unclampedCount = seed.orderCount() + netCountDelta;
+            if (unclampedCount > target.orderCount()) {
+                return ReconciliationResult.FALLBACK;
+            }
+
+            long unclampedVolume = seed.totalVolume() + netVolumeDelta;
+            long residual = unclampedVolume - target.totalVolume();
+            if (!residualBounds.contains(residual, target)) {
+                return ReconciliationResult.FALLBACK;
+            }
+
+            long reconciledVolume = target.hasVolume()
+                    ? Math.clamp(unclampedVolume, target.minVolume(), target.maxVolume())
+                    : 0L;
+            PriceLevel.Occupancy nextOccupancy = reconciledVolume > 0L
+                    ? PriceLevel.Occupancy.of(reconciledVolume, target.orderCount())
+                    : PriceLevel.Occupancy.EMPTY;
+
+            if (seed.totalVolume() == nextOccupancy.totalVolume() && seed.orderCount() == nextOccupancy.orderCount()) {
+                return ReconciliationResult.APPLIED_UNCHANGED;
+            }
+
+            overlay.put(price, PriceLevel.of(price, nextOccupancy, origin));
+            lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
+
+            return ReconciliationResult.APPLIED_CHANGED;
         }
     }
 

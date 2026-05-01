@@ -4,13 +4,14 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation.AttributedFills.Attribution;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation.MutationOutcome.LevelObservation;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
+import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.misc.NotificationType;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.Maps;
@@ -36,27 +37,43 @@ import java.util.stream.Collectors;
  * other known position too.
  */
 public final class FillInference {
-    public record Result(@NotNull Set<String> changedProducts, @NotNull Map<ProfileKey, List<Order>> committedByProfile) {
+    private FillInference() {}
+
+    /**
+     * Grace window applied to {@link BazaarDataOrigin.ApiSnapshot} timestamps: Hypixel's
+     * {@code lastUpdated} reflects cache publication time rather than book capture time, so
+     * an order placed shortly before {@code lastUpdated} may not yet appear in the snapshot.
+     */
+    private static final long API_SNAPSHOT_SETTLE_GRACE_MS = 5_000L;
+
+    public record Result(
+            @NotNull Set<String> changedProducts,
+            @NotNull Map<ProfileKey, List<Order>> committedByProfile,
+            @NotNull List<UserOrderEvent> events
+    ) {
 
         public static @NotNull Result empty() {
-            return new Result(Set.of(), Map.of());
+            return new Result(Set.of(), Map.of(), List.of());
         }
 
         /** {@code key}'s post-write list from this pass, or {@code fallback} if this pass didn't touch {@code key}. */
         public @NotNull List<Order> ordersOrElse(@NotNull ProfileKey key, @NotNull List<Order> fallback) {
             return committedByProfile.getOrDefault(key, fallback);
         }
+
+        public void postEvents() {
+            events.forEach(event -> event.post(BazaarUtils.EVENT_BUS));
+        }
     }
 
-    private FillInference() {}
-
-    static @NotNull List<OrderDelta.Update<BazaarDataOrigin>> infer(
-            @NotNull List<Order> productOrders,
-            @NotNull Eligibility eligibility,
-            @NotNull BookMutation.MutationOutcome outcome,
-            @NotNull BazaarDataOrigin origin) {
-        return Inference.run(productOrders, eligibility, outcome, origin);
+    public record ApplyResult(@NotNull List<Order> primaryOrders, @NotNull Result settled) {
+        public @NotNull List<Order> finalOrders(@NotNull ProfileKey key) {
+            return settled.ordersOrElse(key, primaryOrders);
+        }
     }
+
+    private record InferredFill(@NotNull Order before, int delta) {}
+
 
     /**
      * Infers fill progress from {@code outcomes} across every known profile's tracked
@@ -65,351 +82,316 @@ public final class FillInference {
     public static @NotNull Result settle(
             @NotNull Collection<BookMutation.MutationOutcome> outcomes,
             @NotNull BazaarDataOrigin origin, @NotNull Eligibility eligibility) {
-        return Settlement.settle(outcomes, origin, eligibility);
+        if (outcomes.isEmpty()) return Result.empty();
+
+        var allKnown = UserOrdersStorage.allKnown();
+        if (allKnown.isEmpty()) return Result.empty();
+
+        List<Order> union = allKnown.values().stream().flatMap(List::stream).toList();
+        if (union.isEmpty()) return Result.empty();
+
+        ImmutableListMultimap<String, Order> ordersByProduct = Multimaps.index(union, Order::productId);
+
+        // Fold outcomes by productId and skip any product with no tracked orders (avoids O(1500 × orders) scans).
+        Map<String, BookMutation.MutationOutcome> outcomesByProduct = new LinkedHashMap<>();
+        for (var outcome : outcomes) {
+            var book = outcome.book();
+            if (book == null) continue;
+
+            String productId = book.getProductId();
+            if (!ordersByProduct.containsKey(productId)) continue;
+
+            outcomesByProduct.merge(productId, outcome, BookMutation.MutationOutcome::merge);
+        }
+        if (outcomesByProduct.isEmpty()) return Result.empty();
+
+        Map<UUID, ProfileKey> ownerOf = new HashMap<>();
+        allKnown.forEach((profile, orders) -> {
+            for (Order order : orders) {
+                ownerOf.putIfAbsent(order.id(), profile);
+            }
+        });
+
+        var allInferences = new ArrayList<InferredFill>();
+        for (var entry : outcomesByProduct.entrySet()) {
+            allInferences.addAll(inferProduct(ordersByProduct.get(entry.getKey()), eligibility, entry.getValue(), origin));
+        }
+        if (allInferences.isEmpty()) return Result.empty();
+
+        ImmutableListMultimap<ProfileKey, InferredFill> byOwner =
+                Multimaps.index(allInferences, inf -> ownerOf.get(inf.before().id()));
+
+        var committed = new HashMap<ProfileKey, List<Order>>();
+        var changedProducts = new LinkedHashSet<String>();
+        var emittedEvents = new ArrayList<UserOrderEvent>();
+        byOwner.asMap().forEach((owner, inferences) ->
+                persist(owner, List.copyOf(inferences), origin, changedProducts, emittedEvents)
+                        .ifPresent(list -> committed.put(owner, list)));
+
+        return new Result(Set.copyOf(changedProducts), Map.copyOf(committed), List.copyOf(emittedEvents));
     }
 
     /**
      * Applies {@code operation} to {@code key}'s storage, then infers and persists
-     * fill progress from {@code outcomes} across every known profile. Returns the
-     * post-persist list for {@code key} specifically.
+     * fill progress from {@code outcomes} across every known profile. Returns both
+     * {@code key}'s direct primary write and the settlement {@link Result}.
      */
-    public static @NotNull Result applyAndSettle(
+    public static @NotNull ApplyResult applyAndSettle(
             @NotNull ProfileKey key, @NotNull Collection<BookMutation.MutationOutcome> outcomes,
             @NotNull BazaarDataOrigin.UserPositionEvent origin, @NotNull UserOrdersStorage.StorageOp operation) {
-        return Settlement.applyAndSettle(key, outcomes, origin, operation);
+        List<Order> primary = UserOrdersStorage.apply(key, operation);
+        return new ApplyResult(primary, settle(outcomes, origin, Eligibility.SESSION));
     }
 
     /**
-     * Extra, caller-supplied filtering on top of the fixed rules every inference pass
-     * already applies (matching product, open, not yet expired, not updated after this
-     * observation). {@link #ALWAYS} imposes nothing further.
+     * Authoritative gate deciding which tracked orders may participate in a fill-inference
+     * pass for a given {@link ProductData}, {@link BookMutation.MutationOutcome}, and
+     * {@link BazaarDataOrigin}.
      */
     @FunctionalInterface
     public interface Eligibility {
-        boolean accepts(@NotNull Order order, @NotNull BookMutation.MutationOutcome outcome);
+        boolean accepts(
+                @NotNull Order order,
+                @NotNull ProductData data,
+                @NotNull BookMutation.MutationOutcome outcome,
+                @NotNull BazaarDataOrigin origin);
 
-        /** Accepts every order the fixed rules already let through. */
-        Eligibility ALWAYS = (_, _) -> true;
-
-        Eligibility SESSION = (order, outcome) -> eligibleOrder(order, outcome, TimeUtil.getModInitEpochMs());
-
-        /**
-         * Eligible when the read has standing over the order's price and the mod has
-         * tracked the order continuously: touched this session, or its level proven gone
-         * outright. The market moves while the mod is off, so a level resting at a resumed
-         * order's price may not be the level the order sat in; the original may have
-         * emptied and a new one been placed at the same price. Diffing against it would
-         * credit that level's volume to this order. A vanished level has no such
-         * ambiguity: nothing rests there, whatever happened in between.
-         */
-        private static boolean eligibleOrder(@NotNull Order order, @NotNull BookMutation.MutationOutcome outcome, long sessionStart) {
-            if (!order.hasKnownPrice()) return false;
-
-            var group = PriceGroup.of(order);
-            if (!outcome.covers(group)) return false;
-            if (order.placedAt() >= sessionStart || order.lastUpdatedAt() >= sessionStart) return true;
-
-            return outcome.observe(group) instanceof BookMutation.MutationOutcome.LevelObservation.ProvenAbsent;
-        }
-    }
-
-    private static final class Inference {
-        private Inference() {}
-
-        /**
-         * Groups {@code productOrders} (already scoped to {@code outcome}'s product) by
-         * {@link PriceGroup} and infers a fill delta for each group independently.
-         */
-        static @NotNull List<OrderDelta.Update<BazaarDataOrigin>> run(
-                @NotNull List<Order> productOrders, @NotNull Eligibility eligibility,
-                @NotNull BookMutation.MutationOutcome outcome, @NotNull BazaarDataOrigin origin) {
-            var data = outcome.book();
-            if (data == null) {
-                Util.logMessage("%s — Fill inference: skipped, mutation outcome carries no registered book".formatted(origin.describe()));
-
-                return List.of();
-            }
-
-            var eligible = eligibleOrders(productOrders, data, origin, eligibility, outcome);
-
-            if (eligible.isEmpty()) {
-                if (!productOrders.isEmpty()) {
-                    Util.logMessage("%s — Fill inference: %s — every candidate order filtered out before grouping".formatted(
-                            origin.describe(), data.getProductId()));
-                }
-
-                return List.of();
-            }
-
-            ImmutableListMultimap<PriceGroup, Order> grouped = Multimaps.index(eligible, PriceGroup::of);
-
-            var result = new ArrayList<OrderDelta.Update<BazaarDataOrigin>>();
-            for (var entry : grouped.asMap().entrySet()) {
-                result.addAll(level(entry.getKey(), List.copyOf(entry.getValue()), outcome, origin));
-            }
-
-            return List.copyOf(result);
-        }
-
-        /**
-         * Narrows {@code productOrders} to this product, still open, not yet past its own
-         * expiry, and not updated more recently than {@code origin} itself, before
-         * finally applying whatever {@code eligibility} additionally requires.
-         */
-        private static @NotNull List<Order> eligibleOrders(
-                @NotNull List<Order> productOrders, @NotNull ProductData data,
-                @NotNull BazaarDataOrigin origin, @NotNull Eligibility eligibility,
-                @NotNull BookMutation.MutationOutcome outcome) {
+        default @NotNull List<Order> filter(
+                @NotNull List<Order> productOrders,
+                @NotNull ProductData data,
+                @NotNull BookMutation.MutationOutcome outcome,
+                @NotNull BazaarDataOrigin origin) {
             return productOrders.stream()
-                    .filter(order -> order.productId().equals(data.getProductId()))
-                    .filter(Order::isOpen)
-                    .filter(order -> order.effectiveExpiresAt() > origin.timestamp())
-                    // An order written after this observation cannot be evidenced by it —
-                    // whatever the book shows, it predates what we already know.
-                    .filter(order -> order.lastUpdatedAt() <= origin.timestamp())
-                    .filter(order -> eligibility.accepts(order, outcome))
+                    .filter(order -> accepts(order, data, outcome, origin))
                     .toList();
         }
 
-        /**
-         * Resolves one price group's current level and its batch attribution metadata,
-         * then dispatches to {@link #vanished} or {@link #volumeDelta} depending on
-         * whether the level still exists.
-         */
-        private static @NotNull List<OrderDelta.Update<BazaarDataOrigin>> level(
-                @NotNull PriceGroup group, @NotNull List<Order> orders,
-                @NotNull BookMutation.MutationOutcome outcome, @NotNull BazaarDataOrigin origin) {
-            var sorted = orders.stream().sorted(Order.byFillPriority(group.type())).toList();
-            var attribution = outcome.attributed().at(group);
+        Eligibility SESSION = (order, data, outcome, origin) ->
+                eligibleOrder(order, data, outcome, origin, TimeUtil.getModInitEpochMs());
 
-            return outcome.observe(group).fold(
-                    level -> volumeDelta(group, sorted, level, attribution, origin),
-                    () -> vanished(group, sorted, attribution, origin),
-                    () -> {
-                        Util.logMessage("%s — Fill inference: no entry @ %.4f, %d order(s), but read has no standing to call it absent"
-                                .formatted(origin.describe(), group.price(), sorted.size()));
-
-                        return List.of();
-                    });
+        static @NotNull Eligibility forSession(long sessionStart) {
+            return (order, data, outcome, origin) ->
+                    eligibleOrder(order, data, outcome, origin, sessionStart);
         }
 
         /**
-         * A price group whose level no longer resolves at all and is proven absent.
-         * Every remaining unfilled unit across the group's still-open orders is distributed
-         * via {@link #allocateFifo} (storage already reflects any direct fill attribution
-         * committed earlier in this batch).
+         * Eligible when the order belongs to {@code data}, is open with a known price,
+         * unexpired, predates this observation (with a settle grace window on
+         * {@link BazaarDataOrigin.ApiSnapshot} to absorb publication-vs-capture lag),
+         * lies within {@code outcome}'s affected scope, and has session continuity
+         * (touched this session, or its level proven gone outright).
          */
-        private static @NotNull List<OrderDelta.Update<BazaarDataOrigin>> vanished(
-                @NotNull PriceGroup group, @NotNull List<Order> sorted,
-                @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin) {
-            long totalRemaining = sorted.stream().mapToLong(Order::unfilledAmount).sum();
-            if (totalRemaining <= 0) {
-                Util.logMessage("%s — Fill inference: level vanished @ %.4f, %d order(s), no shortfall (Δ%d attributed this batch)".formatted(
-                        origin.describe(), group.price(), sorted.size(), attribution.volume()));
+        private static boolean eligibleOrder(
+                @NotNull Order order,
+                @NotNull ProductData data,
+                @NotNull BookMutation.MutationOutcome outcome,
+                @NotNull BazaarDataOrigin origin,
+                long sessionStart) {
+            if (!order.productId().equals(data.getProductId())) return false;
+            if (!order.isOpen() || !order.hasKnownPrice()) return false;
+            if (order.effectiveExpiresAt() <= origin.timestamp()) return false;
 
-                return List.of();
-            }
+            long cutoff = origin instanceof BazaarDataOrigin.ApiSnapshot
+                    ? origin.timestamp() - API_SNAPSHOT_SETTLE_GRACE_MS
+                    : origin.timestamp();
+            if (order.lastUpdatedAt() > cutoff) return false;
 
-            Util.logMessage("%s — Fill inference: level vanished @ %.4f, %d order(s), Δ%d".formatted(
-                    origin.describe(), group.price(), sorted.size(), totalRemaining));
+            var group = PriceGroup.of(order);
+            if (!outcome.affects(group)) return false;
+            if (order.placedAt() >= sessionStart || order.lastUpdatedAt() >= sessionStart) return true;
 
-            return allocateFifo(sorted, totalRemaining, attribution, origin);
-        }
-
-        /**
-         * A price group whose level still exists. Requires {@code expected} to cover
-         * {@code level}'s occupancy under {@link PriceLevel#ownershipBasis()} — since
-         * extra external volume or orders mean we cannot tell whose volume moved.
-         * Because storage already reflects any direct fill attribution committed earlier
-         * in this batch, {@code expected.totalVolume() - level.totalVolume()} is the exact
-         * residual shortfall to distribute via {@link #allocateFifo}.
-         */
-        private static @NotNull List<OrderDelta.Update<BazaarDataOrigin>> volumeDelta(
-                @NotNull PriceGroup group, @NotNull List<Order> sorted, @NotNull PriceLevel<?> level,
-                @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin) {
-            var expected = PriceLevel.Occupancy.foldMap(sorted, order -> PriceLevel.Occupancy.of(order.unfilledAmount(), 1));
-            if (!level.isExclusivelyOccupiedBy(expected)) {
-                Util.logMessage("%s — Fill inference: skipped @ %.4f, market=(%s) vs expected=(%s) — not exclusive".formatted(
-                        origin.describe(), group.price(), level.occupancy().describe(), expected.describe()));
-
-                return List.of();
-            }
-
-            long totalDelta = expected.totalVolume() - level.totalVolume();
-            if (totalDelta <= 0) {
-                Util.logMessage("%s — Fill inference: no shortfall @ %.4f, %d order(s), expected=%d level=%d attributed=%d".formatted(
-                        origin.describe(), group.price(), sorted.size(), expected.totalVolume(), level.totalVolume(), attribution.volume()));
-
-                return List.of();
-            }
-
-            Util.logMessage("%s — Fill inference: level delta @ %.4f, %d order(s), Δ%d (Δ%d attributed this batch)".formatted(
-                    origin.describe(), group.price(), sorted.size(), totalDelta, attribution.volume()));
-
-            return allocateFifo(sorted, totalDelta, attribution, origin);
-        }
-
-        /**
-         * Distributes {@code totalDelta} across {@code sortedByQueue} in order, capping
-         * each order at its own remaining capacity.
-         *
-         * <p>Orders {@code attribution} doesn't include are filled first, in full, before any
-         * leftover falls to one it does — so any unattributed shortfall belongs on a sibling
-         * before it belongs back on an order this same batch already touched directly.
-         */
-        private static @NotNull List<OrderDelta.Update<BazaarDataOrigin>> allocateFifo(
-                @NotNull List<Order> sortedByQueue, long totalDelta,
-                @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin) {
-            var results = new ArrayList<OrderDelta.Update<BazaarDataOrigin>>();
-
-            // Unattributed orders first, in full; ones already attributed only for whatever's left over.
-            Map<Boolean, List<Order>> passes = sortedByQueue.stream()
-                    .collect(Collectors.partitioningBy(order -> attribution.test(order.id())));
-
-            long remaining = totalDelta;
-            for (boolean attributed : new boolean[] { false, true }) {
-                for (Order order : passes.get(attributed)) {
-                    if (remaining <= 0) break;
-
-                    int canFill = order.unfilledAmount();
-                    int delta = (int) Math.min(remaining, canFill);
-                    if (delta <= 0) continue;
-
-                    results.add(OrderDelta.Update.fill(order, order.withFill(delta, origin), BookMutation.none()));
-                    remaining -= delta;
-                }
-            }
-
-            return results;
+            return outcome.observe(group) instanceof LevelObservation.ProvenAbsent;
         }
     }
 
-    private static final class Settlement {
-        private Settlement() {}
+    // ── Inference ────────────────────────────────────────────────────────────
 
-        /**
-         * Unions every known profile's orders indexed by {@code productId}, folds any
-         * duplicate-product outcomes, runs inference only on products that actually have
-         * tracked orders, and splits the resulting updates back out by owning profile at
-         * the final {@link Persistence#apply} call.
-         */
-        static @NotNull Result settle(
-                @NotNull Collection<BookMutation.MutationOutcome> outcomes,
-                @NotNull BazaarDataOrigin origin, @NotNull Eligibility eligibility) {
-            if (outcomes.isEmpty()) return Result.empty();
+    private static @NotNull List<InferredFill> inferProduct(
+            @NotNull List<Order> productOrders, @NotNull Eligibility eligibility,
+            @NotNull BookMutation.MutationOutcome outcome, @NotNull BazaarDataOrigin origin) {
+        var data = outcome.book();
+        if (data == null) {
+            Util.logMessage("%s — Fill inference: skipped, mutation outcome carries no registered book".formatted(origin.describe()));
 
-            var allKnown = UserOrdersStorage.allKnown();
-            if (allKnown.isEmpty()) return Result.empty();
-
-            List<Order> union = allKnown.values().stream().flatMap(List::stream).toList();
-            if (union.isEmpty()) return Result.empty();
-
-            ImmutableListMultimap<String, Order> ordersByProduct = Multimaps.index(union, Order::productId);
-
-            // Fold outcomes by productId and skip any product with no tracked orders (avoids O(1500 × orders) scans).
-            Map<String, BookMutation.MutationOutcome> outcomesByProduct = new LinkedHashMap<>();
-            for (var outcome : outcomes) {
-                var book = outcome.book();
-                if (book == null) continue;
-
-                String productId = book.getProductId();
-                if (!ordersByProduct.containsKey(productId)) continue;
-
-                outcomesByProduct.merge(productId, outcome, BookMutation.MutationOutcome::merge);
-            }
-            if (outcomesByProduct.isEmpty()) return Result.empty();
-
-            Map<UUID, ProfileKey> ownerOf = new HashMap<>();
-            allKnown.forEach((profile, orders) -> {
-                for (Order order : orders) {
-                    ownerOf.putIfAbsent(order.id(), profile);
-                }
-            });
-
-            var allUpdates = new ArrayList<OrderDelta.Update<BazaarDataOrigin>>();
-            for (var entry : outcomesByProduct.entrySet()) {
-                var productOrders = ordersByProduct.get(entry.getKey());
-                allUpdates.addAll(Inference.run(productOrders, eligibility, entry.getValue(), origin));
-            }
-            if (allUpdates.isEmpty()) return Result.empty();
-
-            ImmutableListMultimap<ProfileKey, OrderDelta.Update<BazaarDataOrigin>> byOwner =
-                    Multimaps.index(allUpdates, update -> ownerOf.get(update.before().id()));
-
-            var committed = new HashMap<ProfileKey, List<Order>>();
-            byOwner.asMap().forEach((owner, updates) ->
-                    Persistence.apply(owner, List.copyOf(updates), origin)
-                            .ifPresent(list -> committed.put(owner, list)));
-
-            var changedProducts = allUpdates.stream()
-                    .map(update -> update.before().productId())
-                    .collect(Collectors.toUnmodifiableSet());
-
-            return new Result(changedProducts, Map.copyOf(committed));
+            return List.of();
         }
 
-        /**
-         * Writes {@code operation} for {@code key} directly, then runs a full
-         * {@link #settle} pass with no further eligibility restriction — the write just
-         * committed is itself one of the mutations {@code outcomes} may need settling
-         * against.
-         */
-        static @NotNull Result applyAndSettle(
-                @NotNull ProfileKey key, @NotNull Collection<BookMutation.MutationOutcome> outcomes,
-                @NotNull BazaarDataOrigin.UserPositionEvent origin, @NotNull UserOrdersStorage.StorageOp operation) {
-            List<Order> primary = UserOrdersStorage.apply(key, operation);
-            Result settled = settle(outcomes, origin, Eligibility.ALWAYS);
+        var eligible = eligibility.filter(productOrders, data, outcome, origin);
 
-            if (settled.committedByProfile().containsKey(key)) return settled;
+        if (eligible.isEmpty()) {
+            if (!productOrders.isEmpty()) {
+                Util.logMessage("%s — Fill inference: %s — every candidate order filtered out before grouping".formatted(
+                        origin.describe(), data.getProductId()));
+            }
 
-            var merged = new HashMap<>(settled.committedByProfile());
-            merged.put(key, primary);
-
-            return new Result(settled.changedProducts(), Map.copyOf(merged));
+            return List.of();
         }
+
+        ImmutableListMultimap<PriceGroup, Order> grouped = Multimaps.index(eligible, PriceGroup::of);
+
+        var result = new ArrayList<InferredFill>();
+        for (var entry : grouped.asMap().entrySet()) {
+            result.addAll(inferLevel(entry.getKey(), List.copyOf(entry.getValue()), outcome));
+        }
+
+        return List.copyOf(result);
     }
 
-    private static final class Persistence {
-        private Persistence() {}
+    private static @NotNull List<InferredFill> inferLevel(
+            @NotNull PriceGroup group, @NotNull List<Order> orders,
+            @NotNull BookMutation.MutationOutcome outcome) {
+        var sorted = orders.stream().sorted(Order.byFillPriority(group.type())).toList();
+        var attributed = outcome.attributedAt(group);
 
-        /**
-         * Writes every inferred before/after pair for {@code key} in one atomic storage
-         * op, always followed by a full reindex — one group's FIFO distribution can
-         * advance more than one order to fully filled in the same pass, so a blanket
-         * reindex is simpler than conditionally checking each one. Fires
-         * {@link OrderDelta#eventsFor} per actually-updated order.
-         */
-        static @NotNull Optional<List<Order>> apply(
-                @NotNull ProfileKey key,
-                @NotNull List<OrderDelta.Update<BazaarDataOrigin>> inferences,
-                @NotNull BazaarDataOrigin origin) {
-            if (inferences.isEmpty()) return Optional.empty();
+        return switch (outcome.observe(group)) {
+            case LevelObservation.Present(var level) -> inferVolumeDelta(group, sorted, level, attributed);
+            case LevelObservation.ProvenAbsent _ -> inferVanished(group, sorted, attributed);
+            case LevelObservation.Unknown _ -> {
+                Util.logMessage("Fill inference: no entry @ %.4f, %d order(s), but read has no standing to call it absent"
+                        .formatted(group.price(), sorted.size()));
 
-            Map<UUID, OrderDelta.Update<BazaarDataOrigin>> updatesById = Maps.uniqueIndex(inferences, it -> it.before().id());
-            Map<UUID, Order> fillMap = Maps.transformValues(updatesById, OrderDelta.Update::after);
+                yield List.of();
+            }
+        };
+    }
 
-            UserOrdersStorage.StorageOp operation = current -> current.stream()
-                    .map(order -> fillMap.getOrDefault(order.id(), order))
-                    .collect(Collectors.toCollection(ArrayList::new));
+    private static @NotNull List<InferredFill> inferVanished(
+            @NotNull PriceGroup group, @NotNull List<Order> sorted, @NotNull Set<UUID> attributed) {
+        long totalRemaining = sorted.stream().mapToLong(Order::unfilledAmount).sum();
+        if (totalRemaining <= 0) {
+            Util.logMessage("Fill inference: level vanished @ %.4f, %d order(s), no shortfall".formatted(
+                    group.price(), sorted.size()));
 
-            Util.logMessage("Applying Δ%d inferred fills [%s]".formatted(updatesById.size(), key));
-
-            var result = UserOrdersStorage.apply(key, operation.then(UserOrdersStorage.StorageOp.reindex()));
-
-            result.stream().filter(order -> updatesById.containsKey(order.id())).forEach(after -> {
-                var before = updatesById.get(after.id()).before();
-                int delta = after.filledAmount() - before.filledAmount();
-                String status = after.isFilled() ? "fully filled" : "partially filled";
-
-                OrderDelta.eventsFor(before, after, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
-
-                String msg = "%s — Fill advanced %d → %d (Δ%d, %s): %s".formatted(
-                        origin.describe(), before.filledAmount(), after.filledAmount(), delta, status, after.describe());
-
-                PlayerActionUtil.notifyAll(msg, NotificationType.ORDERDATA);
-            });
-
-            return Optional.of(result);
+            return List.of();
         }
+
+        Util.logMessage("Fill inference: level vanished @ %.4f, %d order(s), Δ%d".formatted(
+                group.price(), sorted.size(), totalRemaining));
+
+        return allocateFifo(sorted, totalRemaining, attributed);
+    }
+
+    /**
+     * A price group whose level still exists. Requires {@code expected} to cover
+     * {@code level}'s occupancy under {@link PriceLevel#ownershipBasis()} — since
+     * extra external volume or orders mean we cannot tell whose volume moved.
+     * Because storage already reflects any direct fill attribution committed earlier
+     * in this batch, {@code expected.minVolume() - level.totalVolume()} is the
+     * guaranteed lower-bound shortfall to distribute via {@link #allocateFifo} —
+     * symmetric with {@link PriceLevel.Occupancy#covers} ({@code expected.maxVolume() >= level.totalVolume()}),
+     * preventing phantom fill inference while an exact book level sits inside a truncated order's rounding band.
+     */
+    private static @NotNull List<InferredFill> inferVolumeDelta(
+            @NotNull PriceGroup group, @NotNull List<Order> sorted, @NotNull PriceLevel<?> level,
+            @NotNull Set<UUID> attributed) {
+        var expected = PriceLevel.Occupancy.foldMap(sorted, Order::occupancy);
+        if (!level.isExclusivelyOccupiedBy(expected)) {
+            Util.logMessage("Fill inference: skipped @ %.4f, market=(%s) vs expected=(%s) — not exclusive".formatted(
+                    group.price(), level.occupancy().describe(), expected.describe()));
+
+            return List.of();
+        }
+
+        long totalDelta = expected.minVolume() - level.totalVolume();
+        if (totalDelta <= 0) {
+            Util.logMessage("Fill inference: no shortfall @ %.4f, %d order(s), expectedMin=%d level=%d".formatted(
+                    group.price(), sorted.size(), expected.minVolume(), level.totalVolume()));
+
+            return List.of();
+        }
+
+        Util.logMessage("Fill inference: level delta @ %.4f, %d order(s), Δ%d".formatted(
+                group.price(), sorted.size(), totalDelta));
+
+        return allocateFifo(sorted, totalDelta, attributed);
+    }
+
+    /**
+     * Distributes {@code totalDelta} across {@code sortedByQueue} in order, capping
+     * each order at its own remaining capacity.
+     *
+     * <p>Orders {@code attributed} doesn't include are filled first, in full, before any
+     * leftover falls to one it does — so any unattributed shortfall belongs on a sibling
+     * before it belongs back on an order this same batch already touched directly.
+     */
+    private static @NotNull List<InferredFill> allocateFifo(
+            @NotNull List<Order> sortedByQueue, long totalDelta,
+            @NotNull Set<UUID> attributed) {
+        var results = new ArrayList<InferredFill>();
+
+        // Unattributed orders first, in full; ones already attributed only for whatever's left over.
+        Map<Boolean, List<Order>> passes = sortedByQueue.stream()
+                .collect(Collectors.partitioningBy(order -> attributed.contains(order.id())));
+
+        long remaining = totalDelta;
+        for (boolean isAttributed : new boolean[] { false, true }) {
+            for (Order order : passes.get(isAttributed)) {
+                if (remaining <= 0) break;
+
+                int canFill = order.unfilledAmount();
+                int delta = (int) Math.min(remaining, canFill);
+                if (delta <= 0) continue;
+
+                results.add(new InferredFill(order, delta));
+                remaining -= delta;
+            }
+        }
+
+        return results;
+    }
+
+    // ── Persistence ──────────────────────────────────────────────────────────
+
+    /**
+     * Applies every inferred fill delta for {@code key} relative to the live {@code current}
+     * order inside one atomic storage op (preventing stale-snapshot overwrites when synchronous
+     * {@link com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent} listeners mutate
+     * another profile mid-pass), followed by a full reindex.
+     */
+    private static @NotNull Optional<List<Order>> persist(
+            @NotNull ProfileKey key,
+            @NotNull List<InferredFill> inferences,
+            @NotNull BazaarDataOrigin origin,
+            @NotNull Set<String> changedProducts,
+            @NotNull List<UserOrderEvent> emittedEvents) {
+        if (inferences.isEmpty()) return Optional.empty();
+
+        Map<UUID, InferredFill> byId = Maps.uniqueIndex(inferences, inf -> inf.before().id());
+        Map<UUID, Order> liveBefore = new HashMap<>();
+
+        UserOrdersStorage.StorageOp operation = current -> current.stream()
+                .map(order -> {
+                    InferredFill inf = byId.get(order.id());
+                    if (inf == null || !order.isOpen()) return order;
+
+                    int targetFilled = Math.min(order.originalAmount(), inf.before().filledAmount() + inf.delta());
+                    int liveDelta = targetFilled - order.filledAmount();
+                    if (liveDelta <= 0) return order;
+
+                    liveBefore.put(order.id(), order);
+                    return order.withEstimatedFill(liveDelta, origin);
+                })
+                .collect(Collectors.toCollection(ArrayList::new));
+
+        Util.logMessage("Applying Δ%d inferred fills [%s]".formatted(byId.size(), key));
+
+        var result = UserOrdersStorage.apply(key, operation.then(UserOrdersStorage.StorageOp.reindex()));
+        if (liveBefore.isEmpty()) return Optional.empty();
+
+        result.stream().filter(order -> liveBefore.containsKey(order.id())).forEach(after -> {
+            Order before = liveBefore.get(after.id());
+            int delta = after.filledAmount() - before.filledAmount();
+            String status = after.isFilled() ? "fully filled" : "partially filled";
+
+            changedProducts.add(after.productId());
+            emittedEvents.addAll(OrderDelta.eventsFor(before, after, key));
+
+            String msg = "%s — Fill advanced %d → %d (Δ%d, %s): %s".formatted(
+                    origin.describe(), before.filledAmount(), after.filledAmount(), delta, status, after.describe());
+
+            PlayerActionUtil.notifyAll(msg, NotificationType.ORDERDATA);
+        });
+
+        return Optional.of(result);
     }
 }

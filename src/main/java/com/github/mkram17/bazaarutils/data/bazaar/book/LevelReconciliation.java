@@ -113,18 +113,10 @@ public record LevelReconciliation(
 
     /**
      * Returns {@code true} when base and overlay currently tell a different
-     * story about this price's substance under {@code basis}.
-     */
-    public boolean layersDisagree(@NotNull PriceLevel.Basis basis) {
-        return base != null && overlay != null && !base.agreesWith(overlay, basis);
-    }
-
-    /**
-     * Returns {@code true} when base and overlay currently tell a different
      * story about this price's substance under {@link PriceLevel#equalityBasis()}.
      */
     public boolean layersDisagree() {
-        return layersDisagree(PriceLevel.equalityBasis());
+        return base != null && overlay != null && !base.agreesWith(overlay);
     }
 
     @Override

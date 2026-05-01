@@ -6,14 +6,14 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.*;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.ImmutableSetMultimap;
+import com.google.common.collect.Maps;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.function.Function;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 /**
  * Algebraic type encoding the complete vocabulary of book mutations a data source can
@@ -32,7 +32,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
         BookMutation.Walk,
         BookMutation.Floor,
         BookMutation.Splice,
-        BookMutation.At,
+        BookMutation.Reconcile,
         BookMutation.Compound {
 
     /**
@@ -65,8 +65,9 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
         @Override
         public @NotNull MutationOutcome apply(@NotNull String productId, @NotNull O origin) {
             var data = BazaarDataRegistry.getOrCreate(productId);
+            boolean changed = data.updateOverlay(type, price, ProductData.OverlayOp.place(amount), origin) == ProductData.OverlayOutcome.CHANGED;
 
-            return MutationOutcome.of(data).changed(data.place(type, price, amount, origin));
+            return MutationOutcome.of(data).changed(changed);
         }
     }
 
@@ -74,10 +75,12 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
      * Decrement when volume leaves the book at a single level.
      * Calls {@link BazaarDataRegistry#get} — silently no-ops if product is unknown.
      *
-     * <p>{@code cause} governs whether this contributes to the outcome's
-     * {@link AttributedFills}; {@code terminal} governs whether the level's order count
-     * drops. The two are independent: a completing fill is both, a partial fill neither,
-     * a cancel terminal only.
+     * <p>{@code cause} governs whether this contributes to the outcome's attributed fills
+     * and touched fill-inference scope; {@code terminal} governs whether the level's order
+     * count drops. The two are independent: a completing fill is both, a partial fill
+     * neither, a cancel terminal only. {@link Cause.Withdrawal} intentionally does not mark
+     * the level as touched for fill inference since a cancel/expiry removes both the order
+     * and its book volume equally.
      */
     record Decrement<O extends BazaarDataOrigin.UserPositionEvent>(
             @NotNull PriceType type, double price, int amount, boolean terminal, @NotNull Cause cause) implements BookMutation<O> {
@@ -97,10 +100,11 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             var data = BazaarDataRegistry.get(productId);
             if (data == null) return MutationOutcome.unregistered();
 
-            var outcome = MutationOutcome.of(data).changed(data.decrement(type, price, amount, terminal, origin));
+            boolean changed = data.updateOverlay(type, price, ProductData.OverlayOp.decrement(amount, terminal), origin) == ProductData.OverlayOutcome.CHANGED;
+            var outcome = MutationOutcome.of(data).changed(changed);
 
             return (cause instanceof Cause.Fill(var order) && amount > 0)
-                    ? outcome.attributing(AttributedFills.of(type, price, order, amount))
+                    ? outcome.touching(type, price).attributing(type, price, order)
                     : outcome;
         }
     }
@@ -116,9 +120,11 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             var data = BazaarDataRegistry.get(productId);
             if (data == null) return MutationOutcome.unregistered();
 
-            var outcome = MutationOutcome.of(data).changed(data.walk(type, op, origin));
-
-            return op.coverage() != null ? outcome.covering(type, op.coverage()) : outcome;
+            var mutatedPrices = data.walk(type, op, origin);
+            return MutationOutcome.of(data)
+                    .changed(!mutatedPrices.isEmpty())
+                    .covering(type, op.evictionCoverage())
+                    .touching(type, mutatedPrices);
         }
     }
 
@@ -130,17 +136,18 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
      */
     record Floor<O extends BazaarDataOrigin.UserPositionEvent>(
             @NotNull PriceType type,
-            @NotNull List<? extends PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> levels
+            @NotNull Map<Double, PriceLevel.Occupancy> floors
     ) implements BookMutation<O> {
         public Floor {
-            levels = List.copyOf(levels);
+            floors = ImmutableMap.copyOf(floors);
         }
 
         @Override
         public @NotNull MutationOutcome apply(@NotNull String productId, @NotNull O origin) {
             var data = BazaarDataRegistry.getOrCreate(productId);
+            var ops = Maps.transformValues(floors, ProductData.OverlayOp::floor);
 
-            return MutationOutcome.of(data).changed(data.apply(type, levels, origin));
+            return MutationOutcome.of(data).changed(data.updateOverlay(type, ops, origin));
         }
     }
 
@@ -176,13 +183,81 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
     }
 
     /**
-     * Applies {@code inner} as of {@code origin} rather than whichever origin the
-     * surrounding chain is applied with.
+     * Atomic single-level reconciliation for a price level touched by one or more settling
+     * truncated-fill transitions. Evaluates {@link #resolve(PriceLevel)} atomically through
+     * {@link ProductData#updateOverlay}; when the policy declines
+     * ({@link ProductData.OverlayOutcome#DECLINED}), applies {@code fallback} (the original
+     * nominal point mutations at this price) unchanged.
      */
-    record At<O extends BazaarDataOrigin>(@NotNull O origin, @NotNull BookMutation<O> inner) implements BookMutation<O> {
+    record Reconcile<O extends BazaarDataOrigin.UserPositionEvent>(
+            @NotNull PriceType type,
+            double price,
+            long netVolumeDelta,
+            int netCountDelta,
+            @NotNull PriceLevel.Occupancy target,
+            @NotNull ResidualBounds residualBounds,
+            @NotNull BookMutation<O> fallback,
+            @NotNull ImmutableSet<UUID> attributedOrders
+    ) implements BookMutation<O> {
+        /** Closed signed interval {@code [min, max]} of acceptable post-nominal volume residuals for reconciliation. */
+        public record ResidualBounds(long min, long max) {
+            public ResidualBounds {
+                if (min > max) {
+                    throw new IllegalArgumentException(
+                            "ResidualBounds min (%d) must be <= max (%d)".formatted(min, max));
+                }
+            }
+
+            /** Returns {@code true} when {@code residual} sits inside {@code [min - target.lowerSlack(), max + target.upperSlack()]}. */
+            public boolean contains(long residual, @NotNull PriceLevel.Occupancy target) {
+                return residual >= min - target.lowerSlack() && residual <= max + target.upperSlack();
+            }
+        }
+
+
+        /**
+         * Pure {@link ProductData.OverlayOp} policy: given the live {@code seed} level at
+         * {@link #price}, returns the reconciled {@link PriceLevel.Occupancy} to stamp into
+         * overlay, or {@code null} when the level is absent, shares the price with external
+         * orders, or falls outside {@link #residualBounds} widened by {@link #target}'s slack.
+         */
+        public @Nullable PriceLevel.Occupancy resolve(@Nullable PriceLevel<?> seed) {
+            if (seed == null || !seed.hasLiquidity()) {
+                return null;
+            }
+
+            int unclampedCount = seed.orderCount() + netCountDelta;
+            if (unclampedCount > target.orderCount()) {
+                return null;
+            }
+
+            long unclampedVolume = seed.totalVolume() + netVolumeDelta;
+            long residual = unclampedVolume - target.totalVolume();
+            if (!residualBounds.contains(residual, target)) {
+                return null;
+            }
+
+            long reconciledVolume = target.hasVolume()
+                    ? Math.clamp(unclampedVolume, target.minVolume(), target.maxVolume())
+                    : 0L;
+            return reconciledVolume > 0L
+                    ? PriceLevel.Occupancy.of(reconciledVolume, target.orderCount())
+                    : PriceLevel.Occupancy.EMPTY;
+        }
+
         @Override
-        public @NotNull MutationOutcome apply(@NotNull String productId, @NotNull O ignored) {
-            return inner.apply(productId, origin);
+        public @NotNull MutationOutcome apply(@NotNull String productId, @NotNull O origin) {
+            var data = BazaarDataRegistry.get(productId);
+            if (data == null) return fallback.apply(productId, origin);
+
+            return switch (data.updateOverlay(type, price, this::resolve, origin)) {
+                case CHANGED -> MutationOutcome.of(data).changed(true).touching(type, price).attributing(type, price, attributedOrders);
+                case UNCHANGED -> {
+                    var outcome = MutationOutcome.of(data).attributing(type, price, attributedOrders);
+                    yield attributedOrders.isEmpty() ? outcome : outcome.touching(type, price);
+                }
+                case DECLINED -> fallback.apply(productId, origin);
+            };
         }
     }
 
@@ -231,9 +306,36 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
         return (BookMutation<O>) None.INSTANCE;
     }
 
-    /** Returns an {@link At}, or {@code inner} unchanged when there is nothing to rebase. */
-    static <O extends BazaarDataOrigin> @NotNull BookMutation<O> at(@NotNull O origin, @NotNull BookMutation<O> inner) {
-        return inner instanceof None ? inner : new At<>(origin, inner);
+    /**
+     * Single-pass fold of {@code mutations} into one {@link BookMutation}, eliding {@link None}
+     * elements and flattening nested {@link Compound}s without quadratic copying.
+     */
+    static <O extends BazaarDataOrigin> @NotNull BookMutation<O> all(@NotNull List<? extends BookMutation<O>> mutations) {
+        if (mutations.isEmpty()) return none();
+
+        BookMutation<O> single = null;
+        ImmutableList.Builder<BookMutation<O>> builder = null;
+
+        for (var mutation : mutations) {
+            if (mutation instanceof None) continue;
+            if (mutation instanceof Compound<O>(var nested)) {
+                if (builder == null) {
+                    builder = ImmutableList.builder();
+                    if (single != null) builder.add(single);
+                }
+                builder.addAll(nested);
+            } else if (builder != null) {
+                builder.add(mutation);
+            } else if (single == null) {
+                single = mutation;
+            } else {
+                builder = ImmutableList.builder();
+                builder.add(single, mutation);
+            }
+        }
+
+        if (builder != null) return new Compound<>(builder.build());
+        return single != null ? single : none();
     }
 
     /** Returns a {@link Place}, or {@link #none()} when {@code amount} is not positive. */
@@ -320,20 +422,20 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
         return evictAhead(transaction.getPriceType(), price);
     }
 
-    /** Returns a {@link Floor}, or {@link #none()} when {@code levels} is empty. */
+    /** Returns a {@link Floor}, or {@link #none()} when {@code floors} is empty. */
     static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull BookMutation<O> floor(
             @NotNull PriceType type,
-            @NotNull List<? extends PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> levels) {
-        if (levels.isEmpty()) return none();
+            @NotNull Map<Double, PriceLevel.Occupancy> floors) {
+        if (floors.isEmpty()) return none();
 
-        return new Floor<>(type, levels);
+        return new Floor<>(type, floors);
     }
 
-    /** @see #floor(PriceType, List) */
+    /** @see #floor(PriceType, Map) */
     static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull BookMutation<O> floor(
             @NotNull TransactionType transaction,
-            @NotNull List<? extends PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> levels) {
-        return floor(transaction.getPriceType(), levels);
+            @NotNull Map<Double, PriceLevel.Occupancy> floors) {
+        return floor(transaction.getPriceType(), floors);
     }
 
     /**
@@ -357,43 +459,33 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
         return splice(transaction.getPriceType(), levels, null);
     }
 
+    static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull BookMutation<O> reconcile(
+            @NotNull PriceType type,
+            double price,
+            long netVolumeDelta,
+            int netCountDelta,
+            @NotNull PriceLevel.Occupancy target,
+            @NotNull Reconcile.ResidualBounds residualBounds,
+            @NotNull BookMutation<O> fallback,
+            @NotNull Collection<UUID> attributedOrders) {
+        return new Reconcile<>(type, price, netVolumeDelta, netCountDelta, target, residualBounds, fallback, ImmutableSet.copyOf(attributedOrders));
+    }
+
     /**
-     * The book state and eviction claims produced by applying one {@link BookMutation}
-     * — or, via {@link Compound}, a whole chain of them — to one product.
+     * The book state, eviction coverage, touched fill-inference levels, and direct fill
+     * attributions produced by applying one {@link BookMutation} — or, via {@link Compound},
+     * a whole chain of them — to one product.
      */
     record MutationOutcome(
             boolean changed,
             @Nullable ProductData book,
-            @NotNull EvictionClaims evictions,
-            @NotNull AttributedFills attributed
+            @NotNull BookCoverage instabuyCoverage,
+            @NotNull BookCoverage instasellCoverage,
+            @NotNull ImmutableSet<PriceGroup> touchedLevels,
+            @NotNull ImmutableSetMultimap<PriceGroup, UUID> attributedOrders
     ) {
-        private static final MutationOutcome UNREGISTERED =
-                new MutationOutcome(false, null, EvictionClaims.NONE, AttributedFills.NONE);
-
-        record EvictionClaims(@NotNull BookCoverage instabuy, @NotNull BookCoverage instasell) {
-            static final EvictionClaims NONE = new EvictionClaims(BookCoverage.NONE, BookCoverage.NONE);
-
-            @NotNull EvictionClaims with(@NotNull PriceType type, @NotNull BookCoverage scope) {
-                if (scope instanceof BookCoverage.None) return this;
-
-                return type == PriceType.INSTABUY
-                        ? new EvictionClaims(instabuy.union(PriceType.INSTABUY, scope), instasell)
-                        : new EvictionClaims(instabuy, instasell.union(PriceType.INSTASELL, scope));
-            }
-
-            boolean covers(@NotNull PriceType type, double price) {
-                return (type == PriceType.INSTABUY ? instabuy : instasell).covers(type, price);
-            }
-
-            @NotNull EvictionClaims merge(@NotNull EvictionClaims next) {
-                if (next == NONE) return this;
-                if (this == NONE) return next;
-
-                return new EvictionClaims(
-                        instabuy.union(PriceType.INSTABUY, next.instabuy),
-                        instasell.union(PriceType.INSTASELL, next.instasell));
-            }
-        }
+        private static final MutationOutcome UNREGISTERED = new MutationOutcome(
+                false, null, BookCoverage.NONE, BookCoverage.NONE, ImmutableSet.of(), ImmutableSetMultimap.of());
 
         public sealed interface LevelObservation permits LevelObservation.Present, LevelObservation.ProvenAbsent, LevelObservation.Unknown {
             record Present(@NotNull PriceLevel<?> level) implements LevelObservation {}
@@ -403,21 +495,9 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             record Unknown() implements LevelObservation {
                 public static final Unknown INSTANCE = new Unknown();
             }
-
-            /** Catamorphism mapping each observation case into a uniform result type. */
-            default <R> @NotNull R fold(
-                    @NotNull Function<? super PriceLevel<?>, ? extends R> onPresent,
-                    @NotNull Supplier<? extends R> onAbsent,
-                    @NotNull Supplier<? extends R> onUnknown) {
-                return switch (this) {
-                    case Present(var level) -> onPresent.apply(level);
-                    case ProvenAbsent ignored -> onAbsent.get();
-                    case Unknown ignored -> onUnknown.get();
-                };
-            }
         }
 
-        public @Nullable LevelObservation observe(@NotNull PriceType type, double price) {
+        public @NotNull LevelObservation observe(@NotNull PriceType type, double price) {
             if (book == null) return LevelObservation.Unknown.INSTANCE;
 
             var level = book.entryAt(type, price).flatMap(LevelReconciliation::tradable).orElse(null);
@@ -432,19 +512,56 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
         }
 
         static @NotNull MutationOutcome of(@Nullable ProductData book) {
-            return new MutationOutcome(false, book, EvictionClaims.NONE, AttributedFills.NONE);
+            return new MutationOutcome(
+                    false, book, BookCoverage.NONE, BookCoverage.NONE, ImmutableSet.of(), ImmutableSetMultimap.of());
         }
 
         @NotNull MutationOutcome changed(boolean changed) {
-            return new MutationOutcome(changed, book, evictions, attributed);
+            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, touchedLevels, attributedOrders);
         }
 
         @NotNull MutationOutcome covering(@NotNull PriceType type, @NotNull BookCoverage scope) {
-            return new MutationOutcome(changed, book, evictions.with(type, scope), attributed);
+            if (scope instanceof BookCoverage.None) return this;
+
+            return type == PriceType.INSTABUY
+                    ? new MutationOutcome(changed, book, instabuyCoverage.union(PriceType.INSTABUY, scope), instasellCoverage, touchedLevels, attributedOrders)
+                    : new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage.union(PriceType.INSTASELL, scope), touchedLevels, attributedOrders);
         }
 
-        @NotNull MutationOutcome attributing(@NotNull AttributedFills fills) {
-            return new MutationOutcome(changed, book, evictions, attributed.merge(fills));
+        @NotNull MutationOutcome touching(@NotNull PriceType type, double price) {
+            var group = new PriceGroup(type, price);
+            if (touchedLevels.contains(group)) return this;
+
+            var next = ImmutableSet.<PriceGroup>builder().addAll(touchedLevels).add(group).build();
+            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, next, attributedOrders);
+        }
+
+        @NotNull MutationOutcome touching(@NotNull PriceType type, @NotNull Collection<Double> prices) {
+            if (prices.isEmpty()) return this;
+
+            var builder = ImmutableSet.<PriceGroup>builder().addAll(touchedLevels);
+            for (double price : prices) builder.add(new PriceGroup(type, price));
+            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, builder.build(), attributedOrders);
+        }
+
+        @NotNull MutationOutcome attributing(@NotNull PriceType type, double price, @NotNull UUID order) {
+            var group = new PriceGroup(type, price);
+            var next = ImmutableSetMultimap.<PriceGroup, UUID>builder()
+                    .putAll(attributedOrders)
+                    .put(group, order)
+                    .build();
+            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, touchedLevels, next);
+        }
+
+        @NotNull MutationOutcome attributing(@NotNull PriceType type, double price, @NotNull Collection<UUID> orders) {
+            if (orders.isEmpty()) return this;
+
+            var group = new PriceGroup(type, price);
+            var next = ImmutableSetMultimap.<PriceGroup, UUID>builder()
+                    .putAll(attributedOrders)
+                    .putAll(group, orders)
+                    .build();
+            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, touchedLevels, next);
         }
 
         /** The product was never registered and this mutation had no standing to create it. */
@@ -452,9 +569,19 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             return UNREGISTERED;
         }
 
+        /** Whether any accumulated eviction claim covers at least one side of the book. */
+        public boolean hasEvictions() {
+            return !(instabuyCoverage instanceof BookCoverage.None && instasellCoverage instanceof BookCoverage.None);
+        }
+
+        /** Whether this outcome covers or directly touched any level that could justify fill inference. */
+        public boolean hasInferenceScope() {
+            return hasEvictions() || !touchedLevels.isEmpty();
+        }
+
         /** Whether any accumulated eviction claim proves {@code price} absent on {@code type}'s side. */
         public boolean covers(@NotNull PriceType type, double price) {
-            return evictions.covers(type, price);
+            return (type == PriceType.INSTABUY ? instabuyCoverage : instasellCoverage).covers(type, price);
         }
 
         /** @see #covers(PriceType, double) */
@@ -462,69 +589,31 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             return covers(group.type(), group.price());
         }
 
+        /** Whether this outcome either covers {@code group} or directly mutated it for fill inference. */
+        public boolean affects(@NotNull PriceGroup group) {
+            return covers(group) || touchedLevels.contains(group);
+        }
+
+        /** Order IDs that already received a direct fill attribution at {@code group} in this batch. */
+        public @NotNull ImmutableSet<UUID> attributedAt(@NotNull PriceGroup group) {
+            return attributedOrders.get(group);
+        }
+
         public @NotNull MutationOutcome merge(@NotNull MutationOutcome next) {
+            var mergedTouched = touchedLevels.isEmpty() ? next.touchedLevels()
+                    : next.touchedLevels().isEmpty() ? touchedLevels
+                    : ImmutableSet.<PriceGroup>builder().addAll(touchedLevels).addAll(next.touchedLevels()).build();
+            var mergedAttributed = attributedOrders.isEmpty() ? next.attributedOrders()
+                    : next.attributedOrders().isEmpty() ? attributedOrders
+                    : ImmutableSetMultimap.<PriceGroup, UUID>builder().putAll(attributedOrders).putAll(next.attributedOrders()).build();
+
             return new MutationOutcome(
                     changed || next.changed(),
                     next.book() != null ? next.book() : book,
-                    evictions.merge(next.evictions()),
-                    attributed.merge(next.attributed()));
-        }
-    }
-
-    /**
-     * Tracks which orders already received a direct fill attribution at each price level
-     * in this batch (along with the attributed volume for diagnostics).
-     *
-     * <p>Because the primary storage write commits before {@link FillInference} runs, the
-     * attributed order's {@code unfilledAmount()} is already reduced alongside the book
-     * level's volume — so any residual shortfall at that level is genuinely unattributed.
-     * {@link FillInference} uses {@link Attribution#includes(UUID)} to steer that residual
-     * shortfall onto unattributed sibling orders first before falling back to an order
-     * already touched in the same batch.
-     *
-     * <p>Only a {@link Decrement} carrying {@link Decrement.Cause.Fill} contributes.
-     */
-    record AttributedFills(@NotNull Map<PriceGroup, Attribution> byLevel) {
-        public static final AttributedFills NONE = new AttributedFills(Map.of());
-
-        /** Direct fill attribution recorded at one level in this batch. */
-        public record Attribution(long volume, @NotNull Set<UUID> orders) implements Predicate<UUID> {
-            static final Attribution NONE = new Attribution(0, Set.of());
-
-            @Override
-            public boolean test(@Nullable UUID order) {
-                return order != null && orders.contains(order);
-            }
-
-            /** Whether any of this level's attributed volume went to {@code order}. */
-            public boolean includes(@NotNull UUID order) {
-                return test(order);
-            }
-
-            @NotNull Attribution merge(@NotNull Attribution next) {
-                return new Attribution(volume + next.volume, Sets.union(orders, next.orders).immutableCopy());
-            }
-        }
-
-        static @NotNull AttributedFills of(@NotNull PriceType type, double price, @NotNull UUID order, long amount) {
-            return amount <= 0
-                    ? NONE
-                    : new AttributedFills(Map.of(new PriceGroup(type, price), new Attribution(amount, Set.of(order))));
-        }
-
-        /** What this mutation attributed at {@code group}'s level; {@link Attribution#NONE} if nothing. */
-        public @NotNull Attribution at(@NotNull PriceGroup group) {
-            return byLevel.getOrDefault(group, Attribution.NONE);
-        }
-
-        @NotNull AttributedFills merge(@NotNull AttributedFills next) {
-            if (next.byLevel().isEmpty()) return this;
-            if (byLevel.isEmpty()) return next;
-
-            var merged = new HashMap<>(byLevel);
-            next.byLevel().forEach((group, attribution) -> merged.merge(group, attribution, Attribution::merge));
-
-            return new AttributedFills(Map.copyOf(merged));
+                    instabuyCoverage.union(PriceType.INSTABUY, next.instabuyCoverage()),
+                    instasellCoverage.union(PriceType.INSTASELL, next.instasellCoverage()),
+                    mergedTouched,
+                    mergedAttributed);
         }
     }
 }

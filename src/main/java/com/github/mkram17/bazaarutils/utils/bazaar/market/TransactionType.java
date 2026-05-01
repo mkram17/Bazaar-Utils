@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
+import com.github.mkram17.bazaarutils.utils.codecs.EnumCodec;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 
@@ -32,66 +32,18 @@ public final class TransactionType {
 
     public static final TransactionType INSTANT_BUY = new TransactionType(Side.BUY, Method.INSTANT);
 
-    /**
-     * Player intent side of the transaction.
-     */
-    public enum Side {
-        BUY,
-        SELL;
-
-        public static final Codec<Side> CODEC = Codec.STRING.comapFlatMap(
-                raw -> {
-                    try {
-                        return DataResult.success(Side.valueOf(raw));
-                    } catch (IllegalArgumentException e) {
-                        return DataResult.error(() -> "Unknown TransactionType.Side: " + raw);
-                    }
-                },
-                Enum::name
-        );
-
-        /**
-         * Returns the opposite player intent side.
-         */
-        public @NotNull Side opposite() {
-            return this == BUY ? SELL : BUY;
-        }
-
-        /**
-         * Maps this side to the matching instant market bucket.
-         */
-        public @NotNull PriceType asPriceType() {
-            return this == BUY ? PriceType.INSTABUY : PriceType.INSTASELL;
-        }
-
-        @Override
-        public String toString() {
-            return this == BUY ? "Buy" : "Sell";
-        }
-    }
-
-    public enum Method {
-        INSTANT,
-        ORDER;
-
-        @Override
-        public String toString() {
-            return this == INSTANT ? "Instant" : "Order";
-        }
-    }
-
-    //TransactionType
     @Getter
-    private final PriceType priceType;
+    private final @NotNull PriceType priceType;
 
     @Getter
-    private final Side side;
+    private final @NotNull Side side;
 
     @Getter
-    private final Method method;
+    private final @NotNull Method method;
 
     private TransactionType(@NotNull Side side, @NotNull Method method) {
-        this.side = side; this.method = method;
+        this.side = side;
+        this.method = method;
         this.priceType = resolvePriceType(side, method);
     }
 
@@ -174,7 +126,46 @@ public final class TransactionType {
     }
 
     @Override
-    public String toString() {
+    public @NotNull String toString() {
         return method + " " + side;
+    }
+
+    /**
+     * Player intent side of the transaction.
+     */
+    public enum Side {
+        BUY,
+        SELL;
+
+        public static final Codec<Side> CODEC = EnumCodec.of(Side.class);
+
+        /**
+         * Returns the opposite player intent side.
+         */
+        public @NotNull Side opposite() {
+            return this == BUY ? SELL : BUY;
+        }
+
+        /**
+         * Maps this side to the matching instant market bucket.
+         */
+        public @NotNull PriceType asPriceType() {
+            return this == BUY ? PriceType.INSTABUY : PriceType.INSTASELL;
+        }
+
+        @Override
+        public @NotNull String toString() {
+            return this == BUY ? "Buy" : "Sell";
+        }
+    }
+
+    public enum Method {
+        INSTANT,
+        ORDER;
+
+        @Override
+        public @NotNull String toString() {
+            return this == INSTANT ? "Instant" : "Order";
+        }
     }
 }

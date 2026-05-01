@@ -12,7 +12,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.teamresourceful.resourcefulconfig.api.annotations.*;
 import com.teamresourceful.resourcefulconfig.api.types.entries.Observable;
-
+import org.jetbrains.annotations.NotNull;
 
 import static com.github.mkram17.bazaarutils.BazaarUtils.MOD_ID;
 
@@ -45,7 +45,7 @@ public final class BUConfig {
 
     private static final BUConfig INSTANCE = new BUConfig();
 
-    public static BUConfig get(){
+    public static @NotNull BUConfig get(){
         return INSTANCE;
     }
 
