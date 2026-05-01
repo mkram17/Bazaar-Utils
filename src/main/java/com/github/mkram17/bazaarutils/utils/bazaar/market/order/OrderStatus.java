@@ -1,8 +1,11 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
@@ -16,28 +19,28 @@ import java.util.Optional;
  * resting in the live book — and {@link Settled}, which has left the book but may still
  * need a claim or, for {@link Expired}, a cancellation.
  */
-public sealed interface OrderStatus permits
+public sealed interface OrderStatus extends Describable permits
         OrderStatus.Actionable,
         OrderStatus.Terminal {
 
-    Codec<OrderStatus> CODEC = Codec.STRING.dispatch(
+    Codec<OrderStatus> CODEC = Codec.STRING.partialDispatch(
             "type",
-            status -> switch (status) {
+            status -> DataResult.success(switch (status) {
                 case Set ignored -> "set";
                 case Partial ignored -> "partial";
                 case Filled ignored -> "filled";
                 case Expired ignored -> "expired";
                 case Cancelled ignored -> "cancelled";
                 case Claimed ignored -> "claimed";
-            },
+            }),
             type -> switch (type) {
-                case "set" -> Set.CODEC;
-                case "partial" -> Partial.CODEC;
-                case "filled" -> Filled.CODEC;
-                case "expired" -> Expired.CODEC;
-                case "cancelled" -> Cancelled.CODEC;
-                case "claimed" -> Claimed.CODEC;
-                default -> throw new IllegalArgumentException("Unknown OrderStatus: " + type);
+                case "set" -> DataResult.success(Set.CODEC);
+                case "partial" -> DataResult.success(Partial.CODEC);
+                case "filled" -> DataResult.success(Filled.CODEC);
+                case "expired" -> DataResult.success(Expired.CODEC);
+                case "cancelled" -> DataResult.success(Cancelled.CODEC);
+                case "claimed" -> DataResult.success(Claimed.CODEC);
+                default -> DataResult.error(() -> "Unknown OrderStatus: " + type);
             }
     );
 
@@ -45,7 +48,7 @@ public sealed interface OrderStatus permits
      * Not yet {@link Terminal} — cancellation and claiming both remain possible actions,
      * even for an order that has {@link Expired} from the market.
      */
-    sealed interface Actionable extends OrderStatus permits BookState, Settled {}
+    sealed interface Actionable extends OrderStatus permits BookState, Settled, FillState {}
 
     /**
      * How far an order's fill has progressed — {@link Set} or {@link Partial} while
@@ -58,19 +61,19 @@ public sealed interface OrderStatus permits
      * {@code Expired} wrapping another {@code Expired} at the type level — {@code Expired}
      * itself is not a {@code FillState}.
      */
-    sealed interface FillState permits Set, Partial, Filled {
-        Codec<FillState> CODEC = Codec.STRING.dispatch(
+    sealed interface FillState extends Actionable permits Set, Partial, Filled {
+        Codec<FillState> CODEC = Codec.STRING.partialDispatch(
                 "type",
-                status -> switch (status) {
+                status -> DataResult.success(switch (status) {
                     case Set ignored -> "set";
                     case Partial ignored -> "partial";
                     case Filled ignored -> "filled";
-                },
+                }),
                 type -> switch (type) {
-                    case "set" -> Set.CODEC;
-                    case "partial" -> Partial.CODEC;
-                    case "filled" -> Filled.CODEC;
-                    default -> throw new IllegalArgumentException("Unknown FillState OrderStatus: " + type);
+                    case "set" -> DataResult.success(Set.CODEC);
+                    case "partial" -> DataResult.success(Partial.CODEC);
+                    case "filled" -> DataResult.success(Filled.CODEC);
+                    default -> DataResult.error(() -> "Unknown FillState OrderStatus: " + type);
                 }
         );
 
@@ -78,37 +81,47 @@ public sealed interface OrderStatus permits
         boolean hasUnfilledRemainder();
 
         /**
-         * The shape {@code newTotal} filled units represents, given this shape is the
-         * current one and {@code currentTotal} is how many units it already reflects.
-         * Never regresses: {@code newTotal <= currentTotal} returns {@code this}
-         * unchanged, the SAME reference, so a caller can rely on reference-identity to
-         * detect "nothing genuinely changed." Preserves history where the target shape
-         * matches this one — {@link Partial#firstFilledAt()} carries forward across
-         * every subsequent partial fill; a target of {@link Filled} that's already
-         * {@link Filled} keeps its OWN {@code filledAt} rather than restamping, so the
-         * first moment full completion was observed is never overwritten by a later one.
+         * The shape {@code nextFill} represents, given this shape currently reflects
+         * {@code priorFill}. Confirmed fills never regress; an over-estimated fill may be
+         * corrected downward by screen reconciliation. Preserves history where the target
+         * shape matches this one — {@link Partial#firstFilledAt()} carries forward across
+         * subsequent partial fills; a {@link Filled} that's already {@link Filled} and
+         * confirmed keeps its own {@code filledAt}.
          *
-         * <p>The single canonical fill-advancement implementation — both a confirmed
-         * delta ({@link Order#withFill}) and a screen/chat reconciliation
-         * ({@link OrderStatus#reconciledWith}) build on this rather than each
-         * reimplementing the same switch independently.
+         * <p>The single canonical fill-transition implementation — both confirmed/estimated
+         * deltas ({@link Order#withConfirmedFill}, {@link Order#withEstimatedFill}) and
+         * screen/chat reconciliation ({@link OrderStatus#reconciledWith}) build on this.
          */
-        default FillState advancedTo(int currentTotal, int newTotal, int volume, long timestamp) {
-            if (newTotal <= currentTotal) return this;
+        default FillState reconciledWith(@NotNull OrderQuantity.Fill priorFill, @NotNull OrderQuantity.Fill nextFill, int volume, long timestamp) {
+            int currentTotal = priorFill.amount();
+            int newTotal = nextFill.amount();
 
-            return newTotal >= volume
-                    ? new Filled(timestamp)
-                    : (this instanceof Partial existing
-                        ? new Partial(existing.firstFilledAt(), timestamp)
-                        : new Partial(timestamp, timestamp));
+            if (newTotal == currentTotal) return this;
+
+            if (newTotal > currentTotal) {
+                if (this instanceof Filled && priorFill.isConfirmed()) return this;
+
+                return newTotal >= volume
+                        ? new Filled(timestamp)
+                        : (this instanceof Partial existing
+                            ? new Partial(existing.firstFilledAt(), timestamp)
+                            : new Partial(timestamp, timestamp));
+            }
+
+            if (newTotal <= 0) return Set.INSTANCE;
+            if (newTotal >= volume) return this instanceof Filled ? this : new Filled(timestamp);
+            if (this instanceof Partial) return this;
+            if (this instanceof Filled(long filledAt)) return new Partial(filledAt, filledAt);
+
+            return new Partial(timestamp, timestamp);
         }
 
         /** Constructs the shape {@code filledAmount} (out of {@code volume}) implies, with no prior state to advance from — the synthesis-time case. */
         static FillState of(int filledAmount, int volume, long observedAt) {
+            if (volume <= 0 || filledAmount <= 0) return Set.INSTANCE;
             if (filledAmount >= volume) return new Filled(observedAt);
-            if (filledAmount > 0) return new Partial(observedAt, observedAt);
 
-            return new Set();
+            return new Partial(observedAt, observedAt);
         }
 
         default String describeFill() {
@@ -125,7 +138,8 @@ public sealed interface OrderStatus permits
 
     /** Placed; no fill has been processed yet. */
     record Set() implements BookState, FillState {
-        static final MapCodec<Set> CODEC = MapCodec.unit(new Set());
+        public static final Set INSTANCE = new Set();
+        static final MapCodec<Set> CODEC = MapCodec.unit(INSTANCE);
 
         @Override
         public boolean hasUnfilledRemainder() {
@@ -145,6 +159,13 @@ public sealed interface OrderStatus permits
                         Codec.LONG.fieldOf("firstFilledAt").forGetter(Partial::firstFilledAt),
                         Codec.LONG.fieldOf("lastFilledAt").forGetter(Partial::lastFilledAt)
                 ).apply(instance, Partial::new));
+
+        public Partial {
+            if (firstFilledAt > lastFilledAt) {
+                throw new IllegalArgumentException(
+                        "Partial.firstFilledAt (%d) must not exceed lastFilledAt (%d)".formatted(firstFilledAt, lastFilledAt));
+            }
+        }
 
         @Override
         public boolean hasUnfilledRemainder() {
@@ -178,7 +199,7 @@ public sealed interface OrderStatus permits
      * after 7 days regardless of fill state. The player must claim any filled volume,
      * then cancel via Options, to recover the escrow held for whatever never filled.
      */
-    record Expired(long expiredAt, FillState interrupted) implements Settled {
+    record Expired(long expiredAt, @NotNull FillState interrupted) implements Settled {
         static final MapCodec<Expired> CODEC = RecordCodecBuilder.mapCodec(instance ->
                 instance.group(
                         Codec.LONG.fieldOf("expiredAt").forGetter(Expired::expiredAt),
@@ -231,27 +252,29 @@ public sealed interface OrderStatus permits
     }
 
     /**
-     * Reconciles this status against a freshly observed fill total and expiry flag —
-     * the one place a screen or chat observation advances a status, whether or not
-     * it's currently wrapped in {@link Expired}. Advances the wrapped {@link FillState}
-     * via {@link FillState#advancedTo}, then wraps (or keeps wrapped) in {@link Expired}
-     * exactly when {@code nowExpired} says so — preserving an already-known
-     * {@code expiredAt} rather than restamping it, and reusing THIS SAME {@link Expired}
-     * instance outright when the observation implies no genuine change at all.
+     * Reconciles this status against a freshly reconciled {@link OrderQuantity.Fill} and expiry flag —
+     * the one place a screen or chat observation advances (or corrects) a status, whether or not
+     * it's currently wrapped in {@link Expired}. Transitions the wrapped {@link FillState}
+     * via {@link FillState#reconciledWith}, then wraps (or keeps wrapped) in {@link Expired}
+     * whenever {@code nowExpired} is {@code true} or this status was already {@link Expired}
+     * (expiry is monotonic) — preserving an already-known {@code expiredAt} rather than
+     * restamping it, and reusing THIS SAME {@link Expired} instance outright when the
+     * observation implies no genuine change at all.
      *
-     * @param priorFilledAmount the filledAmount this status's own fill state already reflects
-     * @param reconciledFill    the (already floor/ceiling-clamped) fill total to advance to
-     * @param volume            the order's {@code originalAmount}
-     * @param nowExpired        whether THIS observation shows the order as expired
-     * @param observedAt        this observation's own timestamp
+     * @param priorFill      the fill state this status's own fill state already reflects
+     * @param reconciledFill the reconciled fill state to transition to
+     * @param volume         the order's {@code originalAmount}
+     * @param nowExpired     whether THIS observation shows the order as expired
+     * @param observedAt     this observation's own timestamp
      * @throws IllegalStateException if this status is already {@link Terminal} — a
      *         reconciliation reaching here on a terminal order is a caller bug.
      */
-    default OrderStatus reconciledWith(int priorFilledAmount, int reconciledFill, int volume, boolean nowExpired, long observedAt) throws IllegalStateException {
+    default OrderStatus reconciledWith(@NotNull OrderQuantity.Fill priorFill, @NotNull OrderQuantity.Fill reconciledFill, int volume, boolean nowExpired, long observedAt) throws IllegalStateException {
         var prior = fillState().orElseThrow(() -> new IllegalStateException("Cannot reconcile a terminal order's fill state: " + describe()));
-        FillState advanced = prior.advancedTo(priorFilledAmount, reconciledFill, volume, observedAt);
+        FillState advanced = prior.reconciledWith(priorFill, reconciledFill, volume, observedAt);
 
-        if (!nowExpired) return (OrderStatus) advanced;
+        boolean effectiveExpired = nowExpired || this instanceof Expired;
+        if (!effectiveExpired) return advanced;
 
         var priorExpired = this instanceof Expired existing ? existing : null;
         if (priorExpired != null && priorExpired.interrupted().equals(advanced)) return priorExpired;
@@ -265,10 +288,11 @@ public sealed interface OrderStatus permits
     static OrderStatus observed(int filledAmount, int volume, boolean expired, long observedAt) {
         var fillState = FillState.of(filledAmount, volume, observedAt);
 
-        return expired ? new Expired(observedAt, fillState) : (OrderStatus) fillState;
+        return expired ? new Expired(observedAt, fillState) : fillState;
     }
 
-    default String describe() {
+    @Override
+    default @NotNull String describe() {
         return switch (this) {
             case Set set -> set.describeFill();
             case Partial partial -> partial.describeFill();

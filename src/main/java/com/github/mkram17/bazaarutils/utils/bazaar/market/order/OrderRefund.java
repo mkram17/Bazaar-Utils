@@ -2,7 +2,10 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.OptionalInt;
 
 /**
  * Typed cancellation refund reported by Hypixel: coins for a cancelled buy order, or items for a
@@ -49,5 +52,38 @@ public sealed interface OrderRefund extends Describable permits OrderRefund.Coin
             case Coins ignored -> side == TransactionType.Side.BUY;
             case Items ignored -> side == TransactionType.Side.SELL;
         };
+    }
+
+    /**
+     * Item units represented by this refund for {@code target}, or empty if mismatched side,
+     * unknown price, or inconsistent coin division.
+     */
+    default @NotNull OptionalInt unitsFor(@NotNull Order target) {
+        if (!matchesSide(target.side())) return OptionalInt.empty();
+
+        return switch (this) {
+            case Items(int items) -> items > 0 && items <= target.originalAmount()
+                    ? OptionalInt.of(items)
+                    : OptionalInt.empty();
+            case Coins(double coins) -> {
+                if (!target.hasKnownPrice() || target.pricePerItem() <= 0.0 || coins <= 0.0) {
+                    yield OptionalInt.empty();
+                }
+
+                long est = Math.round(coins / target.pricePerItem());
+                if (matchesRefundUnits(est, target, coins)) yield OptionalInt.of((int) est);
+                if (matchesRefundUnits(est + 1, target, coins)) yield OptionalInt.of((int) (est + 1));
+                if (matchesRefundUnits(est - 1, target, coins)) yield OptionalInt.of((int) (est - 1));
+                yield OptionalInt.empty();
+            }
+        };
+    }
+
+    private static boolean matchesRefundUnits(long units, Order target, double coins) {
+        if (units <= 0 || units > target.originalAmount()) return false;
+
+        double minCoins = PriceInfo.hypixelDisplay(units * target.price().minPrice());
+        double maxCoins = PriceInfo.hypixelDisplay(units * target.price().maxPrice());
+        return coins >= minCoins && coins <= maxCoins;
     }
 }

@@ -227,7 +227,7 @@ public final class FillInference {
         private static List<OrderDelta.Update<BazaarDataOrigin>> volumeDelta(
                 @NotNull PriceGroup group, @NotNull List<Order> sorted, @NotNull PriceLevel<?> level,
                 @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin) {
-            var expected = PriceLevel.Occupancy.foldMap(sorted, order -> PriceLevel.Occupancy.of(order.unfilledAmount(), 1));
+            var expected = PriceLevel.Occupancy.foldMap(sorted, Order::occupancy);
             if (!level.isExclusivelyOccupiedBy(expected)) {
                 Util.logMessage("%s — Fill inference: skipped @ %.4f, market=(%s) vs expected=(%s) — not exclusive".formatted(
                         origin.describe(), group.price(), level.occupancy().describe(), expected.describe()));
@@ -275,7 +275,7 @@ public final class FillInference {
                     int delta = (int) Math.min(remaining, canFill);
                     if (delta <= 0) continue;
 
-                    results.add(OrderDelta.Update.fill(order, order.withFill(delta, origin), BookMutation.none()));
+                    results.add(OrderDelta.Update.fill(order, order.withEstimatedFill(delta, origin), BookMutation.none()));
                     remaining -= delta;
                 }
             }

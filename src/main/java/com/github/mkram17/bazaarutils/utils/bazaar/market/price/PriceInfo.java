@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.price;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
+import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -477,9 +478,23 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
     }
 
     /**
-     * Self-outbid-aware variant of {@link #priceForPosition(String, TransactionType, PricingPosition)}.
+     * Self-outbid-aware variant of {@link #priceForPosition(String, TransactionType, PricingPosition)}
+     * evaluated under {@link PriceLevel#ownershipBasis()}.
      */
-    static OptionalDouble priceForPosition(@NotNull String productId, @NotNull TransactionType transaction, @NotNull PricingPosition position, @NotNull List<Order> userOrders, boolean selfOutbid) {
+    static OptionalDouble priceForPosition(
+            @NotNull String productId, @NotNull TransactionType transaction,
+            @NotNull PricingPosition position, @NotNull List<Order> userOrders, boolean selfOutbid) {
+        return priceForPosition(productId, transaction, position, userOrders, selfOutbid, PriceLevel.ownershipBasis());
+    }
+
+    /**
+     * Self-outbid-aware variant of {@link #priceForPosition(String, TransactionType, PricingPosition)}
+     * evaluated under explicit {@code basis}.
+     */
+    static OptionalDouble priceForPosition(
+            @NotNull String productId, @NotNull TransactionType transaction,
+            @NotNull PricingPosition position, @NotNull List<Order> userOrders,
+            boolean selfOutbid, @NotNull PriceLevel.Basis basis) {
         var bestOpt = BazaarDataQuery.product(productId)
                 .flatMap(book -> book.side(transaction).best());
         if (bestOpt.isEmpty()) return OptionalDouble.empty();
@@ -488,13 +503,10 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
         double market = best.pricePerUnit();
 
         if (!selfOutbid && position == PricingPosition.COMPETITIVE && transaction.isOrder()) {
-            long selfOrderCount = userOrders.stream()
-                    .filter(Order.forProduct(productId, transaction.getSide()))
-                    .filter(Order::isOpen)
-                    .filter(Order.forExactPrice(market))
-                    .count();
+            var own = Order.openOccupancyAt(userOrders, productId, transaction.getSide(), market);
+            var ctx = new PricingPosition.PositionContext(0, best.occupancy(), own, PriceLevel.Occupancy.EMPTY);
 
-            if (selfOrderCount > 0 && selfOrderCount >= best.orderCount()) {
+            if (ctx.classify(selfOutbid, basis) == PricingPosition.COMPETITIVE) {
                 return OptionalDouble.of(market);
             }
         }

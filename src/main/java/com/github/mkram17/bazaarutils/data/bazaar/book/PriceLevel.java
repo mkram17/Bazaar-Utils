@@ -3,10 +3,10 @@ package com.github.mkram17.bazaarutils.data.bazaar.book;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderQuantity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collector;
 
@@ -31,7 +31,6 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         if (orderCount < 0) {
             throw new IllegalArgumentException("PriceLevel orderCount must be non-negative: " + orderCount);
         }
-        Objects.requireNonNull(origin, "origin");
     }
 
     /**
@@ -44,24 +43,42 @@ public record PriceLevel<O extends BazaarDataOrigin>(
     }
 
     /**
-     * Lattice-ordered commutative monoid over {@code (totalVolume, orderCount)} pairs,
-     * representing an aggregate market level, a set of player orders occupying a level,
-     * or an external residual after subtracting one from the other via {@link #monus}.
+     * Lattice-ordered commutative monoid over {@code (totalVolume, maxVolume, orderCount)},
+     * representing an aggregate market level, a set of player orders occupying a level (with
+     * optional upper rounding envelope from truncated fills), or an external residual via {@link #monus}.
      */
-    public record Occupancy(long totalVolume, int orderCount) implements Describable {
-        public static final Occupancy EMPTY = new Occupancy(0L, 0);
+    public record Occupancy(long totalVolume, long maxVolume, int orderCount) implements Describable {
+        public static final Occupancy EMPTY = new Occupancy(0L, 0L, 0);
 
         public Occupancy {
             if (totalVolume < 0L) {
                 throw new IllegalArgumentException("Occupancy totalVolume must be non-negative: " + totalVolume);
+            }
+            if (maxVolume < totalVolume) {
+                throw new IllegalArgumentException(
+                        "Occupancy maxVolume (%d) must be >= totalVolume (%d)".formatted(maxVolume, totalVolume));
             }
             if (orderCount < 0) {
                 throw new IllegalArgumentException("Occupancy orderCount must be non-negative: " + orderCount);
             }
         }
 
+        public Occupancy(long totalVolume, int orderCount) {
+            this(totalVolume, totalVolume, orderCount);
+        }
+
         public static @NotNull Occupancy of(long totalVolume, int orderCount) {
-            return (totalVolume == 0L && orderCount == 0) ? EMPTY : new Occupancy(totalVolume, orderCount);
+            return of(totalVolume, totalVolume, orderCount);
+        }
+
+        public static @NotNull Occupancy of(long totalVolume, long maxVolume, int orderCount) {
+            return (totalVolume == 0L && maxVolume == 0L && orderCount == 0)
+                    ? EMPTY
+                    : new Occupancy(totalVolume, maxVolume, orderCount);
+        }
+
+        public static @NotNull Occupancy of(@NotNull OrderQuantity volume, int orderCount) {
+            return of(volume.amount(), volume.maxAmount(), orderCount);
         }
 
         public boolean hasVolume() {
@@ -73,27 +90,30 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             if (this.equals(EMPTY)) return other;
             if (other.equals(EMPTY)) return this;
 
-            return new Occupancy(totalVolume + other.totalVolume, orderCount + other.orderCount);
+            return new Occupancy(totalVolume + other.totalVolume, maxVolume + other.maxVolume, orderCount + other.orderCount);
         }
 
-        /** Residuated truncated subtraction {@code max(0, this - other)} along both coordinates. */
+        /** Residuated truncated subtraction {@code max(0, this - other)} along volume and order count. */
         public @NotNull Occupancy monus(@NotNull Occupancy other) {
             if (other.equals(EMPTY)) return this;
 
-            return of(Math.max(0L, totalVolume - other.totalVolume), Math.max(0, orderCount - other.orderCount));
+            long newTotal = Math.max(0L, totalVolume - other.totalVolume);
+            long newMax = Math.max(newTotal, maxVolume - other.totalVolume);
+            return of(newTotal, newMax, Math.max(0, orderCount - other.orderCount));
         }
 
-        /** Bounded join-semilattice supremum {@code (max(volume), max(orderCount))}. */
+        /** Bounded join-semilattice supremum {@code (max(totalVolume), max(maxVolume), max(orderCount))}. */
         public @NotNull Occupancy join(@NotNull Occupancy other) {
             if (this.equals(EMPTY)) return other;
             if (other.equals(EMPTY)) return this;
 
-            return of(Math.max(totalVolume, other.totalVolume), Math.max(orderCount, other.orderCount));
+            return of(Math.max(totalVolume, other.totalVolume), Math.max(maxVolume, other.maxVolume), Math.max(orderCount, other.orderCount));
         }
 
-        /** {@code true} when {@code this} covers {@code floor} along every coordinate observed by {@code basis}. */
+        /** {@code true} when {@code this}'s upper envelope covers {@code floor} along every coordinate observed by {@code basis}. */
         public boolean covers(@NotNull Occupancy floor, @NotNull Basis basis) {
-            return floor.monus(this).isEmpty(basis);
+            return maxVolume >= floor.totalVolume
+                    && (basis == Basis.VOLUME_ONLY || orderCount >= floor.orderCount);
         }
 
         /** Componentwise {@code >=} check across both volume and order count. */
@@ -114,20 +134,23 @@ public record PriceLevel<O extends BazaarDataOrigin>(
                 @NotNull Iterable<? extends T> items,
                 @NotNull Function<? super T, Occupancy> mapper) {
             long volume = 0L;
+            long max = 0L;
             int count = 0;
             for (T item : items) {
                 Occupancy part = mapper.apply(item);
                 volume += part.totalVolume();
+                max += part.maxVolume();
                 count += part.orderCount();
             }
 
-            return of(volume, count);
+            return of(volume, max, count);
         }
 
         /** Stream {@link Collector} folding mapped {@link Occupancy} values under {@link #plus}. */
         public static <T> @NotNull Collector<T, ?, Occupancy> summing(@NotNull Function<? super T, Occupancy> mapper) {
             final class Acc {
                 long volume;
+                long max;
                 int count;
             }
 
@@ -136,21 +159,25 @@ public record PriceLevel<O extends BazaarDataOrigin>(
                     (acc, item) -> {
                         Occupancy part = mapper.apply(item);
                         acc.volume += part.totalVolume();
+                        acc.max += part.maxVolume();
                         acc.count += part.orderCount();
                     },
                     (left, right) -> {
                         left.volume += right.volume;
+                        left.max += right.max;
                         left.count += right.count;
                         return left;
                     },
-                    acc -> of(acc.volume, acc.count),
+                    acc -> of(acc.volume, acc.max, acc.count),
                     Collector.Characteristics.UNORDERED
             );
         }
 
         @Override
         public @NotNull String describe() {
-            return "%dx in %d orders".formatted(totalVolume, orderCount);
+            return maxVolume > totalVolume
+                    ? "%d..%dx in %d orders".formatted(totalVolume, maxVolume, orderCount)
+                    : "%dx in %d orders".formatted(totalVolume, orderCount);
         }
     }
 
