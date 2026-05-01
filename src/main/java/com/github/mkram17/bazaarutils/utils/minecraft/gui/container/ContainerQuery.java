@@ -2,15 +2,15 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
-import com.github.mkram17.bazaarutils.utils.minecraft.components.TextSearch;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.advancements.predicates.MinMaxBounds.Ints;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,15 +27,15 @@ public class ContainerQuery {
         this.filter = filter;
     }
 
-    public static ContainerQuery at(int slot) {
+    public static @NotNull ContainerQuery at(int slot) {
         return new ContainerQuery(Ints.exactly(slot), item -> true);
     }
 
-    public static ContainerQuery range(int minInclusive, int maxInclusive) {
+    public static @NotNull ContainerQuery range(int minInclusive, int maxInclusive) {
         return new ContainerQuery(Ints.between(minInclusive, maxInclusive), item -> true);
     }
 
-    public ContainerQuery itemType(Item... wanted) {
+    public @NotNull ContainerQuery itemType(@NotNull Item... wanted) {
         return chain(filter.and(stack -> {
             Item item = stack.getItem();
 
@@ -47,7 +47,7 @@ public class ContainerQuery {
         }));
     }
 
-    public ContainerQuery withCustomName(String... allowed) {
+    public @NotNull ContainerQuery withCustomName(@NotNull String... allowed) {
         return chain(filter.and(stack -> {
             Component data = stack.get(DataComponents.CUSTOM_NAME);
 
@@ -61,15 +61,11 @@ public class ContainerQuery {
         }));
     }
 
-    public ContainerQuery withLore(String lore) {
-        return chain(filter.and(stack -> {
-            ItemLore data = stack.get(DataComponents.LORE);
-
-            return data != null && !TextSearch.findSpanning(data.lines(), lore).isEmpty();
-        }));
+    public @NotNull ContainerQuery withLore(@NotNull String lore) {
+        return chain(filter.and(stack -> LoreParser.joined(stack).contains(lore)));
     }
 
-    public Optional<ItemInfo> first(Container inventory) {
+    public @NotNull Optional<ItemInfo> first(@NotNull Container inventory) {
         int invSize = inventory.getContainerSize();
         int min = Math.max(0, slotRange.min().orElse(0));
         int max = Math.min(invSize - 1, slotRange.max().orElse(invSize - 1));
@@ -85,14 +81,14 @@ public class ContainerQuery {
         return Optional.empty();
     }
 
-    public Optional<ItemInfo> first() {
+    public @NotNull Optional<ItemInfo> first() {
         Optional<Container> inventory = ContainerManager.getContainer();
         if (inventory.isEmpty()) return Optional.empty();
 
         return first(inventory.get());
     }
 
-    public List<ItemInfo> all(Container inventory) {
+    public @NotNull List<ItemInfo> all(@NotNull Container inventory) {
         int invSize = inventory.getContainerSize();
         int min = Math.max(0, slotRange.min().orElse(0));
         int max = Math.min(invSize - 1, slotRange.max().orElse(invSize - 1));
@@ -108,7 +104,7 @@ public class ContainerQuery {
         return out;
     }
 
-    public List<ItemInfo> all() {
+    public @NotNull List<ItemInfo> all() {
         Optional<Container> inventory = ContainerManager.getContainer();
 
         if (inventory.isEmpty()) return new ArrayList<>();
@@ -116,7 +112,7 @@ public class ContainerQuery {
         return all(inventory.get());
     }
 
-    private ContainerQuery chain(Predicate<ItemStack> newFilter) {
+    private @NotNull ContainerQuery chain(@NotNull Predicate<ItemStack> newFilter) {
         return new ContainerQuery(slotRange, newFilter);
     }
 }
