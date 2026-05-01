@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
+import com.google.common.math.DoubleMath;
 import lombok.AllArgsConstructor;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.network.chat.ClickEvent;
@@ -141,7 +142,7 @@ public class Util {
     }
 
     public static boolean genericIsSimilarValue(double value1, double value2, double tolerance) {
-        return Math.abs(value1 - value2) <= tolerance;
+        return DoubleMath.fuzzyEquals(value1, value2, tolerance);
     }
 
     public static String stripFormatCodes(String s) {
