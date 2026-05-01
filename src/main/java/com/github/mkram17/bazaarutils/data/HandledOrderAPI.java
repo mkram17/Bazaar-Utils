@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import org.jetbrains.annotations.Nullable;
@@ -44,8 +45,6 @@ public final class HandledOrderAPI extends BUListener {
     private void onSlotClick(SlotInteractionEvent event) {
         if (!event.isContainerClick()) return;
 
-        boolean isRightClick = event.isRightClick();
-
         Order order = RenderedOrdersAPI.get(event.getSlot().getContainerSlot()).orElse(null);
 
         if (order == null) {
@@ -55,11 +54,15 @@ public final class HandledOrderAPI extends BUListener {
             return;
         }
 
-        OrderClick action = resolveAction(order, isRightClick);
+        var classified = OrdersPageLayout.classifyClick(order, event);
+        OrderClick action = classified == null ? null : switch (classified) {
+            case OPTIONS -> OrderClick.OPTIONS;
+            case CLAIM -> OrderClick.CLAIM;
+        };
 
         if (action == null) {
             Util.logMessage("Current order selected cleared — unresolvable intent | side=%s claimable=%b filled=%b rightClick=%b actionType=%s button=%d"
-                    .formatted(order.side(), order.isClaimable(), order.isFilled(), isRightClick, event.getActionType(), event.getButton()));
+                    .formatted(order.side(), order.isClaimable(), order.isFilled(), event.isRightClick(), event.getActionType(), event.getButton()));
             clear();
 
             return;
@@ -80,34 +83,6 @@ public final class HandledOrderAPI extends BUListener {
     @Subscription(priority = Priority.HIGH)
     private void onProfileChange(ProfileChangeEvent ignored) {
         clear();
-    }
-
-    /**
-     * Maps slot interaction behaviour to action per tested semantics:
-     *
-     * <pre>
-     * SELL / BUY, !claimable → any interaction → OPTIONS
-     * SELL / BUY (Partial), claimable → any interaction → CLAIM
-     * BUY (Filled), claimable → left / non-right-click → CLAIM
-     * BUY (Filled), claimable → right-click → OPTIONS (flip)
-     * </pre>
-     *
-     * Returns {@code null} for interactions that produce no actionable intent.
-     */
-    @Nullable
-    private static OrderClick resolveAction(Order order, boolean isRightClick) {
-        if (!order.isClaimable()) {
-            // No unclaimed fill — options menu is the only destination
-            return order.canOpenOptions() ? OrderClick.OPTIONS : null;
-        }
-
-        // BUY + fully filled (Filled status): right-click opens options (flip)
-        if (order.isBuyOrder() && order.isFilled()) {
-            return isRightClick ? OrderClick.OPTIONS : OrderClick.CLAIM;
-        }
-
-        // Everything else with claimable fill goes straight to claim
-        return OrderClick.CLAIM;
     }
 
     /** Returns the current captured selection, if any. */

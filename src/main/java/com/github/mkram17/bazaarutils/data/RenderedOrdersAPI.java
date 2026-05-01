@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import org.jetbrains.annotations.NotNull;
@@ -22,6 +23,7 @@ import tech.thatgravyboat.skyblockapi.api.events.screen.ContainerCloseEvent;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -64,6 +66,18 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         static RenderedState closed() {
             return new RenderedState(0L, false, Map.of(), List.of(), null);
         }
+
+        RenderedState withClosed() {
+            return new RenderedState(generation, false, bySlot, orders, key);
+        }
+
+        RenderedState withOrders(Map<Integer, Order> nextBySlot, List<Order> nextOrders) {
+            return new RenderedState(generation + 1L, open, nextBySlot, nextOrders, key);
+        }
+
+        RenderedState refreshed(Map<Integer, Order> nextBySlot, List<Order> nextOrders, ProfileKey nextKey) {
+            return new RenderedState(generation + 1L, false, nextBySlot, nextOrders, nextKey);
+        }
     }
 
     private static final AtomicReference<RenderedState> STATE = new AtomicReference<>(RenderedState.closed());
@@ -93,14 +107,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
      * regress it.
      */
     public static void refresh(List<Order> orders, ProfileKey key) {
-        List<Order> orderCopy = List.copyOf(orders);
-        Map<Integer, Order> bySlot = indexVisible(orderCopy);
-
-        STATE.updateAndGet(current -> {
-            if (current.open()) return current;
-
-            return new RenderedState(current.generation() + 1L, false, bySlot, orderCopy, key);
-        });
+        applyRefresh(orders, key, false);
     }
 
     /**
@@ -109,10 +116,41 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
      * leaves the outgoing profile's orders indexed.
      */
     public static void forceRefresh(List<Order> orders, ProfileKey key) {
+        applyRefresh(orders, key, true);
+    }
+
+    private static void applyRefresh(List<Order> orders, ProfileKey key, boolean force) {
+        if (!force && STATE.get().open()) return;
+
         List<Order> orderCopy = List.copyOf(orders);
         Map<Integer, Order> bySlot = indexVisible(orderCopy);
 
-        STATE.updateAndGet(current -> new RenderedState(current.generation() + 1L, false, bySlot, orderCopy, key));
+        STATE.updateAndGet(current -> (!force && current.open())
+                ? current
+                : current.refreshed(bySlot, orderCopy, key));
+    }
+
+    /**
+     * Projects a confirmed terminal order removal (e.g. a filled claim reconciled from chat)
+     * onto the frozen open snapshot without reading {@link UserOrdersStorage}. Remaining frozen
+     * {@link Order} objects stay insulated from background mutations while shifting forward to
+     * match Hypixel's post-claim menu layout until the refreshed screen's {@link #update} arrives.
+     */
+    public static void projectRemoval(@NotNull ProfileKey key, @NotNull UUID orderId) {
+        RenderedState current = STATE.get();
+        if (!current.open() || !key.equals(current.key())) return;
+
+        STATE.updateAndGet(state -> {
+            if (!state.open() || !key.equals(state.key())) return state;
+
+            List<Order> remaining = state.orders().stream()
+                    .filter(order -> !order.id().equals(orderId))
+                    .toList();
+            if (remaining.size() == state.orders().size()) return state;
+
+            List<Order> reindexed = List.copyOf(OrdersPageLayout.reindexActive(remaining));
+            return state.withOrders(indexVisible(reindexed), reindexed);
+        });
     }
 
     private static Map<Integer, Order> indexVisible(List<Order> orders) {
@@ -154,27 +192,25 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
 
     /** Clears the {@code open} flag and returns whether it was previously {@code true}. */
     private boolean clearOpen() {
-        RenderedState previous = STATE.getAndUpdate(current ->
-                current.open()
-                        ? new RenderedState(current.generation(), false, current.bySlot(), current.orders(), current.key())
-                        : current);
-        return previous.open();
+        return STATE.getAndUpdate(current -> current.open() ? current.withClosed() : current).open();
+    }
+
+    private void closeAndRefresh() {
+        if (!clearOpen()) return;
+
+        ProfileKey.current().ifPresent(key -> refresh(UserOrdersStorage.orders(key), key));
     }
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
     private void onNonOrders(ContainerLoadedEvent ignored) {
-        if (!clearOpen()) return;
-
-        ProfileKey.current().ifPresent(key -> refresh(UserOrdersStorage.orders(key), key));
+        closeAndRefresh();
     }
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     private void onContainerClosed(ContainerCloseEvent ignored) {
-        if (!clearOpen()) return;
-
-        ProfileKey.current().ifPresent(key -> refresh(UserOrdersStorage.orders(key), key));
+        closeAndRefresh();
     }
 }
