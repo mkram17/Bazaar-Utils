@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
 import com.github.mkram17.bazaarutils.utils.codecs.ZonedDateTimeCodec;
 import com.github.mkram17.bazaarutils.data.stored.BazaarLimitsStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
@@ -114,8 +115,8 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
 
     private static TextDisplayWidget createLimitWidget(WidgetManager.ScreenWidgetDimensions dimensions) {
         double ordered = BazaarLimitsVisualizer.getTotalOrderedCoins();
-        String current = Util.formatNumberWithPrefix(ordered);
-        String max = Util.formatNumberWithPrefix(BazaarLimitsVisualizer.COIN_LIMIT);
+        String current = AbbreviationScale.formatFixed(ordered, 2, AbbreviationScale.MILLION);
+        String max = AbbreviationScale.formatFixed(BazaarLimitsVisualizer.COIN_LIMIT, 2, AbbreviationScale.MILLION);
 
         ChatFormatting color = (ordered >= BazaarLimitsVisualizer.COIN_LIMIT) ? ChatFormatting.RED : ChatFormatting.GREEN;
         Component message = Component.literal("Bazaar Order Limit: ").withStyle(ChatFormatting.GOLD)
