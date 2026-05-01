@@ -1,7 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
+import com.github.mkram17.bazaarutils.utils.codecs.EnumCodec;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Bazaar API price buckets used to quote the current market side.
@@ -13,7 +14,7 @@ public enum PriceType {
     /**
      * Returns the opposite market side.
      */
-    public PriceType opposite() {
+    public @NotNull PriceType opposite() {
         return this == INSTABUY ? INSTASELL : INSTABUY;
     }
 
@@ -34,18 +35,9 @@ public enum PriceType {
     /**
      * Checks whether this resolves to a {@link TransactionType}.
      */
-    public boolean is(TransactionType transactionType) {
+    public boolean is(@NotNull TransactionType transactionType) {
         return this == transactionType.getPriceType();
     }
 
-    public static final Codec<PriceType> CODEC = Codec.STRING.comapFlatMap(
-            raw -> {
-                try {
-                    return DataResult.success(PriceType.valueOf(raw));
-                } catch (IllegalArgumentException e) {
-                    return DataResult.error(() -> "Unknown PriceType: " + raw);
-                }
-            },
-            Enum::name
-    );
+    public static final Codec<PriceType> CODEC = EnumCodec.of(PriceType.class);
 }

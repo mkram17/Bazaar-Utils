@@ -2,7 +2,10 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.OptionalInt;
 
 /**
  * Typed cancellation refund reported by Hypixel: coins for a cancelled buy order, or items for a
@@ -49,5 +52,45 @@ public sealed interface OrderRefund extends Describable permits OrderRefund.Coin
             case Coins ignored -> side == TransactionType.Side.BUY;
             case Items ignored -> side == TransactionType.Side.SELL;
         };
+    }
+
+    /**
+     * Item units represented by this refund for {@code target}, or empty if mismatched side,
+     * unknown price, or inconsistent coin division.
+     */
+    default @NotNull OptionalInt unitsFor(@NotNull Order target) {
+        if (!matchesSide(target.side())) return OptionalInt.empty();
+
+        return switch (this) {
+            case Items(int items) -> items > 0 && items <= target.originalAmount()
+                    ? OptionalInt.of(items)
+                    : OptionalInt.empty();
+
+            case Coins(double coins) -> {
+                if (!target.hasKnownPrice() || target.price().minPrice() <= 0.0 || coins <= 0.0) {
+                    yield OptionalInt.empty();
+                }
+
+                double minPrice = target.price().minPrice();
+                double maxPrice = target.price().maxPrice();
+                double halfCoin = coins >= PriceInfo.FOLDING_THRESHOLD ? 0.5 : 0.05;
+
+                long lo = Math.max(1L, (long) Math.ceil((coins - halfCoin) / maxPrice - 1e-9));
+                long hi = Math.min(target.originalAmount(), (long) Math.floor((coins + halfCoin) / minPrice + 1e-9));
+
+                while (lo <= hi && !matchesRefundUnits(lo, target, coins)) lo++;
+                while (lo <= hi && !matchesRefundUnits(hi, target, coins)) hi--;
+
+                yield (lo == hi) ? OptionalInt.of((int) lo) : OptionalInt.empty();
+            }
+        };
+    }
+
+    private static boolean matchesRefundUnits(long units, Order target, double coins) {
+        if (units <= 0 || units > target.originalAmount()) return false;
+
+        double minCoins = PriceInfo.hypixelDisplay(units * target.price().minPrice());
+        double maxCoins = PriceInfo.hypixelDisplay(units * target.price().maxPrice());
+        return coins >= minCoins && coins <= maxCoins;
     }
 }

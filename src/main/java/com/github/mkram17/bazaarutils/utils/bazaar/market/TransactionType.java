@@ -1,8 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
+import com.github.mkram17.bazaarutils.utils.codecs.EnumCodec;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 
@@ -38,33 +39,24 @@ public final class TransactionType {
         BUY,
         SELL;
 
-        public static final Codec<Side> CODEC = Codec.STRING.comapFlatMap(
-                raw -> {
-                    try {
-                        return DataResult.success(Side.valueOf(raw));
-                    } catch (IllegalArgumentException e) {
-                        return DataResult.error(() -> "Unknown TransactionType.Side: " + raw);
-                    }
-                },
-                Enum::name
-        );
+        public static final Codec<Side> CODEC = EnumCodec.of(Side.class);
 
         /**
          * Returns the opposite player intent side.
          */
-        public Side opposite() {
+        public @NotNull Side opposite() {
             return this == BUY ? SELL : BUY;
         }
 
         /**
          * Maps this side to the matching instant market bucket.
          */
-        public PriceType asPriceType() {
+        public @NotNull PriceType asPriceType() {
             return this == BUY ? PriceType.INSTABUY : PriceType.INSTASELL;
         }
 
         @Override
-        public String toString() {
+        public @NotNull String toString() {
             return this == BUY ? "Buy" : "Sell";
         }
     }
@@ -74,27 +66,27 @@ public final class TransactionType {
         ORDER;
 
         @Override
-        public String toString() {
+        public @NotNull String toString() {
             return this == INSTANT ? "Instant" : "Order";
         }
     }
 
     //TransactionType
     @Getter
-    private final PriceType priceType;
+    private final @NotNull PriceType priceType;
 
     @Getter
-    private final Side side;
+    private final @NotNull Side side;
 
     @Getter
-    private final Method method;
+    private final @NotNull Method method;
 
-    private TransactionType(Side side, Method method) {
+    private TransactionType(@NotNull Side side, @NotNull Method method) {
         this.side = side; this.method = method;
         this.priceType = resolvePriceType(side, method);
     }
 
-    public static TransactionType of(Side side, Method method) {
+    public static @NotNull TransactionType of(@NotNull Side side, @NotNull Method method) {
         return switch (method) {
             case ORDER -> side == Side.BUY ? BUY_ORDER : SELL_OFFER;
             case INSTANT -> side == Side.BUY ? INSTANT_BUY : INSTANT_SELL;
@@ -105,7 +97,7 @@ public final class TransactionType {
      * Resolves the {@link PriceType} for this side+method pair.
      * Instant transactions use the same side; orders use the opposite side.
      */
-    public static PriceType resolvePriceType(Side side, Method method) {
+    public static @NotNull PriceType resolvePriceType(@NotNull Side side, @NotNull Method method) {
         if (method == Method.INSTANT) return side.asPriceType();
         else return side.asPriceType().opposite();
     }
@@ -133,7 +125,7 @@ public final class TransactionType {
     /**
      * Helper to easily check if this transaction resolves to a specific PriceType.
      */
-    public boolean is(PriceType targetPriceType) {
+    public boolean is(@NotNull PriceType targetPriceType) {
         return this.priceType == targetPriceType;
     }
 
@@ -142,7 +134,7 @@ public final class TransactionType {
      *
      * <p>This compares market bucket equivalence, not exact side/method identity.</p>
      */
-     public boolean is(TransactionType targetTransactionType) {
+     public boolean is(@NotNull TransactionType targetTransactionType) {
          return this.priceType == targetTransactionType.getPriceType();
      }
 
@@ -158,7 +150,7 @@ public final class TransactionType {
      * @param targetTransactionType transaction to compare against
      * @return {@code true} when method and side are identical
      */
-    public boolean isStrictly(TransactionType targetTransactionType) {
+    public boolean isStrictly(@NotNull TransactionType targetTransactionType) {
         return this.method == targetTransactionType.getMethod() && this.side == targetTransactionType.getSide();
     }
 
@@ -173,7 +165,7 @@ public final class TransactionType {
     }
 
     @Override
-    public String toString() {
+    public @NotNull String toString() {
         return method + " " + side;
     }
 }

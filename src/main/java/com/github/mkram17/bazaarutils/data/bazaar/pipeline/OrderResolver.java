@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderQuantity;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.google.common.base.Preconditions;
@@ -31,8 +32,8 @@ import java.util.function.Predicate;
  * <p>Cancellation, claim, and flip resolution all check the screen-selection hint from
  * {@link HandledOrderAPI} first (re-looked up in {@code storage} so stale click snapshots cannot
  * be used) and only then fall back to matching on what the chat event reports. Those fallbacks
- * absorb two kinds of imprecision: unit counts the Orders screen shows k/M-truncated, tolerated up
- * to {@link Order#FILL_TRUNCATION_MAX}, and prices derived from rounded displayed totals, tolerated
+ * absorb two kinds of imprecision: unit counts the Orders screen shows k/M/B-truncated, carried
+ * via {@link OrderQuantity} bounds, and prices derived from rounded displayed totals, tolerated
  * through {@link PriceInfo}. Fill resolution checks no hint at all: {@link #forFillCandidates}
  * returns every same-size candidate for {@link #selectFillTarget} to disambiguate.
  */
@@ -136,8 +137,14 @@ public final class OrderResolver {
                 .filter(Order::isActionable)
                 .filter(Order.forProduct(productId, transaction.getSide()))
                 .filter(Order.forPrice(price))
-                .filter(order -> order.originalAmount() - order.claimedAmount() + Order.FILL_TRUNCATION_MAX >= volume)
+                .filter(unclaimedCapacityAtLeast(volume))
                 .toList());
+    }
+
+    private static Predicate<Order> unclaimedCapacityAtLeast(int volume) {
+        return order -> OrderQuantity.exact(order.originalAmount())
+                .minus(order.claimed())
+                .maxAmount() >= volume;
     }
 
     /**
@@ -158,11 +165,12 @@ public final class OrderResolver {
 
     /**
      * Unsigned distance between what cancelling {@code order} would refund and {@code refunded}, in
-     * the refund's own unit — empty when the refund unit does not match {@code order}'s side.
+     * the refund's own unit — empty when the refund unit does not match {@code order}'s side or
+     * a buy order's price is unknown.
      */
     private static OptionalDouble refundError(Order order, OrderRefund refunded) {
         return switch (refunded) {
-            case OrderRefund.Coins(double coins) when order.isBuyOrder() ->
+            case OrderRefund.Coins(double coins) when order.isBuyOrder() && order.hasKnownPrice() ->
                     OptionalDouble.of(Math.abs(order.unfilledAmount() * order.pricePerItem() - coins));
             case OrderRefund.Items(int items) when !order.isBuyOrder() ->
                     OptionalDouble.of(Math.abs(order.unfilledAmount() - items));
@@ -170,25 +178,27 @@ public final class OrderResolver {
         };
     }
 
-    /**
-     * How far {@code order}'s expected refund may sit from the refund a message reports, in the
-     * same unit. The stored fill count may be k/M-truncated by up to
-     * {@link Order#FILL_TRUNCATION_MAX} units, which is that many units' worth of coins for a buy
-     * order and that many items for a sell offer. A buy's refunded coin total is also rounded by
-     * Hypixel itself, hence {@link PriceInfo#COIN_EPSILON}.
-     */
-    private static double refundTolerance(Order order) {
-        return order.isBuyOrder()
-                ? Order.FILL_TRUNCATION_MAX * order.pricePerItem() + PriceInfo.COIN_EPSILON
-                : Order.FILL_TRUNCATION_MAX;
+    private static boolean matchesRefund(Order order, OrderRefund refunded) {
+        OrderQuantity unfilled = order.unfilled();
+        int extra = order.fill().unconfirmedDelta();
+        int minItems = Math.max(0, unfilled.minAmount() - extra);
+        int maxItems = Math.min(order.originalAmount(), unfilled.maxAmount() + extra);
+
+        return switch (refunded) {
+            case OrderRefund.Coins(double coins) when order.isBuyOrder() && order.hasKnownPrice() -> {
+                double minCoins = PriceInfo.hypixelDisplay(minItems * order.price().minPrice());
+                double maxCoins = PriceInfo.hypixelDisplay(maxItems * order.price().maxPrice());
+                yield coins >= minCoins && coins <= maxCoins;
+            }
+            case OrderRefund.Items(int items) when !order.isBuyOrder() ->
+                    items >= minItems && items <= maxItems;
+            default -> false;
+        };
     }
 
-    /** Matches an order whose expected refund is within {@link #refundTolerance} of {@code refunded}. */
+    /** Matches an order whose expected refund interval covers {@code refunded}. */
     private static Predicate<Order> refunds(OrderRefund refunded) {
-        return order -> {
-            OptionalDouble error = refundError(order, refunded);
-            return error.isPresent() && error.getAsDouble() <= refundTolerance(order);
-        };
+        return order -> matchesRefund(order, refunded);
     }
 
     /** Every order on {@code side}, narrowed to {@code productId} when the message names one. */
@@ -271,12 +281,11 @@ public final class OrderResolver {
     }
 
     /**
-     * Matches an order whose unclaimed fill is enough to cover
-     * {@code volume}, with {@link Order#FILL_TRUNCATION_MAX} of
-     * slack for the same screen rounding as everywhere else in this class.
+     * Matches an order whose unclaimed fill is enough to cover {@code volume}, incorporating any
+     * fill/claim interval slack and unconfirmed estimated fill delta.
      */
     private static Predicate<Order> coversUnclaimedFill(int volume) {
-        return order -> order.unclaimedFilled() + Order.FILL_TRUNCATION_MAX >= volume;
+        return order -> order.unclaimed().maxAmount() + order.fill().unconfirmedDelta() >= volume;
     }
 
     /**
