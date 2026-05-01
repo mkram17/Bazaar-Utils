@@ -6,10 +6,12 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
+import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -54,13 +56,13 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
     private transient boolean isRestricted = true;
     private transient Optional<T> state = Optional.empty();
 
-    protected abstract Optional<T> makeState(ContainerLoadedEvent event);
+    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
 
     protected void resetState() {
         state = Optional.empty();
     }
 
-    public RestrictionHelper(String name) {
+    public RestrictionHelper(@NotNull String name) {
         super();
         this.name = name;
     }
@@ -68,7 +70,7 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
     @Subscription(inherited = true)
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
-    public void onScreenInitialized(ScreenInitializedEvent event) {
+    public void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
         clicks = 0;
         isRestricted = true;
         state = Optional.empty();
@@ -81,7 +83,7 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    public void onSlotClicked(SlotInteractionEvent event) {
+    public void onSlotClicked(@NotNull SlotInteractionEvent event) {
         // ItemInfo.slotIndex() is a container index (see SellablePageLayout#getSlot), so it is
         // correct to compare against getContainerSlot(); but player-inventory slots share that
         // index space (0-35) and would trip the restriction on unrelated clicks. Exclude them.
@@ -109,7 +111,7 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    public void onContainerLoaded(ContainerLoadedEvent event) {
+    public void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         state = makeState(event);
         isRestricted = state.map(state -> !state.triggeredRestrictors().isEmpty()).orElse(true);
         clicks = 0;
@@ -192,7 +194,16 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
                 .build());
     }
 
-    protected String getMessage(T state) {
+    protected @NotNull List<RestrictionControl<?>> collectOtherItemsTriggered(@NotNull SellableItemList.OtherItems otherItems) {
+        return getRestrictors().stream()
+                .filter(control -> control instanceof DoubleRestrictionControl doubleControl && switch (doubleControl.getRule()) {
+                    case PRICE -> otherItems.totalValue() > doubleControl.getAmount();
+                    case VOLUME -> otherItems.volume() > doubleControl.getAmount();
+                })
+                .toList();
+    }
+
+    protected @NotNull String getMessage(@NotNull T state) {
         StringBuilder message = new StringBuilder(getMessagePrefix());
 
         for (RestrictionControl<?> control : state.triggeredRestrictors()) {
