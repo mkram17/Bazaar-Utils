@@ -10,9 +10,9 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
 import org.apache.logging.log4j.LogManager;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Arrays;
@@ -51,17 +51,17 @@ public class Util {
                 }
             });
 
-    public static void logMessage(String message) {
+    public static void logMessage(@NotNull String message) {
         String callingName = getCallingClassName();
         LogManager.getLogger(callingName).info("[" + BazaarUtils.MOD_NAME + "] Message [{}]", message);
     }
 
-    public static void logError(String message, Throwable e) {
+    public static void logError(@NotNull String message, @NotNull Throwable e) {
         String callingName = getCallingClassName();
         logError(message, callingName, e);
     }
 
-    private static void logError(String message, String callingName, Throwable e) {
+    private static void logError(@NotNull String message, @NotNull String callingName, @Nullable Throwable e) {
         if (e == null) {
             LogManager.getLogger(callingName).error("[" + BazaarUtils.MOD_NAME + " Error]({}) Developer Message: {}", callingName, message);
         } else {
@@ -69,7 +69,7 @@ public class Util {
         }
     }
 
-    public static void notifyError(String message, Throwable e) {
+    public static void notifyError(@NotNull String message, @NotNull Throwable e) {
         String callingName = getCallingClassName();
         String simpleCallingName = callingName.substring(callingName.lastIndexOf(".") + 1);
         // Log every occurrence before dispatch; only pending chat notifications are coalesced.
@@ -127,13 +127,13 @@ public class Util {
     }
 
     /** Queues an action for END_CLIENT_TICK on the client thread; delays are ticks, not milliseconds. */
-    public static void tickExecuteLater(int ticks, Runnable action) {
+    public static void tickExecuteLater(int ticks, @NotNull Runnable action) {
         synchronized (tasks) {
             tasks.add(new ScheduledTask(ticks, action));
         }
     }
 
-    public static String getCallingClassName() {
+    public static @NotNull String getCallingClassName() {
         StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
         if (stackTrace.length > 3) {
             String className = stackTrace[3].getClassName();
@@ -146,15 +146,15 @@ public class Util {
         return Math.abs(value1 - value2) <= tolerance;
     }
 
-    public static String stripFormatCodes(String s) {
+    public static @NotNull String stripFormatCodes(@NotNull String s) {
         return s.replaceAll("§.", "");
     }
 
-    public static String removeFormatting(String s) {
+    public static @NotNull String removeFormatting(@NotNull String s) {
         return stripFormatCodes(s).replace(",", "").trim();
     }
 
-    public static int parseNumber(String input) {
+    public static int parseNumber(@NotNull String input) {
         input = input.toUpperCase();
         double value = Double.parseDouble(input.replaceAll("[^0-9.]", ""));
 
@@ -165,7 +165,7 @@ public class Util {
         return (int) value;
     }
 
-    public static String formatNumberWithPrefix(double number) {
+    public static @NotNull String formatNumberWithPrefix(double number) {
         String prefix;
         double value;
 
@@ -180,7 +180,7 @@ public class Util {
         return String.format("%.2f", value) + prefix;
     }
 
-    public static String extractTextAfterWord(String text, String word) {
+    public static @NotNull String extractTextAfterWord(@Nullable String text, @Nullable String word) {
         if (text == null || word == null || text.isEmpty() || word.isEmpty()) return "";
 
         int wordIndex = text.indexOf(word);
@@ -209,13 +209,7 @@ public class Util {
         return removeFormatting(text.substring(startIndex, endIndex));
     }
 
-    public static String getPrettyString(double num) {
+    public static @NotNull String getPrettyString(double num) {
         return String.format("%,.1f", num);
-    }
-
-    public static double truncateNum(double num) {
-        return BigDecimal.valueOf(num)
-                .setScale(1, RoundingMode.HALF_UP)
-                .doubleValue();
     }
 }
