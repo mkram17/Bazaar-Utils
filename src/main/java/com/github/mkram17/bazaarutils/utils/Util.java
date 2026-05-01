@@ -11,8 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
 import org.apache.logging.log4j.LogManager;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Arrays;
@@ -211,11 +209,5 @@ public class Util {
 
     public static String getPrettyString(double num) {
         return String.format("%,.1f", num);
-    }
-
-    public static double truncateNum(double num) {
-        return BigDecimal.valueOf(num)
-                .setScale(1, RoundingMode.HALF_UP)
-                .doubleValue();
     }
 }

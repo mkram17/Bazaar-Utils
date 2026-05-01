@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.price;
 
 import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import org.jetbrains.annotations.NotNull;
 
@@ -36,7 +35,7 @@ public enum PricingPosition {
     public double adjust(double market, TransactionType transaction) {
         boolean higherIsBetter = transaction.higherIsBetter();
 
-        double raw = Util.truncateNum(switch (this) {
+        double raw = PriceInfo.truncateNum(switch (this) {
             case COMPETITIVE -> higherIsBetter ? market + 0.1 : market - 0.1;
             case MATCHED -> market;
             case OUTBID -> higherIsBetter ? market - 0.1 : market + 0.1;
