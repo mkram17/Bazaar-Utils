@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.price;
 
+import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import org.jetbrains.annotations.NotNull;
 
@@ -36,7 +36,7 @@ public enum PricingPosition {
     public double adjust(double market, TransactionType transaction) {
         boolean higherIsBetter = transaction.higherIsBetter();
 
-        double raw = Util.truncateNum(switch (this) {
+        double raw = PriceInfo.truncateNum(switch (this) {
             case COMPETITIVE -> higherIsBetter ? market + 0.1 : market - 0.1;
             case MATCHED -> market;
             case OUTBID -> higherIsBetter ? market - 0.1 : market + 0.1;
@@ -52,39 +52,64 @@ public enum PricingPosition {
         }
     }
 
-    public static PricingPosition of(int ahead, int totalAtPrice, int ownAtPrice, boolean selfOutbid) {
+    /**
+     * Evaluates competitive standing from ahead-level count, market {@link PriceLevel.Occupancy},
+     * and the player's own tolerated occupancy under {@code basis}.
+     */
+    public static @NotNull PricingPosition of(
+            int ahead,
+            @NotNull PriceLevel.Occupancy market,
+            @NotNull PriceLevel.Occupancy toleratedSelf,
+            @NotNull PriceLevel.Basis basis) {
         if (ahead > 0) return OUTBID;
-        int external = selfOutbid ? Math.max(0, totalAtPrice - 1) : Math.max(0, totalAtPrice - ownAtPrice);
 
-        return external == 0 ? COMPETITIVE : MATCHED;
+        return basis.hasExternal(market, toleratedSelf) ? MATCHED : COMPETITIVE;
     }
 
-
     /**
-     * The raw market facts behind an order's standing, before any self-outbid policy is applied.
+     * The raw market facts behind an order's standing, before any policy ({@code selfOutbid}
+     * or {@link PriceLevel.Basis}) is applied.
      *
-     * @param ahead        number of orders strictly ahead in the queue (a better price). If > 0,
-     *                     the order is outbid outright — self-outbid plays no part in that case.
-     * @param totalAtPrice total order count at this exact price level, everyone included.
-     * @param ownAtPrice   how many of those are the player's own active orders.
+     * @param ahead   number of price levels strictly ahead in the queue (a better price). If > 0,
+     *                the order is outbid outright — policy plays no part in that case.
+     * @param market  aggregate {@link PriceLevel.Occupancy} resting at this exact price level.
+     * @param own     aggregate {@link PriceLevel.Occupancy} of the player's active orders here.
+     * @param subject {@link PriceLevel.Occupancy} of the specific order being evaluated under
+     *                self-outbid, or {@link PriceLevel.Occupancy#EMPTY} for a hypothetical placement.
      */
-    public record PositionContext(int ahead, int totalAtPrice, int ownAtPrice) implements Describable {
+    public record PositionContext(
+            int ahead,
+            @NotNull PriceLevel.Occupancy market,
+            @NotNull PriceLevel.Occupancy own,
+            @NotNull PriceLevel.Occupancy subject
+    ) implements Describable {
+        public static @NotNull PositionContext outbid(int ahead) {
+            return new PositionContext(ahead, PriceLevel.Occupancy.EMPTY, PriceLevel.Occupancy.EMPTY, PriceLevel.Occupancy.EMPTY);
+        }
+
         /**
-         * Classifies this standing into a {@link PricingPosition}.
+         * Classifies this standing into a {@link PricingPosition} under explicit {@code basis}.
          *
-         * @param selfOutbid when {@code true}, the player's own orders at this price count as
-         *                   external competition; when {@code false}, they're excluded, so a price
-         *                   level occupied solely by the player's own volume reports COMPETITIVE
+         * @param selfOutbid when {@code true}, only {@link #subject()} is excluded from external
+         *                   competition; when {@code false}, all {@link #own()} orders are excluded
+         * @param basis      which occupancy coordinates to compare against market supply
          *
          * @return the resulting competitive position
          */
-        public PricingPosition classify(boolean selfOutbid) {
-            return of(ahead, totalAtPrice, ownAtPrice, selfOutbid);
+        public @NotNull PricingPosition classify(boolean selfOutbid, @NotNull PriceLevel.Basis basis) {
+            return of(ahead, market, selfOutbid ? subject : own, basis);
+        }
+
+        /** @see #classify(boolean, PriceLevel.Basis) */
+        public @NotNull PricingPosition classify(boolean selfOutbid) {
+            return classify(selfOutbid, PriceLevel.ownershipBasis());
         }
 
         @Override
         public @NotNull String describe() {
-            return "ahead=%d total=%d own=%d".formatted(ahead, totalAtPrice, ownAtPrice);
+            String base = "ahead=%d market=[%s] own=[%s]".formatted(ahead, market.describe(), own.describe());
+
+            return subject.equals(PriceLevel.Occupancy.EMPTY) ? base : base + " subject=[" + subject.describe() + "]";
         }
     }
 }
