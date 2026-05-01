@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.events.bazaar;
+package com.github.mkram17.bazaarutils.events.bazaar.remote;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
@@ -23,10 +23,16 @@ public class ApiSnapshotEvent extends SkyBlockEvent {
     private final Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> snapshot;
 
     @Getter
-    private final long timestamp;
+    private final BazaarDataOrigin.ApiSnapshot origin;
 
-    public ApiSnapshotEvent(Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> snapshot, long snapshotTs) {
+    public ApiSnapshotEvent(
+            Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> snapshot,
+            BazaarDataOrigin.ApiSnapshot origin) {
         this.snapshot = snapshot;
-        this.timestamp = snapshotTs;
+        this.origin = origin;
+    }
+
+    public long getTimestamp() {
+        return origin.timestamp();
     }
 }
