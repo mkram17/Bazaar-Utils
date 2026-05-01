@@ -6,9 +6,9 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,8 +43,8 @@ public final class InstantSellParser {
      *  <li>{@code PRODUCTS_CATALOG_PAGE}: {@code BazaarSlots.PRODUCTS_CATALOG_PAGE.SELL_INVENTORY}</li>
      * </ul>
      */
-    public static @NotNull SellableItemList parseInstantSellOrders(@NotNull ItemStack instantSellStack) {
-        var parsed = SellableItemList.parse(instantSellStack, "parseInstantSellOrders");
+    public static @NotNull SellableItemList parseInstantSellOrders(@NotNull ItemInfo instantSellItem) {
+        var parsed = SellableItemList.parse(instantSellItem, "parseInstantSellOrders");
 
         PlayerActionUtil.notifyAll(
                 "InstantSell (overview page) parsed: %d known items | %d folded to \"Other Items\""
@@ -78,8 +78,8 @@ public final class InstantSellParser {
      *  <li>{@code PRODUCT_PAGE}: {@code BazaarSlots.PRODUCT_PAGE.SELL_INSTANTLY}</li>
      * </ul>
      */
-    public static @Nullable Optional<ProductSellResult> parseProductPageOrder(@NotNull ItemStack sellInstantlyStack) {
-        List<Component> lines = LoreParser.lines(sellInstantlyStack);
+    public static @Nullable Optional<ProductSellResult> parseProductPageOrder(@NotNull ItemInfo sellInstantlyItem) {
+        List<Component> lines = LoreParser.lines(sellInstantlyItem.itemStack());
 
         String product = lines.isEmpty() ? null : Util.stripFormatCodes(lines.getFirst().getString()).trim();
         if (product == null || product.isEmpty()) {
