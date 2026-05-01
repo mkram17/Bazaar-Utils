@@ -154,32 +154,6 @@ public class Util {
         return stripFormatCodes(s).replace(",", "").trim();
     }
 
-    public static int parseNumber(@NotNull String input) {
-        input = input.toUpperCase();
-        double value = Double.parseDouble(input.replaceAll("[^0-9.]", ""));
-
-        if (input.endsWith("K")) return (int) (value * 1_000);
-        if (input.endsWith("M")) return (int) (value * 1_000_000);
-        if (input.endsWith("B")) return (int) (value * 1_000_000_000);
-
-        return (int) value;
-    }
-
-    public static @NotNull String formatNumberWithPrefix(double number) {
-        String prefix;
-        double value;
-
-        if (number >= 1_000_000_000) {
-            prefix = "B";
-            value = number / 1_000_000_000.0;
-        } else {
-            prefix = "M";
-            value = number / 1_000_000.0;
-        }
-
-        return String.format("%.2f", value) + prefix;
-    }
-
     public static @NotNull String extractTextAfterWord(@Nullable String text, @Nullable String word) {
         if (text == null || word == null || text.isEmpty() || word.isEmpty()) return "";
 

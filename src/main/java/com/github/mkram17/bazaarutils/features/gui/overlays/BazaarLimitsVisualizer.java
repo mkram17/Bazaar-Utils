@@ -1,4 +1,5 @@
 package com.github.mkram17.bazaarutils.features.gui.overlays;
+import org.jetbrains.annotations.NotNull;
 
 import java.time.Duration;
 import java.time.ZonedDateTime;
@@ -6,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
 import com.github.mkram17.bazaarutils.utils.codecs.ZonedDateTimeCodec;
 import com.github.mkram17.bazaarutils.data.stored.BazaarLimitsStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
@@ -31,13 +33,10 @@ import net.minecraft.ChatFormatting;
 @Module
 public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeature {
     private static final double COIN_LIMIT = 15_000_000_000d;
-
-    public record OrderLimitEntry(double price, ZonedDateTime time) {
-        public static final Codec<OrderLimitEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.DOUBLE.fieldOf("price").forGetter(OrderLimitEntry::price),
-                ZonedDateTimeCodec.CODEC.fieldOf("time").forGetter(OrderLimitEntry::time)
-        ).apply(instance, OrderLimitEntry::new));
-    }
+    private static final int TEXT_HEIGHT = 8;
+    private static final int LINE_GAP = 4;
+    private static final int OVERLAY_WIDTH = 116;
+    private static final int OVERLAY_HEIGHT = TEXT_HEIGHT * 2 + LINE_GAP;
 
     public static void resetLimits() {
         BazaarLimitsStorage.INSTANCE.edit(List::clear);
@@ -48,7 +47,7 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
      * empty list until then rather than {@code null}. Use {@link BazaarLimitsStorage#INSTANCE} directly
      * (via {@code edit}) when the list needs to be modified.
      */
-    public static List<OrderLimitEntry> limits() {
+    public static @NotNull List<OrderLimitEntry> limits() {
         List<OrderLimitEntry> limits = BazaarLimitsStorage.INSTANCE.get();
 
         return limits != null ? limits : List.of();
@@ -88,20 +87,8 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
         );
     }
 
-    private static double getTotalOrderedCoins() {
-        return limits()
-                .stream()
-                .mapToDouble(OrderLimitEntry::price)
-                .sum();
-    }
-
-    private static final int TEXT_HEIGHT = 8;
-    private static final int LINE_GAP = 4;
-    private static final int OVERLAY_WIDTH = 116;
-    private static final int OVERLAY_HEIGHT = TEXT_HEIGHT * 2 + LINE_GAP;
-
     @RegisterWidget
-    public static List<TextDisplayWidget> getWidget() {
+    public static @NotNull List<TextDisplayWidget> getWidget() {
         if (!BazaarUtilsModules.BazaarLimitsVisualizer.isEnabled()) {
             return Collections.emptyList();
         }
@@ -112,10 +99,10 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
         return List.of(createLimitWidget(dimensions.get()), createTimeUntilResetWidget(dimensions.get()));
     }
 
-    private static TextDisplayWidget createLimitWidget(WidgetManager.ScreenWidgetDimensions dimensions) {
+    private static @NotNull TextDisplayWidget createLimitWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
         double ordered = BazaarLimitsVisualizer.getTotalOrderedCoins();
-        String current = Util.formatNumberWithPrefix(ordered);
-        String max = Util.formatNumberWithPrefix(BazaarLimitsVisualizer.COIN_LIMIT);
+        String current = AbbreviationScale.formatFixed(ordered, 2, AbbreviationScale.MILLION);
+        String max = AbbreviationScale.formatFixed(BazaarLimitsVisualizer.COIN_LIMIT, 2, AbbreviationScale.MILLION);
 
         ChatFormatting color = (ordered >= BazaarLimitsVisualizer.COIN_LIMIT) ? ChatFormatting.RED : ChatFormatting.GREEN;
         Component message = Component.literal("Bazaar Order Limit: ").withStyle(ChatFormatting.GOLD)
@@ -130,7 +117,7 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
         return new TextDisplayWidget(x, y, OVERLAY_WIDTH, TEXT_HEIGHT, message, TextDisplayWidget.Alignment.LEFT);
     }
 
-    private static TextDisplayWidget createTimeUntilResetWidget(WidgetManager.ScreenWidgetDimensions dimensions) {
+    private static @NotNull TextDisplayWidget createTimeUntilResetWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
         ZonedDateTime nextReset = TimeUtil.getNextBazaarLimitReset();
         Duration duration = Duration.between(ZonedDateTime.now(), nextReset);
 
@@ -149,5 +136,19 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
         int y = dimensions.y() - spacing - OVERLAY_HEIGHT + TEXT_HEIGHT + LINE_GAP;
 
         return new TextDisplayWidget(x, y, OVERLAY_WIDTH, TEXT_HEIGHT, timeText, TextDisplayWidget.Alignment.LEFT);
+    }
+
+    private static double getTotalOrderedCoins() {
+        return limits()
+                .stream()
+                .mapToDouble(OrderLimitEntry::price)
+                .sum();
+    }
+
+    public record OrderLimitEntry(double price, @NotNull ZonedDateTime time) {
+        public static final Codec<OrderLimitEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.DOUBLE.fieldOf("price").forGetter(OrderLimitEntry::price),
+                ZonedDateTimeCodec.CODEC.fieldOf("time").forGetter(OrderLimitEntry::time)
+        ).apply(instance, OrderLimitEntry::new));
     }
 }
