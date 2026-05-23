@@ -52,7 +52,7 @@ public final class APIConversionUtil {
             buy.addAll(convertedBuySummaries);
         }
 
-        return new ProductData(productId, sell, buy);
+        return new ProductData(productId);
     }
 
     public static @NotNull List<PriceLevel> convertAPIProductSummaries(@Nullable List<SkyBlockBazaarReply.Product.Summary> apiSummaries) {
