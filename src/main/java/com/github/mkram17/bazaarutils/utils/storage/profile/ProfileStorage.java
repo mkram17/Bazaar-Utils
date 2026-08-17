@@ -1,11 +1,12 @@
-package com.github.mkram17.bazaarutils.utils.storage;
+package com.github.mkram17.bazaarutils.utils.storage.profile;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
+import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
-import com.google.gson.*;
+import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
+import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.JsonOps;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -15,55 +16,37 @@ import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class ProfileStorage<T> {
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Set<ProfileStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
 
     @PreInitModule
     public static final class Listener extends BUListener {
-        @Subscription(priority = Integer.MIN_VALUE)
-        public void onProfileSwitch(ProfileChangeEvent event) {
+        @Subscription(priority = Priority.FIRST)
+        public void onProfileSwitch(@NotNull ProfileChangeEvent event) {
             Util.logMessage("Profile switch → %s".formatted(event.getName()));
             currentProfile = event.getName();
         }
 
-        @Subscription(priority = Integer.MAX_VALUE)
+        @Subscription(priority = Priority.LAST)
         @TimePassed(duration = "5s")
-        public void onTick(TickEvent event) {
+        public void onTick(@NotNull TickEvent event) {
             flushAll();
         }
     }
 
-    /**
-     * Runs synchronously on the main thread. Encoding walks the live data, which {@link #edit} and its
-     * callers mutate from the main thread — doing it off-thread throws ConcurrentModificationException
-     * mid-encode and loses the save.
-     */
-    public static void flushAll() {
-        if (REQUIRES_SAVE.isEmpty()) return;
-        ProfileStorage<?>[] toSave = REQUIRES_SAVE.toArray(new ProfileStorage<?>[0]);
-        REQUIRES_SAVE.clear();
-        for (ProfileStorage<?> storage : toSave) storage.saveToSystem();
-    }
-
     @Nullable
-    private static String currentProfile = null;
-
-    /**
-     * Immutable pairing of the loaded data with the profile and file it came from. Kept in a single
-     * field so the three can only ever be swapped together — nothing can observe one profile's data
-     * alongside another profile's path.
-     */
-    private record Slot<T>(T data, Path path, String profile) {}
+    private static volatile String currentProfile = null;
 
     private final int version;
     private final Supplier<@NotNull T> defaultData;
@@ -78,7 +61,7 @@ public class ProfileStorage<T> {
     /** Receives data that is about to stop being the active slot, while it is still reachable. */
     @Nullable private final Consumer<T> onUnload;
 
-    public ProfileStorage(int version, Supplier<@NotNull T> defaultData, String fileName, Function<Integer, Codec<T>> codec, @Nullable Consumer<T> onLoad, @Nullable Consumer<T> onUnload) {
+    public ProfileStorage(int version, Supplier<@NotNull T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec, @Nullable Consumer<T> onLoad, @Nullable Consumer<T> onUnload) {
         this.version = version;
         this.defaultData = defaultData;
         this.fileName = fileName;
@@ -87,18 +70,28 @@ public class ProfileStorage<T> {
         this.onUnload = onUnload;
     }
 
-    public ProfileStorage(int version, Supplier<T> defaultData, String fileName, Function<Integer, Codec<T>> codec) {
+    public ProfileStorage(int version, @NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec) {
         this(version, defaultData, fileName, codec, null, null);
     }
 
-    public ProfileStorage(Supplier<T> defaultData, String fileName, Codec<T> codec) {
+    public ProfileStorage(@NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Codec<T> codec) {
         this(0, defaultData, fileName, v -> codec, null, null);
     }
 
-    private boolean isCurrentlyActive() {
-        Slot<T> current = slot;
+    /**
+     * Runs synchronously on the main thread. Encoding walks the live data, which {@link #edit} and its
+     * callers mutate from the main thread — doing it off-thread throws ConcurrentModificationException
+     * mid-encode and loses the save.
+     */
+    public static void flushAll() {
+        if (REQUIRES_SAVE.isEmpty()) return;
 
-        return current != null && current.profile().equals(currentProfile);
+        for (ProfileStorage<?> storage : List.copyOf(REQUIRES_SAVE)) {
+            if (!REQUIRES_SAVE.remove(storage)) continue;
+            if (!storage.saveToSystem()) {
+                REQUIRES_SAVE.add(storage);
+            }
+        }
     }
 
     public @Nullable T get() {
@@ -108,7 +101,9 @@ public class ProfileStorage<T> {
             return current == null ? null : current.data();
         }
 
-        saveToSystem();
+        if (REQUIRES_SAVE.remove(this) && !saveToSystem()) {
+            REQUIRES_SAVE.add(this);
+        }
         load();
 
         Slot<T> current = slot;
@@ -116,7 +111,7 @@ public class ProfileStorage<T> {
         return current == null ? null : current.data();
     }
 
-    public void set(T newData) {
+    public void set(@NotNull T newData) {
         // Makes sure the slot belongs to the profile the player is actually on before replacing its data.
         get();
 
@@ -127,25 +122,11 @@ public class ProfileStorage<T> {
             return;
         }
 
-        replaceSlot(new Slot<>(newData, current.path(), current.profile()));
+        replaceSlot(new Slot<>(newData, current.path(), current.playerUuid(), current.profile()));
         save();
     }
 
-    /**
-     * The only place {@link #slot} is assigned, so every swap tears down the outgoing data and sets up the
-     * incoming data. {@link #onUnload} runs while the outgoing data is still reachable; {@link #onLoad}
-     * runs once the incoming data is the active slot, so hooks that read this storage see the new value.
-     */
-    private void replaceSlot(Slot<T> next) {
-        Slot<T> outgoing = slot;
-        if (outgoing != null && onUnload != null) onUnload.accept(outgoing.data());
-
-        slot = next;
-
-        if (onLoad != null) onLoad.accept(next.data());
-    }
-
-    public void edit(Consumer<T> modifier) {
+    public void edit(@NotNull Consumer<T> modifier) {
         T data = get();
         if (data == null) return;
 
@@ -158,6 +139,7 @@ public class ProfileStorage<T> {
     }
 
     public void delete() {
+        REQUIRES_SAVE.remove(this);
         Slot<T> current = slot;
         if (current == null) return;
 
@@ -166,18 +148,44 @@ public class ProfileStorage<T> {
             Util.logMessage("Deleted %s".formatted(DataStorage.DEFAULT_PATH.relativize(current.path())));
         } catch (IOException exception) {
             Util.logError("Failed to delete %s".formatted(DataStorage.DEFAULT_PATH.relativize(current.path())), exception);
+        } finally {
+            replaceSlot(null);
         }
+    }
+
+    private boolean isCurrentlyActive() {
+        Slot<T> current = slot;
+        UUID activeUuid = McPlayer.INSTANCE.getUuid();
+
+        return current != null
+                && Objects.equals(current.profile(), currentProfile)
+                && Objects.equals(current.playerUuid(), activeUuid);
+    }
+
+    /**
+     * The only place {@link #slot} is assigned, so every swap tears down the outgoing data and sets up the
+     * incoming data. {@link #onUnload} runs while the outgoing data is still reachable; {@link #onLoad}
+     * runs once the incoming data is the active slot, so hooks that read this storage see the new value.
+     */
+    private void replaceSlot(@Nullable Slot<T> next) {
+        Slot<T> outgoing = slot;
+        if (outgoing != null && onUnload != null) onUnload.accept(outgoing.data());
+
+        slot = next;
+
+        if (next != null && onLoad != null) onLoad.accept(next.data());
     }
 
     private void load() {
         String profile = currentProfile;
-        if (profile == null || loading) return;
+        UUID playerUuid = McPlayer.INSTANCE.getUuid();
+        if (playerUuid == null || profile == null || profile.isBlank() || loading) return;
 
         loading = true;
 
         try {
             Path path = DataStorage.DEFAULT_PATH
-                    .resolve(McPlayer.INSTANCE.getUuid().toString())
+                    .resolve(playerUuid.toString())
                     .resolve(profile)
                     .resolve(fileName + ".json");
 
@@ -185,79 +193,54 @@ public class ProfileStorage<T> {
                 Files.createDirectories(path.getParent());
                 Util.logMessage("No existing data for profile=%s file=%s — initialising defaults".formatted(profile, fileName));
 
-                replaceSlot(new Slot<>(defaultData.get(), path, profile));
+                replaceSlot(new Slot<>(defaultData.get(), path, playerUuid, profile));
                 saveToSystem();
             } else {
                 try {
-                    // parse() runs before replaceSlot so a decode failure leaves the outgoing data in place.
-                    T parsed = parse(path);
+                    // readAndMigrate runs before replaceSlot so a decode failure leaves the outgoing data in place.
+                    var result = JsonStorageIO.readAndMigrate(path, this.version, codec);
 
-                    replaceSlot(new Slot<>(parsed, path, profile));
+                    replaceSlot(new Slot<>(result.value(), path, playerUuid, profile));
+                    if (result.migrated()) save();
                     Util.logMessage("Loaded %s for profile=%s (v%d)".formatted(fileName, profile, this.version));
                 } catch (Exception exception) {
                     Util.logError("Failed to load saved data for profile %s (%s)".formatted(profile, fileName), exception);
 
                     // Never silently overwrite data we could not read — keep it around so it can be recovered.
-                    backup(path);
+                    JsonStorageIO.quarantine(path);
 
-                    replaceSlot(new Slot<>(defaultData.get(), path, profile));
+                    replaceSlot(new Slot<>(defaultData.get(), path, playerUuid, profile));
                     saveToSystem();
                 }
             }
         } catch (Exception exception) {
             // Leaves the slot untouched so the next get() retries instead of latching onto stale/absent data.
             Util.logError("Failed to resolve profile data for profile=%s file=%s".formatted(profile, fileName), exception);
-
-            return;
         } finally {
             loading = false;
         }
     }
 
-    private T parse(Path path) throws IOException {
-        JsonObject root = JsonParser.parseString(
-                Files.readString(path, StandardCharsets.UTF_8)
-        ).getAsJsonObject();
-
-        int fileVersion = root.get("@bazaarutils:version").getAsInt();
-        JsonElement dataEl = root.get("@bazaarutils:data");
-
-        if (fileVersion < this.version) {
-            Util.logMessage("Migrating %s v%d → v%d".formatted(fileName, fileVersion, this.version));
-        }
-
-        for (int v = fileVersion; v < this.version; v++) {
-            T intermediate = codec.apply(v).parse(JsonOps.INSTANCE, dataEl).getOrThrow();
-            dataEl = codec.apply(v + 1).encodeStart(JsonOps.INSTANCE, intermediate).getOrThrow();
-        }
-
-        return codec.apply(this.version).parse(JsonOps.INSTANCE, dataEl).getOrThrow();
-    }
-
-    private static void backup(Path path) {
-        try {
-            Path backup = path.resolveSibling(path.getFileName() + ".corrupt-" + System.currentTimeMillis());
-            Files.move(path, backup);
-            Util.logMessage("Backed up unreadable data to %s".formatted(backup.getFileName()));
-        } catch (IOException exception) {
-            Util.logError("Failed to back up unreadable data at %s".formatted(path), exception);
-        }
-    }
-
-    private void saveToSystem() {
+    private boolean saveToSystem() {
         Slot<T> current = slot;
-        if (current == null) return;
+        if (current == null) return true;
 
         try {
-            Files.createDirectories(current.path().getParent());
-            JsonElement encoded = codec.apply(version).encodeStart(JsonOps.INSTANCE, current.data()).getOrThrow();
-            JsonObject root = new JsonObject();
-            root.addProperty("@bazaarutils:version", version);
-            root.add("@bazaarutils:data", encoded);
-            Files.writeString(current.path(), GSON.toJson(root), StandardCharsets.UTF_8);
+            JsonStorageIO.writeAtomic(current.path(), version, codec.apply(version), current.data());
             Util.logMessage("Saved %s for profile=%s".formatted(fileName, current.profile()));
+
+            return true;
         } catch (Exception exception) {
             Util.logError("Failed to write %s for profile %s — your progress may not be saved".formatted(fileName, current.profile()), exception);
+
+            return false;
         }
     }
+
+    /**
+     * Immutable pairing of the loaded data with the player UUID, profile name, and file it came from.
+     * Kept in a single field so the four can only ever be swapped together — nothing can observe one
+     * player/profile's data alongside another's path.
+     */
+    private record Slot<T>(@NotNull T data, @NotNull Path path, @NotNull UUID playerUuid, @NotNull String profile) {}
 }
