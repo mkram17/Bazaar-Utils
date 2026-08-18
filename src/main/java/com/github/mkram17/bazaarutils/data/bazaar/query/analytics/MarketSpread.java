@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils.data.bazaar.query.analytics;
 
+import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.google.common.base.Preconditions;
+import org.jetbrains.annotations.NotNull;
 
 /** Two-sided top-of-book spread metrics with explicit denominator semantics. */
 public record MarketSpread(double bestAsk, double bestBid) {
@@ -38,7 +40,7 @@ public record MarketSpread(double bestAsk, double bestBid) {
     }
 
     /** Post-tax flip return when buying at {@code bestBid} and selling at {@code bestAsk}. */
-    public double netFlipMargin(double taxPercent) {
-        return (bestAsk * (1.0 - taxPercent / 100.0) - bestBid) / bestBid;
+    public double netFlipMargin(@NotNull TaxRate taxRate) {
+        return (taxRate.applyTo(bestAsk) - bestBid) / bestBid;
     }
 }

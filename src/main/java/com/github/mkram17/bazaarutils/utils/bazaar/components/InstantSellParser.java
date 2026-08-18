@@ -6,13 +6,13 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  */
 public final class InstantSellParser {
     /** Parsed result from a product page's Instant Sell button. */
-    public record ProductSellResult(OrderInfo item, OptionalDouble observedTax) {
+    public record ProductSellResult(OrderInfo item, Optional<TaxRate> observedTax) {
         public SellableItemList toSellableList() {
             return new SellableItemList(List.of(item), Optional.empty());
         }
@@ -144,12 +144,12 @@ public final class InstantSellParser {
                 return Optional.empty();
             }
 
-            OptionalDouble observedTax = OptionalDouble.empty();
+            Optional<TaxRate> observedTax = Optional.empty();
             if (taxStr != null) {
                 try {
-                    observedTax = OptionalDouble.of(Double.parseDouble(taxStr.trim()));
-                } catch (NumberFormatException e) {
-                    Util.logError("parseProductPageOrder: failed to parse tax '%s'".formatted(taxStr), e);
+                    observedTax = Optional.of(TaxRate.ofPercent(LoreParser.parseDouble(taxStr)));
+                } catch (IllegalArgumentException e) {
+                    Util.logError("parseProductPageOrder: invalid tax '%s'".formatted(taxStr), e);
                 }
             }
 
