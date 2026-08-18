@@ -6,13 +6,14 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,8 +24,8 @@ import java.util.regex.Pattern;
  */
 public final class InstantSellParser {
     /** Parsed result from a product page's Instant Sell button. */
-    public record ProductSellResult(OrderInfo item, OptionalDouble observedTax) {
-        public SellableItemList toSellableList() {
+    public record ProductSellResult(@NotNull OrderInfo item, @NotNull Optional<TaxRate> observedTax) {
+        public @NotNull SellableItemList toSellableList() {
             return new SellableItemList(List.of(item), Optional.empty());
         }
     }
@@ -41,7 +42,7 @@ public final class InstantSellParser {
      *  <li>{@code PRODUCTS_CATALOG_PAGE}: {@code BazaarSlots.PRODUCTS_CATALOG_PAGE.SELL_INVENTORY}</li>
      * </ul>
      */
-    public static SellableItemList parseInstantSellOrders(ItemInfo instantSellItem) {
+    public static @NotNull SellableItemList parseInstantSellOrders(@NotNull ItemInfo instantSellItem) {
         var parsed = SellableItemList.parse(instantSellItem, "parseInstantSellOrders");
 
         PlayerActionUtil.notifyAll(
@@ -76,7 +77,7 @@ public final class InstantSellParser {
      *  <li>{@code PRODUCT_PAGE}: {@code BazaarSlots.PRODUCT_PAGE.SELL_INSTANTLY}</li>
      * </ul>
      */
-    public static Optional<ProductSellResult> parseProductPageOrder(ItemInfo sellInstantlyItem) {
+    public static @NotNull Optional<ProductSellResult> parseProductPageOrder(@NotNull ItemInfo sellInstantlyItem) {
         List<Component> lines = LoreParser.lines(sellInstantlyItem.itemStack());
 
         String product = lines.isEmpty() ? null : Util.stripFormatCodes(lines.getFirst().getString()).trim();
@@ -101,6 +102,7 @@ public final class InstantSellParser {
 
             if (!noInventory && (matcher = INVENTORY_PATTERN.matcher(plain)).find()) {
                 noInventory = matcher.group("inv").trim().startsWith("None");
+                if (noInventory) break;
             } else if (amountStr == null && (matcher = AMOUNT_PATTERN.matcher(plain)).find()) {
                 amountStr = matcher.group("amount");
             } else if (priceStr == null && (matcher = PRICE_PATTERN.matcher(plain)).find()) {
@@ -144,12 +146,12 @@ public final class InstantSellParser {
                 return Optional.empty();
             }
 
-            OptionalDouble observedTax = OptionalDouble.empty();
+            Optional<TaxRate> observedTax = Optional.empty();
             if (taxStr != null) {
                 try {
-                    observedTax = OptionalDouble.of(Double.parseDouble(taxStr.trim()));
-                } catch (NumberFormatException e) {
-                    Util.logError("parseProductPageOrder: failed to parse tax '%s'".formatted(taxStr), e);
+                    observedTax = Optional.of(TaxRate.ofPercent(LoreParser.parseDouble(taxStr)));
+                } catch (IllegalArgumentException e) {
+                    Util.logError("parseProductPageOrder: invalid tax '%s'".formatted(taxStr), e);
                 }
             }
 

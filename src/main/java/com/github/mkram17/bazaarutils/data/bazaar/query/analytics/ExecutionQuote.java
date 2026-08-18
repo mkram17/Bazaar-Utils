@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar.query.analytics;
 
+import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.OptionalDouble;
@@ -21,7 +22,7 @@ public record ExecutionQuote(
         EXHAUSTED
     }
 
-    public static ExecutionQuote empty(long requestedVolume, @NotNull FillCompleteness completeness) {
+    public static @NotNull ExecutionQuote empty(long requestedVolume, @NotNull FillCompleteness completeness) {
         return new ExecutionQuote(requestedVolume, 0L, requestedVolume, 0.0, 0.0, 0.0, 0, completeness);
     }
 
@@ -34,12 +35,12 @@ public record ExecutionQuote(
     }
 
     /** Volume-weighted average execution price, or empty when nothing filled. */
-    public OptionalDouble vwap() {
+    public @NotNull OptionalDouble vwap() {
         return filledVolume > 0L ? OptionalDouble.of(totalCoins / filledVolume) : OptionalDouble.empty();
     }
 
     /** Relative price impact from {@code bestPrice} to {@link #vwap()}, or empty when nothing filled. */
-    public OptionalDouble slippage() {
+    public @NotNull OptionalDouble slippage() {
         if (filledVolume <= 0L || bestPrice <= 0.0) return OptionalDouble.empty();
 
         double avg = totalCoins / filledVolume;
@@ -48,7 +49,7 @@ public record ExecutionQuote(
     }
 
     /** Relative tail impact from {@code bestPrice} to {@code worstPrice}, or empty when nothing filled. */
-    public OptionalDouble worstImpact() {
+    public @NotNull OptionalDouble worstImpact() {
         if (filledVolume <= 0L || bestPrice <= 0.0) return OptionalDouble.empty();
 
         return OptionalDouble.of(Math.abs(worstPrice - bestPrice) / bestPrice);
@@ -59,15 +60,15 @@ public record ExecutionQuote(
         return filledVolume > 0L ? Math.abs(bestPrice * filledVolume - totalCoins) : 0.0;
     }
 
-    public double netProceeds(double taxPercent) {
-        return totalCoins * (1.0 - taxPercent / 100.0);
+    public double netProceeds(@NotNull TaxRate taxRate) {
+        return taxRate.applyTo(totalCoins);
     }
 
-    public OptionalDouble netVwap(double taxPercent) {
+    public @NotNull OptionalDouble netVwap(@NotNull TaxRate taxRate) {
         var avg = vwap();
 
         return avg.isPresent()
-                ? OptionalDouble.of(avg.getAsDouble() * (1.0 - taxPercent / 100.0))
+                ? OptionalDouble.of(taxRate.applyTo(avg.getAsDouble()))
                 : OptionalDouble.empty();
     }
 }
