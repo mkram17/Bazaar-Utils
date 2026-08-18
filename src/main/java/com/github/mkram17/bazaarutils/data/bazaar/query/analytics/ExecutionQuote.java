@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar.query.analytics;
 
+import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.OptionalDouble;
@@ -59,15 +60,15 @@ public record ExecutionQuote(
         return filledVolume > 0L ? Math.abs(bestPrice * filledVolume - totalCoins) : 0.0;
     }
 
-    public double netProceeds(double taxPercent) {
-        return totalCoins * (1.0 - taxPercent / 100.0);
+    public double netProceeds(@NotNull TaxRate taxRate) {
+        return taxRate.applyTo(totalCoins);
     }
 
-    public OptionalDouble netVwap(double taxPercent) {
+    public OptionalDouble netVwap(@NotNull TaxRate taxRate) {
         var avg = vwap();
 
         return avg.isPresent()
-                ? OptionalDouble.of(avg.getAsDouble() * (1.0 - taxPercent / 100.0))
+                ? OptionalDouble.of(taxRate.applyTo(avg.getAsDouble()))
                 : OptionalDouble.empty();
     }
 }
