@@ -15,9 +15,13 @@ import java.util.OptionalLong;
 /** Stateless two-sided live handle over one product's {@link ProductData}. */
 public final class ProductBook {
     private final @NotNull ProductData data;
+    private final @NotNull PriceLadder asks;
+    private final @NotNull PriceLadder bids;
 
     public ProductBook(@NotNull ProductData data) {
         this.data = data;
+        this.asks = new PriceLadder(data, PriceType.INSTABUY);
+        this.bids = new PriceLadder(data, PriceType.INSTASELL);
     }
 
     public @NotNull String productId() {
@@ -25,7 +29,7 @@ public final class ProductBook {
     }
 
     public @NotNull PriceLadder side(@NotNull PriceType type) {
-        return new PriceLadder(data, type);
+        return type == PriceType.INSTABUY ? asks : bids;
     }
 
     public @NotNull PriceLadder side(@NotNull TransactionType transaction) {
@@ -33,11 +37,11 @@ public final class ProductBook {
     }
 
     public @NotNull PriceLadder asks() {
-        return side(PriceType.INSTABUY);
+        return asks;
     }
 
     public @NotNull PriceLadder bids() {
-        return side(PriceType.INSTASELL);
+        return bids;
     }
 
     /** Live reconciled top-of-book spread, or empty when either side lacks positive liquidity. */

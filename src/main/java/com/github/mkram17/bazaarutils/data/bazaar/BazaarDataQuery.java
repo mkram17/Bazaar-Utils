@@ -26,7 +26,7 @@ public final class BazaarDataQuery {
         if (productId == null || productId.isBlank()) return Optional.empty();
 
         ProductData data = BazaarDataRegistry.get(productId);
-        if (data != null) return Optional.of(new ProductBook(data));
+        if (data != null) return Optional.of(data.asBook());
 
         if (!ProductInfo.isValidProductId(productId)) {
             Util.logMessage("Query skipped — invalid product ID: %s".formatted(productId));
@@ -37,7 +37,7 @@ public final class BazaarDataQuery {
 
     /** Wraps an already-resolved {@link ProductData} reference without touching {@link BazaarDataRegistry}. */
     public static @NotNull ProductBook of(@NotNull ProductData data) {
-        return new ProductBook(data);
+        return data.asBook();
     }
 
     /** Unmodifiable view of all product IDs currently loaded in the registry. */
