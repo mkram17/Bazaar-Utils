@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.BiPredicate;
+import java.util.function.DoubleFunction;
 
 /**
  * A product's order book: ask and bid price levels, each held as two
@@ -204,8 +205,9 @@ public final class ProductData implements ProductInfo {
     }
 
     /**
-     * One side of the book — asks or bids — holding its raw layers together,
-     * since every read and mutation acts on exactly one side as a unit.
+     * One side of the book — asks or bids — holding its raw layers and its
+     * derived-view cache together, since every read and mutation acts on
+     * exactly one side as a unit.
      *
      * <p>Orientation is fixed once here, at construction, rather than
      * re-derived from {@code type} on every access: asks ascending, so
@@ -228,6 +230,13 @@ public final class ProductData implements ProductInfo {
         // LevelReconciliation#isVacated.
         private final @NotNull NavigableMap<Double, PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> overlay;
 
+        /**
+         * This side's current derived view: {@link Cold}, holding only
+         * whatever single-price answers have been asked for since the last
+         * mutation, or {@link Warm}, holding a complete {@link BookCache}.
+         */
+        private @NotNull DerivedView view;
+
         private @Nullable ProductData.Summary summary = null;
         private long lastUpdatedAt = -1L;
 
@@ -237,45 +246,84 @@ public final class ProductData implements ProductInfo {
             Comparator<Double> order = (type == PriceType.INSTABUY) ? Comparator.naturalOrder() : Comparator.reverseOrder();
             this.base = new TreeMap<>(order);
             this.overlay = new TreeMap<>(order);
+            this.view = new Cold();
+        }
+
+        /** One side's cached derived views, always recomputed together. */
+        private record BookCache(
+                @NotNull ImmutableSortedMap<Double, LevelReconciliation> reconciled,
+                @NotNull ImmutableSortedMap<Double, PriceLevel<?>> tradable
+        ) {}
+
+        private sealed interface DerivedView permits Warm, Cold {}
+
+        private record Warm(@NotNull BookCache cache) implements DerivedView {}
+
+        /** Holds only what's been asked for since the last invalidation, one price at a time. */
+        private static final class Cold implements DerivedView {
+            private @Nullable Map<Double, LevelReconciliation> points;
+
+            @Nullable LevelReconciliation getOrCompute(double price, DoubleFunction<@Nullable LevelReconciliation> loader) {
+                if (points == null) {
+                    points = new HashMap<>(4);
+                }
+
+                return points.computeIfAbsent(price, loader::apply);
+            }
+        }
+
+        /** Marks this side dirty. Called only after raw layers have been mutated. */
+        private void invalidate() {
+            if (view instanceof Cold cold && cold.points == null) return;
+
+            view = new Cold();
+        }
+
+        /** This side's current {@link BookCache}, building it first if {@link #view} is {@link Cold}. */
+        private @NotNull BookCache cacheFor() {
+            if (view instanceof Warm(BookCache cache)) return cache;
+
+            BookCache fresh = recompute();
+            view = new Warm(fresh);
+
+            return fresh;
+        }
+
+        /** Builds both derived views in one pass over the unioned price set (with a fast path when overlay is empty). */
+        private @NotNull BookCache recompute() {
+            var reconciledBuilder = new ImmutableSortedMap.Builder<Double, LevelReconciliation>(base.comparator());
+            var tradableBuilder = new ImmutableSortedMap.Builder<Double, PriceLevel<?>>(base.comparator());
+
+            if (overlay.isEmpty()) {
+                for (var entry : base.entrySet()) {
+                    double price = entry.getKey();
+                    var baseLevel = entry.getValue();
+                    var level = new LevelReconciliation(price, baseLevel, null);
+                    reconciledBuilder.put(price, level);
+
+                    if (baseLevel.hasLiquidity()) tradableBuilder.put(price, baseLevel);
+                }
+
+                return new BookCache(reconciledBuilder.buildOrThrow(), tradableBuilder.buildOrThrow());
+            }
+
+            for (double price : Sets.union(base.keySet(), overlay.keySet())) {
+                var level = new LevelReconciliation(price, base.get(price), overlay.get(price));
+                reconciledBuilder.put(price, level);
+
+                var tradable = level.tradableOrNull();
+                if (tradable != null) tradableBuilder.put(price, tradable);
+            }
+
+            return new BookCache(reconciledBuilder.buildOrThrow(), tradableBuilder.buildOrThrow());
         }
 
         synchronized @NotNull ImmutableSortedMap<Double, LevelReconciliation> book() {
-            var builder = new ImmutableSortedMap.Builder<Double, LevelReconciliation>(base.comparator());
-
-            if (overlay.isEmpty()) {
-                for (var entry : base.entrySet()) {
-                    builder.put(entry.getKey(), new LevelReconciliation(entry.getKey(), entry.getValue(), null));
-                }
-
-                return builder.buildOrThrow();
-            }
-
-            for (double price : Sets.union(base.keySet(), overlay.keySet())) {
-                builder.put(price, new LevelReconciliation(price, base.get(price), overlay.get(price)));
-            }
-
-            return builder.buildOrThrow();
+            return cacheFor().reconciled();
         }
 
         synchronized @NotNull ImmutableSortedMap<Double, PriceLevel<?>> tradableLevels() {
-            var builder = new ImmutableSortedMap.Builder<Double, PriceLevel<?>>(base.comparator());
-
-            if (overlay.isEmpty()) {
-                for (var entry : base.entrySet()) {
-                    if (entry.getValue().hasLiquidity()) {
-                        builder.put(entry.getKey(), entry.getValue());
-                    }
-                }
-
-                return builder.buildOrThrow();
-            }
-
-            for (double price : Sets.union(base.keySet(), overlay.keySet())) {
-                var tradable = new LevelReconciliation(price, base.get(price), overlay.get(price)).tradableOrNull();
-                if (tradable != null) builder.put(price, tradable);
-            }
-
-            return builder.buildOrThrow();
+            return cacheFor().tradable();
         }
 
         synchronized @Nullable ProductData.Summary summary() {
@@ -287,11 +335,14 @@ public final class ProductData implements ProductInfo {
         }
 
         synchronized @NotNull SideSnapshot snapshot() {
-            return new SideSnapshot(tradableLevels(), summary);
+            return new SideSnapshot(cacheFor().tradable(), summary);
         }
 
         synchronized @NotNull Optional<LevelReconciliation> entryAt(double price) {
-            return Optional.ofNullable(reconcileAt(price));
+            return switch (view) {
+                case Warm warm -> Optional.ofNullable(warm.cache().reconciled().get(price));
+                case Cold cold -> Optional.ofNullable(cold.getOrCompute(price, this::reconcileAt));
+            };
         }
 
         private @Nullable LevelReconciliation reconcileAt(double price) {
@@ -314,6 +365,10 @@ public final class ProductData implements ProductInfo {
          * retires any overlay entries the fresh base value now permanently outranks, and removes
          * whatever unmentioned prices this read's coverage proves no longer exist.
          *
+         * <p>Refreshing {@link #summary} does not invalidate {@link BookCache} and does not set
+         * {@code marketChanged}, preventing downstream order-position churn when only rolling
+         * {@code quick_status} counters tick.
+         *
          * @return {@code true} if the visible tradable book state changed at any price.
          */
         synchronized <O extends BazaarDataOrigin.Snapshot> boolean apply(
@@ -321,6 +376,7 @@ public final class ProductData implements ProductInfo {
                 @NotNull O origin,
                 @NotNull BookCoverage coverage,
                 @Nullable ProductData.Summary incomingSummary) {
+            long prevLastUpdatedAt = lastUpdatedAt;
             lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
             if (incomingSummary != null && (this.summary == null || incomingSummary.origin().outranks(this.summary.origin()))) {
                 this.summary = incomingSummary;
@@ -328,6 +384,11 @@ public final class ProductData implements ProductInfo {
 
             boolean hadBase = !base.isEmpty();
             boolean hadOverlay = !overlay.isEmpty();
+            // When overlay is empty and origin is strictly fresher than any pre-existing write,
+            // every level written in Step 1 is uniquely tagged by (baseLevel.origin() == origin),
+            // letting Step 2 skip allocating an incomingPrices HashSet.
+            boolean fastPath = !hadOverlay && !incoming.isEmpty() && origin.timestamp() > prevLastUpdatedAt;
+            boolean viewDirty = false;
             boolean marketChanged = false;
 
             // 1. Supersession & inline housekeeping — advance base whenever provenance
@@ -341,6 +402,11 @@ public final class ProductData implements ProductInfo {
                     var before = LevelReconciliation.prevailing(prevBase, prevOverlay);
 
                     base.put(price, next);
+                    viewDirty = true;
+
+                    if (fastPath && next.origin() != origin) {
+                        fastPath = false;
+                    }
 
                     var afterOverlay = prevOverlay;
                     if (prevOverlay != null && LevelReconciliation.prevailing(next, prevOverlay) == next) {
@@ -352,18 +418,22 @@ public final class ProductData implements ProductInfo {
                     if (!marketChanged && !PriceLevel.sameTradableState(before, after)) {
                         marketChanged = true;
                     }
+                } else {
+                    fastPath = false;
                 }
             }
 
             // 2. Absence — evict unmentioned prices wherever this read's authority reaches.
             if (!(coverage instanceof BookCoverage.None) && (hadBase || !overlay.isEmpty())) {
-                Set<Double> incomingPrices;
-                if (incoming.isEmpty()) {
-                    incomingPrices = Set.of();
-                } else {
-                    incomingPrices = HashSet.newHashSet(incoming.size());
-                    for (PriceLevel<O> next : incoming) {
-                        incomingPrices.add(next.pricePerUnit());
+                Set<Double> incomingPrices = null;
+                if (!fastPath) {
+                    if (incoming.isEmpty()) {
+                        incomingPrices = Set.of();
+                    } else {
+                        incomingPrices = HashSet.newHashSet(incoming.size());
+                        for (PriceLevel<O> next : incoming) {
+                            incomingPrices.add(next.pricePerUnit());
+                        }
                     }
                 }
 
@@ -372,14 +442,19 @@ public final class ProductData implements ProductInfo {
 
                     while (it.hasNext()) {
                         var entry = it.next();
-                        if (incomingPrices.contains(entry.getKey())) continue;
-
                         var baseLevel = entry.getValue();
+                        if (fastPath) {
+                            if (baseLevel.origin() == origin) continue;
+                        } else if (incomingPrices.contains(entry.getKey())) {
+                            continue;
+                        }
+
                         if (origin.outranks(baseLevel.origin())) {
                             Double price = entry.getKey();
                             var prevOverlay = hadOverlay ? overlay.get(price) : null;
                             var before = LevelReconciliation.prevailing(baseLevel, prevOverlay);
                             it.remove();
+                            viewDirty = true;
 
                             var afterOverlay = prevOverlay;
                             if (prevOverlay != null && origin.outranks(prevOverlay.origin())) {
@@ -406,6 +481,7 @@ public final class ProductData implements ProductInfo {
                             var remainingBase = base.get(price);
                             var before = LevelReconciliation.prevailing(remainingBase, overlayLevel);
                             it.remove();
+                            viewDirty = true;
 
                             if (!marketChanged && !PriceLevel.sameTradableState(before, remainingBase)) {
                                 marketChanged = true;
@@ -414,6 +490,8 @@ public final class ProductData implements ProductInfo {
                     }
                 }
             }
+
+            if (viewDirty) invalidate();
 
             return marketChanged;
         }
@@ -457,6 +535,7 @@ public final class ProductData implements ProductInfo {
 
             if (changed) {
                 lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
+                invalidate();
             }
 
             return changed;
@@ -484,6 +563,7 @@ public final class ProductData implements ProductInfo {
 
             overlay.put(price, updated);
             lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
+            invalidate();
 
             return true;
         }
@@ -513,6 +593,7 @@ public final class ProductData implements ProductInfo {
 
             overlay.put(price, seed.withVolumeDecrement(amount, terminal, origin));
             lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
+            invalidate();
 
             return true;
         }
