@@ -163,6 +163,8 @@ Releases are published from GitHub Actions. Update the version in `gradle.proper
 
 Open **Actions > Publish modern > Run workflow**. The workflow always checks out `modern`, builds every configured Minecraft version with Java 25, and publishes to Modrinth, CurseForge, and GitHub Releases. GitHub release tags point to the exact commit that was built. Select **dry_run** to preview publishing without uploading releases.
 
+The run summary includes each Minecraft target's release title, version, actual release type, GitHub tag and source commit, changelog, major update information, artifact checksums, dependencies, and destination results. Expand the build and publishing output in the summary, or download **Publishing details** for the complete logs and result reports. Summaries are also written when a build or upload fails; dry-run results are labeled as previews.
+
 The job uses the `publishing` environment, which must contain `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN`. GitHub supplies `GITHUB_TOKEN` automatically. Any approval or branch restrictions configured on that environment apply to the workflow run; select `modern` when running if the environment only allows that branch.
 
 GitHub requires the manual workflow file to exist on the repository's default branch. Keep `.github/workflows/publish.yml` identical on `modern` and the default branch (`v1.0.0`) so the button is available from the Actions page. Each Minecraft version retains its own release and version tag. On `modern`, beta versions intentionally publish as stable releases; `v1.0.0` retains its own release-channel settings.

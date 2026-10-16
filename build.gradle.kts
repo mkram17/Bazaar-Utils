@@ -194,3 +194,65 @@ publishMods {
         server = false
     }
 }
+
+// Export resolved public release settings for the Actions summary, without credentials.
+tasks.register("writePublishMetadata") {
+    group = "publishing"
+    description = "Writes release details for the GitHub Actions publishing summary."
+    val publishing = project.extensions.getByType<me.modmuss50.mpp.ModPublishExtension>()
+    val metadataFile = layout.buildDirectory.file("publish-metadata.json")
+    outputs.file(metadataFile)
+    outputs.upToDateWhen { false }
+
+    doLast {
+        val destinations = publishing.platforms.map { destination ->
+            val details = linkedMapOf<String, Any?>(
+                "name" to destination.name,
+                "releaseType" to destination.type.get().name,
+                "version" to destination.version.get(),
+                "displayName" to destination.displayName.get(),
+                "modLoaders" to destination.modLoaders.get(),
+                "artifact" to destination.file.get().asFile.relativeTo(rootDir).invariantSeparatorsPath,
+                "additionalFiles" to destination.additionalFiles.files.map { it.relativeTo(rootDir).invariantSeparatorsPath }
+            )
+            when (destination) {
+                is me.modmuss50.mpp.platforms.github.GithubOptions -> {
+                    details["repository"] = destination.repository.get()
+                    details["tag"] = destination.tagName.get()
+                    details["commit"] = destination.commitish.get()
+                }
+                is me.modmuss50.mpp.platforms.modrinth.ModrinthOptions -> {
+                    details["projectId"] = destination.projectId.get()
+                    details["minecraftVersions"] = destination.minecraftVersions.get()
+                    details["dependencies"] = destination.dependencies.get().map {
+                        mapOf("id" to it.id.orNull, "slug" to it.slug.orNull, "version" to it.version.orNull, "type" to it.type.get().name)
+                    }
+                }
+                is me.modmuss50.mpp.platforms.curseforge.CurseforgeOptions -> {
+                    details["projectId"] = destination.projectId.get()
+                    details["minecraftVersions"] = destination.minecraftVersions.get()
+                    details["client"] = destination.client.orNull
+                    details["server"] = destination.server.orNull
+                    details["dependencies"] = destination.dependencies.get().map {
+                        mapOf("slug" to it.slug.get(), "type" to it.type.get().name)
+                    }
+                }
+            }
+            details
+        }
+        val metadata = mapOf(
+            "minecraftVersion" to mcVersion.toString(),
+            "version" to publishing.version.get(),
+            "displayName" to publishing.displayName.get(),
+            "channel" to releaseChannel,
+            "javaVersion" to java.toolchain.languageVersion.get().asInt(),
+            "changelog" to publishing.changelog.get(),
+            "majorUpdateNotes" to rootProject.property("major_update_notes").toString(),
+            "destinations" to destinations
+        )
+        metadataFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(metadata)))
+        }
+    }
+}
