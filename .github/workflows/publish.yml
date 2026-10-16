@@ -54,7 +54,14 @@ jobs:
           cache-provider: basic
 
       - name: Build all Minecraft versions
-        run: bash ./gradlew --no-daemon build
+        id: build
+        shell: bash
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/publish-logs"
+          bash ./gradlew --no-daemon --console=plain clean writePublishMetadata build "-PpublishDryRun=$DRY_RUN" 2>&1 | tee "$RUNNER_TEMP/publish-logs/build.log"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -64,10 +71,36 @@ jobs:
           if-no-files-found: error
 
       - name: Publish all Minecraft versions
+        id: publish
+        shell: bash
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           RELEASE_COMMIT: ${{ steps.source.outputs.commit }}
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash ./gradlew --no-daemon publishMods "-PpublishDryRun=$DRY_RUN"
+        run: |
+          bash ./gradlew --no-daemon --console=plain publishMods "-PpublishDryRun=$DRY_RUN" 2>&1 | tee "$RUNNER_TEMP/publish-logs/publish.log"
+
+      - name: Write publishing summary
+        if: ${{ always() && steps.source.outcome == 'success' }}
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_COMMIT: ${{ steps.source.outputs.commit }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/publish_summary.py
+
+      - name: Upload publishing logs and reports
+        if: ${{ always() && steps.source.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Publishing details
+          path: |
+            ${{ runner.temp }}/publish-logs/
+            versions/*/build/publish-metadata.json
+            versions/*/build/publishMods/*.json
+          if-no-files-found: warn
