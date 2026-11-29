@@ -163,8 +163,7 @@ public sealed interface BazaarDataOrigin permits BazaarDataOrigin.Snapshot, Baza
      * from the book at large; that authority belongs to {@link Snapshot} alone.
      */
     sealed interface UserPositionEvent extends BazaarDataOrigin
-            permits OrderPlaced, OrderFilled, OrderCancelled, OrderExpired, OrderFlipped,
-            OrderClaimed, InstantDeal, OrdersScreen {
+            permits OrderAction, OrderFilled, OrderExpired, InstantDeal, OrdersScreen {
 
         /**
          * Returns {@code true} when this event is at least as recent as
@@ -178,8 +177,12 @@ public sealed interface BazaarDataOrigin permits BazaarDataOrigin.Snapshot, Baza
         }
     }
 
+    /** A direct user order action (place, claim, cancel, or flip). */
+    sealed interface OrderAction extends UserPositionEvent
+            permits OrderPlaced, OrderClaimed, OrderCancelled, OrderFlipped {}
+
     /** The player placed a new order. Increments the level at its price. */
-    record OrderPlaced(long confirmedAt) implements UserPositionEvent {
+    record OrderPlaced(long confirmedAt) implements OrderAction {
         @Override
         public long timestamp() { return confirmedAt; }
     }
@@ -194,7 +197,7 @@ public sealed interface BazaarDataOrigin permits BazaarDataOrigin.Snapshot, Baza
     }
 
     /** The player cancelled an order. Decrements the unfilled volume it was holding. */
-    record OrderCancelled(long confirmedAt) implements UserPositionEvent {
+    record OrderCancelled(long confirmedAt) implements OrderAction {
         @Override
         public long timestamp() { return confirmedAt; }
     }
@@ -214,7 +217,7 @@ public sealed interface BazaarDataOrigin permits BazaarDataOrigin.Snapshot, Baza
      * own, since its volume was already decremented when the original fill
      * was recorded.
      */
-    record OrderFlipped(long confirmedAt) implements UserPositionEvent {
+    record OrderFlipped(long confirmedAt) implements OrderAction {
         @Override
         public long timestamp() { return confirmedAt; }
     }
@@ -224,7 +227,7 @@ public sealed interface BazaarDataOrigin permits BazaarDataOrigin.Snapshot, Baza
      * the claim reveals previously unobserved fill volume; otherwise carries
      * its timestamp and description for storage transitions and logging.
      */
-    record OrderClaimed(long confirmedAt) implements UserPositionEvent {
+    record OrderClaimed(long confirmedAt) implements OrderAction {
         @Override
         public long timestamp() { return confirmedAt; }
     }

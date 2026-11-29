@@ -22,7 +22,8 @@ public abstract sealed class BazaarChatEvent extends SkyBlockEvent
         BazaarChatEvent.SellOfferClaimed,
         BazaarChatEvent.BuyOrderFlipped,
         BazaarChatEvent.InstantBuy,
-        BazaarChatEvent.InstantSell {
+        BazaarChatEvent.InstantSell,
+        BazaarChatEvent.Error {
     /**
      * Wall-clock epoch milliseconds at which this message was received by the chat handler.
      * Used as the {@link com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin} timestamp
@@ -43,7 +44,7 @@ public abstract sealed class BazaarChatEvent extends SkyBlockEvent
      * {@link com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo#FOLDING_THRESHOLD},
      * so the per-unit price derived as {@code totalCoins / amount} may carry up to
      * {@code COIN_EPSILON / amount} error. Prefer the confirmation screen price via
-     * {@link com.github.mkram17.bazaarutils.data.TransactionAPI} when available.
+     * {@link com.github.mkram17.bazaarutils.data.OrderRequestAPI} when available.
      */
     public static final class BuyOrderCreated extends BazaarChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
@@ -70,7 +71,7 @@ public abstract sealed class BazaarChatEvent extends SkyBlockEvent
      * {@link com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo#FOLDING_THRESHOLD}
      * and to whole coins at or above it. The pre-tax listed price is recovered as
      * {@code truncate(totalCoins / (amount * (1 - taxPct / 100)))}. Prefer the exact
-     * confirmation screen price via {@link com.github.mkram17.bazaarutils.data.TransactionAPI}
+     * confirmation screen price via {@link com.github.mkram17.bazaarutils.data.OrderRequestAPI}
      * when available.
      */
     public static final class SellOfferCreated extends BazaarChatEvent {
@@ -167,8 +168,10 @@ public abstract sealed class BazaarChatEvent extends SkyBlockEvent
     /**
      * "Claimed {amount}x {product} worth {totalCoins} coins bought for {pricePerUnit} each"
      *
-     * <p>No tax on buy claims. {@code pricePerUnit} is Hypixel's recorded per-unit price
-     * and is the authoritative field for matching stored orders.
+     * <p>No tax on buy claims. {@code pricePerUnit} is Hypixel's formatted per-unit price
+     * (rounded to whole coins at or above {@link com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo#FOLDING_THRESHOLD})
+     * and is the authoritative field for matching stored orders; consumers should wrap it with
+     * {@link com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo#displayed(double)}.
      */
     public static final class BuyOrderClaimed extends BazaarChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
@@ -179,7 +182,7 @@ public abstract sealed class BazaarChatEvent extends SkyBlockEvent
         /** Total value of claimed items (amount × pricePerUnit). No tax. */
         public final double totalCoins;
 
-        /** Per-unit price as recorded by Hypixel. Authoritative for order matching. */
+        /** Per-unit price as formatted by Hypixel (whole-coin rounded at/above 10,000). Authoritative for order matching via {@code PriceInfo.displayed}. */
         public final double pricePerUnit;
 
         public BuyOrderClaimed(long receivedAt, String product, int amount, double totalCoins, double pricePerUnit) {
@@ -195,7 +198,10 @@ public abstract sealed class BazaarChatEvent extends SkyBlockEvent
      * "Claimed {totalCoins} coins from selling {amount}x {product} at {pricePerUnit} each"
      *
      * <p>{@code totalCoins} is the post-tax payout. {@code pricePerUnit} is the pre-tax
-     * listed price and can be compared directly against stored orders without tax reversal.
+     * listed price formatted by Hypixel (rounded to whole coins at or above
+     * {@link com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo#FOLDING_THRESHOLD})
+     * and can be compared against stored orders without tax reversal by wrapping it with
+     * {@link com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo#displayed(double)}.
      */
     public static final class SellOfferClaimed extends BazaarChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
@@ -206,7 +212,7 @@ public abstract sealed class BazaarChatEvent extends SkyBlockEvent
         /** Post-tax payout. Equals {@code amount × pricePerUnit × (1 − taxRate)}. */
         public final double totalCoins;
 
-        /** Pre-tax listed price per unit. Use this field for order matching. */
+        /** Pre-tax listed price per unit as formatted by Hypixel (whole-coin rounded at/above 10,000). Match via {@code PriceInfo.displayed}. */
         public final double pricePerUnit;
 
         public SellOfferClaimed(long receivedAt, String product, int amount, double totalCoins, double pricePerUnit) {
@@ -295,6 +301,63 @@ public abstract sealed class BazaarChatEvent extends SkyBlockEvent
             this.product = product;
             this.totalCoins = totalCoins;
             this.amount = amount;
+        }
+    }
+
+    /**
+     * Rejection or error chat messages emitted by Hypixel Bazaar.
+     */
+    public abstract static sealed class Error extends BazaarChatEvent
+            permits Error.Generic,
+            Error.FlipPriceTooLow,
+            Error.PlacementPriceNotCompetitive,
+            Error.NotEnoughSpaceToClaim,
+            Error.UnclaimedGoodsOnCancel {
+        public final String message;
+
+        protected Error(long receivedAt, String message) {
+            super(receivedAt);
+            this.message = message;
+        }
+
+        /** Any {@code [Bazaar]} error message not matched by a more specific rejection event. */
+        public static final class Generic extends Error {
+            public Generic(long receivedAt, String message) {
+                super(receivedAt, message);
+            }
+        }
+
+        /** "[Bazaar] This price of {attemptedPrice}/unit is lower than the old price of {oldPrice}/unit!" */
+        public static final class FlipPriceTooLow extends Error {
+            public final double attemptedPrice;
+            public final double oldPrice;
+
+            public FlipPriceTooLow(long receivedAt, String message, double attemptedPrice, double oldPrice) {
+                super(receivedAt, message);
+                this.attemptedPrice = attemptedPrice;
+                this.oldPrice = oldPrice;
+            }
+        }
+
+        /** "[Bazaar] Your price isn't competitive enough with the best order/offer's price." */
+        public static final class PlacementPriceNotCompetitive extends Error {
+            public PlacementPriceNotCompetitive(long receivedAt, String message) {
+                super(receivedAt, message);
+            }
+        }
+
+        /** "[Bazaar] You don't have the space required to claim that!" */
+        public static final class NotEnoughSpaceToClaim extends Error {
+            public NotEnoughSpaceToClaim(long receivedAt, String message) {
+                super(receivedAt, message);
+            }
+        }
+
+        /** "[Bazaar] You have goods to claim on this order!" */
+        public static final class UnclaimedGoodsOnCancel extends Error {
+            public UnclaimedGoodsOnCancel(long receivedAt, String message) {
+                super(receivedAt, message);
+            }
         }
     }
 }

@@ -102,7 +102,11 @@ public final class TransactionConfirmationParser {
         }
 
         if (priceStr == null || volumeStr == null || product == null) {
-            Util.logMessage("parse: pattern miss (side=%s) — price='%s' volume='%s' product='%s'".formatted(side, priceStr, volumeStr, product));
+            List<String> plainLore = lore.stream()
+                    .map(line -> Util.stripFormatCodes(line.getString()))
+                    .toList();
+            Util.logMessage("parse: pattern miss (side=%s) — price='%s' volume='%s' product='%s' lore=%s"
+                    .formatted(side, priceStr, volumeStr, product, plainLore));
 
             return Optional.empty();
         }

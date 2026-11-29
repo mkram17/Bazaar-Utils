@@ -38,14 +38,16 @@ public final class InstantDealDataSource extends BUListener {
     }
 
     private void applyDeal(@NotNull String productDisplayName, @NotNull TransactionType transaction, double pricePerUnit, int volume, long receivedAt) {
+        var origin = new BazaarDataOrigin.InstantDeal(receivedAt);
+
         var product = ProductInfo.fromDisplayName(productDisplayName).orElse(null);
         if (product == null) {
-            Util.logMessage("Instant deal skipped (unknown product) — name=%s".formatted(productDisplayName));
+            Util.logMessage("%s — Instant deal skipped (unknown product): %s".formatted(origin.describe(), productDisplayName));
+
             return;
         }
 
-        var origin = new BazaarDataOrigin.InstantDeal(receivedAt);
-        var productId = product.getProductId();
+        String productId = product.getProductId();
 
         var mutation = BookMutation.<BazaarDataOrigin.InstantDeal>walk(transaction, volume);
         var delta = new OrderDelta.BookOnly<>(productId, mutation);

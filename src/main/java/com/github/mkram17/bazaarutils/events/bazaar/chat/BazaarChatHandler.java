@@ -42,6 +42,10 @@ public final class BazaarChatHandler extends BUListener {
     private static final Pattern INSTANT_BUY = Pattern.compile("^\\[Bazaar\\] Bought (?<amount>[\\d,]+)x (?<item>.+?) for (?<price>[\\d,.]+) coins");
     private static final Pattern INSTANT_SELL = Pattern.compile("^\\[Bazaar\\] Sold (?<amount>[\\d,]+)x (?<item>.+?) for (?<coins>[\\d,.]+) coins");
     private static final Pattern BUY_ORDER_FLIPPED = Pattern.compile("^\\[Bazaar\\] Order Flipped! (?<amount>[\\d,]+)x (?<item>.+?) for (?<profit>-?[\\d,.]+) coins of total expected profit");
+    private static final Pattern FLIP_PRICE_TOO_LOW = Pattern.compile("^\\[Bazaar\\] This price of (?<price>[\\d,.]+)/unit is lower than the old price of (?<oldPrice>[\\d,.]+)/unit!");
+    private static final Pattern PLACEMENT_PRICE_NOT_COMPETITIVE = Pattern.compile("^\\[Bazaar\\] Your price isn't competitive enough with the best order/offer's price\\.");
+    private static final Pattern NOT_ENOUGH_SPACE_TO_CLAIM = Pattern.compile("^\\[Bazaar\\] You don't have the space required to claim that!");
+    private static final Pattern UNCLAIMED_GOODS_ON_CANCEL = Pattern.compile("^\\[Bazaar\\] You have goods to claim on this order!");
 
     private static final RegexSwitch.Switch DISPATCH = RegexSwitch.when()
             .on(BUY_ORDER_FLIPPED, BazaarChatHandler::handleBuyOrderFlip)
@@ -54,7 +58,11 @@ public final class BazaarChatHandler extends BUListener {
             .on(BUY_ORDER_CLAIMED, BazaarChatHandler::handleBuyOrderClaim)
             .on(SELL_OFFER_CLAIMED, BazaarChatHandler::handleSellOfferClaim)
             .on(INSTANT_BUY, BazaarChatHandler::handleInstantBuyAction)
-            .on(INSTANT_SELL, BazaarChatHandler::handleInstantSellAction);
+            .on(INSTANT_SELL, BazaarChatHandler::handleInstantSellAction)
+            .on(FLIP_PRICE_TOO_LOW, BazaarChatHandler::handleFlipPriceTooLow)
+            .on(PLACEMENT_PRICE_NOT_COMPETITIVE, BazaarChatHandler::handlePriceNotCompetitive)
+            .on(NOT_ENOUGH_SPACE_TO_CLAIM, BazaarChatHandler::handleNotEnoughSpaceToClaim)
+            .on(UNCLAIMED_GOODS_ON_CANCEL, BazaarChatHandler::handleUnclaimedGoodsOnCancel);
 
     @Subscription(priority = Priority.HIGHEST)
     @OnlyOnSkyBlock
@@ -62,8 +70,11 @@ public final class BazaarChatHandler extends BUListener {
         String message = Util.stripFormatCodes(event.getComponent().getString());
         if (!message.startsWith(BAZAAR_PREFIX)) return;
 
-        if (message.contains("Error")) {
+        if (isErrorMessage(message)) {
             Util.logMessage("Chat message filtered (contains 'Error'): %s".formatted(message));
+
+            post(new BazaarChatEvent.Error.Generic(now(), message));
+
             return;
         }
 
@@ -138,6 +149,34 @@ public final class BazaarChatHandler extends BUListener {
         Util.logMessage("ORDER_FLIPPED — item=%s profit=%s amount=%s".formatted(matcher.group("item"), matcher.group("profit"), matcher.group("amount")));
 
         post(new BazaarChatEvent.BuyOrderFlipped(now(), itemName(matcher.group("item")), amount(matcher.group("amount")), coins(matcher.group("profit"))));
+    }
+
+    private static void handleFlipPriceTooLow(Matcher matcher) {
+        Util.logMessage("ERROR_FLIP_PRICE_TOO_LOW — price=%s oldPrice=%s".formatted(matcher.group("price"), matcher.group("oldPrice")));
+
+        post(new BazaarChatEvent.Error.FlipPriceTooLow(now(), matcher.group(0), coins(matcher.group("price")), coins(matcher.group("oldPrice"))));
+    }
+
+    private static void handlePriceNotCompetitive(Matcher matcher) {
+        Util.logMessage("ERROR_PRICE_NOT_COMPETITIVE — %s".formatted(matcher.group(0)));
+
+        post(new BazaarChatEvent.Error.PlacementPriceNotCompetitive(now(), matcher.group(0)));
+    }
+
+    private static void handleNotEnoughSpaceToClaim(Matcher matcher) {
+        Util.logMessage("ERROR_NOT_ENOUGH_SPACE_TO_CLAIM — %s".formatted(matcher.group(0)));
+
+        post(new BazaarChatEvent.Error.NotEnoughSpaceToClaim(now(), matcher.group(0)));
+    }
+
+    private static void handleUnclaimedGoodsOnCancel(Matcher matcher) {
+        Util.logMessage("ERROR_UNCLAIMED_GOODS_ON_CANCEL — %s".formatted(matcher.group(0)));
+
+        post(new BazaarChatEvent.Error.UnclaimedGoodsOnCancel(now(), matcher.group(0)));
+    }
+
+    private static boolean isErrorMessage(String message) {
+        return message.contains("Error");
     }
 
     private static void post(BazaarChatEvent event) {

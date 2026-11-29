@@ -22,10 +22,10 @@ import java.util.OptionalLong;
 
 /**
  * A per-unit Bazaar price reading paired with its provenance precision — either
- * {@link Exact} (read directly from an item stack, confirmation screen, sign input, or
- * claim message; zero tolerance) or {@link Implied} (back-calculated from a displayed
- * notional total, which Hypixel rounds to whole coins at or above
- * {@link #FOLDING_THRESHOLD}).
+ * {@link Exact} (read directly from an item stack, confirmation screen, or sign input;
+ * zero tolerance) or {@link Implied} (back-calculated from a displayed notional total or
+ * a directly displayed per-unit chat price, such as claim messages, which Hypixel formats
+ * and rounds to whole coins at or above {@link #FOLDING_THRESHOLD}).
  *
  * <p>Also serves as the static entry point for Hypixel's placement price bounds
  * ({@link #MINIMUM_PRICE}, {@link #minimumBid}, {@link #maximumAsk}) and live market
@@ -84,7 +84,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
 
     /**
      * Exact decimal price reading — zero tolerance. Used for item-stack {@code Price per unit:}
-     * lines, confirmation screens, direct sign input, and claim messages.
+     * lines, confirmation screens, and direct sign input.
      */
     record Exact(double pricePerItem) implements PriceInfo {
         static final MapCodec<Exact> CODEC = RecordCodecBuilder.mapCodec(instance ->
@@ -171,6 +171,16 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
             throw new IllegalArgumentException("Price must be finite and non-negative: " + pricePerItem);
         }
         return new Implied(truncateNum(pricePerItem), volume);
+    }
+
+    /**
+     * Returns an {@link Implied} reading for a directly displayed per-unit price (e.g., claim
+     * chat messages), which Hypixel formats as a single coin value — exact below
+     * {@link #FOLDING_THRESHOLD} and rounded to whole coins (undivided {@link #COIN_EPSILON})
+     * at or above it.
+     */
+    static Implied displayed(double pricePerItem) {
+        return implied(pricePerItem, 1);
     }
 
     /** Returns an {@link Exact} or {@link Implied} reading depending on {@code exact}. */

@@ -23,6 +23,7 @@ import java.util.OptionalInt;
 public sealed interface OrderSlotPosition extends Describable permits
         OrderSlotPosition.OnScreen,
         OrderSlotPosition.OffScreen,
+        OrderSlotPosition.Unknown,
         OrderSlotPosition.Terminal {
 
     Codec<OrderSlotPosition> CODEC = Codec.STRING.partialDispatch(
@@ -30,11 +31,13 @@ public sealed interface OrderSlotPosition extends Describable permits
             pos -> DataResult.success(switch (pos) {
                 case OnScreen ignored -> "on_screen";
                 case OffScreen ignored -> "off_screen";
+                case Unknown ignored -> "unknown";
                 case Terminal ignored -> "terminal";
             }),
             type -> switch (type) {
                 case "on_screen" -> DataResult.success(OnScreen.CODEC);
                 case "off_screen" -> DataResult.success(OffScreen.CODEC);
+                case "unknown" -> DataResult.success(Unknown.CODEC);
                 case "terminal" -> DataResult.success(Terminal.CODEC);
                 default -> DataResult.error(() -> "Unknown OrderSlotPosition type: " + type);
             }
@@ -70,6 +73,12 @@ public sealed interface OrderSlotPosition extends Describable permits
         }
     }
 
+    /** Slot position is unresolvable until the order's price is observed on screen. */
+    record Unknown() implements OrderSlotPosition {
+        public static final Unknown INSTANCE = new Unknown();
+        static final MapCodec<Unknown> CODEC = MapCodec.unit(INSTANCE);
+    }
+
     /** No longer part of any queue, on-screen or off — the order is {@link OrderStatus.Terminal}. */
     record Terminal() implements OrderSlotPosition {
         public static final Terminal INSTANCE = new Terminal();
@@ -96,6 +105,7 @@ public sealed interface OrderSlotPosition extends Describable permits
         return switch (this) {
             case OnScreen(int slot) -> "slot=on-screen[pos=" + slot + "]";
             case OffScreen(int logicalPos) -> "slot=off-screen[pos=" + logicalPos + "]";
+            case Unknown ignored -> "slot=unknown";
             case Terminal ignored -> "slot=terminal";
         };
     }

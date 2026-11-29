@@ -9,7 +9,6 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
@@ -24,7 +23,6 @@ import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvide
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
 
-import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
@@ -117,23 +115,10 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
                 .map(ItemInfo::itemStack)
                 .flatMap(TransactionPageLayout::findOptionAmount)
                 .map(value -> (int) Math.floor(value))
-                .orElseGet(() -> state.playerInventory()
-                        .getNonEquipmentItems()
-                        .stream()
-                        .mapToInt(stack -> {
-                            int maxStackSize = state.productItem().itemStack().getMaxStackSize();
-                            if (stack.isEmpty()) return maxStackSize;
-
-                            boolean isSameItem = Optional.ofNullable(stack.getCustomName())
-                                    .map(Component::getString)
-                                    .flatMap(ProductInfo::fromDisplayName)
-                                    .map(info -> info.getProductId().equals(state.productInfo().getProductId()))
-                                    .orElse(false);
-
-                            return isSameItem ? maxStackSize - stack.getCount() : 0;
-                        })
-                        .sum()
-                ));
+                .orElseGet(() -> SlotLookup.remainingInventoryCapacity(
+                        state.playerInventory(),
+                        state.productItem().itemStack(),
+                        state.productInfo().getProductId())));
     }
 
     @Override

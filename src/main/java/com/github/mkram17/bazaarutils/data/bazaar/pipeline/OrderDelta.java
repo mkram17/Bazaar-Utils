@@ -4,10 +4,14 @@ import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * The complete, already-resolved outcome of one source's handling of a single Bazaar
@@ -20,17 +24,15 @@ import org.jetbrains.annotations.Nullable;
  * own book effect has no before/after order pair and fires no {@link UserOrderEvent},
  * so it's applied directly by whichever source produced it rather than wrapped here.
  *
- * <p>{@link Update.UpdateKind#getEvent} is the one piece reused outside this type's own
- * commit paths — {@link FillInference} calls it directly for an inferred fill.
+ * <p>{@link #eventsFor} is reused outside this type's own commit paths —
+ * {@link FillInference} calls it directly for an inferred fill.
  */
 public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
         OrderDelta.BookOnly,
         OrderDelta.Place,
         OrderDelta.Update,
         OrderDelta.Evict,
-        OrderDelta.Swap,
-        OrderDelta.DataCorrection,
-        OrderDelta.Reanchor {
+        OrderDelta.Swap {
     /**
      * The book mutation this delta carries. Defaults to
      * {@link BookMutation#none()}, so a commit path folding every delta's
@@ -38,11 +40,23 @@ public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
      *
      * <p>This is also where a delta attributes a fill directly to its order: through a
      * {@link BookMutation#filled} decrement naming it, which {@link FillInference} reads
-     * back off the {@link BookMutation.MutationOutcome}. Only {@link Update.UpdateKind#FILL}
-     * does.
+     * back off the {@link BookMutation.MutationOutcome}.
      */
     default BookMutation<O> mutation() {
         return BookMutation.none();
+    }
+
+    /** The post-transition order to retain in storage assembly, or {@code null} for book-only deltas. */
+    default @Nullable Order result() {
+        return null;
+    }
+
+    /**
+     * Builds all {@link UserOrderEvent}s implied by this delta after storage settlement,
+     * resolving any reindexed or inferred order state from {@code committedById}.
+     */
+    default @NotNull List<UserOrderEvent> events(@NotNull Map<UUID, Order> committedById, @NotNull ProfileKey key) {
+        return List.of();
     }
 
     /**
@@ -56,6 +70,30 @@ public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
             case OrderStatus.Partial ignored -> new UserOrderEvent.PartiallyFilled(placed, placed.filledAmount(), key);
             default -> null;
         };
+    }
+
+    /**
+     * Derives every {@link UserOrderEvent} implied by a before/after {@link Order}
+     * transition, including simultaneous transitions (expiry, fill advance, claim advance).
+     */
+    static @NotNull List<UserOrderEvent> eventsFor(@NotNull Order before, @NotNull Order after, @NotNull ProfileKey key) {
+        var events = new ArrayList<UserOrderEvent>();
+
+        if (after.hasExpired() && !before.hasExpired()) {
+            events.add(new UserOrderEvent.Expired(after, key));
+        }
+
+        if (after.isFilled() && !before.isFilled()) {
+            events.add(new UserOrderEvent.Filled(after, key));
+        } else if (after.filledAmount() > before.filledAmount()) {
+            events.add(new UserOrderEvent.PartiallyFilled(after, after.filledAmount() - before.filledAmount(), key));
+        }
+
+        if (after.claimedAmount() > before.claimedAmount()) {
+            events.add(new UserOrderEvent.Claimed(after, after.claimedAmount() - before.claimedAmount(), key));
+        }
+
+        return List.copyOf(events);
     }
 
     /**
@@ -76,6 +114,21 @@ public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
             return order.productId();
         }
 
+        @Override
+        public @NotNull Order result() {
+            return order;
+        }
+
+        @Override
+        public @NotNull List<UserOrderEvent> events(@NotNull Map<UUID, Order> committedById, @NotNull ProfileKey key) {
+            Order resolved = committedById.getOrDefault(order.id(), order);
+            var fillEvent = initialFillEvent(resolved, key);
+
+            return fillEvent != null
+                    ? List.of(new UserOrderEvent.Placed(resolved, key), fillEvent)
+                    : List.of(new UserOrderEvent.Placed(resolved, key));
+        }
+
         /**
          * Builds {@link UserOrderEvent.Filled} or {@link UserOrderEvent.PartiallyFilled}
          * using the post-reindex {@code resolvedOrder}, or {@code null} if unfilled.
@@ -92,15 +145,24 @@ public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
         }
     }
 
-    /** Existing tracked order mutated — fill advance, expiry, or claim advance. */
+    /** Existing tracked order mutated — fill advance, expiry, claim advance, or metadata/slot update. */
     record Update<O extends BazaarDataOrigin>(
             Order before,
             Order after,
-            BookMutation<O> mutation,
-            UpdateKind kind
+            BookMutation<O> mutation
     ) implements OrderDelta<O> {
         public String productId() {
             return before.productId();
+        }
+
+        @Override
+        public @NotNull Order result() {
+            return after;
+        }
+
+        /** Constructs an {@link Update} for any before/after order transition and its book mutation. */
+        public static <O extends BazaarDataOrigin> Update<O> of(Order before, Order after, BookMutation<O> mutation) {
+            return new Update<>(before, after, mutation);
         }
 
         /**
@@ -109,61 +171,27 @@ public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
          * the order, which is what attributes it to that level. An inferred fill carries none.
          */
         public static <O extends BazaarDataOrigin> Update<O> fill(Order before, Order after, BookMutation<O> mutation) {
-            return new Update<>(before, after, mutation, UpdateKind.FILL);
+            return new Update<>(before, after, mutation);
         }
 
         /** Convenience factory for an expiry transition. */
         public static <O extends BazaarDataOrigin> Update<O> expiry(Order before, Order after, BookMutation<O> mutation) {
-            return new Update<>(before, after, mutation, UpdateKind.EXPIRY);
+            return new Update<>(before, after, mutation);
         }
 
         /** Convenience factory for a claim transition. Always {@link BookMutation#none()} — a claim never touches the book. */
         public static <O extends BazaarDataOrigin> Update<O> claim(Order before, Order after) {
-            return new Update<>(before, after, BookMutation.none(), UpdateKind.CLAIM);
+            return new Update<>(before, after, BookMutation.none());
         }
 
-        /**
-         * Which field advanced, and how to construct the {@link UserOrderEvent} that
-         * announces it. Takes an explicit {@link ProfileKey} rather than assuming any
-         * one profile, since a caller checking transitions across every known profile
-         * — not just whichever one is active — needs to supply the right one.
-         */
-        public enum UpdateKind {
-            /**
-             * Fill advanced. Fires {@link UserOrderEvent.Filled} on full completion,
-             * {@link UserOrderEvent.PartiallyFilled} otherwise.
-             */
-            FILL {
-                @Override
-                public UserOrderEvent getEvent(Order before, Order after, ProfileKey key) {
-                    boolean fullyFilled = after.isFilled();
+        /** Builds all {@link UserOrderEvent}s implied by transitioning from {@link #before()} to {@code resolved}. */
+        public List<UserOrderEvent> events(@NotNull Order resolved, @NotNull ProfileKey key) {
+            return eventsFor(before, resolved, key);
+        }
 
-                    return fullyFilled
-                            ? new UserOrderEvent.Filled(after, key)
-                            : new UserOrderEvent.PartiallyFilled(after, after.filledAmount() - before.filledAmount(), key);
-                }
-            },
-
-            /** Order transitioned to {@link OrderStatus.Expired}. Fires {@link UserOrderEvent.Expired}. */
-            EXPIRY {
-                @Override
-                public UserOrderEvent getEvent(Order before, Order after, ProfileKey key) {
-                    return new UserOrderEvent.Expired(after, key);
-                }
-            },
-
-            /**
-             * Claimed volume advanced. Always fires {@link UserOrderEvent.Claimed}, regardless
-             * of terminal state.
-             */
-            CLAIM {
-                @Override
-                public UserOrderEvent getEvent(Order before, Order after, ProfileKey key) {
-                    return new UserOrderEvent.Claimed(after, after.claimedAmount() - before.claimedAmount(), key);
-                }
-            };
-
-            public abstract UserOrderEvent getEvent(Order before, Order after, ProfileKey key);
+        @Override
+        public @NotNull List<UserOrderEvent> events(@NotNull Map<UUID, Order> committedById, @NotNull ProfileKey key) {
+            return events(committedById.getOrDefault(after.id(), after), key);
         }
     }
 
@@ -177,6 +205,28 @@ public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
     record Evict<O extends BazaarDataOrigin>(Order before, Order after, BookMutation<O> mutation) implements OrderDelta<O> {
         public String productId() {
             return after.productId();
+        }
+
+        @Override
+        public @NotNull Order result() {
+            return after;
+        }
+
+        /** Builds {@link UserOrderEvent.Claimed} (if claimed amount advanced) and {@link UserOrderEvent.Cancelled}. */
+        public List<UserOrderEvent> events(@NotNull ProfileKey key) {
+            if (after.claimedAmount() > before.claimedAmount()) {
+                return List.of(
+                        new UserOrderEvent.Claimed(after, after.claimedAmount() - before.claimedAmount(), key),
+                        new UserOrderEvent.Cancelled(after, key)
+                );
+            }
+
+            return List.of(new UserOrderEvent.Cancelled(after, key));
+        }
+
+        @Override
+        public @NotNull List<UserOrderEvent> events(@NotNull Map<UUID, Order> committedById, @NotNull ProfileKey key) {
+            return events(key);
         }
     }
 
@@ -197,27 +247,24 @@ public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
             return buyBefore.productId();
         }
 
+        @Override
+        public @NotNull Order result() {
+            return newSell;
+        }
+
+        @Override
+        public @NotNull List<UserOrderEvent> events(@NotNull Map<UUID, Order> committedById, @NotNull ProfileKey key) {
+            Order resolvedSell = committedById.getOrDefault(newSell.id(), newSell);
+            var fillEvent = initialFillEvent(resolvedSell, key);
+
+            return fillEvent != null
+                    ? List.of(new UserOrderEvent.Flipped(buyAfter, resolvedSell, key), fillEvent)
+                    : List.of(new UserOrderEvent.Flipped(buyAfter, resolvedSell, key));
+        }
+
         @Nullable
         public UserOrderEvent initialFillEvent(@NotNull Order resolvedSell, @NotNull ProfileKey key) {
             return OrderDelta.initialFillEvent(resolvedSell, key);
-        }
-    }
-
-    /** Screen-observed data corrections. */
-    record DataCorrection<O extends BazaarDataOrigin>(Order before, Order after, BookMutation<O> mutation) implements OrderDelta<O> {
-        public String productId() {
-            return before.productId();
-        }
-    }
-
-    /**
-     * A matched order's screen-confirmed {@link OrderSlotPosition} changed with no
-     * other state advancing. No book mutation, no {@link UserOrderEvent} — {@code after}
-     * is written through purely to keep the stored slot in step with the screen.
-     */
-    record Reanchor<O extends BazaarDataOrigin>(Order before, Order after) implements OrderDelta<O> {
-        public String productId() {
-            return before.productId();
         }
     }
 }

@@ -78,4 +78,23 @@ public class SlotInteractionEvent extends CancellableSkyBlockEvent {
         this.actionType = actionType;
         this.inPlayerInventory = slot.container instanceof Inventory;
     }
+
+    /**
+     * {@code true} when this interaction is an actionable container slot click —
+     * not in the player's inventory, not cancelled, not {@link ContainerInput#CLONE} or
+     * {@link ContainerInput#QUICK_CRAFT}, and left/right button ({@code 0}/{@code 1})
+     * for {@link ContainerInput#PICKUP}/{@link ContainerInput#QUICK_MOVE}.
+     */
+    public boolean isContainerClick() {
+        if (inPlayerInventory || isCancelled()) return false;
+        if (actionType == ContainerInput.CLONE || actionType == ContainerInput.QUICK_CRAFT) return false;
+
+        return (actionType != ContainerInput.PICKUP && actionType != ContainerInput.QUICK_MOVE)
+                || button == 0 || button == 1;
+    }
+
+    /** {@code true} when this interaction is a right-click ({@code button == 1}) pickup or quick-move. */
+    public boolean isRightClick() {
+        return (actionType == ContainerInput.PICKUP || actionType == ContainerInput.QUICK_MOVE) && button == 1;
+    }
 }

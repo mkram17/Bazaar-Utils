@@ -50,6 +50,14 @@ public final class FillInference {
 
     private FillInference() {}
 
+    static List<OrderDelta.Update<BazaarDataOrigin>> infer(
+            @NotNull List<Order> productOrders,
+            @NotNull Eligibility eligibility,
+            @NotNull BookMutation.MutationOutcome outcome,
+            @NotNull BazaarDataOrigin origin) {
+        return Inference.run(productOrders, eligibility, outcome, origin);
+    }
+
     /**
      * Infers fill progress from {@code outcomes} across every known profile's tracked
      * orders, persists whatever's found, and returns which products actually changed.
@@ -372,7 +380,7 @@ public final class FillInference {
          * op, always followed by a full reindex — one group's FIFO distribution can
          * advance more than one order to fully filled in the same pass, so a blanket
          * reindex is simpler than conditionally checking each one. Fires
-         * {@link OrderDelta.Update.UpdateKind#FILL}'s event per actually-updated order.
+         * {@link OrderDelta#eventsFor} per actually-updated order.
          */
         static Optional<List<Order>> apply(
                 @NotNull ProfileKey key,
@@ -396,7 +404,7 @@ public final class FillInference {
                 int delta = after.filledAmount() - before.filledAmount();
                 String status = after.isFilled() ? "fully filled" : "partially filled";
 
-                OrderDelta.Update.UpdateKind.FILL.getEvent(before, after, key).post(BazaarUtils.EVENT_BUS);
+                OrderDelta.eventsFor(before, after, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
 
                 String msg = "%s — Fill advanced %d → %d (Δ%d, %s): %s".formatted(
                         origin.describe(), before.filledAmount(), after.filledAmount(), delta, status, after.describe());

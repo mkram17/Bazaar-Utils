@@ -165,7 +165,9 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
     private void onNonOrders(ContainerLoadedEvent ignored) {
-        clearOpen();
+        if (!clearOpen()) return;
+
+        ProfileKey.current().ifPresent(key -> refresh(UserOrdersStorage.orders(key), key));
     }
 
     @Subscription(priority = Priority.HIGH)

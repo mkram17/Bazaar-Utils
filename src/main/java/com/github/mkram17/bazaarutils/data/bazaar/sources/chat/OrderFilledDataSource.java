@@ -6,7 +6,6 @@ import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.FillInference;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolver;
-import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
@@ -43,55 +42,70 @@ public final class OrderFilledDataSource extends BUListener {
     }
 
     private void applyFill(@NotNull String productDisplayName, @NotNull TransactionType transaction, int volume, long receivedAt) {
+        var origin = new BazaarDataOrigin.OrderFilled(receivedAt);
+
+        var key = ProfileKey.requireProfile(origin.describe());
+        if (key == null) return;
+
         var product = ProductInfo.fromDisplayName(productDisplayName).orElse(null);
         if (product == null) {
-            Util.logMessage("Fill skipped — unknown product: %s".formatted(productDisplayName));
+            Util.logMessage("%s — Fill skipped (unknown product): %s".formatted(origin.describe(), productDisplayName));
+
             return;
         }
 
-        var origin = new BazaarDataOrigin.OrderFilled(receivedAt);
-
-        var key = ProfileKey.requireProfile(origin.describe()); if (key == null) return;
-        var storage = UserOrdersStorage.orders(key);
-
         var type = transaction.getPriceType();
-        var productId = product.getProductId();
+        String productId = product.getProductId();
+        var storage = UserOrdersStorage.orders(key);
 
         var candidates = OrderResolver.forFillCandidates(productId, transaction, volume, storage);
 
         if (candidates.isEmpty()) {
-            // Avoid synthesizing ghost CoopUnknown orders (or logging errors on solo profiles)
-            // when a matching order was already marked filled by FillInference or OrdersScreen.
-            boolean alreadyRecordedFilled = storage.stream()
+            // Avoid synthesizing ghost Unknown orders when a matching order was already
+            // marked filled by FillInference or OrdersScreen, and confirm any estimated fill.
+            var matchingFilled = storage.stream()
                     .filter(Order::isActionable)
                     .filter(Order.forProduct(productId, transaction.getSide()))
                     .filter(order -> order.originalAmount() == volume)
-                    .anyMatch(Order::isFilled);
+                    .filter(Order::isFilled)
+                    .toList();
 
-            if (alreadyRecordedFilled) {
-                Util.logMessage("%s — Fill skipped — matching filled order already tracked (%s %s %dx)"
-                        .formatted(origin.describe(), productId, transaction.getSide(), volume));
-                return;
-            }
+            if (!matchingFilled.isEmpty()) {
+                var unconfirmed = matchingFilled.stream()
+                        .filter(order -> !order.isFillConfirmed())
+                        .findFirst()
+                        .orElse(null);
 
-            if (!ProfileFlagsStorage.isKnownCoop(key)) {
-                Util.logMessage("%s — Fill matched no tracked order on solo profile (product=%s type=%s volume=%d)"
-                        .formatted(origin.describe(), productId, type, volume));
+                if (unconfirmed != null) {
+                    var committed = UserOrdersStorage.apply(
+                            key,
+                            UserOrdersStorage.StorageOp.replace(unconfirmed, order -> order.confirmFill(origin)));
+
+                    var confirmed = Order.findById(committed, unconfirmed.id())
+                            .orElseGet(() -> unconfirmed.confirmFill(origin));
+
+                    Util.logMessage("%s — Fill confirmed (previously estimated filled): %s".formatted(origin.describe(), confirmed.describe()));
+                } else {
+                    Util.logMessage("%s — Fill skipped (matching filled order already tracked): %s %s %dx".formatted(origin.describe(), productId, transaction.getSide(), volume));
+                }
+
                 return;
             }
 
             long expiresAt = origin.timestamp() + Order.ORDER_EXPIRY_MS;
+            var slotPosition = OrdersPageLayout.computeScreenSlot(
+                    productId, transaction, PriceInfo.Unknown.INSTANCE, origin.timestamp(), true, storage);
 
             var synthesized = new Order(
                     UUID.randomUUID(), productId, transaction.getSide(),
-                    PriceInfo.implied(0.0, volume), volume, volume, 0,
-                    new OrderSlotPosition.OffScreen(OrdersPageLayout.SCREEN_CAPACITY),
+                    PriceInfo.Unknown.INSTANCE, volume, OrderFill.exact(volume), 0,
+                    slotPosition,
                     new OrderStatus.Filled(origin.timestamp()),
                     origin.timestamp(), origin.timestamp(),
-                    OrderAttribution.CoopUnknown.INSTANCE,
+                    OrderAttribution.Unknown.INSTANCE,
                     Optional.of(expiresAt));
 
-            PlayerActionUtil.notifyAll("%s — Synthesized filled order (coop peer, identity unconfirmed): %s".formatted(origin.describe(), synthesized.describe()), NotificationType.ORDERDATA);
+            PlayerActionUtil.notifyAll("%s — Synthesized filled order (untracked, identity & price unknown): %s".formatted(origin.describe(), synthesized.describe()), NotificationType.ORDERDATA);
 
             var placement = new OrderDelta.Place<>(synthesized, BookMutation.none());
 
@@ -101,7 +115,7 @@ public final class OrderFilledDataSource extends BUListener {
                     UserOrdersStorage.StorageOp.add(placement.order())
                             .then(UserOrdersStorage.StorageOp.reindexIfOffsets(null, placement.order())));
 
-            var placed = UserOrdersStorage.findById(committed, placement.order().id())
+            var placed = Order.findById(committed, placement.order().id())
                     .orElse(placement.order());
 
             new UserOrderEvent.Placed(placed, key).post(BazaarUtils.EVENT_BUS);
@@ -112,22 +126,28 @@ public final class OrderFilledDataSource extends BUListener {
             return;
         }
 
-        var target = OrderResolver.selectFillTarget(candidates, transaction);
+            var target = OrderResolver.selectFillTarget(candidates, transaction);
+            if (candidates.size() > 1) {
+                Util.logMessage("%s — Fill ambiguous among %d candidates, choice: %s"
+                        .formatted(origin.describe(), candidates.size(), target.describe()));
+            }
 
         // Unfilled volume the book was never decremented for — reconciliation hadn't
         // caught up, or this message beat the player's next Orders screen open.
         int unaccounted = target.unfilledAmount();
 
-        var filled = target.withFill(unaccounted, origin);
+        var filled = target.withConfirmedFill(unaccounted, origin);
 
         PlayerActionUtil.notifyAll("%s — Filled (Δunaccounted=%d): %s".formatted(
                 origin.describe(), unaccounted, filled.describe()), NotificationType.ORDERDATA);
 
         if (unaccounted > 0) {
-            PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (unaccounted close-out)".formatted(
+                PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (unaccounted close-out)".formatted(
                     origin.describe(),
                     type,
-                    target.productId(), unaccounted, target.pricePerItem()), NotificationType.BAZAARDATA);
+                    target.productId(),
+                    unaccounted,
+                    target.pricePerItem()), NotificationType.ORDERDATA);
         }
 
         var mutation = BookMutation.filled(target.id(), transaction, target.pricePerItem(), unaccounted, filled.isFilled())
@@ -141,13 +161,14 @@ public final class OrderFilledDataSource extends BUListener {
                 UserOrdersStorage.StorageOp.replace(update.before(), ignored -> update.after())
                         .then(UserOrdersStorage.StorageOp.reindexIfOffsets(update.before(), update.after())));
 
-        var resolved = UserOrdersStorage.findById(result.ordersOrElse(key, List.of()), update.before().id())
+        var resolved = Order.findById(result.ordersOrElse(key, List.of()), update.before().id())
                 .orElse(update.after());
 
-        update.kind().getEvent(update.before(), resolved, key).post(BazaarUtils.EVENT_BUS);
+        update.events(resolved, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
 
         if (outcome.changed() || !result.changedProducts().isEmpty()) {
             new BazaarDataUpdateEvent(update.productId(), origin).post(BazaarUtils.EVENT_BUS);
+            }
         }
     }
 }
