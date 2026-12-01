@@ -41,7 +41,9 @@ A Fabric client-side QoL mod for the Hypixel SkyBlock Bazaar.
 <summary><strong>Overlays</strong></summary>
 
 - **Price Charts**: Adds a tooltip hint to Bazaar items; `Ctrl + Shift + Click` an item to open its market charts on skyblock.finance. Can optionally show on items outside the Bazaar too.
-- **Bazaar Limits Visualizer**: Shows the status of your daily Bazaar limit (15 billion coins of orders/offers per profile per day) directly on Bazaar screens, with a reset button in the config.
+- **Bazaar Limits Visualizer**: Shows the status of your daily Bazaar limit (15 billion coins of orders/offers per profile per day) directly on Bazaar screens, with a reset button in the config (Advanced Configuration Mode).
+- **Your Orders Overlay**: Lists your tracked orders beside the main Bazaar screen, sorted by urgency (outbid first, then orders with goods to claim, then closest to filling), with fill percentage and price. Configurable side and number of rows.
+- **Bazaar Utils Watermark**: Shows the Bazaar Utils logo and name in the top left corner while a Bazaar menu is open.
 
 </details>
 
@@ -74,6 +76,8 @@ A Fabric client-side QoL mod for the Hypixel SkyBlock Bazaar.
 
 - **Modify Indicator**: Marks anything Bazaar Utils adds or changes on an item with a small ₿, so it's always clear what's the mod and what's Hypixel. Configurable display type.
 - **Auto Update**: Automatically updates the mod when a new version is found (toggleable in the main settings).
+- **Advanced Configuration Mode**: Reveals extra, rarely needed customization options in the config.
+- **Reset Config**: Reset every setting to its default from the config or with `/bu resetconfig`.
 - **Bazaar Flipper Setting**: Set your Bazaar Flipper account upgrade tier in the config so tax calculations and order limits are accurate.
 - **Mod Menu Integration**: Config accessible through Mod Menu, with mod-provided config widgets.
 - **Developer Mode**: Optional developer tools, debug messages, and error-notification toggles.
@@ -83,9 +87,9 @@ A Fabric client-side QoL mod for the Hypixel SkyBlock Bazaar.
 
 ## Compatibility
 
-- **Minecraft**: `1.21.11` (current target)
-- **Java**: `21+`
-- **Fabric Loader**: `0.16.9+`
+- **Minecraft**: `26.2` (current target)
+- **Java**: `25+`
+- **Fabric Loader**: `0.19.3+`
 - **Current mod version**: `1.0.0`
 
 ## Using Bazaar Utils
@@ -97,6 +101,7 @@ A Fabric client-side QoL mod for the Hypixel SkyBlock Bazaar.
 
 - `/bu help` lists all available commands
 - `/bu discord` opens a link to join the Discord server
+- `/bu resetconfig` resets every mod setting to its default (asks for confirmation)
 - `/bu updateresources` checks for and applies resource updates
 
 ## Dependencies
