@@ -1,11 +1,14 @@
 package com.github.mkram17.bazaarutils.data.bazaar.book;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderQuantity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 
 import java.util.function.Function;
 import java.util.stream.Collector;
@@ -232,14 +235,28 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         }
     }
 
+    @DeveloperTool
+    public static final DebugSelect<Basis> OWNERSHIP_BASIS = DeveloperTools.select(
+            "data/book/level_ownership_basis",
+            "How market price levels are compared against own order occupancy (PricingPosition, PriceInfo, FillInference).",
+            Basis.VOLUME_AND_COUNT
+    );
+
+    @DeveloperTool
+    public static final DebugSelect<Basis> EQUALITY_BASIS = DeveloperTools.select(
+            "data/book/level_equality_basis",
+            "How two market price levels are compared for substantive equality (agreesWith, sameTradableState, layersDisagree).",
+            Basis.VOLUME_AND_COUNT
+    );
+
     /** Active comparison basis for market-to-market level equality ({@link #agreesWith}, {@link #sameTradableState}). */
     public static @NotNull Basis equalityBasis() {
-        return Basis.VOLUME_AND_COUNT;
+        return EQUALITY_BASIS.get();
     }
 
     /** Active comparison basis for market-to-own ownership and exclusivity ({@link #hasExternalCompetition}, {@link #isExclusivelyOccupiedBy}). */
     public static @NotNull Basis ownershipBasis() {
-        return Basis.VOLUME_AND_COUNT;
+        return OWNERSHIP_BASIS.get();
     }
 
     /** Aggregate {@code (totalVolume, orderCount)} carried by this level. */
