@@ -1,16 +1,18 @@
 package com.github.mkram17.bazaarutils.mixin;
 
 import com.github.mkram17.bazaarutils.config.util.ConfigElementFieldStore;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
+import com.teamresourceful.resourcefulconfig.api.types.options.EntryType;
 import com.teamresourceful.resourcefulconfig.common.loader.JavaConfigParser;
 import com.teamresourceful.resourcefulconfig.common.loader.elements.ParsedButtonElement;
 import com.teamresourceful.resourcefulconfig.common.loader.elements.ParsedSeparator;
+import com.teamresourceful.resourcefulconfig.common.loader.entries.ParsedObservableEntry;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -26,14 +28,17 @@ public class JavaConfigParserMixin {
     @Unique
     private static final ThreadLocal<Object> OBJECT_SCOPE = new ThreadLocal<>();
 
-    @Inject(method = "populateObjectEntryElements", at = @At("HEAD"))
-    private static void enterScope(Object instance, List<ResourcefulConfigElement> elements, CallbackInfo ci) {
+    @WrapMethod(method = "populateObjectEntryElements")
+    private static void wrapObjectScope(Object instance, List<ResourcefulConfigElement> elements, Operation<Void> original) {
+        Object previous = OBJECT_SCOPE.get();
         OBJECT_SCOPE.set(instance);
-    }
 
-    @Inject(method = "populateObjectEntryElements", at = @At("RETURN"))
-    private static void exitScope(Object instance, List<ResourcefulConfigElement> elements, CallbackInfo ci) {
-        OBJECT_SCOPE.remove();
+        try {
+            original.call(instance, elements);
+        } finally {
+            if (previous == null) OBJECT_SCOPE.remove();
+            else OBJECT_SCOPE.set(previous);
+        }
     }
 
     /**
@@ -84,7 +89,41 @@ public class JavaConfigParserMixin {
     )
     private static ParsedButtonElement captureStaticButton(Field field) {
         ParsedButtonElement button = ParsedButtonElement.of(field);
+
         ConfigElementFieldStore.put(button, field, Optional.empty());
+
         return button;
+    }
+
+    /** {@code ParsedObservableEntry} is not a {@code ResourcefulConfigFieldBackedValueEntry}; capture its field for {@code @ShowIf}. */
+    @Redirect(
+            method = "populateObjectEntryElements",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/teamresourceful/resourcefulconfig/common/loader/entries/ParsedObservableEntry;of(Lcom/teamresourceful/resourcefulconfig/api/types/options/EntryType;Ljava/lang/reflect/Field;Ljava/lang/Object;)Lcom/teamresourceful/resourcefulconfig/common/loader/entries/ParsedObservableEntry;"
+            )
+    )
+    private static ParsedObservableEntry captureObjectObservable(EntryType type, Field field, Object instance) {
+        ParsedObservableEntry entry = ParsedObservableEntry.of(type, field, instance);
+
+        ConfigElementFieldStore.put(entry, field, Optional.ofNullable(instance));
+
+        return entry;
+    }
+
+    /** Captures static {@code Observable} fields for {@code @ShowIf} evaluation. */
+    @Redirect(
+            method = "populateEntries(Ljava/lang/Class;Lcom/teamresourceful/resourcefulconfig/api/types/ResourcefulConfig;[Ljava/lang/Class;)Lcom/teamresourceful/resourcefulconfig/api/types/ResourcefulConfig;",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/teamresourceful/resourcefulconfig/common/loader/entries/ParsedObservableEntry;of(Lcom/teamresourceful/resourcefulconfig/api/types/options/EntryType;Ljava/lang/reflect/Field;Ljava/lang/Object;)Lcom/teamresourceful/resourcefulconfig/common/loader/entries/ParsedObservableEntry;"
+            )
+    )
+    private static ParsedObservableEntry captureStaticObservable(EntryType type, Field field, Object instance) {
+        ParsedObservableEntry entry = ParsedObservableEntry.of(type, field, instance);
+
+        ConfigElementFieldStore.put(entry, field, Optional.empty());
+
+        return entry;
     }
 }
