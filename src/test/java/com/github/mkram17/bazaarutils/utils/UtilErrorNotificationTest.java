@@ -1,10 +1,9 @@
 package com.github.mkram17.bazaarutils.utils;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,8 +18,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class UtilErrorNotificationTest {
-    private Logger logger;
-    private MockedStatic<LogManager> logging;
+    private static final String SOURCE_KEY = UtilErrorNotificationTest.class.getSimpleName();
+
+    private BazaarUtilsLogger logger;
     private MockedStatic<PlayerChat> delivery;
     private final Throwable cause = new IllegalStateException("Connection reset");
 
@@ -31,17 +31,15 @@ class UtilErrorNotificationTest {
 
     @BeforeEach
     void setUp() {
-        logger = mock(Logger.class);
-        logging = mockStatic(LogManager.class);
-        logging.when(() -> LogManager.getLogger(anyString())).thenReturn(logger);
+        logger = mock(BazaarUtilsLogger.class);
         delivery = mockStatic(PlayerChat.class);
+        delivery.when(() -> PlayerChat.error(any(), anyString(), anyString(), any())).thenCallRealMethod();
         delivery.when(PlayerChat::areErrorNotificationsDisabled).thenReturn(false);
     }
 
     @AfterEach
     void tearDown() {
         delivery.close();
-        logging.close();
     }
 
     @Test
@@ -49,18 +47,18 @@ class UtilErrorNotificationTest {
         var messages = IntStream.rangeClosed(1, 20)
                 .mapToObj(count -> "Fetch failure (failures=" + count + ")")
                 .toList();
-        for (String message : messages) Util.notifyError(message, cause);
+        for (String message : messages) PlayerChat.error(logger, SOURCE_KEY, message, cause);
 
         assertEquals(messages, loggedMessages(20));
         delivery.verify(() -> PlayerChat.sendErrorMessage(
-                eq(UtilErrorNotificationTest.class.getSimpleName()), any(Component.class)), times(20));
+                eq(SOURCE_KEY), any(Component.class)), times(20));
     }
 
     @Test
     void disablingChatNotificationsStillLogsEveryError() {
         delivery.when(PlayerChat::areErrorNotificationsDisabled).thenReturn(true);
-        Util.notifyError("First failure", cause);
-        Util.notifyError("Second failure", cause);
+        PlayerChat.error(logger, SOURCE_KEY, "First failure", cause);
+        PlayerChat.error(logger, SOURCE_KEY, "Second failure", cause);
 
         assertEquals(List.of("First failure", "Second failure"), loggedMessages(2));
         delivery.verify(() -> PlayerChat.sendErrorMessage(anyString(), any(Component.class)), never());
@@ -71,14 +69,13 @@ class UtilErrorNotificationTest {
         delivery.when(() -> PlayerChat.sendErrorMessage(anyString(), any(Component.class)))
                 .thenThrow(new IllegalStateException("Client unavailable"));
 
-        assertThrows(IllegalStateException.class, () -> Util.notifyError("Fetch failure", cause));
+        assertThrows(IllegalStateException.class, () -> PlayerChat.error(logger, SOURCE_KEY, "Fetch failure", cause));
         assertEquals(List.of("Fetch failure"), loggedMessages(1));
     }
 
     private List<String> loggedMessages(int count) {
         var messages = ArgumentCaptor.forClass(String.class);
-        verify(logger, times(count)).error(anyString(), eq("UtilErrorNotificationTest"),
-                messages.capture(), eq(cause.getMessage()), anyString());
+        verify(logger, times(count)).error(messages.capture(), eq(cause));
         return messages.getAllValues();
     }
 }
