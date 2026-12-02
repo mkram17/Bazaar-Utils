@@ -23,19 +23,13 @@ public class Util {
 
     public static final String HELP_MESSAGE = "Commands: /bu or /bazaarutils to open settings gui. \n---------------------------\n " +
             "/bu tax {amount} to set bazaar tax. This is important for the mod to function correctly. /bu customorders to see current Custom Orders. /bu customorder {order amount} {slot number} to make new Custom Order /bu customorder remove {customorder number} to remove Custom Order (find number by using /bu customorders) \n---------------------------\n  ";
-    public static final String DISCORD_LINK = "https://discord.gg/xDKjvm5hQd";
+    public static final String DISCORD_LINK = BazaarUtils.DISCORD_LINK;
 
     public static final Component DISCORD_TEXT = Component.literal("Discord server")
-            .withStyle(style -> {
-                try {
-                    return style
-                            .withBold(true)
-                            .withClickEvent(new ClickEvent.OpenUrl(new URI(DISCORD_LINK)))
-                            .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to join the Discord!")));
-                } catch (URISyntaxException e) {
-                    throw new RuntimeException(e);
-                }
-            });
+            .withStyle(style -> style
+                    .withBold(true)
+                    .withClickEvent(new ClickEvent.OpenUrl(BazaarUtils.DISCORD_URI))
+                    .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to join the Discord!"))));
 
     public static final Component CHANGELOG = Component.literal("Click To See Changelog")
             .withStyle(style -> {

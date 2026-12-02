@@ -34,6 +34,8 @@ public class BazaarUtils implements ClientModInitializer {
     public static final String MOD_ID = "bazaarutils";
     public static final String MOD_NAME = "Bazaar Utils";
 
+    public static final String DISCORD_LINK = "https://discord.gg/xDKjvm5hQd";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(MOD_NAME);
 
     public static final ModContainer MOD_CONTAINER = FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow();
@@ -96,4 +98,5 @@ public class BazaarUtils implements ClientModInitializer {
             });
         }
     }
+
 }
