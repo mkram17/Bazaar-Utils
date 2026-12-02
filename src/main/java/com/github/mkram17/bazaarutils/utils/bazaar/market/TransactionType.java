@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
 import com.github.mkram17.bazaarutils.utils.codecs.EnumCodec;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import lombok.Getter;
 
 import java.util.Objects;
@@ -30,6 +31,28 @@ public final class TransactionType {
     public static final TransactionType INSTANT_SELL = new TransactionType(Side.SELL, Method.INSTANT);
 
     public static final TransactionType INSTANT_BUY = new TransactionType(Side.BUY, Method.INSTANT);
+
+    public static final Codec<TransactionType> CODEC = Codec.STRING.comapFlatMap(
+            TransactionType::fromCodecName,
+            TransactionType::codecName
+    );
+
+    private String codecName() {
+        return switch (method) {
+            case ORDER -> side == Side.BUY ? "BUY_ORDER" : "SELL_OFFER";
+            case INSTANT -> side == Side.BUY ? "INSTANT_BUY" : "INSTANT_SELL";
+        };
+    }
+
+    private static DataResult<TransactionType> fromCodecName(String raw) {
+        return switch (raw) {
+            case "BUY_ORDER" -> DataResult.success(BUY_ORDER);
+            case "SELL_OFFER" -> DataResult.success(SELL_OFFER);
+            case "INSTANT_BUY" -> DataResult.success(INSTANT_BUY);
+            case "INSTANT_SELL" -> DataResult.success(INSTANT_SELL);
+            default -> DataResult.error(() -> "Unknown TransactionType: " + raw);
+        };
+    }
 
     /**
      * Player intent side of the transaction.

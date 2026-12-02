@@ -68,6 +68,8 @@ public class ScreenManager {
         return Optional.ofNullable(fallback);
     }
 
+    public static final String UNKNOWN_SCREEN_ID = "unknown";
+
     public static @NotNull String screenId(@NotNull Screen screen) {
         return String.format("%08x", System.identityHashCode(screen));
     }
