@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import moe.nea.libautoupdate.*;
 import net.fabricmc.loader.api.FabricLoader;
@@ -12,13 +12,15 @@ import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModMetadata;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
 
 public final class UpdateUtil {
     private static UpdateContext updateContext;
 
-    private static UpdateContext getUpdateContext() {
+    private static @NotNull UpdateContext getUpdateContext() {
         if (updateContext == null) {
             String versionTag = "v" + BazaarUtils.MOD_CONTAINER.getMetadata().getVersion().getFriendlyString();
 
@@ -56,7 +58,7 @@ public final class UpdateUtil {
      * Checks if the new version is a major or minor upgrade compared to the old version.
      * This ignores patch updates and pre-release suffixes.
      */
-    private static boolean isMajorOrMinorUpgrade(String oldRaw, String newRaw) {
+    private static boolean isMajorOrMinorUpgrade(@Nullable String oldRaw, @Nullable String newRaw) {
         if (oldRaw == null || oldRaw.isBlank() || newRaw == null || newRaw.isBlank()) return false;
 
         try {
@@ -81,7 +83,7 @@ public final class UpdateUtil {
         }
     }
 
-    public static UpdateStream getUpdateStream() {
+    public static @NotNull UpdateStream getUpdateStream() {
         return UpdateStream.fromVersion(MetadataConfig.MOD_VERSION);
     }
 
@@ -104,9 +106,9 @@ public final class UpdateUtil {
                         }
 
                         if (BUConfig.AUTOMATIC_UPDATES_TOGGLE) {
-                            return update.launchUpdate().thenRun(() -> PlayerActionUtil.notifyAll("Update downloaded! Restart to apply."));
+                            return update.launchUpdate().thenRun(() -> PlayerChat.info("Update downloaded! Restart to apply."));
                         } else {
-                            PlayerActionUtil.notifyAll(
+                            PlayerChat.info(
                                     "A new Bazaar Utils version is available! " +
                                             "Download it from Modrinth/GitHub, or enable auto-update in settings."
                             );
@@ -123,7 +125,7 @@ public final class UpdateUtil {
         }, BazaarUtils.BUExecutorService);
     }
 
-    private static String stripLeadingV(String version) {
+    private static @NotNull String stripLeadingV(@NotNull String version) {
         return (version.startsWith("v") || version.startsWith("V"))
                 ? version.substring(1)
                 : version;

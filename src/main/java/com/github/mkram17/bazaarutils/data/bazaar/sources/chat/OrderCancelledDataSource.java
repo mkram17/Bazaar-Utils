@@ -10,7 +10,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -116,12 +116,12 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var delta = OrderRequest.Cancel.compose(matched, origin, refunded);
 
-        PlayerActionUtil.notifyAll("%s — Cancelled: %s".formatted(origin.describe(), delta.after().describe()), NotificationType.ORDERDATA);
+        PlayerChat.notifyAll("%s — Cancelled: %s".formatted(origin.describe(), delta.after().describe()), NotificationType.ORDERDATA);
 
         var result = OrderSettlement.commit(key, delta, origin);
 
         if (result.bookChanged(delta.productId()) && delta.mutation() instanceof BookMutation.Decrement<?> decrement) {
-            PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (cancelled)".formatted(
+            PlayerChat.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (cancelled)".formatted(
                     origin.describe(),
                     transaction.getPriceType(),
                     matched.productId(), decrement.amount(), matched.pricePerItem()), NotificationType.BAZAARDATA);

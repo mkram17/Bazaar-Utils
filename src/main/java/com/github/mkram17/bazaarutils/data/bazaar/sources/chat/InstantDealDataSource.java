@@ -8,7 +8,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.market.InstantDealChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -53,11 +53,11 @@ public final class InstantDealDataSource extends BUListener {
         if (outcome.changed()) {
             if (transaction == TransactionType.INSTANT_BUY && Double.isFinite(totalCoins)) {
                 double unitPrice = PriceInfo.truncateNum(totalCoins / volume);
-                PlayerActionUtil.notifyAll("%s — Book walk: %s %s Δ%d @ %.4f".formatted(
+                PlayerChat.notifyAll("%s — Book walk: %s %s Δ%d @ %.4f".formatted(
                         origin.describe(), transaction.getPriceType(),
                         productId, volume, unitPrice), NotificationType.BAZAARDATA);
             } else {
-                PlayerActionUtil.notifyAll("%s — Book walk: %s %s Δ%d (%.1f coins net)".formatted(
+                PlayerChat.notifyAll("%s — Book walk: %s %s Δ%d (%.1f coins net)".formatted(
                         origin.describe(), transaction.getPriceType(),
                         productId, volume, totalCoins), NotificationType.BAZAARDATA);
             }

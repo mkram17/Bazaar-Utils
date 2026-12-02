@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
@@ -36,7 +36,7 @@ public final class PageSummaryParser {
                 parsePriceLevels(buyOrderItem),
                 parsePriceLevels(sellOfferItem));
 
-        PlayerActionUtil.notifyAll(
+        PlayerChat.info(
                 "Page summary parsed: %d bid levels, %d ask levels".formatted(
                         result.bidLevels().size(), result.askLevels().size()),
                 NotificationType.GUI);

@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.Util;
@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 import java.util.Queue;
@@ -31,8 +32,8 @@ public class SignManager {
      */
     private static final long HANDLER_TTL_MILLIS = 5_000L;
 
-    private record PendingHandler(Function<SignOpenEvent, Result> handler, long expiresAtMillis) {
-        static PendingHandler of(Function<SignOpenEvent, Result> handler) {
+    private record PendingHandler(@NotNull Function<SignOpenEvent, Result> handler, long expiresAtMillis) {
+        static @NotNull PendingHandler of(@NotNull Function<SignOpenEvent, Result> handler) {
             return new PendingHandler(handler, System.currentTimeMillis() + HANDLER_TTL_MILLIS);
         }
 
@@ -47,7 +48,7 @@ public class SignManager {
     @PreInitModule
     public static final class SignQueueDispatcher extends BUListener {
         @Subscription(priority = Priority.FIRST)
-        private void onSignOpen(SignOpenEvent event) {
+        private void onSignOpen(@NotNull SignOpenEvent event) {
             PendingHandler pending;
 
             while ((pending = PENDING.poll()) != null) {
@@ -69,18 +70,18 @@ public class SignManager {
      * nothing else queued fires on it. A handler whose sign never opens expires after
      * {@link #HANDLER_TTL_MILLIS}, so it can't fire on some later, unrelated one.
      */
-    public static void runOnNextSignOpen(Function<SignOpenEvent, Result> handler) {
+    public static void runOnNextSignOpen(@NotNull Function<SignOpenEvent, Result> handler) {
         PENDING.removeIf(PendingHandler::isExpired);
         PENDING.add(PendingHandler.of(handler));
     }
 
     /** Updates four sign lines on the client thread, retrying briefly if no sign is available. */
-    public static void setSignText(String text, boolean closeAfter) {
+    public static void setSignText(@NotNull String text, boolean closeAfter) {
         setSignTextInternal(text, closeAfter, 5);
     }
 
 
-    private static void setSignTextInternal(String text, boolean closeAfter, int attemptsLeft) {
+    private static void setSignTextInternal(@NotNull String text, boolean closeAfter, int attemptsLeft) {
         if (attemptsLeft <= 0) {
             Util.notifyError("Failed to set sign text: max attempts reached.", new Throwable());
             return;
@@ -118,7 +119,7 @@ public class SignManager {
 
     public static void closeSign() {
         try {
-            PlayerActionUtil.notifyAll("Closing sign", NotificationType.GUI);
+            PlayerChat.info("Closing sign", NotificationType.GUI);
 
             syncSignScreen();
 

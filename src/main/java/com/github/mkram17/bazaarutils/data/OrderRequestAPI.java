@@ -8,12 +8,12 @@ import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -56,7 +56,7 @@ public final class OrderRequestAPI extends BUListener {
             return false;
         }
 
-        PlayerActionUtil.notifyAll("Request submitted: " + request.describe(), NotificationType.ORDERDATA);
+        PlayerChat.info("Request submitted: " + request.describe(), NotificationType.ORDERDATA);
 
         return true;
     }
@@ -140,7 +140,7 @@ public final class OrderRequestAPI extends BUListener {
             if (reason != null && !reason.isBlank()) {
                 Util.logMessage("Aborted request (%s): %s".formatted(reason, aborted.get().describe()));
             }
-            PlayerActionUtil.notifyAll("Request aborted: " + aborted.get().describe(), NotificationType.ORDERDATA);
+            PlayerChat.info("Request aborted: " + aborted.get().describe(), NotificationType.ORDERDATA);
         }
 
         return aborted;

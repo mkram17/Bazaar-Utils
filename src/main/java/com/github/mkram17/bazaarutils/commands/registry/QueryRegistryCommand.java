@@ -8,7 +8,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -83,7 +83,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
                                             String rawRange = StringArgumentType.getString(context, "range");
                                             Optional<int[]> boundsOpt = parseRange(rawRange);
                                             if (boundsOpt.isEmpty()) {
-                                                PlayerActionUtil.notifyAll("Invalid range: '" + rawRange + "' (expected e.g. 1..5, ..10, 3.., or 5)");
+                                                PlayerChat.info("Invalid range: '" + rawRange + "' (expected e.g. 1..5, ..10, 3.., or 5)");
                                                 return 0;
                                             }
 
@@ -100,7 +100,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
 
         var bookOpt = BazaarDataQuery.product(productId);
         if (bookOpt.isEmpty()) {
-            PlayerActionUtil.notifyAll("No data for: " + productId);
+            PlayerChat.info("No data for: " + productId);
 
             return 0;
         }
@@ -124,7 +124,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
             }
         }
 
-        PlayerActionUtil.notifyAll(output);
+        PlayerChat.info(output);
 
         return 1;
     }
@@ -210,7 +210,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
             case "instabuy" -> PriceType.INSTABUY;
             case "instasell" -> PriceType.INSTASELL;
             default -> {
-                PlayerActionUtil.notifyAll("Invalid price type: '" + raw + "' (expected instabuy or instasell)");
+                PlayerChat.info("Invalid price type: '" + raw + "' (expected instabuy or instasell)");
                 yield null;
             }
         };

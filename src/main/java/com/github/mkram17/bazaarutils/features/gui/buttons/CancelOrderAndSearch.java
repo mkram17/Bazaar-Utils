@@ -10,6 +10,7 @@ import lombok.Getter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.NotNull;
 
 @ConfigObject
 public class CancelOrderAndSearch extends BUListener {
@@ -20,7 +21,7 @@ public class CancelOrderAndSearch extends BUListener {
 
     private static final ItemStackTemplate ITEM_TEPLATE = new ItemStackTemplate(Items.DYED_TERRACOTTA.blue());
 
-    public ItemRef getItemRef() {
+    public @NotNull ItemRef getItemRef() {
         return ItemRef.of(ITEM_TEPLATE);
     }
 
@@ -57,7 +58,7 @@ public class CancelOrderAndSearch extends BUListener {
 //    private void onClick(SlotClickEvent event) {
 //        if(!isInCorrectScreen() || !wasButtonSlotClicked(event)) return;
 //        GUIUtils.closeHandledScreen();
-//        PlayerActionUtil.runCommand("bz " + orderInfo.getName());
+//        PlayerChat.runCommand("bz " + orderInfo.getName());
 //    }
 
 }

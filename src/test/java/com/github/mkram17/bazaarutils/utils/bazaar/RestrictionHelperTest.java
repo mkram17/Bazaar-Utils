@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.contro
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.NumericRestrictBy;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
@@ -114,7 +114,7 @@ class RestrictionHelperTest {
     /** Replaces only registration, screen refresh and notifications; the handlers are real. */
     private static final class ClientBoundaryMocks implements AutoCloseable {
         private final MockedStatic<RegistrationScope> registration = Mockito.mockStatic(RegistrationScope.class);
-        private final MockedStatic<PlayerActionUtil> notifications = Mockito.mockStatic(PlayerActionUtil.class);
+        private final MockedStatic<PlayerChat> notifications = Mockito.mockStatic(PlayerChat.class);
         private final MockedStatic<ScreenManager> screens = Mockito.mockStatic(ScreenManager.class);
 
         private ClientBoundaryMocks() {

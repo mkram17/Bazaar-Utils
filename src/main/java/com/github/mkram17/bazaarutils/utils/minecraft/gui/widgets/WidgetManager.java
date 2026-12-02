@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.mixin.AccessorAbstractContainerScreen;
 import com.github.mkram17.bazaarutils.mixin.AccessorScreen;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
@@ -19,6 +19,7 @@ import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,7 +29,7 @@ public class WidgetManager extends BUListener {
     public record ScreenWidgetDimensions(int x, int y, int backgroundWidth) {}
 
     @Subscription
-    private void onScreenChange(ScreenChangeEvent.Pre event) {
+    private void onScreenChange(@NotNull ScreenChangeEvent.Pre event) {
         if (event.getOldScreen() != null) removeWidgetsFrom(event.getOldScreen());
 
         // causes a flash when onContainerLoaded removes and re-adds immediately after.
@@ -39,14 +40,14 @@ public class WidgetManager extends BUListener {
     }
 
     @Subscription(priority = Priority.LOW)
-    private void onContainerLoaded(ContainerLoadedEvent event) {
+    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         AbstractContainerScreen<?> screen = event.getScreen();
 
         removeWidgetsFrom(screen);
         addWidgetsTo(screen);
     }
 
-    private static void addWidgetsTo(Screen screen) {
+    private static void addWidgetsTo(@NotNull Screen screen) {
         if (!(screen instanceof AccessorScreen accessor)) return;
 
         List<AbstractWidget> widgets = ConfigUtil.getWidgets();
@@ -55,7 +56,7 @@ public class WidgetManager extends BUListener {
         widgets.forEach(accessor::registerWidget);
     }
 
-    private static void removeWidgetsFrom(Screen screen) {
+    private static void removeWidgetsFrom(@NotNull Screen screen) {
         if (!(screen instanceof AccessorScreen accessor)) return;
 
         accessor.getChildren().stream()
@@ -66,7 +67,7 @@ public class WidgetManager extends BUListener {
                 .forEach(accessor::unregisterWidget);
     }
 
-    public static Optional<ScreenWidgetDimensions> getScreenDimensions(ScreenType... required) {
+    public static @NotNull Optional<ScreenWidgetDimensions> getScreenDimensions(@NotNull ScreenType... required) {
         if (!(Minecraft.getInstance().gui.screen() instanceof AccessorAbstractContainerScreen screen)) {
             return Optional.empty();
         }
@@ -80,7 +81,7 @@ public class WidgetManager extends BUListener {
         int backgroundWidth = screen.getImageWidth();
 
         if (backgroundWidth <= 0) {
-            PlayerActionUtil.notifyAll("BackgroundWidth not yet initialized for " + ContainerManager.getTitle(), NotificationType.GUI);
+            PlayerChat.info("BackgroundWidth not yet initialized for " + ContainerManager.getTitle(), NotificationType.GUI);
         }
 
         return Optional.of(new ScreenWidgetDimensions(x, y, backgroundWidth));

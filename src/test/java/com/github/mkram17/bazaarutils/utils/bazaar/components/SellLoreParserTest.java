@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.testsupport.MarketDataFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import net.minecraft.core.component.DataComponents;
@@ -37,7 +37,7 @@ class SellLoreParserTest {
     @EnumSource(Parser.class)
     void parsesQuantitiesTotalsAndRoundingWhileSeparatingOtherItems(Parser parser) {
         try (var market = new MarketDataFixture();
-             var notifications = Mockito.mockStatic(PlayerActionUtil.class)) {
+             var notifications = Mockito.mockStatic(PlayerChat.class)) {
             var parsed = parse(parser, stack(
                     "Items to sell:",
                     " 1,234x Enchanted Mithril for 12,345.6 coins",
@@ -64,7 +64,7 @@ class SellLoreParserTest {
     @EnumSource(Parser.class)
     void malformedAndZeroQuantityLinesAreSkippedWithoutDroppingValidItems(Parser parser) {
         try (var market = new MarketDataFixture();
-             var notifications = Mockito.mockStatic(PlayerActionUtil.class)) {
+             var notifications = Mockito.mockStatic(PlayerChat.class)) {
             var parsed = parse(parser, stack(
                     "The server changed this line",
                     " 5x Broken Item for 1.2.3 coins",
@@ -82,7 +82,7 @@ class SellLoreParserTest {
     @Test
     void productPageParsesCommaSeparatedAmountAndDecimalTotal() {
         try (var market = new MarketDataFixture();
-             var notifications = Mockito.mockStatic(PlayerActionUtil.class)) {
+             var notifications = Mockito.mockStatic(PlayerChat.class)) {
             var result = InstantSellParser.parseProductPageOrder(productStack("Amount: 1,234x", "Total: 12,345.6 coins"))
                     .orElseThrow();
             var item = result.item();
@@ -97,7 +97,7 @@ class SellLoreParserTest {
     @ValueSource(strings = {"Amount: 0x", "Amount: unknown", "There are no Buy Orders!", "Inventory: None"})
     void productPageWithNoSellableQuantityOrInvalidAmountReturnsEmpty(String amountLine) {
         try (var market = new MarketDataFixture();
-             var notifications = Mockito.mockStatic(PlayerActionUtil.class)) {
+             var notifications = Mockito.mockStatic(PlayerChat.class)) {
             assertTrue(InstantSellParser.parseProductPageOrder(productStack(amountLine, "Total: 10 coins")).isEmpty());
         }
     }

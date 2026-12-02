@@ -8,7 +8,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation.Mutation
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
@@ -389,7 +389,7 @@ public final class FillInference {
             String msg = "%s — Fill advanced %d → %d (Δ%d, %s): %s".formatted(
                     origin.describe(), before.filledAmount(), after.filledAmount(), delta, status, after.describe());
 
-            PlayerActionUtil.notifyAll(msg, NotificationType.ORDERDATA);
+            PlayerChat.notifyAll(msg, NotificationType.ORDERDATA);
         });
 
         return Optional.of(result);
