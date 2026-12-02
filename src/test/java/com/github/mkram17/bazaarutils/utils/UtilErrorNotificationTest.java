@@ -1,7 +1,5 @@
 package com.github.mkram17.bazaarutils.utils;
 
-import com.github.mkram17.bazaarutils.features.DisableErrorNotifications;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
@@ -21,8 +19,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class UtilErrorNotificationTest {
-    private DisableErrorNotifications previousNotificationSetting;
-    private DisableErrorNotifications notificationSetting;
     private Logger logger;
     private MockedStatic<LogManager> logging;
     private MockedStatic<PlayerChat> delivery;
@@ -35,18 +31,15 @@ class UtilErrorNotificationTest {
 
     @BeforeEach
     void setUp() {
-        previousNotificationSetting = BazaarUtilsModules.DisableErrorNotifications;
-        notificationSetting = mock(DisableErrorNotifications.class);
-        BazaarUtilsModules.DisableErrorNotifications = notificationSetting;
         logger = mock(Logger.class);
         logging = mockStatic(LogManager.class);
         logging.when(() -> LogManager.getLogger(anyString())).thenReturn(logger);
         delivery = mockStatic(PlayerChat.class);
+        delivery.when(PlayerChat::areErrorNotificationsDisabled).thenReturn(false);
     }
 
     @AfterEach
     void tearDown() {
-        BazaarUtilsModules.DisableErrorNotifications = previousNotificationSetting;
         delivery.close();
         logging.close();
     }
@@ -65,12 +58,12 @@ class UtilErrorNotificationTest {
 
     @Test
     void disablingChatNotificationsStillLogsEveryError() {
-        when(notificationSetting.isEnabled()).thenReturn(true);
+        delivery.when(PlayerChat::areErrorNotificationsDisabled).thenReturn(true);
         Util.notifyError("First failure", cause);
         Util.notifyError("Second failure", cause);
 
         assertEquals(List.of("First failure", "Second failure"), loggedMessages(2));
-        delivery.verifyNoInteractions();
+        delivery.verify(() -> PlayerChat.sendErrorMessage(anyString(), any(Component.class)), never());
     }
 
     @Test

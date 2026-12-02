@@ -17,7 +17,7 @@ public final class JoinMessages extends BUListener {
 
     private static final Component DISCORD_MESSAGE = Component.literal("For more help or to report a bug, join the ")
             .withStyle(ChatFormatting.GREEN)
-            .append(Util.DISCORD_TEXT)
+            .append(PlayerChat.DISCORD_TEXT)
             .append(Component.literal("!").withStyle(ChatFormatting.GREEN));
 
     private final Component updateMessage;
