@@ -5,13 +5,11 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.ProductPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +21,8 @@ import java.util.Optional;
 
 @Module
 public final class BookmarkUtil extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BookmarkUtil.class);
+
     record PageContext(ProductInfo info, ItemStack itemStack, String name, @Nullable Bookmark bookmark) {
         boolean isBookmarked() {
             return bookmark != null;
@@ -60,7 +60,7 @@ public final class BookmarkUtil extends BUListener {
         var name = Optional.ofNullable(stack).map(ItemStack::getCustomName).map(Component::getString).orElse(null);
 
         if (info == null || name == null) {
-            Util.logMessage("BookmarkUtil: no product info on PRODUCT_PAGE — clearing currentPage");
+            LOG.debug("No product info on PRODUCT_PAGE — clearing currentPage");
             currentPage = null;
 
             return;
@@ -70,7 +70,7 @@ public final class BookmarkUtil extends BUListener {
                 .filter(bookmark -> bookmark.productId().equals(info.getProductId()))
                 .findFirst().orElse(null);
 
-        PlayerChat.info("%s — bookmarked=%b".formatted(info, existing != null), NotificationType.FEATURE);
+        LOG.debug("{} — bookmarked={}", info, existing != null);
 
         currentPage = new PageContext(info, stack, name, existing);
     }

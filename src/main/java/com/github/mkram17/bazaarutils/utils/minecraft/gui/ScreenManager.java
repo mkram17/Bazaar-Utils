@@ -45,7 +45,7 @@ public class ScreenManager {
 
     public static void register(ScreenType type) {
         if (!types.add(type)) {
-            PlayerChat.error(LOG, "screen-type-duplicate", "ScreenType registered twice: " + type, null);
+            LOG.error("ScreenType registered twice: {}", type);
         }
     }
 
@@ -61,7 +61,7 @@ public class ScreenManager {
                     return Optional.of(type);
                 }
             } catch (Exception exception) {
-                LOG.debug("ScreenType {} predicate threw for {}", type.name(), screen.getClass().getSimpleName(), exception);
+                LOG.error("ScreenType {} predicate threw for {}", type.name(), screen.getClass().getSimpleName(), exception);
             }
         }
 
@@ -174,7 +174,7 @@ public class ScreenManager {
     }
 
     private void logHistory(String trigger) {
-        LOG.debug("[{}] {}", trigger.strip(), history.toBreadcrumb());
+        LOG.trace("[{}] {}", trigger.strip(), history.toBreadcrumb());
     }
 
     public @NotNull Optional<String> currentScreenId() {

@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.gson.JsonObject;
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigScreen;
 import com.teamresourceful.resourcefulconfig.api.loader.Configurator;
@@ -23,15 +24,21 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.UnaryOperator;
 
 import static com.github.mkram17.bazaarutils.BazaarUtils.CONFIGURATOR;
 
-public class ConfigUtil {
+public final class ConfigUtil {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ConfigUtil.class);
+
+    public static final int VERSION = 1;
 
     public static final Map<Integer, UnaryOperator<JsonObject>> PATCHES = ConfigPatches.loadPatches();
-    public static final int VERSION = 1;
-    private static boolean configSaveScheduled = false;
+
+    private static final AtomicBoolean CONFIG_SAVE_SCHEDULED = new AtomicBoolean(false);
+
+    private ConfigUtil() {}
 
     /** {@code MetadataConfig}'s category id — internal bookkeeping that a reset must leave alone. */
     private static final String METADATA_CATEGORY = "metadata_config";
@@ -61,7 +68,7 @@ public class ConfigUtil {
     public static void resetToDefaults() {
         resetElementsOf(BazaarUtils.CONFIG);
 
-        configSaveScheduled = false;
+        CONFIG_SAVE_SCHEDULED.set(false);
         CONFIGURATOR.saveConfig(BUConfig.class);
     }
 
@@ -102,12 +109,9 @@ public class ConfigUtil {
 
     /** Coalesces save requests into one save after 20 client ticks; requires ticking to complete. */
     public static void scheduleConfigSave() {
-        if (!configSaveScheduled) {
-            configSaveScheduled = true;
-
+        if (CONFIG_SAVE_SCHEDULED.compareAndSet(false, true)) {
             Util.tickExecuteLater(20, () -> { // 1 second
-                if (!configSaveScheduled) return;
-                configSaveScheduled = false;
+                if (!CONFIG_SAVE_SCHEDULED.compareAndSet(true, false)) return;
                 CONFIGURATOR.saveConfig(BUConfig.class);
             });
         }
@@ -115,8 +119,7 @@ public class ConfigUtil {
 
     /** Synchronously flushes any pending scheduled config save (e.g., on client shutdown). */
     public static void flushPendingSave() {
-        if (configSaveScheduled) {
-            configSaveScheduled = false;
+        if (CONFIG_SAVE_SCHEDULED.compareAndSet(true, false)) {
             CONFIGURATOR.saveConfig(BUConfig.class);
         }
     }
@@ -130,7 +133,7 @@ public class ConfigUtil {
                 try {
                     flushPendingSave();
                 } catch (Exception e) {
-                    Util.logError("Failed to flush pending config save during client shutdown", e);
+                    LOG.error("Failed to flush pending config save during client shutdown", e);
                 }
             });
         }
@@ -154,9 +157,10 @@ public class ConfigUtil {
         configurator.register(BUConfig.class, event ->
                 PATCHES.forEach((version, patch) ->
                         event.register(version, json -> {
-                            Util.logMessage("Applying patch " + version);
+                            LOG.info("Applying patch {}", version);
                             JsonObject result = patch.apply(json);
-                            Util.logMessage("[BUConfig] Patch " + version + " applied successfully");
+                            LOG.info("Patch {} applied successfully", version);
+
                             return result;
                         })
                 )

@@ -2,12 +2,12 @@ package com.github.mkram17.bazaarutils.utils.bazaar;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import lombok.Getter;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.inventory.Slot;
@@ -19,6 +19,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Optional;
 
 public abstract class InputHelper<T> implements ItemButton {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(InputHelper.class);
+
     @Getter
     protected String name;
 
@@ -77,7 +79,7 @@ public abstract class InputHelper<T> implements ItemButton {
 
     public Result onButtonClicked(int button) {
         if (state.isEmpty()) {
-            Util.logMessage("Cannot handle action for " + name + ", state is empty.");
+            LOG.warn("Cannot handle action for {}, state is empty.", name);
 
             return Result.CANCELLED;
         }

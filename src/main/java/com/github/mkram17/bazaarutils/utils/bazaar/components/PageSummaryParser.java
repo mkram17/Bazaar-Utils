@@ -2,9 +2,8 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import net.minecraft.network.chat.Component;
@@ -16,6 +15,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class PageSummaryParser {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PageSummaryParser.class);
+
     private PageSummaryParser() {}
 
     /**
@@ -36,10 +37,8 @@ public final class PageSummaryParser {
                 parsePriceLevels(buyOrderItem),
                 parsePriceLevels(sellOfferItem));
 
-        PlayerChat.info(
-                "Page summary parsed: %d bid levels, %d ask levels".formatted(
-                        result.bidLevels().size(), result.askLevels().size()),
-                NotificationType.GUI);
+        LOG.debug("Page summary parsed: {} bid levels, {} ask levels",
+                result.bidLevels().size(), result.askLevels().size());
 
         return result;
     }
@@ -58,7 +57,7 @@ public final class PageSummaryParser {
 
                 levels.add(new PageSummaryResult.ParsedLevel(price, volume, orders));
             } catch (Exception exception) {
-                Util.logError("parsePriceLevels: pattern matched but arithmetic failed — line='%s'".formatted(plain), exception);
+                LOG.error("parsePriceLevels: pattern matched but arithmetic failed — line='{}'", plain, exception);
             }
         }
         return List.copyOf(levels);
