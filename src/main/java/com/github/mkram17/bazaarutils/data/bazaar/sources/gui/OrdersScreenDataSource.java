@@ -116,8 +116,8 @@ public final class OrdersScreenDataSource extends BUListener {
                 .count() - parsed.size();
 
         if (unparsedOccupied > 0) {
-            Util.logMessage("%s — RenderScopes degraded to None (%d unparsed occupied order slot(s))"
-                    .formatted(origin.describe(), unparsedOccupied));
+            LOG.warn("{} — RenderScopes degraded to None ({} unparsed occupied order slot(s))",
+                    origin, unparsedOccupied);
         }
 
         var scopes = RenderScopes.of(parsed, unparsedOccupied == 0);
@@ -221,49 +221,49 @@ public final class OrdersScreenDataSource extends BUListener {
             return request.productId();
         }
 
-        void log(@NotNull ProfileKey key, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+        void log(@NotNull ProfileKey key, @NotNull BazaarDataOrigin.OrdersScreen origin, @NotNull OrderResolutionAudit.Batch auditBatch) {
             switch (delta) {
                 case OrderDelta.Place<BazaarDataOrigin.OrdersScreen> place -> {
-                    LOG.info("Placed via request [{}]: {}", request, place.order());
-                    OrderResolutionAudit.record(
+                    LOG.debug("Placed via request [{}]: {}", request, place.order());
+                    auditBatch.record(
                             key,
                             OrdersScreenDataSource.class,
-                            "Placed %s %s %dx".formatted(place.order().productId(), place.order().side(), place.order().originalAmount()),
+                            "Placed %dx".formatted(place.order().originalAmount()),
                             screenPath("screen-request", origin),
-                            place.order().describe());
+                            place.order());
                 }
 
                 case OrderDelta.Evict<BazaarDataOrigin.OrdersScreen> evict -> {
                     Order before = evict.before();
                     logBookDecrement(before, origin, "cancelled via request");
 
-                    LOG.info("Cancelled via request [{}]: {}", request, before);
-                    OrderResolutionAudit.record(
+                    LOG.debug("Cancelled via request [{}]: {}", request, before);
+                    auditBatch.record(
                             key,
                             OrdersScreenDataSource.class,
-                            "Cancelled %s %s".formatted(productId(), before.side()),
+                            "Cancelled",
                             screenPath("screen-request", origin),
-                            before.describe());
+                            before);
                 }
 
                 case OrderDelta.Update<BazaarDataOrigin.OrdersScreen> update -> {
-                    LOG.info("Claimed via request [{}]: {}", request, update.after());
-                    OrderResolutionAudit.record(
+                    LOG.debug("Claimed via request [{}]: {}", request, update.after());
+                    auditBatch.record(
                             key,
                             OrdersScreenDataSource.class,
-                            "Claimed %s %s".formatted(productId(), update.after().side()),
+                            "Claimed",
                             screenPath("screen-request", origin),
-                            update.after().describe());
+                            update.after());
                 }
 
                 case OrderDelta.Swap<BazaarDataOrigin.OrdersScreen> swap -> {
                     String kind = swap.newSell().isVisible() ? "Flip swap" : "Off-screen flip swap";
 
-                    LOG.info("{} [{}]: {} → {}", kind, request, swap.buyAfter(), swap.newSell());
-                    OrderResolutionAudit.recordFlip(
+                    LOG.debug("{} [{}]: {} → {}", kind, request, swap.buyAfter(), swap.newSell());
+                    auditBatch.recordFlip(
                             key,
                             OrdersScreenDataSource.class,
-                            kind + " " + productId(),
+                            kind,
                             screenPath("screen-request", origin),
                             swap.buyAfter(),
                             swap.newSell());
@@ -688,8 +688,8 @@ public final class OrdersScreenDataSource extends BUListener {
                 groupOrders.set(i, updated);
                 observedById.put(updated.id(), updated);
 
-                Util.logMessage("Normalized inverted placedAt (%d → %d for %s before %s): %s".formatted(
-                        earlier.placedAt(), corrected, earlier.slotPosition().describe(), later.slotPosition().describe(), updated.describe()));
+                LOG.debug("Normalized inverted placedAt ({} → {} for {} before {}): {}",
+                        earlier.placedAt(), corrected, earlier.slotPosition(), later.slotPosition(), updated);
             }
         }
     }
@@ -844,13 +844,14 @@ public final class OrdersScreenDataSource extends BUListener {
         var deltas = new ArrayList<OrderDelta<BazaarDataOrigin.OrdersScreen>>();
         var reconciledRequests = new ArrayList<OrderRequest<?>>();
         var syntheticReconciled = new ArrayList<OrderRequest<?>>();
+        var auditBatch = OrderResolutionAudit.newBatch();
 
         // Phase 2a: Phase 0 settled requests (Place, Flip, Cancel, terminal Claim).
         for (var settled : projection.settledFor(productId)) {
             deltas.add(settled.delta());
             reconciledRequests.add(settled.request());
 
-            settled.log(key, origin);
+            settled.log(key, origin, auditBatch);
         }
 
         // Phase 2b: Phase 0 deferred targets (emit positional delta when demoted from OnScreen).
@@ -888,7 +889,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
             reconcileUpdatedOrder(
                     key, storedBefore, observed, projection.onScreenClaimFor(id),
-                    reconciledRequests, deltas, origin);
+                    reconciledRequests, deltas, auditBatch, origin);
         }
 
         // Phase 3a: entriesOnlyOnLeft (unmatched non-request absences / off-screen).
@@ -948,30 +949,39 @@ public final class OrdersScreenDataSource extends BUListener {
                 syntheticReconciled.add(new OrderRequest.Claim(
                         UUID.randomUUID(), origin.timestamp(), storedBefore, OptionalInt.of(storedBefore.unclaimedFilled())));
 
-                LOG.info("Auto-claimed {} units (left screen filled{}): {}",
-                        storedBefore.unclaimedFilled(),
-                        sameProductOccupant ? " — slot confirmed held by " + occupant.describe() : "",
-                        storedBefore);
-                OrderResolutionAudit.record(
+                if (sameProductOccupant) {
+                    LOG.debug("Auto-claimed {} units (left screen filled — slot confirmed held by {}): {}",
+                            storedBefore.unclaimedFilled(), occupant, storedBefore);
+                } else {
+                    LOG.debug("Auto-claimed {} units (left screen filled): {}",
+                            storedBefore.unclaimedFilled(), storedBefore);
+                }
+                auditBatch.record(
                         key,
                         OrdersScreenDataSource.class,
-                        "Auto-claimed %s %dx".formatted(storedBefore.productId(), storedBefore.unclaimedFilled()),
+                        "Auto-claimed %dx".formatted(storedBefore.unclaimedFilled()),
                         screenPath("screen-absence", origin),
-                        storedBefore.describe());
+                        update.after());
             } else {
                 evictCancelled(storedBefore, origin, deltas);
                 syntheticReconciled.add(new OrderRequest.Cancel(UUID.randomUUID(), origin.timestamp(), storedBefore));
 
-                LOG.info("Cancelled — {}{}: {}",
-                        sameProductOccupant ? "slot confirmed held by a different order of this same product" : "disappeared from screen",
-                        storedBefore.unclaimedFilled() > 0 ? " (" + storedBefore.unclaimedFilled() + " filled units claimed with it)" : "",
-                        storedBefore);
-                OrderResolutionAudit.record(
+                String absenceReason = sameProductOccupant
+                        ? "slot confirmed held by a different order of this same product"
+                        : "disappeared from screen";
+                if (storedBefore.unclaimedFilled() > 0) {
+                    LOG.debug("Cancelled — {} ({} filled units claimed with it): {}",
+                            absenceReason, storedBefore.unclaimedFilled(), storedBefore);
+                } else {
+                    LOG.debug("Cancelled — {}: {}", absenceReason, storedBefore);
+                }
+
+                auditBatch.record(
                         key,
                         OrdersScreenDataSource.class,
-                        "Cancelled %s %s".formatted(storedBefore.productId(), storedBefore.side()),
+                        "Cancelled",
                         screenPath("screen-absence", origin),
-                        storedBefore.describe());
+                        storedBefore);
             }
         }
 
@@ -979,22 +989,22 @@ public final class OrdersScreenDataSource extends BUListener {
         for (var order : diff.entriesOnlyOnRight().values()) {
             deltas.add(new OrderDelta.Place<>(order, BookMutation.none()));
 
-            LOG.info("Synthesized untracked order: {}", order);
-            OrderResolutionAudit.record(
+            LOG.debug("Synthesized untracked order: {}", order);
+            auditBatch.record(
                     key,
                     OrdersScreenDataSource.class,
-                    "Synthesized %s %s %dx".formatted(order.productId(), order.side(), order.originalAmount()),
+                    "Synthesized %dx".formatted(order.originalAmount()),
                     screenPath("screen-synthesis", origin),
-                    order.describe());
+                    order);
         }
 
-        return stageCommit(match, deltas, reconciledRequests, syntheticReconciled, preserved, offScreen, unchanged, deferredIds, origin);
+        return stageCommit(match, deltas, reconciledRequests, syntheticReconciled, preserved, offScreen, unchanged, deferredIds, auditBatch, origin);
     }
 
     private static void reconcileUpdatedOrder(
             @NotNull ProfileKey key, @NotNull Order before, @NotNull Order after, @Nullable OrderRequest.Claim pendingClaim,
             @NotNull List<OrderRequest<?>> reconciledRequests, @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
-            @NotNull BazaarDataOrigin.OrdersScreen origin) {
+            @NotNull OrderResolutionAudit.Batch auditBatch, @NotNull BazaarDataOrigin.OrdersScreen origin) {
         String productId = before.productId();
 
         boolean freshlyExpired = after.hasExpired() && !before.hasExpired();
@@ -1016,77 +1026,86 @@ public final class OrdersScreenDataSource extends BUListener {
         if (freshlyExpired) {
             deltas.add(OrderDelta.Update.expiry(before, after, orderMutation));
 
-            LOG.info("Expired (Δunfilled={} @ {} decremented from book): {}",
-                    after.unfilledAmount(), Describable.formatPrice(after.pricePerItem()), after);
-            OrderResolutionAudit.record(
+            LOG.debug("Expired (Δunfilled={} @ {} decremented from book): {}",
+                    after.unfilledAmount(), Describable.price(after.pricePerItem()), after);
+            auditBatch.record(
                     key,
                     OrdersScreenDataSource.class,
-                    "Expired %s %s".formatted(productId, after.side()),
+                    "Expired",
                     screenPath("screen-diff", origin),
-                    after.describe());
+                    after);
             if (before.isOpen() && after.unfilledAmount() > 0) {
                 LOG.debug("Book decrement: {} {} Δ{} @ {} (order expired)",
                         transaction.getPriceType(), productId, after.unfilledAmount(),
-                        (Describable) () -> Describable.formatPrice(after.pricePerItem()));
+                        Describable.price(after.pricePerItem()));
             }
         } else if (filledMore) {
             int filledDelta = after.filledAmount() - before.filledAmount();
 
             deltas.add(OrderDelta.Update.fill(before, after, orderMutation));
 
-            String claimNote = claimedMore ? ", claim +" + (after.claimedAmount() - before.claimedAmount()) : "";
-
-            LOG.info("Fill advanced {} → {} (Δ{}{}): {}",
-                    before.progress().describe(), after.progress().describe(), filledDelta, claimNote, after);
-            OrderResolutionAudit.record(
+            if (claimedMore) {
+                LOG.debug("Fill advanced {} → {} (Δ{}, claim +{}): {}",
+                        before.progress().describe(), after.progress().describe(), filledDelta, after.claimedAmount() - before.claimedAmount(), after);
+            } else {
+                LOG.debug("Fill advanced {} → {} (Δ{}): {}",
+                        before.progress().describe(), after.progress().describe(), filledDelta, after);
+            }
+            auditBatch.record(
                     key,
                     OrdersScreenDataSource.class,
-                    "Fill advanced %s %s +%d".formatted(productId, after.side(), filledDelta),
+                    "Fill advanced +%dx".formatted(filledDelta),
                     screenPath("screen-diff", origin),
-                    after.describe());
+                    after);
             if (before.isOpen()) {
                 LOG.debug("Book decrement: {} {} Δ{} @ {} (fill advance)",
                         transaction.getPriceType(), productId, filledDelta,
-                        (Describable) () -> Describable.formatPrice(after.pricePerItem()));
+                        Describable.price(after.pricePerItem()));
             }
         } else if (fillCorrected) {
             int fillDelta = after.filledAmount() - before.filledAmount();
-            String claimNote = claimedMore ? ", claim +" + (after.claimedAmount() - before.claimedAmount()) : "";
 
             deltas.add(OrderDelta.Update.of(before, after, orderMutation));
 
-            LOG.info("Fill corrected {} → {} (Δ{}{}): {}",
-                    before.progress().describe(), after.progress().describe(), fillDelta, claimNote, after);
-            OrderResolutionAudit.record(
+            if (claimedMore) {
+                LOG.debug("Fill corrected {} → {} (Δ{}, claim +{}): {}",
+                        before.progress().describe(), after.progress().describe(), fillDelta, after.claimedAmount() - before.claimedAmount(), after);
+            } else {
+                LOG.debug("Fill corrected {} → {} (Δ{}): {}",
+                        before.progress().describe(), after.progress().describe(), fillDelta, after);
+            }
+            auditBatch.record(
                     key,
                     OrdersScreenDataSource.class,
-                    "Fill corrected %s %s %d".formatted(productId, after.side(), fillDelta),
+                    "Fill corrected %+dx".formatted(fillDelta),
                     screenPath("screen-diff", origin),
-                    after.describe());
+                    after);
         } else if (claimedMore) {
             deltas.add(OrderDelta.Update.claim(before, after, orderMutation));
 
             int claimDelta = after.claimedAmount() - before.claimedAmount();
-            LOG.info("Claim advanced {} → {} (Δ{}): {}",
-                    before.claimedAmount(), after.claimedAmount(), claimDelta, after);
-            OrderResolutionAudit.record(
+
+            LOG.debug("Claim advanced {} → {} (Δ{}): {}", before.claimedAmount(), after.claimedAmount(), claimDelta, after);
+
+            auditBatch.record(
                     key,
                     OrdersScreenDataSource.class,
-                    "Claim advanced %s %s +%d".formatted(productId, after.side(), claimDelta),
+                    "Claim advanced +%dx".formatted(claimDelta),
                     screenPath("screen-diff", origin),
-                    after.describe());
+                    after);
         } else if (claimedCorrected) {
             deltas.add(OrderDelta.Update.of(before, after, orderMutation));
 
             int claimDelta = after.claimedAmount() - before.claimedAmount();
-            LOG.debug("Claim corrected {} → {} (Δ{}): {}",
-                    before.claimedAmount(), after.claimedAmount(), claimDelta, after);
-            OrderResolutionAudit.record(
+
+            LOG.debug("Claim corrected {} → {} (Δ{}): {}", before.claimedAmount(), after.claimedAmount(), claimDelta, after);
+
+            auditBatch.record(
                     key,
                     OrdersScreenDataSource.class,
-                    "Claim corrected %s %s %+d".formatted(productId, after.side(), claimDelta),
+                    "Claim corrected %+dx".formatted(claimDelta),
                     screenPath("screen-diff", origin),
-                    after.describe());
+                    after);
         } else {
             deltas.add(OrderDelta.Update.of(before, after, orderMutation));
 
@@ -1109,8 +1128,8 @@ public final class OrdersScreenDataSource extends BUListener {
             if (before.unfilledAmount() > 0) {
                 LOG.debug("Book re-priced: {} {} Δ{} @ {} → {}",
                         transaction.getPriceType(), before.productId(), before.unfilledAmount(),
-                        (Describable) () -> Describable.formatPrice(before.pricePerItem()),
-                        (Describable) () -> Describable.formatPrice(after.pricePerItem()));
+                        Describable.price(before.pricePerItem()),
+                        Describable.price(after.pricePerItem()));
             }
 
             return BookMutation.withdrawn(transaction, before.pricePerItem(), before.unfilledAmount());
@@ -1159,7 +1178,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
             LOG.debug("Book decrement: {} {} Δ{} @ {} ({})",
                     transaction.getPriceType(), order.productId(), order.unfilledAmount(),
-                    (Describable) () -> Describable.formatPrice(order.pricePerItem()), reason);
+                    Describable.price(order.pricePerItem()), reason);
         }
     }
 
@@ -1172,6 +1191,7 @@ public final class OrdersScreenDataSource extends BUListener {
             @NotNull List<OrderRequest<?>> reconciledRequests,
             @NotNull List<OrderRequest<?>> syntheticReconciled,
             @NotNull BookMutation<BazaarDataOrigin.OrdersScreen> floorMutation,
+            @NotNull OrderResolutionAudit.Batch auditBatch,
             boolean orderChanged
     ) {}
 
@@ -1184,6 +1204,7 @@ public final class OrdersScreenDataSource extends BUListener {
             @NotNull List<Order> offScreen,
             @NotNull List<Order> unchanged,
             @NotNull Set<UUID> deferredIds,
+            @NotNull OrderResolutionAudit.Batch auditBatch,
             @NotNull BazaarDataOrigin.OrdersScreen origin) {
         var next = new ArrayList<Order>(preserved.size() + offScreen.size() + unchanged.size() + deltas.size());
 
@@ -1215,7 +1236,7 @@ public final class OrdersScreenDataSource extends BUListener {
                     match.productId(), placed, swapped, evicted, updated, expired);
         }
 
-        return new StagedCommit(match.productId(), next, List.copyOf(deltas), List.copyOf(reconciledRequests), List.copyOf(syntheticReconciled), floorMutation, orderChanged);
+        return new StagedCommit(match.productId(), next, List.copyOf(deltas), List.copyOf(reconciledRequests), List.copyOf(syntheticReconciled), floorMutation, auditBatch, orderChanged);
     }
 
     /**
@@ -1240,6 +1261,7 @@ public final class OrdersScreenDataSource extends BUListener {
         staged.forEach(commit -> next.addAll(commit.orders()));
 
         var result = OrderSettlement.commitBatches(key, batches, origin, ignored -> next);
+        staged.forEach(commit -> commit.auditBatch().flush());
         List<Order> committed = result.orders();
 
         var reconciledIds = staged.stream()

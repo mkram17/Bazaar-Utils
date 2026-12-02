@@ -113,13 +113,13 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var delta = OrderRequest.Cancel.compose(matched, origin, refunded);
 
-        LOG.info("Cancelled: {}", delta.after());
+        LOG.debug("Cancelled: {}", delta.after());
 
         var result = OrderSettlement.commit(key, delta, origin);
         OrderResolutionAudit.record(
                 key,
                 OrderCancelledDataSource.class,
-                "Cancelled %s %s".formatted(matched.productId(), transaction.getSide()),
+                "Cancelled",
                 matchedResolution.path().label(),
                 delta.after());
 
@@ -127,14 +127,14 @@ public final class OrderCancelledDataSource extends BUListener {
             LOG.debug("Book decrement: {} {} Δ{} @ {} (cancelled)",
                     transaction.getPriceType(),
                     matched.productId(), decrement.amount(),
-                    (Describable) () -> Describable.formatPrice(matched.pricePerItem()));
+                    Describable.price(matched.pricePerItem()));
         }
 
         if (requestId != null) {
             OrderRequestAPI.reconcile(key, requestId, origin, OrderCancelledDataSource.class);
         }
 
-        delta.events(key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
+        delta.events(key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
         result.postInferredEvents();
 
         if (result.anyChanged()) {

@@ -262,8 +262,8 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
 
             snapshots.record(snapshotOf(next, System.currentTimeMillis()));
 
-            LOG.debug("{} slots confirmed ({} parsed, {} pending requests)",
-                    slotCopy.size(), parsedCopy.size(), requestCopy.size());
+            LOG.info("[{}] Orders screen [{}] — {} slot(s) confirmed ({} parsed, {} pending request(s))",
+                    key.profileName(), screenId, slotCopy.size(), parsedCopy.size(), requestCopy.size());
         }
 
         public void projectRemoval(@NotNull ProfileKey key, @NotNull UUID orderId) {

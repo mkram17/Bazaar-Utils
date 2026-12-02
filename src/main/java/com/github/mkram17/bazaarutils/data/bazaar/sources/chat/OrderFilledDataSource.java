@@ -104,7 +104,7 @@ public final class OrderFilledDataSource extends BUListener {
                     OrderResolutionAudit.record(
                             key,
                             OrderFilledDataSource.class,
-                            "Confirmed fill %s %s %dx".formatted(productId, transaction.getSide(), volume),
+                            "Confirmed fill %dx".formatted(volume),
                             "confirm-estimated",
                             confirmed);
                 } else {
@@ -169,12 +169,12 @@ public final class OrderFilledDataSource extends BUListener {
         int unaccounted = target.unfilledAmount();
         var filled = target.withConfirmedFill(unaccounted, origin);
 
-        LOG.info("Filled (Δunaccounted={}): {}", unaccounted, filled);
+        LOG.debug("Filled (Δunaccounted={}): {}", unaccounted, filled);
 
         if (unaccounted > 0 && target.hasKnownPrice()) {
             LOG.debug("Book decrement: {} {} Δ{} @ {} (unaccounted close-out)",
                     type, target.productId(), unaccounted,
-                    (Describable) () -> Describable.formatPrice(target.pricePerItem()));
+                    Describable.price(target.pricePerItem()));
         }
 
         BookMutation<BazaarDataOrigin.OrderFilled> mutation = target.hasKnownPrice()
@@ -187,14 +187,14 @@ public final class OrderFilledDataSource extends BUListener {
         OrderResolutionAudit.record(
                 key,
                 OrderFilledDataSource.class,
-                "Filled %s %s %dx".formatted(productId, transaction.getSide(), volume),
+                "Filled %dx".formatted(volume),
                 "match",
                 filled);
 
         var resolved = Order.findById(result.primaryOrders(), update.before().id())
                 .orElse(update.after());
 
-        update.events(resolved, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
+        update.events(resolved, key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
         result.postInferredEvents();
 
         if (result.anyChanged()) {

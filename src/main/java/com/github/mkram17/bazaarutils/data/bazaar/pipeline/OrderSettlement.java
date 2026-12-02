@@ -44,7 +44,8 @@ public final class OrderSettlement {
             @NotNull List<Order> primaryOrders,
             @NotNull Set<String> changedProducts,
             @NotNull Set<String> bookChangedProducts,
-            @NotNull List<UserOrderEvent> inferredEvents
+            @NotNull List<UserOrderEvent> inferredEvents,
+            @NotNull OrderResolutionAudit.Batch inferredAudit
     ) {
         public boolean bookChanged(@NotNull String productId) {
             return bookChangedProducts.contains(productId);
@@ -54,7 +55,9 @@ public final class OrderSettlement {
             return !changedProducts.isEmpty();
         }
 
+        /** Flushes deferred {@link FillInference} audit entries, then posts the inferred {@link UserOrderEvent}s. */
         public void postInferredEvents() {
+            inferredAudit.flush();
             inferredEvents.forEach(event -> event.post(BazaarUtils.EVENT_BUS));
         }
     }
@@ -84,7 +87,7 @@ public final class OrderSettlement {
             @NotNull UserOrdersStorage.StorageOp storageOp) {
         if (deltas.isEmpty()) {
             List<Order> committed = UserOrdersStorage.apply(key, storageOp);
-            return new Result(committed, committed, Set.of(), Set.of(), List.of());
+            return new Result(committed, committed, Set.of(), Set.of(), List.of(), OrderResolutionAudit.newBatch());
         }
 
         Map<String, List<OrderDelta<O>>> byProduct = new LinkedHashMap<>();
@@ -168,7 +171,7 @@ public final class OrderSettlement {
         if (inferenceOutcomes.isEmpty()) {
             List<Order> committed = UserOrdersStorage.apply(key, storageOp);
             Set<String> changed = Set.copyOf(bookChangedProducts);
-            return new Result(committed, committed, changed, changed, List.of());
+            return new Result(committed, committed, changed, changed, List.of(), OrderResolutionAudit.newBatch());
         }
 
         var applied = FillInference.applyAndSettle(key, inferenceOutcomes, origin, storageOp);
@@ -182,7 +185,8 @@ public final class OrderSettlement {
                 applied.primaryOrders(),
                 Set.copyOf(allChanged),
                 Set.copyOf(bookChangedProducts),
-                applied.settled().events());
+                applied.settled().events(),
+                applied.settled().auditBatch());
     }
 
     // ── Pure testable core ───────────────────────────────────────────────────
