@@ -1,9 +1,17 @@
 package com.github.mkram17.bazaarutils;
 
+import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
+import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.generated.*;
 import com.github.mkram17.bazaarutils.misc.BUCompatibilityHelper;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
 import com.github.mkram17.bazaarutils.utils.update.UpdateUtil;
 import com.teamresourceful.resourcefulconfig.api.loader.Configurator;
@@ -13,17 +21,19 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
+import org.jetbrains.annotations.NotNull;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import tech.thatgravyboat.repolib.api.RepoAPI;
 import tech.thatgravyboat.repolib.api.RepoStatus;
 import tech.thatgravyboat.skyblockapi.api.SkyBlockAPI;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.misc.RepoStatusEvent;
-import org.jetbrains.annotations.NotNull;
+import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -38,7 +48,7 @@ public class BazaarUtils implements ClientModInitializer {
 
     public static final String DISCORD_LINK = "https://discord.gg/xDKjvm5hQd";
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(MOD_NAME);
+    public static final BazaarUtilsLogger LOG = BazaarUtilsLogger.root();
 
     public static final ModContainer MOD_CONTAINER = FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow();
 
@@ -59,6 +69,55 @@ public class BazaarUtils implements ClientModInitializer {
         BazaarUtilsPreInitModules.init();
     }
 
+    @DebugDump
+    public static final DebugDumpEntry GENERAL_DUMP = DebugDumpTopic.GENERAL.live(dump -> {
+        String modVersion = MOD_CONTAINER.getMetadata().getVersion().getFriendlyString();
+        String mcVersion = modVersion("minecraft");
+        String loaderVersion = modVersion("fabricloader");
+        String sbapiVersion = modVersion("skyblock-api");
+
+        String playerName = McPlayer.INSTANCE.getName();
+        if (playerName == null || playerName.isBlank()) playerName = "<none>";
+        String profileName = ProfileKey.current().map(ProfileKey::profileName).orElse("<none>");
+
+        String conversionsSummary = BazaarConversions.isLoaded()
+                ? "loaded (%d items, sha: %s)".formatted(
+                        BazaarConversions.getNameToProductIdCache().size(),
+                        MetadataConfig.RESOURCES_SHA.isBlank() ? "<none>" : MetadataConfig.RESOURCES_SHA)
+                : "not loaded";
+
+        String itemsRepoSummary = "%s (inHypixel: %s, resolvedCache: %d)".formatted(
+                ItemsRepo.isReady() ? "ready" : "not ready",
+                ItemsRepo.isInHypixelSession(),
+                ItemsRepo.resolvedCacheSize());
+
+        List<String> overrides = new ArrayList<>(DeveloperTools.activeOverrides());
+        if (Boolean.getBoolean(BazaarUtilsLogger.DEBUG_LOG_PROPERTY)) {
+            overrides.add("-D" + BazaarUtilsLogger.DEBUG_LOG_PROPERTY + "=true");
+        }
+        String overridesSummary = overrides.isEmpty() ? "none" : String.join(", ", overrides);
+
+        String registriesSummary = "Modules: %d | PreInit: %d | LateInit: %d | DataSources: %d | Commands: %d | DebugDumps: %d | DeveloperTools: %d | ItemModifiers: %d"
+                .formatted(
+                        BazaarUtilsModules.collected.size(),
+                        BazaarUtilsPreInitModules.collected.size(),
+                        BazaarUtilsLateInitModules.collected.size(),
+                        BazaarUtilsDataSources.collected.size(),
+                        BazaarUtilsCommands.collected.size(),
+                        BazaarUtilsDebugDumps.collected.size(),
+                        BazaarUtilsDeveloperTools.collected.size(),
+                        BazaarUtilsItemModifiers.collected.size());
+
+        dump.field("Timestamp", Instant.now())
+                .field("Version", "%s (MC %s, Fabric %s, SBAPI %s)".formatted(modVersion, mcVersion, loaderVersion, sbapiVersion))
+                .field("Late Init", isLateInitDone())
+                .field("Profile", playerName + " / " + profileName)
+                .field("Registries", registriesSummary)
+                .field("Conversions", conversionsSummary)
+                .field("ItemsRepo", itemsRepoSummary)
+                .field("Dev Overrides", overridesSummary);
+    });
+
     @Override
     public void onInitializeClient() {
         EVENT_BUS.register(this);
@@ -76,6 +135,8 @@ public class BazaarUtils implements ClientModInitializer {
         BazaarUtilsDataSources.init();
         BazaarUtilsItemModifiers.init();
 
+        LOG.info("Client initialization complete (repoInitialized={})", RepoAPI.isInitialized());
+
         if (RepoAPI.isInitialized()) {
             lateInitialize();
         }
@@ -90,7 +151,7 @@ public class BazaarUtils implements ClientModInitializer {
     @Subscription(event = RepoStatusEvent.class)
     public void onRepoStatus(@NotNull RepoStatusEvent event) {
         if (event.getStatus() != RepoStatus.SUCCESS) {
-            LOGGER.warn("SkyblockAPI repo did not load successfully (status: {}); continuing with late init anyway.", event.getStatus());
+            LOG.warn("SkyblockAPI repo did not load successfully (status: {}); continuing with late init anyway.", event.getStatus());
         }
 
         lateInitialize();
@@ -105,8 +166,17 @@ public class BazaarUtils implements ClientModInitializer {
 
                 UpdateUtil.checkForUpdates();
                 Util.tickExecuteLater(1, ItemsRepo::buildSkyBlockItemsCache);
+                LOG.info("Late initialization complete");
             });
         }
+    }
+
+
+    private static @NotNull String modVersion(@NotNull String modId) {
+        return FabricLoader.getInstance()
+                .getModContainer(modId)
+                .map(container -> container.getMetadata().getVersion().getFriendlyString())
+                .orElse("unknown");
     }
 
 }
