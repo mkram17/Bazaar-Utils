@@ -1,44 +1,27 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
+import org.jetbrains.annotations.NotNull;
 
-public class PlayerController {
-    public static void playSound(SoundEvent sound, float volume) {
-        Minecraft client = Minecraft.getInstance();
-        if (client == null) return;
+import java.time.Duration;
+import java.util.function.Supplier;
 
-        client.execute(() -> {
-            if (client.level == null || client.player == null || client.getSoundManager() == null) {
-                Util.tickExecuteLater(20, () -> playSound(sound, volume));
-                return;
-            }
+public final class PlayerController {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PlayerController.class);
 
-            SimpleSoundInstance soundInstance = SimpleSoundInstance.forLocalAmbience(sound, 1f, volume);
-            client.getSoundManager().play(soundInstance);
-        });
-    }
+    private static final int MAX_RETRY_ATTEMPTS = 5;
+    private static final int RETRY_DELAY_TICKS = 20;
+    private static final float DEFAULT_PITCH = 1.0f;
+    private static final Duration SOUND_DROP_LOG_INTERVAL = Duration.ofSeconds(30);
 
-    public static void playSound(Holder<SoundEvent> soundEntry, float volume) {
-        Minecraft client = Minecraft.getInstance();
-        if (client == null) return;
+    private PlayerController() {}
 
-        client.execute(() -> {
-            if (client.getSoundManager() == null || client.level == null || client.player == null) {
-                Util.logError("Failed to play sound due to null value", new Throwable());
-                Util.tickExecuteLater(20, () -> playSound(soundEntry, volume));
-                return;
-            }
-
-            SimpleSoundInstance soundInstance = SimpleSoundInstance.forLocalAmbience(soundEntry.value(), 1f, volume);
-            client.getSoundManager().play(soundInstance);
-        });
-    }
-
-    public static void runCommand(String command) {
+    public static void runCommand(@NotNull String command) {
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
 
@@ -47,6 +30,49 @@ public class PlayerController {
             if (client.player != null && client.player.connection != null) {
                 client.player.connection.sendCommand(normalized);
             }
+        });
+    }
+
+    public static void playSound(@NotNull SoundEvent sound, float volume) {
+        playSoundWithRetry(
+                "sound-unavailable",
+                () -> sound.location().toString(),
+                () -> SimpleSoundInstance.forLocalAmbience(sound, DEFAULT_PITCH, volume),
+                1
+        );
+    }
+
+    public static void playSound(@NotNull Holder<SoundEvent> soundEntry, float volume) {
+        playSoundWithRetry(
+                "sound-holder-unavailable",
+                () -> soundEntry.unwrapKey().map(Object::toString).orElse("<unregistered>"),
+                () -> SimpleSoundInstance.forLocalAmbience(soundEntry.value(), DEFAULT_PITCH, volume),
+                1
+        );
+    }
+
+    private static void playSoundWithRetry(
+            String throttleKey,
+            Supplier<String> soundId,
+            Supplier<SimpleSoundInstance> instanceFactory,
+            int attempt
+    ) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
+
+        client.execute(() -> {
+            if (client.level == null || client.player == null || client.getSoundManager() == null) {
+                if (attempt >= MAX_RETRY_ATTEMPTS) {
+                    LOG.warnThrottled(throttleKey, SOUND_DROP_LOG_INTERVAL,
+                            "Dropped sound {} after {} attempts (client/world not ready)", soundId.get(), attempt);
+                    return;
+                }
+                Util.tickExecuteLater(RETRY_DELAY_TICKS,
+                        () -> playSoundWithRetry(throttleKey, soundId, instanceFactory, attempt + 1));
+                return;
+            }
+
+            client.getSoundManager().play(instanceFactory.get());
         });
     }
 }
