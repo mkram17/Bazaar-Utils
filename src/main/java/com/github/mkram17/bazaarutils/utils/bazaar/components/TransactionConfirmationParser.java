@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import net.minecraft.network.chat.Component;
@@ -31,6 +32,7 @@ import java.util.regex.Pattern;
  * fields cleanly without violating {@link PriceInfo.Exact}'s non-negative invariant.
  */
 public final class TransactionConfirmationParser {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TransactionConfirmationParser.class);
 
     /** "Price per unit: 3.8 coins" / "Price per unit: -1.0 coins" — signed pre-tax unit price. */
     private static final Pattern PRICE_PATTERN = Pattern.compile("Price per unit: (?<price>-?[\\d,.]+) coins");
@@ -348,6 +350,8 @@ public final class TransactionConfirmationParser {
                     ? new ParsedFlipPrice.Valid(PriceInfo.truncateNum(raw))
                     : new ParsedFlipPrice.Malformed(input);
         } catch (NumberFormatException ignored) {
+            LOG.trace("Captured non-numeric flip sign input '{}'", input);
+
             return new ParsedFlipPrice.Malformed(input);
         }
     }
@@ -378,8 +382,8 @@ public final class TransactionConfirmationParser {
 
         if (priceStr == null || volumeStr == null || product == null) {
             if (placementRejection != null) {
-                Util.logMessage("Confirmation %s lore truncated under placement rejection '%s': product=%s price=%s volume=%s"
-                        .formatted(side, placementRejection.describe(), product, priceStr, volumeStr));
+                LOG.debug("Confirmation {} lore truncated under placement rejection '{}': product={} price={} volume={}",
+                        side, placementRejection.describe(), product, priceStr, volumeStr);
 
                 return ParsedConfirmation.Malformed.INSTANCE;
             }
@@ -387,8 +391,8 @@ public final class TransactionConfirmationParser {
             List<String> plainLore = lore.stream()
                     .map(line -> Util.stripFormatCodes(line.getString()))
                     .toList();
-            Util.logMessage("parse: pattern miss (side=%s) — price='%s' volume='%s' product='%s' lore=%s"
-                    .formatted(side, priceStr, volumeStr, product, plainLore));
+            LOG.warn("Pattern miss (side={}) — price='{}' volume='{}' product='{}' lore={}",
+                    side, priceStr, volumeStr, product, plainLore);
 
             return ParsedConfirmation.Malformed.INSTANCE;
         }
@@ -408,8 +412,8 @@ public final class TransactionConfirmationParser {
             }
 
             if (!PriceInfo.isValidHypixelPrice(price) || volume <= 0) {
-                Util.logMessage("Ignoring non-positive %s confirmation without placement hint (price=%s volume=%d product='%s')"
-                        .formatted(side, price, volume, product));
+                LOG.debug("Ignoring non-positive {} confirmation without placement hint (price={} volume={} product='{}')",
+                        side, price, volume, product);
 
                 return ParsedConfirmation.Malformed.INSTANCE;
             }
@@ -419,13 +423,13 @@ public final class TransactionConfirmationParser {
                     .orElse(ParsedConfirmation.Malformed.INSTANCE);
         } catch (Exception exception) {
             if (placementRejection != null) {
-                Util.logError("Confirmation %s numeric parse aborted under placement rejection '%s' (price='%s' volume='%s')"
-                        .formatted(side, placementRejection.describe(), priceStr, volumeStr), exception);
+                LOG.debug("Confirmation {} numeric parse aborted under placement rejection '{}' (price='{}' volume='{}')",
+                        side, placementRejection.describe(), priceStr, volumeStr, exception);
 
                 return ParsedConfirmation.Malformed.INSTANCE;
             }
 
-            Util.logError("parse: arithmetic failed (side=%s) — price='%s' volume='%s'".formatted(side, priceStr, volumeStr), exception);
+            LOG.error("Arithmetic failed (side={}) — price='{}' volume='{}'", side, priceStr, volumeStr, exception);
 
             return ParsedConfirmation.Malformed.INSTANCE;
         }

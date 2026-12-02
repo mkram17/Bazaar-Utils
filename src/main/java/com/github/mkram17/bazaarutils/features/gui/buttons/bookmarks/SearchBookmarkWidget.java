@@ -6,8 +6,6 @@ import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.ItemSlotButtonWidget;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -15,6 +13,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.resources.Identifier;
@@ -39,13 +39,15 @@ public class SearchBookmarkWidget {
         var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.values());
         if (dimensions.isEmpty()) return Collections.emptyList();
 
+        List<Bookmark> bookmarks = BookmarksStorage.INSTANCE.get();
+        if (bookmarks == null || bookmarks.isEmpty()) return Collections.emptyList();
+
         int buttonSize = ButtonsConfig.BookmarksConfig.OPEN_BOOKMARK_BUTTON.size;
         int spacing = ButtonsConfig.BookmarksConfig.OPEN_BOOKMARK_BUTTON.spacing;
         int buttonX = dimensions.get().x() + dimensions.get().backgroundWidth() + spacing;
         int currentButtonY = dimensions.get().y() + spacing;
 
         List<ItemSlotButtonWidget> widgets = new ArrayList<>();
-        List<Bookmark> bookmarks = BookmarksStorage.INSTANCE.get();
 
         for (Bookmark bookmark : bookmarks) {
             ItemStack configuredItem = bookmark.itemStack();

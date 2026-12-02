@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.components;
 
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.ItemStack;
@@ -13,6 +14,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public final class LoreParser {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(LoreParser.class);
 
     private LoreParser() {}
 
@@ -23,7 +25,7 @@ public final class LoreParser {
 
     public static String joined(ItemStack stack) {
         return lines(stack).stream()
-                .map(t -> Util.stripFormatCodes(t.getString()))
+                .map(line -> Util.stripFormatCodes(line.getString()))
                 .collect(Collectors.joining(" "));
     }
 
@@ -53,7 +55,8 @@ public final class LoreParser {
             try {
                 return Optional.of(parseDouble(raw));
             } catch (NumberFormatException e) {
-                Util.notifyError("Failed to parse double from lore (" + errorContext + "): " + raw, e);
+                LOG.warn("Failed to parse double from lore ({}): {}", errorContext, raw, e);
+
                 return Optional.empty();
             }
         });
@@ -64,7 +67,8 @@ public final class LoreParser {
             try {
                 return Optional.of(parseInt(raw));
             } catch (NumberFormatException e) {
-                Util.notifyError("Failed to parse int from lore (" + errorContext + "): " + raw, e);
+                LOG.warn("Failed to parse int from lore ({}): {}", errorContext, raw, e);
+
                 return Optional.empty();
             }
         });

@@ -4,12 +4,11 @@ import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.mixin.AccessorAbstractContainerScreen;
 import com.github.mkram17.bazaarutils.mixin.AccessorScreen;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
@@ -25,6 +24,8 @@ import java.util.Optional;
 
 @Module
 public class WidgetManager extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(WidgetManager.class);
+
     public record ScreenWidgetDimensions(int x, int y, int backgroundWidth) {}
 
     @Subscription
@@ -80,7 +81,7 @@ public class WidgetManager extends BUListener {
         int backgroundWidth = screen.getImageWidth();
 
         if (backgroundWidth <= 0) {
-            PlayerChat.info("BackgroundWidth not yet initialized for " + ContainerManager.getTitle(), NotificationType.GUI);
+            LOG.debug("BackgroundWidth not yet initialized for {}", ContainerManager.getTitle());
         }
 
         return Optional.of(new ScreenWidgetDimensions(x, y, backgroundWidth));

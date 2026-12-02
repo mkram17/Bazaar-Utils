@@ -1,13 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
-import com.github.mkram17.bazaarutils.misc.NotificationType;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 
 /**
  * @see com.github.mkram17.bazaarutils.data.SellableAPI
  */
 public final class SellSacksParser {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SellSacksParser.class);
+
     private SellSacksParser() {}
 
     /**
@@ -23,10 +24,8 @@ public final class SellSacksParser {
     public static SellableItemList parseSackOrders(ItemInfo sellSacksItem) {
         var parsed = SellableItemList.parse(sellSacksItem, "parseSackOrders");
 
-        PlayerChat.info(
-                "SellSacks parsed: %d known items | %d folded to \"Other Items\""
-                        .formatted(parsed.items().size(), parsed.otherItems().map(SellableItemList.OtherItems::volume).orElse(0)),
-                NotificationType.GUI);
+        LOG.debug("SellSacks parsed: {} known items | {} folded to \"Other Items\"",
+                parsed.items().size(), parsed.otherItems().map(SellableItemList.OtherItems::volume).orElse(0));
 
         return parsed;
     }

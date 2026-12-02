@@ -13,7 +13,7 @@ import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DebugDump;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
@@ -203,7 +203,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         }
     }
 
-    /** Codec-serializable view of one {@link PageOrderParser.ParsedEntry} observed on the Orders page. */
+    /** Codec-serializable view of one {@link ParsedPageOrder} observed on the Orders page. */
     public record ParsedEntrySnapshot(
             int slot,
             @NotNull OrderInfo info,
@@ -237,7 +237,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
                         contributorCount,
                         contributorsTruncated)));
 
-        public static @NotNull ParsedEntrySnapshot from(@NotNull PageOrderParser.ParsedEntry entry) {
+        public static @NotNull ParsedEntrySnapshot from(@NotNull ParsedPageOrder entry) {
             Integer slotIndex = entry.item() != null ? entry.item().slotIndex() : null;
 
             return new ParsedEntrySnapshot(
