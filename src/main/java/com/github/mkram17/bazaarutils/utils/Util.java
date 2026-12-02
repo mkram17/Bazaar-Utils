@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.common.math.DoubleMath;
@@ -20,17 +20,12 @@ import java.util.LinkedList;
 import java.util.List;
 
 public class Util {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(Util.class);
     private static final LinkedList<ScheduledTask> tasks = new LinkedList<>();
 
     public static final String HELP_MESSAGE = "Commands: /bu or /bazaarutils to open settings gui. \n---------------------------\n " +
             "/bu tax {amount} to set bazaar tax. This is important for the mod to function correctly. /bu customorders to see current Custom Orders. /bu customorder {order amount} {slot number} to make new Custom Order /bu customorder remove {customorder number} to remove Custom Order (find number by using /bu customorders) \n---------------------------\n  ";
     public static final String DISCORD_LINK = BazaarUtils.DISCORD_LINK;
-
-    public static final Component DISCORD_TEXT = Component.literal("Discord server")
-            .withStyle(style -> style
-                    .withBold(true)
-                    .withClickEvent(new ClickEvent.OpenUrl(BazaarUtils.DISCORD_URI))
-                    .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to join the Discord!"))));
 
     public static final Component CHANGELOG = Component.literal("Click To See Changelog")
             .withStyle(style -> {
@@ -80,7 +75,7 @@ public class Util {
                     }
                 });
 
-        if (!BazaarUtilsModules.DisableErrorNotifications.isEnabled()) {
+        if (!PlayerChat.areErrorNotificationsDisabled()) {
             PlayerChat.sendErrorMessage(callingName, messageText);
         }
     }
@@ -108,7 +103,7 @@ public class Util {
                 try {
                     action.run();
                 } catch (Exception e) {
-                    notifyError("Error executing scheduled task", e);
+                    PlayerChat.error(LOG, "TickScheduler", "Error executing scheduled task", e);
                 }
             }
         });
