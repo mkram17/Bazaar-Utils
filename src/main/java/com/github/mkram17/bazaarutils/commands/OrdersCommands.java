@@ -2,13 +2,11 @@ package com.github.mkram17.bazaarutils.commands;
 
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.github.mkram17.bazaarutils.misc.NotificationType;
+import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import lombok.Getter;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
@@ -43,18 +41,5 @@ public final class OrdersCommands implements BazaarUtilsCommand {
     @Override
     public boolean shouldRegister() {
         return DeveloperCommands.isEnabled();
-    }
-
-    @Override
-    public List<BazaarUtilsCommand> getSubcommands() {
-        return BazaarUtilsCommand.childrenOf(OrdersCommands.class);
-    }
-
-
-    @Override
-    public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(LiteralArgumentBuilder<FabricClientCommandSource> base) {
-        getSubcommands().forEach(cmd -> cmd.getCommandBuilders().forEach(base::then));
-
-        return base;
     }
 }

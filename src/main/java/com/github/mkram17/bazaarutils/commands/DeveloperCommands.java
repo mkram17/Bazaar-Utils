@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.commands;
 
-import com.github.mkram17.bazaarutils.config.features.DeveloperConfig;
+import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
@@ -8,8 +8,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
@@ -21,34 +21,26 @@ public final class DeveloperCommands implements BazaarUtilsCommand {
     @Getter
     public final Component description = Component.literal("Toggles developer mode.").withStyle(ChatFormatting.GRAY);
 
-    @Override
-    public List<BazaarUtilsCommand> getSubcommands() {
-        return BazaarUtilsCommand.childrenOf(DeveloperCommands.class);
-    }
-
+    @Getter
+    public final List<String> aliases = List.of("dev");
 
     @Override
     public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(LiteralArgumentBuilder<FabricClientCommandSource> base) {
-        getSubcommands().forEach(cmd -> cmd.getCommandBuilders().forEach(base::then));
-
         return base.executes(this::toggleDeveloperMode);
     }
 
     private int toggleDeveloperMode(CommandContext<FabricClientCommandSource> context) {
-        DeveloperConfig.DEVELOPER_MODE_TOGGLE = !DeveloperConfig.DEVELOPER_MODE_TOGGLE;
+        boolean next = !BUConfig.DEVELOPER_MODE_TOGGLE.get();
+        BUConfig.DEVELOPER_MODE_TOGGLE.accept(next);
 
         ConfigUtil.scheduleConfigSave();
 
-        PlayerActionUtil.notifyAll(
-                DeveloperConfig.DEVELOPER_MODE_TOGGLE
-                        ? "Developer mode enabled."
-                        : "Developer mode disabled. Restart for all changes to take effect"
-        );
+        PlayerActionUtil.notifyAll(next ? "Developer mode enabled." : "Developer mode disabled.");
 
         return 1;
     }
 
     public static boolean isEnabled() {
-        return DeveloperConfig.DEVELOPER_MODE_TOGGLE;
+        return BUConfig.DEVELOPER_MODE_TOGGLE.get();
     }
 }

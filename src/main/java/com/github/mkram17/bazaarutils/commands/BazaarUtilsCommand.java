@@ -14,10 +14,10 @@ public interface BazaarUtilsCommand {
     String getCommandName();
 
     /**
-     * Collects every registered {@link BazaarUtilsCommand} whose {@link Command#parent()} is {@code parent}.
+     * Collects every registered {@link BazaarUtilsCommand} whose {@link Command#parent()} is {@code parent},
+     * including commands currently gated by {@link #shouldRegister()}.
      * A command with no {@code @Command} annotation is treated as a root command, i.e. it only
-     * matches when {@code parent == BazaarUtilsCommand.class}. Commands that opt out via
-     * {@link #shouldRegister()} are excluded.
+     * matches when {@code parent == BazaarUtilsCommand.class}.
      */
     static List<BazaarUtilsCommand> childrenOf(Class<? extends BazaarUtilsCommand> parent) {
         return BazaarUtilsCommands.collected.stream()
@@ -28,14 +28,13 @@ public interface BazaarUtilsCommand {
 
                     return ann == null ? parent == BazaarUtilsCommand.class : ann.parent() == parent;
                 })
-                .filter(BazaarUtilsCommand::shouldRegister)
                 .toList();
     }
 
     /**
-     * Whether this command should be attached to the dispatcher at all. Commands gated behind a
-     * toggle return {@code false} to stay absent from both the command tree and {@code /bu help},
-     * along with their whole subtree.
+     * Whether this command should currently be usable and visible in completions and {@code /bu help}.
+     * Gated commands remain mounted in the dispatcher guarded by {@code .requires(...)} so toggling
+     * developer mode refreshes availability without a restart.
      */
     default boolean shouldRegister() {
         return true;
@@ -49,19 +48,38 @@ public interface BazaarUtilsCommand {
         return List.of();
     }
 
-    default List<BazaarUtilsCommand> getSubcommands() { return List.of(); }
+    default List<BazaarUtilsCommand> getSubcommands() {
+        return childrenOf(getClass());
+    }
 
-    LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(LiteralArgumentBuilder<FabricClientCommandSource> base);
+    default LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(LiteralArgumentBuilder<FabricClientCommandSource> base) {
+        return base;
+    }
 
     default List<LiteralArgumentBuilder<FabricClientCommandSource>> getCommandBuilders() {
         List<LiteralArgumentBuilder<FabricClientCommandSource>> builders = new ArrayList<>();
+        List<BazaarUtilsCommand> subcommands = getSubcommands();
 
-        builders.add(getCommandBuilder(ClientCommands.literal(getCommandName())));
+        builders.add(buildLiteral(getCommandName(), subcommands));
 
         for (String alias : getAliases()) {
-            builders.add(getCommandBuilder(ClientCommands.literal(alias)));
+            builders.add(buildLiteral(alias, subcommands));
         }
 
         return builders;
+    }
+
+    private LiteralArgumentBuilder<FabricClientCommandSource> buildLiteral(
+            String name,
+            List<BazaarUtilsCommand> subcommands
+    ) {
+        LiteralArgumentBuilder<FabricClientCommandSource> literal = ClientCommands.literal(name);
+
+        subcommands.forEach(subcommand -> subcommand.getCommandBuilders().forEach(literal::then));
+
+        LiteralArgumentBuilder<FabricClientCommandSource> built = getCommandBuilder(literal);
+        var customRequirement = built.getRequirement();
+
+        return built.requires(source -> shouldRegister() && customRequirement.test(source));
     }
 }

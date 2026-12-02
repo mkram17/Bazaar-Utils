@@ -1,15 +1,15 @@
 package com.github.mkram17.bazaarutils.commands;
 
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
+import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 @Command
 public final class HelpCommand implements BazaarUtilsCommand {
@@ -23,17 +23,19 @@ public final class HelpCommand implements BazaarUtilsCommand {
     }
 
     private int execute(CommandContext<FabricClientCommandSource> context) {
-        RootCommand root = BazaarUtilsModules.BazaarUtilsCommand;
+        RootCommand root = BazaarUtilsModules.RootCommand;
 
         MutableComponent message = Component.literal("BazaarUtils Commands\n").withStyle(ChatFormatting.GOLD);
 
         message.append(Component.literal("---------------------\n").withStyle(ChatFormatting.DARK_GRAY));
         for (BazaarUtilsCommand command : root.getSubcommands()) {
+            if (!command.shouldRegister()) continue;
+
             appendCommand(message, command, "/bu");
         }
         message.append(Component.literal("---------------------").withStyle(ChatFormatting.DARK_GRAY));
 
-        PlayerActionUtil.notifyAll(message.getString());
+        PlayerActionUtil.notifyAll(message);
 
         return 1;
     }
@@ -47,6 +49,8 @@ public final class HelpCommand implements BazaarUtilsCommand {
         message.append(Component.literal("\n"));
 
         for (BazaarUtilsCommand sub : command.getSubcommands()) {
+            if (!sub.shouldRegister()) continue;
+
             appendCommand(message, sub, fullPath);
         }
     }
