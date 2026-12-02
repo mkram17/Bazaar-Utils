@@ -23,7 +23,7 @@ public final class HelpCommand implements BUCommand {
     }
 
     private int execute(CommandContext<FabricClientCommandSource> context) {
-        BazaarUtilsCommand root = BazaarUtilsModules.BazaarUtilsCommand;
+        RootCommand root = BazaarUtilsModules.BazaarUtilsCommand;
 
         MutableComponent message = Component.literal("BazaarUtils Commands\n").withStyle(ChatFormatting.GOLD);
 
