@@ -1,5 +1,10 @@
 package com.github.mkram17.bazaarutils.data.bazaar;
 
+import com.github.mkram17.bazaarutils.utils.Describable;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Objects;
+
 /**
  * The source and timestamp behind one write to a product's order book, and,
  * through {@link #outranks(BazaarDataOrigin)}, the standing that write has to
@@ -13,7 +18,7 @@ package com.github.mkram17.bazaarutils.data.bazaar;
  * filling, cancelling, claiming — correct about the one price it speaks to
  * by construction, where chronology settles disputes between two writes.
  */
-public sealed interface BazaarDataOrigin permits BazaarDataOrigin.Snapshot, BazaarDataOrigin.UserPositionEvent {
+public sealed interface BazaarDataOrigin extends Describable permits BazaarDataOrigin.Snapshot, BazaarDataOrigin.UserPositionEvent {
     /** When this write was confirmed or observed, in epoch milliseconds. */
     long timestamp();
 
@@ -245,17 +250,20 @@ public sealed interface BazaarDataOrigin permits BazaarDataOrigin.Snapshot, Baza
      * asserts nothing about the book beyond the decrements and active-order
      * floors those observations themselves imply.
      */
-    record OrdersScreen(long observedAt) implements UserPositionEvent {
+    record OrdersScreen(long observedAt, @NotNull String screenId) implements UserPositionEvent {
         @Override
-        public long timestamp() { return observedAt; }
+        public long timestamp() {
+            return observedAt;
+        }
     }
 
     /** Returns a short, human-readable description of this write, used in debug and player-facing log lines. */
-    default String describe() {
+    @Override
+    default @NotNull String describe() {
         return switch (this) {
             case ApiSnapshot snapshot -> "API snapshot @ " + snapshot.snapshotTs();
             case PageSummary summary -> "Page summary @ " + summary.observedAt();
-            case OrdersScreen screen -> "Orders screen @ " + screen.observedAt();
+            case OrdersScreen screen -> "Orders screen [" + screen.screenId() + "] @ " + screen.observedAt();
             case OrderPlaced placement -> "Order placed @ " + placement.confirmedAt();
             case OrderFilled filling -> "Order filled @ " + filling.confirmedAt();
             case OrderCancelled cancelment -> "Order cancelled @ " + cancelment.confirmedAt();

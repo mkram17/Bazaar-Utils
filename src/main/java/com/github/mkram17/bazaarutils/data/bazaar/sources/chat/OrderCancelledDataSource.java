@@ -3,21 +3,21 @@ package com.github.mkram17.bazaarutils.data.bazaar.sources.chat;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -27,6 +27,8 @@ import java.util.UUID;
 
 @DataSource
 public final class OrderCancelledDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderCancelledDataSource.class);
+
     @Subscription(priority = Priority.FIRST)
     public void onBuyOrderCancelled(BazaarChatEvent.BuyOrderCancelled event) {
         var origin = new BazaarDataOrigin.OrderCancelled(event.receivedAt);
@@ -40,7 +42,8 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var product = ProductInfo.fromDisplayName(event.product).orElse(null);
         if (product == null) {
-            Util.logMessage("%s — Cancel skipped (unknown product): %s".formatted(origin.describe(), event.product));
+            BazaarConversions.reportUnresolvedProduct(LOG, event.product);
+
             return;
         }
 
@@ -76,8 +79,8 @@ public final class OrderCancelledDataSource extends BUListener {
 
         ResolvedCancel resolution = switch (lookup) {
             case OrderRequestBuffer.Lookup.Reconciled(var ignored, var by, var source) -> {
-                Util.logMessage("%s — Cancel already reconciled by %s: %s (%s)"
-                        .formatted(origin.describe(), source.getSimpleName(), transaction.getPriceType(), refunded.describe()));
+                LOG.debug("Cancel already reconciled earlier by {}: {} refunded={}",
+                        source.getSimpleName(), transaction.getPriceType(), refunded);
 
                 yield null;
             }
@@ -86,39 +89,35 @@ public final class OrderCancelledDataSource extends BUListener {
                         .filter(Order::isCancellable)
                         .orElse(null);
                 if (exact != null) {
-                    Util.logMessage("%s — Cancel resolved via request [%s]: %s"
-                            .formatted(origin.describe(), cancelRequest.describe(), exact.describe()));
+                    LOG.debug("Cancel resolved via request [{}]: {}", cancelRequest, exact);
 
-                    yield new ResolvedCancel(exact, cancelRequest.id());
+                    yield new ResolvedCancel(exact, cancelRequest.id(), "request");
                 }
 
-                var fallback = selectFallback(productId, transaction, refunded, storage, origin);
+                var fallback = selectFallback(productId, transaction, refunded, storage);
                 if (fallback == null) {
                     OrderRequestAPI.discard(key, cancelRequest.id());
-                    Util.logMessage("%s — Cancel skipped (pending request target missing & no fallback): request=%s"
-                            .formatted(origin.describe(), cancelRequest.describe()));
+                    LOG.warn("Cancel skipped (pending request target missing & no fallback): request={}", cancelRequest);
 
                     yield null;
                 }
 
-                Util.logMessage("%s — Cancel request target stale [%s], resolved via fallback: %s"
-                        .formatted(origin.describe(), cancelRequest.describe(), fallback.describe()));
+                LOG.warn("Cancel request target stale [{}], resolved via fallback: {}", cancelRequest, fallback);
 
-                yield new ResolvedCancel(fallback, cancelRequest.id());
+                yield new ResolvedCancel(fallback, cancelRequest.id(), "stale-request-fallback");
             }
             case OrderRequestBuffer.Lookup.None() -> {
-                var fallback = selectFallback(productId, transaction, refunded, storage, origin);
+                var fallback = selectFallback(productId, transaction, refunded, storage);
                 if (fallback == null) {
-                    Util.logMessage("%s — Cancel skipped (no request & no candidate — already screen-reconciled or untracked): type=%s refunded=%s"
-                            .formatted(origin.describe(), transaction.getPriceType(), refunded.describe()));
+                    LOG.debug("Cancel skipped (no request & no candidate — already screen-reconciled or untracked): type={} refunded={}",
+                            transaction.getPriceType(), refunded);
 
                     yield null;
                 }
 
-                Util.logMessage("%s — Cancel resolved via fallback (no request): %s"
-                        .formatted(origin.describe(), fallback.describe()));
+                LOG.debug("Cancel resolved via fallback (no request): {}", fallback);
 
-                yield new ResolvedCancel(fallback, null);
+                yield new ResolvedCancel(fallback, null, "fallback");
             }
         };
         if (resolution == null) return;
@@ -128,7 +127,12 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var delta = OrderRequest.Cancel.compose(matched, origin);
 
-        PlayerChat.info("%s — Cancelled: %s".formatted(origin.describe(), delta.after().describe()), NotificationType.ORDERDATA);
+        LOG.info("Cancelled: {}", delta.after());
+        OrderResolutionAudit.record(
+                OrderCancelledDataSource.class,
+                "Cancelled %s %s".formatted(matched.productId(), transaction.getSide()),
+                resolution.path(),
+                delta.after().describe());
 
         var storageOp = UserOrdersStorage.StorageOp.replace(delta.before(), ignored -> delta.after())
                 .then(UserOrdersStorage.StorageOp.reindexIfOffsets(delta.before(), delta.after()));
@@ -147,10 +151,10 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var outcome = delta.mutation().apply(delta.productId(), origin);
         if (outcome.changed()) {
-            PlayerChat.info("%s — Book decrement: %s %s Δ%d @ %.4f (cancelled)".formatted(
-                    origin.describe(),
+            LOG.debug("Book decrement: {} {} Δ{} @ {} (cancelled)",
                     transaction.getPriceType(),
-                    matched.productId(), matched.unfilledAmount(), matched.pricePerItem()), NotificationType.BAZAARDATA);
+                    matched.productId(), matched.unfilledAmount(),
+                    (Describable) () -> Describable.formatPrice(matched.pricePerItem()));
         }
 
         var result = FillInference.applyAndSettle(key, List.of(outcome), origin, storageOp);
@@ -170,19 +174,17 @@ public final class OrderCancelledDataSource extends BUListener {
             @Nullable String productId,
             TransactionType transaction,
             @NotNull OrderRefund refunded,
-            List<Order> storage,
-            BazaarDataOrigin.OrderCancelled origin) {
+            List<Order> storage) {
         var candidates = OrderResolver.forCancelCandidates(productId, transaction, refunded, storage);
         if (candidates.isEmpty()) return null;
 
         var matched = OrderResolver.selectCancelTarget(candidates, refunded);
         if (candidates.size() > 1) {
-            Util.logMessage("%s — Cancel ambiguous among %d candidates, choice: %s".formatted(
-                    origin.describe(), candidates.size(), matched.describe()));
+            LOG.warn("Cancel ambiguous among {} candidates, choice: {}", candidates.size(), matched);
         }
 
         return matched;
     }
 
-    private record ResolvedCancel(Order target, @Nullable UUID requestId) {}
+    private record ResolvedCancel(Order target, @Nullable UUID requestId, String path) {}
 }

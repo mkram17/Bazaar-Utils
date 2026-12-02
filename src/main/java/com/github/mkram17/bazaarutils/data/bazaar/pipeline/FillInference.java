@@ -410,6 +410,11 @@ public final class FillInference {
                         origin.describe(), before.filledAmount(), after.filledAmount(), delta, status, after.describe());
 
                 PlayerChat.info(msg, NotificationType.ORDERDATA);
+                OrderResolutionAudit.record(
+                        FillInference.class,
+                        "Inferred fill %s %s +%dx (%s)".formatted(after.productId(), after.side(), delta, status),
+                        "inferred(" + origin.describe() + ")",
+                        after.describe());
             });
 
             return Optional.of(result);
