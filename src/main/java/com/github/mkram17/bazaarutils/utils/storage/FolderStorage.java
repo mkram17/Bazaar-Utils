@@ -1,8 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.mojang.serialization.Codec;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,23 +12,24 @@ import java.util.*;
 import java.util.stream.Stream;
 
 public class FolderStorage<T> {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FolderStorage.class);
     private final String folder;
     private final Codec<T> codec;
     private final Map<String, DataStorage<T>> storages = new LinkedHashMap<>();
     private final Path folderPath;
 
-    public FolderStorage(String folder, Codec<T> codec) {
+    public FolderStorage(@NotNull String folder, @NotNull Codec<T> codec) {
         this.folder = folder;
         this.codec = codec;
         this.folderPath = DataStorage.DEFAULT_PATH.resolve(folder);
         load();
     }
 
-    public void add(T value) {
+    public void add(@NotNull T value) {
         set(String.valueOf(value.hashCode()), value);
     }
 
-    public void set(String id, T value) {
+    public void set(@NotNull String id, @NotNull T value) {
         final T captured = value;
 
         // computeIfAbsent only seeds the value for brand new entries — existing entries keep whatever
@@ -40,23 +42,23 @@ public class FolderStorage<T> {
     }
 
     @Nullable
-    public T get(String id) {
+    public T get(@NotNull String id) {
         DataStorage<T> s = storages.get(id);
         return s != null ? s.get() : null;
     }
 
-    public void remove(String id) {
+    public void remove(@NotNull String id) {
         DataStorage<T> s = storages.remove(id);
         if (s != null) s.delete();
     }
 
-    public Map<String, T> getAll() {
+    public @NotNull Map<String, T> getAll() {
         Map<String, T> result = new LinkedHashMap<>();
         storages.forEach((k, v) -> result.put(k, v.get()));
         return Collections.unmodifiableMap(result);
     }
 
-    public boolean contains(String id) {
+    public boolean contains(@NotNull String id) {
         return storages.containsKey(id);
     }
 
@@ -68,7 +70,7 @@ public class FolderStorage<T> {
         try {
             Files.createDirectories(folderPath);
         } catch (IOException e) {
-            Util.logError("Failed to create folder storage directory — path=%s".formatted(folderPath), e);
+            LOG.error("Failed to create folder storage directory — path={}", folderPath, e);
 
             return;
         }
@@ -83,15 +85,15 @@ public class FolderStorage<T> {
                                     folder + "/" + id, codec
                             ));
                         } catch (Exception exception) {
-                            Util.logError("Failed to load folder entry — skipping file=%s".formatted(file), exception);
+                            LOG.error("Failed to load folder entry — skipping file={}", file, exception);
                         }
                     });
         } catch (IOException exception) {
-            Util.logError("Failed to list folder storage directory — path=%s".formatted(folderPath), exception);
+            LOG.error("Failed to list folder storage directory — path={}", folderPath, exception);
 
             return;
         }
 
-        Util.logMessage("FolderStorage loaded — folder=%s entries=%s".formatted(folder, storages.size()));
+        LOG.debug("Loaded folder={} entries={}", folder, storages.size());
     }
 }

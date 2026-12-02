@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
@@ -45,14 +47,14 @@ public interface ConfigCondition {
      * @param instance the owner of the annotated field, or {@code Optional.empty()} if
      *                 the field is static and has no owning instance
      */
-    boolean shouldShow(Optional<?> instance);
+    boolean shouldShow(@NotNull Optional<?> instance);
 
     /**
      * Returns a condition that evaluates to {@code true} only when both this condition
      * and {@code other} do. Short-circuits: {@code other} is not evaluated if this
      * condition returns {@code false}.
      */
-    default ConfigCondition and(ConfigCondition other) {
+    default @NotNull ConfigCondition and(@NotNull ConfigCondition other) {
         return instance -> this.shouldShow(instance) && other.shouldShow(instance);
     }
 
@@ -61,15 +63,21 @@ public interface ConfigCondition {
      * or {@code other} does. Short-circuits: {@code other} is not evaluated if this
      * condition returns {@code true}.
      */
-    default ConfigCondition or(ConfigCondition other) {
+    default @NotNull ConfigCondition or(@NotNull ConfigCondition other) {
         return instance -> this.shouldShow(instance) || other.shouldShow(instance);
     }
 
     /**
      * Returns a condition that evaluates to the logical negation of this condition.
      */
-    default ConfigCondition negate() {
+    default @NotNull ConfigCondition negate() {
         return instance -> !this.shouldShow(instance);
+    }
+
+    final class LogHolder {
+        private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ConfigCondition.class);
+
+        private LogHolder() {}
     }
 
     /**
@@ -83,11 +91,13 @@ public interface ConfigCondition {
      *
      * @param cls a concrete {@code ConfigCondition} class with a public no-arg constructor
      */
-    static ConfigCondition of(Class<? extends ConfigCondition> cls) {
+    static @NotNull ConfigCondition of(@NotNull Class<? extends ConfigCondition> cls) {
         try {
             return cls.getDeclaredConstructor().newInstance();
-        } catch (Exception e) {
-            return instance -> true;
+        } catch (Exception exception) {
+            LogHolder.LOG.warn("Failed to instantiate ConfigCondition {}, failing open", cls.getName(), exception);
+
+            return TOP;
         }
     }
 
@@ -96,7 +106,7 @@ public interface ConfigCondition {
      * ConfigCondition.all() == TOP (empty fold returns identity, correct behaviour).
      */
     @SafeVarargs
-    static ConfigCondition all(Class<? extends ConfigCondition>... classes) {
+    static @NotNull ConfigCondition all(@NotNull Class<? extends ConfigCondition>... classes) {
         ConfigCondition acc = TOP;
 
         for (var cls : classes) acc = acc.and(ConfigCondition.of(cls));
@@ -106,7 +116,7 @@ public interface ConfigCondition {
 
     /** foldMap over the OR-monoid. */
     @SafeVarargs
-    static ConfigCondition any(Class<? extends ConfigCondition>... classes) {
+    static @NotNull ConfigCondition any(@NotNull Class<? extends ConfigCondition>... classes) {
         ConfigCondition acc = BOTTOM;
 
         for (var cls : classes) acc = acc.or(ConfigCondition.of(cls));

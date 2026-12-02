@@ -1,8 +1,7 @@
 package com.github.mkram17.bazaarutils.mixin;
 
 import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
 public abstract class DrawContentMixin {
 
     @Unique
-    private static final Logger bazaarutils$log = LoggerFactory.getLogger(DrawContentMixin.class);
+    private static final BazaarUtilsLogger bazaarutils$log = BazaarUtilsLogger.of(DrawContentMixin.class);
 
     @ModifyVariable(
             method = "itemCount",
@@ -40,7 +39,7 @@ public abstract class DrawContentMixin {
             try {
                 dataSize = Double.parseDouble(customData);
             } catch (NumberFormatException exception) {
-                bazaarutils$log.warn("Non-numeric CUSTOM_SIZE value '{}'; displaying raw text", customData);
+                bazaarutils$log.warnOnce("invalid-custom-size:" + customData, "Non-numeric CUSTOM_SIZE value '{}'; displaying raw text", customData);
 
                 return customData;
             }

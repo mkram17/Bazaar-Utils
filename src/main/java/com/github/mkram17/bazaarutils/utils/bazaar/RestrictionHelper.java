@@ -114,7 +114,11 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
 
             // Refresh the "Safety clicks remaining" lore now that the count changed.
             retriggerModifier();
-            PlayerChat.info(getMessage(state.get()));
+            T currentState = state.get();
+            PlayerChat.info(getMessage(currentState));
+            LOG.info("{}: blocked sell ({}/{} clicks; rules={})",
+                    name, clicks, getClicksOverride(),
+                    currentState.triggeredRestrictors().stream().map(RestrictionControl::describeRule).toList());
 
             event.cancel();
             return;
