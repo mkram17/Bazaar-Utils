@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.commands.deprecated;
 
 import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
