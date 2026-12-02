@@ -16,7 +16,9 @@ public enum DebugDumpTopic {
     GENERAL(null, "general", "General", true, false),
     SCREEN_HISTORY("screen", "history", "Screen: History", true, true),
     REQUESTS(null, "requests", "Request Buffer", true, false),
-    RESOLUTION(null, "resolution", "Order Resolution & Synthesis", true, false);
+    RESOLUTION(null, "resolution", "Order Resolution & Synthesis", true, false),
+    SCREEN_ORDERS("screen", "orders", "Screen: Orders", false, false),
+    SCREEN_SELLABLE("screen", "sellable", "Screen: Sellable", false, false);
 
     private final @Nullable String group;
     private final @NotNull String leaf;

@@ -4,7 +4,17 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
+import com.github.mkram17.bazaarutils.utils.debug.DebugClipboard;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.debug.DebugScreenSnapshot;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,6 +35,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class SessionDumpStorage extends BUListener {
     public static final int CAPACITY = 16;
 
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SessionDumpStorage.class);
+    private static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path DIRECTORY = OffHeapFolderStorage.modConfigDir().resolve("dumps");
     private static final ConcurrentHashMap<String, AtomicInteger> KEY_SEQUENCES = new ConcurrentHashMap<>();
     private static final OffHeapFolderStorage<CapturedDump> STORAGE =
@@ -66,6 +78,36 @@ public final class SessionDumpStorage extends BUListener {
             @NotNull String prettyJson
     ) {
         return store(Kind.SNAPSHOT, sourceKey, summary, prettyJson);
+    }
+
+    /** Encodes an active {@link DebugScreenSnapshot} to pretty JSON, persists it, and copies it to the clipboard. */
+    public static <S extends DebugScreenSnapshot> void copySnapshot(
+            @NotNull DebugDumpTopic topic,
+            @NotNull Codec<S> codec,
+            @NotNull Optional<S> activeSnapshot
+    ) {
+        if (activeSnapshot.isEmpty()) {
+            PlayerChat.warn("No active " + topic.leaf() + " screen snapshot is loaded yet.");
+            return;
+        }
+
+        String key = topic.key();
+        try {
+            S snapshot = activeSnapshot.get();
+            JsonElement encoded = codec.encodeStart(JsonOps.INSTANCE, snapshot)
+                    .getOrThrow(message -> new IllegalStateException("Failed to encode debug snapshot: " + message));
+            String prettyJson = PRETTY_GSON.toJson(encoded);
+            String label = key + " JSON snapshot";
+
+            CapturedDump stored = storeSnapshot(key, label, prettyJson);
+            DebugClipboard.copyWithFeedback(stored, prettyJson, label);
+        } catch (Exception exception) {
+            PlayerChat.error(
+                    LOG,
+                    "screen-dump-capture:" + key,
+                    "Failed to capture " + key + " JSON snapshot",
+                    exception);
+        }
     }
 
     public static @NotNull Optional<CapturedDump> get(@NotNull String id) {
