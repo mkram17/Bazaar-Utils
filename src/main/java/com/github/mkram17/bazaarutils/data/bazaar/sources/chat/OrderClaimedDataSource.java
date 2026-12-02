@@ -4,21 +4,21 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
@@ -26,6 +26,8 @@ import java.util.List;
 
 @DataSource
 public final class OrderClaimedDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderClaimedDataSource.class);
+
     @Subscription(priority = Priority.FIRST)
     private void onBuyOrderClaimed(OrderChatEvent.BuyOrderClaimed event) {
         applyClaim(event.product, TransactionType.BUY_ORDER, event.pricePerUnit, event.amount, event.receivedAt);
@@ -44,7 +46,7 @@ public final class OrderClaimedDataSource extends BUListener {
 
         var product = ProductInfo.fromDisplayName(productDisplayName).orElse(null);
         if (product == null) {
-            Util.logMessage("%s — Claim skipped (unknown product): %s".formatted(origin.describe(), productDisplayName));
+            BazaarConversions.reportUnresolvedProduct(LOG, productDisplayName);
 
             return;
         }
@@ -64,36 +66,32 @@ public final class OrderClaimedDataSource extends BUListener {
 
         var matchedResolution = switch (resolution) {
             case OrderResolver.Resolution.AlreadyReconciled(var bySource) -> {
-                Util.logMessage("%s — Claim already reconciled by %s: %s %s %dx"
-                        .formatted(origin.describe(), bySource.getSimpleName(), productId, transaction.getSide(), volume));
+                LOG.debug("Claim already reconciled earlier by {}: {} {} {}x",
+                        bySource.getSimpleName(), productId, transaction.getSide(), volume);
 
                 yield null;
             }
             case OrderResolver.Resolution.Skipped(var reason, var discarded) -> {
                 switch (reason) {
                     case STALE_REQUEST_NO_FALLBACK ->
-                            Util.logMessage("%s — Claim skipped (pending request target missing & no fallback): request=%s"
-                                    .formatted(origin.describe(), discarded != null ? discarded.describe() : "none"));
+                            LOG.warn("Claim skipped (pending request target missing & no fallback): request={}", discarded);
                     case NO_CANDIDATE ->
-                            Util.logMessage("%s — Claim skipped (no request & no candidate — already screen-reconciled or untracked): product=%s type=%s price=%.4f volume=%d"
-                                    .formatted(origin.describe(), productId, transaction.getPriceType(), pricePerUnit, volume));
+                            LOG.debug("Claim skipped (no request & no candidate — already screen-reconciled or untracked): product={} type={} price={} volume={}",
+                                    productId, transaction.getPriceType(),
+                                    (Describable) () -> Describable.formatPrice(pricePerUnit), volume);
                 }
 
                 yield null;
             }
             case OrderResolver.Resolution.Resolved<Order> r -> {
                 if (r.isAmbiguous()) {
-                    Util.logMessage("%s — Claim ambiguous among %d candidates, choice: %s".formatted(
-                            origin.describe(), r.candidateCount(), r.value().describe()));
+                    LOG.warn("Claim ambiguous among {} candidates, choice: {}", r.candidateCount(), r.value());
                 }
 
                 switch (r.path()) {
-                    case REQUEST -> Util.logMessage("%s — Claim resolved via request [%s]: %s"
-                            .formatted(origin.describe(), r.request().describe(), r.value().describe()));
-                    case STALE_REQUEST_FALLBACK -> Util.logMessage("%s — Claim request target stale [%s], resolved via fallback: %s"
-                            .formatted(origin.describe(), r.request().describe(), r.value().describe()));
-                    case FALLBACK -> Util.logMessage("%s — Claim resolved via fallback (no request): %s"
-                            .formatted(origin.describe(), r.value().describe()));
+                    case REQUEST -> LOG.debug("Claim resolved via request [{}]: {}", r.request(), r.value());
+                    case STALE_REQUEST_FALLBACK -> LOG.warn("Claim request target stale [{}], resolved via fallback: {}", r.request(), r.value());
+                    case FALLBACK -> LOG.debug("Claim resolved via fallback (no request): {}", r.value());
                 }
 
                 yield r;
@@ -107,10 +105,16 @@ public final class OrderClaimedDataSource extends BUListener {
         var delta = OrderRequest.Claim.compose(matched, volume, origin);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
-        PlayerChat.notifyAll("%s — Claim Δ+%d (unclaimed=%d%s): %s".formatted(
-                origin.describe(), volume, matched.unclaimedFilled(),
+        LOG.info("Claim Δ+{} (unclaimed={}{}): {}",
+                volume, matched.unclaimedFilled(),
                 fillGap > 0 ? ", inferred fillGap=+" + fillGap : "",
-                matched.describe()), NotificationType.ORDERDATA);
+                matched);
+        OrderResolutionAudit.record(
+                key,
+                OrderClaimedDataSource.class,
+                "Claimed %s %s +%dx".formatted(productId, transaction.getSide(), volume),
+                matchedResolution.path().label(),
+                delta.after().describe());
 
         var result = OrderSettlement.commit(key, delta, origin);
         List<Order> committed = result.primaryOrders();
