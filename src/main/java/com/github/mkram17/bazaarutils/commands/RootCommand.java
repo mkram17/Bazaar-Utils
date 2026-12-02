@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.commands;
 
+import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -25,6 +26,8 @@ public final class RootCommand implements BazaarUtilsCommand {
     }
 
     public RootCommand() {
+        BUConfig.DEVELOPER_MODE_TOGGLE.addListener((previous, next) -> refreshCommands());
+
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 getCommandBuilders().forEach(dispatcher::register)
         );
