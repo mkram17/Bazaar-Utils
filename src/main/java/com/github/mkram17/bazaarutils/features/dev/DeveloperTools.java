@@ -1,0 +1,195 @@
+package com.github.mkram17.bazaarutils.features.dev;
+
+import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.generated.BazaarUtilsDeveloperTools;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tech.thatgravyboat.skyblockapi.utils.devutils.DevUtils;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugEntry;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * SkyBlockAPI {@link DevUtils} host for Bazaar Utils.
+ * Subsystems declare their own entries via the static factory methods below and mark them
+ * {@code @DeveloperTool} so the generated registry initializes them at pre-init.
+ */
+public final class DeveloperTools extends DevUtils {
+    public static final boolean IS_DEV = detectDevEnvironment();
+    // Raw SLF4J logger avoids a <clinit> cycle with DefaultBazaarUtilsLogger's dev entry.
+    private static final Logger LOG = LoggerFactory.getLogger("BazaarUtils");
+
+    private static final Path PATH = resolvePath();
+
+    public static final DeveloperTools INSTANCE = new DeveloperTools();
+
+    private static boolean detectDevEnvironment() {
+        try {
+            return FabricLoader.getInstance().isDevelopmentEnvironment();
+        } catch (IllegalStateException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    @PreInitModule
+    public static final class Bootstrap {
+        public Bootstrap() {
+            BazaarUtilsDeveloperTools.init();
+        }
+    }
+
+    private DeveloperTools() {
+        super();
+
+        try {
+            loadFromProperties(PATH);
+        } catch (Exception e) {
+            LOG.warn("Failed to load dev properties from {}", PATH, e);
+        }
+    }
+
+    private static Path resolvePath() {
+        String specifiedPath = System.getProperty("bazaarutils.property_path");
+        if (specifiedPath != null && !specifiedPath.isBlank()) {
+            return Path.of(specifiedPath);
+        }
+
+        try {
+            return FabricLoader.getInstance().getConfigDir().resolve("bazaarutils-dev.properties");
+        } catch (IllegalStateException | LinkageError exception) {
+            return Path.of(System.getProperty("java.io.tmpdir", "/tmp"), "bazaarutils-dev.properties");
+        }
+    }
+
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, path);
+    }
+
+    public static DebugToggle toggle(
+            @NotNull String path,
+            @NotNull String description
+    ) {
+        return new DebugToggle(id(path), description, INSTANCE);
+    }
+
+    public static <T extends Enum<T>> DebugSelect<T> select(
+            @NotNull String path,
+            @NotNull String description,
+            @NotNull T defaultValue
+    ) {
+        Class<T> enumClass = defaultValue.getDeclaringClass();
+
+        return new DebugSelect<>(id(path), description, INSTANCE, defaultValue, Enum::name, List.of(enumClass.getEnumConstants()));
+    }
+
+    public static <T> DebugSelect<T> select(
+            @NotNull String path,
+            @NotNull String description,
+            @NotNull T defaultValue,
+            @NotNull List<T> presets,
+            @NotNull Function<T, String> formatter
+    ) {
+        return new DebugSelect<>(id(path), description, INSTANCE, defaultValue, formatter::apply, presets);
+    }
+
+    public static <T extends Enum<T>> DebugSelect<T> nullableSelect(
+            @NotNull String path,
+            @NotNull String description,
+            @NotNull Class<T> enumClass
+    ) {
+        return new DebugSelect<>(id(path), description, INSTANCE, null, Enum::name, List.of(enumClass.getEnumConstants()));
+    }
+
+    public static <T> DebugSelect<T> nullableSelect(
+            @NotNull String path,
+            @NotNull String description,
+            @NotNull List<T> presets,
+            @NotNull Function<T, String> formatter
+    ) {
+        return new DebugSelect<>(id(path), description, INSTANCE, null, formatter::apply, presets);
+    }
+
+    public static <T extends Enum<T>> DebugMultiSelect<T> multiSelect(
+            @NotNull String path,
+            @NotNull String description,
+            @NotNull T[] values
+    ) {
+        List<T> allValues = List.of(values);
+
+        return new DebugMultiSelect<>(id(path), description, INSTANCE, Set.of(), Enum::name, () -> allValues);
+    }
+
+    public static @NotNull List<String> activeOverrides() {
+        List<String> active = new ArrayList<>();
+
+        for (DebugEntry entry : INSTANCE.getDebugEntries().values()) {
+            switch (entry) {
+                case DebugToggle toggle -> {
+                    if (toggle.get()) {
+                        active.add(toggle.getLocation().getPath() + "=true");
+                    }
+                }
+                case DebugSelect<?> select -> {
+                    if (!select.isDefaultState()) {
+                        active.add(select.getLocation().getPath() + "=" + Objects.requireNonNullElse(select.stateName(), "null"));
+                    }
+                }
+                case DebugMultiSelect<?> multiSelect -> {
+                    if (!multiSelect.isDefaultState()) {
+                        active.add(multiSelect.getLocation().getPath() + "=[" + multiSelect.serialized() + "]");
+                    }
+                }
+                default -> {}
+            }
+        }
+
+        Collections.sort(active);
+
+        return List.copyOf(active);
+    }
+
+    @Override
+    public @NotNull String getNamespace() {
+        return BazaarUtils.MOD_ID;
+    }
+
+    @Override
+    public @NotNull String getCommandName() {
+        return "bu developer";
+    }
+
+    @Override
+    public boolean getSupportsChangingDefault() {
+        return true;
+    }
+
+    @Override
+    protected @NotNull Path getPath() {
+        return PATH;
+    }
+
+    @Override
+    public void send(@NotNull MutableComponent component) {
+        PlayerChat.info(component);
+    }
+
+    @Override
+    public @NotNull String toString() {
+        return "BazaarUtils";
+    }
+}
