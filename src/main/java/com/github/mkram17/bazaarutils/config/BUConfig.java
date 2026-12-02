@@ -1,13 +1,14 @@
 package com.github.mkram17.bazaarutils.config;
 
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
-import com.github.mkram17.bazaarutils.config.features.DeveloperConfig;
 import com.github.mkram17.bazaarutils.config.features.chat.ChatConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
 import com.github.mkram17.bazaarutils.config.features.notification.NotificationsConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
+import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
+import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.teamresourceful.resourcefulconfig.api.annotations.*;
 import com.teamresourceful.resourcefulconfig.api.types.entries.Observable;
@@ -24,7 +25,6 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.MOD_ID;
                 InventoryConfig.class,
                 OverlaysConfig.class,
                 NotificationsConfig.class,
-                DeveloperConfig.class
         },
         version = ConfigUtil.VERSION
 )
@@ -64,6 +64,17 @@ public final class BUConfig {
             translation = "bazaarutils.config.advanced_configuration_mode.hint"
     )
     public static Observable<Boolean> ADVANCED_CONFIGURATION_TOGGLE = Observable.of(false);
+
+    @ConfigEntry(
+            id = "developer_mode",
+            translation = "bazaarutils.config.developer_mode.label"
+    )
+    @Comment(
+            value = "Global toggle for all developer related functionalities/utilities.",
+            translation = "bazaarutils.config.developer_mode.hint"
+    )
+    @ShowIf(AdvancedConfigurationMode.class)
+    public static Observable<Boolean> DEVELOPER_MODE_TOGGLE = Observable.of(false);
 
     @ConfigEntry(
             id = "automatic_updates",
