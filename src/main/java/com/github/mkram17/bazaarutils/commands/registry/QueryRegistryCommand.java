@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.commands.registry;
 
-import com.github.mkram17.bazaarutils.commands.BUCommand;
+import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.RegistryCommands;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.book.LevelReconciliation;
@@ -25,7 +25,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 @Command(parent = RegistryCommands.class)
-public final class QueryRegistryCommand implements BUCommand {
+public final class QueryRegistryCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "query";
 

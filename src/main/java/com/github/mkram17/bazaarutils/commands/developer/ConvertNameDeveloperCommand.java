@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.commands.developer;
 
-import com.github.mkram17.bazaarutils.commands.BUCommand;
+import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.DeveloperCommands;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
@@ -15,7 +15,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 @Command(parent = DeveloperCommands.class)
-public final class ConvertNameDeveloperCommand implements BUCommand {
+public final class ConvertNameDeveloperCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "convertname";
 

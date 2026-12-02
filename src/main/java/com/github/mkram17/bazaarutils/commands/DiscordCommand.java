@@ -14,7 +14,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 @Command
-public final class DiscordCommand implements BUCommand {
+public final class DiscordCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "discord";
 
