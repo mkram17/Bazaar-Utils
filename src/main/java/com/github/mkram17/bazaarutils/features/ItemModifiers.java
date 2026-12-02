@@ -9,10 +9,14 @@ import com.github.mkram17.bazaarutils.generated.BazaarUtilsPreInitModules;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.LateInitModule;
+import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.google.common.collect.MapMaker;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -38,6 +42,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.predicates.MustBeContainer
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.minecraft.ui.GatherItemTooltipComponentsEvent;
 import tech.thatgravyboat.skyblockapi.api.events.screen.*;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
 import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 
@@ -48,6 +53,18 @@ import java.util.stream.Stream;
 
 @LateInitModule
 public class ItemModifiers extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ItemModifiers.class);
+
+    @DeveloperTool
+    public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
+            "tooltips/item_modifiers",
+            "Shows item modifier pipeline diagnostics on modified item tooltips."
+    );
+
+    public static boolean isDebugTooltipEnabled() {
+        return DEBUG_TOOLTIP.get();
+    }
+
     public static List<AbstractItemModifier> MODIFIERS = new ArrayList<>(List.of());
     public static final ConcurrentMap<ItemStack, List<AbstractItemModifier>> MODIFIED_ITEMS = new MapMaker().weakKeys().makeMap();
 
@@ -62,7 +79,7 @@ public class ItemModifiers extends BUListener {
                 .sorted(Comparator.comparingInt(AbstractItemModifier::getPriority))
                 .toList();
 
-        Util.logMessage("ItemModifiers initialized — %d modifiers registered".formatted(MODIFIERS.size()));
+        LOG.info("ItemModifiers initialized — {} modifiers registered", MODIFIERS.size());
     }
 
     private static final Set<AbstractItemModifier> DYNAMIC_MODIFIERS = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
@@ -153,7 +170,7 @@ public class ItemModifiers extends BUListener {
         var context = ScreenManager.getInstance().currentOrNull();
         reapplyInventory(client.player, context);
 
-        ScreenEvents.remove(screen).register(s -> {
+        ScreenEvents.remove(screen).register(removedScreen -> {
             LocalPlayer player = client.player;
             if (player == null) return;
 
@@ -307,7 +324,7 @@ public class ItemModifiers extends BUListener {
 
         replace(stack, builder -> {
             DataMarker.get(props, DataMarker.STACK, ItemStack.class).ifPresent(builder::applyFrom);
-            DataMarker.get(props, DataMarker.ITEM, Item.class).ifPresent(i -> builder.item = i);
+            DataMarker.get(props, DataMarker.ITEM, Item.class).ifPresent(item -> builder.item = item);
             DataMarker.get(props, DataMarker.BACKGROUND, ItemStack.class).ifPresent(builder::setBackgroundItem);
             DataMarker.get(props, DataMarker.NAME, Component.class).ifPresent(builder::name);
             DataMarker.get(props, DataMarker.COUNT, Component.class).ifPresent(builder::setCustomSlotComponent);
@@ -377,6 +394,60 @@ public class ItemModifiers extends BUListener {
                 .filter(placement -> !(placement instanceof ModifyIndicator.IndicatorPlacement.Disabled))
                 .distinct()
                 .forEach(placement -> ModifyIndicator.applyPlacement(lines, placement));
+    }
+
+    @Subscription
+    @OnlyOnSkyBlock
+    private void onDebugTooltip(ItemDebugTooltipEvent event) {
+        ItemStack stack = event.getItem();
+        List<Component> lines = event.getTooltip();
+        if (lines.isEmpty()) return;
+
+        ScreenContext context = ScreenManager.getInstance().currentOrNull();
+        AbstractItemModifier.ModifierSource source = resolveTooltipSource(stack, context);
+        List<AbstractItemModifier> modifiers = allModifiers().toList();
+
+        if (isDebugTooltipEnabled()) {
+            Set<AbstractItemModifier> active = new LinkedHashSet<>(modifiersFor(stack));
+
+            for (AbstractItemModifier modifier : modifiers) {
+                if (!modifier.isEnabled()) continue;
+                if (!modifier.getModifierSources().contains(source)) continue;
+                if (!modifier.appliesToScreen(context)) continue;
+
+                boolean matches = modifier instanceof DebuggableItemModifier debuggable
+                        ? debuggable.appliesToDebug(stack, context)
+                        : modifier.appliesTo(stack);
+
+                if (matches) active.add(modifier);
+            }
+
+            if (!active.isEmpty()) {
+                boolean expanded = DebuggableItemModifier.isAltDown();
+
+                lines.add(Component.empty());
+                lines.add(DebuggableItemModifier.debugHeader(active.size() + " Item Modifier(s)", expanded));
+
+                if (expanded) {
+                    for (AbstractItemModifier modifier : active) {
+                        lines.add(DebuggableItemModifier.debugLine(
+                                modifier.getClass().getSimpleName(),
+                                "priority=" + modifier.getPriority()));
+                    }
+                }
+            }
+        }
+
+        for (AbstractItemModifier modifier : modifiers) {
+            if (!(modifier instanceof DebuggableItemModifier debuggable)) continue;
+            if (!modifier.isEnabled() || !debuggable.isDebugEnabled()) continue;
+            if (!debuggable.getModifierSources().contains(source)) continue;
+            if (!debuggable.appliesToScreen(context)) continue;
+            if (!debuggable.appliesToDebug(stack, context)) continue;
+
+            Result result = debuggable.appendDebugTooltip(stack, lines, context);
+            if (!result.propagate()) break;
+        }
     }
 
     @Subscription
