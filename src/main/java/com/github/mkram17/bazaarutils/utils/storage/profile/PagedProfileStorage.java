@@ -154,7 +154,12 @@ public final class PagedProfileStorage<T> {
         this(0, fileName, defaultValue, v -> codec, StoragePolicy.DEFAULT);
     }
 
-    /** Returns this identity's value, loading it from disk on first touch if not already cached. */
+    /** Returns the currently cached value for {@code identity} without triggering disk I/O or mutation. */
+    public @NotNull Optional<T> peek(@NotNull ProfileIdentity identity) {
+        return Optional.ofNullable(cache.getIfPresent(identity));
+    }
+
+    /** Returns the value for {@code identity}, loading from disk if not yet cached. */
     public @NotNull T get(@NotNull ProfileIdentity identity) {
         knownIdentities.add(identity);
         return cache.getUnchecked(identity);
