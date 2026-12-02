@@ -13,7 +13,8 @@ import java.util.function.Supplier;
  * Declaration order defines the canonical order in {@code /bu debug} bundles.
  */
 public enum DebugDumpTopic {
-    GENERAL(null, "general", "General", true, false);
+    GENERAL(null, "general", "General", true, false),
+    SCREEN_HISTORY("screen", "history", "Screen: History", true, true);
 
     private final @Nullable String group;
     private final @NotNull String leaf;

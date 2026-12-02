@@ -2,15 +2,15 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.sign;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Function;
 
 public class SignManager {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SignManager.class);
     /**
      * How long a queued handler stays eligible for the next sign.
      *
@@ -75,6 +76,10 @@ public class SignManager {
         PENDING.add(PendingHandler.of(handler));
     }
 
+    public static int pendingCount() {
+        return (int) PENDING.stream().filter(handler -> !handler.isExpired()).count();
+    }
+
     /** Updates four sign lines on the client thread, retrying briefly if no sign is available. */
     public static void setSignText(@NotNull String text, boolean closeAfter) {
         setSignTextInternal(text, closeAfter, 5);
@@ -83,7 +88,8 @@ public class SignManager {
 
     private static void setSignTextInternal(@NotNull String text, boolean closeAfter, int attemptsLeft) {
         if (attemptsLeft <= 0) {
-            Util.notifyError("Failed to set sign text: max attempts reached.", new Throwable());
+            LOG.warn("Failed to set sign text: max attempts reached.");
+
             return;
         }
 
@@ -112,14 +118,14 @@ public class SignManager {
 
                 if (closeAfter) closeSign();
             } catch (Exception exception) {
-                Util.notifyError("Error executing sign text update", exception);
+                PlayerChat.error(LOG, "sign-set-text-error", "Error executing sign text update", exception);
             }
         });
     }
 
     public static void closeSign() {
         try {
-            PlayerChat.info("Closing sign", NotificationType.GUI);
+            LOG.debug("Closing sign");
 
             syncSignScreen();
 
@@ -127,10 +133,10 @@ public class SignManager {
                     .map(ScreenContext::screen)
                     .ifPresentOrElse(
                             screen -> Minecraft.getInstance().execute(screen::onClose),
-                            () -> Util.notifyError("Error closing sign: not in a sign screen", new Throwable())
+                            () -> LOG.warn("Error closing sign: not in a sign screen")
                     );
         } catch (Exception e) {
-            Util.notifyError("Unknown error while closing sign", e);
+            PlayerChat.error(LOG, "sign-close-unknown-error", "Unknown error while closing sign", e);
         }
     }
 
