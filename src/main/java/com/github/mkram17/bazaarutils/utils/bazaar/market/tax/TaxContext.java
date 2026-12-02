@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.tax;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
@@ -74,7 +74,7 @@ public class TaxContext extends BUListener {
                                     isQuadTaxes() ? " [quad taxes /4 → " + normalized.format() + "]" : ""));
 
                     ProfileFlagsStorage.markBazaarFlipperTier(key, tier);
-                    PlayerActionUtil.notifyAll("Bazaar Flipper tier auto-detected as %s from observed tax.".formatted(tier.name()));
+                    PlayerChat.info("Bazaar Flipper tier auto-detected as %s from observed tax.".formatted(tier.name()));
                 }
 
                 return;

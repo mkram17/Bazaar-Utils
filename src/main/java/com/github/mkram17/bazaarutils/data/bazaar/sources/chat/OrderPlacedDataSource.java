@@ -14,7 +14,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -133,16 +133,16 @@ public final class OrderPlacedDataSource extends BUListener {
         int crossed = order.filledAmount();
         int restingVolume = volume - crossed;
 
-        PlayerActionUtil.notifyAll("%s — Placed: %s".formatted(origin.describe(), order.describe()), NotificationType.ORDERDATA);
+        PlayerChat.notifyAll("%s — Placed: %s".formatted(origin.describe(), order.describe()), NotificationType.ORDERDATA);
 
         if (restingVolume > 0) {
-            PlayerActionUtil.notifyAll("%s — Book place: %s %s Δ%d @ %.4f%s".formatted(
+            PlayerChat.notifyAll("%s — Book place: %s %s Δ%d @ %.4f%s".formatted(
                     origin.describe(), type,
                     productId, restingVolume, pricePerUnit, price.isExact() ? "" : "~"), NotificationType.BAZAARDATA);
         }
 
         if (crossed > 0) {
-            PlayerActionUtil.notifyAll("%s — Book walk: %s %s Δ%d crossed ≤ %.4f".formatted(
+            PlayerChat.notifyAll("%s — Book walk: %s %s Δ%d crossed ≤ %.4f".formatted(
                     origin.describe(), oppositeType,
                     productId, crossed, pricePerUnit), NotificationType.BAZAARDATA);
         }

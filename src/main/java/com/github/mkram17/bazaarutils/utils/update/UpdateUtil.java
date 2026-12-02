@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import moe.nea.libautoupdate.*;
 import net.fabricmc.loader.api.FabricLoader;
@@ -104,9 +104,9 @@ public final class UpdateUtil {
                         }
 
                         if (BUConfig.AUTOMATIC_UPDATES_TOGGLE) {
-                            return update.launchUpdate().thenRun(() -> PlayerActionUtil.notifyAll("Update downloaded! Restart to apply."));
+                            return update.launchUpdate().thenRun(() -> PlayerChat.info("Update downloaded! Restart to apply."));
                         } else {
-                            PlayerActionUtil.notifyAll(
+                            PlayerChat.info(
                                     "A new Bazaar Utils version is available! " +
                                             "Download it from Modrinth/GitHub, or enable auto-update in settings."
                             );

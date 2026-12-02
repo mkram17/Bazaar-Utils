@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.common.math.DoubleMath;
 import lombok.AllArgsConstructor;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -80,7 +81,7 @@ public class Util {
                 });
 
         if (!BazaarUtilsModules.DisableErrorNotifications.isEnabled()) {
-            PlayerActionUtil.sendErrorMessage(callingName, messageText);
+            PlayerChat.sendErrorMessage(callingName, messageText);
         }
     }
 

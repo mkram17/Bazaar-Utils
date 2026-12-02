@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.DeveloperCommands;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -35,8 +35,8 @@ public final class ConvertNameDeveloperCommand implements BazaarUtilsCommand {
     private int convertNameToId(CommandContext<FabricClientCommandSource> context) {
         String name = StringArgumentType.getString(context, "item name").replaceAll("_", " ");
         ProductInfo.fromDisplayName(name).ifPresentOrElse(
-                info -> PlayerActionUtil.notifyAll(name + ": " + info.getProductId()),
-                () -> PlayerActionUtil.notifyAll("Could not find product ID for " + name)
+                info -> PlayerChat.info(name + ": " + info.getProductId()),
+                () -> PlayerChat.info("Could not find product ID for " + name)
         );
 
         return 1;

@@ -11,7 +11,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -107,7 +107,7 @@ public final class OrderClaimedDataSource extends BUListener {
         var delta = OrderRequest.Claim.compose(matched, volume, origin);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
-        PlayerActionUtil.notifyAll("%s — Claim Δ+%d (unclaimed=%d%s): %s".formatted(
+        PlayerChat.notifyAll("%s — Claim Δ+%d (unclaimed=%d%s): %s".formatted(
                 origin.describe(), volume, matched.unclaimedFilled(),
                 fillGap > 0 ? ", inferred fillGap=+" + fillGap : "",
                 matched.describe()), NotificationType.ORDERDATA);

@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -30,7 +30,7 @@ public final class OrdersCommands implements BazaarUtilsCommand {
         List<Order> orders = UserOrdersStorage.orders(key);
 
         if (index < 0 || index >= orders.size()) {
-            PlayerActionUtil.notifyAll("Invalid order index " + index + " — you have " + orders.size() + " tracked order(s).", NotificationType.COMMAND);
+            PlayerChat.info("Invalid order index " + index + " — you have " + orders.size() + " tracked order(s).", NotificationType.COMMAND);
 
             return Optional.empty();
         }

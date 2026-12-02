@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.commands.orders;
 import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.OrdersCommands;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -38,7 +38,7 @@ public final class QueryOrderCommand implements BazaarUtilsCommand {
         Optional<Order> order = OrdersCommands.orderAt(index, key);
         if (order.isEmpty()) return 0;
 
-        PlayerActionUtil.notifyAll(order.get().describe());
+        PlayerChat.info(order.get().describe());
 
         return 1;
     }

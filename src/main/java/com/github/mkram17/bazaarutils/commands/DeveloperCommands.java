@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.commands;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import lombok.Getter;
@@ -35,7 +35,7 @@ public final class DeveloperCommands implements BazaarUtilsCommand {
 
         ConfigUtil.scheduleConfigSave();
 
-        PlayerActionUtil.notifyAll(next ? "Developer mode enabled." : "Developer mode disabled.");
+        PlayerChat.info(next ? "Developer mode enabled." : "Developer mode disabled.");
 
         return 1;
     }

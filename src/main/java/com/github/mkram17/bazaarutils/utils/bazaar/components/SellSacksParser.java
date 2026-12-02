@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import org.jetbrains.annotations.NotNull;
 
@@ -24,7 +24,7 @@ public final class SellSacksParser {
     public static @NotNull SellableItemList parseSackOrders(@NotNull ItemInfo sellSacksItem) {
         var parsed = SellableItemList.parse(sellSacksItem, "parseSackOrders");
 
-        PlayerActionUtil.notifyAll(
+        PlayerChat.notifyAll(
                 "SellSacks parsed: %d known items | %d folded to \"Other Items\""
                         .formatted(parsed.items().size(), parsed.otherItems().map(SellableItemList.OtherItems::volume).orElse(0)),
                 NotificationType.GUI);

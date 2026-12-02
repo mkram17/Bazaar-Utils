@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.commands.OrdersCommands;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -44,7 +44,7 @@ public final class RemoveOrderCommand implements BazaarUtilsCommand {
         UserOrdersStorage.apply(key, UserOrdersStorage.StorageOp.cancel(order.get(), new BazaarDataOrigin.OrderCancelled(System.currentTimeMillis()))
                         .then(UserOrdersStorage.StorageOp.reindexIfOffsets(order.get(), null)));
 
-        PlayerActionUtil.notifyAll("Removed " + order.get().describe(), NotificationType.COMMAND);
+        PlayerChat.info("Removed " + order.get().describe(), NotificationType.COMMAND);
 
         return 1;
     }

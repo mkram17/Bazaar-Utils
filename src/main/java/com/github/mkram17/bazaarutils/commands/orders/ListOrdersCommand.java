@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.OrdersCommands;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
@@ -33,7 +33,7 @@ public final class ListOrdersCommand implements BazaarUtilsCommand {
         var storage = UserOrdersStorage.orders(key);
 
         if (storage.isEmpty()) {
-            PlayerActionUtil.notifyAll("No orders loaded for the active profile.");
+            PlayerChat.info("No orders loaded for the active profile.");
 
             return 1;
         }

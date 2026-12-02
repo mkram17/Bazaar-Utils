@@ -8,7 +8,7 @@ import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
@@ -98,7 +98,7 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
 
             // Refresh the "Safety clicks remaining" lore now that the count changed.
             retriggerModifier();
-            PlayerActionUtil.notifyAll(getMessage(state.get()));
+            PlayerChat.info(getMessage(state.get()));
 
             event.cancel();
             return;

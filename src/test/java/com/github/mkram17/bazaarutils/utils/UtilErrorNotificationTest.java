@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils;
 import com.github.mkram17.bazaarutils.features.DisableErrorNotifications;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -24,7 +25,7 @@ class UtilErrorNotificationTest {
     private DisableErrorNotifications notificationSetting;
     private Logger logger;
     private MockedStatic<LogManager> logging;
-    private MockedStatic<PlayerActionUtil> delivery;
+    private MockedStatic<PlayerChat> delivery;
     private final Throwable cause = new IllegalStateException("Connection reset");
 
     @BeforeAll
@@ -40,7 +41,7 @@ class UtilErrorNotificationTest {
         logger = mock(Logger.class);
         logging = mockStatic(LogManager.class);
         logging.when(() -> LogManager.getLogger(anyString())).thenReturn(logger);
-        delivery = mockStatic(PlayerActionUtil.class);
+        delivery = mockStatic(PlayerChat.class);
     }
 
     @AfterEach
@@ -58,7 +59,7 @@ class UtilErrorNotificationTest {
         for (String message : messages) Util.notifyError(message, cause);
 
         assertEquals(messages, loggedMessages(20));
-        delivery.verify(() -> PlayerActionUtil.sendErrorMessage(
+        delivery.verify(() -> PlayerChat.sendErrorMessage(
                 eq(UtilErrorNotificationTest.class.getSimpleName()), any(Component.class)), times(20));
     }
 
@@ -74,7 +75,7 @@ class UtilErrorNotificationTest {
 
     @Test
     void failedChatDispatchStillLeavesTheOriginalErrorInTheLog() {
-        delivery.when(() -> PlayerActionUtil.sendErrorMessage(anyString(), any(Component.class)))
+        delivery.when(() -> PlayerChat.sendErrorMessage(anyString(), any(Component.class)))
                 .thenThrow(new IllegalStateException("Client unavailable"));
 
         assertThrows(IllegalStateException.class, () -> Util.notifyError("Fetch failure", cause));

@@ -10,7 +10,7 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.ProductPageLayout;
 import com.github.mkram17.bazaarutils.utils.Util;
@@ -400,7 +400,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
                     .flatMap(OrderInfo::of)
                     .map((info) -> (ProductInfo) info);
 
-            if (result.isEmpty()) PlayerActionUtil.notifyAll("Flip helper found no current order selected in data layer — price will be unavailable", NotificationType.FEATURE);
+            if (result.isEmpty()) PlayerChat.info("Flip helper found no current order selected in data layer — price will be unavailable", NotificationType.FEATURE);
 
             return result;
         }

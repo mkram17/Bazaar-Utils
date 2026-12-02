@@ -14,7 +14,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -122,7 +122,7 @@ public final class OrderFilledDataSource extends BUListener {
                 Util.logMessage("%s — Synthesized filled co-op peer order (untracked, price unknown): %s"
                         .formatted(origin.describe(), synthesized.describe()));
             } else {
-                PlayerActionUtil.notifyAll("%s — Synthesized filled order (untracked self fill, price unknown): %s"
+                PlayerChat.notifyAll("%s — Synthesized filled order (untracked self fill, price unknown): %s"
                         .formatted(origin.describe(), synthesized.describe()), NotificationType.ORDERDATA);
             }
 
@@ -154,11 +154,11 @@ public final class OrderFilledDataSource extends BUListener {
         int unaccounted = target.unfilledAmount();
         var filled = target.withConfirmedFill(unaccounted, origin);
 
-        PlayerActionUtil.notifyAll("%s — Filled (Δunaccounted=%d): %s".formatted(
+        PlayerChat.notifyAll("%s — Filled (Δunaccounted=%d): %s".formatted(
                 origin.describe(), unaccounted, filled.describe()), NotificationType.ORDERDATA);
 
         if (unaccounted > 0 && target.hasKnownPrice()) {
-            PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (unaccounted close-out)".formatted(
+            PlayerChat.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (unaccounted close-out)".formatted(
                     origin.describe(),
                     type,
                     target.productId(),

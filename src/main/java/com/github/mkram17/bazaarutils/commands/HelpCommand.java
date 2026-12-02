@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.commands;
 
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import lombok.Getter;
@@ -35,7 +35,7 @@ public final class HelpCommand implements BazaarUtilsCommand {
         }
         message.append(Component.literal("---------------------").withStyle(ChatFormatting.DARK_GRAY));
 
-        PlayerActionUtil.notifyAll(message);
+        PlayerChat.info(message);
 
         return 1;
     }

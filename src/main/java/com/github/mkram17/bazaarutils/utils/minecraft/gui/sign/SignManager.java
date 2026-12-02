@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.Util;
@@ -118,7 +118,7 @@ public class SignManager {
 
     public static void closeSign() {
         try {
-            PlayerActionUtil.notifyAll("Closing sign", NotificationType.GUI);
+            PlayerChat.info("Closing sign", NotificationType.GUI);
 
             syncSignScreen();
 
