@@ -7,14 +7,24 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.jetbrains.annotations.NotNull;
 
 @Mixin(value = Observable.class, remap = false)
 public class ObservableConfigRefreshMixin {
 
     @Inject(method = "accept", at = @At("TAIL"))
-    private void bazaarutils$onAccept(Object value, CallbackInfo ci) {
-        if (Minecraft.getInstance().gui.screen() instanceof ConfigScreen configScreen) {
-            configScreen.updateOptions();
-        }
+    private void bazaarutils$onAccept(@NotNull Object value, @NotNull CallbackInfo ci) {
+        Minecraft client = Minecraft.getInstance();
+        // Config loads during Fabric client init before Minecraft.gui is constructed.
+        if (client == null || client.gui == null) return;
+
+        Runnable refresh = () -> {
+            if (client.gui.screen() instanceof ConfigScreen configScreen) {
+                configScreen.updateOptions();
+            }
+        };
+
+        if (client.isSameThread()) refresh.run();
+        else client.execute(refresh);
     }
 }
