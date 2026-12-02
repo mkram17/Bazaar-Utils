@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Command
-public final class OrdersCommands implements BUCommand {
+public final class OrdersCommands implements BazaarUtilsCommand {
 
     @Getter
     public final String commandName = "orders";
@@ -46,8 +46,8 @@ public final class OrdersCommands implements BUCommand {
     }
 
     @Override
-    public List<BUCommand> getSubcommands() {
-        return BUCommand.childrenOf(OrdersCommands.class);
+    public List<BazaarUtilsCommand> getSubcommands() {
+        return BazaarUtilsCommand.childrenOf(OrdersCommands.class);
     }
 
 

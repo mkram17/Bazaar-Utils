@@ -12,12 +12,12 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import java.util.List;
 
 @Module
-public final class RootCommand implements BUCommand {
+public final class RootCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "bazaarutils";
 
-    public List<BUCommand> getSubcommands() {
-        return BUCommand.childrenOf(BUCommand.class);
+    public List<BazaarUtilsCommand> getSubcommands() {
+        return BazaarUtilsCommand.childrenOf(BazaarUtilsCommand.class);
     }
 
     private static final List<String> PREFIXES = List.of("bazaarutils", "bu");
@@ -28,7 +28,7 @@ public final class RootCommand implements BUCommand {
         );
     }
 
-    private void registerWithCommands(CommandDispatcher<FabricClientCommandSource> dispatcher, List<BUCommand> subcommands) {
+    private void registerWithCommands(CommandDispatcher<FabricClientCommandSource> dispatcher, List<BazaarUtilsCommand> subcommands) {
         for (String prefix : PREFIXES) {
             LiteralArgumentBuilder<FabricClientCommandSource> base = getCommandBuilder(ClientCommands.literal(prefix));
 
