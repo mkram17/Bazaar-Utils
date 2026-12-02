@@ -9,6 +9,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,14 +20,7 @@ public class PlayerActionUtil {
     private static final Map<String, Component> pendingErrors = new LinkedHashMap<>();
     private static boolean errorRetryScheduled;
 
-    public static void runCommand(String command){
-        Minecraft client = Minecraft.getInstance();
-        if (client.player != null) {
-            client.player.connection.sendCommand(command);
-        }
-    }
-
-    static void sendPlayerMessage(Component message){
+    static void sendPlayerMessage(@NotNull Component message){
         if (Minecraft.getInstance().player != null) {
             Minecraft.getInstance().player.sendSystemMessage(message);
         } else {
@@ -36,7 +30,7 @@ public class PlayerActionUtil {
     }
 
     /** Keeps the latest pending error per source, even when its retry count changes. */
-    static void sendErrorMessage(String source, Component message) {
+    static void sendErrorMessage(@NotNull String source, @NotNull Component message) {
         Minecraft client = Minecraft.getInstance();
         client.execute(() -> {
             if (client.player != null) {
@@ -73,7 +67,7 @@ public class PlayerActionUtil {
         }
     }
 
-    public static void notifyAll(Component message) {
+    public static void notifyAll(@NotNull Component message) {
         MutableComponent messageText = Component.literal("[" + BazaarUtils.MOD_NAME + "] ").withStyle(ChatFormatting.GOLD);
         messageText.append(message.copy());
 
@@ -81,12 +75,12 @@ public class PlayerActionUtil {
         Util.logMessage(message.getString());
     }
 
-    public static void notifyAll(String message) {
+    public static void notifyAll(@NotNull String message) {
         notifyAll(Component.literal(message).withStyle(ChatFormatting.WHITE));
     }
 
     //only used for developer messages and debugging. notifyAll(String/Text messsage) is used to send messages to the player
-    public static void notifyAll(String message, NotificationType notificationType) {
+    public static void notifyAll(@NotNull String message, @NotNull NotificationType notificationType) {
         String callingName = Util.getCallingClassName();
         String simpleCallingName = callingName.substring(callingName.lastIndexOf(".") + 1);
         MutableComponent messageText = Component.literal("(" + simpleCallingName + ") ")
@@ -97,7 +91,7 @@ public class PlayerActionUtil {
             notifyAll(messageText);
     }
 
-    public static void notifyChatCommand(MutableComponent message, String command){
+    public static void notifyChatCommand(@NotNull MutableComponent message, @NotNull String command){
         message.withStyle(style -> style
                                     .withClickEvent(new ClickEvent.RunCommand("/" + command))
                                     .withHoverEvent(new HoverEvent.ShowText(Component.literal("Run /" + command))));

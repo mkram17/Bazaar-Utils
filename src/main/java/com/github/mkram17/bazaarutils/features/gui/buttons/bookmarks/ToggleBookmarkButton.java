@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.SoundUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -20,6 +20,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
@@ -66,14 +67,14 @@ public class ToggleBookmarkButton extends BUListener implements ItemButton {
 
     @Override
     public Result onButtonClicked(int button) {
-        SoundUtil.playSound(BUTTON_SOUND, BUTTON_VOLUME);
+        PlayerController.playSound(BUTTON_SOUND, BUTTON_VOLUME);
 
         BookmarkUtil.currentPage().ifPresent(this::toggleBookmark);
 
         return Result.CONSUMED;
     }
 
-    private void toggleBookmark(BookmarkUtil.PageContext page) {
+    private void toggleBookmark(@NotNull BookmarkUtil.PageContext page) {
         if (page.isBookmarked()) {
             BookmarksStorage.remove(page.bookmark());
             BookmarkUtil.setCurrentBookmark(null);

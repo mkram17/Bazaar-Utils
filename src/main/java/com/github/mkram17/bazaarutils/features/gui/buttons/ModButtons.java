@@ -4,17 +4,18 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.ItemSlotButtonWidget;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.world.item.Items;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -46,7 +47,7 @@ public class ModButtons implements ToggleableFeature {
     public ModButtons() {}
 
     @RegisterWidget
-    public static List<ItemSlotButtonWidget> getWidget() {
+    public static @NotNull List<ItemSlotButtonWidget> getWidget() {
         if (!BazaarUtilsModules.ModButtons.isEnabled()) {
             return Collections.emptyList();
         }
@@ -67,7 +68,7 @@ public class ModButtons implements ToggleableFeature {
         return result;
     }
 
-    private static ItemSlotButtonWidget createModSettingsButtonWidget(WidgetManager.ScreenWidgetDimensions dimensions) {
+    private static @NotNull ItemSlotButtonWidget createModSettingsButtonWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
         ButtonsConfig.WidgetButton config = ButtonsConfig.OPEN_SETTINGS_BUTTON;
 
         int buttonX = dimensions.x() - config.size - config.spacing;
@@ -84,7 +85,7 @@ public class ModButtons implements ToggleableFeature {
         );
     }
 
-    private static ItemSlotButtonWidget createBazaarOrdersButtonWidget(WidgetManager.ScreenWidgetDimensions dimensions) {
+    private static @NotNull ItemSlotButtonWidget createBazaarOrdersButtonWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
         ButtonsConfig.WidgetButton config = ButtonsConfig.OPEN_ORDERS_BUTTON;
 
         int buttonX = dimensions.x() - config.size - config.spacing;
@@ -95,7 +96,7 @@ public class ModButtons implements ToggleableFeature {
                 currentButtonY,
                 config.size, config.size,
                 SLOT_ORDERS_BUTTON_TEXTURES,
-                (widget) -> PlayerActionUtil.runCommand("managebazaarorders"),
+                (widget) -> PlayerController.runCommand("managebazaarorders"),
                 Items.BOOK.getDefaultInstance(),
                 Component.literal("Go to Orders (Requires Cookie)")
         );

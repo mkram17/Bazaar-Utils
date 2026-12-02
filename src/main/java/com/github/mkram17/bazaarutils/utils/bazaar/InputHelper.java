@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.SoundUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -82,7 +82,7 @@ public abstract class InputHelper<T> implements ItemButton {
             return Result.CANCELLED;
         }
 
-        SoundUtil.playSound(BUTTON_SOUND, BUTTON_VOLUME);
+        PlayerController.playSound(BUTTON_SOUND, BUTTON_VOLUME);
 
         handleAction(state.get(), this::resetState);
 
