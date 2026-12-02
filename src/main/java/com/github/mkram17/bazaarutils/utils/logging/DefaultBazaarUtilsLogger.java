@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.logging;
 
 import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
 import com.google.common.cache.Cache;
@@ -16,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -504,6 +506,7 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
         return switch (arg) {
             case null -> null;
             case Describable describable -> describable.describe();
+            case Instant instant -> TimeUtil.formatLocalTime(instant.toEpochMilli());
             case Component component -> Util.stripFormatCodes(component.getString());
             case Optional<?> optional -> optional.map(DefaultBazaarUtilsLogger::normalizeArg).orElse("<empty>");
             default -> arg;
