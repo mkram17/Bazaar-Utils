@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -27,11 +28,12 @@ import java.util.stream.Stream;
 
 @Module
 public final class ItemsRepo extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ItemsRepo.class);
 
-    private static final Map<String, ItemStackTemplate> RESOLVED_CACHE = new HashMap<>();
-    private static List<ItemStack> SKYBLOCK_ITEMS_CACHE = List.of();
-    private static boolean SKYBLOCK_REPO_READY = false;
-    private static boolean IN_HYPIXEL_SESSION = false;
+    private static final Map<String, ItemStackTemplate> RESOLVED_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile List<ItemStack> SKYBLOCK_ITEMS_CACHE = List.of();
+    private static volatile boolean SKYBLOCK_REPO_READY = false;
+    private static volatile boolean IN_HYPIXEL_SESSION = false;
 
     public ItemsRepo() {}
 
@@ -87,7 +89,7 @@ public final class ItemsRepo extends BUListener {
             Identifier id = Identifier.tryParse(normalized);
 
             if (id == null) {
-                Util.logMessage("ItemFilter: unparseable tag value '%s', falling back to All".formatted(raw));
+                LOG.warn("Unparseable tag value '{}', falling back to All", raw);
 
                 return new All();
             }
@@ -111,7 +113,19 @@ public final class ItemsRepo extends BUListener {
         SKYBLOCK_ITEMS_CACHE = buildSkyBlockItems();
         SKYBLOCK_REPO_READY = true;
 
-        Util.logMessage("SkyBlock items cache built — %s items".formatted(SKYBLOCK_ITEMS_CACHE.size()));
+        LOG.info("SkyBlock items cache built — {} items", SKYBLOCK_ITEMS_CACHE.size());
+    }
+
+    public static boolean isReady() {
+        return SKYBLOCK_REPO_READY;
+    }
+
+    public static boolean isInHypixelSession() {
+        return IN_HYPIXEL_SESSION;
+    }
+
+    public static int resolvedCacheSize() {
+        return RESOLVED_CACHE.size();
     }
 
     /**
@@ -215,7 +229,7 @@ public final class ItemsRepo extends BUListener {
     }
 
     private static List<ItemStack> getSkyBlockByCategory(String category) {
-        SkyBlockCategory target = SkyBlockCategory.Companion.create(category);
+        SkyBlockCategory target = SkyBlockCategory.Companion.create(category, true);
 
         return skyBlockItems().stream()
                 .filter(stack -> {
@@ -234,7 +248,7 @@ public final class ItemsRepo extends BUListener {
         Map<String, String> conversions = BazaarConversions.getNameToProductIdCache();
 
         if (conversions.isEmpty()) {
-            Util.logMessage("ItemsRepo/bazaar: conversions cache empty — check BazaarConversions/updater init");
+            LOG.warn("Conversions cache empty — check BazaarConversions/updater init");
 
             return List.of();
         }
