@@ -3,13 +3,12 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
@@ -19,6 +18,7 @@ import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
@@ -27,6 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Tracks screen history before assignment; recognised screen types do not guarantee loaded contents. */
 public class ScreenManager {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ScreenManager.class);
+
     @Getter
     private static final ScreenManager instance = new ScreenManager();
 
@@ -43,7 +45,7 @@ public class ScreenManager {
 
     public static void register(ScreenType type) {
         if (!types.add(type)) {
-            Util.notifyError("ScreenType registered twice: " + type, new Throwable());
+            PlayerChat.error(LOG, "screen-type-duplicate", "ScreenType registered twice: " + type, null);
         }
     }
 
@@ -58,10 +60,16 @@ public class ScreenManager {
                 } else {
                     return Optional.of(type);
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception exception) {
+                LOG.debug("ScreenType {} predicate threw for {}", type.name(), screen.getClass().getSimpleName(), exception);
+            }
         }
 
         return Optional.ofNullable(fallback);
+    }
+
+    public static @NotNull String screenId(@NotNull Screen screen) {
+        return String.format("%08x", System.identityHashCode(screen));
     }
 
     private final ScreenHistory history = new ScreenHistory();
@@ -164,9 +172,19 @@ public class ScreenManager {
     }
 
     private void logHistory(String trigger) {
-        if (!NotificationType.GUI.isEnabled()) return;
+        LOG.debug("[{}] {}", trigger.strip(), history.toBreadcrumb());
+    }
 
-        PlayerChat.info("[" + trigger.strip() + "] " + history.toBreadcrumb(), NotificationType.GUI);
+    public @NotNull Optional<String> currentScreenId() {
+        return current().map(context -> screenId(context.screen()));
+    }
+
+    public @NotNull String getBreadcrumb() {
+        return history.toBreadcrumb();
+    }
+
+    public boolean isExpectingServerFollowUp() {
+        return expectingServerFollowUp;
     }
 
     public Optional<ScreenContext> current() {
@@ -258,10 +276,10 @@ public class ScreenManager {
     }
 
     public static void closeScreen() {
-        PlayerChat.info("Closing GUI", NotificationType.GUI);
+        LOG.debug("Closing GUI");
 
         if (getScreen(AbstractContainerScreen.class).isEmpty()) {
-            Util.notifyError("Current screen does not implement HandledScreen", new Throwable());
+            LOG.warn("Current screen does not implement HandledScreen");
 
             return;
         }
@@ -271,7 +289,7 @@ public class ScreenManager {
 
             client.execute(ScreenManager::doCloseScreen);
         } catch (Exception exception) {
-            Util.notifyError("Error closing GUI", exception);
+            PlayerChat.error(LOG, "screen-close-error", "Error closing GUI", exception);
         }
     }
 
@@ -280,7 +298,8 @@ public class ScreenManager {
             Minecraft client = Minecraft.getInstance();
 
             if (client.player == null) {
-                Util.notifyError("Player is null, cannot close screen", new Throwable());
+                LOG.warn("Player is null, cannot close screen");
+
                 return;
             }
 
@@ -288,7 +307,8 @@ public class ScreenManager {
             client.gui.setScreen(null);
             client.player.containerMenu = client.player.inventoryMenu;
         } catch (Exception exception) {
-            Util.notifyError("Error encountered while closing screen with custom method", exception);
+            PlayerChat.error(LOG, "screen-close-custom-error", "Error encountered while closing screen with custom method", exception);
+
             throw new RuntimeException(exception);
         }
     }

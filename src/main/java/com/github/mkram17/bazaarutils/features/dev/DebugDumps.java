@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.dumps.CapturedDump;
 import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpProvider;
 import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.dumps.ScreenSnapshotProvider;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,7 +30,8 @@ public final class DebugDumps {
     private record Snapshot(
             List<DebugDumpProvider> all,
             List<DebugDumpProvider> bundled,
-            Map<DebugDumpTopic, DebugDumpProvider> byTopic
+            Map<DebugDumpTopic, DebugDumpProvider> byTopic,
+            List<ScreenSnapshotProvider> screenProviders
     ) {}
 
     private static volatile @Nullable Snapshot cached;
@@ -48,6 +50,19 @@ public final class DebugDumps {
 
     public static @NotNull Optional<DebugDumpProvider> byTopic(@NotNull DebugDumpTopic topic) {
         return Optional.ofNullable(snapshot().byTopic().get(topic));
+    }
+
+    public static @NotNull List<ScreenSnapshotProvider> screenSnapshotProviders() {
+        return snapshot().screenProviders();
+    }
+
+    public static @Nullable String inspectCommand(@NotNull String screenId) {
+        for (ScreenSnapshotProvider provider : screenSnapshotProviders()) {
+            String command = provider.inspectCommand(screenId);
+            if (command != null) return command;
+        }
+
+        return null;
     }
 
     public static @NotNull Optional<CapturedDump> findCapturedDump(@NotNull String id) {
@@ -78,6 +93,7 @@ public final class DebugDumps {
 
             List<DebugDumpProvider> providers = new ArrayList<>();
             Map<DebugDumpTopic, DebugDumpProvider> topicMap = new EnumMap<>(DebugDumpTopic.class);
+            List<ScreenSnapshotProvider> screenProviders = new ArrayList<>();
 
             for (Object collected : BazaarUtilsDebugDumps.collected) {
                 if (!(collected instanceof DebugDumpProvider provider)) continue;
@@ -90,6 +106,9 @@ public final class DebugDumps {
                 }
 
                 providers.add(provider);
+                if (provider instanceof ScreenSnapshotProvider screenProvider) {
+                    screenProviders.add(screenProvider);
+                }
             }
 
             List<DebugDumpProvider> bundled = providers.stream()
@@ -101,7 +120,8 @@ public final class DebugDumps {
             cached = new Snapshot(
                     List.copyOf(providers),
                     bundled,
-                    Collections.unmodifiableMap(topicMap)
+                    Collections.unmodifiableMap(topicMap),
+                    List.copyOf(screenProviders)
             );
 
             return cached;
