@@ -2,7 +2,6 @@ package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -53,16 +52,6 @@ public final class PlayerChat {
 
     public static void info(@NotNull String message) {
         info(Component.literal(message).withStyle(ChatFormatting.WHITE));
-    }
-
-    public static void info(@NotNull String message, @NotNull NotificationType notificationType) {
-        String callingName = Util.getCallingClassName();
-        String simpleCallingName = callingName.substring(callingName.lastIndexOf(".") + 1);
-        MutableComponent messageText = Component.literal("(" + simpleCallingName + ") ")
-                .withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(message).withStyle(ChatFormatting.DARK_GREEN));
-
-        if (notificationType.isEnabled()) info(messageText);
     }
 
     public static void info(@NotNull Component message) {
