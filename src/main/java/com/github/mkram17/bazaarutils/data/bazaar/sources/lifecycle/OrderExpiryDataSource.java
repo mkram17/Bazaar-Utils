@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderSettlement;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
@@ -78,11 +79,20 @@ public final class OrderExpiryDataSource extends BUListener {
                             .collect(Collectors.toCollection(ArrayList::new)));
 
             for (var delta : deltas) {
+                if (delta instanceof OrderDelta.Update<?> update) {
+                    OrderResolutionAudit.record(
+                            key,
+                            OrderExpiryDataSource.class,
+                            "Expired",
+                            "time-based",
+                            update.after());
+                }
+
                 if (result.bookChanged(delta.productId())
                         && delta instanceof OrderDelta.Update<?> update
                         && update.mutation() instanceof BookMutation.Decrement<?> decrement) {
                     var order = update.before();
-                    PlayerChat.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (order expired)".formatted(
+                    PlayerChat.info("%s — Book decrement: %s %s Δ%d @ %.4f (order expired)".formatted(
                                     origin.describe(),
                                     decrement.type(),
                                     order.productId(), decrement.amount(), order.pricePerItem()),
@@ -99,7 +109,8 @@ public final class OrderExpiryDataSource extends BUListener {
                     .forEach(order -> {
                         new UserOrderEvent.Expired(order, key).post(BazaarUtils.EVENT_BUS);
 
-                        PlayerChat.notifyAll("%s — Expired (time-based): %s".formatted(
+
+                        PlayerChat.info("%s — Expired (time-based): %s".formatted(
                                         origin.describe(), order.describe()),
                                 NotificationType.ORDERDATA);
                     });

@@ -14,7 +14,9 @@ import java.util.function.Supplier;
  */
 public enum DebugDumpTopic {
     GENERAL(null, "general", "General", true, false),
-    SCREEN_HISTORY("screen", "history", "Screen: History", true, true);
+    SCREEN_HISTORY("screen", "history", "Screen: History", true, true),
+    REQUESTS(null, "requests", "Request Buffer", true, false),
+    RESOLUTION(null, "resolution", "Order Resolution & Synthesis", true, false);
 
     private final @Nullable String group;
     private final @NotNull String leaf;
