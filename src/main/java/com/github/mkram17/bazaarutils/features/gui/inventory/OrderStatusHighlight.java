@@ -1,9 +1,10 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory;
 
-import com.github.mkram17.bazaarutils.config.features.DeveloperConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Result;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -13,11 +14,15 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
+import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -32,7 +37,13 @@ import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
 import java.util.*;
 
 @ItemModifier
-public class OrderStatusHighlight implements LoreModifier, SlotHighlight {
+public class OrderStatusHighlight implements LoreModifier, SlotHighlight, DebuggableItemModifier {
+    @DeveloperTool
+    public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
+            "tooltips/order_status",
+            "Shows debug order matching details on order item tooltips."
+    );
+
     private sealed interface HighlightState permits
             HighlightState.Unsettled,
             HighlightState.Settled {
@@ -156,15 +167,71 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight {
                                 highlight.color(), false)));
             }
 
-            if (DeveloperConfig.DEVELOPER_MODE_TOGGLE) {
-                PriceInfo.marketPrice(order.productId(), TransactionType.BUY_ORDER)
-                        .ifPresent(price -> merger.add(Component.literal("[BU] Buy: " + Util.getPrettyString(price) + " coins")));
-                PriceInfo.marketPrice(order.productId(), TransactionType.SELL_OFFER)
-                        .ifPresent(price -> merger.add(Component.literal("[BU] Sell: " + Util.getPrettyString(price) + " coins")));
+            return Result.HANDLED;
+        });
+    }
+
+    public static boolean isDebugTooltipEnabled() {
+        return DEBUG_TOOLTIP.get();
+    }
+
+    @Override
+    public boolean isDebugEnabled() {
+        return isDebugTooltipEnabled();
+    }
+
+    @Override
+    public boolean appliesToDebug(ItemStack stack, @Nullable ScreenContext context) {
+        return RenderedOrdersAPI.get(findSlotIndex(stack, context)).isPresent();
+    }
+
+    @Override
+    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable ScreenContext context) {
+        var order = RenderedOrdersAPI.get(findSlotIndex(stack, context)).orElse(null);
+        if (order == null) return Result.UNMODIFIED;
+
+        boolean expanded = DebuggableItemModifier.isAltDown();
+        String shortId = order.id().toString().substring(0, 6);
+
+        return withMerger(tooltip, merger -> {
+            if (merger.canRead()) {
+                Component title = merger.read();
+
+                merger.add(title.copy().append(Component.literal(" #" + shortId)
+                        .withStyle(style -> style
+                                .withColor(ChatFormatting.DARK_GRAY)
+                                .withBold(false)
+                                .withUnderlined(false)
+                                .withStrikethrough(false)
+                                .withObfuscated(false)
+                                .withItalic(false))));
+            }
+
+            copyAll(merger);
+            space(merger);
+
+            merger.add(DebuggableItemModifier.debugHeader("Order Data", expanded));
+
+            if (expanded) {
+                merger.add(DebuggableItemModifier.debugLine("Status", "%s (%d/%dx, claimed %d)".formatted(
+                        order.status().describe(), order.filledAmount(), order.originalAmount(), order.claimedAmount())));
+
+                String buyStr = formatMarketPrice(order.productId(), TransactionType.BUY_ORDER);
+                String sellStr = formatMarketPrice(order.productId(), TransactionType.SELL_OFFER);
+                merger.add(DebuggableItemModifier.debugLine("Price", "%s (Buy: %s, Sell: %s)".formatted(order.price().describe(), buyStr, sellStr)));
+
+                merger.add(DebuggableItemModifier.debugLine("Slot", order.slotPosition().describe()));
+                merger.add(DebuggableItemModifier.debugLine("Attrib", order.attribution().describe()));
             }
 
             return Result.HANDLED;
         });
+    }
+
+    private static String formatMarketPrice(String productId, TransactionType transaction) {
+        OptionalDouble price = PriceInfo.marketPrice(productId, transaction);
+
+        return price.isPresent() ? Describable.formatPrice(price.getAsDouble()) : "—";
     }
 
     private static Optional<HighlightState> resolveHighlight(int slotIndex) {
