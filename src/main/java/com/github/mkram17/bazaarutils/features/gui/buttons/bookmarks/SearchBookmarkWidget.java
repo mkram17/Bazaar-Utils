@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.ItemSlotButtonWidget;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import com.github.mkram17.bazaarutils.utils.SoundUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -92,7 +92,7 @@ public class SearchBookmarkWidget {
     }
 
     public static void onWidgetLeftClick(Bookmark bookmark) {
-        SoundUtil.playSound(ItemButton.BUTTON_SOUND, ItemButton.BUTTON_VOLUME);
+        PlayerController.playSound(ItemButton.BUTTON_SOUND, ItemButton.BUTTON_VOLUME);
 
         Optional<Integer> inventorySlot = SlotLookup.findScreenSlotByProductId(bookmark.productId());
 
@@ -101,6 +101,6 @@ public class SearchBookmarkWidget {
             return;
         }
 
-        PlayerActionUtil.runCommand("bz " + bookmark.name());
+        PlayerController.runCommand("bz " + bookmark.name());
     }
 }

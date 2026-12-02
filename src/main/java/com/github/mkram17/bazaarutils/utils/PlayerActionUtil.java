@@ -19,13 +19,6 @@ public class PlayerActionUtil {
     private static final Map<String, Component> pendingErrors = new LinkedHashMap<>();
     private static boolean errorRetryScheduled;
 
-    public static void runCommand(String command){
-        Minecraft client = Minecraft.getInstance();
-        if (client.player != null) {
-            client.player.connection.sendCommand(command);
-        }
-    }
-
     static void sendPlayerMessage(Component message){
         if (Minecraft.getInstance().player != null) {
             Minecraft.getInstance().player.sendSystemMessage(message);
