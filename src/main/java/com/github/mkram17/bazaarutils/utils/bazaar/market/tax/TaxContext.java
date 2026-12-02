@@ -3,22 +3,40 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.tax;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.DebugDump;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.DebugDumpBuilder;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.DebugDumpProvider;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.data.MayorPerks;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.info.MayorChangeEvent;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Module
 public class TaxContext extends BUListener {
     private static final double QUAD_TAXES_MULTIPLIER = 4.0;
     private static final double TIER_MATCH_TOLERANCE = 0.01;
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TaxContext.class);
+
+    @DeveloperTool
+    public static final DebugSelect<Boolean> QUAD_TAXES_OVERRIDE = DeveloperTools.nullableSelect(
+            "tax/quad_taxes",
+            "Overrides Derpy 4x Bazaar tax detection.",
+            List.of(true, false),
+            String::valueOf
+    );
 
     private static volatile Boolean cachedQuadTaxes = null;
 
@@ -32,11 +50,40 @@ public class TaxContext extends BUListener {
     }
 
     public static boolean isQuadTaxes() {
+        Boolean override = QUAD_TAXES_OVERRIDE.get();
+        if (override != null) return override;
+
         if (cachedQuadTaxes == null) {
             cachedQuadTaxes = MayorPerks.INSTANCE.getQUAD_TAXES().getActive();
         }
 
         return cachedQuadTaxes;
+    }
+
+    @DebugDump
+    public static final DebugDumpProvider DEBUG_DUMP = DebugDumpProvider.of("tax", 35, TaxContext::buildDebugDump);
+
+    public static @NotNull DebugDumpBuilder.RootDump buildDebugDump() {
+        Boolean quadCached = cachedQuadTaxes;
+        boolean quadLive = MayorPerks.INSTANCE.getQUAD_TAXES().getActive();
+        Boolean quadOverride = QUAD_TAXES_OVERRIDE.get();
+        boolean quadEffective = quadOverride != null ? quadOverride : (quadCached != null ? quadCached : quadLive);
+
+        DebugDumpBuilder.RootDump root = DebugDumpBuilder.root("Bazaar Utils - Tax");
+        root.field("Quad Taxes", "effective=%s (cached=%s, live=%s, override=%s)".formatted(
+                quadEffective, quadCached, quadLive, Objects.requireNonNullElse(quadOverride, "none")));
+
+        ProfileKey.current().ifPresent(key -> {
+            TaxRate base = ProfileFlagsStorage.effectiveBazaarFlipperTier(key).getBaseTax();
+            TaxRate effective = quadEffective ? base.scaled(QUAD_TAXES_MULTIPLIER) : base;
+
+            root.field("Effective Tax", effective.format());
+        });
+
+        long lastWarnMs = LAST_TAX_WARNING_MS.get();
+        root.field("Last Tax Warning", lastWarnMs <= 0L ? "never" : TimeUtil.formatTimestampWithAge(lastWarnMs));
+
+        return root;
     }
 
     /**
@@ -45,7 +92,7 @@ public class TaxContext extends BUListener {
      * etc). Tier is per-profile — see {@link ProfileFlagsStorage.Data#bazaarFlipperTier()}.
      */
     public static @NotNull TaxRate effectiveTax(@NotNull ProfileKey key) {
-        TaxRate base = ProfileFlagsStorage.baseTaxRate(key);
+        TaxRate base = ProfileFlagsStorage.effectiveBazaarFlipperTier(key).getBaseTax();
 
         return isQuadTaxes() ? base.scaled(QUAD_TAXES_MULTIPLIER) : base;
     }
@@ -69,9 +116,11 @@ public class TaxContext extends BUListener {
         for (PlayerAccountUpgrades.BazaarFlipper tier : PlayerAccountUpgrades.BazaarFlipper.values()) {
             if (tier.getBaseTax().matches(normalized, TIER_MATCH_TOLERANCE)) {
                 if (currentTier != tier) {
-                    Util.logMessage("reconcileObservedTax: %s → %s (observed %s%s)"
-                            .formatted(currentTier, tier, observed.format(),
-                                    isQuadTaxes() ? " [quad taxes /4 → " + normalized.format() + "]" : ""));
+                    LOG.info("Flipper tier {} → {} (observed {}{})",
+                            currentTier,
+                            tier,
+                            observed.format(),
+                            isQuadTaxes() ? " [quad taxes /4 → " + normalized.format() + "]" : "");
 
                     ProfileFlagsStorage.markBazaarFlipperTier(key, tier);
                     PlayerChat.info("Bazaar Flipper tier auto-detected as %s from observed tax.".formatted(tier.name()));
@@ -81,8 +130,9 @@ public class TaxContext extends BUListener {
             }
         }
 
-        Util.logMessage("reconcileObservedTax: observed %s (normalized %s) matches no BazaarFlipper tier — ignoring"
-                .formatted(observed.format(), normalized.format()));
+        LOG.warn("Observed tax {} (normalized {}) matches no BazaarFlipper tier — ignoring",
+                observed.format(),
+                normalized.format());
     }
 
     public static void warnTaxMisconfiguration(String context) {
@@ -92,6 +142,9 @@ public class TaxContext extends BUListener {
         if (now - prev < TAX_WARN_COOLDOWN_MS) return;
         if (!LAST_TAX_WARNING_MS.compareAndSet(prev, now)) return;
 
-        Util.notifyError(context + " Open any Bazaar product page with sellable items in your inventory to auto-detect your Bazaar Flipper tier.", null);
+        String msg = context + " Open any Bazaar product page with sellable items in your inventory to auto-detect your Bazaar Flipper tier.";
+
+        LOG.warn(msg);
+        PlayerChat.warn(msg);
     }
 }
