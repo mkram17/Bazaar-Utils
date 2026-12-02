@@ -10,7 +10,6 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -18,6 +17,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -61,7 +61,7 @@ public final class OrderClaimedDataSource extends BUListener {
                 origin,
                 OrderClaimedDataSource.class);
 
-        var resolved = switch (lookup) {
+        ResolvedClaim resolution = switch (lookup) {
             case OrderRequestBuffer.Lookup.Reconciled(var ignored, var by, var source) -> {
                 Util.logMessage("%s — Claim already reconciled by %s: %s %s %dx"
                         .formatted(origin.describe(), source.getSimpleName(), productId, transaction.getSide(), volume));
@@ -118,7 +118,7 @@ public final class OrderClaimedDataSource extends BUListener {
         var delta = OrderRequest.Claim.compose(matched, volume, origin);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
-        PlayerActionUtil.notifyAll("%s — Claim Δ+%d (unclaimed=%d%s): %s".formatted(
+        PlayerChat.info("%s — Claim Δ+%d (unclaimed=%d%s): %s".formatted(
                 origin.describe(), volume, matched.unclaimedFilled(),
                 fillGap > 0 ? ", inferred fillGap=+" + fillGap : "",
                 matched.describe()), NotificationType.ORDERDATA);

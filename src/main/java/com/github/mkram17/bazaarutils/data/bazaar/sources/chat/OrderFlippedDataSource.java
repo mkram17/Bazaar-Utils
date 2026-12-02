@@ -13,7 +13,6 @@ import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -22,6 +21,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
@@ -60,7 +60,7 @@ public final class OrderFlippedDataSource extends BUListener {
                 origin,
                 OrderFlippedDataSource.class);
 
-        var resolved = switch (lookup) {
+        ResolvedFlip resolution = switch (lookup) {
             case OrderRequestBuffer.Lookup.Reconciled(var ignored, var by, var source) -> {
                 Util.logMessage("%s — Flip already reconciled by %s: %s %dx"
                         .formatted(origin.describe(), source.getSimpleName(), productId, flipVolume));
@@ -117,7 +117,7 @@ public final class OrderFlippedDataSource extends BUListener {
                 // order cost: flipVolume * sellPrice - originalAmount * buyPrice.
                 PriceInfo sellPrice = fallback.hasKnownPrice()
                         ? PriceInfo.implied(PriceInfo.truncateNum(
-                                (event.totalProfit + fallback.pricePerItem() * fallback.originalAmount()) / flipVolume), flipVolume)
+                        (event.totalProfit + fallback.pricePerItem() * fallback.originalAmount()) / flipVolume), flipVolume)
                         : PriceInfo.Unknown.INSTANCE;
                 Util.logMessage("%s — Flip resolved via fallback (no request): %s"
                         .formatted(origin.describe(), fallback.describe()));
@@ -141,7 +141,7 @@ public final class OrderFlippedDataSource extends BUListener {
         int crossed = delta.newSell().filledAmount();
         int restingVolume = delta.newSell().originalAmount() - crossed;
 
-        PlayerActionUtil.notifyAll("%s — Flipped %s %dx: buy @ %s → sell @ %s (Δprofit/unit=%.4f)".formatted(
+        PlayerChat.info("%s — Flipped %s %dx: buy @ %s → sell @ %s (Δprofit/unit=%.4f)".formatted(
                 origin.describe(), productId, flipVolume,
                 matchedBuy.price().describe(), price.describe(), profitPerUnit), NotificationType.ORDERDATA);
 
@@ -149,13 +149,13 @@ public final class OrderFlippedDataSource extends BUListener {
             double pricePerUnit = price.pricePerItem();
 
             if (restingVolume > 0) {
-                PlayerActionUtil.notifyAll("%s — Book place: %s %s Δ%d @ %.4f (flip)".formatted(
+                PlayerChat.info("%s — Book place: %s %s Δ%d @ %.4f (flip)".formatted(
                         origin.describe(), type,
                         productId, restingVolume, pricePerUnit), NotificationType.BAZAARDATA);
             }
 
             if (crossed > 0) {
-                PlayerActionUtil.notifyAll("%s — Book walk: %s %s Δ%d crossed ≤ %.4f (flip)".formatted(
+                PlayerChat.info("%s — Book walk: %s %s Δ%d crossed ≤ %.4f (flip)".formatted(
                         origin.describe(), oppositeType,
                         productId, crossed, pricePerUnit), NotificationType.BAZAARDATA);
             }

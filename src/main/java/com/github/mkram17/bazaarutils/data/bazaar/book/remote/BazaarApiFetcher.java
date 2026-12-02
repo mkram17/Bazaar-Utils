@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.*;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
 import net.minecraft.client.Minecraft;
 
@@ -150,7 +151,7 @@ public final class BazaarApiFetcher {
             return;
         }
 
-        PlayerActionUtil.notifyAll("API snapshot received — ts=" + snapshotTs + " (Δ" + (snapshotTs - previousSnapshotTs) + "ms)", NotificationType.BAZAARDATA);
+        PlayerChat.info("API snapshot received — ts=" + snapshotTs + " (Δ" + (snapshotTs - previousSnapshotTs) + "ms)", NotificationType.BAZAARDATA);
     }
 
     private static void handleUnchangedSnapshot(long snapshotTs) {

@@ -7,10 +7,10 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
@@ -41,7 +41,7 @@ public final class OrderRequestAPI extends BUListener {
             return false;
         }
 
-        PlayerActionUtil.notifyAll("Request submitted: " + request.describe(), NotificationType.ORDERDATA);
+        PlayerChat.info("Request submitted: " + request.describe(), NotificationType.ORDERDATA);
 
         return true;
     }
@@ -89,7 +89,7 @@ public final class OrderRequestAPI extends BUListener {
         if (aborted.isEmpty()) {
             Util.logMessage("OrderRequestAPI: abort missed — no pending %s request".formatted(type.getSimpleName()));
         } else {
-            PlayerActionUtil.notifyAll("Request aborted: " + aborted.get().describe(), NotificationType.ORDERDATA);
+            PlayerChat.info("Request aborted: " + aborted.get().describe(), NotificationType.ORDERDATA);
         }
 
         return aborted;
@@ -101,7 +101,7 @@ public final class OrderRequestAPI extends BUListener {
                 aborted -> {
                     Util.logMessage("Aborted request on Bazaar error (%s): %s"
                             .formatted(event.message, aborted.describe()));
-                    PlayerActionUtil.notifyAll(
+                    PlayerChat.info(
                             "Request aborted: " + aborted.describe(), NotificationType.ORDERDATA);
                 },
                 () -> Util.logMessage("OrderRequestAPI: Bazaar error (%s) with no pending request to abort".formatted(event.message))

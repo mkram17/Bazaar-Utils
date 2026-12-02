@@ -10,7 +10,6 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -18,6 +17,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -74,7 +74,7 @@ public final class OrderCancelledDataSource extends BUListener {
                 origin,
                 OrderCancelledDataSource.class);
 
-        var resolved = switch (lookup) {
+        ResolvedCancel resolution = switch (lookup) {
             case OrderRequestBuffer.Lookup.Reconciled(var ignored, var by, var source) -> {
                 Util.logMessage("%s — Cancel already reconciled by %s: %s (%s)"
                         .formatted(origin.describe(), source.getSimpleName(), transaction.getPriceType(), refunded.describe()));
@@ -128,7 +128,7 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var delta = OrderRequest.Cancel.compose(matched, origin);
 
-        PlayerActionUtil.notifyAll("%s — Cancelled: %s".formatted(origin.describe(), delta.after().describe()), NotificationType.ORDERDATA);
+        PlayerChat.info("%s — Cancelled: %s".formatted(origin.describe(), delta.after().describe()), NotificationType.ORDERDATA);
 
         var storageOp = UserOrdersStorage.StorageOp.replace(delta.before(), ignored -> delta.after())
                 .then(UserOrdersStorage.StorageOp.reindexIfOffsets(delta.before(), delta.after()));
@@ -147,7 +147,7 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var outcome = delta.mutation().apply(delta.productId(), origin);
         if (outcome.changed()) {
-            PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (cancelled)".formatted(
+            PlayerChat.info("%s — Book decrement: %s %s Δ%d @ %.4f (cancelled)".formatted(
                     origin.describe(),
                     transaction.getPriceType(),
                     matched.productId(), matched.unfilledAmount(), matched.pricePerItem()), NotificationType.BAZAARDATA);

@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
@@ -68,7 +68,7 @@ public final class BazaarConversions {
 
             CACHE.set(new ConversionCache(nameToId, idToName));
 
-            PlayerActionUtil.notifyAll("Resource cache loaded — %d entries".formatted(nameToId.size()), NotificationType.BAZAARDATA);
+            PlayerChat.info("Resource cache loaded — %d entries".formatted(nameToId.size()), NotificationType.BAZAARDATA);
         } catch (Exception exception) {
             Util.notifyError("Failed to load resource cache — most features will not work. Try /bu updateresources or restart the game.", exception);
             CACHE.set(ConversionCache.EMPTY);

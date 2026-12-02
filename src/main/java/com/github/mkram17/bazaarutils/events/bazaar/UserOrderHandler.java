@@ -6,7 +6,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataBatchUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -91,17 +91,17 @@ public final class UserOrderHandler extends BUListener {
     private void checkOrder(ProfileKey key, Order order, List<Order> userOrders, Map<UUID, PricingPosition.PositionContext> known) {
         var current = order.positionContext(userOrders).orElse(null);
         if (current == null) {
-            PlayerActionUtil.notifyAll("%s — no market data, position check skipped".formatted(order.describe()), NotificationType.ORDERDATA);
+            PlayerChat.info("%s — no market data, position check skipped".formatted(order.describe()), NotificationType.ORDERDATA);
             return;
         }
 
         var previous = known.put(order.id(), current);
         if (Objects.equals(current, previous)) {
-            PlayerActionUtil.notifyAll("%s — position unchanged (%s)".formatted(order.describe(), current), NotificationType.ORDERDATA);
+            PlayerChat.info("%s — position unchanged (%s)".formatted(order.describe(), current), NotificationType.ORDERDATA);
             return;
         }
 
-        PlayerActionUtil.notifyAll("%s — transition: %s → %s".formatted(order.describe(), previous, current), NotificationType.ORDERDATA);
+        PlayerChat.info("%s — transition: %s → %s".formatted(order.describe(), previous, current), NotificationType.ORDERDATA);
 
         new UserOrderPositionEvent(key, order, current, previous).post(EVENT_BUS);
     }

@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryObservation;
@@ -122,7 +122,7 @@ public final class PageOrderParser {
 
         if (NotificationType.GUI.isEnabled()) {
             for (var entry : result) {
-                PlayerActionUtil.notifyAll(
+                PlayerChat.info(
                         "Slot#%d attr=%s exp=%b → %s %s %dx @ %.4f | filled=%d claimable=%d claimed=%d".formatted(
                                 entry.item().slotIndex(),
                                 entry.attribution(),
@@ -231,7 +231,7 @@ public final class PageOrderParser {
                 int vendorDerivedFill = Math.clamp(exactFill.getAsInt(), clampedClaimable, totalAmount);
 
                 if (vendorDerivedFill != correctedFill && NotificationType.GUI.isEnabled()) {
-                    PlayerActionUtil.notifyAll("Slot#%d — vendor breakdown corrected fill %d → %d (%d contributors, exact)".formatted(
+                    PlayerChat.info("Slot#%d — vendor breakdown corrected fill %d → %d (%d contributors, exact)".formatted(
                             item.slotIndex(), correctedFill, vendorDerivedFill, contributors.contributions().size()), NotificationType.GUI);
                 }
 
@@ -247,7 +247,7 @@ public final class PageOrderParser {
 
         Optional<OrderInfo> info = OrderInfo.of(productName, side, price, totalAmount, true);
         if (info.isEmpty()) {
-            PlayerActionUtil.notifyAll("Could not resolve '%s' — try /bu updateresources or restart the game.".formatted(productName));
+            PlayerChat.info("Could not resolve '%s' — try /bu updateresources or restart the game.".formatted(productName));
 
             return null;
         }

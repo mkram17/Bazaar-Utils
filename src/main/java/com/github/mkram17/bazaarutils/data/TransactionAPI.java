@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.Util;
@@ -18,6 +17,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -69,7 +69,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
                 .ifPresentOrElse(
                         info -> {
                             PENDING.set(info);
-                            PlayerActionUtil.notifyAll("Buy confirmation captured: %s %dx@%.4f".formatted(
+                            PlayerChat.info("Buy confirmation captured: %s %dx@%.4f".formatted(
                                     info.getName(), info.getVolume(), info.getPricePerItem()), NotificationType.GUI);
                         },
                         TransactionAPI::clear
@@ -93,7 +93,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
                 .ifPresentOrElse(
                         info -> {
                             PENDING.set(info);
-                            PlayerActionUtil.notifyAll("Sell confirmation captured: %s %dx@%.4f".formatted(
+                            PlayerChat.info("Sell confirmation captured: %s %dx@%.4f".formatted(
                                     info.getName(), info.getVolume(), info.getPricePerItem()), NotificationType.GUI);
                         },
                         TransactionAPI::clear

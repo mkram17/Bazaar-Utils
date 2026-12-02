@@ -10,7 +10,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -76,7 +76,7 @@ public final class OrderExpiryDataSource extends BUListener {
                             for (var order : entry.getValue()) {
                                 if (order.unfilledAmount() <= 0) continue;
                                 var transaction = TransactionType.of(order.side(), TransactionType.Method.ORDER);
-                                PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (order expired)".formatted(
+                                PlayerChat.info("%s — Book decrement: %s %s Δ%d @ %.4f (order expired)".formatted(
                                                 origin.describe(),
                                                 transaction.getPriceType(),
                                                 order.productId(), order.unfilledAmount(), order.pricePerItem()),
@@ -101,7 +101,7 @@ public final class OrderExpiryDataSource extends BUListener {
                     .forEach(order -> {
                         new UserOrderEvent.Expired(order, key).post(BazaarUtils.EVENT_BUS);
 
-                        PlayerActionUtil.notifyAll("%s — Expired (time-based): %s".formatted(
+                        PlayerChat.info("%s — Expired (time-based): %s".formatted(
                                         origin.describe(), order.describe()),
                                 NotificationType.ORDERDATA);
                     });

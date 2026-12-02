@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
@@ -44,7 +44,7 @@ public final class InstantSellParser {
     public static SellableItemList parseInstantSellOrders(ItemInfo instantSellItem) {
         var parsed = SellableItemList.parse(instantSellItem, "parseInstantSellOrders");
 
-        PlayerActionUtil.notifyAll(
+        PlayerChat.info(
                 "InstantSell (overview page) parsed: %d known items | %d folded to \"Other Items\""
                         .formatted(parsed.items().size(), parsed.otherItems().map(SellableItemList.OtherItems::volume).orElse(0)),
                 NotificationType.GUI);
@@ -140,7 +140,7 @@ public final class InstantSellParser {
             Optional<OrderInfo> result = OrderInfo.of(product, TransactionType.Side.BUY, pricePerUnit, volume, false);
 
             if (result.isEmpty()) {
-                PlayerActionUtil.notifyAll("Could not resolve '%s' — try /bu updateresources or restart the game.".formatted(product));
+                PlayerChat.info("Could not resolve '%s' — try /bu updateresources or restart the game.".formatted(product));
                 return Optional.empty();
             }
 
@@ -153,7 +153,7 @@ public final class InstantSellParser {
                 }
             }
 
-            PlayerActionUtil.notifyAll(
+            PlayerChat.info(
                     "InstantSell (item page) parsed: %s %dx@%.4f".formatted(result.get().getName(), result.get().getVolume(), result.get().getPricePerItem()),
                     NotificationType.GUI);
 
