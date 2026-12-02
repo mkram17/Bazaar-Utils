@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.update.UpdateUtil;
 import com.teamresourceful.resourcefulconfig.api.loader.Configurator;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
@@ -42,8 +43,14 @@ public class BazaarUtils implements ClientModInitializer {
 
     public static final ResourcefulConfig CONFIG = ConfigUtil.register(CONFIGURATOR);
 
-    public static EventBus EVENT_BUS = SkyBlockAPI.getEventBus();
-    public static ScheduledExecutorService BUExecutorService = Executors.newSingleThreadScheduledExecutor();
+    public static final EventBus EVENT_BUS = SkyBlockAPI.getEventBus();
+
+    public static final ScheduledExecutorService BUExecutorService = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "BazaarUtils-Worker");
+        thread.setDaemon(true);
+
+        return thread;
+    });
 
     static {
         BazaarUtilsPreInitModules.init();
@@ -52,6 +59,8 @@ public class BazaarUtils implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         EVENT_BUS.register(this);
+
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BUExecutorService.shutdown());
 
         BUCompatibilityHelper.initializePatches();
 
