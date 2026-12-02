@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
 import com.github.mkram17.bazaarutils.utils.storage.profile.ProfileStorage;
 import com.google.gson.Gson;
@@ -29,6 +29,8 @@ import java.util.function.Function;
  * {@link DataStorage}, {@link ProfileStorage}, and {@link PagedProfileStorage}.
  */
 public final class JsonStorageIO {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(JsonStorageIO.class);
+
     private static final String VERSION_KEY = "@bazaarutils:version";
     private static final String DATA_KEY = "@bazaarutils:data";
 
@@ -57,7 +59,7 @@ public final class JsonStorageIO {
             try {
                 flusher.run();
             } catch (Exception e) {
-                Util.logError("Failed to flush " + name + " during client shutdown", e);
+                LOG.error("Failed to flush {} during client shutdown", name, e);
             }
         }
     }
@@ -94,7 +96,7 @@ public final class JsonStorageIO {
 
         boolean migrated = fileVersion < targetVersion;
         if (migrated) {
-            Util.logMessage("Migrating %s v%d → v%d".formatted(path.getFileName(), fileVersion, targetVersion));
+            LOG.info("Migrating {} v{} → v{}", path.getFileName(), fileVersion, targetVersion);
         }
 
         for (int v = fileVersion; v < targetVersion; v++) {
@@ -161,9 +163,9 @@ public final class JsonStorageIO {
                 Files.move(path, backup);
             }
 
-            Util.logMessage("Backed up unreadable data to %s".formatted(backup.getFileName()));
+            LOG.warn("Backed up unreadable data to {}", backup.getFileName());
         } catch (IOException exception) {
-            Util.logError("Failed to back up unreadable data at %s".formatted(path), exception);
+            LOG.error("Failed to back up unreadable data at {}", path, exception);
         }
     }
 }

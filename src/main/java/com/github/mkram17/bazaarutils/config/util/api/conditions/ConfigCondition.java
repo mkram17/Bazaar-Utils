@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 
 import java.util.Optional;
 
@@ -87,7 +88,10 @@ public interface ConfigCondition {
         try {
             return cls.getDeclaredConstructor().newInstance();
         } catch (Exception e) {
-            return instance -> true;
+            BazaarUtilsLogger.of(ConfigCondition.class)
+                    .warn("Failed to instantiate ConfigCondition {}, failing open", cls.getName(), e);
+
+            return TOP;
         }
     }
 

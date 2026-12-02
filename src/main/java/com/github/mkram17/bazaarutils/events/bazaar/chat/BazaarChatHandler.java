@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.RegexSwitch;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.chat.ChatReceivedEvent;
@@ -29,6 +30,8 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  */
 @Module
 public final class BazaarChatHandler extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarChatHandler.class);
+
     private static final String BAZAAR_PREFIX = "[Bazaar] ";
 
     private static final Pattern BUY_ORDER_CREATED = Pattern.compile("^\\[Bazaar\\] Buy Order Setup! (?<amount>[\\d,]+)x (?<item>.+?) for (?<price>[\\d,.]+) coins");
@@ -71,7 +74,7 @@ public final class BazaarChatHandler extends BUListener {
         if (!message.startsWith(BAZAAR_PREFIX)) return;
 
         if (isErrorMessage(message)) {
-            Util.logMessage("Chat message filtered (contains 'Error'): %s".formatted(message));
+            LOG.warn("Chat message filtered (contains 'Error'): {}", message);
 
             post(new BazaarChatEvent.Error.Generic(now(), message));
 
@@ -81,96 +84,96 @@ public final class BazaarChatHandler extends BUListener {
         try {
             DISPATCH.against(message);
         } catch (NumberFormatException exception) {
-            Util.logError("Failed to parse numeric capture in Bazaar chat message: %s".formatted(message), exception);
+            LOG.error("Failed to parse numeric capture in Bazaar chat message: {}", message, exception);
         }
     }
 
     private static void handleBuyOrderCreated(Matcher matcher) {
-        Util.logMessage("BUY_ORDER_CREATED — item=%s price=%s amount=%s".formatted(matcher.group("item"), matcher.group("price"), matcher.group("amount")));
+        LOG.debug("BUY_ORDER_CREATED — item={} price={} amount={}", matcher.group("item"), matcher.group("price"), matcher.group("amount"));
 
         post(new BazaarChatEvent.BuyOrderCreated(now(), itemName(matcher.group("item")), coins(matcher.group("price")), amount(matcher.group("amount"))));
     }
 
     private static void handleSellOfferCreated(Matcher matcher) {
-        Util.logMessage("SELL_OFFER_CREATED — item=%s price=%s amount=%s".formatted(matcher.group("item"), matcher.group("price"), matcher.group("amount")));
+        LOG.debug("SELL_OFFER_CREATED — item={} price={} amount={}", matcher.group("item"), matcher.group("price"), matcher.group("amount"));
 
         post(new BazaarChatEvent.SellOfferCreated(now(), itemName(matcher.group("item")), coins(matcher.group("price")), amount(matcher.group("amount"))));
     }
 
     private static void handleBuyOrderCancelled(Matcher matcher) {
-        Util.logMessage("BUY_ORDER_CANCELLED — coins=%s".formatted(matcher.group("coins")));
+        LOG.debug("BUY_ORDER_CANCELLED — coins={}", matcher.group("coins"));
 
         post(new BazaarChatEvent.BuyOrderCancelled(now(), coins(matcher.group("coins"))));
     }
 
     private static void handleSellOfferCancelled(Matcher matcher) {
-        Util.logMessage("SELL_OFFER_CANCELLED — item=%s amount=%s".formatted(matcher.group("item"), matcher.group("amount")));
+        LOG.debug("SELL_OFFER_CANCELLED — item={} amount={}", matcher.group("item"), matcher.group("amount"));
 
         post(new BazaarChatEvent.SellOfferCancelled(now(), itemName(matcher.group("item")), amount(matcher.group("amount"))));
     }
 
     private static void handleFilledBuyOrder(Matcher matcher) {
-        Util.logMessage("BUY_ORDER_FILLED — item=%s amount=%s".formatted(matcher.group("item"), matcher.group("amount")));
+        LOG.debug("BUY_ORDER_FILLED — item={} amount={}", matcher.group("item"), matcher.group("amount"));
 
         post(new BazaarChatEvent.BuyOrderFilled(now(), itemName(matcher.group("item")), amount(matcher.group("amount"))));
     }
 
     private static void handleFilledSellOffer(Matcher matcher) {
-        Util.logMessage("SELL_OFFER_FILLED — item=%s amount=%s".formatted(matcher.group("item"), matcher.group("amount")));
+        LOG.debug("SELL_OFFER_FILLED — item={} amount={}", matcher.group("item"), matcher.group("amount"));
 
         post(new BazaarChatEvent.SellOfferFilled(now(), itemName(matcher.group("item")), amount(matcher.group("amount"))));
     }
 
     private static void handleBuyOrderClaim(Matcher matcher) {
-        Util.logMessage("BUY_ORDER_CLAIMED — item=%s price=%s amount=%s coins=%s".formatted(matcher.group("item"), matcher.group("price"), matcher.group("amount"), matcher.group("coins")));
+        LOG.debug("BUY_ORDER_CLAIMED — item={} price={} amount={} coins={}", matcher.group("item"), matcher.group("price"), matcher.group("amount"), matcher.group("coins"));
 
         post(new BazaarChatEvent.BuyOrderClaimed(now(), itemName(matcher.group("item")), amount(matcher.group("amount")), coins(matcher.group("coins")), coins(matcher.group("price"))));
     }
 
     private static void handleSellOfferClaim(Matcher matcher) {
-        Util.logMessage("SELL_OFFER_CLAIMED — item=%s price=%s amount=%s coins=%s".formatted(matcher.group("item"), matcher.group("price"), matcher.group("amount"), matcher.group("coins")));
+        LOG.debug("SELL_OFFER_CLAIMED — item={} price={} amount={} coins={}", matcher.group("item"), matcher.group("price"), matcher.group("amount"), matcher.group("coins"));
 
         post(new BazaarChatEvent.SellOfferClaimed(now(), itemName(matcher.group("item")), amount(matcher.group("amount")), coins(matcher.group("coins")), coins(matcher.group("price"))));
     }
 
     private static void handleInstantBuyAction(Matcher matcher) {
-        Util.logMessage("INSTANT_BUY — item=%s price=%s amount=%s".formatted(matcher.group("item"), matcher.group("price"), matcher.group("amount")));
+        LOG.debug("INSTANT_BUY — item={} price={} amount={}", matcher.group("item"), matcher.group("price"), matcher.group("amount"));
 
         post(new BazaarChatEvent.InstantBuy(now(), itemName(matcher.group("item")), coins(matcher.group("price")), amount(matcher.group("amount"))));
     }
 
     private static void handleInstantSellAction(Matcher matcher) {
-        Util.logMessage("INSTANT_SELL — item=%s amount=%s coins=%s".formatted(matcher.group("item"), matcher.group("amount"), matcher.group("coins")));
+        LOG.debug("INSTANT_SELL — item={} amount={} coins={}", matcher.group("item"), matcher.group("amount"), matcher.group("coins"));
 
         post(new BazaarChatEvent.InstantSell(now(), itemName(matcher.group("item")), coins(matcher.group("coins")), amount(matcher.group("amount"))));
     }
 
     private static void handleBuyOrderFlip(Matcher matcher) {
-        Util.logMessage("ORDER_FLIPPED — item=%s profit=%s amount=%s".formatted(matcher.group("item"), matcher.group("profit"), matcher.group("amount")));
+        LOG.debug("ORDER_FLIPPED — item={} profit={} amount={}", matcher.group("item"), matcher.group("profit"), matcher.group("amount"));
 
         post(new BazaarChatEvent.BuyOrderFlipped(now(), itemName(matcher.group("item")), amount(matcher.group("amount")), coins(matcher.group("profit"))));
     }
 
     private static void handleFlipPriceTooLow(Matcher matcher) {
-        Util.logMessage("ERROR_FLIP_PRICE_TOO_LOW — price=%s oldPrice=%s".formatted(matcher.group("price"), matcher.group("oldPrice")));
+        LOG.debug("ERROR_FLIP_PRICE_TOO_LOW — price={} oldPrice={}", matcher.group("price"), matcher.group("oldPrice"));
 
         post(new BazaarChatEvent.Error.FlipPriceTooLow(now(), matcher.group(0), coins(matcher.group("price")), coins(matcher.group("oldPrice"))));
     }
 
     private static void handlePriceNotCompetitive(Matcher matcher) {
-        Util.logMessage("ERROR_PRICE_NOT_COMPETITIVE — %s".formatted(matcher.group(0)));
+        LOG.debug("ERROR_PRICE_NOT_COMPETITIVE — {}", matcher.group(0));
 
         post(new BazaarChatEvent.Error.PlacementPriceNotCompetitive(now(), matcher.group(0)));
     }
 
     private static void handleNotEnoughSpaceToClaim(Matcher matcher) {
-        Util.logMessage("ERROR_NOT_ENOUGH_SPACE_TO_CLAIM — %s".formatted(matcher.group(0)));
+        LOG.debug("ERROR_NOT_ENOUGH_SPACE_TO_CLAIM — {}", matcher.group(0));
 
         post(new BazaarChatEvent.Error.NotEnoughSpaceToClaim(now(), matcher.group(0)));
     }
 
     private static void handleUnclaimedGoodsOnCancel(Matcher matcher) {
-        Util.logMessage("ERROR_UNCLAIMED_GOODS_ON_CANCEL — %s".formatted(matcher.group(0)));
+        LOG.debug("ERROR_UNCLAIMED_GOODS_ON_CANCEL — {}", matcher.group(0));
 
         post(new BazaarChatEvent.Error.UnclaimedGoodsOnCancel(now(), matcher.group(0)));
     }

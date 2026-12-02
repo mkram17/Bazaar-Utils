@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import net.minecraft.network.chat.Component;
@@ -35,6 +36,7 @@ import java.util.regex.Pattern;
  * </pre>
  */
 public final class TransactionConfirmationParser {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TransactionConfirmationParser.class);
 
     /** "Price per unit: 3.8 coins" — the raw pre-tax unit price. */
     private static final Pattern PRICE_PATTERN = Pattern.compile("Price per unit: (?<price>[\\d,.]+) coins");
@@ -74,6 +76,8 @@ public final class TransactionConfirmationParser {
                     ? Optional.of(PriceInfo.truncateNum(raw))
                     : Optional.empty();
         } catch (NumberFormatException ignored) {
+            LOG.trace("Ignored non-numeric flip sign input '{}'", input);
+
             return Optional.empty();
         }
     }
@@ -105,8 +109,8 @@ public final class TransactionConfirmationParser {
             List<String> plainLore = lore.stream()
                     .map(line -> Util.stripFormatCodes(line.getString()))
                     .toList();
-            Util.logMessage("parse: pattern miss (side=%s) — price='%s' volume='%s' product='%s' lore=%s"
-                    .formatted(side, priceStr, volumeStr, product, plainLore));
+            LOG.warn("Pattern miss (side={}) — price='{}' volume='{}' product='{}' lore={}",
+                    side, priceStr, volumeStr, product, plainLore);
 
             return Optional.empty();
         }
@@ -117,7 +121,7 @@ public final class TransactionConfirmationParser {
 
             return OrderInfo.of(product, side, price, volume, true);
         } catch (Exception exception) {
-            Util.logError("parse: arithmetic failed (side=%s) — price='%s' volume='%s'".formatted(side, priceStr, volumeStr), exception);
+            LOG.error("Arithmetic failed (side={}) — price='{}' volume='{}'", side, priceStr, volumeStr, exception);
 
             return Optional.empty();
         }

@@ -1,10 +1,11 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.mojang.serialization.Codec;
@@ -24,6 +25,8 @@ public record SellableItemList(
         List<OrderInfo> items,
         Optional<OtherItems> otherItems
 ) {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SellableItemList.class);
+
     public static final SellableItemList EMPTY = new SellableItemList(List.of(), Optional.empty());
 
     public SellableItemList {
@@ -68,7 +71,8 @@ public record SellableItemList(
                 // Items with no buy orders appear with 0 quantity — skip them
                 // rather than dividing by zero or producing a meaningless order.
                 if (volume <= 0) {
-                    Util.logMessage("%s: skipping '%s' — non-positive quantity (%d)".formatted(logContext, product, volume));
+                    LOG.debug("{}: skipping '{}' — non-positive quantity ({})", logContext, product, volume);
+
                     continue;
                 }
 
@@ -81,14 +85,15 @@ public record SellableItemList(
                     Optional<OrderInfo> result = OrderInfo.of(product, TransactionType.Side.BUY, pricePerUnit, volume, false);
 
                     if (result.isEmpty()) {
-                        PlayerChat.info("Could not resolve '%s' — try /bu updateresources or restart the game.".formatted(product));
+                        BazaarConversions.reportUnresolvedProduct(LOG, product);
+
                         continue;
                     }
 
                     items.add(result.get());
                 }
             } catch (Exception exception) {
-                Util.logError("%s: failed to parse lore line — value=[%s]".formatted(logContext, plain), exception);
+                LOG.error("{}: failed to parse lore line — value=[{}]", logContext, plain, exception);
             }
         }
 

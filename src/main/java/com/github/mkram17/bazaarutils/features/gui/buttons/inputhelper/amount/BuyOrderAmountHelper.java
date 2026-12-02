@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.config.util.api.annotations.ContainerSlot;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -13,6 +12,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
@@ -31,6 +31,7 @@ import java.util.stream.IntStream;
 @Getter
 @ConfigObject
 public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount implements ListEntryInfoProvider {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BuyOrderAmountHelper.class);
     @ConfigEntry(
             id = "item_id",
             translation = "bazaarutils.config.buttons.button.container.item_id.label"
@@ -140,7 +141,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
             }
 
             competitive = Math.max(PriceInfo.MINIMUM_PRICE, emptyMarketPrice);
-            Util.logMessage("%s.computeMaxValue: book empty for %s — using fallback price %.1f".formatted(name, state.productInfo().getProductId(), competitive));
+            LOG.debug("{}.computeMaxValue: book empty for {} — using fallback price {}", name, state.productInfo().getProductId(), competitive);
         }
 
         int amountCanAfford = (int) Math.min(state.purse() / competitive, 71680);

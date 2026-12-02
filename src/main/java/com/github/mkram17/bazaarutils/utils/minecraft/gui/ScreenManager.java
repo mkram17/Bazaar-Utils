@@ -45,7 +45,7 @@ public class ScreenManager {
 
     public static void register(ScreenType type) {
         if (!types.add(type)) {
-            PlayerChat.error(LOG, "screen-type-duplicate", "ScreenType registered twice: " + type, null);
+            LOG.error("ScreenType registered twice: {}", type);
         }
     }
 

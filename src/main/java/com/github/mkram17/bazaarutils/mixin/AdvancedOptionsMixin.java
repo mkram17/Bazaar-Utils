@@ -22,15 +22,9 @@ import java.util.Optional;
 
 @Mixin(value = Options.class, remap = false)
 public class AdvancedOptionsMixin {
+
     @Unique
-    private static final LoadingCache<Class<? extends ConfigCondition>, ConfigCondition> CONDITION_CACHE =
-            CacheBuilder.newBuilder().build(CacheLoader.from(cls -> {
-                try {
-                    return cls.getDeclaredConstructor().newInstance();
-                } catch (Exception e) {
-                    return owner -> true;
-                }
-            }));
+    private static final LoadingCache<Class<? extends ConfigCondition>, ConfigCondition> CONDITION_CACHE = CacheBuilder.newBuilder().build(CacheLoader.from(ConfigCondition::of));
 
     @Redirect(
             method = "populateOptions",
@@ -57,7 +51,6 @@ public class AdvancedOptionsMixin {
     @Unique
     private static boolean hiddenFromStore(Object key) {
         return ConfigElementFieldStore.get(key)
-                .filter(ctx -> ctx.field().isAnnotationPresent(ShowIf.class))
                 .map(ctx -> hiddenByCondition(ctx.field(), ctx.owner()))
                 .orElse(false);
     }
