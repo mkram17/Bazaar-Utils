@@ -34,6 +34,7 @@ public final class ConvertNameDeveloperCommand implements BazaarUtilsCommand {
 
     private int convertNameToId(CommandContext<FabricClientCommandSource> context) {
         String name = StringArgumentType.getString(context, "item name").replaceAll("_", " ");
+
         ProductInfo.fromDisplayName(name).ifPresentOrElse(
                 info -> PlayerChat.info(name + ": " + info.getProductId()),
                 () -> PlayerChat.info("Could not find product ID for " + name)

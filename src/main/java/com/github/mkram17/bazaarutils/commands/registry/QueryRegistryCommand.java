@@ -7,9 +7,12 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.LevelReconciliation;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.DebugDumpBuilder;
+import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -17,7 +20,10 @@ import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -80,11 +86,13 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
                                             String rawRange = StringArgumentType.getString(context, "range");
                                             Optional<int[]> boundsOpt = parseRange(rawRange);
                                             if (boundsOpt.isEmpty()) {
-                                                PlayerChat.info("Invalid range: '" + rawRange + "' (expected e.g. 1..5, ..10, 3.., or 5)");
+                                                PlayerChat.warn("Invalid range: '" + rawRange + "' (expected e.g. 1..5, ..10, 3.., or 5)");
+
                                                 return 0;
                                             }
 
                                             int[] bounds = boundsOpt.get();
+
                                             return printBook(context, type, bounds[0], bounds[1]);
                                         })
                                 )
@@ -97,7 +105,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
 
         var bookOpt = BazaarDataQuery.product(productId);
         if (bookOpt.isEmpty()) {
-            PlayerChat.info("No data for: " + productId);
+            PlayerChat.warn("No data for: " + productId);
 
             return 0;
         }
@@ -111,6 +119,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
 
         reconciled.summary().ifPresent(summary -> {
             Component summaryComp = formatSummary(summary);
+
             plainCopy.append('\n').append(Util.stripFormatCodes(summaryComp.getString()));
             body.append(Component.literal("\n")).append(summaryComp);
         });
@@ -226,7 +235,8 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
             case "instabuy" -> PriceType.INSTABUY;
             case "instasell" -> PriceType.INSTASELL;
             default -> {
-                PlayerChat.info("Invalid price type: '" + raw + "' (expected instabuy or instasell)");
+                PlayerChat.warn("Invalid price type: '" + raw + "' (expected instabuy or instasell)");
+
                 yield null;
             }
         };
