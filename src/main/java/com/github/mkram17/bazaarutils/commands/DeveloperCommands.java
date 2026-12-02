@@ -14,7 +14,7 @@ import net.minecraft.ChatFormatting;
 import java.util.List;
 
 @Command
-public final class DeveloperCommands implements BUCommand {
+public final class DeveloperCommands implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "developer";
 
@@ -22,8 +22,8 @@ public final class DeveloperCommands implements BUCommand {
     public final Component description = Component.literal("Toggles developer mode.").withStyle(ChatFormatting.GRAY);
 
     @Override
-    public List<BUCommand> getSubcommands() {
-        return BUCommand.childrenOf(DeveloperCommands.class);
+    public List<BazaarUtilsCommand> getSubcommands() {
+        return BazaarUtilsCommand.childrenOf(DeveloperCommands.class);
     }
 
 

@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.commands.deprecated;
 
-import com.github.mkram17.bazaarutils.commands.BUCommand;
+import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import lombok.Getter;
@@ -9,7 +9,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 @Command
 @Deprecated
-public final class DeprecatedCustomOrdersCommand implements BUCommand {
+public final class DeprecatedCustomOrdersCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "customorders";
 

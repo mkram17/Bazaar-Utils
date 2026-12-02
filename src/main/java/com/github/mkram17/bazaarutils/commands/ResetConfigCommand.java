@@ -17,7 +17,7 @@ import net.minecraft.network.chat.MutableComponent;
  * {@code confirm} argument, which the warning offers as a clickable.
  */
 @Command
-public final class ResetConfigCommand implements BUCommand {
+public final class ResetConfigCommand implements BazaarUtilsCommand {
     private static final String CONFIRM = "confirm";
 
     @Getter
