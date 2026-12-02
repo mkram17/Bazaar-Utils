@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.FillInference;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
@@ -111,6 +112,13 @@ public final class OrderExpiryDataSource extends BUListener {
                     .filter(order -> expiredById.containsKey(order.id()))
                     .forEach(order -> {
                         new UserOrderEvent.Expired(order, key).post(BazaarUtils.EVENT_BUS);
+
+                        OrderResolutionAudit.record(
+                                key,
+                                OrderExpiryDataSource.class,
+                                "Expired %s %s".formatted(order.productId(), order.side()),
+                                "time-based",
+                                order.describe());
 
                         PlayerChat.info("%s — Expired (time-based): %s".formatted(
                                         origin.describe(), order.describe()),

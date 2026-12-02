@@ -617,12 +617,16 @@ public record Order(
 
     // ── Display ───────────────────────────────────────────────────────────────
 
+    public @NotNull String shortId() {
+        return id().toString().substring(0, 6);
+    }
+
     @Override
     public @NotNull String describe() {
-        return "#%s %s %s %s/%dx@%s %s %s | %s".formatted(
-                id().toString().substring(0, 6),
+        return "#%s %s %s %s/%dx@%s claimed=%d %s %s | %s".formatted(
+                shortId(),
                 productId(), side(), fill().describe(), originalAmount(),
-                price().describe(), slotPosition().describe(), attribution().describe(),
+                price().describe(), claimedAmount(), slotPosition().describe(), attribution().describe(),
                 status().describe());
     }
 }
