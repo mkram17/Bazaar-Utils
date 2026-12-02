@@ -12,7 +12,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import java.util.List;
 
 @Module
-public final class BazaarUtilsCommand implements BUCommand {
+public final class RootCommand implements BUCommand {
     @Getter
     public final String commandName = "bazaarutils";
 
@@ -22,7 +22,7 @@ public final class BazaarUtilsCommand implements BUCommand {
 
     private static final List<String> PREFIXES = List.of("bazaarutils", "bu");
 
-    public BazaarUtilsCommand() {
+    public RootCommand() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 registerWithCommands(dispatcher, getSubcommands())
         );
