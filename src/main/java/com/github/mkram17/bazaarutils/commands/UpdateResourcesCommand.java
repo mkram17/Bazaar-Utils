@@ -10,7 +10,7 @@ import net.minecraft.ChatFormatting;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 @Command
-public final class UpdateResourcesCommand implements BUCommand {
+public final class UpdateResourcesCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "updateresources";
 

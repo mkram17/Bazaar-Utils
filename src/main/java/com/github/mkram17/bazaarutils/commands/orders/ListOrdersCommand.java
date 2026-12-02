@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.commands.orders;
 
-import com.github.mkram17.bazaarutils.commands.BUCommand;
+import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.OrdersCommands;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
@@ -18,7 +18,7 @@ import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.NotNull;
 
 @Command(parent = OrdersCommands.class)
-public final class ListOrdersCommand implements BUCommand {
+public final class ListOrdersCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "list";
 

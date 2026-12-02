@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 @Command
-public final class RegistryCommands implements BUCommand {
+public final class RegistryCommands implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "registry";
 
@@ -24,8 +24,8 @@ public final class RegistryCommands implements BUCommand {
     }
 
     @Override
-    public List<BUCommand> getSubcommands() {
-        return BUCommand.childrenOf(RegistryCommands.class);
+    public List<BazaarUtilsCommand> getSubcommands() {
+        return BazaarUtilsCommand.childrenOf(RegistryCommands.class);
     }
 
     @Override

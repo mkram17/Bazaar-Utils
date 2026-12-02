@@ -10,11 +10,12 @@ import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 @Command
-public final class DeveloperCommands implements BUCommand {
+public final class DeveloperCommands implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "developer";
 
@@ -22,8 +23,8 @@ public final class DeveloperCommands implements BUCommand {
     public final Component description = Component.literal("Toggles developer mode.").withStyle(ChatFormatting.GRAY);
 
     @Override
-    public List<BUCommand> getSubcommands() {
-        return BUCommand.childrenOf(DeveloperCommands.class);
+    public List<BazaarUtilsCommand> getSubcommands() {
+        return BazaarUtilsCommand.childrenOf(DeveloperCommands.class);
     }
 
 
@@ -34,7 +35,7 @@ public final class DeveloperCommands implements BUCommand {
         return base.executes(this::toggleDeveloperMode);
     }
 
-    private int toggleDeveloperMode(CommandContext<FabricClientCommandSource> context) {
+    private int toggleDeveloperMode(@NotNull CommandContext<FabricClientCommandSource> context) {
         DeveloperConfig.DEVELOPER_MODE_TOGGLE = !DeveloperConfig.DEVELOPER_MODE_TOGGLE;
 
         ConfigUtil.scheduleConfigSave();

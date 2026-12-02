@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.commands.orders;
 
-import com.github.mkram17.bazaarutils.commands.BUCommand;
+import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.OrdersCommands;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Optional;
 
 @Command(parent = OrdersCommands.class)
-public final class QueryOrderCommand implements BUCommand {
+public final class QueryOrderCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "info";
 

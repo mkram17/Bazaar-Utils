@@ -13,7 +13,7 @@ import net.minecraft.ChatFormatting;
 import org.jetbrains.annotations.NotNull;
 
 @Command
-public final class HelpCommand implements BUCommand {
+public final class HelpCommand implements BazaarUtilsCommand {
 
     @Getter public final String commandName = "help";
     @Getter public final Component description = Component.literal("Lists all available commands.").withStyle(ChatFormatting.GRAY);
@@ -29,7 +29,7 @@ public final class HelpCommand implements BUCommand {
         MutableComponent message = Component.literal("BazaarUtils Commands\n").withStyle(ChatFormatting.GOLD);
 
         message.append(Component.literal("---------------------\n").withStyle(ChatFormatting.DARK_GRAY));
-        for (BUCommand command : root.getSubcommands()) {
+        for (BazaarUtilsCommand command : root.getSubcommands()) {
             appendCommand(message, command, "/bu");
         }
         message.append(Component.literal("---------------------").withStyle(ChatFormatting.DARK_GRAY));
@@ -39,7 +39,7 @@ public final class HelpCommand implements BUCommand {
         return 1;
     }
 
-    private void appendCommand(@NotNull MutableComponent message, @NotNull BUCommand command, @NotNull String path) {
+    private void appendCommand(@NotNull MutableComponent message, @NotNull BazaarUtilsCommand command, @NotNull String path) {
         String fullPath = path + " " + command.getCommandName();
 
         message.append(Component.literal(fullPath).withStyle(ChatFormatting.GREEN));
@@ -47,7 +47,7 @@ public final class HelpCommand implements BUCommand {
         message.append(command.getDescription());
         message.append(Component.literal("\n"));
 
-        for (BUCommand sub : command.getSubcommands()) {
+        for (BazaarUtilsCommand sub : command.getSubcommands()) {
             appendCommand(message, sub, fullPath);
         }
     }
