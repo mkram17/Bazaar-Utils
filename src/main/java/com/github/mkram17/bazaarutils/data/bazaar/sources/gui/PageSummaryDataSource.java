@@ -11,7 +11,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -66,7 +66,7 @@ public final class PageSummaryDataSource extends BUListener {
         boolean settled = !FillInference.settle(List.of(outcome), origin, FillInference.Eligibility.SESSION).changedProducts().isEmpty();
         boolean changed = outcome.changed() || settled;
 
-        PlayerActionUtil.notifyAll(
+        PlayerChat.info(
                 "%s: %s — %d ask levels, %d bid levels".formatted(
                         origin.describe(),
                         productId,

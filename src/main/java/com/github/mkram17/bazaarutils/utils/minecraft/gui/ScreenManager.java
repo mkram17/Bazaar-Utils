@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
@@ -166,7 +166,7 @@ public class ScreenManager {
     private void logHistory(String trigger) {
         if (!NotificationType.GUI.isEnabled()) return;
 
-        PlayerActionUtil.notifyAll("[" + trigger.strip() + "] " + history.toBreadcrumb(), NotificationType.GUI);
+        PlayerChat.info("[" + trigger.strip() + "] " + history.toBreadcrumb(), NotificationType.GUI);
     }
 
     public Optional<ScreenContext> current() {
@@ -258,7 +258,7 @@ public class ScreenManager {
     }
 
     public static void closeScreen() {
-        PlayerActionUtil.notifyAll("Closing GUI", NotificationType.GUI);
+        PlayerChat.info("Closing GUI", NotificationType.GUI);
 
         if (getScreen(AbstractContainerScreen.class).isEmpty()) {
             Util.notifyError("Current screen does not implement HandledScreen", new Throwable());

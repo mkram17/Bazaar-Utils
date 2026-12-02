@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.config.features.DeveloperConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
 import com.google.gson.JsonObject;
@@ -114,12 +114,12 @@ public final class BazaarConversionsUpdater extends BUListener {
 
                     if (!latestSha.equals(MetadataConfig.RESOURCES_SHA)) {
                         Util.logMessage("Resource update available — downloading (sha=%s)".formatted(latestSha));
-                        if (manual) PlayerActionUtil.notifyAll("New resources found, downloading...");
+                        if (manual) PlayerChat.info("New resources found, downloading...");
 
                         downloadAndReplace(downloadUrl, latestSha);
                     } else {
                         Util.logMessage("Resources up to date (sha=%s)".formatted(latestSha));
-                        if (manual) PlayerActionUtil.notifyAll("Resources are already up-to-date.");
+                        if (manual) PlayerChat.info("Resources are already up-to-date.");
                     }
                 }
             } catch (Exception exception) {
@@ -163,7 +163,7 @@ public final class BazaarConversionsUpdater extends BUListener {
             BazaarConversions.load(readResourceJson());
 
             Util.logMessage("Resources updated successfully — sha=%s".formatted(latestSha));
-            PlayerActionUtil.notifyAll("Successfully updated Bazaar resources!");
+            PlayerChat.info("Successfully updated Bazaar resources!");
         } catch (Exception exception) {
             Util.notifyError("Failed to download resource update", exception);
             try {

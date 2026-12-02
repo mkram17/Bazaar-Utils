@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.Util;
@@ -20,6 +19,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -96,7 +96,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
         switch (TransactionConfirmationParser.parse(side, confirmItem)) {
             case ParsedConfirmation.Submitted submitted -> {
                 PENDING.set(submitted);
-                PlayerActionUtil.notifyAll("%s confirmation captured: %s".formatted(
+                PlayerChat.info("%s confirmation captured: %s".formatted(
                         side, submitted.describe()), NotificationType.GUI);
             }
             case ParsedConfirmation.Malformed ignored -> clear();

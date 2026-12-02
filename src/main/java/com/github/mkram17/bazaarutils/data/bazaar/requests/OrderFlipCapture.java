@@ -9,7 +9,6 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
@@ -20,6 +19,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLa
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 
@@ -59,7 +59,7 @@ public final class OrderFlipCapture extends BUListener {
 
         Order buy = matchedBuy.get();
 
-        PlayerActionUtil.notifyAll("Flip price captured: %s %dx@%s".formatted(
+        PlayerChat.info("Flip price captured: %s %dx@%s".formatted(
                 buy.productId(), buy.unclaimedFilled(), submittedPrice.describe()), NotificationType.GUI);
 
         ProfileKey key = ProfileKey.current().orElse(null);

@@ -6,7 +6,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -70,7 +70,7 @@ public final class BookmarkUtil extends BUListener {
                 .filter(bookmark -> bookmark.productId().equals(info.getProductId()))
                 .findFirst().orElse(null);
 
-        PlayerActionUtil.notifyAll("%s — bookmarked=%b".formatted(info, existing != null), NotificationType.FEATURE);
+        PlayerChat.info("%s — bookmarked=%b".formatted(info, existing != null), NotificationType.FEATURE);
 
         currentPage = new PageContext(info, stack, name, existing);
     }

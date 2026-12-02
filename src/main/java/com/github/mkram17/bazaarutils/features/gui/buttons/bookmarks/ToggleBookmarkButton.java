@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
@@ -83,7 +83,7 @@ public class ToggleBookmarkButton extends BUListener implements ItemButton {
             BookmarkUtil.setCurrentBookmark(bookmark);
         }
 
-        PlayerActionUtil.notifyAll("%s bookmark: %s".formatted(page.isBookmarked() ? "removed" : "added", page.name()), NotificationType.FEATURE);
+        PlayerChat.info("%s bookmark: %s".formatted(page.isBookmarked() ? "removed" : "added", page.name()), NotificationType.FEATURE);
 
         retriggerModifier();
     }

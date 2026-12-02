@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.misc;
 
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.google.gson.*;
 import de.hysky.skyblocker.config.SkyblockerConfig;
@@ -141,15 +141,15 @@ public class BUCompatibilityHelper {
         }
         try {
             boolean currentValue = isSkyblockerBazaarOverlayEnabled();
-            PlayerActionUtil.notifyAll("Skyblocker Bazaar Overlay current state: " + currentValue, NotificationType.GUI);
+            PlayerChat.info("Skyblocker Bazaar Overlay current state: " + currentValue, NotificationType.GUI);
 
             if (currentValue) {
                 SkyblockerConfigManager.update((config) -> config.uiAndVisuals.searchOverlay.enableBazaar = false);
-                PlayerActionUtil.notifyAll("Attempting to disable Skyblocker Bazaar Overlay...", NotificationType.GUI);
+                PlayerChat.info("Attempting to disable Skyblocker Bazaar Overlay...", NotificationType.GUI);
 
-                PlayerActionUtil.notifyAll("Disabled Skyblocker Bazaar search overlay.", NotificationType.GUI);
+                PlayerChat.info("Disabled Skyblocker Bazaar search overlay.", NotificationType.GUI);
             } else {
-                PlayerActionUtil.notifyAll("Skyblocker Bazaar Overlay already disabled.", NotificationType.GUI);
+                PlayerChat.info("Skyblocker Bazaar Overlay already disabled.", NotificationType.GUI);
             }
         } catch (NoClassDefFoundError | NoSuchFieldError | Exception e) {
             Util.notifyError("Failed to access or modify Skyblocker config setting.", e);
@@ -166,7 +166,7 @@ public class BUCompatibilityHelper {
                 Util.logMessage("Attempting to enable Skyblocker Bazaar Overlay...");
                 SkyblockerConfigManager.update((x) -> x.uiAndVisuals.searchOverlay.enableBazaar = true);
 
-                PlayerActionUtil.notifyAll("Enabled Skyblocker Bazaar search overlay.", NotificationType.GUI);
+                PlayerChat.info("Enabled Skyblocker Bazaar search overlay.", NotificationType.GUI);
             } else {
                 Util.logMessage("Skyblocker Bazaar Overlay already enabled.");
             }

@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.commands;
 
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -38,7 +38,7 @@ public final class ResetConfigCommand implements BazaarUtilsCommand {
                 .withStyle(ChatFormatting.WHITE)
                 .append(Component.literal("Click here to confirm.").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
 
-        PlayerActionUtil.notifyChatCommand(message, "bu resetconfig " + CONFIRM);
+        PlayerChat.command(message, "bu resetconfig " + CONFIRM);
 
         return 1;
     }
@@ -46,7 +46,7 @@ public final class ResetConfigCommand implements BazaarUtilsCommand {
     private int reset(CommandContext<FabricClientCommandSource> context) {
         ConfigUtil.resetToDefaults();
 
-        PlayerActionUtil.notifyAll(Component.literal("Settings reset to defaults.").withStyle(ChatFormatting.GREEN));
+        PlayerChat.info(Component.literal("Settings reset to defaults.").withStyle(ChatFormatting.GREEN));
 
         return 1;
     }

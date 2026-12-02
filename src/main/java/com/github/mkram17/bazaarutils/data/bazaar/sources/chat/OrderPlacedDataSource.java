@@ -14,7 +14,6 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -25,6 +24,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -76,7 +76,7 @@ public final class OrderPlacedDataSource extends BUListener {
                 origin,
                 OrderPlacedDataSource.class);
 
-        var resolved = switch (lookup) {
+        ResolvedPlacement resolution = switch (lookup) {
             case OrderRequestBuffer.Lookup.Reconciled(var ignored, var by, var source) -> {
                 Util.logMessage("%s — Placement already reconciled by %s: %s %s %dx"
                         .formatted(origin.describe(), source.getSimpleName(), productId, transaction.getSide(), volume));
@@ -129,16 +129,16 @@ public final class OrderPlacedDataSource extends BUListener {
         int crossed = order.filledAmount();
         int restingVolume = volume - crossed;
 
-        PlayerActionUtil.notifyAll("%s — Placed: %s".formatted(origin.describe(), order.describe()), NotificationType.ORDERDATA);
+        PlayerChat.info("%s — Placed: %s".formatted(origin.describe(), order.describe()), NotificationType.ORDERDATA);
 
         if (restingVolume > 0) {
-            PlayerActionUtil.notifyAll("%s — Book place: %s %s Δ%d @ %.4f%s".formatted(
+            PlayerChat.info("%s — Book place: %s %s Δ%d @ %.4f%s".formatted(
                     origin.describe(), type,
                     productId, restingVolume, pricePerUnit, price.isExact() ? "" : "~"), NotificationType.BAZAARDATA);
         }
 
         if (crossed > 0) {
-            PlayerActionUtil.notifyAll("%s — Book walk: %s %s Δ%d crossed ≤ %.4f".formatted(
+            PlayerChat.info("%s — Book walk: %s %s Δ%d crossed ≤ %.4f".formatted(
                     origin.describe(), oppositeType,
                     productId, crossed, pricePerUnit), NotificationType.BAZAARDATA);
         }

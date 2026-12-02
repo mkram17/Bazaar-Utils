@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.testsupport.MarketDataFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.DataComponentMap;
@@ -79,7 +79,7 @@ class SellLoreParserTest {
     @Test
     void productPageParsesCommaSeparatedAmountAndDecimalTotal() {
         try (var market = new MarketDataFixture();
-             var notifications = Mockito.mockStatic(PlayerActionUtil.class)) {
+             var notifications = Mockito.mockStatic(PlayerChat.class)) {
             var result = InstantSellParser.parseProductPageOrder(productStack("Amount: 1,234x", "Total: 12,345.6 coins"))
                     .orElseThrow();
             assertEquals(1, result.items().size());
@@ -95,7 +95,7 @@ class SellLoreParserTest {
     @ValueSource(strings = {"Amount: 0x", "Amount: unknown", "There are no Buy Orders!", "Inventory: None"})
     void productPageWithNoSellableQuantityOrInvalidAmountReturnsEmpty(String amountLine) {
         try (var market = new MarketDataFixture();
-             var notifications = Mockito.mockStatic(PlayerActionUtil.class)) {
+             var notifications = Mockito.mockStatic(PlayerChat.class)) {
             assertTrue(InstantSellParser.parseProductPageOrder(productStack(amountLine, "Total: 10 coins")).isEmpty());
         }
     }
