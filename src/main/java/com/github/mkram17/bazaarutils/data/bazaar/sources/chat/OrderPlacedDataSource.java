@@ -98,7 +98,7 @@ public final class OrderPlacedDataSource extends BUListener {
 
                 if (fallbackPrice == null) {
                     LOG.warn("Placement skipped (no request & sell price recovery failed): {} vol={} totalCoins={}",
-                            productId, volume, Describable.formatPrice(totalCoins));
+                            productId, volume, Describable.price(totalCoins));
 
                     yield null;
                 }
@@ -128,24 +128,24 @@ public final class OrderPlacedDataSource extends BUListener {
         int crossed = order.filledAmount();
         int restingVolume = volume - crossed;
 
-        LOG.info("Placed: {}", order);
+        LOG.debug("Placed: {}", order);
         OrderResolutionAudit.record(
                 key,
                 OrderPlacedDataSource.class,
-                "Placed %s %s %dx".formatted(productId, transaction.getSide(), volume),
-                requestId != null ? "request" : "fallback",
-                order.describe());
+                "Placed %dx".formatted(volume),
+                requestId != null ? "request(" + requestId.toString().substring(0, 8) + ")" : "fallback",
+                order);
 
         if (restingVolume > 0) {
             LOG.debug("Book place: {} {} Δ{} @ {}{}",
                     type, productId, restingVolume,
-                    (Describable) () -> Describable.formatPrice(pricePerUnit), price.isExact() ? "" : "~");
+                    Describable.price(pricePerUnit), price.isExact() ? "" : "~");
         }
 
         if (crossed > 0) {
             LOG.debug("Book walk: {} {} Δ{} crossed ≤ {}",
                     oppositeType, productId, crossed,
-                    (Describable) () -> Describable.formatPrice(pricePerUnit));
+                    Describable.price(pricePerUnit));
         }
 
         var outcome = delta.mutation().apply(delta.productId(), origin);
@@ -176,7 +176,7 @@ public final class OrderPlacedDataSource extends BUListener {
         return PriceInfo.fromDisplayedTotal(totalCoins, volume)
                 .orElseGet(() -> {
                     LOG.warn("Buy order price inversion found no matching 0.1-tick (totalCoins={}, vol={}) — falling back to implied",
-                            Describable.formatPrice(totalCoins), volume);
+                            Describable.price(totalCoins), volume);
                     return PriceInfo.implied(totalCoins / volume, volume);
                 });
     }

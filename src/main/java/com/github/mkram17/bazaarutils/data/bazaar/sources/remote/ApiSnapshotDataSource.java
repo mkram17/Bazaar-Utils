@@ -8,18 +8,20 @@ import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataBatchUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.*;
 
 @DataSource
 public final class ApiSnapshotDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ApiSnapshotDataSource.class);
+
     public ApiSnapshotDataSource() {}
 
     @Subscription(priority = Priority.FIRST)
@@ -57,10 +59,7 @@ public final class ApiSnapshotDataSource extends BUListener {
         if (!changed.isEmpty()) {
             new BazaarDataBatchUpdateEvent(changed, origin).post(BazaarUtils.EVENT_BUS);
 
-            PlayerChat.info(
-                    "%s — %d products changed".formatted(origin.describe(), changed.size()),
-                    NotificationType.BAZAARDATA
-            );
+            LOG.debug("API snapshot ts={}: {} product(s) changed", TimeUtil.localTime(event.getTimestamp()), changed.size());
         }
     }
 

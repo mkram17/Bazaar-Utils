@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.data.bazaar;
 
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,6 +19,8 @@ import java.util.Set;
  * at {@link #product(String)}.
  */
 public final class BazaarDataQuery {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarDataQuery.class);
+
     private BazaarDataQuery() {}
 
     /** Resolves {@code productId} to a live {@link ProductBook}, or empty if unknown or not yet loaded. */
@@ -29,7 +31,7 @@ public final class BazaarDataQuery {
         if (data != null) return Optional.of(new ProductBook(data));
 
         if (!ProductInfo.isValidProductId(productId)) {
-            Util.logMessage("Query skipped — invalid product ID: %s".formatted(productId));
+            LOG.debug("Query skipped — invalid product ID: {}", productId);
         }
 
         return Optional.empty();

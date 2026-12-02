@@ -101,7 +101,7 @@ public final class OrderFlippedDataSource extends BUListener {
                 if (fallback == null) {
                     LOG.debug("Flip skipped (no request & no matching buy order): {} vol={} profitPerUnit={}",
                             productId, flipVolume,
-                            (Describable) () -> Describable.formatPrice(profitPerUnit));
+                            Describable.price(profitPerUnit));
 
                     yield null;
                 }
@@ -134,13 +134,13 @@ public final class OrderFlippedDataSource extends BUListener {
                 ? price.pricePerItem() - matchedBuy.pricePerItem()
                 : profitPerUnit;
 
-        LOG.info("Flipped {} {}x: buy @ {} → sell @ {} (Δprofit/unit={})",
+        LOG.debug("Flipped {} {}x: buy @ {} → sell @ {} (Δprofit/unit={})",
                 productId, flipVolume,
-                matchedBuy.price(), price, (Describable) () -> Describable.formatPrice(unitProfitDelta));
+                matchedBuy.price(), price, Describable.price(unitProfitDelta));
         OrderResolutionAudit.recordFlip(
                 key,
                 OrderFlippedDataSource.class,
-                "Flipped %s %dx".formatted(productId, flipVolume),
+                "Flipped %dx".formatted(flipVolume),
                 resolution.path(),
                 delta.buyAfter(),
                 delta.newSell());
@@ -151,13 +151,13 @@ public final class OrderFlippedDataSource extends BUListener {
             if (restingVolume > 0) {
                 LOG.debug("Book place: {} {} Δ{} @ {} (flip)",
                         type, productId, restingVolume,
-                        (Describable) () -> Describable.formatPrice(pricePerUnit));
+                        Describable.price(pricePerUnit));
             }
 
             if (crossed > 0) {
                 LOG.debug("Book walk: {} {} Δ{} crossed ≤ {} (flip)",
                         oppositeType, productId, crossed,
-                        (Describable) () -> Describable.formatPrice(pricePerUnit));
+                        Describable.price(pricePerUnit));
             }
         }
 

@@ -9,13 +9,13 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
@@ -31,6 +31,7 @@ import java.util.UUID;
  */
 @Module
 public final class OrderPlaceCapture extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderPlaceCapture.class);
 
     @Subscription(priority = Priority.LOW)
     @OnlyOnSkyBlock
@@ -55,14 +56,14 @@ public final class OrderPlaceCapture extends BUListener {
                         ? fallback
                         : null);
         if (confirmation == null) {
-            Util.logMessage("OrderPlaceCapture: confirm click dropped (unparseable-confirmation)");
+            LOG.debug("Confirm click dropped (unparseable-confirmation)");
 
             return;
         }
 
         ProfileKey key = ProfileKey.current().orElse(null);
         if (key == null) {
-            Util.logMessage("OrderPlaceCapture: confirm click dropped (no-profile)");
+            LOG.debug("Confirm click dropped (no-profile)");
 
             return;
         }

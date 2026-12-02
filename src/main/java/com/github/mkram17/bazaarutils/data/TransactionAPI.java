@@ -4,10 +4,8 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
@@ -15,11 +13,11 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -45,6 +43,8 @@ import java.util.stream.Collectors;
  */
 @Module
 public final class TransactionAPI extends BUListener implements ScreenConstrained {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TransactionAPI.class);
+
     private static final ScreenMatcher<BazaarScreenType> CONFIRM_FLOW = BazaarScreenMatcher.of(
             BazaarScreenType.BUY_ORDER_CONFIRMATION,
             BazaarScreenType.SELL_OFFER_CONFIRMATION);
@@ -74,8 +74,8 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
         ItemStack carried = event.getScreen().getMenu().getCarried();
         if (!carried.isEmpty()) {
             clear();
-            Util.logMessage("Ignoring %s confirmation container load with item on cursor (carried=%s)"
-                    .formatted(side, describeStack(carried)));
+            LOG.debug("Ignoring {} confirmation container load with item on cursor (carried={})",
+                    side, describeStack(carried));
 
             return;
         }
@@ -96,8 +96,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
         switch (TransactionConfirmationParser.parse(side, confirmItem)) {
             case ParsedConfirmation.Submitted submitted -> {
                 PENDING.set(submitted);
-                PlayerChat.info("%s confirmation captured: %s".formatted(
-                        side, submitted.describe()), NotificationType.GUI);
+                LOG.debug("{} confirmation captured: {}", side, submitted.describe());
             }
             case ParsedConfirmation.Malformed ignored -> clear();
         }
@@ -122,21 +121,21 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
 
     private static void clear() {
         ParsedConfirmation.Submitted value = PENDING.getAndSet(null);
-        if (value != null) Util.logMessage("Pending transaction cleared: " + value.name());
+        if (value != null) LOG.debug("Pending transaction cleared: {}", value.name());
     }
 
     private static void reportMissingConfirmSlot(
             TransactionType.Side side, BazaarSlots.BazaarSlot expectedSlot, Container container, ItemStack carried) {
         ItemInfo rawSlot = expectedSlot.ref().query(container).first(container).orElse(null);
         if (rawSlot != null && TransactionConfirmationParser.isInvalidConfirmationLore(rawSlot)) {
-            Util.logMessage("%s confirmation screen shows invalid/rejected order at slot#%d: %s"
-                    .formatted(side, rawSlot.slotIndex(), describeSlot(rawSlot)));
+            LOG.debug("{} confirmation screen shows invalid/rejected order at slot#{}: {}",
+                    side, rawSlot.slotIndex(), describeSlot(rawSlot));
 
             return;
         }
 
-        Util.logMessage("%s confirmation screen visible but confirm slot did not match (rawSlot=%s carried=%s)"
-                .formatted(side, describeSlot(rawSlot), describeStack(carried)));
+        LOG.warn("{} confirmation screen visible but confirm slot did not match (rawSlot={} carried={})",
+                side, describeSlot(rawSlot), describeStack(carried));
     }
 
     private static String describeSlot(@Nullable ItemInfo item) {

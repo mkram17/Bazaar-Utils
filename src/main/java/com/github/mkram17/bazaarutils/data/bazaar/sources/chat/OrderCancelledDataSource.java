@@ -125,13 +125,13 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var delta = OrderRequest.Cancel.compose(matched, origin, refunded, storage);
 
-        LOG.info("Cancelled: {}", delta.after());
+        LOG.debug("Cancelled: {}", delta.after());
         OrderResolutionAudit.record(
                 key,
                 OrderCancelledDataSource.class,
-                "Cancelled %s %s".formatted(matched.productId(), transaction.getSide()),
+                "Cancelled",
                 resolution.path(),
-                delta.after().describe());
+                delta.after());
 
         var storageOp = UserOrdersStorage.StorageOp.replace(delta.before(), ignored -> delta.after())
                 .then(UserOrdersStorage.StorageOp.reindexIfOffsets(delta.before(), delta.after()));
@@ -146,7 +146,7 @@ public final class OrderCancelledDataSource extends BUListener {
                 LOG.debug("Book decrement: {} {} Δ{} @ {} (cancelled)",
                         transaction.getPriceType(),
                         matched.productId(), decrement.amount(),
-                        (Describable) () -> Describable.formatPrice(matched.pricePerItem()));
+                        Describable.price(matched.pricePerItem()));
             }
 
             var result = FillInference.applyAndSettle(key, List.of(outcome), origin, storageOp);
@@ -157,7 +157,7 @@ public final class OrderCancelledDataSource extends BUListener {
             OrderRequestAPI.reconcile(key, requestId, origin, OrderCancelledDataSource.class);
         }
 
-        delta.events(key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
+        delta.events(key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
 
         if (bookChanged) {
             new BazaarDataUpdateEvent(delta.productId(), origin).post(BazaarUtils.EVENT_BUS);

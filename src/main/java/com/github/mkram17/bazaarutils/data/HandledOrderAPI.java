@@ -6,13 +6,13 @@ import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -36,6 +36,8 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @Module
 public final class HandledOrderAPI extends BUListener implements ScreenConstrained {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(HandledOrderAPI.class);
+
     private static final ScreenMatcher<BazaarScreenType> MANAGEMENT_FLOW = BazaarScreenMatcher.of(
             BazaarScreenType.ORDER_OPTIONS,
             BazaarScreenType.COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT);
@@ -56,17 +58,19 @@ public final class HandledOrderAPI extends BUListener implements ScreenConstrain
         Order order = RenderedOrdersAPI.get(event.getSlot().getContainerSlot()).orElse(null);
 
         if (order == null) {
-            Util.logMessage("Focused order cleared — no order at clicked slot");
             clear();
 
             return;
         }
 
-        if (OrdersPageLayout.classifyClick(order, event) == OrdersPageLayout.ClickAction.OPTIONS) {
+        OrdersPageLayout.ClickAction action = OrdersPageLayout.classifyClick(order, event);
+        if (action == OrdersPageLayout.ClickAction.OPTIONS) {
             FOCUSED.set(order);
 
-            Util.logMessage("Focused order captured for options: " + order.describe());
+            LOG.debug("Focused order captured for options: {}", order);
         } else {
+            LOG.debug("Slot#{} click did not open options (action={} order={})",
+                    event.getSlot().getContainerSlot(), action, order);
             clear();
         }
     }
@@ -95,6 +99,6 @@ public final class HandledOrderAPI extends BUListener implements ScreenConstrain
 
     private static void clear() {
         Order value = FOCUSED.getAndSet(null);
-        if (value != null) Util.logMessage("Focused order cleared: " + value.describe());
+        if (value != null) LOG.debug("Focused order cleared: {}", value);
     }
 }

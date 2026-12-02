@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.data.TransactionAPI;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
-import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DebugDump;
@@ -30,7 +29,9 @@ import java.util.List;
 @Module
 public final class OrderResolutionAudit extends BUListener {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderResolutionAudit.class);
+
     private static final int CAPACITY = 20;
+
     private static final BoundedHistory<Entry> HISTORY = new BoundedHistory<>(CAPACITY);
 
     @DebugDump
@@ -44,7 +45,7 @@ public final class OrderResolutionAudit extends BUListener {
 
         List<Entry> entries = recent();
 
-        var root = DebugDumpBuilder.root("Bazaar Utils - Order Resolution & Synthesis (last 20)");
+        var root = DebugDumpBuilder.root("Bazaar Utils - Order Resolution & Synthesis (last " + CAPACITY + ")");
         if (focusedOpt.isPresent() || confirmOpt.isPresent()) {
             root.section("Staged Now", staged -> staged
                     .field("focused", focusedOpt.map(Order::describe).orElse("none"))
@@ -73,9 +74,6 @@ public final class OrderResolutionAudit extends BUListener {
                             OrderDumpFormatter.appendOrderFields(sellSection, entry.secondaryOrder(), true);
                         });
                     }
-                    if (entry.detail() != null && !entry.detail().isBlank()) {
-                        nested.field("detail", entry.detail());
-                    }
                 });
             }
         });
@@ -90,17 +88,8 @@ public final class OrderResolutionAudit extends BUListener {
             @NotNull String summary,
             @NotNull String path,
             @Nullable Order order,
-            @Nullable Order secondaryOrder,
-            @Nullable String detail
-    ) implements Describable {
-        @Override
-        public @NotNull String describe() {
-            String base = "%s [%s]: %s (%s)".formatted(source, profileName, summary, path);
-            if (order != null) return base + " — " + order.describe();
-            if (detail != null && !detail.isBlank()) return base + " — " + detail;
-            return base;
-        }
-    }
+            @Nullable Order secondaryOrder
+    ) {}
 
     public static void record(
             @NotNull ProfileKey key,
@@ -108,7 +97,7 @@ public final class OrderResolutionAudit extends BUListener {
             @NotNull String summary,
             @NotNull String path,
             @NotNull Order order) {
-        HISTORY.record(new Entry(System.currentTimeMillis(), key.profileName(), source.getSimpleName(), summary, path, order, null, null));
+        HISTORY.record(new Entry(System.currentTimeMillis(), key.profileName(), source.getSimpleName(), summary, path, order, null));
     }
 
     public static void recordFlip(
@@ -118,16 +107,7 @@ public final class OrderResolutionAudit extends BUListener {
             @NotNull String path,
             @NotNull Order buyAfter,
             @NotNull Order newSell) {
-        HISTORY.record(new Entry(System.currentTimeMillis(), key.profileName(), source.getSimpleName(), summary, path, buyAfter, newSell, null));
-    }
-
-    public static void record(
-            @NotNull ProfileKey key,
-            @NotNull Class<?> source,
-            @NotNull String summary,
-            @NotNull String path,
-            @NotNull String detail) {
-        HISTORY.record(new Entry(System.currentTimeMillis(), key.profileName(), source.getSimpleName(), summary, path, null, null, detail));
+        HISTORY.record(new Entry(System.currentTimeMillis(), key.profileName(), source.getSimpleName(), summary, path, buyAfter, newSell));
     }
 
     public static @NotNull List<Entry> recent() {

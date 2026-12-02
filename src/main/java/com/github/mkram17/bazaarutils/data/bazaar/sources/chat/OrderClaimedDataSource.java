@@ -98,7 +98,7 @@ public final class OrderClaimedDataSource extends BUListener {
                 if (fallback == null) {
                     LOG.debug("Claim skipped (no request & no candidate — already screen-reconciled or untracked): product={} type={} price={} volume={}",
                             productId, transaction.getPriceType(),
-                            (Describable) () -> Describable.formatPrice(pricePerUnit), volume);
+                            Describable.price(pricePerUnit), volume);
 
                     yield null;
                 }
@@ -116,16 +116,19 @@ public final class OrderClaimedDataSource extends BUListener {
         var delta = OrderRequest.Claim.compose(matched, volume, origin, storage);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
-        LOG.info("Claim Δ+{} (unclaimed={}{}): {}",
-                volume, matched.unclaimedFilled(),
-                fillGap > 0 ? ", inferred fillGap=+" + fillGap : "",
-                matched);
+        if (fillGap > 0) {
+            LOG.debug("Claim Δ+{} (unclaimed={}, inferred fillGap=+{}): {}",
+                    volume, matched.unclaimedFilled(), fillGap, matched);
+        } else {
+            LOG.debug("Claim Δ+{} (unclaimed={}): {}",
+                    volume, matched.unclaimedFilled(), matched);
+        }
         OrderResolutionAudit.record(
                 key,
                 OrderClaimedDataSource.class,
-                "Claimed %s %s +%dx".formatted(productId, transaction.getSide(), volume),
+                "Claimed +%dx".formatted(volume),
                 resolution.path(),
-                delta.after().describe());
+                delta.after());
 
         var storageOp = UserOrdersStorage.StorageOp.replace(delta.before(), ignored -> delta.after())
                 .then(UserOrdersStorage.StorageOp.reindexIfOffsets(delta.before(), delta.after()));
@@ -151,7 +154,7 @@ public final class OrderClaimedDataSource extends BUListener {
         }
 
         var resolved = Order.findById(committed, delta.before().id()).orElse(delta.after());
-        delta.events(resolved, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
+        delta.events(resolved, key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
 
         if (bookChanged) {
             new BazaarDataUpdateEvent(delta.productId(), origin).post(BazaarUtils.EVENT_BUS);
