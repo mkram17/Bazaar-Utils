@@ -78,7 +78,7 @@ public final class OrderClaimedDataSource extends BUListener {
                     case NO_CANDIDATE ->
                             LOG.debug("Claim skipped (no request & no candidate — already screen-reconciled or untracked): product={} type={} price={} volume={}",
                                     productId, transaction.getPriceType(),
-                                    (Describable) () -> Describable.formatPrice(pricePerUnit), volume);
+                                    Describable.price(pricePerUnit), volume);
                 }
 
                 yield null;
@@ -105,16 +105,19 @@ public final class OrderClaimedDataSource extends BUListener {
         var delta = OrderRequest.Claim.compose(matched, volume, origin);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
-        LOG.info("Claim Δ+{} (unclaimed={}{}): {}",
-                volume, matched.unclaimedFilled(),
-                fillGap > 0 ? ", inferred fillGap=+" + fillGap : "",
-                matched);
+        if (fillGap > 0) {
+            LOG.debug("Claim Δ+{} (unclaimed={}, inferred fillGap=+{}): {}",
+                    volume, matched.unclaimedFilled(), fillGap, matched);
+        } else {
+            LOG.debug("Claim Δ+{} (unclaimed={}): {}",
+                    volume, matched.unclaimedFilled(), matched);
+        }
         OrderResolutionAudit.record(
                 key,
                 OrderClaimedDataSource.class,
-                "Claimed %s %s +%dx".formatted(productId, transaction.getSide(), volume),
+                "Claimed +%dx".formatted(volume),
                 matchedResolution.path().label(),
-                delta.after().describe());
+                delta.after());
 
         var result = OrderSettlement.commit(key, delta, origin);
         List<Order> committed = result.primaryOrders();
@@ -128,7 +131,7 @@ public final class OrderClaimedDataSource extends BUListener {
         }
 
         var resolved = Order.findById(committed, delta.before().id()).orElse(delta.after());
-        delta.events(resolved, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
+        delta.events(resolved, key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
         result.postInferredEvents();
 
         if (result.anyChanged()) {

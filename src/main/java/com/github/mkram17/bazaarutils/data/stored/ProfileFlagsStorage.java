@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpBuilder;
 import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpProvider;
 import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
@@ -27,6 +28,8 @@ import java.util.Optional;
  * growing collection, bundled into one file rather than one file per flag.
  */
 public final class ProfileFlagsStorage {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ProfileFlagsStorage.class);
+
     @DeveloperTool
     public static final DebugSelect<Boolean> FORCE_COOP = DeveloperTools.nullableSelect(
             "profile/force_coop",
@@ -175,8 +178,10 @@ public final class ProfileFlagsStorage {
 
     /** Records this profile as coop. A no-op (does not mark dirty) once already recorded. */
     public static void markObservedCoop(@NotNull ProfileKey key) {
-        STORAGE.replaceIfChanged(key.toIdentity(),
-                current -> current.isCoop() ? current : new Data(true, current.bazaarFlipperTier()));
+        if (STORAGE.replaceIfChanged(key.toIdentity(),
+                current -> current.isCoop() ? current : new Data(true, current.bazaarFlipperTier()))) {
+            LOG.info("[{}] Profile marked as co-op", key.profileName());
+        }
     }
 
     /** Records this profile's currently observed {@code BazaarFlipper} tier. A no-op if unchanged. */

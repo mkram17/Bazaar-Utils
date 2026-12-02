@@ -147,7 +147,7 @@ public final class OrderRequestAPI extends BUListener {
             return false;
         }
 
-        LOG.debug("Request submitted: {}", request);
+        LOG.info("[{}] Request submitted: {}", key.profileName(), request);
 
         return true;
     }
