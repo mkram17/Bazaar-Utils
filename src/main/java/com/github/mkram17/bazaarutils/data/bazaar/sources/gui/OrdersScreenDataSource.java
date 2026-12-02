@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderSettlement;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -17,8 +18,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
@@ -29,7 +29,9 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.MapDifference;
 import com.google.common.collect.Maps;
@@ -67,6 +69,8 @@ import java.util.function.Predicate;
  */
 @DataSource
 public final class OrdersScreenDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrdersScreenDataSource.class);
+
     /**
      * Minimum age of the last update, in milliseconds, before a stored order can be evicted by
      * screen absence. Guards against the race where a chat event (fill, claim, cancel) stamps
@@ -83,7 +87,8 @@ public final class OrdersScreenDataSource extends BUListener {
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
     private void onContainerLoaded(ContainerLoadedEvent event) {
-        var origin = new BazaarDataOrigin.OrdersScreen(System.currentTimeMillis());
+        String screenId = ScreenManager.getInstance().currentScreenId().orElse(ScreenManager.UNKNOWN_SCREEN_ID);
+        var origin = new BazaarDataOrigin.OrdersScreen(System.currentTimeMillis(), screenId);
 
         var key = ProfileKey.requireProfile(origin.describe());
         if (key == null) return;
@@ -115,8 +120,9 @@ public final class OrdersScreenDataSource extends BUListener {
         }
 
         var scopes = RenderScopes.of(parsed, unparsedOccupied == 0);
+        List<OrderRequest<?>> pendingRequests = OrderRequestAPI.pending(key);
         var projection = BufferProjection.project(
-                storage, parsed, OrderRequestAPI.pending(key), scopes, localAttribution, origin);
+                storage, parsed, pendingRequests, scopes, localAttribution, origin);
 
         var unclaimedParsed = parsed.stream()
                 .filter(entry -> !projection.isClaimedSlot(entry.item().slotIndex()))
@@ -156,7 +162,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
         // ── Phase 2–3 for every touched product ──────────────────────────────
         var staged = matches.stream()
-                .map(match -> reconcileProduct(match, projection, onScreenBySlot, immutableLayoutContext, origin, scopes))
+                .map(match -> reconcileProduct(key, match, projection, onScreenBySlot, immutableLayoutContext, origin, scopes))
                 .toList();
 
         // ── Phase 4: commit side effects and refresh RenderedOrdersAPI ───────
@@ -169,7 +175,18 @@ public final class OrdersScreenDataSource extends BUListener {
                         Maps.transformValues(onScreenBySlot, order -> finalById.get(order.id())),
                         order -> order != null && order.isActionable()));
 
-        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key);
+        List<RenderedOrdersAPI.ParsedEntrySnapshot> parsedSnapshots = parsed.stream()
+                .map(RenderedOrdersAPI.ParsedEntrySnapshot::from)
+                .toList();
+        List<RenderedOrdersAPI.RequestSnapshot> requestSnapshots = pendingRequests.stream()
+                .map(RenderedOrdersAPI.RequestSnapshot::from)
+                .toList();
+
+        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsedSnapshots, requestSnapshots, screenId);
+    }
+
+    private static String screenPath(String kind, BazaarDataOrigin.OrdersScreen origin) {
+        return kind + "(" + origin.screenId() + ")";
     }
 
     // ── Phase 0: Buffer projection ───────────────────────────────────────────
@@ -203,30 +220,52 @@ public final class OrdersScreenDataSource extends BUListener {
             return request.productId();
         }
 
-        void log(BazaarDataOrigin.OrdersScreen origin) {
+        void log(ProfileKey key, BazaarDataOrigin.OrdersScreen origin) {
             switch (delta) {
-                case OrderDelta.Place<BazaarDataOrigin.OrdersScreen> place ->
-                        PlayerChat.notifyAll("%s — Placed via request [%s]: %s"
-                                .formatted(origin.describe(), request.describe(), place.order().describe()), NotificationType.ORDERDATA);
+                case OrderDelta.Place<BazaarDataOrigin.OrdersScreen> place -> {
+                    LOG.info("Placed via request [{}]: {}", request, place.order());
+                    OrderResolutionAudit.record(
+                            key,
+                            OrdersScreenDataSource.class,
+                            "Placed %s %s %dx".formatted(place.order().productId(), place.order().side(), place.order().originalAmount()),
+                            screenPath("screen-request", origin),
+                            place.order().describe());
+                }
 
                 case OrderDelta.Evict<BazaarDataOrigin.OrdersScreen> evict -> {
                     Order before = evict.before();
                     logBookDecrement(before, origin, "cancelled via request");
 
-                    PlayerChat.notifyAll("%s — Cancelled via request [%s]: %s"
-                            .formatted(origin.describe(), request.describe(), before.describe()), NotificationType.ORDERDATA);
+                    LOG.info("Cancelled via request [{}]: {}", request, before);
+                    OrderResolutionAudit.record(
+                            key,
+                            OrdersScreenDataSource.class,
+                            "Cancelled %s %s".formatted(productId(), before.side()),
+                            screenPath("screen-request", origin),
+                            before.describe());
                 }
 
-                case OrderDelta.Update<BazaarDataOrigin.OrdersScreen> update ->
-                        PlayerChat.notifyAll("%s — Claimed via request [%s]: %s"
-                                .formatted(origin.describe(), request.describe(), update.after().describe()), NotificationType.ORDERDATA);
+                case OrderDelta.Update<BazaarDataOrigin.OrdersScreen> update -> {
+                    LOG.info("Claimed via request [{}]: {}", request, update.after());
+                    OrderResolutionAudit.record(
+                            key,
+                            OrdersScreenDataSource.class,
+                            "Claimed %s %s".formatted(productId(), update.after().side()),
+                            screenPath("screen-request", origin),
+                            update.after().describe());
+                }
 
                 case OrderDelta.Swap<BazaarDataOrigin.OrdersScreen> swap -> {
                     String kind = swap.newSell().isVisible() ? "Flip swap" : "Off-screen flip swap";
 
-                    PlayerChat.notifyAll("%s — %s [%s]: %s → %s"
-                                    .formatted(origin.describe(), kind, request.describe(), swap.buyAfter().describe(), swap.newSell().describe()),
-                            NotificationType.ORDERDATA);
+                    LOG.info("{} [{}]: {} → {}", kind, request, swap.buyAfter(), swap.newSell());
+                    OrderResolutionAudit.recordFlip(
+                            key,
+                            OrdersScreenDataSource.class,
+                            kind + " " + productId(),
+                            screenPath("screen-request", origin),
+                            swap.buyAfter(),
+                            swap.newSell());
                 }
 
                 default -> {}
@@ -570,22 +609,22 @@ public final class OrdersScreenDataSource extends BUListener {
         Map<UUID, Order> projectedById = Maps.uniqueIndex(projected, Order::id);
         if (entries.isEmpty()) return new ProductMatch(productId, storedById, projectedById, Map.of(), Map.of());
 
-        var bySlot = entries.stream().sorted(Comparator.comparingInt(e -> e.item().slotIndex())).toList();
+        var bySlot = entries.stream().sorted(Comparator.comparingInt(entry -> entry.item().slotIndex())).toList();
         var slotRank = new IdentityHashMap<ParsedPageOrder, Integer>(bySlot.size());
         for (int i = 0; i < bySlot.size(); i++) slotRank.put(bySlot.get(i), i);
 
-        var ordered = bySlot.stream()
+        var sorted = entries.stream()
                 .sorted(Comparator
-                        .comparing((ParsedPageOrder e) -> e.observedStatus().isFilled())
+                        .comparing((ParsedPageOrder entry) -> entry.observedStatus().isFilled())
                         .thenComparingInt(ParsedPageOrder::fillCeiling)
-                        .thenComparingInt(e -> e.item().slotIndex()))
+                        .thenComparingInt(entry -> entry.item().slotIndex()))
                 .toList();
 
         var matchedIds = new HashSet<UUID>();
         var unmatched = Maps.filterKeys(projectedById, id -> !matchedIds.contains(id));
-        var observedById = new LinkedHashMap<UUID, Order>(ordered.size());
+        var observedById = new LinkedHashMap<UUID, Order>(sorted.size());
 
-        for (var entry : ordered) {
+        for (var entry : sorted) {
             Order candidate = findMatch(unmatched, entry);
             if (candidate != null) {
                 matchedIds.add(candidate.id());
@@ -594,8 +633,8 @@ public final class OrdersScreenDataSource extends BUListener {
                 Order reconciled = reconcileExisting(candidate, entry, origin, freezeClaim);
                 if (freezeClaim && candidate.claimed().reconciledWith(
                         entry.claimable(), entry.fill(), reconciled.fill().confirmed(), candidate.originalAmount(), false).amount() > candidate.claimedAmount()) {
-                    PlayerChat.notifyAll("%s — Deferred partial claim awaiting chat (inexact screen fill): %s"
-                            .formatted(origin.describe(), reconciled.describe()), NotificationType.ORDERDATA);
+                    LOG.debug("Deferred partial claim awaiting chat (inexact screen fill): {}",
+                            reconciled);
                 }
 
                 observedById.put(candidate.id(), reconciled);
@@ -790,6 +829,7 @@ public final class OrdersScreenDataSource extends BUListener {
     // ── Phase 2–3: Pure per-product diff & staging ───────────────────────────
 
     private StagedCommit reconcileProduct(
+            ProfileKey key,
             ProductMatch match,
             BufferProjection projection,
             Map<Integer, Order> onScreenBySlot,
@@ -812,7 +852,7 @@ public final class OrdersScreenDataSource extends BUListener {
             deltas.add(settled.delta());
             reconciledRequests.add(settled.request());
 
-            settled.log(origin);
+            settled.log(key, origin);
         }
 
         // Phase 2b: Phase 0 deferred targets (emit positional delta when demoted from OnScreen).
@@ -825,7 +865,7 @@ public final class OrdersScreenDataSource extends BUListener {
                 preserved.add(deferred);
             }
 
-            PlayerChat.notifyAll("%s — Deferred request awaiting chat: %s".formatted(origin.describe(), deferred.describe()), NotificationType.ORDERDATA);
+            LOG.debug("Deferred request awaiting chat: {}", deferred);
         }
 
         // Phase 2c: entriesInCommon (matched as projected).
@@ -839,9 +879,8 @@ public final class OrdersScreenDataSource extends BUListener {
             Order storedBefore = match.stored(id);
 
             if (!observed.slotPosition().equals(storedBefore.slotPosition()) && !observed.slotPosition().equals(projected.slotPosition())) {
-                PlayerChat.notifyAll("%s — Reanchored %s → %s: %s".formatted(
-                        origin.describe(), storedBefore.slotPosition().describe(), observed.slotPosition().describe(),
-                        observed.describe()), NotificationType.ORDERDATA);
+                LOG.debug("Reanchored {} → {}: {}",
+                        storedBefore.slotPosition(), observed.slotPosition(), observed);
             }
 
             if (storedBefore.hasSameStateAs(observed)) {
@@ -850,7 +889,7 @@ public final class OrdersScreenDataSource extends BUListener {
             }
 
             reconcileUpdatedOrder(
-                    storedBefore, observed, projection.onScreenClaimFor(id),
+                    key, storedBefore, observed, projection.onScreenClaimFor(id),
                     reconciledRequests, deltas, origin);
         }
 
@@ -870,15 +909,14 @@ public final class OrdersScreenDataSource extends BUListener {
                     if (!demoted.equals(storedBefore)) {
                         deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
 
-                        PlayerChat.notifyAll("%s — Reanchored off-screen (out of render scope) — slot held by %s: %s".formatted(
-                            origin.describe(), occupant.describe(), demoted.describe()), NotificationType.ORDERDATA);
+                        LOG.debug("Reanchored off-screen (out of render scope) — slot held by {}: {}",
+                                occupant, demoted);
                     } else {
                         offScreen.add(storedBefore);
                     }
                 } else {
                     if (projected.slotPosition().equals(storedBefore.slotPosition())) {
-                        PlayerChat.notifyAll("%s — Skipped — out of render scope: %s".formatted(
-                                origin.describe(), projected.describe()), NotificationType.ORDERDATA);
+                        LOG.debug("Skipped — out of render scope: {}", projected);
                     }
 
                     offScreen.add(projected);
@@ -893,8 +931,8 @@ public final class OrdersScreenDataSource extends BUListener {
                     if (!demoted.equals(storedBefore)) {
                         deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
 
-                        PlayerChat.notifyAll("%s — Reanchored off-screen (position only — inside grace window) — slot confirmed held by %s: %s".formatted(
-                            origin.describe(), occupant.describe(), demoted.describe()), NotificationType.ORDERDATA);
+                        LOG.debug("Reanchored off-screen (position only — inside grace window) — slot confirmed held by {}: {}",
+                                occupant, demoted);
                     } else {
                         preserved.add(storedBefore);
                     }
@@ -910,18 +948,29 @@ public final class OrdersScreenDataSource extends BUListener {
 
                 deltas.add(update);
 
-                PlayerChat.notifyAll("%s — Auto-claimed %d units (left screen filled%s): %s".formatted(
-                        origin.describe(), storedBefore.unclaimedFilled(),
+                LOG.info("Auto-claimed {} units (left screen filled{}): {}",
+                        storedBefore.unclaimedFilled(),
                         sameProductOccupant ? " — slot confirmed held by " + occupant.describe() : "",
-                        storedBefore.describe()), NotificationType.ORDERDATA);
+                        storedBefore);
+                OrderResolutionAudit.record(
+                        key,
+                        OrdersScreenDataSource.class,
+                        "Auto-claimed %s %dx".formatted(storedBefore.productId(), storedBefore.unclaimedFilled()),
+                        screenPath("screen-absence", origin),
+                        storedBefore.describe());
             } else {
                 evictCancelled(storedBefore, origin, deltas);
 
-                PlayerChat.notifyAll("%s — Cancelled — %s%s: %s".formatted(
-                        origin.describe(),
+                LOG.info("Cancelled — {}{}: {}",
                         sameProductOccupant ? "slot confirmed held by a different order of this same product" : "disappeared from screen",
                         storedBefore.unclaimedFilled() > 0 ? " (" + storedBefore.unclaimedFilled() + " filled units claimed with it)" : "",
-                        storedBefore.describe()), NotificationType.ORDERDATA);
+                        storedBefore);
+                OrderResolutionAudit.record(
+                        key,
+                        OrdersScreenDataSource.class,
+                        "Cancelled %s %s".formatted(storedBefore.productId(), storedBefore.side()),
+                        screenPath("screen-absence", origin),
+                        storedBefore.describe());
             }
         }
 
@@ -929,25 +978,32 @@ public final class OrdersScreenDataSource extends BUListener {
         for (var order : diff.entriesOnlyOnRight().values()) {
             deltas.add(new OrderDelta.Place<>(order, BookMutation.none()));
 
-            PlayerChat.notifyAll("%s — Synthesized untracked order: %s".formatted(
-                    origin.describe(), order.describe()), NotificationType.ORDERDATA);
+            LOG.info("Synthesized untracked order: {}", order);
+            OrderResolutionAudit.record(
+                    key,
+                    OrdersScreenDataSource.class,
+                    "Synthesized %s %s %dx".formatted(order.productId(), order.side(), order.originalAmount()),
+                    screenPath("screen-synthesis", origin),
+                    order.describe());
         }
 
         return stageCommit(match, deltas, reconciledRequests, preserved, offScreen, unchanged, deferredIds, origin);
     }
 
     private static void reconcileUpdatedOrder(
-            Order before, Order after, @Nullable OrderRequest.Claim pendingClaim,
+            ProfileKey key, Order before, Order after, @Nullable OrderRequest.Claim pendingClaim,
             List<OrderRequest<?>> reconciledRequests, List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
             BazaarDataOrigin.OrdersScreen origin) {
         String productId = before.productId();
 
         boolean freshlyExpired = after.hasExpired() && !before.hasExpired();
         boolean filledMore = after.filledAmount() > before.filledAmount();
+        boolean fillCorrected = after.filledAmount() < before.filledAmount();
         boolean claimedMore = after.claimedAmount() > before.claimedAmount();
         boolean claimedCorrected = after.claimedAmount() < before.claimedAmount();
         boolean pricedDifferently = before.hasKnownPrice() && after.hasKnownPrice()
                 && Double.compare(before.pricePerItem(), after.pricePerItem()) != 0;
+        boolean fillSettled = !before.fill().equals(after.fill());
         boolean priceSettled = !before.price().equals(after.price());
 
         if (claimedMore && pendingClaim != null) reconciledRequests.add(pendingClaim);
@@ -958,12 +1014,18 @@ public final class OrdersScreenDataSource extends BUListener {
         if (freshlyExpired) {
             deltas.add(OrderDelta.Update.expiry(before, after, orderMutation));
 
-            PlayerChat.notifyAll("%s — Expired (Δunfilled=%d @ %.4f decremented from book): %s"
-                    .formatted(origin.describe(), after.unfilledAmount(), after.pricePerItem(), after.describe()), NotificationType.ORDERDATA);
+            LOG.info("Expired (Δunfilled={} @ {} decremented from book): {}",
+                    after.unfilledAmount(), Describable.formatPrice(after.pricePerItem()), after);
+            OrderResolutionAudit.record(
+                    key,
+                    OrdersScreenDataSource.class,
+                    "Expired %s %s".formatted(productId, after.side()),
+                    screenPath("screen-diff", origin),
+                    after.describe());
             if (before.isOpen() && after.unfilledAmount() > 0) {
-                PlayerChat.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (order expired)"
-                                .formatted(origin.describe(), transaction.getPriceType(), productId, after.unfilledAmount(), after.pricePerItem()),
-                        NotificationType.BAZAARDATA);
+                LOG.debug("Book decrement: {} {} Δ{} @ {} (order expired)",
+                        transaction.getPriceType(), productId, after.unfilledAmount(),
+                        (Describable) () -> Describable.formatPrice(after.pricePerItem()));
             }
         } else if (filledMore) {
             int filledDelta = after.filledAmount() - before.filledAmount();
@@ -972,33 +1034,66 @@ public final class OrdersScreenDataSource extends BUListener {
 
             String claimNote = claimedMore ? ", claim +" + (after.claimedAmount() - before.claimedAmount()) : "";
 
-            PlayerChat.notifyAll("%s — Fill advanced %d → %d (Δ%d%s): %s"
-                            .formatted(origin.describe(), before.filledAmount(), after.filledAmount(), filledDelta, claimNote, after.describe()),
-                    NotificationType.ORDERDATA);
+            LOG.info("Fill advanced {} → {} (Δ{}{}): {}",
+                    before.fill(), after.fill(), filledDelta, claimNote, after);
+            OrderResolutionAudit.record(
+                    key,
+                    OrdersScreenDataSource.class,
+                    "Fill advanced %s %s +%d".formatted(productId, after.side(), filledDelta),
+                    screenPath("screen-diff", origin),
+                    after.describe());
             if (before.isOpen()) {
-                PlayerChat.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (fill advance)"
-                                .formatted(origin.describe(), transaction.getPriceType(), productId, filledDelta, after.pricePerItem()),
-                        NotificationType.BAZAARDATA);
+                LOG.debug("Book decrement: {} {} Δ{} @ {} (fill advance)",
+                        transaction.getPriceType(), productId, filledDelta,
+                        (Describable) () -> Describable.formatPrice(after.pricePerItem()));
             }
+        } else if (fillCorrected) {
+            int fillDelta = after.filledAmount() - before.filledAmount();
+            String claimNote = claimedMore ? ", claim +" + (after.claimedAmount() - before.claimedAmount()) : "";
+
+            deltas.add(OrderDelta.Update.of(before, after, orderMutation));
+
+            LOG.info("Fill corrected {} → {} (Δ{}{}): {}",
+                    before.fill(), after.fill(), fillDelta, claimNote, after);
+            OrderResolutionAudit.record(
+                    key,
+                    OrdersScreenDataSource.class,
+                    "Fill corrected %s %s %d".formatted(productId, after.side(), fillDelta),
+                    screenPath("screen-diff", origin),
+                    after.describe());
         } else if (claimedMore) {
             deltas.add(OrderDelta.Update.claim(before, after, orderMutation));
 
-            PlayerChat.notifyAll("%s — Claim advanced %d → %d (Δ%d): %s"
-                    .formatted(origin.describe(), before.claimedAmount(), after.claimedAmount(),
-                            after.claimedAmount() - before.claimedAmount(), after.describe()), NotificationType.ORDERDATA);
+            int claimDelta = after.claimedAmount() - before.claimedAmount();
+            LOG.info("Claim advanced {} → {} (Δ{}): {}",
+                    before.claimedAmount(), after.claimedAmount(), claimDelta, after);
+            OrderResolutionAudit.record(
+                    key,
+                    OrdersScreenDataSource.class,
+                    "Claim advanced %s %s +%d".formatted(productId, after.side(), claimDelta),
+                    screenPath("screen-diff", origin),
+                    after.describe());
         } else if (claimedCorrected) {
             deltas.add(OrderDelta.Update.of(before, after, orderMutation));
 
-            PlayerChat.notifyAll("%s — Claim corrected %d → %d (%+d): %s"
-                    .formatted(origin.describe(), before.claimedAmount(), after.claimedAmount(),
-                            after.claimedAmount() - before.claimedAmount(), after.describe()), NotificationType.ORDERDATA);
+            int claimDelta = after.claimedAmount() - before.claimedAmount();
+            LOG.debug("Claim corrected {} → {} (Δ{}): {}",
+                    before.claimedAmount(), after.claimedAmount(), claimDelta, after);
+            OrderResolutionAudit.record(
+                    key,
+                    OrdersScreenDataSource.class,
+                    "Claim corrected %s %s %+d".formatted(productId, after.side(), claimDelta),
+                    screenPath("screen-diff", origin),
+                    after.describe());
         } else {
             deltas.add(OrderDelta.Update.of(before, after, orderMutation));
 
+            if (fillSettled) {
+                LOG.debug("Fill settled {} → {}: {}", before.fill(), after.fill(), after);
+            }
             if (priceSettled) {
-                PlayerChat.notifyAll("%s — Price settled %s → %s (exact=%b): %s"
-                                .formatted(origin.describe(), before.price().describe(), after.price().describe(), after.isPriceExact(), after.describe()),
-                        NotificationType.ORDERDATA);
+                LOG.debug("Price settled {} → {} (exact={}): {}",
+                        before.price(), after.price(), after.isPriceExact(), after);
             }
         }
     }
@@ -1010,9 +1105,10 @@ public final class OrdersScreenDataSource extends BUListener {
 
         if (pricedDifferently) {
             if (before.unfilledAmount() > 0) {
-                PlayerChat.notifyAll("%s — Book re-priced: %s %s Δ%d @ %.4f → %.4f".formatted(
-                        origin.describe(), transaction.getPriceType(), before.productId(), before.unfilledAmount(),
-                        before.pricePerItem(), after.pricePerItem()), NotificationType.BAZAARDATA);
+                LOG.debug("Book re-priced: {} {} Δ{} @ {} → {}",
+                        transaction.getPriceType(), before.productId(), before.unfilledAmount(),
+                        (Describable) () -> Describable.formatPrice(before.pricePerItem()),
+                        (Describable) () -> Describable.formatPrice(after.pricePerItem()));
             }
 
             return BookMutation.withdrawn(transaction, before.pricePerItem(), before.unfilledAmount());
@@ -1059,9 +1155,9 @@ public final class OrdersScreenDataSource extends BUListener {
         if (order.isOpen() && order.hasKnownPrice() && order.unfilledAmount() > 0) {
             var transaction = TransactionType.of(order.side(), TransactionType.Method.ORDER);
 
-            PlayerChat.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (%s)"
-                            .formatted(origin.describe(), transaction.getPriceType(), order.productId(), order.unfilledAmount(), order.pricePerItem(), reason),
-                    NotificationType.BAZAARDATA);
+            LOG.debug("Book decrement: {} {} Δ{} @ {} ({})",
+                    transaction.getPriceType(), order.productId(), order.unfilledAmount(),
+                    (Describable) () -> Describable.formatPrice(order.pricePerItem()), reason);
         }
     }
 
@@ -1104,15 +1200,15 @@ public final class OrdersScreenDataSource extends BUListener {
                 Maps.uniqueIndex(next, Order::id)
         ).areEqual();
 
-        if (!deltas.isEmpty() && NotificationType.ORDERDATA.isEnabled()) {
+        if (!deltas.isEmpty() && LOG.isDebugEnabled()) {
             long placed = deltas.stream().filter(it -> it instanceof OrderDelta.Place).count();
             long swapped = deltas.stream().filter(it -> it instanceof OrderDelta.Swap).count();
             long evicted = deltas.stream().filter(it -> it instanceof OrderDelta.Evict).count();
-            long expired = deltas.stream().filter(it -> it instanceof OrderDelta.Update u && u.after().hasExpired() && !u.before().hasExpired()).count();
-            long updated = deltas.stream().filter(it -> it instanceof OrderDelta.Update u && !(u.after().hasExpired() && !u.before().hasExpired())).count();
+            long expired = deltas.stream().filter(it -> it instanceof OrderDelta.Update update && update.after().hasExpired() && !update.before().hasExpired()).count();
+            long updated = deltas.stream().filter(it -> it instanceof OrderDelta.Update update && !(update.after().hasExpired() && !update.before().hasExpired())).count();
 
-            PlayerChat.notifyAll("%s — %s staged: Δ%d placed, Δ%d swapped, Δ%d evicted, Δ%d updated, Δ%d expired"
-                    .formatted(origin.describe(), match.productId(), placed, swapped, evicted, updated, expired), NotificationType.ORDERDATA);
+            LOG.debug("{} staged: Δ{} placed, Δ{} swapped, Δ{} evicted, Δ{} updated, Δ{} expired",
+                    match.productId(), placed, swapped, evicted, updated, expired);
         }
 
         return new StagedCommit(match.productId(), next, List.copyOf(deltas), List.copyOf(reconciledRequests), floorMutation, orderChanged);
