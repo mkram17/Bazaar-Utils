@@ -14,6 +14,9 @@ import java.util.function.Supplier;
  */
 public enum DebugDumpTopic {
     GENERAL(null, "general", "General", true, false),
+    API(null, "api", "API & Market Poller", true, false),
+    PROFILE(null, "profile", "Profile", true, false),
+    TAX(null, "tax", "Tax", true, false),
     SCREEN_HISTORY("screen", "history", "Screen: History", true, true),
     REQUESTS(null, "requests", "Request Buffer", true, false),
     RESOLUTION(null, "resolution", "Order Resolution & Synthesis", true, false),
