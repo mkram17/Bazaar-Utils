@@ -8,27 +8,28 @@ import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 @Module
-public final class BazaarUtilsCommand implements BUCommand {
+public final class RootCommand implements BUCommand {
     @Getter
     public final String commandName = "bazaarutils";
 
-    public List<BUCommand> getSubcommands() {
+    public @NotNull List<BUCommand> getSubcommands() {
         return BUCommand.childrenOf(BUCommand.class);
     }
 
     private static final List<String> PREFIXES = List.of("bazaarutils", "bu");
 
-    public BazaarUtilsCommand() {
+    public RootCommand() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 registerWithCommands(dispatcher, getSubcommands())
         );
     }
 
-    private void registerWithCommands(CommandDispatcher<FabricClientCommandSource> dispatcher, List<BUCommand> subcommands) {
+    private void registerWithCommands(@NotNull CommandDispatcher<FabricClientCommandSource> dispatcher, @NotNull List<BUCommand> subcommands) {
         for (String prefix : PREFIXES) {
             LiteralArgumentBuilder<FabricClientCommandSource> base = getCommandBuilder(ClientCommands.literal(prefix));
 

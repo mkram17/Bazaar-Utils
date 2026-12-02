@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import org.jetbrains.annotations.NotNull;
 
 @Command
 public final class HelpCommand implements BUCommand {
@@ -22,8 +23,8 @@ public final class HelpCommand implements BUCommand {
         return base.executes(this::execute);
     }
 
-    private int execute(CommandContext<FabricClientCommandSource> context) {
-        BazaarUtilsCommand root = BazaarUtilsModules.BazaarUtilsCommand;
+    private int execute(@NotNull CommandContext<FabricClientCommandSource> context) {
+        RootCommand root = BazaarUtilsModules.BazaarUtilsCommand;
 
         MutableComponent message = Component.literal("BazaarUtils Commands\n").withStyle(ChatFormatting.GOLD);
 
@@ -38,7 +39,7 @@ public final class HelpCommand implements BUCommand {
         return 1;
     }
 
-    private void appendCommand(MutableComponent message, BUCommand command, String path) {
+    private void appendCommand(@NotNull MutableComponent message, @NotNull BUCommand command, @NotNull String path) {
         String fullPath = path + " " + command.getCommandName();
 
         message.append(Component.literal(fullPath).withStyle(ChatFormatting.GREEN));
