@@ -6,8 +6,8 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
-import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigButton;
+import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigSeparatorElement;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigFieldBackedValueEntry;
@@ -43,16 +43,23 @@ public class AdvancedOptionsMixin {
         if (element.isHidden()) return true;
 
         if (element instanceof ResourcefulConfigSeparatorElement || element instanceof ResourcefulConfigButton) {
-            return ConfigElementFieldStore.get(element)
-                    .filter(ctx -> ctx.field().isAnnotationPresent(ShowIf.class))
-                    .map(ctx -> hiddenByCondition(ctx.field(), ctx.owner()))
-                    .orElse(false);
+            return hiddenFromStore(element);
         }
 
         if (!(element instanceof ResourcefulConfigEntryElement entry)) return false;
-        if (!(entry.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed)) return false;
+        if (entry.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed) {
+            return hiddenByCondition(backed.field(), Optional.ofNullable(backed.instance()));
+        }
 
-        return hiddenByCondition(backed.field(), Optional.ofNullable(backed.instance()));
+        return hiddenFromStore(entry.entry());
+    }
+
+    @Unique
+    private static boolean hiddenFromStore(Object key) {
+        return ConfigElementFieldStore.get(key)
+                .filter(ctx -> ctx.field().isAnnotationPresent(ShowIf.class))
+                .map(ctx -> hiddenByCondition(ctx.field(), ctx.owner()))
+                .orElse(false);
     }
 
     @Unique
