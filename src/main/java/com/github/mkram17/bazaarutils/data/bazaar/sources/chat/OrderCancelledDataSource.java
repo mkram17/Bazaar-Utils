@@ -127,7 +127,7 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var delta = OrderRequest.Cancel.compose(matched, origin);
 
-        LOG.info("Cancelled: {}", delta.after());
+        LOG.debug("Cancelled: {}", delta.after());
         OrderResolutionAudit.record(
                 OrderCancelledDataSource.class,
                 "Cancelled %s %s".formatted(matched.productId(), transaction.getSide()),

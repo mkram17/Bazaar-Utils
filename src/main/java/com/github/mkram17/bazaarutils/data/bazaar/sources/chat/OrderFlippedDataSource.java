@@ -138,7 +138,7 @@ public final class OrderFlippedDataSource extends BUListener {
         int crossed = delta.newSell().filledAmount();
         int restingVolume = delta.newSell().originalAmount() - crossed;
 
-        LOG.info("Flipped {} {}x: buy @ {} → sell @ {} (Δprofit/unit={})",
+        LOG.debug("Flipped {} {}x: buy @ {} → sell @ {} (Δprofit/unit={})",
                 productId, flipVolume,
                 matchedBuy.price(), price, (Describable) () -> Describable.formatPrice(profitPerUnit));
         OrderResolutionAudit.record(

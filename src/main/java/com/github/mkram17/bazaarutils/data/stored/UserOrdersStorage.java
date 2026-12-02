@@ -3,10 +3,10 @@ package com.github.mkram17.bazaarutils.data.stored;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
@@ -32,6 +32,8 @@ import java.util.stream.Collectors;
  * Switching profiles refreshes it separately, via {@link Listener}.
  */
 public final class UserOrdersStorage {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(UserOrdersStorage.class);
+
     private UserOrdersStorage() {}
 
     /** Schema version 0; eager-loaded, resident, quarantine corrupted files. */
@@ -97,8 +99,8 @@ public final class UserOrdersStorage {
             var transformed = operation.apply(new ArrayList<>(current));
             var filtered = transformed.stream().filter(Order::isActionable).toList();
 
-            Util.logMessage("Persist[%s]: %d → %d orders (dropped %d terminal)"
-                    .formatted(key, transformed.size(), filtered.size(), transformed.size() - filtered.size()));
+            LOG.debug("Persist[{}]: {} → {} orders (dropped {} terminal)",
+                    key, transformed.size(), filtered.size(), transformed.size() - filtered.size());
 
             current.clear();
             current.addAll(filtered);

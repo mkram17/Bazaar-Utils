@@ -151,7 +151,7 @@ public final class OrderFilledDataSource extends BUListener {
 
         var filled = target.withConfirmedFill(unaccounted, origin);
 
-        LOG.info("Filled (Δunaccounted={}): {}", unaccounted, filled);
+        LOG.debug("Filled (Δunaccounted={}): {}", unaccounted, filled);
         OrderResolutionAudit.record(
                 OrderFilledDataSource.class,
                 "Filled %s %s %dx".formatted(productId, transaction.getSide(), volume),

@@ -117,8 +117,8 @@ public final class OrdersScreenDataSource extends BUListener {
                 .count() - parsed.size();
 
         if (unparsedOccupied > 0) {
-            Util.logMessage("%s — RenderScopes degraded to None (%d unparsed occupied order slot(s))"
-                    .formatted(origin.describe(), unparsedOccupied));
+            LOG.warn("{} — RenderScopes degraded to None ({} unparsed occupied order slot(s))",
+                    origin, unparsedOccupied);
         }
 
         var scopes = RenderScopes.of(parsed, unparsedOccupied == 0);
@@ -220,7 +220,7 @@ public final class OrdersScreenDataSource extends BUListener {
         void log(BazaarDataOrigin.OrdersScreen origin) {
             switch (delta) {
                 case OrderDelta.Place<BazaarDataOrigin.OrdersScreen> place -> {
-                    LOG.info("Placed via request [{}]: {}", request, place.order());
+                    LOG.debug("Placed via request [{}]: {}", request, place.order());
                     OrderResolutionAudit.record(
                             OrdersScreenDataSource.class,
                             "Placed %s %s %dx".formatted(place.order().productId(), place.order().side(), place.order().originalAmount()),
@@ -238,7 +238,7 @@ public final class OrdersScreenDataSource extends BUListener {
                                 (Describable) () -> Describable.formatPrice(before.pricePerItem()));
                     }
 
-                    LOG.info("Cancelled via request [{}]: {}", request, before);
+                    LOG.debug("Cancelled via request [{}]: {}", request, before);
                     OrderResolutionAudit.record(
                             OrdersScreenDataSource.class,
                             "Cancelled %s %s".formatted(productId(), before.side()),
@@ -247,7 +247,7 @@ public final class OrdersScreenDataSource extends BUListener {
                 }
 
                 case OrderDelta.Update<BazaarDataOrigin.OrdersScreen> update -> {
-                    LOG.info("Claimed via request [{}]: {}", request, update.after());
+                    LOG.debug("Claimed via request [{}]: {}", request, update.after());
                     OrderResolutionAudit.record(
                             OrdersScreenDataSource.class,
                             "Claimed %s %s".formatted(productId(), update.after().side()),
@@ -258,7 +258,7 @@ public final class OrdersScreenDataSource extends BUListener {
                 case OrderDelta.Swap<BazaarDataOrigin.OrdersScreen> swap -> {
                     String kind = swap.newSell().isVisible() ? "Flip swap" : "Off-screen flip swap";
 
-                    LOG.info("{} [{}]: {} → {}", kind, request, swap.buyAfter(), swap.newSell());
+                    LOG.debug("{} [{}]: {} → {}", kind, request, swap.buyAfter(), swap.newSell());
                     OrderResolutionAudit.record(
                             OrdersScreenDataSource.class,
                             kind + " " + productId(),
@@ -897,7 +897,7 @@ public final class OrdersScreenDataSource extends BUListener {
                 mutation = mutation.then(update.mutation());
                 deltas.add(update);
 
-                LOG.info("Auto-claimed {} units (left screen filled{}): {}",
+                LOG.debug("Auto-claimed {} units (left screen filled{}): {}",
                         storedBefore.unclaimedFilled(),
                         sameProductOccupant ? " — slot confirmed held by " + occupant.describe() : "",
                         storedBefore);
@@ -909,7 +909,7 @@ public final class OrdersScreenDataSource extends BUListener {
             } else {
                 mutation = mutation.then(evictCancelled(storedBefore, origin, deltas));
 
-                LOG.info("Cancelled — {}{}: {}",
+                LOG.debug("Cancelled — {}{}: {}",
                         sameProductOccupant ? "slot confirmed held by a different order of this same product" : "disappeared from screen",
                         storedBefore.unclaimedFilled() > 0 ? " (" + storedBefore.unclaimedFilled() + " filled units claimed with it)" : "",
                         storedBefore);
@@ -925,7 +925,7 @@ public final class OrdersScreenDataSource extends BUListener {
         for (var order : diff.entriesOnlyOnRight().values()) {
             deltas.add(new OrderDelta.Place<>(order, BookMutation.none()));
 
-            LOG.info("Synthesized untracked order: {}", order);
+            LOG.debug("Synthesized untracked order: {}", order);
             OrderResolutionAudit.record(
                     OrdersScreenDataSource.class,
                     "Synthesized %s %s %dx".formatted(order.productId(), order.side(), order.originalAmount()),
@@ -959,7 +959,7 @@ public final class OrdersScreenDataSource extends BUListener {
         if (freshlyExpired) {
             deltas.add(OrderDelta.Update.expiry(before, after, orderMutation));
 
-            LOG.info("Expired (Δunfilled={} @ {} decremented from book): {}",
+            LOG.debug("Expired (Δunfilled={} @ {} decremented from book): {}",
                     after.unfilledAmount(), Describable.formatPrice(after.pricePerItem()), after);
             OrderResolutionAudit.record(
                     OrdersScreenDataSource.class,
@@ -978,7 +978,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
             String claimNote = claimedMore ? ", claim +" + (after.claimedAmount() - before.claimedAmount()) : "";
 
-            LOG.info("Fill advanced {} → {} (Δ{}{}): {}",
+            LOG.debug("Fill advanced {} → {} (Δ{}{}): {}",
                     before.fill(), after.fill(), filledDelta, claimNote, after);
             OrderResolutionAudit.record(
                     OrdersScreenDataSource.class,
@@ -996,7 +996,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
             deltas.add(OrderDelta.Update.of(before, after, orderMutation));
 
-            LOG.info("Fill corrected {} → {} (Δ{}{}): {}",
+            LOG.debug("Fill corrected {} → {} (Δ{}{}): {}",
                     before.fill(), after.fill(), fillDelta, claimNote, after);
             OrderResolutionAudit.record(
                     OrdersScreenDataSource.class,
@@ -1007,7 +1007,7 @@ public final class OrdersScreenDataSource extends BUListener {
             deltas.add(OrderDelta.Update.claim(before, after));
 
             int claimDelta = after.claimedAmount() - before.claimedAmount();
-            LOG.info("Claim advanced {} → {} (Δ{}): {}",
+            LOG.debug("Claim advanced {} → {} (Δ{}): {}",
                     before.claimedAmount(), after.claimedAmount(), claimDelta, after);
             OrderResolutionAudit.record(
                     OrdersScreenDataSource.class,

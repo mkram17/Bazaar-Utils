@@ -128,7 +128,7 @@ public final class OrderPlacedDataSource extends BUListener {
         int crossed = order.filledAmount();
         int restingVolume = volume - crossed;
 
-        LOG.info("Placed: {}", order);
+        LOG.debug("Placed: {}", order);
         OrderResolutionAudit.record(
                 OrderPlacedDataSource.class,
                 "Placed %s %s %dx".formatted(productId, transaction.getSide(), volume),

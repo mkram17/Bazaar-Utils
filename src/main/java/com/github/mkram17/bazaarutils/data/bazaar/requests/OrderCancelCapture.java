@@ -9,11 +9,11 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -32,6 +32,7 @@ import java.util.UUID;
  */
 @Module
 public final class OrderCancelCapture extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderCancelCapture.class);
 
     @Subscription(priority = Priority.LOW)
     @OnlyOnSkyBlock
@@ -59,19 +60,19 @@ public final class OrderCancelCapture extends BUListener {
 
         Order focused = HandledOrderAPI.get().orElse(null);
         if (focused == null) {
-            Util.logMessage("OrderCancelCapture: cancel click dropped (no-focused-order)");
+            LOG.debug("Cancel click dropped (no-focused-order)");
 
             return;
         }
         if (!focused.isCancellable()) {
-            Util.logMessage("OrderCancelCapture: cancel click dropped (not-cancellable): " + focused.describe());
+            LOG.debug("Cancel click dropped (not-cancellable): {}", focused);
 
             return;
         }
 
         ProfileKey key = ProfileKey.current().orElse(null);
         if (key == null) {
-            Util.logMessage("OrderCancelCapture: cancel click dropped (no-profile)");
+            LOG.debug("Cancel click dropped (no-profile)");
 
             return;
         }
@@ -85,8 +86,6 @@ public final class OrderCancelCapture extends BUListener {
     @OnlyOnSkyBlock
     private void onUnclaimedGoodsOnCancel(BazaarChatEvent.Error.UnclaimedGoodsOnCancel event) {
         ProfileKey.current()
-                .flatMap(key -> OrderRequestAPI.abort(key, OrderRequest.Cancel.class))
-                .ifPresent(aborted -> Util.logMessage("Aborted cancel request (%s): %s"
-                        .formatted(event.message, aborted.describe())));
+                .ifPresent(key -> OrderRequestAPI.abort(key, OrderRequest.Cancel.class, event.message));
     }
 }

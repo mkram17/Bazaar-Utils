@@ -10,15 +10,13 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.PageSummaryParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.ProductPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -29,6 +27,8 @@ import java.util.OptionalDouble;
 
 @DataSource
 public final class PageSummaryDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PageSummaryDataSource.class);
+
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.PRODUCT_PAGE)
@@ -66,30 +66,21 @@ public final class PageSummaryDataSource extends BUListener {
         boolean settled = !FillInference.settle(List.of(outcome), origin, FillInference.Eligibility.SESSION).changedProducts().isEmpty();
         boolean changed = outcome.changed() || settled;
 
-        PlayerChat.info(
-                "%s: %s — %d ask levels, %d bid levels".formatted(
-                        origin.describe(),
-                        productId,
-                        asks.size(),
-                        bids.size()
-                ),
-                NotificationType.GUI
-        );
+        LOG.debug("{}: {} ask levels, {} bid levels",
+                productId,
+                asks.size(),
+                bids.size());
 
         if (changed) {
             new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS);
         }
 
-        if (data != null) {
+        if (data != null && LOG.isTraceEnabled()) {
             var book = BazaarDataQuery.of(data);
-            Util.logMessage(
-                    "%s: %s askBook=%s bidBook=%s".formatted(
-                            origin.describe(),
-                            productId,
-                            formatBestPrice(book.asks().bestPrice()),
-                            formatBestPrice(book.bids().bestPrice())
-                    )
-            );
+            LOG.trace("{}: askBook={} bidBook={}",
+                    productId,
+                    formatBestPrice(book.asks().bestPrice()),
+                    formatBestPrice(book.bids().bestPrice()));
         }
     }
 

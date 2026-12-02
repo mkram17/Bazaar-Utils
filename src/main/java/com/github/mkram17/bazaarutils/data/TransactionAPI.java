@@ -4,7 +4,6 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.Util;
@@ -14,10 +13,10 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +40,8 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @Module
 public final class TransactionAPI extends BUListener implements ScreenConstrained {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TransactionAPI.class);
+
     private static final ScreenMatcher<BazaarScreenType> CONFIRM_FLOW = BazaarScreenMatcher.of(
             BazaarScreenType.BUY_ORDER_CONFIRMATION,
             BazaarScreenType.SELL_OFFER_CONFIRMATION);
@@ -60,7 +61,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
         ItemInfo confirmItem = TransactionPageLayout.getConfirmBuyOrderItem(context).orElse(null);
         if (confirmItem == null) {
             clear();
-            Util.logMessage("Buy confirmation screen visible but confirm slot did not match (slot13=" + describeConfirmSlot(event) + ")");
+            LOG.warn("Buy confirmation screen visible but confirm slot did not match (slot13={})", describeConfirmSlot(event));
 
             return;
         }
@@ -69,8 +70,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
                 .ifPresentOrElse(
                         info -> {
                             PENDING.set(info);
-                            PlayerChat.info("Buy confirmation captured: %s %dx@%.4f".formatted(
-                                    info.getName(), info.getVolume(), info.getPricePerItem()), NotificationType.GUI);
+                            LOG.debug("Buy confirmation captured: {}", info);
                         },
                         TransactionAPI::clear
                 );
@@ -84,7 +84,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
         ItemInfo confirmItem = TransactionPageLayout.getConfirmSellOfferItem(context).orElse(null);
         if (confirmItem == null) {
             clear();
-            Util.logMessage("Sell confirmation screen visible but confirm slot did not match (slot13=" + describeConfirmSlot(event) + ")");
+            LOG.warn("Sell confirmation screen visible but confirm slot did not match (slot13={})", describeConfirmSlot(event));
 
             return;
         }
@@ -93,8 +93,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
                 .ifPresentOrElse(
                         info -> {
                             PENDING.set(info);
-                            PlayerChat.info("Sell confirmation captured: %s %dx@%.4f".formatted(
-                                    info.getName(), info.getVolume(), info.getPricePerItem()), NotificationType.GUI);
+                            LOG.debug("Sell confirmation captured: {}", info);
                         },
                         TransactionAPI::clear
                 );
@@ -117,7 +116,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
 
     private static void clear() {
         OrderInfo value = PENDING.getAndSet(null);
-        if (value != null) Util.logMessage("Pending transaction cleared: " + value.getName());
+        if (value != null) LOG.debug("Pending transaction cleared: {}", value.getName());
     }
 
     private static String describeConfirmSlot(ContainerLoadedEvent event) {

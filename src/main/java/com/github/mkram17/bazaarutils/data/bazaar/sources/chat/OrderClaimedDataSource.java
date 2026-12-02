@@ -117,7 +117,7 @@ public final class OrderClaimedDataSource extends BUListener {
         var delta = OrderRequest.Claim.compose(matched, volume, origin);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
-        LOG.info("Claim Δ+{} (unclaimed={}{}): {}",
+        LOG.debug("Claim Δ+{} (unclaimed={}{}): {}",
                 volume, matched.unclaimedFilled(),
                 fillGap > 0 ? ", inferred fillGap=+" + fillGap : "",
                 matched);
