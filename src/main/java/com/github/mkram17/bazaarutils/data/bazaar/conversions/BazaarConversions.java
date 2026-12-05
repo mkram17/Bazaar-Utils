@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.common.collect.ImmutableMap;
@@ -97,9 +98,10 @@ public final class BazaarConversions {
         } catch (Exception exception) {
             PlayerChat.error(
                     LOG,
-                    "bazaar_conversions_load",
+                    "bazaar-conversions-load",
                     "Failed to load resource cache — most features will not work. Try /bu updateresources or restart the game",
-                    exception);
+                    exception,
+                    ErrorReport.create().field("entryCount", resourceJson.size()));
 
             CACHE.set(ConversionCache.EMPTY);
         }

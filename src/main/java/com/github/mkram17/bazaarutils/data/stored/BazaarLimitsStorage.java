@@ -12,7 +12,7 @@ public final class BazaarLimitsStorage {
             0,
             ArrayList::new,
             "bazaar_limits",
-            v -> Codec.list(BazaarLimitsVisualizer.OrderLimitEntry.CODEC).xmap(ArrayList::new, ArrayList::new)
+            ignoredVersion -> Codec.list(BazaarLimitsVisualizer.OrderLimitEntry.CODEC).xmap(ArrayList::new, ArrayList::new)
     );
 
     private BazaarLimitsStorage() {}

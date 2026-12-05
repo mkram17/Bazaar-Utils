@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
@@ -106,7 +107,14 @@ public class PriceCharts implements LoreModifier {
                 try {
                     net.minecraft.util.Util.getPlatform().openUri(new URI(link));
                 } catch (URISyntaxException ex) {
-                    PlayerChat.error(LOG, "price-charts-uri", "Failed to open skyblock.finance link (" + link + ")", ex);
+                    PlayerChat.error(
+                            LOG,
+                            "price-charts-uri",
+                            "Failed to open skyblock.finance link (" + link + ")",
+                            ex,
+                            ErrorReport.create()
+                                    .field("productId", productInfo.get().getProductId())
+                                    .field("link", link));
                 }
             }
 

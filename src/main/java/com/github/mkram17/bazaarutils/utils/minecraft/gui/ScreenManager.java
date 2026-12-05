@@ -6,6 +6,8 @@ import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -174,7 +176,7 @@ public class ScreenManager {
     }
 
     private void logHistory(String trigger) {
-        LOG.trace("[{}] {}", trigger.strip(), history.toBreadcrumb());
+        LOG.trace(() -> "[" + trigger.strip() + "] " + history.toBreadcrumb());
     }
 
     public @NotNull Optional<String> currentScreenId() {
@@ -291,7 +293,12 @@ public class ScreenManager {
 
             client.execute(ScreenManager::doCloseScreen);
         } catch (Exception exception) {
-            PlayerChat.error(LOG, "screen-close-error", "Error closing GUI", exception);
+            PlayerChat.error(
+                    LOG,
+                    "screen-close-error",
+                    "Error closing GUI",
+                    exception,
+                    ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
         }
     }
 
@@ -309,9 +316,12 @@ public class ScreenManager {
             client.gui.setScreen(null);
             client.player.containerMenu = client.player.inventoryMenu;
         } catch (Exception exception) {
-            PlayerChat.error(LOG, "screen-close-custom-error", "Error encountered while closing screen with custom method", exception);
-
-            throw new RuntimeException(exception);
+            PlayerChat.error(
+                    LOG,
+                    "screen-close-custom-error",
+                    "Error encountered while closing screen with custom method",
+                    exception,
+                    ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
         }
     }
 }

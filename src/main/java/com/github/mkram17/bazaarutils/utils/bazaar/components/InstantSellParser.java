@@ -6,9 +6,12 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
+import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -125,7 +128,16 @@ public final class InstantSellParser {
         }
 
         if (amountStr == null || priceStr == null) {
-            LOG.warn("Pattern miss for '{}' — amount={} price={}", product, amountStr, priceStr);
+            PlayerChat.error(
+                    LOG,
+                    "instant-sell-parse-miss",
+                    "Failed to parse Instant Sell button lore for '" + product + "'",
+                    ErrorReport.create()
+                            .field("product", product)
+                            .field("amount", amountStr)
+                            .field("price", priceStr)
+                            .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack())
+                            .attach(DebugDumpTopic.SCREEN_HISTORY));
 
             return Optional.empty();
         }
@@ -153,8 +165,17 @@ public final class InstantSellParser {
             if (taxStr != null) {
                 try {
                     observedTax = Optional.of(TaxRate.ofPercent(LoreParser.parseDouble(taxStr)));
-                } catch (IllegalArgumentException e) {
-                    LOG.error("Invalid tax '{}'", taxStr, e);
+                } catch (IllegalArgumentException exception) {
+                    PlayerChat.error(
+                            LOG,
+                            "instant-sell-parse-tax",
+                            "Failed to parse observed tax '" + taxStr + "' for '" + product + "'",
+                            exception,
+                            ErrorReport.create()
+                                    .field("product", product)
+                                    .field("tax", taxStr)
+                                    .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack())
+                                    .attach(DebugDumpTopic.SCREEN_HISTORY, DebugDumpTopic.TAX));
                 }
             }
 
@@ -162,7 +183,17 @@ public final class InstantSellParser {
 
             return Optional.of(new ProductSellResult(result.get(), observedTax));
         } catch (Exception exception) {
-            LOG.error("Arithmetic failed for '{}' — amount='{}' price='{}'", product, amountStr, priceStr, exception);
+            PlayerChat.error(
+                    LOG,
+                    "instant-sell-parse-arithmetic",
+                    "Failed to parse Instant Sell numeric values for '" + product + "'",
+                    exception,
+                    ErrorReport.create()
+                            .field("product", product)
+                            .field("amount", amountStr)
+                            .field("price", priceStr)
+                            .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack())
+                            .attach(DebugDumpTopic.SCREEN_HISTORY));
 
             return Optional.empty();
         }

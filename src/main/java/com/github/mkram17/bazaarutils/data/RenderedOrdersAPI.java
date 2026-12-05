@@ -25,12 +25,13 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpBuilder;
 import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpProvider;
 import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.dumps.formatters.OrderDumpFormatter;
 import com.github.mkram17.bazaarutils.utils.dumps.ScreenSnapshotHistory;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.jetbrains.annotations.NotNull;
@@ -75,7 +76,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             OrdersSnapshot::screenId,
             RenderedOrdersAPI::buildDebugDump,
             (snapshot, now) -> "\"%s\" · %d slots · %s".formatted(
-                    snapshot.title(), snapshot.bySlot().size(), DebugDumpBuilder.formatAge(now, snapshot.capturedAtMs())));
+                    snapshot.title(), snapshot.bySlot().size(), TimeUtil.formatAge(now, snapshot.capturedAtMs())));
 
     @DebugDump
     public static final DebugDumpProvider DEBUG_DUMP =
@@ -180,6 +181,8 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
     private record RenderedState(
             long generation,
             boolean open,
+            @Nullable String screenId,
+            @NotNull String title,
             @NotNull Map<Integer, Order> bySlot,
             @NotNull List<Order> orders,
             @Nullable ProfileKey key,
@@ -187,19 +190,28 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             @NotNull List<RequestSnapshot> pendingRequests
     ) {
         static RenderedState closed() {
-            return new RenderedState(0L, false, Map.of(), List.of(), null, List.of(), List.of());
+            return new RenderedState(0L, false, null, "", Map.of(), List.of(), null, List.of(), List.of());
         }
 
         RenderedState withClosed() {
-            return new RenderedState(generation, false, bySlot, orders, key, parsedEntries, pendingRequests);
+            return new RenderedState(generation, false, screenId, title, bySlot, orders, key, parsedEntries, pendingRequests);
         }
 
         RenderedState withOrders(Map<Integer, Order> nextBySlot, List<Order> nextOrders) {
-            return new RenderedState(generation + 1L, open, nextBySlot, nextOrders, key, parsedEntries, pendingRequests);
+            return new RenderedState(generation + 1L, open, screenId, title, nextBySlot, nextOrders, key, parsedEntries, pendingRequests);
         }
 
-        RenderedState refreshed(Map<Integer, Order> nextBySlot, List<Order> nextOrders, ProfileKey nextKey) {
-            return new RenderedState(generation + 1L, false, nextBySlot, nextOrders, nextKey, List.of(), List.of());
+        RenderedState refreshed(Map<Integer, Order> nextBySlot, List<Order> nextOrders, ProfileKey nextKey, boolean clearScreenMeta) {
+            return new RenderedState(
+                    generation + 1L,
+                    false,
+                    clearScreenMeta ? null : screenId,
+                    clearScreenMeta ? "" : title,
+                    nextBySlot,
+                    nextOrders,
+                    nextKey,
+                    List.of(),
+                    List.of());
         }
     }
 
@@ -294,9 +306,9 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             @NotNull List<ParsedEntrySnapshot> parsedEntries,
             @NotNull List<RequestSnapshot> pendingRequests
     ) {
-        private static final Codec> BY_SLOT_CODEC = Codec.unboundedMap(
+        private static final Codec<Map<Integer, Order>> BY_SLOT_CODEC = Codec.unboundedMap(
                 Codec.STRING.xmap(Integer::parseInt, Object::toString),
-        Order.CODEC);
+                Order.CODEC);
 
         public static final Codec<OrdersSnapshot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf("screenId").forGetter(OrdersSnapshot::screenId),
@@ -320,18 +332,14 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
 
     private static final AtomicReference<RenderedState> STATE = new AtomicReference<>(RenderedState.closed());
 
-    private static @NotNull OrdersSnapshot snapshotOf(
-            @NotNull RenderedState state,
-            @NotNull String screenId,
-            @NotNull String title,
-            long capturedAtMs) {
+    private static @NotNull OrdersSnapshot snapshotOf(@NotNull RenderedState state, long capturedAtMs) {
         List<Order> offScreen = state.orders().stream()
                 .filter(order -> !order.isVisible())
                 .toList();
 
         return new OrdersSnapshot(
-                screenId,
-                title,
+                Objects.requireNonNullElse(state.screenId(), ScreenManager.UNKNOWN_SCREEN_ID),
+                state.title(),
                 capturedAtMs,
                 state.key() != null ? state.key().profileName() : null,
                 state.bySlot(),
@@ -342,11 +350,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
 
     /** Captures a point-in-time snapshot of the current rendered orders state. */
     public static @NotNull OrdersSnapshot captureLiveSnapshot() {
-        return snapshotOf(
-                STATE.get(),
-                ScreenManager.getInstance().currentScreenId().orElse(ScreenManager.UNKNOWN_SCREEN_ID),
-                Util.stripFormatCodes(ContainerManager.getTitle().orElse("")),
-                System.currentTimeMillis());
+        return snapshotOf(STATE.get(), System.currentTimeMillis());
     }
 
     /** Bumped atomically every time the slot → order mapping changes. */
@@ -373,11 +377,13 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
     public static void update(
             Map<Integer, Order> onScreenBySlot,
             List<Order> orders,
-            ProfileKey key,
+            @NotNull ProfileKey key,
             List<ParsedEntrySnapshot> parsedEntries,
             List<RequestSnapshot> pendingRequests,
-            String screenId
+            @NotNull String screenId,
+            @NotNull String title
     ) {
+        String cleanTitle = Util.stripFormatCodes(title);
         Map<Integer, Order> slotCopy = Map.copyOf(onScreenBySlot);
         List<Order> orderCopy = List.copyOf(orders);
         List<ParsedEntrySnapshot> parsedCopy = parsedEntries.stream()
@@ -386,13 +392,9 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         List<RequestSnapshot> requestCopy = List.copyOf(pendingRequests);
 
         RenderedState next = STATE.updateAndGet(current ->
-                new RenderedState(current.generation() + 1L, true, slotCopy, orderCopy, key, parsedCopy, requestCopy));
+                new RenderedState(current.generation() + 1L, true, screenId, cleanTitle, slotCopy, orderCopy, key, parsedCopy, requestCopy));
 
-        SNAPSHOTS.record(snapshotOf(
-                next,
-                screenId,
-                Util.stripFormatCodes(ContainerManager.getTitle().orElse("")),
-                System.currentTimeMillis()));
+        SNAPSHOTS.record(snapshotOf(next, System.currentTimeMillis()));
 
         LOG.debug("{} slots confirmed ({} parsed, {} pending requests)",
                 slotCopy.size(), parsedCopy.size(), requestCopy.size());
@@ -426,10 +428,10 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
 
         RenderedState next = STATE.updateAndGet(current -> (!force && current.open())
                 ? current
-                : current.refreshed(indexed.bySlot(), orderCopy, key));
+                : current.refreshed(indexed.bySlot(), orderCopy, key, force));
 
         if (next.bySlot() == indexed.bySlot()) {
-            reportCollisions(indexed.collisions());
+            reportCollisions(indexed.collisions(), key, orderCopy);
         }
     }
 
@@ -481,10 +483,27 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
                 collisions == null ? List.of() : List.copyOf(collisions));
     }
 
-    private static void reportCollisions(List<SlotCollision> collisions) {
+    private static void reportCollisions(List<SlotCollision> collisions, @Nullable ProfileKey key, List<Order> orders) {
+        if (collisions.isEmpty()) return;
+
+        long visibleActionableCount = orders.stream()
+                .filter(order -> order.isActionable() && order.slotPosition().isVisible())
+                .count();
+        String profileName = key != null ? key.profileName() : "<none>";
+
         for (SlotCollision collision : collisions) {
-            LOG.error("Duplicate slot collision at slot #{} between {} and {}",
-                    collision.slot(), collision.existing(), collision.replacement());
+            PlayerChat.error(
+                    LOG,
+                    "rendered-orders-slot-collision",
+                    "Duplicate Orders screen slot collision detected at slot #" + collision.slot(),
+                    ErrorReport.create()
+                            .field("slot", collision.slot())
+                            .field("profile", profileName)
+                            .field("existing", collision.existing())
+                            .field("replacement", collision.replacement())
+                            .field("visibleActionableCount", visibleActionableCount)
+                            .field("totalOrdersCount", orders.size())
+                            .attach(DebugDumpTopic.RESOLUTION));
         }
     }
 

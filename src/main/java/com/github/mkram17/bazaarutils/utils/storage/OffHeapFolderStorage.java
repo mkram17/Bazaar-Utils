@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
@@ -38,6 +39,7 @@ import java.util.stream.Stream;
 public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OffHeapFolderStorage.class);
     private static final long PENDING_IO_WAIT_SECONDS = 2L;
+    private static final Set<OffHeapFolderStorage<?>> PERSISTENT_INSTANCES = ConcurrentHashMap.newKeySet();
 
     public interface Entry {
         @NotNull String id();
@@ -84,6 +86,16 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
             thread.setDaemon(true);
             return thread;
         });
+        if (persistedFileParser != null) {
+            PERSISTENT_INSTANCES.add(this);
+        }
+    }
+
+    /** Synchronously flushes every persistent {@link OffHeapFolderStorage} instance within a bounded timeout. */
+    public static void flushAllPersistent() {
+        for (var instance : List.copyOf(PERSISTENT_INSTANCES)) {
+            instance.flush();
+        }
     }
 
     public static <E extends Entry> @NotNull OffHeapFolderStorage<E> ephemeral(
@@ -252,6 +264,33 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
         }
     }
 
+    /** Synchronously waits for queued I/O and in-flight writes to finish on disk within a bounded timeout. */
+    public void flush() {
+        if (!initialized && pendingWrites.isEmpty()) return;
+
+        long deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(PENDING_IO_WAIT_SECONDS);
+        while (true) {
+            if (!pendingWrites.isEmpty()) {
+                var inFlight = pendingWrites.values().toArray(CompletableFuture[]::new);
+                if (!awaitBounded(CompletableFuture.allOf(inFlight), remainingNanos(deadlineNanos), "flushing pending writes")) {
+                    return;
+                }
+            }
+
+            try {
+                if (!awaitBounded(CompletableFuture.runAsync(() -> {}, executor), remainingNanos(deadlineNanos), "draining I/O queue")) {
+                    return;
+                }
+            } catch (RejectedExecutionException ignored) {
+                return;
+            }
+
+            if (pendingWrites.isEmpty() || System.nanoTime() >= deadlineNanos) {
+                return;
+            }
+        }
+    }
+
     /** Clears the index and synchronously removes backing files on the serial I/O thread. */
     public void clear() {
         List<Path> indexedPaths;
@@ -262,14 +301,27 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
             index.clear();
         }
 
-        CompletableFuture<Void> cleared = CompletableFuture.runAsync(() -> clearDiskFiles(indexedPaths), executor);
+        awaitBounded(
+                CompletableFuture.runAsync(() -> clearDiskFiles(indexedPaths), executor),
+                TimeUnit.SECONDS.toNanos(PENDING_IO_WAIT_SECONDS),
+                "clearing files in " + directory);
+    }
+
+    private static long remainingNanos(long deadlineNanos) {
+        return Math.max(1L, deadlineNanos - System.nanoTime());
+    }
+
+    private boolean awaitBounded(CompletableFuture<?> future, long timeoutNanos, String action) {
         try {
-            cleared.get(PENDING_IO_WAIT_SECONDS, TimeUnit.SECONDS);
+            future.get(timeoutNanos, TimeUnit.NANOSECONDS);
+            return true;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            LOG.debug("Interrupted while clearing {} files in {}", label, directory, exception);
+            LOG.debug("Interrupted while {} in {} ({})", action, label, directory, exception);
+            return false;
         } catch (TimeoutException | ExecutionException exception) {
-            LOG.debug("Failed to wait for {} file cleanup in {}", label, directory, exception);
+            LOG.debug("Failed while {} in {} ({})", action, label, directory, exception);
+            return false;
         }
     }
 

@@ -7,6 +7,8 @@ import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
@@ -117,7 +119,12 @@ public class SignManager {
 
                 if (closeAfter) closeSign();
             } catch (Exception exception) {
-                PlayerChat.error(LOG, "sign-set-text-error", "Error executing sign text update", exception);
+                PlayerChat.error(
+                        LOG,
+                        "sign-set-text-error",
+                        "Error executing sign text update",
+                        exception,
+                        ErrorReport.create().field("text", text).field("closeAfter", closeAfter).attach(DebugDumpTopic.SCREEN_HISTORY));
             }
         });
     }
@@ -135,7 +142,12 @@ public class SignManager {
                             () -> LOG.warn("Error closing sign: not in a sign screen")
                     );
         } catch (Exception e) {
-            PlayerChat.error(LOG, "sign-close-unknown-error", "Unknown error while closing sign", e);
+            PlayerChat.error(
+                    LOG,
+                    "sign-close-unknown-error",
+                    "Unknown error while closing sign",
+                    e,
+                    ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
         }
     }
 

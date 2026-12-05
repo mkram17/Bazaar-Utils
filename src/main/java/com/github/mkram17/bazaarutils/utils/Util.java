@@ -1,62 +1,59 @@
 package com.github.mkram17.bazaarutils.utils;
 
-import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.common.math.DoubleMath;
 import lombok.AllArgsConstructor;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.ChatFormatting;
 
-import java.net.URI;
-import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.regex.Pattern;
 
-public class Util {
+public final class Util {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(Util.class);
+    private static final Pattern FORMAT_CODE_PATTERN = Pattern.compile("§.");
+
     private static final LinkedList<ScheduledTask> tasks = new LinkedList<>();
 
-    public static final Component CHANGELOG = Component.literal("Click To See Changelog")
-            .withStyle(style -> {
-                try {
-                    return style
-                            .withBold(true)
-                            .withClickEvent(new ClickEvent.OpenUrl(new URI("https://modrinth.com/mod/bazaar-utils/changelog")))
-                            .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to see the changelog")))
-                            .applyFormat(ChatFormatting.GREEN);
-                } catch (URISyntaxException e) {
-                    throw new RuntimeException(e);
-                }
-            });
+    private Util() {}
 
     @RunOnInit
     public static void subscribeTicks() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            List<Runnable> actionsToRun = new LinkedList<>();
-            List<ScheduledTask> tasksToRemove = new LinkedList<>();
+            List<Runnable> actionsToRun = null;
 
             synchronized (tasks) {
-                for (ScheduledTask task : tasks) {
+                if (tasks.isEmpty()) return;
+
+                Iterator<ScheduledTask> iterator = tasks.iterator();
+                while (iterator.hasNext()) {
+                    ScheduledTask task = iterator.next();
                     task.ticksLeft--;
                     if (task.ticksLeft <= 0) {
+                        if (actionsToRun == null) actionsToRun = new ArrayList<>();
                         actionsToRun.add(task.action);
-                        tasksToRemove.add(task);
+                        iterator.remove();
                     }
                 }
-                if (!tasksToRemove.isEmpty()) {
-                    tasks.removeAll(tasksToRemove);
-                }
             }
+
+            if (actionsToRun == null) return;
 
             for (Runnable action : actionsToRun) {
                 try {
                     action.run();
-                } catch (Exception e) {
-                    PlayerChat.error(LOG, "TickScheduler", "Error executing scheduled task", e);
+                } catch (Exception exception) {
+                    PlayerChat.error(
+                            LOG,
+                            "tick-scheduler",
+                            "Error executing scheduled task",
+                            exception,
+                            ErrorReport.create());
                 }
             }
         });
@@ -79,8 +76,8 @@ public class Util {
         return DoubleMath.fuzzyEquals(value1, value2, tolerance);
     }
 
-    public static String stripFormatCodes(String s) {
-        return s.replaceAll("§.", "");
+    public static String stripFormatCodes(String text) {
+        return FORMAT_CODE_PATTERN.matcher(text).replaceAll("");
     }
 
     public static String removeFormatting(String s) {

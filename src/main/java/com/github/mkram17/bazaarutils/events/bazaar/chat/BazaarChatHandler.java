@@ -5,7 +5,9 @@ import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.RegexSwitch;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.chat.ChatReceivedEvent;
@@ -96,7 +98,7 @@ public final class BazaarChatHandler extends BUListener {
         if (!message.startsWith(BAZAAR_PREFIX)) return;
 
         if (isErrorMessage(message)) {
-            LOG.warn("Chat message filtered (contains 'Error'): {}", message);
+            LOG.debug("Chat message filtered (contains 'Error'): {}", message);
 
             post(new BazaarChatEvent.Error.Generic(now(), message));
 
@@ -106,7 +108,12 @@ public final class BazaarChatHandler extends BUListener {
         try {
             DISPATCH.against(message);
         } catch (NumberFormatException exception) {
-            LOG.error("Failed to parse numeric capture in Bazaar chat message: {}", message, exception);
+            PlayerChat.error(
+                    LOG,
+                    "bazaar-chat-parse",
+                    "Failed to parse numeric values in Bazaar chat message",
+                    exception,
+                    ErrorReport.create().field("chat", message));
         }
     }
 

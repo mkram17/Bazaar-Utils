@@ -3,9 +3,12 @@ package com.github.mkram17.bazaarutils.utils.storage;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
 import net.fabricmc.loader.api.FabricLoader;
+import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
 import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
@@ -59,6 +62,14 @@ public class DataStorage<T> {
     private final Path path;
     private volatile T data;
 
+    private DataStorage(int version, Function<Integer, Codec<T>> codec, Path path, T data) {
+        this.version = version;
+        this.codec = codec;
+        this.currentCodec = codec.apply(version);
+        this.path = path;
+        this.data = data;
+    }
+
     public DataStorage(int version, Supplier<T> defaultData, String fileName, Function<Integer, Codec<T>> codec) {
         this.version = version;
         this.codec = codec;
@@ -68,11 +79,35 @@ public class DataStorage<T> {
     }
 
     public DataStorage(int version, Supplier<T> defaultData, String fileName, Codec<T> codec) {
-        this(version, defaultData, fileName, v -> codec);
+        this(version, defaultData, fileName, ignoredVersion -> codec);
     }
 
     public DataStorage(Supplier<T> defaultData, String fileName, Codec<T> codec) {
-        this(0, defaultData, fileName, v -> codec);
+        this(0, defaultData, fileName, ignoredVersion -> codec);
+    }
+
+    static <T> @Nullable DataStorage<T> loadExisting(int version, String fileName, Function<Integer, Codec<T>> codec) {
+        Path path = DEFAULT_PATH.resolve(fileName + ".json");
+        if (!Files.exists(path)) return null;
+
+        try {
+            var result = JsonStorageIO.readAndMigrate(path, version, codec);
+            DataStorage<T> storage = new DataStorage<>(version, codec, path, result.value());
+            if (result.migrated()) storage.save();
+
+            LOG.debug("Loaded {} (v{})", DEFAULT_PATH.relativize(path), version);
+
+            return storage;
+        } catch (Exception e) {
+            reportLoadFailure(path, "ignoring corrupt file", e);
+            JsonStorageIO.quarantine(path);
+
+            return null;
+        }
+    }
+
+    void cancelPendingSave() {
+        REQUIRES_SAVE.remove(this);
     }
 
     public T get() {
@@ -123,11 +158,23 @@ public class DataStorage<T> {
 
             return result.value();
         } catch (Exception e) {
-            LOG.error("Failed to load {}, using defaults.", DEFAULT_PATH.relativize(path), e);
+            reportLoadFailure(path, "using defaults", e);
+
             JsonStorageIO.quarantine(path);
 
             return defaultData.get();
         }
+    }
+
+    private static void reportLoadFailure(Path path, String resolution, Exception e) {
+        String relPath = DEFAULT_PATH.relativize(path).toString();
+
+        PlayerChat.error(
+                LOG,
+                "storage-load-failed",
+                "Failed to load " + relPath + ", " + resolution,
+                e,
+                ErrorReport.create().field("path", relPath));
     }
 
     private boolean saveToSystem() {

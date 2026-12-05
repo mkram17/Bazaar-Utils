@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.features.dev;
 
+import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
 import com.github.mkram17.bazaarutils.data.stored.SessionDumpStorage;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsDebugDumps;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
@@ -20,8 +21,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Host module and lookup facade over {@link BazaarUtilsDebugDumps#collected} and
- * {@link SessionDumpStorage}.
+ * Host module and lookup facade over {@link BazaarUtilsDebugDumps#collected} as well as
+ * captured dump/error history in {@link SessionDumpStorage} and {@link ErrorReportStorage}.
  */
 @Module
 public final class DebugDumps {
@@ -66,20 +67,38 @@ public final class DebugDumps {
     }
 
     public static @NotNull Optional<CapturedDump> findCapturedDump(@NotNull String id) {
-        return SessionDumpStorage.get(id);
+        return SessionDumpStorage.get(id).or(() -> ErrorReportStorage.get(id));
     }
 
     public static @NotNull Optional<CapturedDump> latestCapturedDump() {
-        return SessionDumpStorage.latest();
+        var lastSession = SessionDumpStorage.latest();
+        var lastError = ErrorReportStorage.latest();
+
+        if (lastSession.isEmpty()) return lastError;
+        if (lastError.isEmpty()) return lastSession;
+
+        return lastSession.get().capturedAtMs() >= lastError.get().capturedAtMs()
+                ? lastSession
+                : lastError;
     }
 
-    /** Returns indexed session dumps newest-first (zero disk I/O). */
+    /** Returns indexed session dumps and persisted error reports newest-first (zero disk I/O). */
     public static @NotNull List<CapturedDump> recentCapturedDumps() {
-        return SessionDumpStorage.recent();
+        List<CapturedDump> sessionEntries = SessionDumpStorage.recent();
+        List<CapturedDump> errorEntries = ErrorReportStorage.recent();
+
+        List<CapturedDump> combined = new ArrayList<>(sessionEntries.size() + errorEntries.size());
+        combined.addAll(sessionEntries);
+        combined.addAll(errorEntries);
+        combined.sort(Comparator.comparingLong(CapturedDump::capturedAtMs).reversed());
+
+        return List.copyOf(combined);
     }
 
     public static @NotNull Optional<String> readCapturedDump(@NotNull CapturedDump entry) {
-        return SessionDumpStorage.readContent(entry);
+        return entry.kind().isPersistent()
+                ? ErrorReportStorage.readContent(entry)
+                : SessionDumpStorage.readContent(entry);
     }
 
     private static Snapshot snapshot() {
@@ -89,6 +108,7 @@ public final class DebugDumps {
         synchronized (DebugDumps.class) {
             if (cached != null) return cached;
 
+            // Idempotent guard so pre-init ErrorReports can attach dumps before BazaarUtilsModules.init().
             BazaarUtilsDebugDumps.init();
 
             List<DebugDumpProvider> providers = new ArrayList<>();

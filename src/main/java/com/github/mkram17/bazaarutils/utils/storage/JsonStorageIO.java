@@ -2,7 +2,9 @@ package com.github.mkram17.bazaarutils.utils.storage;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
 import com.github.mkram17.bazaarutils.utils.storage.profile.ProfileStorage;
 import com.google.gson.Gson;
@@ -26,7 +28,8 @@ import java.util.function.Function;
 /**
  * Shared low-level JSON envelope I/O, forward schema migration, atomic temp-file
  * persistence, corruption quarantine, and client-shutdown flushing for
- * {@link DataStorage}, {@link ProfileStorage}, and {@link PagedProfileStorage}.
+ * {@link DataStorage}, {@link ProfileStorage}, {@link PagedProfileStorage}, and
+ * persistent {@link OffHeapFolderStorage} instances.
  */
 public final class JsonStorageIO {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(JsonStorageIO.class);
@@ -53,6 +56,8 @@ public final class JsonStorageIO {
             flushSafely("DataStorage", DataStorage::flushAll);
             flushSafely("ProfileStorage", ProfileStorage::flushAll);
             flushSafely("PagedProfileStorage", PagedProfileStorage::flushAll);
+            // Drain OffHeapFolderStorage last so any ErrorReports logged above also flush to disk.
+            flushSafely("OffHeapFolderStorage", OffHeapFolderStorage::flushAllPersistent);
         }
 
         private static void flushSafely(String name, Runnable flusher) {
@@ -120,20 +125,28 @@ public final class JsonStorageIO {
             int version,
             @NotNull Codec<T> codec,
             @NotNull T value) throws IOException {
-        Path parent = path.getParent();
-        if (parent != null) {
-            Files.createDirectories(parent);
-        }
-
         JsonElement encoded = codec.encodeStart(JsonOps.INSTANCE, value).getOrThrow();
 
         JsonObject root = new JsonObject();
         root.addProperty(VERSION_KEY, version);
         root.add(DATA_KEY, encoded);
 
+        writeStringAtomic(path, GSON.toJson(root));
+    }
+
+    /**
+     * Atomically writes {@code content} as UTF-8 to {@code path} via a sibling temp file,
+     * cleaning up any partial temp file on failure.
+     */
+    public static void writeStringAtomic(@NotNull Path path, @NotNull String content) throws IOException {
+        Path parent = path.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
         Path tmp = path.resolveSibling(path.getFileName() + "." + Thread.currentThread().threadId() + ".tmp");
         try {
-            Files.writeString(tmp, GSON.toJson(root), StandardCharsets.UTF_8);
+            Files.writeString(tmp, content, StandardCharsets.UTF_8);
 
             try {
                 Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -165,7 +178,12 @@ public final class JsonStorageIO {
 
             LOG.warn("Backed up unreadable data to {}", backup.getFileName());
         } catch (IOException exception) {
-            LOG.error("Failed to back up unreadable data at {}", path, exception);
+            PlayerChat.error(
+                    LOG,
+                    "storage-quarantine-failed",
+                    "Failed to back up unreadable data at " + path.getFileName(),
+                    exception,
+                    ErrorReport.create().field("path", ErrorReport.sanitizePath(path)));
         }
     }
 }
