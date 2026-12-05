@@ -9,17 +9,15 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.MethodEquals;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.ProductPageLayout;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
@@ -47,6 +45,8 @@ interface SignInputState {
 }
 
 public abstract class SignInputHelper<T extends SignInputState> extends InputHelper<T> {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SignInputHelper.class);
+
     public sealed interface ResolvedInput permits ResolvedInput.Value, ResolvedInput.ItemSearch {
         record Value(Number amount) implements ResolvedInput {
             public String format() {
@@ -158,7 +158,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
 
         // Opening a sign we have nothing to type into it just strands the player on it.
         if (input.isEmpty()) {
-            Util.logMessage("Cannot handle action for " + name + ", input could not be resolved.");
+            LOG.warn("Cannot handle action for {}, input could not be resolved.", name);
 
             return;
         }
@@ -338,7 +338,8 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
 
             ProfileKey key = ProfileKey.current().orElse(null);
             if (key == null) {
-                Util.logMessage("%s skipped — profile data not loaded yet".formatted(this.name));
+                LOG.warn("{} skipped — profile data not loaded yet", this.name);
+
                 return Optional.empty();
             }
 
@@ -379,8 +380,8 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
 
                 double market = Math.max(PriceInfo.MINIMUM_PRICE, getEmptyMarketPrice());
                 double fallback = getPricingPosition().adjust(market, getTransactionType());
-                Util.logMessage("%s.resolveInput: book empty for %s %s @ %s — using fallback price %.1f"
-                        .formatted(name, state.productInfo().getProductId(), getTransactionType(), getPricingPosition(), fallback));
+                LOG.debug("{}.resolveInput: book empty for {} {} @ {} — using fallback price {}",
+                        name, state.productInfo().getProductId(), getTransactionType(), getPricingPosition(), fallback);
 
                 return Optional.of(new ResolvedInput.Value(fallback));
             }
@@ -400,7 +401,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
                     .flatMap(OrderInfo::of)
                     .map((info) -> (ProductInfo) info);
 
-            if (result.isEmpty()) PlayerActionUtil.notifyAll("Flip helper found no current order selected in data layer — price will be unavailable", NotificationType.FEATURE);
+            if (result.isEmpty()) LOG.warn("Flip helper found no current order selected in data layer — price will be unavailable");
 
             return result;
         }

@@ -2,10 +2,10 @@ package com.github.mkram17.bazaarutils.features.chat;
 
 import com.github.mkram17.bazaarutils.config.features.chat.ChatConfig;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.minecraft.SequenceChatFilter;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.chat.ChatReceivedEvent;
@@ -38,7 +38,7 @@ public class StashMessagesRemover extends BUListener implements ToggleableFeatur
             if (!stashPreviouslyClaimed) {
                 stashPreviouslyClaimed = true;
 
-                Util.tickExecuteLater(2, () -> PlayerActionUtil.notifyAll(
+                Util.tickExecuteLater(2, () -> PlayerChat.info(
                         "TIP - To claim stash more easily, use the Stash Helper keybind. " +
                                 "To disable stash messages, enable \"Disable Stash Messages\" in the Bazaar Utils config."));
             }

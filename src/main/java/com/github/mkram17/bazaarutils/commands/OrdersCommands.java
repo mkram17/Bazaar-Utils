@@ -2,13 +2,10 @@ package com.github.mkram17.bazaarutils.commands;
 
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
@@ -16,7 +13,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Command
-public final class OrdersCommands implements BUCommand {
+public final class OrdersCommands implements BazaarUtilsCommand {
 
     @Getter
     public final String commandName = "orders";
@@ -32,7 +29,7 @@ public final class OrdersCommands implements BUCommand {
         List<Order> orders = UserOrdersStorage.orders(key);
 
         if (index < 0 || index >= orders.size()) {
-            PlayerActionUtil.notifyAll("Invalid order index " + index + " — you have " + orders.size() + " tracked order(s).", NotificationType.COMMAND);
+            PlayerChat.warn("Invalid order index " + index + " — you have " + orders.size() + " tracked order(s).");
 
             return Optional.empty();
         }
@@ -43,18 +40,5 @@ public final class OrdersCommands implements BUCommand {
     @Override
     public boolean shouldRegister() {
         return DeveloperCommands.isEnabled();
-    }
-
-    @Override
-    public List<BUCommand> getSubcommands() {
-        return BUCommand.childrenOf(OrdersCommands.class);
-    }
-
-
-    @Override
-    public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(LiteralArgumentBuilder<FabricClientCommandSource> base) {
-        getSubcommands().forEach(cmd -> cmd.getCommandBuilders().forEach(base::then));
-
-        return base;
     }
 }

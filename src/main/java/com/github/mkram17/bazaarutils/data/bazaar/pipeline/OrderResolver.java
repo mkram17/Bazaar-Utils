@@ -55,6 +55,7 @@ public final class OrderResolver {
             int flipVolume) {
         var targetBuy = request.targetBuy();
         int slack = OrderFill.TRUNCATION_MAX + targetBuy.fill().unconfirmedDelta();
+
         return request.productId().equals(productId) && Math.abs(targetBuy.unclaimedFilled() - flipVolume) <= slack;
     }
 
@@ -181,6 +182,7 @@ public final class OrderResolver {
      */
     private static double refundTolerance(Order order) {
         int fillSlack = OrderFill.TRUNCATION_MAX + order.fill().unconfirmedDelta();
+
         return order.isBuyOrder()
                 ? fillSlack * order.pricePerItem() + PriceInfo.COIN_EPSILON
                 : fillSlack;

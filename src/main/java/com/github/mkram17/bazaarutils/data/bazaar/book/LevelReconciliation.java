@@ -121,7 +121,6 @@ public record LevelReconciliation(
 
     @Override
     public @NotNull String describe() {
-        return "@%s [%s: %s]".formatted(
-                Describable.formatPrice(pricePerUnit), prevailingLayer(), prevailing().describe());
+        return "@%s [%s: %s]".formatted(Describable.formatPrice(pricePerUnit), prevailingLayer(), prevailing().describe());
     }
 }

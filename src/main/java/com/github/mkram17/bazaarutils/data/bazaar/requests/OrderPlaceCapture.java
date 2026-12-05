@@ -9,12 +9,12 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
@@ -30,6 +30,7 @@ import java.util.UUID;
  */
 @Module
 public final class OrderPlaceCapture extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderPlaceCapture.class);
 
     @Subscription(priority = Priority.LOW)
     @OnlyOnSkyBlock
@@ -49,14 +50,14 @@ public final class OrderPlaceCapture extends BUListener {
                         : TransactionConfirmationParser.parseSellOffer(confirmItem))
                 .orElse(null);
         if (info == null) {
-            Util.logMessage("OrderPlaceCapture: confirm click dropped (no-staged-info)");
+            LOG.debug("Confirm click dropped (no-staged-info)");
 
             return;
         }
 
         ProfileKey key = ProfileKey.current().orElse(null);
         if (key == null) {
-            Util.logMessage("OrderPlaceCapture: confirm click dropped (no-profile)");
+            LOG.debug("Confirm click dropped (no-profile)");
 
             return;
         }
@@ -68,8 +69,6 @@ public final class OrderPlaceCapture extends BUListener {
     @OnlyOnSkyBlock
     private void onPriceNotCompetitive(BazaarChatEvent.Error.PlacementPriceNotCompetitive event) {
         ProfileKey.current()
-                .flatMap(key -> OrderRequestAPI.abort(key, OrderRequest.Place.class))
-                .ifPresent(aborted -> Util.logMessage("Aborted place request (%s): %s"
-                        .formatted(event.message, aborted.describe())));
+                .ifPresent(key -> OrderRequestAPI.abort(key, OrderRequest.Place.class, event.message));
     }
 }

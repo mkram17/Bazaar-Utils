@@ -2,7 +2,10 @@ package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.utils.BoundedHistory;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Collection;
@@ -31,6 +34,7 @@ public final class OrderRequestBuffer {
     public static final long PENDING_TTL_MS = 3_000L;
     public static final long RECONCILED_TTL_MS = 3_000L;
     public static final int MAX_ENTRIES = 64;
+    private static final int OUTCOME_HISTORY_CAPACITY = 20;
 
     /** Result of resolving an observed event against pending and reconciled requests. */
     public sealed interface Lookup<R extends OrderRequest<?>>
@@ -54,6 +58,61 @@ public final class OrderRequestBuffer {
         }
     }
 
+    public record RequestOutcome(
+            @NotNull OrderRequest<?> request,
+            long submittedAtMs,
+            long finishedAtMs,
+            @NotNull OutcomeKind kind
+    ) implements Describable {
+        @Override
+        public @NotNull String describe() {
+            return "%s — %s".formatted(request.describe(), kind.describe());
+        }
+    }
+
+    public sealed interface OutcomeKind extends Describable
+            permits OutcomeKind.Reconciled, OutcomeKind.Aborted, OutcomeKind.Discarded, OutcomeKind.Expired {
+
+        record Reconciled(
+                @NotNull String winnerSource,
+                long elapsedMs,
+                @Nullable String siblingSource,
+                @Nullable Long siblingDeltaMs
+        ) implements OutcomeKind {
+            @Override
+            public @NotNull String describe() {
+                if (siblingSource != null && siblingDeltaMs != null) {
+                    return "reconciled by %s in %dms (sibling %s +%dms)".formatted(
+                            winnerSource, elapsedMs, siblingSource, siblingDeltaMs);
+                }
+                return "reconciled by %s in %dms".formatted(winnerSource, elapsedMs);
+            }
+        }
+
+        record Aborted(@Nullable String reason, long elapsedMs) implements OutcomeKind {
+            @Override
+            public @NotNull String describe() {
+                return reason != null && !reason.isBlank()
+                        ? "aborted in %dms (%s)".formatted(elapsedMs, reason)
+                        : "aborted in %dms".formatted(elapsedMs);
+            }
+        }
+
+        record Discarded(long elapsedMs) implements OutcomeKind {
+            @Override
+            public @NotNull String describe() {
+                return "discarded in %dms".formatted(elapsedMs);
+            }
+        }
+
+        record Expired(long ttlMs) implements OutcomeKind {
+            @Override
+            public @NotNull String describe() {
+                return "expired after %dms".formatted(ttlMs);
+            }
+        }
+    }
+
     private record PendingEntry(OrderRequest<?> request, long submittedAt) {}
 
     private record ReconciledEntry(
@@ -66,6 +125,7 @@ public final class OrderRequestBuffer {
     private final LongSupplier clock;
     private final Map<ProfileKey, Deque<PendingEntry>> pending = new HashMap<>();
     private final Map<ProfileKey, Deque<ReconciledEntry>> reconciled = new HashMap<>();
+    private final BoundedHistory<RequestOutcome> outcomes = new BoundedHistory<>(OUTCOME_HISTORY_CAPACITY);
 
     public OrderRequestBuffer(@NotNull LongSupplier clock) {
         this.clock = clock;
@@ -124,7 +184,8 @@ public final class OrderRequestBuffer {
             @NotNull Predicate<R> match,
             @NotNull BazaarDataOrigin.UserPositionEvent caller,
             @NotNull Class<?> callerSource) {
-        prune(clock.getAsLong());
+        long now = clock.getAsLong();
+        prune(now);
 
         boolean callerIsScreen = caller instanceof BazaarDataOrigin.OrdersScreen;
         var recDeque = reconciled.get(key);
@@ -141,6 +202,25 @@ public final class OrderRequestBuffer {
                 if (match.test(typed)) {
                     it.remove();
                     if (recDeque.isEmpty()) reconciled.remove(key);
+
+                    long siblingDeltaMs = Math.max(0L, now - rec.reconciledAt());
+                    String siblingSource = sourceLabel(callerSource, caller);
+                    outcomes.updateFirst(
+                            outcome -> outcome.request().id().equals(typed.id())
+                                    && outcome.kind() instanceof OutcomeKind.Reconciled reconciledOutcome
+                                    && reconciledOutcome.siblingSource() == null,
+                            outcome -> {
+                                OutcomeKind.Reconciled current = (OutcomeKind.Reconciled) outcome.kind();
+                                return new RequestOutcome(
+                                        outcome.request(),
+                                        outcome.submittedAtMs(),
+                                        outcome.finishedAtMs(),
+                                        new OutcomeKind.Reconciled(
+                                                current.winnerSource(),
+                                                current.elapsedMs(),
+                                                siblingSource,
+                                                siblingDeltaMs));
+                            });
 
                     return new Lookup.Reconciled<>(typed, rec.by(), rec.source());
                 }
@@ -190,6 +270,7 @@ public final class OrderRequestBuffer {
 
         Set<UUID> targets = requestIds instanceof Set<UUID> set ? set : Set.copyOf(requestIds);
         Deque<ReconciledEntry> recDeque = null;
+        String winnerSource = sourceLabel(source, by);
 
         var it = pendDeque.iterator();
         while (it.hasNext()) {
@@ -201,6 +282,15 @@ public final class OrderRequestBuffer {
                 recDeque = reconciled.computeIfAbsent(key, ignored -> new ArrayDeque<>());
             }
             recDeque.addLast(new ReconciledEntry(candidate.request(), by, source, now));
+            outcomes.record(new RequestOutcome(
+                    candidate.request(),
+                    candidate.submittedAt(),
+                    now,
+                    new OutcomeKind.Reconciled(
+                            winnerSource,
+                            Math.max(0L, now - candidate.submittedAt()),
+                            null,
+                            null)));
         }
 
         if (pendDeque.isEmpty()) pending.remove(key);
@@ -218,7 +308,8 @@ public final class OrderRequestBuffer {
     public synchronized @NotNull Optional<OrderRequest<?>> discard(
             @NotNull ProfileKey key,
             @NotNull UUID requestId) {
-        prune(clock.getAsLong());
+        long now = clock.getAsLong();
+        prune(now);
 
         var pendDeque = pending.get(key);
         if (pendDeque == null) return Optional.empty();
@@ -229,6 +320,11 @@ public final class OrderRequestBuffer {
             if (candidate.request().id().equals(requestId)) {
                 it.remove();
                 if (pendDeque.isEmpty()) pending.remove(key);
+                outcomes.record(new RequestOutcome(
+                        candidate.request(),
+                        candidate.submittedAt(),
+                        now,
+                        new OutcomeKind.Discarded(Math.max(0L, now - candidate.submittedAt()))));
                 return Optional.of(candidate.request());
             }
         }
@@ -238,13 +334,25 @@ public final class OrderRequestBuffer {
 
     /** Removes and returns the newest live pending request for {@code key}, if any. */
     public synchronized @NotNull Optional<OrderRequest<?>> abort(@NotNull ProfileKey key) {
-        prune(clock.getAsLong());
+        return abort(key, (String) null);
+    }
+
+    /** Removes and returns the newest live pending request for {@code key}, recording {@code reason}. */
+    public synchronized @NotNull Optional<OrderRequest<?>> abort(@NotNull ProfileKey key, @Nullable String reason) {
+        long now = clock.getAsLong();
+        prune(now);
 
         var pendDeque = pending.get(key);
         if (pendDeque == null || pendDeque.isEmpty()) return Optional.empty();
 
         var removed = pendDeque.pollLast();
         if (pendDeque.isEmpty()) pending.remove(key);
+
+        outcomes.record(new RequestOutcome(
+                removed.request(),
+                removed.submittedAt(),
+                now,
+                new OutcomeKind.Aborted(reason, Math.max(0L, now - removed.submittedAt()))));
 
         return Optional.of(removed.request());
     }
@@ -253,7 +361,16 @@ public final class OrderRequestBuffer {
     public synchronized <R extends OrderRequest<?>> @NotNull Optional<R> abort(
             @NotNull ProfileKey key,
             @NotNull Class<R> type) {
-        prune(clock.getAsLong());
+        return abort(key, type, null);
+    }
+
+    /** Removes and returns the newest live pending request of {@code type} for {@code key}, recording {@code reason}. */
+    public synchronized <R extends OrderRequest<?>> @NotNull Optional<R> abort(
+            @NotNull ProfileKey key,
+            @NotNull Class<R> type,
+            @Nullable String reason) {
+        long now = clock.getAsLong();
+        prune(now);
 
         var pendDeque = pending.get(key);
         if (pendDeque == null || pendDeque.isEmpty()) return Optional.empty();
@@ -264,6 +381,11 @@ public final class OrderRequestBuffer {
             if (type.isInstance(entry.request())) {
                 it.remove();
                 if (pendDeque.isEmpty()) pending.remove(key);
+                outcomes.record(new RequestOutcome(
+                        entry.request(),
+                        entry.submittedAt(),
+                        now,
+                        new OutcomeKind.Aborted(reason, Math.max(0L, now - entry.submittedAt()))));
                 return Optional.of(type.cast(entry.request()));
             }
         }
@@ -271,17 +393,85 @@ public final class OrderRequestBuffer {
         return Optional.empty();
     }
 
-    /** Clears all pending and reconciled entries across all profiles. */
-    public synchronized void clear() {
+    public record DebugSnapshot(
+            @NotNull List<String> livePending,
+            @NotNull List<String> liveTombstones,
+            @NotNull List<RequestOutcome> recentOutcomes
+    ) {}
+
+    public record ClearCounts(int pending, int tombstones) {}
+
+    /** Returns an immutable newest-to-oldest snapshot of recent request outcomes after pruning. */
+    public synchronized @NotNull List<RequestOutcome> recentOutcomes() {
+        prune(clock.getAsLong());
+        return outcomes.snapshot();
+    }
+
+    /** Atomically prunes and captures live pending, live tombstones, and recent outcomes. */
+    public synchronized @NotNull DebugSnapshot captureDebugSnapshot() {
+        long now = clock.getAsLong();
+        prune(now);
+
+        List<String> livePending = pending.values().stream()
+                .flatMap(Deque::stream)
+                .map(entry -> "[%s] %s (%dms)".formatted(
+                        entry.request().id().toString().substring(0, 8),
+                        entry.request().describe(),
+                        Math.max(0L, now - entry.submittedAt())))
+                .toList();
+        List<String> liveTombstones = reconciled.values().stream()
+                .flatMap(Deque::stream)
+                .map(entry -> "[%s] %s — by %s (%dms)".formatted(
+                        entry.request().id().toString().substring(0, 8),
+                        entry.request().describe(),
+                        sourceLabel(entry.source(), entry.by()),
+                        Math.max(0L, now - entry.reconciledAt())))
+                .toList();
+
+        return new DebugSnapshot(livePending, liveTombstones, outcomes.snapshot());
+    }
+
+    /** Returns the total number of live pending requests across all profiles after pruning. */
+    public synchronized int pendingCount() {
+        prune(clock.getAsLong());
+        return pending.values().stream().mapToInt(Deque::size).sum();
+    }
+
+    /** Returns the total number of live reconciled tombstones across all profiles after pruning. */
+    public synchronized int tombstoneCount() {
+        prune(clock.getAsLong());
+        return reconciled.values().stream().mapToInt(Deque::size).sum();
+    }
+
+    /** Prunes, counts, and clears all pending, reconciled, and outcome history entries across all profiles. */
+    public synchronized @NotNull ClearCounts clear() {
+        prune(clock.getAsLong());
+        int pendingCount = pending.values().stream().mapToInt(Deque::size).sum();
+        int tombstoneCount = reconciled.values().stream().mapToInt(Deque::size).sum();
+
         pending.clear();
         reconciled.clear();
+        outcomes.clear();
+
+        return new ClearCounts(pendingCount, tombstoneCount);
     }
 
     private void prune(long now) {
         var pendIt = pending.entrySet().iterator();
         while (pendIt.hasNext()) {
             var deque = pendIt.next().getValue();
-            deque.removeIf(entry -> now - entry.submittedAt() > PENDING_TTL_MS);
+            var entryIt = deque.iterator();
+            while (entryIt.hasNext()) {
+                var entry = entryIt.next();
+                if (now - entry.submittedAt() > PENDING_TTL_MS) {
+                    entryIt.remove();
+                    outcomes.record(new RequestOutcome(
+                            entry.request(),
+                            entry.submittedAt(),
+                            now,
+                            new OutcomeKind.Expired(PENDING_TTL_MS)));
+                }
+            }
             if (deque.isEmpty()) pendIt.remove();
         }
 
@@ -291,5 +481,11 @@ public final class OrderRequestBuffer {
             deque.removeIf(entry -> now - entry.reconciledAt() > RECONCILED_TTL_MS);
             if (deque.isEmpty()) recIt.remove();
         }
+    }
+
+    private static String sourceLabel(@NotNull Class<?> source, @NotNull BazaarDataOrigin.UserPositionEvent event) {
+        return event instanceof BazaarDataOrigin.OrdersScreen screen
+                ? source.getSimpleName() + "(" + screen.screenId() + ")"
+                : source.getSimpleName();
     }
 }

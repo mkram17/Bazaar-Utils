@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
@@ -128,8 +129,8 @@ public sealed interface OrderStatus extends Describable permits
         default String describeFill() {
             return switch (this) {
                 case Set ignored -> "Waiting for fills...";
-                case Partial partial -> "Partially filled since " + partial.firstFilledAt() + ", last fill @ " + partial.lastFilledAt();
-                case Filled filled -> "Complete — filled @ " + filled.filledAt();
+                case Partial partial -> "Partially filled since " + TimeUtil.formatLocalTime(partial.firstFilledAt()) + ", last fill @ " + TimeUtil.formatLocalTime(partial.lastFilledAt());
+                case Filled filled -> "Complete — filled @ " + TimeUtil.formatLocalTime(filled.filledAt());
             };
         }
     }
@@ -302,9 +303,9 @@ public sealed interface OrderStatus extends Describable permits
             case Set set -> set.describeFill();
             case Partial partial -> partial.describeFill();
             case Filled filled -> filled.describeFill();
-            case Expired(var expiredAt, var interrupted) -> "Expired @ " + expiredAt + " — interrupted: " + interrupted.describeFill();
-            case Claimed claimed -> "Complete — claimed @ " + claimed.claimedAt();
-            case Cancelled cancelled -> "Complete — cancelled @ " + cancelled.cancelledAt();
+            case Expired(var expiredAt, var interrupted) -> "Expired @ " + TimeUtil.formatLocalTime(expiredAt) + " — interrupted: " + interrupted.describeFill();
+            case Claimed claimed -> "Complete — claimed @ " + TimeUtil.formatLocalTime(claimed.claimedAt());
+            case Cancelled cancelled -> "Complete — cancelled @ " + TimeUtil.formatLocalTime(cancelled.cancelledAt());
         };
     }
 }

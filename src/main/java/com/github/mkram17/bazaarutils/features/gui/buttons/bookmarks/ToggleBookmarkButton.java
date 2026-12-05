@@ -2,19 +2,18 @@ package com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks;
 
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.SoundUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.ItemGroups;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -25,6 +24,8 @@ import java.util.Optional;
 
 @ItemModifier
 public class ToggleBookmarkButton extends BUListener implements ItemButton {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ToggleBookmarkButton.class);
+
     @Override
     public int getSlotIndex() {
         return 0;
@@ -66,7 +67,7 @@ public class ToggleBookmarkButton extends BUListener implements ItemButton {
 
     @Override
     public Result onButtonClicked(int button) {
-        SoundUtil.playSound(BUTTON_SOUND, BUTTON_VOLUME);
+        PlayerController.playSound(BUTTON_SOUND, BUTTON_VOLUME);
 
         BookmarkUtil.currentPage().ifPresent(this::toggleBookmark);
 
@@ -83,7 +84,7 @@ public class ToggleBookmarkButton extends BUListener implements ItemButton {
             BookmarkUtil.setCurrentBookmark(bookmark);
         }
 
-        PlayerActionUtil.notifyAll("%s bookmark: %s".formatted(page.isBookmarked() ? "removed" : "added", page.name()), NotificationType.FEATURE);
+        LOG.debug("{} bookmark: {}", page.isBookmarked() ? "removed" : "added", page.name());
 
         retriggerModifier();
     }

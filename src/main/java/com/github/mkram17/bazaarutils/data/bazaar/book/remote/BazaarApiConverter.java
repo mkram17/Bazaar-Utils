@@ -6,7 +6,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.mixin.AccessorSkyBlockBazaarReply;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
@@ -25,6 +25,8 @@ import java.util.Map;
  * and {@link ProductSnapshot#bidLevels()}/{@link ProductSnapshot#bidSummary()} respectively.
  */
 public final class BazaarApiConverter {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarApiConverter.class);
+
     private BazaarApiConverter() {}
 
     public static ApiSnapshotEvent convert(SkyBlockBazaarReply reply) {
@@ -33,7 +35,7 @@ public final class BazaarApiConverter {
 
         Map<String, SkyBlockBazaarReply.Product> products = reply.getProducts();
 
-        Util.logMessage("Converting API reply — ts=%d products=%d".formatted(timestamp, products != null ? products.size() : 0));
+        LOG.trace("Converting API reply — ts={} products={}", timestamp, products != null ? products.size() : 0);
 
         Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> batch = transformProducts(products, origin);
 

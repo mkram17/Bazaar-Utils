@@ -57,7 +57,7 @@ public class CancelOrderAndSearch extends BUListener {
 //    private void onClick(SlotClickEvent event) {
 //        if(!isInCorrectScreen() || !wasButtonSlotClicked(event)) return;
 //        GUIUtils.closeHandledScreen();
-//        PlayerActionUtil.runCommand("bz " + orderInfo.getName());
+//        PlayerController.runCommand("bz " + orderInfo.getName());
 //    }
 
 }

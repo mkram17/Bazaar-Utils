@@ -3,9 +3,9 @@ package com.github.mkram17.bazaarutils.misc;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
@@ -17,7 +17,7 @@ public final class JoinMessages extends BUListener {
 
     private static final Component DISCORD_MESSAGE = Component.literal("For more help or to report a bug, join the ")
             .withStyle(ChatFormatting.GREEN)
-            .append(Util.DISCORD_TEXT)
+            .append(PlayerChat.DISCORD_TEXT)
             .append(Component.literal("!").withStyle(ChatFormatting.GREEN));
 
     private final Component updateMessage;
@@ -40,16 +40,16 @@ public final class JoinMessages extends BUListener {
     }
 
     private void sendFirstLoadMessages() {
-        Util.tickExecuteLater(40, () -> PlayerActionUtil.notifyAll(WELCOME_MESSAGE));
-        Util.tickExecuteLater(100, () -> PlayerActionUtil.notifyAll(DISCORD_MESSAGE));
+        Util.tickExecuteLater(40, () -> PlayerChat.info(WELCOME_MESSAGE));
+        Util.tickExecuteLater(100, () -> PlayerChat.info(DISCORD_MESSAGE));
 
         MetadataConfig.IS_FIRST_LOAD = false;
         ConfigUtil.scheduleConfigSave();
     }
 
     private void sendSignificantUpdateMessages() {
-        Util.tickExecuteLater(40, () -> PlayerActionUtil.notifyAll(updateMessage));
-        Util.tickExecuteLater(41, () -> PlayerActionUtil.notifyAll(Util.CHANGELOG));
+        Util.tickExecuteLater(40, () -> PlayerChat.info(updateMessage));
+        Util.tickExecuteLater(41, () -> PlayerChat.info(PlayerChat.CHANGELOG_TEXT));
 
         MetadataConfig.SIGNIFICANT_VERSION_UPGRADE = false;
         ConfigUtil.scheduleConfigSave();

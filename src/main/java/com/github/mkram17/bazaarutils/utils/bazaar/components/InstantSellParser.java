@@ -1,14 +1,16 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -22,6 +24,8 @@ import java.util.regex.Pattern;
  * @see com.github.mkram17.bazaarutils.data.SellableAPI
  */
 public final class InstantSellParser {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(InstantSellParser.class);
+
     /** Parsed result from a product page's Instant Sell button. */
     public record ProductSellResult(OrderInfo item, Optional<TaxRate> observedTax) {
         public SellableItemList toSellableList() {
@@ -44,10 +48,8 @@ public final class InstantSellParser {
     public static SellableItemList parseInstantSellOrders(ItemInfo instantSellItem) {
         var parsed = SellableItemList.parse(instantSellItem, "parseInstantSellOrders");
 
-        PlayerActionUtil.notifyAll(
-                "InstantSell (overview page) parsed: %d known items | %d folded to \"Other Items\""
-                        .formatted(parsed.items().size(), parsed.otherItems().map(SellableItemList.OtherItems::volume).orElse(0)),
-                NotificationType.GUI);
+        LOG.debug("InstantSell (overview page) parsed: {} known items | {} folded to \"Other Items\"",
+                parsed.items().size(), parsed.otherItems().map(SellableItemList.OtherItems::volume).orElse(0));
 
         return parsed;
     }
@@ -113,24 +115,37 @@ public final class InstantSellParser {
         }
 
         if (noInventory) {
-            Util.logMessage("parseProductPageOrder: no inventory for '%s' — skipping".formatted(product));
+            LOG.debug("No inventory for '{}' — skipping", product);
+
             return Optional.empty();
         }
 
         if (noOrders) {
-            Util.logMessage("parseProductPageOrder: no buy orders for '%s' — skipping".formatted(product));
+            LOG.debug("No buy orders for '{}' — skipping", product);
+
             return Optional.empty();
         }
 
         if (amountStr == null || priceStr == null) {
-            Util.logMessage("parseProductPageOrder: pattern miss for '%s' — amount=%s price=%s".formatted(product, amountStr, priceStr));
+            PlayerChat.error(
+                    LOG,
+                    "instant-sell-parse-miss",
+                    "Failed to parse Instant Sell button lore for '" + product + "'",
+                    ErrorReport.create()
+                            .field("product", product)
+                            .field("amount", amountStr)
+                            .field("price", priceStr)
+                            .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack())
+                            .attach("screen:sellable"));
+
             return Optional.empty();
         }
 
         try {
             int volume = LoreParser.parseInt(amountStr);
             if (volume <= 0) {
-                Util.logMessage("parseProductPageOrder: skipping '%s' — non-positive quantity (%d)".formatted(product, volume));
+                LOG.debug("Skipping '{}' — non-positive quantity ({})", product, volume);
+
                 return Optional.empty();
             }
 
@@ -140,7 +155,8 @@ public final class InstantSellParser {
             Optional<OrderInfo> result = OrderInfo.of(product, TransactionType.Side.BUY, pricePerUnit, volume, false);
 
             if (result.isEmpty()) {
-                PlayerActionUtil.notifyAll("Could not resolve '%s' — try /bu updateresources or restart the game.".formatted(product));
+                BazaarConversions.reportUnresolvedProduct(LOG, product);
+
                 return Optional.empty();
             }
 
@@ -148,18 +164,36 @@ public final class InstantSellParser {
             if (taxStr != null) {
                 try {
                     observedTax = Optional.of(TaxRate.ofPercent(LoreParser.parseDouble(taxStr)));
-                } catch (IllegalArgumentException e) {
-                    Util.logError("parseProductPageOrder: invalid tax '%s'".formatted(taxStr), e);
+                } catch (IllegalArgumentException exception) {
+                    PlayerChat.error(
+                            LOG,
+                            "instant-sell-parse-tax",
+                            "Failed to parse observed tax '" + taxStr + "' for '" + product + "'",
+                            exception,
+                            ErrorReport.create()
+                                    .field("product", product)
+                                    .field("tax", taxStr)
+                                    .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack())
+                                    .attach("screen:sellable"));
                 }
             }
 
-            PlayerActionUtil.notifyAll(
-                    "InstantSell (item page) parsed: %s %dx@%.4f".formatted(result.get().getName(), result.get().getVolume(), result.get().getPricePerItem()),
-                    NotificationType.GUI);
+            LOG.debug("InstantSell (item page) parsed: {}", result.get());
 
             return Optional.of(new ProductSellResult(result.get(), observedTax));
         } catch (Exception exception) {
-            Util.logError("parseProductPageOrder: arithmetic failed for '%s' — amount='%s' price='%s'".formatted(product, amountStr, priceStr), exception);
+            PlayerChat.error(
+                    LOG,
+                    "instant-sell-parse-arithmetic",
+                    "Failed to parse Instant Sell numeric values for '" + product + "'",
+                    exception,
+                    ErrorReport.create()
+                            .field("product", product)
+                            .field("amount", amountStr)
+                            .field("price", priceStr)
+                            .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack())
+                            .attach("screen:sellable"));
+
             return Optional.empty();
         }
     }

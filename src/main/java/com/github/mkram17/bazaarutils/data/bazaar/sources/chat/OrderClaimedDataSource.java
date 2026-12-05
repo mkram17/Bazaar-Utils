@@ -3,21 +3,21 @@ package com.github.mkram17.bazaarutils.data.bazaar.sources.chat;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -27,6 +27,8 @@ import java.util.UUID;
 
 @DataSource
 public final class OrderClaimedDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderClaimedDataSource.class);
+
     @Subscription(priority = Priority.FIRST)
     public void onBuyOrderClaimed(BazaarChatEvent.BuyOrderClaimed event) {
         applyClaim(event.product, TransactionType.BUY_ORDER, event.pricePerUnit, event.amount, event.receivedAt);
@@ -45,7 +47,7 @@ public final class OrderClaimedDataSource extends BUListener {
 
         var product = ProductInfo.fromDisplayName(productDisplayName).orElse(null);
         if (product == null) {
-            Util.logMessage("%s — Claim skipped (unknown product): %s".formatted(origin.describe(), productDisplayName));
+            BazaarConversions.reportUnresolvedProduct(LOG, productDisplayName);
 
             return;
         }
@@ -61,10 +63,10 @@ public final class OrderClaimedDataSource extends BUListener {
                 origin,
                 OrderClaimedDataSource.class);
 
-        var resolved = switch (lookup) {
+        ResolvedClaim resolution = switch (lookup) {
             case OrderRequestBuffer.Lookup.Reconciled(var ignored, var by, var source) -> {
-                Util.logMessage("%s — Claim already reconciled by %s: %s %s %dx"
-                        .formatted(origin.describe(), source.getSimpleName(), productId, transaction.getSide(), volume));
+                LOG.debug("Claim already reconciled earlier by {}: {} {} {}x",
+                        source.getSimpleName(), productId, transaction.getSide(), volume);
 
                 yield null;
             }
@@ -74,40 +76,37 @@ public final class OrderClaimedDataSource extends BUListener {
                         .orElse(null);
 
                 if (exact != null) {
-                    Util.logMessage("%s — Claim resolved via request [%s]: %s"
-                            .formatted(origin.describe(), claimRequest.describe(), exact.describe()));
+                    LOG.debug("Claim resolved via request [{}]: {}", claimRequest, exact);
 
-                    yield new ResolvedClaim(exact, claimRequest.id());
+                    yield new ResolvedClaim(exact, claimRequest.id(), "request");
                 }
 
-                var fallback = selectFallback(productId, transaction, price, volume, storage, origin);
+                var fallback = selectFallback(productId, transaction, price, volume, storage);
                 if (fallback == null) {
                     OrderRequestAPI.discard(key, claimRequest.id());
-                    Util.logMessage("%s — Claim skipped (pending request target missing & no fallback): request=%s"
-                            .formatted(origin.describe(), claimRequest.describe()));
+                    LOG.warn("Claim skipped (pending request target missing & no fallback): request={}", claimRequest);
 
                     yield null;
                 }
 
-                Util.logMessage("%s — Claim request target stale [%s], resolved via fallback: %s"
-                        .formatted(origin.describe(), claimRequest.describe(), fallback.describe()));
+                LOG.warn("Claim request target stale [{}], resolved via fallback: {}", claimRequest, fallback);
 
-                yield new ResolvedClaim(fallback, claimRequest.id());
+                yield new ResolvedClaim(fallback, claimRequest.id(), "stale-request-fallback");
             }
             case OrderRequestBuffer.Lookup.None() -> {
-                var fallback = selectFallback(productId, transaction, price, volume, storage, origin);
+                var fallback = selectFallback(productId, transaction, price, volume, storage);
 
                 if (fallback == null) {
-                    Util.logMessage("%s — Claim skipped (no request & no candidate — already screen-reconciled or untracked): product=%s type=%s price=%.4f volume=%d"
-                            .formatted(origin.describe(), productId, transaction.getPriceType(), pricePerUnit, volume));
+                    LOG.debug("Claim skipped (no request & no candidate — already screen-reconciled or untracked): product={} type={} price={} volume={}",
+                            productId, transaction.getPriceType(),
+                            (Describable) () -> Describable.formatPrice(pricePerUnit), volume);
 
                     yield null;
                 }
 
-                Util.logMessage("%s — Claim resolved via fallback (no request): %s"
-                        .formatted(origin.describe(), fallback.describe()));
+                LOG.debug("Claim resolved via fallback (no request): {}", fallback);
 
-                yield new ResolvedClaim(fallback, null);
+                yield new ResolvedClaim(fallback, null, "fallback");
             }
         };
         if (resolution == null) return;
@@ -118,10 +117,15 @@ public final class OrderClaimedDataSource extends BUListener {
         var delta = OrderRequest.Claim.compose(matched, volume, origin);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
-        PlayerActionUtil.notifyAll("%s — Claim Δ+%d (unclaimed=%d%s): %s".formatted(
-                origin.describe(), volume, matched.unclaimedFilled(),
+        LOG.debug("Claim Δ+{} (unclaimed={}{}): {}",
+                volume, matched.unclaimedFilled(),
                 fillGap > 0 ? ", inferred fillGap=+" + fillGap : "",
-                matched.describe()), NotificationType.ORDERDATA);
+                matched);
+        OrderResolutionAudit.record(
+                OrderClaimedDataSource.class,
+                "Claimed %s %s +%dx".formatted(productId, transaction.getSide(), volume),
+                resolution.path(),
+                delta.after().describe());
 
         var storageOp = UserOrdersStorage.StorageOp.replace(delta.before(), ignored -> delta.after())
                 .then(UserOrdersStorage.StorageOp.reindexIfOffsets(delta.before(), delta.after()));
@@ -161,19 +165,17 @@ public final class OrderClaimedDataSource extends BUListener {
             TransactionType transaction,
             PriceInfo price,
             int volume,
-            List<Order> storage,
-            BazaarDataOrigin.OrderClaimed origin) {
+            List<Order> storage) {
         var candidates = OrderResolver.forClaimCandidates(productId, transaction, price, volume, storage);
         if (candidates.isEmpty()) return null;
 
         var matched = OrderResolver.selectClaimTarget(candidates, price, volume);
         if (candidates.size() > 1) {
-            Util.logMessage("%s — Claim ambiguous among %d candidates, choice: %s".formatted(
-                    origin.describe(), candidates.size(), matched.describe()));
+            LOG.warn("Claim ambiguous among {} candidates, choice: {}", candidates.size(), matched);
         }
 
         return matched;
     }
 
-    private record ResolvedClaim(Order target, @Nullable UUID requestId) {}
+    private record ResolvedClaim(Order target, @Nullable UUID requestId, String path) {}
 }

@@ -1,8 +1,11 @@
 package com.github.mkram17.bazaarutils.build;
 
 import org.gradle.api.DefaultTask;
+import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
-import org.gradle.api.tasks.*;
+import org.gradle.api.tasks.InputDirectory;
+import org.gradle.api.tasks.OutputDirectory;
+import org.gradle.api.tasks.TaskAction;
 
 import java.io.*;
 import java.nio.file.*;
@@ -11,6 +14,31 @@ import java.util.regex.*;
 import java.util.stream.Collectors;
 
 public abstract class ModuleRegistryGeneratingTask extends DefaultTask {
+    private static final Pattern AUTO_COLLECT = Pattern.compile("@AutoCollect\\(\"([^\"]+)\"\\)");
+    private static final Pattern ANNOTATION_DECL = Pattern.compile("@interface\\s+(\\w+)");
+    private static final Pattern PACKAGE = Pattern.compile("^\\s*package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
+    private static final Pattern IMPORT = Pattern.compile("^\\s*import\\s+([\\w.]+?)(\\.\\*)?\\s*;", Pattern.MULTILINE);
+
+    private static final Pattern TYPE_DECL = Pattern.compile(
+            "(?:public\\s+)?(?:protected\\s+)?(?:private\\s+)?(?:static\\s+)?(?:final\\s+)?(?:abstract\\s+)?"
+                    + "(?:sealed\\s+|non-sealed\\s+)?(?<![\\w.@$])(class|interface|record|enum)\\s+(\\w+)");
+
+    private static final String MODIFIER = "(?:public|protected|private|static|final|transient|volatile)";
+    private static final String NOT_A_TYPE = "(?!(?:public|protected|private|static|final|transient|volatile|abstract"
+            + "|synchronized|native|default|sealed|class|interface|enum|record)\\b)";
+
+    /**
+     * A field declaration: modifiers (either order), optional type-use annotations, a generic and/or
+     * array type, the field name, and its {@code =} or {@code ;} terminator.
+     */
+    private static final Pattern FIELD_DECL = Pattern.compile(
+            "(?<![\\w.@$])((?:" + MODIFIER + "\\s+)+)"
+                    + "((?:@\\w+(?:\\([^)]*\\))?\\s+)*)"
+                    + NOT_A_TYPE + "([A-Za-z_$][\\w$.]*(?:\\s*<[^;=]+>)?(?:\\s*\\[\\s*\\])*)\\s+(\\w+)\\s*[=;]");
+
+    private static final Pattern TYPE_TOKEN = Pattern.compile("[A-Za-z_$][\\w$]*(?:\\s*\\.\\s*[A-Za-z_$][\\w$]*)*");
+    private static final Set<String> TYPE_KEYWORDS = Set.of("extends", "super");
+
     @InputDirectory
     public abstract DirectoryProperty getSourcesDir();
 
@@ -21,206 +49,369 @@ public abstract class ModuleRegistryGeneratingTask extends DefaultTask {
     public void generate() throws IOException {
         Path sourcesDir = getSourcesDir().get().getAsFile().toPath();
 
-        Map<String, String> annotationToList = discoverAutoCollectAnnotations(sourcesDir);
+        List<ParsedSource> sources = parseSources(sourcesDir);
+        Map<String, Set<String>> packageTopLevelTypes = indexTopLevelTypes(sources);
+
+        Map<String, String> annotationToList = discoverAutoCollectAnnotations(sources);
         getLogger().lifecycle("Discovered @AutoCollect annotations: {}", annotationToList);
 
-        Map<String, List<Entry>> grouped = collectAnnotated(sourcesDir, annotationToList);
+        Map<String, List<Entry>> grouped = collectAnnotated(sources, packageTopLevelTypes, annotationToList);
         grouped.forEach((name, entries) -> getLogger().lifecycle("BazaarUtils{} → {} entries: {}", name, entries.size(), entries));
 
         writeRegistry(grouped);
     }
 
-    private Map<String, String> discoverAutoCollectAnnotations(Path sourcesDir) throws IOException {
-        Map<String, String> result = new LinkedHashMap<>();
+    // ---------------------------------------------------------------------------------------------
+    // Parsing
+    // ---------------------------------------------------------------------------------------------
 
-        try (var paths = Files.walk(sourcesDir)) {
-            paths.filter(p -> p.toString().endsWith(".java")).forEach(p -> scanForAutoCollect(p, result));
+    /**
+     * One source file, parsed once.
+     *
+     * @param path             the file on disk, for error messages
+     * @param withStrings      source with comments stripped and string literals intact (for {@code @AutoCollect("...")})
+     * @param code             {@code withStrings} with string/char literal contents masked to spaces
+     * @param depth            {@code depth[i]} = brace depth of {@code code} before index {@code i}
+     * @param packageName      package without trailing dot; empty for the default package
+     * @param decls            every class/interface/record/enum declaration, in source order
+     * @param fqns             fully-qualified name of each entry in {@code decls}
+     * @param imports          single-type imports: simple name → FQN
+     * @param wildcardImports  packages imported on demand ({@code import a.b.*;})
+     * @param localNestedTypes simple name → FQN for every type declared in this file
+     */
+    private record ParsedSource(
+            Path path,
+            String withStrings,
+            String code,
+            int[] depth,
+            String packageName,
+            List<TypeDecl> decls,
+            List<String> fqns,
+            Map<String, String> imports,
+            List<String> wildcardImports,
+            Map<String, String> localNestedTypes
+    ) {
+        String packagePrefix() {
+            return packageName.isEmpty() ? "" : packageName + ".";
         }
 
-        return result;
-    }
-
-    private void scanForAutoCollect(Path path, Map<String, String> result) {
-        try {
-            String source = stripComments(Files.readString(path));
-            if (!source.contains("@AutoCollect")) return;
-
-            Matcher autoCollect = Pattern.compile("@AutoCollect\\(\"([^\"]+)\"\\)").matcher(source);
-            if (!autoCollect.find()) return;
-
-            Matcher annotation = Pattern.compile("@interface\\s+(\\w+)").matcher(source);
-            if (!annotation.find()) return;
-
-            result.put(annotation.group(1), autoCollect.group(1));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    private Map<String, List<Entry>> collectAnnotated(Path sourcesDir, Map<String, String> annotationToList) throws IOException {
-        Map<String, List<Entry>> grouped = new LinkedHashMap<>();
-        annotationToList.values().forEach(name -> grouped.put(name, new ArrayList<>()));
-
-        try (var paths = Files.walk(sourcesDir)) {
-            paths.filter(p -> p.toString().endsWith(".java")).forEach(p -> scanSourceFile(p, annotationToList, grouped));
-        }
-
-        return grouped;
-    }
-
-    private void scanSourceFile(Path path, Map<String, String> annotationToList, Map<String, List<Entry>> grouped) {
-        try {
-            String source = stripComments(Files.readString(path));
-            String packagePrefix = parsePackagePrefix(source);
-            Map<String, String> imports = parseImports(source);
-            List<ClassDecl> decls = parseClassDeclarations(source);
-
-            scanClasses(source, decls, packagePrefix, annotationToList, grouped);
-            scanFields(source, decls, packagePrefix, imports, annotationToList, grouped);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        int depthAt(int pos) {
+            return depth[pos];
         }
     }
 
-    private void scanClasses(String source, List<ClassDecl> decls, String packagePrefix, Map<String, String> annotationToList, Map<String, List<Entry>> grouped) {
-        for (int i = 0; i < decls.size(); i++) {
-            ClassDecl decl = decls.get(i);
-            String preceding = source.substring(i == 0 ? 0 : decls.get(i - 1).pos(), decl.pos());
-            String fqn = buildFqn(source, decls, i, packagePrefix);
+    private record TypeDecl(int pos, String name, String kind) {}
 
-            for (Map.Entry<String, String> entry : annotationToList.entrySet()) {
-                if (preceding.contains("@" + entry.getKey())) {
-                    grouped.get(entry.getValue()).add(new Entry.ClassEntry(fqn));
-                    break;
-                }
-            }
+    private static List<ParsedSource> parseSources(Path sourcesDir) throws IOException {
+        List<Path> paths;
+        try (var walk = Files.walk(sourcesDir)) {
+            paths = walk.filter(p -> p.toString().endsWith(".java")).sorted().toList();
         }
-    }
 
-    private void scanFields(String source, List<ClassDecl> decls, String packagePrefix, Map<String, String> imports, Map<String, String> annotationToList, Map<String, List<Entry>> grouped) {
-        Matcher fieldMatcher = Pattern.compile("public\\s+static\\s+(?:final\\s+)?(\\w[\\w.<>]*)\\s+(\\w+)\\s*=").matcher(source);
-
-        while (fieldMatcher.find()) {
-            int fieldPos = fieldMatcher.start();
-            String simpleType = fieldMatcher.group(1);
-            String fieldName = fieldMatcher.group(2);
-
-            String outerFqn = findEnclosingClassFqn(source, decls, fieldPos, packagePrefix);
-            if (outerFqn == null) continue;
-
-            String preceding = precedingText(source, decls, fieldPos);
-
-            for (Map.Entry<String, String> entry : annotationToList.entrySet()) {
-                if (preceding.contains("@" + entry.getKey())) {
-                    String resolvedType = resolveType(simpleType, imports);
-                    grouped.get(entry.getValue()).add(new Entry.FieldEntry(outerFqn, fieldName, resolvedType));
-
-                    break;
-                }
-            }
+        List<ParsedSource> sources = new ArrayList<>(paths.size());
+        for (Path path : paths) {
+            sources.add(parseSource(path, Files.readString(path)));
         }
+        return sources;
     }
 
-    private static String parsePackagePrefix(String source) {
-        Matcher matcher = Pattern.compile("^\\s*package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE).matcher(source);
+    private static ParsedSource parseSource(Path path, String raw) {
+        String withStrings = stripComments(raw);
+        String code = maskStrings(withStrings);
+        int[] depth = braceDepths(code);
 
-        return matcher.find() ? matcher.group(1) + "." : "";
-    }
+        Matcher pkg = PACKAGE.matcher(code);
+        String packageName = pkg.find() ? pkg.group(1) : "";
+        String packagePrefix = packageName.isEmpty() ? "" : packageName + ".";
 
-    private static Map<String, String> parseImports(String source) {
         Map<String, String> imports = new LinkedHashMap<>();
-        Matcher matcher = Pattern.compile("^import\\s+([\\w.]+);", Pattern.MULTILINE).matcher(source);
-
-        while (matcher.find()) {
-            String fqn = matcher.group(1);
-            String simple = fqn.substring(fqn.lastIndexOf('.') + 1);
-            imports.put(simple, fqn);
+        List<String> wildcardImports = new ArrayList<>();
+        Matcher imp = IMPORT.matcher(code);
+        while (imp.find()) {
+            String name = imp.group(1);
+            if (imp.group(2) != null) {
+                wildcardImports.add(name);
+            } else {
+                imports.put(name.substring(name.lastIndexOf('.') + 1), name);
+            }
         }
 
-        return imports;
+        List<TypeDecl> decls = parseTypeDeclarations(code);
+        List<String> fqns = new ArrayList<>(decls.size());
+        Map<String, String> localNestedTypes = new LinkedHashMap<>();
+        for (int i = 0; i < decls.size(); i++) {
+            String fqn = buildFqn(code, depth, decls, i, packagePrefix);
+            fqns.add(fqn);
+            localNestedTypes.putIfAbsent(decls.get(i).name(), fqn);
+        }
+
+        return new ParsedSource(path, withStrings, code, depth, packageName, decls, List.copyOf(fqns),
+                imports, List.copyOf(wildcardImports), localNestedTypes);
     }
 
-    private static List<ClassDecl> parseClassDeclarations(String source) {
-        Matcher matcher = Pattern.compile("(?:public\\s+)?(?:protected\\s+)?(?:private\\s+)?" + "(?:static\\s+)?(?:final\\s+)?(?:abstract\\s+)?class\\s+(\\w+)").matcher(source);
-
-        List<ClassDecl> decls = new ArrayList<>();
+    private static List<TypeDecl> parseTypeDeclarations(String code) {
+        Matcher matcher = TYPE_DECL.matcher(code);
+        List<TypeDecl> decls = new ArrayList<>();
 
         while (matcher.find()) {
-            decls.add(new ClassDecl(matcher.start(), matcher.group(1)));
+            decls.add(new TypeDecl(matcher.start(), matcher.group(2), matcher.group(1)));
         }
 
         return decls;
     }
 
-    private static String precedingText(String source, List<ClassDecl> decls, int fieldPos) {
-        int start = 0;
+    private static int[] braceDepths(String code) {
+        int[] depth = new int[code.length() + 1];
+        int d = 0;
 
-        for (ClassDecl decl : decls) {
-            if (decl.pos() < fieldPos) start = decl.pos();
+        for (int i = 0; i < code.length(); i++) {
+            depth[i] = d;
+            char c = code.charAt(i);
+            if (c == '{') d++;
+            else if (c == '}') d--;
         }
+        depth[code.length()] = d;
 
-        // Cut the window at the previous member's terminator (`;`, `{` or `}`) so annotations
-        // belonging to an earlier field/member in the same class don't bleed into this field's
-        // preceding text and get mis-attributed to it.
-        int boundary = Math.max(source.lastIndexOf(';', fieldPos - 1),
-                Math.max(source.lastIndexOf('{', fieldPos - 1), source.lastIndexOf('}', fieldPos - 1)));
-        if (boundary >= start) start = boundary + 1;
-
-        return source.substring(start, fieldPos);
+        return depth;
     }
 
-    private static String resolveType(String simpleType, Map<String, String> imports) {
-        String baseName = simpleType.replaceAll("<.*>", "").trim();
-        String resolved = imports.getOrDefault(baseName, baseName);
-        String withBase = simpleType.replace(baseName, resolved);
+    /** Package name → simple names of the top-level types declared in it, across all sources. */
+    private static Map<String, Set<String>> indexTopLevelTypes(List<ParsedSource> sources) {
+        Map<String, Set<String>> index = new TreeMap<>();
 
-        StringBuffer sb = new StringBuffer();
-
-        Matcher matcher = Pattern.compile("<(\\w+)>").matcher(withBase);
-
-        while (matcher.find()) {
-            String inner = imports.getOrDefault(matcher.group(1), matcher.group(1));
-            matcher.appendReplacement(sb, "<" + inner + ">");
+        for (ParsedSource source : sources) {
+            for (TypeDecl decl : source.decls()) {
+                if (source.depthAt(decl.pos()) == 0) {
+                    index.computeIfAbsent(source.packageName(), k -> new TreeSet<>()).add(decl.name());
+                }
+            }
         }
 
-        matcher.appendTail(sb);
-
-        return sb.toString();
+        return index;
     }
 
-    private static String buildFqn(String source, List<ClassDecl> decls, int index, String packagePrefix) {
-        ClassDecl decl = decls.get(index);
-        long depth = braceCount(source, decl.pos(), '{') - braceCount(source, decl.pos(), '}');
+    // ---------------------------------------------------------------------------------------------
+    // Discovery and collection
+    // ---------------------------------------------------------------------------------------------
 
-        if (depth <= 0) return packagePrefix + decl.name(); // top-level
+    private static Map<String, String> discoverAutoCollectAnnotations(List<ParsedSource> sources) {
+        Map<String, String> result = new LinkedHashMap<>();
 
-        // The enclosing class is the nearest preceding declaration at a strictly shallower brace
-        // depth; a preceding sibling sits at the same depth (its body has already closed) and must
-        // be skipped. Matches the depth logic in findEnclosingClassFqn.
+        for (ParsedSource source : sources) {
+            String text = source.withStrings();
+            if (!text.contains("@AutoCollect")) continue;
+
+            Matcher autoCollect = AUTO_COLLECT.matcher(text);
+            if (!autoCollect.find()) continue;
+
+            Matcher annotation = ANNOTATION_DECL.matcher(source.code());
+            if (!annotation.find()) continue;
+
+            result.put(annotation.group(1), autoCollect.group(1));
+        }
+
+        return result;
+    }
+
+    private Map<String, List<Entry>> collectAnnotated(
+            List<ParsedSource> sources,
+            Map<String, Set<String>> packageTopLevelTypes,
+            Map<String, String> annotationToList
+    ) {
+        Map<String, List<Entry>> grouped = new LinkedHashMap<>();
+        annotationToList.values().forEach(name -> grouped.putIfAbsent(name, new ArrayList<>()));
+
+        Map<String, Pattern> annotationPatterns = new LinkedHashMap<>();
+        annotationToList.keySet().forEach(name -> annotationPatterns.put(name, Pattern.compile("@" + Pattern.quote(name) + "\\b")));
+
+        for (ParsedSource source : sources) {
+            scanClasses(source, annotationPatterns, annotationToList, grouped);
+            scanFields(source, packageTopLevelTypes, annotationPatterns, annotationToList, grouped);
+        }
+
+        return grouped;
+    }
+
+    private static Optional<String> matchingAnnotation(String text, Map<String, Pattern> annotationPatterns) {
+        for (Map.Entry<String, Pattern> entry : annotationPatterns.entrySet()) {
+            if (entry.getValue().matcher(text).find()) return Optional.of(entry.getKey());
+        }
+        return Optional.empty();
+    }
+
+    private static void scanClasses(
+            ParsedSource source,
+            Map<String, Pattern> annotationPatterns,
+            Map<String, String> annotationToList,
+            Map<String, List<Entry>> grouped
+    ) {
+        List<TypeDecl> decls = source.decls();
+
+        for (int i = 0; i < decls.size(); i++) {
+            TypeDecl decl = decls.get(i);
+            if (!decl.kind().equals("class")) continue;
+
+            String preceding = precedingText(source.code(), decls, decl.pos());
+            int index = i;
+            matchingAnnotation(preceding, annotationPatterns).ifPresent(annotation ->
+                    grouped.get(annotationToList.get(annotation)).add(new Entry.ClassEntry(source.fqns().get(index))));
+        }
+    }
+
+    private static void scanFields(
+            ParsedSource source,
+            Map<String, Set<String>> packageTopLevelTypes,
+            Map<String, Pattern> annotationPatterns,
+            Map<String, String> annotationToList,
+            Map<String, List<Entry>> grouped
+    ) {
+        String code = source.code();
+        Matcher fieldMatcher = FIELD_DECL.matcher(code);
+
+        while (fieldMatcher.find()) {
+            Set<String> modifiers = new HashSet<>(Arrays.asList(fieldMatcher.group(1).trim().split("\\s+")));
+            if (!modifiers.contains("static")) continue;
+
+            int fieldPos = fieldMatcher.start();
+            String declaredType = fieldMatcher.group(3);
+            String fieldName = fieldMatcher.group(4);
+
+            String preceding = precedingText(code, source.decls(), fieldPos) + " " + fieldMatcher.group(2);
+            Optional<String> annotation = matchingAnnotation(preceding, annotationPatterns);
+            if (annotation.isEmpty()) continue;
+
+            if (!modifiers.contains("public")) {
+                throw new GradleException("@%s field '%s' in %s must be public static to be collected into BazaarUtils%s"
+                        .formatted(annotation.get(), fieldName, source.path(), annotationToList.get(annotation.get())));
+            }
+
+            String outerFqn = findEnclosingTypeFqn(source, fieldPos);
+            if (outerFqn == null) continue;
+
+            String resolvedType = resolveType(declaredType, source, packageTopLevelTypes);
+            grouped.get(annotationToList.get(annotation.get())).add(new Entry.FieldEntry(outerFqn, fieldName, resolvedType));
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Structure helpers
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Text between the previous member's terminator and {@code pos}: scans backward and cuts at
+     * the nearest semicolon or brace outside parentheses, so annotations belonging to an earlier
+     * member never bleed into this one while annotation arguments such as
+     * {@code @Target({A, B})} stay intact.
+     */
+    private static String precedingText(String source, List<TypeDecl> decls, int pos) {
+        int lower = 0;
+        for (TypeDecl decl : decls) {
+            if (decl.pos() < pos) lower = Math.max(lower, decl.pos());
+        }
+
+        int start = lower;
+        int parenDepth = 0;
+        for (int i = pos - 1; i >= lower; i--) {
+            char c = source.charAt(i);
+            if (c == ')') {
+                parenDepth++;
+            } else if (c == '(') {
+                if (parenDepth > 0) parenDepth--;
+            } else if (parenDepth == 0 && (c == ';' || c == '{' || c == '}')) {
+                start = i + 1;
+                break;
+            }
+        }
+
+        return source.substring(start, pos);
+    }
+
+    private static String buildFqn(String source, int[] depth, List<TypeDecl> decls, int index, String packagePrefix) {
+        TypeDecl decl = decls.get(index);
+        int declDepth = depth[decl.pos()];
+
+        if (declDepth <= 0) return packagePrefix + decl.name(); // top-level
+
+        // The enclosing type is the nearest preceding declaration at a strictly shallower brace
+        // depth; a preceding sibling sits at the same depth (its body has already closed).
         for (int j = index - 1; j >= 0; j--) {
-            long enclosingDepth = braceCount(source, decls.get(j).pos(), '{') - braceCount(source, decls.get(j).pos(), '}');
-            if (enclosingDepth < depth) return packagePrefix + decls.get(j).name() + "." + decl.name();
+            if (depth[decls.get(j).pos()] < declDepth) {
+                return buildFqn(source, depth, decls, j, packagePrefix) + "." + decl.name();
+            }
         }
         return packagePrefix + decl.name();
     }
 
-    private static String findEnclosingClassFqn(String source, List<ClassDecl> decls, int fieldPos, String packagePrefix) {
-        long fieldDepth = braceCount(source, fieldPos, '{') - braceCount(source, fieldPos, '}');
+    /** FQN of the type whose body directly contains {@code fieldPos}, or {@code null} if it is not a type member. */
+    private static String findEnclosingTypeFqn(ParsedSource source, int fieldPos) {
+        int fieldDepth = source.depthAt(fieldPos);
+        List<TypeDecl> decls = source.decls();
 
         for (int i = decls.size() - 1; i >= 0; i--) {
-            ClassDecl decl = decls.get(i);
+            TypeDecl decl = decls.get(i);
             if (decl.pos() >= fieldPos) continue;
-            long depth = braceCount(source, decl.pos(), '{') - braceCount(source, decl.pos(), '}');
-            if (depth < fieldDepth) return buildFqn(source, decls, i, packagePrefix);
+
+            int depth = source.depthAt(decl.pos());
+            if (depth == fieldDepth - 1) return source.fqns().get(i);
+            if (depth < fieldDepth - 1) return null;
         }
         return null;
     }
 
-    private static long braceCount(String source, int upTo, char brace) {
-        return source.substring(0, upTo).chars().filter(c -> c == brace).count();
+    /**
+     * Rewrites every type name in {@code type} (generic arguments, bounds and arrays included)
+     * to a form that compiles inside the generated registry package.
+     */
+    private static String resolveType(String type, ParsedSource source, Map<String, Set<String>> packageTopLevelTypes) {
+        Matcher matcher = TYPE_TOKEN.matcher(type);
+        StringBuilder sb = new StringBuilder();
+        int last = 0;
+
+        while (matcher.find()) {
+            sb.append(type, last, matcher.start());
+            String token = matcher.group().replaceAll("\\s+", "");
+            sb.append(TYPE_KEYWORDS.contains(token) ? token : resolveTypeToken(token, source, packageTopLevelTypes));
+            last = matcher.end();
+        }
+        sb.append(type.substring(last));
+
+        return sb.toString().replaceAll("\\s+", " ").trim();
     }
 
-    private record ClassDecl(int pos, String name) {}
+    private static String resolveTypeToken(String token, ParsedSource source, Map<String, Set<String>> packageTopLevelTypes) {
+        int dot = token.indexOf('.');
+        String head = dot < 0 ? token : token.substring(0, dot);
+        String tail = dot < 0 ? "" : token.substring(dot);
+
+        // (a) already qualified (lowercase package head) or a primitive
+        if (Character.isLowerCase(head.charAt(0))) return token;
+
+        // (b) single-type import, e.g. PlayerAccountUpgrades.BazaarFlipper
+        String imported = source.imports().get(head);
+        if (imported != null) return imported + tail;
+
+        // (c) a type declared in this file
+        String nested = source.localNestedTypes().get(head);
+        if (nested != null) return nested + tail;
+
+        // (d) a top-level type in the same package
+        String pkg = source.packageName();
+        if (packageTopLevelTypes.getOrDefault(pkg, Set.of()).contains(head)) {
+            return (pkg.isEmpty() ? "" : pkg + ".") + token;
+        }
+
+        // (e) an on-demand import
+        for (String wildcard : source.wildcardImports()) {
+            if (packageTopLevelTypes.getOrDefault(wildcard, Set.of()).contains(head)) return wildcard + "." + token;
+        }
+
+        // (f) java.lang or otherwise unresolvable — leave untouched
+        return token;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Output
+    // ---------------------------------------------------------------------------------------------
 
     private sealed interface Entry {
         record ClassEntry(String fqn) implements Entry {}
@@ -304,6 +495,70 @@ public abstract class ModuleRegistryGeneratingTask extends DefaultTask {
         return sb.toString();
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Lexical preprocessing
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Replaces every character inside string, text-block and char literals with a space, keeping
+     * the quotes, the overall length and line breaks intact, so literal contents can never be
+     * mistaken for declarations, annotations or braces.
+     */
+    private static String maskStrings(String source) {
+        StringBuilder sb = new StringBuilder(source.length());
+        int i = 0, len = source.length();
+
+        while (i < len) {
+            char c = source.charAt(i);
+
+            if (c == '"' && source.startsWith("\"\"\"", i)) {
+                sb.append("\"\"\"");
+                i += 3;
+                while (i < len && !source.startsWith("\"\"\"", i)) {
+                    char sc = source.charAt(i);
+                    if (sc == '\\' && i + 1 < len) {
+                        char next = source.charAt(i + 1);
+                        sb.append(' ').append(next == '\n' || next == '\r' ? next : ' ');
+                        i += 2;
+                    } else {
+                        sb.append(sc == '\n' || sc == '\r' ? sc : ' ');
+                        i++;
+                    }
+                }
+                if (i < len) {
+                    sb.append("\"\"\"");
+                    i += 3;
+                }
+            } else if (c == '"' || c == '\'') {
+                sb.append(c);
+                i++;
+                while (i < len) {
+                    char sc = source.charAt(i);
+                    if (sc == '\\' && i + 1 < len) {
+                        sb.append("  ");
+                        i += 2;
+                    } else if (sc == c) {
+                        sb.append(c);
+                        i++;
+                        break;
+                    } else if (sc == '\n' || sc == '\r') {
+                        sb.append(sc); // unterminated literal; never swallow past the line
+                        i++;
+                        break;
+                    } else {
+                        sb.append(' ');
+                        i++;
+                    }
+                }
+            } else {
+                sb.append(c);
+                i++;
+            }
+        }
+
+        return sb.toString();
+    }
+
     private static String stripComments(String source) {
         StringBuilder sb = new StringBuilder();
         int i = 0, len = source.length();
@@ -311,7 +566,16 @@ public abstract class ModuleRegistryGeneratingTask extends DefaultTask {
         while (i < len) {
             char c = source.charAt(i);
 
-            if (c == '"' || c == '\'') {
+            if (c == '"' && source.startsWith("\"\"\"", i)) {
+                // Text block — copy verbatim through the closing delimiter, respecting escapes
+                int end = i + 3;
+                while (end < len && !source.startsWith("\"\"\"", end)) {
+                    end += source.charAt(end) == '\\' ? 2 : 1;
+                }
+                end = Math.min(len, end + 3);
+                sb.append(source, i, end);
+                i = end;
+            } else if (c == '"' || c == '\'') {
                 // String or char literal — copy verbatim, respecting escapes
                 sb.append(c);
                 i++;
@@ -321,7 +585,7 @@ public abstract class ModuleRegistryGeneratingTask extends DefaultTask {
                     if (sc == '\\') {
                         i++;
                         if (i < len) { sb.append(source.charAt(i)); i++; }
-                    } else if (sc == c) { // matching closing quote
+                    } else if (sc == c || sc == '\n') { // matching closing quote (or unterminated)
                         i++;
                         break;
                     } else {
@@ -335,10 +599,11 @@ public abstract class ModuleRegistryGeneratingTask extends DefaultTask {
                     // Single-line comment: skip through to end of line
                     while (i < len && source.charAt(i) != '\n') i++;
                 } else if (next == '*') {
-                    // Block/Javadoc comment: skip through to closing */
+                    // Block/Javadoc comment: skip through to closing */, leaving a separator
                     i += 2;
                     while (i + 1 < len && !(source.charAt(i) == '*' && source.charAt(i + 1) == '/')) i++;
                     i += 2; // consume the closing */
+                    sb.append(' ');
                 } else {
                     sb.append(c);
                     i++;
