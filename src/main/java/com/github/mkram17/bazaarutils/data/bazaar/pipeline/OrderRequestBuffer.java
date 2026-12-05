@@ -396,16 +396,18 @@ public final class OrderRequestBuffer {
 
         // Prefer entries that already expect rejection so an in-flight chat error consumes
         // a doomed click rather than a valid retry submitted right after it.
-        Optional<OrderRequest<?>> rejected = removeNewestMatching(key, pendDeque, req -> req.expectsRejection() && match.test(req));
+        Optional<OrderRequest<?>> rejected = removeNewestMatching(key, pendDeque, req -> req.expectsRejection() && match.test(req), reason, now);
         if (rejected.isPresent()) return rejected;
 
-        return removeNewestMatching(key, pendDeque, match);
+        return removeNewestMatching(key, pendDeque, match, reason, now);
     }
 
     private @NotNull Optional<OrderRequest<?>> removeNewestMatching(
             @NotNull ProfileKey key,
             @NotNull Deque<PendingEntry> pendDeque,
-            @NotNull Predicate<OrderRequest<?>> match) {
+            @NotNull Predicate<OrderRequest<?>> match,
+            @Nullable String reason,
+            long now) {
         var it = pendDeque.descendingIterator();
         while (it.hasNext()) {
             var entry = it.next();

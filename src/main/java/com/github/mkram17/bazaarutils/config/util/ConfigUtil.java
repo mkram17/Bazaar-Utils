@@ -6,7 +6,9 @@ import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.gson.JsonObject;
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigScreen;
 import com.teamresourceful.resourcefulconfig.api.loader.Configurator;
@@ -134,7 +136,12 @@ public final class ConfigUtil {
                 try {
                     flushPendingSave();
                 } catch (Exception e) {
-                    LOG.error("Failed to flush pending config save during client shutdown", e);
+                    PlayerChat.errorSilent(
+                            LOG,
+                            "config-shutdown-flush",
+                            "Failed to flush pending config save during client shutdown",
+                            e,
+                            ErrorReport.create());
                 }
             });
         }

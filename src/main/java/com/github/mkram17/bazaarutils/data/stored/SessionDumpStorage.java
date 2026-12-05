@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
 import com.github.mkram17.bazaarutils.utils.debug.DebugClipboard;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.DebugScreenSnapshot;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
@@ -106,7 +107,8 @@ public final class SessionDumpStorage extends BUListener {
                     LOG,
                     "screen-dump-capture:" + key,
                     "Failed to capture " + key + " JSON snapshot",
-                    exception);
+                    exception,
+                    ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
         }
     }
 

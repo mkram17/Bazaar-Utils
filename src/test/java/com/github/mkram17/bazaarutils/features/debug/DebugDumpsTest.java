@@ -8,7 +8,9 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.Node;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.DebugScreenSnapshot;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,6 +28,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DebugDumpsTest {
+    @AfterEach
+    void resetDefaultResolver() {
+        ErrorReport.setDefaultResolver(null);
+    }
+
     @Test
     void ordersEntriesByCanonicalTopicOrdinalAndFiltersBundledTopics() {
         List<DebugDumpEntry> shuffled = new ArrayList<>(

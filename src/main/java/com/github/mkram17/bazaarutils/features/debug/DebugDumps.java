@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.features.debug;
 
+import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
 import com.github.mkram17.bazaarutils.data.stored.SessionDumpStorage;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsDebugDumps;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
@@ -11,6 +12,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDocument;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.DebugScreenSnapshot;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IterableSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -36,7 +38,7 @@ import java.util.stream.Collectors;
 
 /**
  * Host module, interpreter, and lookup registry over collected {@link DebugDumpEntry} instances,
- * as well as captured dump history in {@link SessionDumpStorage}.
+ * as well as captured dump history in {@link SessionDumpStorage} and {@link ErrorReportStorage}.
  */
 @Module
 public final class DebugDumps {
@@ -57,6 +59,7 @@ public final class DebugDumps {
     public DebugDumps(@NotNull List<DebugDumpEntry> entries) {
         this.index = buildIndex(entries);
         activeIndex = this.index;
+        ErrorReport.setDefaultResolver(this::resolveTopic);
     }
 
     public static @NotNull DebugDumps getInstance() {
@@ -177,20 +180,38 @@ public final class DebugDumps {
     }
 
     public static @NotNull Optional<CapturedDump> findCapturedDump(@NotNull String id) {
-        return SessionDumpStorage.get(id);
+        return SessionDumpStorage.get(id).or(() -> ErrorReportStorage.get(id));
     }
 
     public static @NotNull Optional<CapturedDump> latestCapturedDump() {
-        return SessionDumpStorage.latest();
+        var lastSession = SessionDumpStorage.latest();
+        var lastError = ErrorReportStorage.latest();
+
+        if (lastSession.isEmpty()) return lastError;
+        if (lastError.isEmpty()) return lastSession;
+
+        return lastSession.get().capturedAtMs() >= lastError.get().capturedAtMs()
+                ? lastSession
+                : lastError;
     }
 
-    /** Returns indexed session dumps newest-first (zero disk I/O). */
+    /** Returns indexed session dumps and persisted error reports newest-first (zero disk I/O). */
     public static @NotNull List<CapturedDump> recentCapturedDumps() {
-        return SessionDumpStorage.recent();
+        List<CapturedDump> sessionEntries = SessionDumpStorage.recent();
+        List<CapturedDump> errorEntries = ErrorReportStorage.recent();
+
+        List<CapturedDump> combined = new ArrayList<>(sessionEntries.size() + errorEntries.size());
+        combined.addAll(sessionEntries);
+        combined.addAll(errorEntries);
+        combined.sort(Comparator.comparingLong(CapturedDump::capturedAtMs).reversed());
+
+        return List.copyOf(combined);
     }
 
     public static @NotNull Optional<String> readCapturedDump(@NotNull CapturedDump entry) {
-        return SessionDumpStorage.readContent(entry);
+        return entry.kind().isPersistent()
+                ? ErrorReportStorage.readContent(entry)
+                : SessionDumpStorage.readContent(entry);
     }
 
     public static void copyCapturedDump(@NotNull CapturedDump entry) {

@@ -20,7 +20,6 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
@@ -183,7 +182,7 @@ public final class OrdersScreenDataSource extends BUListener {
                 .map(RenderedOrdersAPI.RequestSnapshot::from)
                 .toList();
 
-        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsedSnapshots, requestSnapshots, screenId);
+        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsedSnapshots, requestSnapshots, screenId, event.getTitle());
     }
 
     private static @NotNull String screenPath(@NotNull String kind, @NotNull BazaarDataOrigin.OrdersScreen origin) {
@@ -342,7 +341,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
                 switch (request) {
                     case OrderRequest.Cancel cancel -> {
-                        Order live = findLiveTarget(storedById, workingActive, cancel, origin);
+                        Order live = findLiveTarget(storedById, workingActive, cancel);
                         if (live == null || !isAbsentFromScope(live, workingActive.values(), parsed, scopes)) continue;
 
                         workingActive.remove(live.id());
@@ -351,7 +350,7 @@ public final class OrdersScreenDataSource extends BUListener {
                     }
 
                     case OrderRequest.Claim claim -> {
-                        Order live = findLiveTarget(storedById, workingActive, claim, origin);
+                        Order live = findLiveTarget(storedById, workingActive, claim);
                         if (live == null) continue;
 
                         if (!isAbsentFromScope(live, workingActive.values(), parsed, scopes)) {
@@ -370,7 +369,7 @@ public final class OrdersScreenDataSource extends BUListener {
                     }
 
                     case OrderRequest.Flip flip -> {
-                        Order liveBuy = findLiveTarget(storedById, workingActive, flip, origin);
+                        Order liveBuy = findLiveTarget(storedById, workingActive, flip);
                         if (liveBuy == null || !isAbsentFromScope(liveBuy, workingActive.values(), parsed, scopes)) continue;
 
                         workingActive.remove(liveBuy.id());
@@ -557,8 +556,7 @@ public final class OrdersScreenDataSource extends BUListener {
         private static @Nullable Order findLiveTarget(
                 @NotNull Map<UUID, Order> storedById,
                 @NotNull Map<UUID, Order> liveById,
-                @NotNull OrderRequest.Targeted<?> request,
-                @NotNull BazaarDataOrigin.OrdersScreen origin) {
+                @NotNull OrderRequest.Targeted<?> request) {
             Order requestTarget = request.target();
             if (storedById.containsKey(requestTarget.id())) return liveById.get(requestTarget.id());
 
@@ -568,8 +566,7 @@ public final class OrdersScreenDataSource extends BUListener {
                     .min(Comparator.comparingLong(Order::placedAt))
                     .orElse(null);
             if (fallback != null) {
-                Util.logMessage("%s — Request target stale [%s], resolved via fallback: %s"
-                        .formatted(origin.describe(), request.describe(), fallback.describe()));
+                LOG.warn("Request target stale [{}], resolved via fallback: {}", request, fallback);
             }
 
             return fallback;

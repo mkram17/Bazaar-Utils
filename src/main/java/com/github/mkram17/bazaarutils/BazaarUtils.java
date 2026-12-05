@@ -47,6 +47,7 @@ public class BazaarUtils implements ClientModInitializer {
     public static final String MOD_NAME = "Bazaar Utils";
 
     public static final String DISCORD_LINK = "https://discord.gg/xDKjvm5hQd";
+    public static final String CHANGELOG_LINK = "https://modrinth.com/mod/bazaar-utils/changelog";
 
     public static final BazaarUtilsLogger LOG = BazaarUtilsLogger.root();
 

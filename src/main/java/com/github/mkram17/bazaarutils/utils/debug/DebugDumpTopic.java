@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Compile-time registry of {@code /bu debug} topics.
+ * Compile-time registry of {@code /bu debug} topics and {@link ErrorReport} attachments.
  * Declaration order defines the canonical order in {@code /bu debug} bundles.
  */
 public enum DebugDumpTopic {

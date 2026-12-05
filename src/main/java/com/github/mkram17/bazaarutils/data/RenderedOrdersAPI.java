@@ -33,10 +33,12 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.jetbrains.annotations.NotNull;
@@ -113,9 +115,10 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             @NotNull ProfileKey key,
             @NotNull List<ParsedEntrySnapshot> parsedEntries,
             @NotNull List<RequestSnapshot> pendingRequests,
-            @NotNull String screenId
+            @NotNull String screenId,
+            @NotNull String title
     ) {
-        STATE.update(onScreenBySlot, orders, key, parsedEntries, pendingRequests, screenId);
+        STATE.update(onScreenBySlot, orders, key, parsedEntries, pendingRequests, screenId, title);
     }
 
     /**
@@ -149,7 +152,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
 
     @Subscription(priority = Priority.HIGH)
     private void onServerDisconnect(@NotNull ServerDisconnectEvent ignored) {
-        STATE.clearCachedState();
+        STATE.clearAll();
     }
 
     @Subscription
@@ -239,9 +242,10 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
                 @NotNull ProfileKey key,
                 @NotNull List<ParsedEntrySnapshot> parsedEntries,
                 @NotNull List<RequestSnapshot> pendingRequests,
-                @NotNull String screenId
+                @NotNull String screenId,
+                @NotNull String title
         ) {
-            String cleanTitle = Util.stripFormatCodes(ContainerManager.getTitle().orElse(""));
+            String cleanTitle = Util.stripFormatCodes(title);
             Map<Integer, Order> slotCopy = Map.copyOf(onScreenBySlot);
             List<Order> orderCopy = List.copyOf(orders);
             List<ParsedEntrySnapshot> parsedCopy = parsedEntries.stream()
@@ -262,8 +266,8 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
 
             snapshots.record(snapshotOf(next, System.currentTimeMillis()));
 
-            LOG.info("[{}] Orders screen [{}] — {} slot(s) confirmed ({} parsed, {} pending request(s))",
-                    key.profileName(), screenId, slotCopy.size(), parsedCopy.size(), requestCopy.size());
+            LOG.info("[{}] Orders screen [{}] \"{}\" — {} slot(s) confirmed ({} parsed, {} pending request(s))",
+                    key.profileName(), screenId, cleanTitle, slotCopy.size(), parsedCopy.size(), requestCopy.size());
         }
 
         public void projectRemoval(@NotNull ProfileKey key, @NotNull UUID orderId) {
@@ -276,13 +280,9 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             frozen.set(null);
         }
 
-        public void clearCachedState() {
+        public void clearAll() {
             frozen.set(null);
             liveCache.set(null);
-        }
-
-        public void clearAll() {
-            clearCachedState();
             snapshots.clear();
         }
 
@@ -356,9 +356,26 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         }
 
         private static void reportCollisions(@NotNull List<SlotCollision> collisions, @Nullable ProfileKey key, @NotNull List<Order> orders) {
+            if (collisions.isEmpty()) return;
+
+            long visibleActionableCount = orders.stream()
+                    .filter(order -> order.isActionable() && order.slotPosition().isVisible())
+                    .count();
+            String profileName = key != null ? key.profileName() : "<none>";
+
             for (SlotCollision collision : collisions) {
-                LOG.error("Duplicate slot collision at slot #{} between {} and {}",
-                        collision.slot(), collision.existing(), collision.replacement());
+                PlayerChat.error(
+                        LOG,
+                        "rendered-orders-slot-collision",
+                        "Duplicate Orders screen slot collision detected at slot #" + collision.slot(),
+                        ErrorReport.create()
+                                .field("slot", collision.slot())
+                                .field("profile", profileName)
+                                .field("existing", collision.existing())
+                                .field("replacement", collision.replacement())
+                                .field("visibleActionableCount", visibleActionableCount)
+                                .field("totalOrdersCount", orders.size())
+                                .attach(DebugDumpTopic.RESOLUTION));
             }
         }
 

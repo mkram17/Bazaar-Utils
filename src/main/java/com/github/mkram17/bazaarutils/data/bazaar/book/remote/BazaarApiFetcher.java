@@ -9,6 +9,8 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.APIUtil;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
@@ -112,7 +114,12 @@ public final class BazaarApiFetcher {
         try {
             fetchOnce();
         } catch (Throwable throwable) {
-            LOG.error("Unexpected throwable escaped fetch loop — scheduling retry", throwable);
+            PlayerChat.error(
+                    LOG,
+                    "bazaar-api-fetch-unexpected",
+                    "Unexpected error in Bazaar API fetch loop — retrying",
+                    throwable,
+                    ErrorReport.withTopics(DebugDumpTopic.API));
 
             scheduleFailureRetry();
         }
@@ -175,7 +182,8 @@ public final class BazaarApiFetcher {
                     LOG,
                     "bazaar-api-fetch",
                     "API fetch has failed " + failureCount + " times in a row — price data is stale",
-                    cause);
+                    cause,
+                    ErrorReport.withTopics(DebugDumpTopic.API));
         } else {
             LOG.warnThrottled(
                     pastThreshold ? "fetch-failure-ongoing" : "fetch-failure",

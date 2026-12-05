@@ -19,12 +19,13 @@ import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.info.MayorChangeEvent;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 
-import java.util.concurrent.atomic.AtomicLong;
+import java.time.Duration;
 
 @Module
 public class TaxContext extends BUListener {
     private static final double QUAD_TAXES_MULTIPLIER = 4.0;
     private static final double TIER_MATCH_TOLERANCE = 0.01;
+    private static final String TAX_WARN_THROTTLE_KEY = "tax-misconfiguration";
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TaxContext.class);
 
     @DeveloperTool
@@ -56,9 +57,6 @@ public class TaxContext extends BUListener {
                 .field("Effective Tax", effectiveTaxLabel)
                 .timestamp("Last Tax Warning", PlayerChat.lastThrottledAtMs(TAX_WARN_THROTTLE_KEY));
     });
-
-    private static final AtomicLong LAST_TAX_WARNING_MS = new AtomicLong(0L);
-    private static final long TAX_WARN_COOLDOWN_MS = 60_000L;
 
     @Subscription(priority = Priority.FIRST)
     public void onMayorChange(@NotNull MayorChangeEvent event) {
@@ -129,15 +127,8 @@ public class TaxContext extends BUListener {
     }
 
     public static void warnTaxMisconfiguration(@NotNull String context) {
-        long now = System.currentTimeMillis();
-        long prev = LAST_TAX_WARNING_MS.get();
-
-        if (now - prev < TAX_WARN_COOLDOWN_MS) return;
-        if (!LAST_TAX_WARNING_MS.compareAndSet(prev, now)) return;
-
         String msg = context + " Open any Bazaar product page with sellable items in your inventory to auto-detect your Bazaar Flipper tier.";
 
-        LOG.warn(msg);
-        PlayerChat.warn(msg);
+        PlayerChat.warnThrottled(LOG, TAX_WARN_THROTTLE_KEY, Duration.ofMinutes(1), msg);
     }
 }
