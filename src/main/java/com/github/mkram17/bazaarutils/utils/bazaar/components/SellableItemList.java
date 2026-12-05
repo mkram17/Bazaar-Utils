@@ -5,9 +5,11 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.Component;
@@ -93,7 +95,16 @@ public record SellableItemList(
                     items.add(result.get());
                 }
             } catch (Exception exception) {
-                LOG.error("{}: failed to parse lore line — value=[{}]", logContext, plain, exception);
+                PlayerChat.error(
+                        LOG,
+                        "sellable-item-list-parse",
+                        logContext + ": failed to parse sellable lore line",
+                        exception,
+                        ErrorReport.create()
+                                .field("context", logContext)
+                                .field("line", plain)
+                                .item("Sellable Button", item.slotIndex(), item.itemStack())
+                                .attach("screen:sellable"));
             }
         }
 

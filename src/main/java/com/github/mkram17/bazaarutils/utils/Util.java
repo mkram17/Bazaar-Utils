@@ -1,37 +1,19 @@
 package com.github.mkram17.bazaarutils.utils;
 
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.common.math.DoubleMath;
 import lombok.AllArgsConstructor;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.ChatFormatting;
-
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.LinkedList;
 import java.util.List;
 
 public class Util {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(Util.class);
-    private static final LinkedList<ScheduledTask> tasks = new LinkedList<>();
 
-    public static final Component CHANGELOG = Component.literal("Click To See Changelog")
-            .withStyle(style -> {
-                try {
-                    return style
-                            .withBold(true)
-                            .withClickEvent(new ClickEvent.OpenUrl(new URI("https://modrinth.com/mod/bazaar-utils/changelog")))
-                            .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to see the changelog")))
-                            .applyFormat(ChatFormatting.GREEN);
-                } catch (URISyntaxException e) {
-                    throw new RuntimeException(e);
-                }
-            });
+    private static final LinkedList<ScheduledTask> tasks = new LinkedList<>();
 
     @RunOnInit
     public static void subscribeTicks() {
@@ -56,7 +38,12 @@ public class Util {
                 try {
                     action.run();
                 } catch (Exception e) {
-                    PlayerChat.error(LOG, "TickScheduler", "Error executing scheduled task", e);
+                    PlayerChat.error(
+                            LOG,
+                            "TickScheduler",
+                            "Error executing scheduled task",
+                            e,
+                            ErrorReport.withTopics("screen:history", "resolution"));
                 }
             }
         });

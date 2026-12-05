@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.gson.JsonObject;
@@ -83,7 +84,12 @@ public final class BazaarConversionsUpdater extends BUListener {
                 }
                 copyBundledIfMissing(prefetchedBundled);
             } catch (IOException exception) {
-                PlayerChat.error(LOG, "bazaar_conversions_init", "Failed to initialize resource manager", exception);
+                PlayerChat.error(
+                        LOG,
+                        "bazaar_conversions_init",
+                        "Failed to initialize resource manager",
+                        exception,
+                        ErrorReport.create().field("path", LOCAL_RESOURCES_PATH.toString()));
             }
         });
 
@@ -115,7 +121,7 @@ public final class BazaarConversionsUpdater extends BUListener {
                                 LOG,
                                 "bazaar_conversions_update",
                                 "Failed to check for resource updates (HTTP " + statusCode + ")",
-                                null);
+                                ErrorReport.create().field("url", GITHUB_API_URL).field("statusCode", statusCode));
                     } else {
                         LOG.warn("GitHub API responded with code {} — skipping update check", statusCode);
                     }
@@ -145,7 +151,8 @@ public final class BazaarConversionsUpdater extends BUListener {
                             LOG,
                             "bazaar_conversions_update",
                             "Failed to check for resource updates",
-                            exception);
+                            exception,
+                            ErrorReport.create().field("url", GITHUB_API_URL));
                 } else {
                     LOG.warn("Failed to check for resource updates", exception);
                 }
@@ -166,7 +173,7 @@ public final class BazaarConversionsUpdater extends BUListener {
                     LOG,
                     "bazaar_conversions_bundled",
                     "Could not find bundled bazaar-resources.json — mod installation may be corrupted",
-                    null);
+                    ErrorReport.create().field("path", LOCAL_RESOURCES_PATH.toString()));
         }
     }
 
@@ -195,7 +202,8 @@ public final class BazaarConversionsUpdater extends BUListener {
                         LOG,
                         "bazaar_conversions_download",
                         "Failed to download resource update",
-                        exception);
+                        exception,
+                        ErrorReport.create().field("url", downloadUrl).field("sha", latestSha));
             } else {
                 LOG.warn("Failed to download resource update", exception);
             }
@@ -233,7 +241,8 @@ public final class BazaarConversionsUpdater extends BUListener {
                     LOG,
                     "bazaar_conversions_read",
                     "Failed to read resource file and bundled fallback also failed",
-                    ex);
+                    ex,
+                    ErrorReport.create().field("path", LOCAL_RESOURCES_PATH.toString()));
         }
 
         return new JsonObject();

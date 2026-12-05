@@ -6,20 +6,18 @@ import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
@@ -61,7 +59,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
         ItemInfo confirmItem = TransactionPageLayout.getConfirmBuyOrderItem(context).orElse(null);
         if (confirmItem == null) {
             clear();
-            LOG.warn("Buy confirmation screen visible but confirm slot did not match (slot13={})", describeConfirmSlot(event));
+            reportMissingConfirmSlot("transaction-confirm-buy-miss", "Buy confirmation screen visible but confirm slot did not match", context);
 
             return;
         }
@@ -84,7 +82,7 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
         ItemInfo confirmItem = TransactionPageLayout.getConfirmSellOfferItem(context).orElse(null);
         if (confirmItem == null) {
             clear();
-            LOG.warn("Sell confirmation screen visible but confirm slot did not match (slot13={})", describeConfirmSlot(event));
+            reportMissingConfirmSlot("transaction-confirm-sell-miss", "Sell confirmation screen visible but confirm slot did not match", context);
 
             return;
         }
@@ -119,14 +117,13 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
         if (value != null) LOG.debug("Pending transaction cleared: {}", value.getName());
     }
 
-    private static String describeConfirmSlot(ContainerLoadedEvent event) {
-        ItemStack stack = event.getContainer().getItem(13);
-        if (stack.isEmpty()) return "empty";
+    private static void reportMissingConfirmSlot(String sourceKey, String message, ScreenContext context) {
+        ErrorReport report = ErrorReport.create();
 
-        Component name = stack.get(DataComponents.CUSTOM_NAME);
+        TransactionPageLayout.getConfirmItem(context).ifPresentOrElse(
+                raw -> report.item("Confirm Slot", raw.slotIndex(), raw.itemStack()),
+                () -> report.field("confirmSlot", "<empty>"));
 
-        return "%s name='%s'".formatted(
-                stack.getItem(),
-                name != null ? Util.stripFormatCodes(name.getString()) : "<none>");
+        PlayerChat.error(LOG, sourceKey, message, report.attach("screen:history"));
     }
 }

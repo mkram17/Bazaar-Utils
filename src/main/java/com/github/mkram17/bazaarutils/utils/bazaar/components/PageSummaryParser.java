@@ -1,9 +1,11 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -38,12 +40,12 @@ public final class PageSummaryParser {
 
     private static List<PageSummaryResult.ParsedLevel> parsePriceLevels(ItemInfo item) {
         return LoreParser.lines(item.itemStack()).stream()
-                .map(PageSummaryParser::parseLevel)
+                .map(line -> parseLevel(line, item))
                 .flatMap(Optional::stream)
                 .toList();
     }
 
-    private static Optional<PageSummaryResult.ParsedLevel> parseLevel(Component line) {
+    private static Optional<PageSummaryResult.ParsedLevel> parseLevel(Component line, ItemInfo item) {
         String plain = Util.stripFormatCodes(line.getString());
         Matcher matcher = PRICE_LEVEL_PATTERN.matcher(plain);
         if (!matcher.find()) return Optional.empty();
@@ -55,7 +57,15 @@ public final class PageSummaryParser {
 
             return Optional.of(new PageSummaryResult.ParsedLevel(price, volume, orders));
         } catch (Exception exception) {
-            LOG.error("parseLevel: pattern matched but arithmetic failed — line='{}'", plain, exception);
+            PlayerChat.error(
+                    LOG,
+                    "page-summary-parse-level",
+                    "Failed to parse Bazaar price level line",
+                    exception,
+                    ErrorReport.create()
+                            .field("line", plain)
+                            .item("Summary Slot", item.slotIndex(), item.itemStack())
+                            .attach("screen:history"));
 
             return Optional.empty();
         }

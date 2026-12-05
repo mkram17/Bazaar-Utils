@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
 import org.jetbrains.annotations.Nullable;
 
@@ -84,7 +86,12 @@ public class FolderStorage<T> {
                                     folder + "/" + id, codec
                             ));
                         } catch (Exception exception) {
-                            LOG.error("Failed to load folder entry — skipping file={}", file, exception);
+                            PlayerChat.error(
+                                    LOG,
+                                    "folder-storage-load-failed",
+                                    "Failed to load saved file " + file.getFileName(),
+                                    exception,
+                                    ErrorReport.create().field("path", file.toString()).attach("profile"));
                         }
                     });
         } catch (IOException exception) {

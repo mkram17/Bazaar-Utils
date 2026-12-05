@@ -2,7 +2,9 @@ package com.github.mkram17.bazaarutils.utils.storage;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
 import com.github.mkram17.bazaarutils.utils.storage.profile.ProfileStorage;
 import com.google.gson.Gson;
@@ -165,7 +167,12 @@ public final class JsonStorageIO {
 
             LOG.warn("Backed up unreadable data to {}", backup.getFileName());
         } catch (IOException exception) {
-            LOG.error("Failed to back up unreadable data at {}", path, exception);
+            PlayerChat.error(
+                    LOG,
+                    "storage-quarantine-failed",
+                    "Failed to back up unreadable data at " + path.getFileName(),
+                    exception,
+                    ErrorReport.create().field("path", path.toString()).attach("profile"));
         }
     }
 }

@@ -183,7 +183,7 @@ public final class OrdersScreenDataSource extends BUListener {
                 .map(RenderedOrdersAPI.RequestSnapshot::from)
                 .toList();
 
-        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsedSnapshots, requestSnapshots, screenId);
+        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsedSnapshots, requestSnapshots, screenId, event.getTitle());
     }
 
     private static String screenPath(String kind, BazaarDataOrigin.OrdersScreen origin) {

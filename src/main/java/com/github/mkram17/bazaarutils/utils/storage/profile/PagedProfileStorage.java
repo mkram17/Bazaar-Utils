@@ -2,7 +2,9 @@ package com.github.mkram17.bazaarutils.utils.storage.profile;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
 import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
@@ -144,7 +146,15 @@ public final class PagedProfileStorage<T> {
                     try {
                         cache.getUnchecked(identity);
                     } catch (Exception exception) {
-                        LOG.error("Failed to eagerly warm {} for {}", fileName, identity, exception);
+                        PlayerChat.error(
+                                LOG,
+                                "paged-profile-storage-warm-failed",
+                                "Failed to load " + fileName + " for profile " + identity,
+                                exception,
+                                ErrorReport.create()
+                                        .field("fileName", fileName)
+                                        .field("identity", identity.toString())
+                                        .attach("profile"));
                     }
                 }
             });
@@ -320,7 +330,15 @@ public final class PagedProfileStorage<T> {
 
             return result.value();
         } catch (Exception exception) {
-            LOG.error("Failed to load {} for {}", fileName, identity, exception);
+            PlayerChat.error(
+                    LOG,
+                    "paged-profile-storage-load-failed",
+                    "Failed to load " + fileName + " for profile " + identity,
+                    exception,
+                    ErrorReport.create()
+                            .field("fileName", fileName)
+                            .field("identity", identity.toString())
+                            .attach("profile"));
 
             if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST) {
                 throw new IllegalStateException("Refusing to silently discard unreadable data at " + path, exception);

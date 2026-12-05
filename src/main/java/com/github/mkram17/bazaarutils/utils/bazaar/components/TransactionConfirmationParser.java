@@ -4,9 +4,11 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -106,11 +108,17 @@ public final class TransactionConfirmationParser {
         }
 
         if (priceStr == null || volumeStr == null || product == null) {
-            List<String> plainLore = lore.stream()
-                    .map(line -> Util.stripFormatCodes(line.getString()))
-                    .toList();
-            LOG.warn("Pattern miss (side={}) — price='{}' volume='{}' product='{}' lore={}",
-                    side, priceStr, volumeStr, product, plainLore);
+            PlayerChat.error(
+                    LOG,
+                    "transaction-confirmation-parse-miss",
+                    "Failed to parse " + side + " confirmation lore",
+                    ErrorReport.create()
+                            .field("side", side)
+                            .field("price", priceStr)
+                            .field("volume", volumeStr)
+                            .field("product", product)
+                            .item("Confirm Item", confirmItem.slotIndex(), confirmItem.itemStack())
+                            .attach("screen:history"));
 
             return Optional.empty();
         }
@@ -121,7 +129,17 @@ public final class TransactionConfirmationParser {
 
             return OrderInfo.of(product, side, price, volume, true);
         } catch (Exception exception) {
-            LOG.error("Arithmetic failed (side={}) — price='{}' volume='{}'", side, priceStr, volumeStr, exception);
+            PlayerChat.error(
+                    LOG,
+                    "transaction-confirmation-parse-arithmetic",
+                    "Failed to parse numeric values in " + side + " confirmation lore",
+                    exception,
+                    ErrorReport.create()
+                            .field("side", side)
+                            .field("price", priceStr)
+                            .field("volume", volumeStr)
+                            .item("Confirm Item", confirmItem.slotIndex(), confirmItem.itemStack())
+                            .attach("screen:history"));
 
             return Optional.empty();
         }

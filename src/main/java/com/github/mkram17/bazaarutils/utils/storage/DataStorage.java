@@ -3,7 +3,9 @@ package com.github.mkram17.bazaarutils.utils.storage;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
 import net.fabricmc.loader.api.FabricLoader;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -123,7 +125,15 @@ public class DataStorage<T> {
 
             return result.value();
         } catch (Exception e) {
-            LOG.error("Failed to load {}, using defaults.", DEFAULT_PATH.relativize(path), e);
+            String relPath = DEFAULT_PATH.relativize(path).toString();
+
+            PlayerChat.error(
+                    LOG,
+                    "storage-load-failed",
+                    "Failed to load " + relPath + ", using defaults",
+                    e,
+                    ErrorReport.create().field("path", relPath).attach("profile"));
+
             JsonStorageIO.quarantine(path);
 
             return defaultData.get();

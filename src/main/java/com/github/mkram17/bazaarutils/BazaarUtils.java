@@ -31,6 +31,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.misc.RepoStatusEvent;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -45,6 +46,7 @@ public class BazaarUtils implements ClientModInitializer {
     public static final String MOD_NAME = "Bazaar Utils";
 
     public static final String DISCORD_LINK = "https://discord.gg/xDKjvm5hQd";
+    public static final String CHANGELOG_LINK = "https://modrinth.com/mod/bazaar-utils/changelog";
 
     public static final BazaarUtilsLogger LOG = BazaarUtilsLogger.root();
 
@@ -138,13 +140,13 @@ public class BazaarUtils implements ClientModInitializer {
                 ItemsRepo.isInHypixelSession(),
                 ItemsRepo.resolvedCacheSize());
 
-        List<String> overrides = new java.util.ArrayList<>(DeveloperTools.activeOverrides());
+        List<String> overrides = new ArrayList<>(DeveloperTools.activeOverrides());
         if (Boolean.getBoolean(BazaarUtilsLogger.DEBUG_LOG_PROPERTY)) {
             overrides.add("-D" + BazaarUtilsLogger.DEBUG_LOG_PROPERTY + "=true");
         }
         String overridesSummary = overrides.isEmpty() ? "none" : String.join(", ", overrides);
 
-        var root = DebugDumpBuilder.root("Bazaar Utils - General");
+        DebugDumpBuilder.RootDump root = DebugDumpBuilder.root("Bazaar Utils - General");
         root.field("Timestamp", TimeUtil.formatLocalTime(System.currentTimeMillis()))
                 .field("Version", "%s (MC %s, Fabric %s, SBAPI %s)".formatted(modVersion, mcVersion, loaderVersion, sbapiVersion))
                 .field("Late Init", isLateInitDone())

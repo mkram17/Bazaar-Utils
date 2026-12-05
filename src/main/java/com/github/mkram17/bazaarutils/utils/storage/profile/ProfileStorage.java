@@ -3,7 +3,9 @@ package com.github.mkram17.bazaarutils.utils.storage.profile;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
 import com.mojang.serialization.Codec;
@@ -214,7 +216,15 @@ public class ProfileStorage<T> {
                     if (result.migrated()) save();
                     LOG.debug("Loaded {} for profile={} (v{})", fileName, profile, this.version);
                 } catch (Exception exception) {
-                    LOG.error("Failed to load saved data for profile {} ({})", profile, fileName, exception);
+                    PlayerChat.error(
+                            LOG,
+                            "profile-storage-load-failed",
+                            "Failed to load saved data for profile " + profile + " (" + fileName + ")",
+                            exception,
+                            ErrorReport.create()
+                                    .field("profile", profile)
+                                    .field("fileName", fileName)
+                                    .attach("profile"));
 
                     // Never silently overwrite data we could not read — keep it around so it can be recovered.
                     JsonStorageIO.quarantine(path);
@@ -225,7 +235,15 @@ public class ProfileStorage<T> {
             }
         } catch (Exception exception) {
             // Leaves the slot untouched so the next get() retries instead of latching onto stale/absent data.
-            LOG.error("Failed to resolve profile data for profile={} file={}", profile, fileName, exception);
+            PlayerChat.error(
+                    LOG,
+                    "profile-storage-resolve-failed",
+                    "Failed to resolve profile data for " + profile + " (" + fileName + ")",
+                    exception,
+                    ErrorReport.create()
+                            .field("profile", profile)
+                            .field("fileName", fileName)
+                            .attach("profile"));
         } finally {
             loading = false;
         }

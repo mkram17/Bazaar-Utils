@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -289,7 +290,12 @@ public class ScreenManager {
 
             client.execute(ScreenManager::doCloseScreen);
         } catch (Exception exception) {
-            PlayerChat.error(LOG, "screen-close-error", "Error closing GUI", exception);
+            PlayerChat.error(
+                    LOG,
+                    "screen-close-error",
+                    "Error closing GUI",
+                    exception,
+                    ErrorReport.withTopics("screen:history"));
         }
     }
 
@@ -307,7 +313,12 @@ public class ScreenManager {
             client.gui.setScreen(null);
             client.player.containerMenu = client.player.inventoryMenu;
         } catch (Exception exception) {
-            PlayerChat.error(LOG, "screen-close-custom-error", "Error encountered while closing screen with custom method", exception);
+            PlayerChat.error(
+                    LOG,
+                    "screen-close-custom-error",
+                    "Error encountered while closing screen with custom method",
+                    exception,
+                    ErrorReport.withTopics("screen:history"));
 
             throw new RuntimeException(exception);
         }

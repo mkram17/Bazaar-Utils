@@ -17,9 +17,11 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderFill;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.dev.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
@@ -202,11 +204,13 @@ public final class PageOrderParser {
         }
 
         if (totalStr == null || priceStr == null) {
-            List<String> plainLore = lore.stream()
-                    .map(line -> Util.stripFormatCodes(line.getString()))
-                    .toList();
-
-            LOG.warn("Slot#{} → pattern miss — lore={}", item.slotIndex(), plainLore);
+            PlayerChat.error(
+                    LOG,
+                    "page-order-parse-miss",
+                    "Failed to parse order in slot #" + item.slotIndex() + " (lore pattern miss)",
+                    ErrorReport.create()
+                            .item("Order Slot", item.slotIndex(), item.itemStack())
+                            .attach("screen:orders"));
 
             return null;
         }
@@ -246,8 +250,18 @@ public final class PageOrderParser {
 
             claimableAmount = Math.clamp(rawClaimable, 0, correctedFill);
         } catch (Exception exception) {
-            LOG.error("Slot#{} → arithmetic failed — total='{}' price='{}' filled='{}' claim='{}'",
-                    item.slotIndex(), totalStr, priceStr, filledStr, claimStr, exception);
+            PlayerChat.error(
+                    LOG,
+                    "page-order-parse-arithmetic",
+                    "Failed to parse numeric values for order in slot #" + item.slotIndex(),
+                    exception,
+                    ErrorReport.create()
+                            .field("total", totalStr)
+                            .field("price", priceStr)
+                            .field("filled", filledStr)
+                            .field("claim", claimStr)
+                            .item("Order Slot", item.slotIndex(), item.itemStack())
+                            .attach("screen:orders"));
 
             return null;
         }
