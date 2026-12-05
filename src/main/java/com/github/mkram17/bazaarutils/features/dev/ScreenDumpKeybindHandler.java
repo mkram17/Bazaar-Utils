@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.dumps.DumpClipboard;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -106,8 +107,12 @@ public final class ScreenDumpKeybindHandler extends BUListener {
 
                 DumpClipboard.copyWithFeedback(stored, json, hotkey.topic.key() + " JSON snapshot");
             } catch (Exception exception) {
-                LOG.warn("Failed to capture {} JSON snapshot", hotkey.topic.key(), exception);
-                PlayerChat.warn("Failed to capture " + hotkey.topic.key() + " JSON snapshot: " + exception.getMessage());
+                PlayerChat.error(
+                        LOG,
+                        "screen-dump-capture:" + hotkey.topic.key(),
+                        "Failed to capture " + hotkey.topic.key() + " JSON snapshot",
+                        exception,
+                        ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
             }
             event.cancel();
             return;

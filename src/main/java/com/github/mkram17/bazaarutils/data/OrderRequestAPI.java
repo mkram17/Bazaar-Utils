@@ -267,6 +267,10 @@ public final class OrderRequestAPI extends BUListener {
 
     @Subscription(priority = Priority.HIGH)
     private void onServerDisconnect(ServerDisconnectEvent ignored) {
-        BUFFER.clear();
+        OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
+
+        if (cleared.pending() > 0 || cleared.tombstones() > 0) {
+            LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on server disconnect", cleared.pending(), cleared.tombstones());
+        }
     }
 }

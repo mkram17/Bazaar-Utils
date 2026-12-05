@@ -3,7 +3,10 @@ package com.github.mkram17.bazaarutils.utils.storage.profile;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
 import com.mojang.serialization.Codec;
@@ -80,8 +83,8 @@ public class ProfileStorage<T> {
     private final Function<Integer, Codec<T>> codec;
 
     @Nullable private volatile Slot<T> slot;
-    /** Guards against re-entrant {@link #load()} calls made by codecs that read this storage while decoding. */
-    private volatile boolean loading = false;
+    /** Client-thread re-entrancy guard for {@link #load()} calls made by codecs that read this storage while decoding. */
+    private boolean loading = false;
     /** Receives freshly loaded data once it is the active slot. */
     @Nullable private final Consumer<T> onLoad;
     /** Receives data that is about to stop being the active slot, while it is still reachable. */
@@ -101,7 +104,7 @@ public class ProfileStorage<T> {
     }
 
     public ProfileStorage(Supplier<T> defaultData, String fileName, Codec<T> codec) {
-        this(0, defaultData, fileName, v -> codec, null, null);
+        this(0, defaultData, fileName, ignoredVersion -> codec, null, null);
     }
 
     private boolean isCurrentlyActive() {
@@ -180,7 +183,16 @@ public class ProfileStorage<T> {
             Files.deleteIfExists(current.path());
             LOG.info("Deleted {}", DataStorage.DEFAULT_PATH.relativize(current.path()));
         } catch (IOException exception) {
-            LOG.error("Failed to delete {}", DataStorage.DEFAULT_PATH.relativize(current.path()), exception);
+            PlayerChat.error(
+                    LOG,
+                    "profile-storage-delete-failed",
+                    "Failed to delete " + DataStorage.DEFAULT_PATH.relativize(current.path()),
+                    exception,
+                    ErrorReport.create()
+                            .field("profile", current.profile())
+                            .field("fileName", fileName)
+                            .field("path", ErrorReport.sanitizePath(current.path()))
+                            .attach(DebugDumpTopic.PROFILE));
         } finally {
             replaceSlot(null);
         }
@@ -214,7 +226,15 @@ public class ProfileStorage<T> {
                     if (result.migrated()) save();
                     LOG.debug("Loaded {} for profile={} (v{})", fileName, profile, this.version);
                 } catch (Exception exception) {
-                    LOG.error("Failed to load saved data for profile {} ({})", profile, fileName, exception);
+                    PlayerChat.error(
+                            LOG,
+                            "profile-storage-load-failed",
+                            "Failed to load saved data for profile " + profile + " (" + fileName + ")",
+                            exception,
+                            ErrorReport.create()
+                                    .field("profile", profile)
+                                    .field("fileName", fileName)
+                                    .attach(DebugDumpTopic.PROFILE));
 
                     // Never silently overwrite data we could not read — keep it around so it can be recovered.
                     JsonStorageIO.quarantine(path);
@@ -225,7 +245,15 @@ public class ProfileStorage<T> {
             }
         } catch (Exception exception) {
             // Leaves the slot untouched so the next get() retries instead of latching onto stale/absent data.
-            LOG.error("Failed to resolve profile data for profile={} file={}", profile, fileName, exception);
+            PlayerChat.error(
+                    LOG,
+                    "profile-storage-resolve-failed",
+                    "Failed to resolve profile data for " + profile + " (" + fileName + ")",
+                    exception,
+                    ErrorReport.create()
+                            .field("profile", profile)
+                            .field("fileName", fileName)
+                            .attach(DebugDumpTopic.PROFILE));
         } finally {
             loading = false;
         }
@@ -241,8 +269,17 @@ public class ProfileStorage<T> {
 
             return true;
         } catch (Exception exception) {
-            LOG.warnThrottled("save-failed:" + fileName + ":" + current.profile(), Duration.ofSeconds(60),
-                    "Failed to write {} for profile {} — your progress may not be saved", fileName, current.profile(), exception);
+            PlayerChat.errorThrottled(
+                    LOG,
+                    "profile-storage-save-failed:" + fileName + ":" + current.profile(),
+                    Duration.ofSeconds(60),
+                    "Failed to write " + fileName + " for profile " + current.profile() + " — your progress may not be saved",
+                    exception,
+                    ErrorReport.create()
+                            .field("profile", current.profile())
+                            .field("fileName", fileName)
+                            .field("path", ErrorReport.sanitizePath(current.path()))
+                            .attach(DebugDumpTopic.PROFILE));
 
             return false;
         }

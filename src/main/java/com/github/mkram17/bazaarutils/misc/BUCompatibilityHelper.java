@@ -1,10 +1,10 @@
 package com.github.mkram17.bazaarutils.misc;
 
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.gson.*;
 import de.hysky.skyblocker.config.SkyblockerConfig;
 import de.hysky.skyblocker.config.SkyblockerConfigManager;
-import lombok.Getter;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.BufferedReader;
@@ -23,9 +23,8 @@ public class BUCompatibilityHelper {
     private static final String REI_CONFIG_FILENAME = "roughlyenoughitems/config.json5";
     private static final String REI_CONFIG_SECTION = "appearance";
     private static final String REI_CONFIG_FIELD = "horizontalEntriesBoundariesColumns";
-    private static final int HORIZONTALENTRIESBOUNDARIESCOLUMS_VALUE = 16;
+    private static final int HORIZONTAL_ENTRIES_BOUNDARIES_COLUMNS_VALUE = 16;
     public static final String FIRMAMENT_MODID = "firmament";
-    @Getter
 
     private static final Gson GSON_WRITER = new GsonBuilder().setPrettyPrinting().create();
 
@@ -40,9 +39,10 @@ public class BUCompatibilityHelper {
     private static void modifyReiConfigWithGson() {
         Path configDir = FabricLoader.getInstance().getConfigDir();
         Path reiConfigFile = configDir.resolve(REI_CONFIG_FILENAME);
+        String sanitizedPath = ErrorReport.sanitizePath(reiConfigFile);
 
         if (!Files.exists(reiConfigFile)) {
-            LOG.warn("Could not find REI config file at {}", reiConfigFile);
+            LOG.warn("Could not find REI config file at {}", sanitizedPath);
             return;
         }
 
@@ -54,16 +54,16 @@ public class BUCompatibilityHelper {
             if (rootElement.isJsonObject()) {
                 rootObject = rootElement.getAsJsonObject();
             } else {
-                LOG.warn("REI config root is not a JSON object: {}", reiConfigFile);
+                LOG.warn("REI config root is not a JSON object: {}", sanitizedPath);
                 return;
             }
 
         } catch (JsonSyntaxException e) {
             LOG.warn("Failed to parse REI config file (likely due to non-standard JSON5 features like comments that Gson couldn't handle, or actual syntax errors): {}",
-                    reiConfigFile, e);
+                    sanitizedPath, e);
             return;
         } catch (IOException e) {
-            LOG.warn("Failed to read REI config file: {}", reiConfigFile, e);
+            LOG.warn("Failed to read REI config file: {}", sanitizedPath, e);
             return;
         }
 
@@ -78,8 +78,8 @@ public class BUCompatibilityHelper {
                     LOG.warn("Key '{}.{}' not found in REI config", REI_CONFIG_SECTION, REI_CONFIG_FIELD);
                 }
 
-                appearanceObject.addProperty(REI_CONFIG_FIELD, HORIZONTALENTRIESBOUNDARIESCOLUMS_VALUE);
-                LOG.info("Set REI value for '{}.{}' to {}", REI_CONFIG_SECTION, REI_CONFIG_FIELD, HORIZONTALENTRIESBOUNDARIESCOLUMS_VALUE);
+                appearanceObject.addProperty(REI_CONFIG_FIELD, HORIZONTAL_ENTRIES_BOUNDARIES_COLUMNS_VALUE);
+                LOG.info("Set REI value for '{}.{}' to {}", REI_CONFIG_SECTION, REI_CONFIG_FIELD, HORIZONTAL_ENTRIES_BOUNDARIES_COLUMNS_VALUE);
 
             } else {
                 LOG.warn("REI config structure unexpected; missing '{}' object", REI_CONFIG_SECTION);
@@ -92,9 +92,9 @@ public class BUCompatibilityHelper {
 
         try (BufferedWriter writer = Files.newBufferedWriter(reiConfigFile, StandardCharsets.UTF_8)) {
             GSON_WRITER.toJson(rootObject, writer);
-            LOG.info("Saved modified REI config (comments removed): {}", reiConfigFile);
+            LOG.info("Saved modified REI config (comments removed): {}", sanitizedPath);
         } catch (IOException e) {
-            LOG.warn("Failed to write modified REI config file: {}", reiConfigFile, e);
+            LOG.warn("Failed to write modified REI config file: {}", sanitizedPath, e);
         }
     }
 
@@ -166,7 +166,7 @@ public class BUCompatibilityHelper {
         try {
             if (!isSkyblockerBazaarOverlayEnabled()) {
                 LOG.debug("Attempting to enable Skyblocker Bazaar Overlay");
-                SkyblockerConfigManager.update((x) -> x.uiAndVisuals.searchOverlay.enableBazaar = true);
+                SkyblockerConfigManager.update(config -> config.uiAndVisuals.searchOverlay.enableBazaar = true);
                 LOG.info("Enabled Skyblocker Bazaar search overlay");
             } else {
                 LOG.debug("Skyblocker Bazaar Overlay already enabled");

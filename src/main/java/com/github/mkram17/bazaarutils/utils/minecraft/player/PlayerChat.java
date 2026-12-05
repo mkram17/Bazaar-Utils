@@ -1,10 +1,17 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
 import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.google.common.base.Ticker;
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
+import com.google.common.cache.CacheLoader;
+import com.google.common.cache.LoadingCache;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
@@ -16,6 +23,7 @@ import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +37,19 @@ public final class PlayerChat {
                     .withClickEvent(new ClickEvent.OpenUrl(DISCORD_URI))
                     .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to join the Discord!"))));
 
+    public static final URI CHANGELOG_URI = URI.create(BazaarUtils.CHANGELOG_LINK);
+
+    public static final Component CHANGELOG_TEXT = Component.literal("Click To See Changelog")
+            .withStyle(style -> style
+                    .withBold(true)
+                    .applyFormat(ChatFormatting.GREEN)
+                    .withClickEvent(new ClickEvent.OpenUrl(CHANGELOG_URI))
+                    .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to see the changelog"))));
+
     private static final int RETRY_DELAY_TICKS = 100;
+    private static final Duration ERROR_BANNER_COOLDOWN = Duration.ofSeconds(10);
+    private static final int MAX_TRACKED_COOLDOWNS = 256;
+    private static final int MAX_PENDING_ERRORS = 64;
 
     @DeveloperTool
     public static final DebugToggle DISABLE_ERRORS_NOTIFICATIONS = DeveloperTools.toggle(
@@ -41,12 +61,31 @@ public final class PlayerChat {
         return DISABLE_ERRORS_NOTIFICATIONS.get();
     }
 
-    private static final long ERROR_BANNER_COOLDOWN_MS = 10_000L;
+    private record PendingError(String sourceKey, Component banner) {}
+
+    private static volatile Ticker ticker = Ticker.systemTicker();
+    private static final LoadingCache<String, ThrottleState> throttledMessages = CacheBuilder.newBuilder()
+            .maximumSize(MAX_TRACKED_COOLDOWNS)
+            .build(CacheLoader.from(ignored -> new ThrottleState()));
 
     // Accessed strictly inside client.execute(...) / tick callbacks on the client thread.
-    private static final Map<String, Component> pendingErrors = new LinkedHashMap<>();
-    private static final Map<String, Long> lastErrorSentAtMs = new LinkedHashMap<>();
+    private static Cache<String, Boolean> errorCooldowns = newCooldownCache(ticker);
+    private static final Map<String, PendingError> pendingErrors =
+            new LinkedHashMap<>(MAX_PENDING_ERRORS + 1, 0.75f, false) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, PendingError> eldest) {
+                    return size() > MAX_PENDING_ERRORS;
+                }
+            };
     private static boolean errorRetryScheduled;
+
+    private static Cache<String, Boolean> newCooldownCache(Ticker ticker) {
+        return CacheBuilder.newBuilder()
+                .maximumSize(MAX_TRACKED_COOLDOWNS)
+                .expireAfterWrite(ERROR_BANNER_COOLDOWN)
+                .ticker(ticker)
+                .build();
+    }
 
     private PlayerChat() {}
 
@@ -74,6 +113,18 @@ public final class PlayerChat {
         sendToPlayer(formatted);
     }
 
+    public static void warnThrottled(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String key,
+            @NotNull Duration interval,
+            @NotNull String message) {
+        int suppressed = tryAcquireThrottle(key, interval);
+        if (suppressed < 0) return;
+
+        log.warn(suppressed > 0 ? message + " (+" + suppressed + " suppressed)" : message);
+        warn(message);
+    }
+
     public static void command(@NotNull MutableComponent message, @NotNull String command) {
         String slashCommand = command.startsWith("/") ? command : "/" + command;
 
@@ -84,25 +135,176 @@ public final class PlayerChat {
         info(clickable);
     }
 
+    public static void commandThrottled(
+            @NotNull String key,
+            @NotNull Duration interval,
+            @NotNull MutableComponent message,
+            @NotNull String command) {
+        if (tryAcquireThrottle(key, interval) < 0) return;
+
+        command(message, command);
+    }
+
+    public static void resetThrottle(@NotNull String key) {
+        throttledMessages.invalidate(key);
+    }
+
+    public static long lastThrottledAtMs(@NotNull String key) {
+        ThrottleState state = throttledMessages.getIfPresent(key);
+        return state == null ? 0L : state.lastEmitWallMs();
+    }
+
+    private static int tryAcquireThrottle(@NotNull String key, @NotNull Duration interval) {
+        return throttledMessages.getUnchecked(key)
+                .tryAcquire(ticker.read(), Math.max(0L, interval.toNanos()));
+    }
+
     public static void error(
             @NotNull BazaarUtilsLogger log,
             @NotNull String sourceKey,
             @NotNull String message,
             @Nullable Throwable cause) {
-        log.error(message, cause);
+        emitError(log, sourceKey, message, cause, ErrorReport.create(), true);
+    }
 
-        if (areErrorNotificationsDisabled()) {
-            return;
+    public static void error(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String sourceKey,
+            @NotNull String message,
+            @NotNull ErrorReport report) {
+        emitError(log, sourceKey, message, null, report, true);
+    }
+
+    public static void error(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String sourceKey,
+            @NotNull String message,
+            @Nullable Throwable cause,
+            @Nullable ErrorReport report) {
+        emitError(log, sourceKey, message, cause, report, true);
+    }
+
+    public static void errorSilent(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String sourceKey,
+            @NotNull String message,
+            @Nullable Throwable cause) {
+        emitError(log, sourceKey, message, cause, ErrorReport.create(), false);
+    }
+
+    public static void errorSilent(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String sourceKey,
+            @NotNull String message,
+            @Nullable Throwable cause,
+            @Nullable ErrorReport report) {
+        emitError(log, sourceKey, message, cause, report, false);
+    }
+
+    public static void errorThrottled(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String sourceKey,
+            @NotNull Duration interval,
+            @NotNull String message,
+            @Nullable Throwable cause) {
+        errorThrottled(log, sourceKey, interval, message, cause, ErrorReport.create());
+    }
+
+    public static void errorThrottled(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String sourceKey,
+            @NotNull Duration interval,
+            @NotNull String message,
+            @Nullable Throwable cause,
+            @Nullable ErrorReport report) {
+        int suppressed = tryAcquireThrottle(sourceKey, interval);
+        if (suppressed < 0) return;
+
+        String loggedMessage = suppressed > 0
+                ? message + " (+" + suppressed + " suppressed)"
+                : message;
+        emitError(log, sourceKey, loggedMessage, message, cause, report, true);
+    }
+
+    private static void emitError(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String sourceKey,
+            @NotNull String message,
+            @Nullable Throwable cause,
+            @Nullable ErrorReport report,
+            boolean notifyChat) {
+        emitError(log, sourceKey, message, message, cause, report, notifyChat);
+    }
+
+    private static void emitError(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String sourceKey,
+            @NotNull String logMessage,
+            @NotNull String bannerMessage,
+            @Nullable Throwable cause,
+            @Nullable ErrorReport report,
+            boolean notifyChat) {
+        log.error(logMessage, cause);
+
+        Minecraft client = Minecraft.getInstance();
+        Runnable handle = () -> {
+            if (!tryAcquireErrorCooldown(sourceKey)) return;
+
+            String dumpId = captureErrorReport(log, sourceKey, bannerMessage, cause, report);
+            if (dumpId != null) {
+                log.info("Saved error report {} (source={})", dumpId, sourceKey);
+            }
+
+            if (notifyChat && !areErrorNotificationsDisabled()) {
+                sendErrorMessage(sourceKey, buildErrorBanner(bannerMessage, dumpId));
+            }
+        };
+
+        if (client == null || client.isSameThread()) {
+            handle.run();
+        } else {
+            client.execute(handle);
+        }
+    }
+
+    private static Component buildErrorBanner(String message, @Nullable String dumpId) {
+        String punctuated = message.endsWith(".") ? message : message + ".";
+        MutableComponent banner = Component.literal("[" + BazaarUtils.MOD_NAME + " Error]: " + punctuated + " ")
+                .withStyle(ChatFormatting.RED)
+                .append(Component.literal("Click here for support.")
+                        .withStyle(style -> style
+                                .withColor(ChatFormatting.RED)
+                                .withUnderlined(true)
+                                .withClickEvent(new ClickEvent.OpenUrl(DISCORD_URI))
+                                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to join the Discord for support")))));
+
+        if (dumpId != null) {
+            banner.append(Component.literal(" "))
+                    .append(Component.literal("[Copy report]")
+                            .withStyle(style -> style
+                                    .withColor(ChatFormatting.AQUA)
+                                    .withUnderlined(true)
+                                    .withClickEvent(new ClickEvent.RunCommand("/bu debug copy " + dumpId))
+                                    .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to copy diagnostic report " + dumpId)))));
         }
 
-        String punctuated = message.endsWith(".") ? message : message + ".";
-        Component banner = Component.literal("[" + BazaarUtils.MOD_NAME + " Error]: " + punctuated + " Click here for support.")
-                .withStyle(style -> style
-                        .withColor(ChatFormatting.RED)
-                        .withClickEvent(new ClickEvent.OpenUrl(DISCORD_URI))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to join the Discord for support"))));
+        return banner;
+    }
 
-        sendErrorMessage(sourceKey, banner);
+    private static @Nullable String captureErrorReport(
+            BazaarUtilsLogger log,
+            String sourceKey,
+            String message,
+            @Nullable Throwable cause,
+            @Nullable ErrorReport report) {
+        if (report == null) return null;
+
+        try {
+            return ErrorReportStorage.store(sourceKey, message, report.render(sourceKey, message, cause)).id();
+        } catch (Exception exception) {
+            log.warn("Failed to capture diagnostic error report for {}", sourceKey, exception);
+            return null;
+        }
     }
 
     private static final int MAX_MESSAGE_RETRY_ATTEMPTS = 6;
@@ -113,6 +315,7 @@ public final class PlayerChat {
 
     private static void sendToPlayer(Component message, int attemptsRemaining) {
         Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
 
         client.execute(() -> {
             if (client.player != null) {
@@ -123,30 +326,33 @@ public final class PlayerChat {
         });
     }
 
-    /** Keeps the latest pending error per source on the client thread until a player is available. */
-    static void sendErrorMessage(@NotNull String sourceKey, @NotNull Component message) {
+    static void sendErrorMessage(@NotNull String sourceKey, @NotNull Component banner) {
         Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
 
-        client.execute(() -> {
+        Runnable deliver = () -> {
             if (client.player != null) {
-                long now = System.currentTimeMillis();
-                Long lastSent = lastErrorSentAtMs.get(sourceKey);
-                if (lastSent != null && now - lastSent < ERROR_BANNER_COOLDOWN_MS) {
-                    return;
-                }
-
-                lastErrorSentAtMs.put(sourceKey, now);
                 pendingErrors.remove(sourceKey);
-                client.player.sendSystemMessage(message);
+                client.player.sendSystemMessage(banner);
                 return;
             }
 
-            pendingErrors.put(sourceKey, message.copy());
+            pendingErrors.put(sourceKey, new PendingError(sourceKey, banner));
             if (!errorRetryScheduled) {
                 errorRetryScheduled = true;
                 Util.tickExecuteLater(RETRY_DELAY_TICKS, PlayerChat::sendPendingErrors);
             }
-        });
+        };
+
+        if (client.isSameThread()) {
+            deliver.run();
+        } else {
+            client.execute(deliver);
+        }
+    }
+
+    private static boolean tryAcquireErrorCooldown(String sourceKey) {
+        return errorCooldowns.asMap().putIfAbsent(sourceKey, Boolean.TRUE) == null;
     }
 
     private static void sendPendingErrors() {
@@ -156,17 +362,49 @@ public final class PlayerChat {
         }
 
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null) {
+        if (client == null || client.player == null) {
             Util.tickExecuteLater(RETRY_DELAY_TICKS, PlayerChat::sendPendingErrors);
             return;
         }
 
-        List<Component> messages = List.copyOf(pendingErrors.values());
+        List<PendingError> queued = List.copyOf(pendingErrors.values());
         pendingErrors.clear();
         errorRetryScheduled = false;
 
-        for (Component message : messages) {
-            client.player.sendSystemMessage(message);
+        for (PendingError entry : queued) {
+            client.player.sendSystemMessage(entry.banner());
+        }
+    }
+
+    static void resetStateForTests(@NotNull Ticker testTicker) {
+        ticker = testTicker;
+        pendingErrors.clear();
+        errorCooldowns = newCooldownCache(testTicker);
+        throttledMessages.invalidateAll();
+        errorRetryScheduled = false;
+    }
+
+    private static final class ThrottleState {
+        private long lastEmitNanos;
+        private volatile long lastEmitWallMs;
+        private boolean initialized;
+        private int suppressed;
+
+        synchronized int tryAcquire(long nowNanos, long intervalNanos) {
+            if (!initialized || (nowNanos - lastEmitNanos) >= intervalNanos) {
+                initialized = true;
+                lastEmitNanos = nowNanos;
+                lastEmitWallMs = System.currentTimeMillis();
+                int count = suppressed;
+                suppressed = 0;
+                return count;
+            }
+            suppressed++;
+            return -1;
+        }
+
+        long lastEmitWallMs() {
+            return lastEmitWallMs;
         }
     }
 }

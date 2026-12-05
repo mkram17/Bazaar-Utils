@@ -49,7 +49,7 @@ public final class JoinMessages extends BUListener {
 
     private void sendSignificantUpdateMessages() {
         Util.tickExecuteLater(40, () -> PlayerChat.info(updateMessage));
-        Util.tickExecuteLater(41, () -> PlayerChat.info(Util.CHANGELOG));
+        Util.tickExecuteLater(41, () -> PlayerChat.info(PlayerChat.CHANGELOG_TEXT));
 
         MetadataConfig.SIGNIFICANT_VERSION_UPGRADE = false;
         ConfigUtil.scheduleConfigSave();
