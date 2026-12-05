@@ -1,0 +1,1133 @@
+package com.github.mkram17.bazaarutils.data.bazaar.sources.gui;
+
+import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
+import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
+import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.FillInference;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
+import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
+import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
+import com.github.mkram17.bazaarutils.events.BUListener;
+import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
+import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
+import com.github.mkram17.bazaarutils.misc.NotificationType;
+import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.Priority;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+import com.google.common.collect.ImmutableListMultimap;
+import com.google.common.collect.MapDifference;
+import com.google.common.collect.Maps;
+import com.google.common.collect.Multimaps;
+import com.google.common.collect.Sets;
+import org.jetbrains.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
+import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
+
+import java.util.*;
+import java.util.function.Function;
+import java.util.function.Predicate;
+
+/**
+ * Reconciles all tracked orders against the live Orders page on each container load.
+ *
+ * <p>The screen is the authoritative source for: order existence (absent orders within
+ * the rendered {@link OrdersPageLayout.RenderScope} past the grace window — or explained
+ * directly by a pending {@link OrderRequest} — are settled/evicted), container slot
+ * position (stamped directly; off-screen demotions positioned via
+ * {@link OrdersPageLayout#demoteOffScreen}), fill and claim counts (floor only; stored
+ * value never regressed), and newly observed orders (synthesized when no stored match
+ * explains them).
+ *
+ * <p>Resolution runs in four phases before any external mutation. Phase 0
+ * ({@link BufferProjection#project}) projects stored orders forward through evidenced
+ * pending requests into one reindexed active map. Phase 1 ({@link #matchScreenEntries})
+ * matches screen entries against projected state; its per-product outputs are assembled
+ * into a single slot map and layout snapshot in {@link #onContainerLoaded}. Phase 2–3
+ * ({@link #reconcileProduct} → {@link #stageCommit}) diffs projected vs. observed via
+ * {@link Maps#difference}, composes each product's {@link BookMutation} chain, and stages
+ * pure results. Phase 4 ({@link #commitAll}) applies book mutations, persists storage,
+ * settles {@link FillInference}, reconciles requests, and posts events.
+ */
+@DataSource
+public final class OrdersScreenDataSource extends BUListener {
+    /**
+     * Minimum age of the last update, in milliseconds, before a stored order can be evicted by
+     * screen absence. Guards against the race where a chat event (fill, claim, cancel) stamps
+     * {@code lastUpdatedAt} right before the container-loaded event fires.
+     */
+    private static final long EVICTION_GRACE_MS = 600L;
+
+    public OrdersScreenDataSource() {}
+
+    /**
+     * Reconciles every product's tracked orders against this tick's Orders page render.
+     */
+    @Subscription(priority = Priority.HIGHEST)
+    @OnlyOnSkyBlock
+    @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
+    public void onContainerLoaded(ContainerLoadedEvent event) {
+        var origin = new BazaarDataOrigin.OrdersScreen(System.currentTimeMillis());
+
+        var key = ProfileKey.requireProfile(origin.describe());
+        if (key == null) return;
+
+        var storage = UserOrdersStorage.orders(key);
+        boolean previouslyKnownCoop = ProfileFlagsStorage.isKnownCoop(key);
+        boolean isTitleCoop = event.getTitle().equals("Co-op Bazaar Orders");
+        boolean isKnownCoop = previouslyKnownCoop || isTitleCoop;
+
+        List<ItemInfo> items = event.getContainerSlots().stream()
+                .map(slot -> new ItemInfo(slot.getContainerSlot(), slot.getItem()))
+                .toList();
+
+        List<ParsedPageOrder> parsed = PageOrderParser.parse(
+                items, event.getContainerSlots().size(), key, McPlayer.INSTANCE.getName(), isKnownCoop, origin);
+
+        boolean observedCoop = isTitleCoop || parsed.stream().anyMatch(entry -> entry.attribution().isCoopContext());
+        if (!previouslyKnownCoop && observedCoop) ProfileFlagsStorage.markObservedCoop(key);
+        OrderAttribution localAttribution = (isKnownCoop || observedCoop)
+                ? OrderAttribution.SelfInCoop.INSTANCE : OrderAttribution.Self.INSTANCE;
+
+        long unparsedOccupied = items.stream()
+                .filter(item -> !item.isEmpty())
+                .filter(item -> OrdersPageLayout.isOrderSlot(item.slotIndex(), event.getContainerSlots().size()))
+                .count() - parsed.size();
+
+        if (unparsedOccupied > 0) {
+            Util.logMessage("%s — RenderScopes degraded to None (%d unparsed occupied order slot(s))"
+                    .formatted(origin.describe(), unparsedOccupied));
+        }
+
+        var scopes = RenderScopes.of(parsed, unparsedOccupied == 0);
+        var projection = BufferProjection.project(
+                storage, parsed, OrderRequestAPI.pending(key), scopes, localAttribution, origin);
+
+        var unclaimedParsed = parsed.stream()
+                .filter(entry -> !projection.isClaimedSlot(entry.item().slotIndex()))
+                .toList();
+        var parsedByProduct = Multimaps.index(unclaimedParsed, entry -> entry.info().getProductId());
+        var storedByProduct = Multimaps.index(storage, Order::productId);
+        var projectedByProduct = Multimaps.index(projection.projectedById().values(), Order::productId);
+        var touched = Sets.union(
+                Sets.union(parsedByProduct.keySet(), storedByProduct.keySet()),
+                projection.settledByProduct().keySet());
+
+        // ── Phase 1 for every touched product, first ─────────────────────────
+        var matches = touched.stream()
+                .map(id -> matchScreenEntries(
+                        id, storedByProduct.get(id), projectedByProduct.get(id),
+                        parsedByProduct.get(id), projection, origin))
+                .toList();
+
+        // Whole-screen slot map and active layout snapshot assembled from Phase 0–1 outputs.
+        var onScreenBySlotBuilder = new HashMap<Integer, Order>(projection.settledOnScreenBySlot());
+        var observedIds = new HashSet<UUID>();
+        var layoutContext = new ArrayList<Order>(storage.size() + parsed.size());
+        layoutContext.addAll(projection.settledAdditions());
+        for (var match : matches) {
+            onScreenBySlotBuilder.putAll(match.observedBySlot());
+
+            match.observedById().forEach((id, order) -> {
+                observedIds.add(id);
+                layoutContext.add(order);
+            });
+        }
+        layoutContext.addAll(Maps.filterKeys(projection.projectedById(), id -> !observedIds.contains(id)).values());
+
+        Map<Integer, Order> onScreenBySlot = Map.copyOf(onScreenBySlotBuilder);
+        List<Order> immutableLayoutContext = List.copyOf(layoutContext);
+
+        // ── Phase 2–3 for every touched product ──────────────────────────────
+        var staged = matches.stream()
+                .map(match -> reconcileProduct(match, projection, onScreenBySlot, immutableLayoutContext, origin, scopes))
+                .toList();
+
+        // ── Phase 4: commit side effects and refresh RenderedOrdersAPI ───────
+        var committed = commitAll(staged, origin, key);
+        List<Order> finalOrders = committed != null ? committed : storage;
+
+        Map<UUID, Order> finalById = Maps.uniqueIndex(finalOrders, Order::id);
+        Map<Integer, Order> finalOnScreenBySlot = Map.copyOf(
+                Maps.filterValues(
+                        Maps.transformValues(onScreenBySlot, order -> finalById.get(order.id())),
+                        order -> order != null && order.isActionable()));
+
+        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key);
+    }
+
+    // ── Phase 0: Buffer projection ───────────────────────────────────────────
+
+    /** Per-side {@link OrdersPageLayout.RenderScope} derived from this tick's screen entries. */
+    private record RenderScopes(OrdersPageLayout.RenderScope buy, OrdersPageLayout.RenderScope sell) {
+        OrdersPageLayout.RenderScope forSide(TransactionType.Side side) {
+            return side == TransactionType.Side.BUY ? buy : sell;
+        }
+
+        static RenderScopes of(List<ParsedPageOrder> parsed, boolean reliable) {
+            var buys = parsed.stream().filter(entry -> entry.info().side() == TransactionType.Side.BUY).toList();
+            var sells = parsed.stream().filter(entry -> entry.info().side() == TransactionType.Side.SELL).toList();
+
+            Function<ParsedPageOrder, OrdersPageLayout.RenderScope.@Nullable UpTo> boundaryOf =
+                    entry -> new OrdersPageLayout.RenderScope.UpTo(entry.info().getProductId(), entry.info().getPricePerItem(), entry.observedStatus().isFilled());
+
+            return new RenderScopes(
+                    OrdersPageLayout.RenderScope.of(TransactionType.Side.BUY, reliable, buys, sells.size(), boundaryOf),
+                    OrdersPageLayout.RenderScope.of(TransactionType.Side.SELL, reliable, sells, buys.size(), boundaryOf));
+        }
+    }
+
+    /** A pending request fully settled in Phase 0 without needing Phase 1 matching. */
+    private record SettledRequest(OrderRequest<?> request, OrderDelta<BazaarDataOrigin.OrdersScreen> delta) {
+        String productId() {
+            return request.productId();
+        }
+
+        void log(BazaarDataOrigin.OrdersScreen origin) {
+            switch (delta) {
+                case OrderDelta.Place<BazaarDataOrigin.OrdersScreen> place ->
+                        PlayerActionUtil.notifyAll("%s — Placed via request [%s]: %s"
+                                .formatted(origin.describe(), request.describe(), place.order().describe()), NotificationType.ORDERDATA);
+
+                case OrderDelta.Evict<BazaarDataOrigin.OrdersScreen> evict -> {
+                    Order before = evict.before();
+                    if (before.isOpen() && before.unfilledAmount() > 0) {
+                        var transaction = TransactionType.of(before.side(), TransactionType.Method.ORDER);
+
+                        PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (cancelled via request)"
+                                        .formatted(origin.describe(), transaction.getPriceType(), productId(), before.unfilledAmount(), before.pricePerItem()),
+                                NotificationType.BAZAARDATA);
+                    }
+
+                    PlayerActionUtil.notifyAll("%s — Cancelled via request [%s]: %s"
+                            .formatted(origin.describe(), request.describe(), before.describe()), NotificationType.ORDERDATA);
+                }
+
+                case OrderDelta.Update<BazaarDataOrigin.OrdersScreen> update ->
+                        PlayerActionUtil.notifyAll("%s — Claimed via request [%s]: %s"
+                                .formatted(origin.describe(), request.describe(), update.after().describe()), NotificationType.ORDERDATA);
+
+                case OrderDelta.Swap<BazaarDataOrigin.OrdersScreen> swap -> {
+                    String kind = swap.newSell().isVisible() ? "Flip swap" : "Off-screen flip swap";
+
+                    PlayerActionUtil.notifyAll("%s — %s [%s]: %s → %s"
+                                    .formatted(origin.describe(), kind, request.describe(), swap.buyAfter().describe(), swap.newSell().describe()),
+                            NotificationType.ORDERDATA);
+                }
+
+                default -> {}
+            }
+        }
+    }
+
+    /** Complete post-request layout state produced by Phase 0 before Phase 1 matching runs. */
+    private record BufferProjection(
+            Map<UUID, Order> projectedById,
+            ImmutableListMultimap<String, Order> deferredByProduct,
+            ImmutableListMultimap<String, SettledRequest> settledByProduct,
+            Map<UUID, OrderRequest.Claim> onScreenClaimsByOrderId,
+            Map<Integer, Order> settledOnScreenBySlot,
+            List<Order> settledAdditions
+    ) {
+        private record VanishedFlip(OrderRequest.Flip request, Order liveBuy) {}
+
+        List<SettledRequest> settledFor(String productId) {
+            return settledByProduct.get(productId);
+        }
+
+        List<Order> deferredFor(String productId) {
+            return deferredByProduct.get(productId);
+        }
+
+        @Nullable OrderRequest.Claim onScreenClaimFor(UUID orderId) {
+            return onScreenClaimsByOrderId.get(orderId);
+        }
+
+        boolean isClaimedSlot(int slot) {
+            return settledOnScreenBySlot.containsKey(slot);
+        }
+
+        boolean shouldFreezeClaim(UUID orderId, ParsedPageOrder entry) {
+            return onScreenClaimsByOrderId.containsKey(orderId) && !entry.claimIsExact();
+        }
+
+        /**
+         * Projects stored actionable orders forward through all evidenced pending requests, settling
+         * realized removals and additions directly and running {@link OrdersPageLayout#reindexActive}
+         * once when any layout change was realized.
+         */
+        static BufferProjection project(
+                List<Order> storage,
+                List<ParsedPageOrder> parsed,
+                List<OrderRequest<?>> pendingRequests,
+                RenderScopes scopes,
+                OrderAttribution localAttribution,
+                BazaarDataOrigin.OrdersScreen origin) {
+            Map<UUID, Order> storedById = Maps.uniqueIndex(storage, Order::id);
+            if (pendingRequests.isEmpty()) {
+                return new BufferProjection(
+                        Map.copyOf(Maps.filterValues(storedById, Order::isActionable)),
+                        ImmutableListMultimap.of(), ImmutableListMultimap.of(), Map.of(), Map.of(), List.of());
+            }
+
+            var workingActive = new LinkedHashMap<UUID, Order>();
+            Maps.filterValues(storedById, Order::isActionable).forEach(workingActive::put);
+
+            var deferred = ImmutableListMultimap.<String, Order>builder();
+            var settled = ImmutableListMultimap.<String, SettledRequest>builder();
+            var onScreenClaims = new HashMap<UUID, OrderRequest.Claim>();
+            var settledOnScreenBySlot = new HashMap<Integer, Order>();
+            var settledAdditions = new ArrayList<Order>();
+            var vanishedFlips = new ArrayList<VanishedFlip>();
+            var pendingPlaces = new ArrayList<OrderRequest.Place>();
+            boolean layoutChanged = false;
+
+            // Pass 1: realize evidenced removals before additions.
+            for (var request : pendingRequests) {
+                switch (request) {
+                    case OrderRequest.Cancel cancel -> {
+                        Order live = findLiveTarget(storedById, workingActive, cancel.target());
+                        if (live == null || !isAbsentFromScope(live, workingActive.values(), parsed, scopes)) continue;
+
+                        workingActive.remove(live.id());
+                        layoutChanged = true;
+                        settled.put(cancel.productId(), new SettledRequest(cancel, OrderRequest.Cancel.compose(live, origin)));
+                    }
+
+                    case OrderRequest.Claim claim -> {
+                        Order live = findLiveTarget(storedById, workingActive, claim.target());
+                        if (live == null) continue;
+
+                        if (!isAbsentFromScope(live, workingActive.values(), parsed, scopes)) {
+                            onScreenClaims.putIfAbsent(live.id(), claim);
+                            continue;
+                        }
+
+                        workingActive.remove(live.id());
+                        layoutChanged = true;
+
+                        if (live.isFilled() && claim.covers(live)) {
+                            settled.put(claim.productId(), new SettledRequest(claim, OrderRequest.Claim.compose(live, live.unclaimedFilled(), origin)));
+                        } else {
+                            deferred.put(live.productId(), OrdersPageLayout.demoteOffScreen(live));
+                        }
+                    }
+
+                    case OrderRequest.Flip flip -> {
+                        Order liveBuy = findLiveTarget(storedById, workingActive, flip.targetBuy());
+                        if (liveBuy == null || !isAbsentFromScope(liveBuy, workingActive.values(), parsed, scopes)) continue;
+
+                        workingActive.remove(liveBuy.id());
+                        layoutChanged = true;
+                        vanishedFlips.add(new VanishedFlip(flip, liveBuy));
+                    }
+
+                    case OrderRequest.Place place -> pendingPlaces.add(place);
+                }
+            }
+
+            // Pass 2: claim evidenced additions (Flip newSell, Place) directly or settle off-screen Flip.
+            for (var vanishedFlip : vanishedFlips) {
+                OrderRequest.Flip flip = vanishedFlip.request();
+                Order liveBuy = vanishedFlip.liveBuy();
+                PriceInfo sellPrice = PriceInfo.exact(flip.sellPrice());
+
+                var matchedEntry = pickSurplusEntry(
+                        flip.productId(), TransactionType.Side.SELL, liveBuy.unclaimedFilled(),
+                        OrderFill.TRUNCATION_MAX, sellPrice, workingActive.values(),
+                        parsed, settledOnScreenBySlot.keySet(), scopes);
+                if (matchedEntry != null) {
+                    Order newSell = materializePlaced(matchedEntry, flip.timestamp(), origin);
+                    var swap = OrderRequest.Flip.compose(liveBuy, newSell, origin);
+
+                    settled.put(flip.productId(), new SettledRequest(flip, swap));
+                    settledOnScreenBySlot.put(matchedEntry.item().slotIndex(), newSell);
+                    settledAdditions.add(newSell);
+
+                    continue;
+                }
+
+                var book = BazaarDataRegistry.get(flip.productId());
+                long crossed = book != null
+                        ? BazaarDataQuery.of(book).side(PriceType.INSTASELL).simulate(liveBuy.unclaimedFilled(), flip.sellPrice()).filledVolume()
+                        : 0L;
+                if (scopes.sell().isBeyondCapacity(flip.productId(), flip.sellPrice(), crossed >= liveBuy.unclaimedFilled())) {
+                    var activeSnapshot = new ArrayList<Order>(workingActive.size() + settledAdditions.size());
+                    activeSnapshot.addAll(workingActive.values());
+                    activeSnapshot.addAll(settledAdditions);
+
+                    var swap = OrderRequest.Flip.compose(liveBuy, sellPrice, origin, book, activeSnapshot, localAttribution);
+                    Order newSell = swap.newSell();
+                    if (newSell.slotPosition().isVisible()) {
+                        int logical = Math.max(
+                                OrdersPageLayout.MAX_SIDE_CAPACITY,
+                                OrdersPageLayout.logicalPositionOf(newSell, activeSnapshot));
+                        newSell = newSell.reanchored(new OrderSlotPosition.OffScreen(logical));
+                        swap = new OrderDelta.Swap<>(swap.buyBefore(), swap.buyAfter(), newSell, swap.mutation());
+                    }
+
+                    settled.put(flip.productId(), new SettledRequest(flip, swap));
+                    settledAdditions.add(newSell);
+                } else {
+                    deferred.put(liveBuy.productId(), OrdersPageLayout.demoteOffScreen(liveBuy));
+                }
+            }
+
+            for (var place : pendingPlaces) {
+                var matchedEntry = pickSurplusEntry(
+                        place.productId(), place.info().side(), place.info().volume(),
+                        0, place.info().price(), workingActive.values(),
+                        parsed, settledOnScreenBySlot.keySet(), scopes);
+                if (matchedEntry == null) continue;
+
+                Order placedOrder = materializePlaced(matchedEntry, place.timestamp(), origin);
+                var delta = OrderRequest.Place.<BazaarDataOrigin.OrdersScreen>compose(placedOrder);
+
+                settled.put(place.productId(), new SettledRequest(place, delta));
+                settledOnScreenBySlot.put(matchedEntry.item().slotIndex(), placedOrder);
+                settledAdditions.add(placedOrder);
+                layoutChanged = true;
+            }
+
+            Map<UUID, Order> projectedById;
+            if (layoutChanged) {
+                var layoutOrders = new ArrayList<Order>(workingActive.size() + settledAdditions.size());
+                layoutOrders.addAll(workingActive.values());
+                layoutOrders.addAll(settledAdditions);
+
+                var reindexed = Maps.uniqueIndex(OrdersPageLayout.reindexActive(layoutOrders), Order::id);
+                projectedById = Map.copyOf(Maps.filterKeys(reindexed, workingActive::containsKey));
+            } else {
+                projectedById = Map.copyOf(workingActive);
+            }
+
+            return new BufferProjection(
+                    projectedById,
+                    deferred.build(),
+                    settled.build(),
+                    Map.copyOf(onScreenClaims),
+                    Map.copyOf(settledOnScreenBySlot),
+                    List.copyOf(settledAdditions));
+        }
+
+        private static @Nullable ParsedPageOrder pickSurplusEntry(
+                String productId,
+                TransactionType.Side side,
+                int volume,
+                int volumeTolerance,
+                PriceInfo price,
+                Collection<Order> workingActive,
+                List<ParsedPageOrder> parsed,
+                Set<Integer> claimedSlots,
+                RenderScopes scopes) {
+            var entries = parsed.stream()
+                    .filter(entry -> !claimedSlots.contains(entry.item().slotIndex()))
+                    .filter(entry -> matchesSignature(productId, side, volume, volumeTolerance, price,
+                            entry.info().getProductId(), entry.info().side(), entry.info().getVolume(), entry.info().price(), entry.attribution()))
+                    .sorted(Comparator.comparingInt(entry -> entry.item().slotIndex()))
+                    .toList();
+            if (entries.isEmpty()) return null;
+
+            var freshEntries = entries.stream().filter(entry -> entry.expiry().isEmpty()).toList();
+            if (freshEntries.isEmpty()) return null;
+
+            var live = workingActive.stream()
+                    .filter(order -> scopes.forSide(side).mayBePresent(order)
+                            && matchesSignature(productId, side, volume, volumeTolerance, price,
+                            order.productId(), order.side(), order.originalAmount(), order.price(), order.attribution()))
+                    .toList();
+            if (entries.size() <= live.size()) return null;
+
+            // Prefer a fresh entry no live order can legally reconcile to (e.g. a new 0% order alongside a partial/filled sibling).
+            var forcedNew = freshEntries.stream()
+                    .filter(entry -> live.stream().noneMatch(order -> canReconcile(entry, order)))
+                    .findFirst();
+            if (forcedNew.isPresent()) return forcedNew.get();
+
+            long liveFilled = live.stream().filter(Order::isFilled).count();
+            long entryFilled = entries.stream().filter(entry -> entry.observedStatus().isFilled()).count();
+            boolean pickFilled = entryFilled > liveFilled;
+
+            var bucket = freshEntries.stream()
+                    .filter(entry -> entry.observedStatus().isFilled() == pickFilled)
+                    .toList();
+            var candidates = bucket.isEmpty() ? freshEntries : bucket;
+            int liveInBucket = (int) live.stream().filter(order -> order.isFilled() == pickFilled).count();
+
+            return candidates.get(Math.min(liveInBucket, candidates.size() - 1));
+        }
+
+        private static Order materializePlaced(
+                ParsedPageOrder entry, long placedAt, BazaarDataOrigin.OrdersScreen origin) {
+            var info = entry.info();
+            return new Order(
+                    UUID.randomUUID(), info.getProductId(), info.side(), info.price(), info.getVolume(),
+                    entry.fill(), reconcileClaimed(entry, 0, entry.filledAmount(), info.getVolume()),
+                    new OrderSlotPosition.OnScreen(entry.item().slotIndex()), entry.observedStatus(),
+                    placedAt, origin.observedAt(), entry.attribution(),
+                    Optional.of(placedAt + Order.ORDER_EXPIRY_MS));
+        }
+
+        private static boolean matchesSignature(
+                String productId, TransactionType.Side side, int volume, int volumeTolerance, PriceInfo price,
+                String candidateProductId, TransactionType.Side candidateSide, int candidateVolume,
+                PriceInfo candidatePrice, OrderAttribution candidateAttribution) {
+            return candidateProductId.equals(productId)
+                    && candidateSide == side
+                    && Math.abs(candidateVolume - volume) <= volumeTolerance
+                    && candidatePrice.matches(price)
+                    && !(candidateAttribution instanceof OrderAttribution.CoopPeer);
+        }
+
+        private static boolean isAbsentFromScope(
+                Order target, Collection<Order> liveOrders, List<ParsedPageOrder> parsed, RenderScopes scopes) {
+            var scope = scopes.forSide(target.side());
+            if (!scope.contains(target)) return false;
+
+            var equivalentInScope = liveOrders.stream()
+                    .filter(order -> order.isEquivalentTo(target) && scope.contains(order))
+                    .toList();
+
+            long upperInScope = equivalentInScope.stream()
+                    .filter(order -> order.confirmedFilledAmount() >= target.confirmedFilledAmount())
+                    .count();
+            if (parsed.stream().filter(entry -> canReconcile(entry, target)).count() < upperInScope) return true;
+            if (upperInScope == equivalentInScope.size()) return false;
+
+            return parsed.stream().filter(entry -> matchesIdentity(entry, target)).count() < equivalentInScope.size();
+        }
+
+        private static @Nullable Order findLiveTarget(
+                Map<UUID, Order> storedById, Map<UUID, Order> liveById, Order requestTarget) {
+            if (storedById.containsKey(requestTarget.id())) return liveById.get(requestTarget.id());
+
+            return liveById.values().stream()
+                    .filter(order -> order.isFilled() == requestTarget.isFilled())
+                    .filter(order -> order.isEquivalentTo(requestTarget))
+                    .findFirst().orElse(null);
+        }
+    }
+
+    // ── Phase 1: Screen matching ─────────────────────────────────────────────
+
+    private record ProductMatch(
+            String productId,
+            Map<UUID, Order> storedById,
+            Map<UUID, Order> projectedById,
+            Map<UUID, Order> observedById,
+            Map<Integer, Order> observedBySlot
+    ) {
+        MapDifference<UUID, Order> diff() {
+            return Maps.difference(projectedById, observedById);
+        }
+
+        Order stored(UUID id) {
+            return Objects.requireNonNull(storedById.get(id), () -> "Projected order missing from storedById: " + id);
+        }
+    }
+
+    /**
+     * Phase 1 for one product: matches parsed screen entries against projected orders.
+     * Entries are visited in ascending fill-ceiling order ({@link ParsedPageOrder#fillCeiling})
+     * so nested threshold compatibility avoids stranding higher-fill siblings on a shift.
+     */
+    private ProductMatch matchScreenEntries(
+            String productId,
+            List<Order> stored,
+            List<Order> projected,
+            List<ParsedPageOrder> entries,
+            BufferProjection projection,
+            BazaarDataOrigin.OrdersScreen origin) {
+        Map<UUID, Order> storedById = Maps.uniqueIndex(stored, Order::id);
+        Map<UUID, Order> projectedById = Maps.uniqueIndex(projected, Order::id);
+        if (entries.isEmpty()) return new ProductMatch(productId, storedById, projectedById, Map.of(), Map.of());
+
+        var bySlot = entries.stream().sorted(Comparator.comparingInt(e -> e.item().slotIndex())).toList();
+        var slotRank = new IdentityHashMap<ParsedPageOrder, Integer>(bySlot.size());
+        for (int i = 0; i < bySlot.size(); i++) slotRank.put(bySlot.get(i), i);
+
+        var ordered = bySlot.stream()
+                .sorted(Comparator
+                        .comparing((ParsedPageOrder e) -> e.observedStatus().isFilled())
+                        .thenComparingInt(ParsedPageOrder::fillCeiling)
+                        .thenComparingInt(e -> e.item().slotIndex()))
+                .toList();
+
+        var matchedIds = new HashSet<UUID>();
+        var unmatched = Maps.filterKeys(projectedById, id -> !matchedIds.contains(id));
+        var observedById = new LinkedHashMap<UUID, Order>(ordered.size());
+
+        for (var entry : ordered) {
+            Order candidate = findMatch(unmatched, entry);
+            if (candidate != null) {
+                matchedIds.add(candidate.id());
+                boolean freezeClaim = projection.shouldFreezeClaim(candidate.id(), entry);
+
+                Order reconciled = reconcileExisting(candidate, entry, origin, freezeClaim);
+                if (freezeClaim && reconcileClaimed(entry, candidate.claimedAmount(), reconciled.filledAmount(), candidate.originalAmount()) > candidate.claimedAmount()) {
+                    PlayerActionUtil.notifyAll("%s — Deferred partial claim awaiting chat (inexact screen fill): %s"
+                            .formatted(origin.describe(), reconciled.describe()), NotificationType.ORDERDATA);
+                }
+
+                observedById.put(candidate.id(), reconciled);
+            } else {
+                long placedAt = resolvePlacedAt(entry, origin, bySlot.size() - 1 - slotRank.get(entry));
+                Order synthesized = synthesizeNew(entry, productId, origin, placedAt);
+                observedById.put(synthesized.id(), synthesized);
+            }
+        }
+
+        return new ProductMatch(productId, storedById, projectedById, Collections.unmodifiableMap(observedById), indexBySlot(observedById));
+    }
+
+    /**
+     * Lazy tiered match: slot+exact → slot+fuzzy → exact → compatible → filled {@code Unknown}.
+     */
+    private static @Nullable Order findMatch(Map<UUID, Order> candidates, ParsedPageOrder entry) {
+        Predicate<Order> compatible = order -> canReconcile(entry, order);
+        Predicate<Order> exactPrice = Order.forExactPrice(entry.info().getPricePerItem());
+        Predicate<Order> onThisSlot = order -> order.slotPosition().isOnScreenAt(entry.item().slotIndex());
+        Comparator<Order> priority = Comparator
+                .comparing((Order order) -> order.hasExpired() != entry.expired())
+                .thenComparingInt(order -> Math.abs(order.filledAmount() - entry.filledAmount()))
+                .thenComparingLong(Order::placedAt);
+
+        return candidates.values().stream().filter(compatible.and(exactPrice).and(onThisSlot)).min(priority)
+                .or(() -> candidates.values().stream().filter(compatible.and(onThisSlot)).min(priority))
+                .or(() -> candidates.values().stream().filter(compatible.and(exactPrice)).min(priority))
+                .or(() -> candidates.values().stream().filter(compatible).min(priority))
+                .or(() -> candidates.values().stream().filter(order -> canReconcileUnknown(entry, order)).min(priority))
+                .orElse(null);
+    }
+
+    /**
+     * Advances a matched order's state from its screen entry, returning the original
+     * reference when no field changed (relied upon by {@link Maps#difference}).
+     */
+    private static Order reconcileExisting(
+            Order found, ParsedPageOrder entry, BazaarDataOrigin.OrdersScreen origin, boolean freezeClaim) {
+        OrderFill reconciledFill = found.fill().reconciledWith(entry.fill(), found.claimedAmount(), found.originalAmount());
+        int reconciledClaimed = freezeClaim
+                ? found.claimedAmount()
+                : reconcileClaimed(entry, found.claimedAmount(), reconciledFill.amount(), found.originalAmount());
+        reconciledFill = reconciledFill.withMinimumConfirmed(reconciledClaimed);
+        OrderStatus reconciledStatus = found.status().reconciledWith(
+                found.fill(), reconciledFill, found.originalAmount(), entry.expired(), origin.observedAt());
+
+        Optional<Long> reconciledExpiresAt = entry.expiry()
+                .filter(obs -> found.expiresAt().isEmpty()
+                        || (obs.precision() != ParsedPageOrder.ExpiryPrecision.EXPIRED
+                        && Math.abs(obs.expiresAt() - found.expiresAt().get()) > obs.precision().windowMs()))
+                .map(ParsedPageOrder.ExpiryObservation::expiresAt)
+                .or(found::expiresAt);
+
+        long reconciledPlacedAt = (entry.expiresAt().isPresent() && found.expiresAt().isEmpty())
+                ? entry.expiresAt().get() - Order.ORDER_EXPIRY_MS : found.placedAt();
+        OrderAttribution reconciledAttribution = found.attribution().reconciledWith(entry.attribution());
+        PriceInfo reconciledPrice = found.isPriceExact() ? found.price() : entry.info().price();
+
+        boolean stateChanged = !found.fill().equals(reconciledFill)
+                || found.claimedAmount() != reconciledClaimed
+                || !found.status().equals(reconciledStatus)
+                || !found.price().equals(reconciledPrice)
+                || !found.attribution().equals(reconciledAttribution);
+
+        if (!stateChanged
+                && found.slotPosition().isOnScreenAt(entry.item().slotIndex())
+                && found.placedAt() == reconciledPlacedAt
+                && Objects.equals(found.expiresAt(), reconciledExpiresAt)) {
+            return found;
+        }
+
+        // Preserve lastUpdatedAt on pure positional/metadata updates so reanchoring never extends EVICTION_GRACE_MS.
+        return new Order(
+                found.id(), found.productId(), found.side(), reconciledPrice, found.originalAmount(),
+                reconciledFill, reconciledClaimed, new OrderSlotPosition.OnScreen(entry.item().slotIndex()),
+                reconciledStatus, reconciledPlacedAt, stateChanged ? origin.observedAt() : found.lastUpdatedAt(),
+                reconciledAttribution, reconciledExpiresAt);
+    }
+
+    private static Order synthesizeNew(
+            ParsedPageOrder entry, String productId, BazaarDataOrigin.OrdersScreen origin, long placedAt) {
+        var info = entry.info();
+
+        return new Order(
+                UUID.randomUUID(), productId, info.side(), info.price(), info.getVolume(),
+                entry.fill(), reconcileClaimed(entry, 0, entry.filledAmount(), info.getVolume()),
+                new OrderSlotPosition.OnScreen(entry.item().slotIndex()), entry.observedStatus(),
+                placedAt, origin.observedAt(), entry.attribution(), entry.expiresAt());
+    }
+
+    private static boolean matchesIdentity(ParsedPageOrder entry, Order order) {
+        return matchesIdentity(entry, order, true);
+    }
+
+    private static boolean matchesIdentity(ParsedPageOrder entry, Order order, boolean requireKnownPrice) {
+        var info = entry.info();
+        boolean priceMatches = requireKnownPrice
+                ? Order.forPrice(info.price()).test(order)
+                : !order.hasKnownPrice();
+
+        return order.isActionable()
+                && order.productId().equals(info.getProductId())
+                && order.side() == info.side()
+                && order.originalAmount() == info.getVolume()
+                && priceMatches
+                && order.attribution().compatibleWith(entry.attribution());
+    }
+
+    private static boolean canReconcile(ParsedPageOrder entry, Order order) {
+        return canReconcile(entry, order, true);
+    }
+
+    private static boolean canReconcileUnknown(ParsedPageOrder entry, Order order) {
+        return order.isFilled() && canReconcile(entry, order, false);
+    }
+
+    private static boolean canReconcile(ParsedPageOrder entry, Order order, boolean requireKnownPrice) {
+        return matchesIdentity(entry, order, requireKnownPrice)
+                && (!order.isConfirmedFilled() || entry.observedStatus().isFilled())
+                && order.canHaveAdvancedTo(entry.fill());
+    }
+
+    /**
+     * Reconciles the claimed total. Freezes at {@code previousClaimed} when either the claimable
+     * or fill line is k/M/B-abbreviated and the delta falls within the truncation band; deltas
+     * exceeding {@link OrderFill#TRUNCATION_MAX} (e.g. a large prior partial claim on synthesis)
+     * advance to {@code screenClaimed}.
+     */
+    private static int reconcileClaimed(ParsedPageOrder entry, int previousClaimed, int resolvedFill, int originalAmount) {
+        if (entry.claimableIsZero()) {
+            return resolvedFill;
+        }
+
+        int screenClaimed = entry.screenClaimed(originalAmount);
+        boolean withinTrustBand = Math.abs(screenClaimed - previousClaimed) < OrderFill.TRUNCATION_MAX;
+
+        if ((entry.claimableIsTruncated() || !entry.fillIsExact()) && withinTrustBand) {
+            return Math.min(previousClaimed, resolvedFill);
+        }
+
+        return Math.min(Math.max(previousClaimed, screenClaimed), resolvedFill);
+    }
+
+    private static long resolvePlacedAt(ParsedPageOrder entry, BazaarDataOrigin.OrdersScreen origin, long staggerOffset) {
+        long base = entry.expiresAt()
+                .map(expires -> expires - Order.ORDER_EXPIRY_MS)
+                .orElseGet(origin::observedAt);
+
+        return base - staggerOffset;
+    }
+
+    private static Map<Integer, Order> indexBySlot(Map<UUID, Order> observedById) {
+        var bySlot = new HashMap<Integer, Order>(observedById.size());
+
+        for (var order : observedById.values()) {
+            if (order.slotPosition() instanceof OrderSlotPosition.OnScreen(int slot)) bySlot.put(slot, order);
+        }
+
+        return Map.copyOf(bySlot);
+    }
+
+    // ── Phase 2–3: Pure per-product diff & staging ───────────────────────────
+
+    private StagedCommit reconcileProduct(
+            ProductMatch match,
+            BufferProjection projection,
+            Map<Integer, Order> onScreenBySlot,
+            List<Order> layoutContext,
+            BazaarDataOrigin.OrdersScreen origin,
+            RenderScopes scopes) {
+        String productId = match.productId();
+
+        var diff = match.diff();
+
+        var preserved = new ArrayList<Order>();
+        var offScreen = new ArrayList<Order>();
+        var unchanged = new ArrayList<Order>();
+        var deferredIds = new HashSet<UUID>();
+        var deltas = new ArrayList<OrderDelta<BazaarDataOrigin.OrdersScreen>>();
+        var reconciledRequests = new ArrayList<OrderRequest<?>>();
+        BookMutation<BazaarDataOrigin.OrdersScreen> mutation = BookMutation.none();
+
+        // Phase 2a: Phase 0 settled requests (Place, Flip, Cancel, terminal Claim).
+        for (var settled : projection.settledFor(productId)) {
+            mutation = mutation.then(settled.delta().mutation());
+
+            deltas.add(settled.delta());
+            reconciledRequests.add(settled.request());
+
+            settled.log(origin);
+        }
+
+        // Phase 2b: Phase 0 deferred targets (emit positional delta when demoted from OnScreen).
+        for (var deferred : projection.deferredFor(productId)) {
+            deferredIds.add(deferred.id());
+            Order storedBefore = match.stored(deferred.id());
+            if (!storedBefore.slotPosition().equals(deferred.slotPosition())) {
+                deltas.add(OrderDelta.Update.of(storedBefore, deferred, BookMutation.none()));
+            } else {
+                preserved.add(deferred);
+            }
+
+            PlayerActionUtil.notifyAll("%s — Deferred request awaiting chat: %s".formatted(origin.describe(), deferred.describe()), NotificationType.ORDERDATA);
+        }
+
+        // Phase 2c: entriesInCommon (matched as projected).
+        unchanged.addAll(diff.entriesInCommon().values());
+
+        // Phase 2d: entriesDiffering (matched with state or unexpected slot delta).
+        for (var entry : diff.entriesDiffering().entrySet()) {
+            UUID id = entry.getKey();
+            Order projected = entry.getValue().leftValue();
+            Order observed = entry.getValue().rightValue();
+            Order storedBefore = match.stored(id);
+
+            if (!observed.slotPosition().equals(storedBefore.slotPosition()) && !observed.slotPosition().equals(projected.slotPosition())) {
+                PlayerActionUtil.notifyAll("%s — Reanchored %s → %s: %s".formatted(
+                        origin.describe(), storedBefore.slotPosition().describe(), observed.slotPosition().describe(),
+                        observed.describe()), NotificationType.ORDERDATA);
+            }
+
+            if (storedBefore.hasSameStateAs(observed)) {
+                unchanged.add(storedBefore);
+                continue;
+            }
+
+            mutation = mutation.then(reconcileUpdatedOrder(
+                    storedBefore, observed, projection.onScreenClaimFor(id),
+                    reconciledRequests, deltas, origin));
+        }
+
+        // Phase 3a: entriesOnlyOnLeft (unmatched non-request absences / off-screen).
+        for (var entry : diff.entriesOnlyOnLeft().entrySet()) {
+            UUID id = entry.getKey();
+            Order projected = entry.getValue();
+            Order storedBefore = match.stored(id);
+
+            Order occupant = projected.slotPosition() instanceof OrderSlotPosition.OnScreen(int slot)
+                    ? onScreenBySlot.get(slot) : null;
+            boolean sameProductOccupant = occupant != null && occupant.productId().equals(productId);
+
+            if (!scopes.forSide(projected.side()).contains(projected)) {
+                if (occupant != null) {
+                    var demoted = OrdersPageLayout.demoteOffScreen(storedBefore, layoutContext);
+                    deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
+
+                    PlayerActionUtil.notifyAll("%s — Reanchored off-screen (out of render scope) — slot held by %s: %s".formatted(
+                            origin.describe(), occupant.describe(), demoted.describe()), NotificationType.ORDERDATA);
+                } else {
+                    if (projected.slotPosition().equals(storedBefore.slotPosition())) {
+                        PlayerActionUtil.notifyAll("%s — Skipped — out of render scope: %s".formatted(
+                                origin.describe(), projected.describe()), NotificationType.ORDERDATA);
+                    }
+
+                    offScreen.add(projected);
+                }
+
+                continue;
+            }
+
+            if ((origin.observedAt() - storedBefore.lastUpdatedAt()) < EVICTION_GRACE_MS) {
+                if (occupant != null) {
+                    var demoted = OrdersPageLayout.demoteOffScreen(storedBefore, layoutContext);
+                    deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
+
+                    PlayerActionUtil.notifyAll("%s — Reanchored off-screen (position only — inside grace window) — slot confirmed held by %s: %s".formatted(
+                            origin.describe(), occupant.describe(), demoted.describe()), NotificationType.ORDERDATA);
+                } else {
+                    preserved.add(projected);
+                }
+
+                continue;
+            }
+
+            if (storedBefore.isFilled()) {
+                var update = OrderRequest.Claim.compose(storedBefore, storedBefore.unclaimedFilled(), origin);
+
+                mutation = mutation.then(update.mutation());
+                deltas.add(update);
+
+                PlayerActionUtil.notifyAll("%s — Auto-claimed %d units (left screen filled%s): %s".formatted(
+                        origin.describe(), storedBefore.unclaimedFilled(),
+                        sameProductOccupant ? " — slot confirmed held by " + occupant.describe() : "",
+                        storedBefore.describe()), NotificationType.ORDERDATA);
+            } else {
+                mutation = mutation.then(evictCancelled(storedBefore, origin, deltas));
+
+                PlayerActionUtil.notifyAll("%s — Cancelled — %s%s: %s".formatted(
+                        origin.describe(),
+                        sameProductOccupant ? "slot confirmed held by a different order of this same product" : "disappeared from screen",
+                        storedBefore.unclaimedFilled() > 0 ? " (" + storedBefore.unclaimedFilled() + " filled units claimed with it)" : "",
+                        storedBefore.describe()), NotificationType.ORDERDATA);
+            }
+        }
+
+        // Phase 3b: entriesOnlyOnRight (untracked orders).
+        for (var order : diff.entriesOnlyOnRight().values()) {
+            deltas.add(new OrderDelta.Place<>(order, BookMutation.none()));
+
+            PlayerActionUtil.notifyAll("%s — Synthesized untracked order: %s".formatted(
+                    origin.describe(), order.describe()), NotificationType.ORDERDATA);
+        }
+
+        return stageCommit(match, mutation, deltas, reconciledRequests, preserved, offScreen, unchanged, deferredIds, origin);
+    }
+
+    private static BookMutation<BazaarDataOrigin.OrdersScreen> reconcileUpdatedOrder(
+            Order before, Order after, @Nullable OrderRequest.Claim pendingClaim,
+            List<OrderRequest<?>> reconciledRequests, List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            BazaarDataOrigin.OrdersScreen origin) {
+        String productId = before.productId();
+
+        boolean freshlyExpired = after.hasExpired() && !before.hasExpired();
+        boolean filledMore = after.filledAmount() > before.filledAmount();
+        boolean claimedMore = after.claimedAmount() > before.claimedAmount();
+        boolean pricedDifferently = before.hasKnownPrice() && after.hasKnownPrice()
+                && Double.compare(before.pricePerItem(), after.pricePerItem()) != 0;
+        boolean priceSettled = !before.price().equals(after.price());
+
+        if (claimedMore && pendingClaim != null) reconciledRequests.add(pendingClaim);
+
+        var transaction = TransactionType.of(after.side(), TransactionType.Method.ORDER);
+        var orderMutation = composeDiffBookMutation(before, after, transaction, origin, pricedDifferently, freshlyExpired, filledMore);
+
+        if (freshlyExpired) {
+            deltas.add(OrderDelta.Update.expiry(before, after, orderMutation));
+
+            PlayerActionUtil.notifyAll("%s — Expired (Δunfilled=%d @ %.4f decremented from book): %s"
+                    .formatted(origin.describe(), after.unfilledAmount(), after.pricePerItem(), after.describe()), NotificationType.ORDERDATA);
+            if (before.isOpen() && after.unfilledAmount() > 0) {
+                PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (order expired)"
+                                .formatted(origin.describe(), transaction.getPriceType(), productId, after.unfilledAmount(), after.pricePerItem()),
+                        NotificationType.BAZAARDATA);
+            }
+        } else if (filledMore) {
+            int filledDelta = after.filledAmount() - before.filledAmount();
+
+            deltas.add(OrderDelta.Update.fill(before, after, orderMutation));
+
+            String claimNote = claimedMore ? ", claim +" + (after.claimedAmount() - before.claimedAmount()) : "";
+
+            PlayerActionUtil.notifyAll("%s — Fill advanced %d → %d (Δ%d%s): %s"
+                            .formatted(origin.describe(), before.filledAmount(), after.filledAmount(), filledDelta, claimNote, after.describe()),
+                    NotificationType.ORDERDATA);
+            if (before.isOpen()) {
+                PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (fill advance)"
+                                .formatted(origin.describe(), transaction.getPriceType(), productId, filledDelta, after.pricePerItem()),
+                        NotificationType.BAZAARDATA);
+            }
+        } else if (claimedMore) {
+            deltas.add(OrderDelta.Update.claim(before, after));
+
+            PlayerActionUtil.notifyAll("%s — Claim advanced %d → %d (Δ%d): %s"
+                    .formatted(origin.describe(), before.claimedAmount(), after.claimedAmount(),
+                            after.claimedAmount() - before.claimedAmount(), after.describe()), NotificationType.ORDERDATA);
+        } else {
+            deltas.add(OrderDelta.Update.of(before, after, orderMutation));
+
+            if (priceSettled) {
+                PlayerActionUtil.notifyAll("%s — Price settled %s → %s (exact=%b): %s"
+                                .formatted(origin.describe(), before.price().describe(), after.price().describe(), after.isPriceExact(), after.describe()),
+                        NotificationType.ORDERDATA);
+            }
+        }
+
+        return orderMutation;
+    }
+
+    private static BookMutation<BazaarDataOrigin.OrdersScreen> composeDiffBookMutation(
+            Order before, Order after, TransactionType transaction, BazaarDataOrigin.OrdersScreen origin,
+            boolean pricedDifferently, boolean freshlyExpired, boolean filledMore) {
+        if (!before.isOpen()) return BookMutation.none();
+
+        if (pricedDifferently) {
+            if (before.unfilledAmount() > 0) {
+                PlayerActionUtil.notifyAll("%s — Book re-priced: %s %s Δ%d @ %.4f → %.4f".formatted(
+                        origin.describe(), transaction.getPriceType(), before.productId(), before.unfilledAmount(),
+                        before.pricePerItem(), after.pricePerItem()), NotificationType.BAZAARDATA);
+            }
+
+            return BookMutation.withdrawn(transaction, before.pricePerItem(), before.unfilledAmount());
+        }
+
+        BookMutation<BazaarDataOrigin.OrdersScreen> mutation = BookMutation.none();
+        if (filledMore) {
+            mutation = BookMutation.filled(after.id(), transaction, after.pricePerItem(), after.filledAmount() - before.filledAmount(), after.isFilled());
+        }
+        if (freshlyExpired && after.unfilledAmount() > 0) {
+            mutation = mutation.then(BookMutation.withdrawn(transaction, after.pricePerItem(), after.unfilledAmount()));
+        }
+
+        return mutation;
+    }
+
+    private static BookMutation<BazaarDataOrigin.OrdersScreen> affirmBookFloors(
+            List<Order> open, BazaarDataOrigin.OrdersScreen origin) {
+        BookMutation<BazaarDataOrigin.OrdersScreen> floor = BookMutation.none();
+
+        for (var side : TransactionType.Side.values()) {
+            var transaction = TransactionType.of(side, TransactionType.Method.ORDER);
+            var sideOrders = open.stream()
+                    .filter(order -> order.side() == side && order.unfilledAmount() > 0 && order.hasKnownPrice())
+                    .toList();
+            if (sideOrders.isEmpty()) continue;
+
+            var levels = Multimaps.index(sideOrders, Order::pricePerItem).asMap().entrySet().stream()
+                    .map(entry -> new PriceLevel<>(
+                            entry.getKey(), entry.getValue().stream().mapToLong(Order::unfilledAmount).sum(),
+                            entry.getValue().size(), origin))
+                    .toList();
+            floor = floor.then(BookMutation.floor(transaction, levels));
+        }
+
+        return floor;
+    }
+
+    private static BookMutation<BazaarDataOrigin.OrdersScreen> evictCancelled(
+            Order order, BazaarDataOrigin.OrdersScreen origin,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas) {
+        var evict = OrderRequest.Cancel.compose(order, origin);
+
+        deltas.add(evict);
+
+        if (order.isOpen() && order.unfilledAmount() > 0) {
+            var transaction = TransactionType.of(order.side(), TransactionType.Method.ORDER);
+
+            PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (evicted)"
+                            .formatted(origin.describe(), transaction.getPriceType(), order.productId(), order.unfilledAmount(), order.pricePerItem()),
+                    NotificationType.BAZAARDATA);
+        }
+
+        return evict.mutation();
+    }
+
+    // ── Phase 4: Staging & commit boundary ───────────────────────────────────
+
+    private record StagedCommit(
+            String productId,
+            List<Order> orders,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            List<OrderRequest<?>> reconciledRequests,
+            BookMutation<BazaarDataOrigin.OrdersScreen> mutation,
+            BookMutation<BazaarDataOrigin.OrdersScreen> floorMutation,
+            boolean orderChanged
+    ) {}
+
+    private StagedCommit stageCommit(
+            ProductMatch match,
+            BookMutation<BazaarDataOrigin.OrdersScreen> mutation,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            List<OrderRequest<?>> reconciledRequests,
+            List<Order> preserved,
+            List<Order> offScreen,
+            List<Order> unchanged,
+            Set<UUID> deferredIds,
+            BazaarDataOrigin.OrdersScreen origin) {
+        var next = new ArrayList<Order>(preserved.size() + offScreen.size() + unchanged.size() + deltas.size());
+
+        next.addAll(preserved);
+        next.addAll(offScreen);
+        next.addAll(unchanged);
+
+        for (var delta : deltas) {
+            Order result = delta.result();
+            if (result != null) next.add(result);
+        }
+
+        var openForFloor = next.stream().filter(Order::isOpen).filter(order -> !deferredIds.contains(order.id())).toList();
+        var floorMutation = affirmBookFloors(openForFloor, origin);
+
+        boolean orderChanged = !deltas.isEmpty() || !Maps.difference(
+                Maps.filterValues(match.storedById(), Order::isActionable),
+                Maps.uniqueIndex(next, Order::id)
+        ).areEqual();
+
+        if (!deltas.isEmpty() && NotificationType.ORDERDATA.isEnabled()) {
+            long placed = deltas.stream().filter(it -> it instanceof OrderDelta.Place).count();
+            long swapped = deltas.stream().filter(it -> it instanceof OrderDelta.Swap).count();
+            long evicted = deltas.stream().filter(it -> it instanceof OrderDelta.Evict).count();
+            long expired = deltas.stream().filter(it -> it instanceof OrderDelta.Update u && u.after().hasExpired() && !u.before().hasExpired()).count();
+            long updated = deltas.stream().filter(it -> it instanceof OrderDelta.Update u && !(u.after().hasExpired() && !u.before().hasExpired())).count();
+
+            PlayerActionUtil.notifyAll("%s — %s staged: Δ%d placed, Δ%d swapped, Δ%d evicted, Δ%d updated, Δ%d expired"
+                    .formatted(origin.describe(), match.productId(), placed, swapped, evicted, updated, expired), NotificationType.ORDERDATA);
+        }
+
+        return new StagedCommit(match.productId(), next, List.copyOf(deltas), List.copyOf(reconciledRequests), mutation, floorMutation, orderChanged);
+    }
+
+    /**
+     * Applies every staged {@link BookMutation}, persists storage atomically when orders changed,
+     * settles {@link FillInference} for non-floor book changes, reconciles matched requests, and
+     * posts events.
+     */
+    private @Nullable List<Order> commitAll(
+            List<StagedCommit> staged, BazaarDataOrigin.OrdersScreen origin, ProfileKey key) {
+        var inferenceOutcomes = new ArrayList<BookMutation.MutationOutcome>();
+        var bookChangedProducts = new LinkedHashSet<String>();
+        boolean anyOrderChanged = false;
+
+        for (var commit : staged) {
+            anyOrderChanged |= commit.orderChanged();
+
+            var outcome = commit.mutation().apply(commit.productId(), origin);
+            var floorOutcome = commit.floorMutation().apply(commit.productId(), origin);
+
+            if (outcome.changed()) {
+                inferenceOutcomes.add(outcome);
+                bookChangedProducts.add(commit.productId());
+            } else if (floorOutcome.changed()) {
+                bookChangedProducts.add(commit.productId());
+            }
+        }
+        if (!anyOrderChanged) {
+            bookChangedProducts.forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
+            return null;
+        }
+
+        var next = new ArrayList<Order>(staged.stream().mapToInt(commit -> commit.orders().size()).sum());
+        staged.forEach(commit -> next.addAll(commit.orders()));
+
+        var result = FillInference.applyAndSettle(key, inferenceOutcomes, origin, ignored -> next);
+        List<Order> committed = result.ordersOrElse(key, next);
+
+        var reconciledIds = staged.stream()
+                .flatMap(commit -> commit.reconciledRequests().stream())
+                .map(OrderRequest::id)
+                .toList();
+        if (!reconciledIds.isEmpty()) {
+            OrderRequestAPI.reconcileAll(key, reconciledIds, origin, OrdersScreenDataSource.class);
+        }
+
+        Map<UUID, Order> committedById = Maps.uniqueIndex(committed, Order::id);
+        for (var commit : staged) {
+            for (var delta : commit.deltas()) {
+                delta.events(committedById, key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
+            }
+        }
+
+        var changedProducts = new LinkedHashSet<>(result.changedProducts());
+        changedProducts.addAll(bookChangedProducts);
+        changedProducts.forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
+
+        return committed;
+    }
+}

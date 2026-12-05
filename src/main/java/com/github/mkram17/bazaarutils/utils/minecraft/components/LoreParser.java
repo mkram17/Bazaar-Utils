@@ -33,10 +33,25 @@ public final class LoreParser {
         return Optional.ofNullable(matcher.group(group));
     }
 
+    /** Parses a double from a lore token after stripping format codes, commas, and surrounding whitespace. */
+    public static double parseDouble(String raw) {
+        return Double.parseDouble(Util.removeFormatting(raw));
+    }
+
+    /** Parses an int from a lore token after stripping format codes, commas, and surrounding whitespace. */
+    public static int parseInt(String raw) {
+        return Integer.parseInt(Util.removeFormatting(raw));
+    }
+
+    /** Parses a long from a lore token after stripping format codes, commas, and surrounding whitespace. */
+    public static long parseLong(String raw) {
+        return Long.parseLong(Util.removeFormatting(raw));
+    }
+
     public static Optional<Double> matchDouble(ItemStack stack, Pattern pattern, String group, String errorContext) {
         return matchGroup(stack, pattern, group).flatMap(raw -> {
             try {
-                return Optional.of(Double.parseDouble(raw.replace(",", "")));
+                return Optional.of(parseDouble(raw));
             } catch (NumberFormatException e) {
                 Util.notifyError("Failed to parse double from lore (" + errorContext + "): " + raw, e);
                 return Optional.empty();
@@ -47,7 +62,7 @@ public final class LoreParser {
     public static Optional<Integer> matchInt(ItemStack stack, Pattern pattern, String group, String errorContext) {
         return matchGroup(stack, pattern, group).flatMap(raw -> {
             try {
-                return Optional.of(Integer.parseInt(raw.replace(",", "")));
+                return Optional.of(parseInt(raw));
             } catch (NumberFormatException e) {
                 Util.notifyError("Failed to parse int from lore (" + errorContext + "): " + raw, e);
                 return Optional.empty();
