@@ -1,11 +1,14 @@
 package com.github.mkram17.bazaarutils.data.bazaar.sources.gui;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderSettlement;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -27,6 +30,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.MapDifference;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Multimaps;
@@ -45,18 +49,22 @@ import java.util.function.Predicate;
  * Reconciles all tracked orders against the live Orders page on each container load.
  *
  * <p>The screen is the authoritative source for: order existence (absent orders within
- * the rendered {@link OrdersPageLayout.RenderScope} past the grace window are evicted or
- * auto-claimed), container slot position (stamped directly; off-screen demotions positioned
- * via {@link OrdersPageLayout#demoteOffScreen}), fill and claim counts (floor only; stored
- * value never regressed), and newly observed orders (synthesized when no stored match exists).
+ * the rendered {@link OrdersPageLayout.RenderScope} past the grace window — or explained
+ * directly by a pending {@link OrderRequest} — are settled/evicted), container slot
+ * position (stamped directly; off-screen demotions positioned via
+ * {@link OrdersPageLayout#demoteOffScreen}), fill and claim counts (floor only; stored
+ * value never regressed), and newly observed orders (synthesized when no stored match
+ * explains them).
  *
- * <p>Resolution runs in four phases before any external mutation. Phase 1
- * ({@link #matchScreenEntries}) matches screen entries against stored active orders; its
- * per-product outputs are assembled into a single slot map and layout snapshot in
- * {@link #onContainerLoaded}. Phase 2–3 ({@link #reconcileProduct} → {@link #stageCommit}) diffs
- * stored active vs. observed via {@link Maps#difference}, composes each product's
- * and stages pure deltas and floor mutations. Phase 4 ({@link #commitAll}) delegates book
- * settlement and storage persistence to {@link OrderSettlement}, and posts events.
+ * <p>Resolution runs in four phases before any external mutation. Phase 0
+ * ({@link BufferProjection#project}) projects stored orders forward through evidenced
+ * pending requests into one reindexed active map. Phase 1 ({@link #matchScreenEntries})
+ * matches screen entries against projected state; its per-product outputs are assembled
+ * into a single slot map and layout snapshot in {@link #onContainerLoaded}. Phase 2–3
+ * ({@link #reconcileProduct} → {@link #stageCommit}) diffs projected vs. observed via
+ * {@link Maps#difference} and stages pure deltas and floor mutations. Phase 4
+ * ({@link #commitAll}) delegates book settlement and storage persistence to
+ * {@link OrderSettlement}, reconciles requests, and posts events.
  */
 @DataSource
 public final class OrdersScreenDataSource extends BUListener {
@@ -95,6 +103,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
         boolean observedCoop = isTitleCoop || parsed.stream().anyMatch(entry -> entry.attribution().isCoopContext());
         if (!previouslyKnownCoop && observedCoop) ProfileFlagsStorage.markObservedCoop(key);
+        OrderAttribution localAttribution = OrderAttribution.self(isKnownCoop || observedCoop);
 
         long unparsedOccupied = items.stream()
                 .filter(item -> !item.isEmpty())
@@ -107,24 +116,32 @@ public final class OrdersScreenDataSource extends BUListener {
         }
 
         var scopes = RenderScopes.of(parsed, unparsedOccupied == 0);
+        var projection = BufferProjection.project(
+                storage, parsed, OrderRequestAPI.pending(key), scopes, localAttribution, origin);
 
-        var parsedByProduct = Multimaps.index(parsed, entry -> entry.info().getProductId());
+        var unclaimedParsed = parsed.stream()
+                .filter(entry -> !projection.isClaimedSlot(entry.item().slotIndex()))
+                .toList();
+        var parsedByProduct = Multimaps.index(unclaimedParsed, entry -> entry.info().getProductId());
         var storedByProduct = Multimaps.index(storage, Order::productId);
-        var activeById = Maps.uniqueIndex(storage.stream().filter(Order::isActionable).toList(), Order::id);
-        var activeByProduct = Multimaps.index(activeById.values(), Order::productId);
-        var touched = Sets.union(parsedByProduct.keySet(), storedByProduct.keySet());
+        var projectedByProduct = Multimaps.index(projection.projectedById().values(), Order::productId);
+        var touched = Sets.union(
+                Sets.union(parsedByProduct.keySet(), storedByProduct.keySet()),
+                projection.settledByProduct().keySet());
 
         // ── Phase 1 for every touched product, first ─────────────────────────
         var matches = touched.stream()
                 .map(id -> matchScreenEntries(
-                        id, storedByProduct.get(id), activeByProduct.get(id),
-                        parsedByProduct.get(id), origin))
+                        id, storedByProduct.get(id), projectedByProduct.get(id),
+                        parsedByProduct.get(id), projection, origin))
                 .toList();
 
-        // Whole-screen slot map and active layout snapshot assembled from Phase 1 outputs.
-        var onScreenBySlotBuilder = new HashMap<Integer, Order>();
+        // Whole-screen slot map and active layout snapshot assembled from Phase 0–1 outputs.
+        var onScreenBySlotBuilder = new HashMap<Integer, Order>(projection.settledOnScreenBySlot());
         var observedIds = new HashSet<UUID>();
         var layoutContext = new ArrayList<Order>(storage.size() + parsed.size());
+        layoutContext.addAll(projection.settledAdditions());
+        layoutContext.addAll(projection.deferredByProduct().values());
         for (var match : matches) {
             onScreenBySlotBuilder.putAll(match.observedBySlot());
 
@@ -133,14 +150,14 @@ public final class OrdersScreenDataSource extends BUListener {
                 layoutContext.add(order);
             });
         }
-        layoutContext.addAll(Maps.filterKeys(activeById, id -> !observedIds.contains(id)).values());
+        layoutContext.addAll(Maps.filterKeys(projection.projectedById(), id -> !observedIds.contains(id)).values());
 
         Map<Integer, Order> onScreenBySlot = Map.copyOf(onScreenBySlotBuilder);
         List<Order> immutableLayoutContext = List.copyOf(layoutContext);
 
         // ── Phase 2–3 for every touched product ──────────────────────────────
         var staged = matches.stream()
-                .map(match -> reconcileProduct(match, onScreenBySlot, immutableLayoutContext, origin, scopes))
+                .map(match -> reconcileProduct(match, projection, onScreenBySlot, immutableLayoutContext, origin, scopes))
                 .toList();
 
         // ── Phase 4: commit side effects and refresh RenderedOrdersAPI ───────
@@ -155,6 +172,8 @@ public final class OrdersScreenDataSource extends BUListener {
 
         RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key);
     }
+
+    // ── Phase 0: Buffer projection ───────────────────────────────────────────
 
     /** Per-side {@link OrdersPageLayout.RenderScope} derived from this tick's screen entries. */
     private record RenderScopes(@NotNull OrdersPageLayout.RenderScope buy, @NotNull OrdersPageLayout.RenderScope sell) {
@@ -179,38 +198,378 @@ public final class OrdersScreenDataSource extends BUListener {
         }
     }
 
+    /** A pending request fully settled in Phase 0 without needing Phase 1 matching. */
+    private record SettledRequest(@NotNull OrderRequest<?> request, @NotNull OrderDelta<BazaarDataOrigin.OrdersScreen> delta) {
+        @NotNull String productId() {
+            return request.productId();
+        }
+
+        void log(@NotNull BazaarDataOrigin.OrdersScreen origin) {
+            switch (delta) {
+                case OrderDelta.Place<BazaarDataOrigin.OrdersScreen> place ->
+                        PlayerActionUtil.notifyAll("%s — Placed via request [%s]: %s"
+                                .formatted(origin.describe(), request.describe(), place.order().describe()), NotificationType.ORDERDATA);
+
+                case OrderDelta.Evict<BazaarDataOrigin.OrdersScreen> evict -> {
+                    Order before = evict.before();
+                    logBookDecrement(before, origin, "cancelled via request");
+
+                    PlayerActionUtil.notifyAll("%s — Cancelled via request [%s]: %s"
+                            .formatted(origin.describe(), request.describe(), before.describe()), NotificationType.ORDERDATA);
+                }
+
+                case OrderDelta.Update<BazaarDataOrigin.OrdersScreen> update ->
+                        PlayerActionUtil.notifyAll("%s — Claimed via request [%s]: %s"
+                                .formatted(origin.describe(), request.describe(), update.after().describe()), NotificationType.ORDERDATA);
+
+                case OrderDelta.Swap<BazaarDataOrigin.OrdersScreen> swap -> {
+                    String kind = swap.newSell().isVisible() ? "Flip swap" : "Off-screen flip swap";
+
+                    PlayerActionUtil.notifyAll("%s — %s [%s]: %s → %s"
+                                    .formatted(origin.describe(), kind, request.describe(), swap.buyAfter().describe(), swap.newSell().describe()),
+                            NotificationType.ORDERDATA);
+                }
+
+                default -> {}
+            }
+        }
+    }
+
+    /** Complete post-request layout state produced by Phase 0 before Phase 1 matching runs. */
+    private record BufferProjection(
+            @NotNull Map<UUID, Order> projectedById,
+            @NotNull ImmutableListMultimap<String, Order> deferredByProduct,
+            @NotNull ImmutableListMultimap<String, SettledRequest> settledByProduct,
+            @NotNull Map<UUID, OrderRequest.Claim> onScreenClaimsByOrderId,
+            @NotNull Map<Integer, Order> settledOnScreenBySlot,
+            @NotNull List<Order> settledAdditions
+    ) {
+        private record VanishedFlip(@NotNull OrderRequest.Flip request, @NotNull Order liveBuy) {}
+
+        @NotNull List<SettledRequest> settledFor(@NotNull String productId) {
+            return settledByProduct.get(productId);
+        }
+
+        @NotNull List<Order> deferredFor(@NotNull String productId) {
+            return deferredByProduct.get(productId);
+        }
+
+        @Nullable OrderRequest.Claim onScreenClaimFor(@NotNull UUID orderId) {
+            return onScreenClaimsByOrderId.get(orderId);
+        }
+
+        boolean isClaimedSlot(int slot) {
+            return settledOnScreenBySlot.containsKey(slot);
+        }
+
+        boolean shouldFreezeClaim(@NotNull UUID orderId, @NotNull ParsedPageOrder entry) {
+            return onScreenClaimsByOrderId.containsKey(orderId) && !entry.claimIsExact();
+        }
+
+        /**
+         * Projects stored actionable orders forward through all evidenced pending requests, settling
+         * realized removals and additions directly and running {@link OrdersPageLayout#reindexActive}
+         * once when any layout change was realized.
+         */
+        static @Nullable BufferProjection project(
+                @NotNull List<Order> storage,
+                @NotNull List<ParsedPageOrder> parsed,
+                @NotNull List<OrderRequest<?>> pendingRequests,
+                @NotNull RenderScopes scopes,
+                @NotNull OrderAttribution localAttribution,
+                @NotNull BazaarDataOrigin.OrdersScreen origin) {
+            Map<UUID, Order> storedById = Maps.uniqueIndex(storage, Order::id);
+            if (pendingRequests.isEmpty()) {
+                return new BufferProjection(
+                        Map.copyOf(Maps.filterValues(storedById, Order::isActionable)),
+                        ImmutableListMultimap.of(), ImmutableListMultimap.of(), Map.of(), Map.of(), List.of());
+            }
+
+            var workingActive = new LinkedHashMap<UUID, Order>();
+            Maps.filterValues(storedById, Order::isActionable).forEach(workingActive::put);
+
+            var deferredRaw = new ArrayList<Order>();
+            var settled = ImmutableListMultimap.<String, SettledRequest>builder();
+            var onScreenClaims = new HashMap<UUID, OrderRequest.Claim>();
+            var settledOnScreenBySlot = new HashMap<Integer, Order>();
+            var settledAdditions = new ArrayList<Order>();
+            var vanishedFlips = new ArrayList<VanishedFlip>();
+            var pendingPlaces = new ArrayList<OrderRequest.Place>();
+            boolean layoutChanged = false;
+
+            // Pass 1: realize evidenced removals before additions.
+            for (var request : pendingRequests) {
+                if (request.expectsRejection()) continue;
+
+                switch (request) {
+                    case OrderRequest.Cancel cancel -> {
+                        Order live = findLiveTarget(storedById, workingActive, cancel, origin);
+                        if (live == null || !isAbsentFromScope(live, workingActive.values(), parsed, scopes)) continue;
+
+                        workingActive.remove(live.id());
+                        layoutChanged = true;
+                        settled.put(cancel.productId(), new SettledRequest(cancel, OrderRequest.Cancel.compose(live, origin)));
+                    }
+
+                    case OrderRequest.Claim claim -> {
+                        Order live = findLiveTarget(storedById, workingActive, claim, origin);
+                        if (live == null) continue;
+
+                        if (!isAbsentFromScope(live, workingActive.values(), parsed, scopes)) {
+                            onScreenClaims.putIfAbsent(live.id(), claim);
+                            continue;
+                        }
+
+                        workingActive.remove(live.id());
+                        layoutChanged = true;
+
+                        if (live.isFilled() && claim.covers(live)) {
+                            settled.put(claim.productId(), new SettledRequest(claim, OrderRequest.Claim.compose(live, live.unclaimedFilled(), origin)));
+                        } else {
+                            deferredRaw.add(live);
+                        }
+                    }
+
+                    case OrderRequest.Flip flip -> {
+                        Order liveBuy = findLiveTarget(storedById, workingActive, flip, origin);
+                        if (liveBuy == null || !isAbsentFromScope(liveBuy, workingActive.values(), parsed, scopes)) continue;
+
+                        workingActive.remove(liveBuy.id());
+                        layoutChanged = true;
+                        vanishedFlips.add(new VanishedFlip(flip, liveBuy));
+                    }
+
+                    case OrderRequest.Place place -> pendingPlaces.add(place);
+                }
+            }
+
+            // Pass 2: claim evidenced additions (Flip newSell, Place) directly or settle off-screen Flip.
+            for (var vanishedFlip : vanishedFlips) {
+                OrderRequest.Flip flip = vanishedFlip.request();
+                Order liveBuy = vanishedFlip.liveBuy();
+                double sellPriceValue = flip.validSellPrice().orElseThrow();
+                PriceInfo sellPrice = PriceInfo.exact(sellPriceValue);
+
+                UnitCount expectedFlipVolume = liveBuy.progress().confirmedUnclaimed().spanWith(liveBuy.progress().predictedUnclaimed());
+                var matchedEntry = pickSurplusEntry(
+                        flip.productId(), TransactionType.Side.SELL, expectedFlipVolume,
+                        sellPrice, workingActive.values(),
+                        parsed, settledOnScreenBySlot.keySet(), scopes);
+                if (matchedEntry != null) {
+                    Order newSell = materializePlaced(matchedEntry, flip.timestamp(), origin);
+                    var swap = OrderRequest.Flip.compose(liveBuy, newSell, origin);
+
+                    settled.put(flip.productId(), new SettledRequest(flip, swap));
+                    settledOnScreenBySlot.put(matchedEntry.item().slotIndex(), newSell);
+                    settledAdditions.add(newSell);
+
+                    continue;
+                }
+
+                long crossed = OrderRequest.Flip.simulateCrossed(
+                        BazaarDataRegistry.get(flip.productId()), sellPrice, liveBuy.unclaimedFilled());
+                if (scopes.sell().isBeyondCapacity(flip.productId(), sellPriceValue, crossed >= liveBuy.unclaimedFilled())) {
+                    var activeSnapshot = new ArrayList<Order>(workingActive.size() + settledAdditions.size());
+                    activeSnapshot.addAll(workingActive.values());
+                    activeSnapshot.addAll(settledAdditions);
+
+                    var swap = OrderRequest.Flip.composeOffScreen(liveBuy, sellPrice, crossed, origin, activeSnapshot, localAttribution);
+
+                    settled.put(flip.productId(), new SettledRequest(flip, swap));
+                    settledAdditions.add(swap.newSell());
+                } else {
+                    deferredRaw.add(liveBuy);
+                }
+            }
+
+            for (var place : pendingPlaces) {
+                var placeInfo = place.validInfo().orElse(null);
+                if (placeInfo == null) continue;
+
+                var matchedEntry = pickSurplusEntry(
+                        place.productId(), placeInfo.side(), UnitCount.exact(placeInfo.volume()),
+                        placeInfo.price(), workingActive.values(),
+                        parsed, settledOnScreenBySlot.keySet(), scopes);
+                // Unlike Flip (whose vanished buy proves execution), an off-screen Place has no screen proof; leave it pending for chat.
+                if (matchedEntry == null) continue;
+
+                Order placedOrder = materializePlaced(matchedEntry, place.timestamp(), origin);
+                var delta = OrderRequest.Place.<BazaarDataOrigin.OrdersScreen>compose(placedOrder);
+
+                settled.put(place.productId(), new SettledRequest(place, delta));
+                settledOnScreenBySlot.put(matchedEntry.item().slotIndex(), placedOrder);
+                settledAdditions.add(placedOrder);
+                layoutChanged = true;
+            }
+
+            var layoutOrders = (layoutChanged || !deferredRaw.isEmpty())
+                    ? new ArrayList<Order>(workingActive.size() + settledAdditions.size() + deferredRaw.size())
+                    : null;
+            if (layoutOrders != null) {
+                layoutOrders.addAll(workingActive.values());
+                layoutOrders.addAll(settledAdditions);
+                layoutOrders.addAll(deferredRaw);
+            }
+
+            Map<UUID, Order> projectedById;
+            if (layoutChanged) {
+                // Include settledAdditions and deferredRaw so workingActive gets accurate row/slot offsets,
+                // then filter them back out so reindexActive never overrides settled or deferred positions.
+                var reindexed = Maps.uniqueIndex(OrdersPageLayout.reindexActive(layoutOrders), Order::id);
+                projectedById = Map.copyOf(Maps.filterKeys(reindexed, workingActive::containsKey));
+            } else {
+                projectedById = Map.copyOf(workingActive);
+            }
+
+            var deferred = ImmutableListMultimap.<String, Order>builder();
+            for (var live : deferredRaw) {
+                deferred.put(live.productId(), OrdersPageLayout.demoteOffScreen(live, layoutOrders));
+            }
+
+            return new BufferProjection(
+                    projectedById,
+                    deferred.build(),
+                    settled.build(),
+                    Map.copyOf(onScreenClaims),
+                    Map.copyOf(settledOnScreenBySlot),
+                    List.copyOf(settledAdditions));
+        }
+
+        private static @Nullable ParsedPageOrder pickSurplusEntry(
+                @NotNull String productId,
+                @NotNull TransactionType.Side side,
+                @NotNull UnitCount expectedVolume,
+                @NotNull PriceInfo price,
+                @NotNull Collection<Order> workingActive,
+                @NotNull List<ParsedPageOrder> parsed,
+                @NotNull Set<Integer> claimedSlots,
+                @NotNull RenderScopes scopes) {
+            var entries = parsed.stream()
+                    .filter(entry -> !claimedSlots.contains(entry.item().slotIndex()))
+                    .filter(entry -> matchesSignature(productId, side, expectedVolume, price,
+                            entry.info().getProductId(), entry.info().side(), entry.info().getVolume(), entry.info().price(), entry.attribution()))
+                    .sorted(Comparator.comparingInt(entry -> entry.item().slotIndex()))
+                    .toList();
+            if (entries.isEmpty()) return null;
+
+            var freshEntries = entries.stream().filter(entry -> entry.expiry().isEmpty()).toList();
+            if (freshEntries.isEmpty()) return null;
+
+            var live = workingActive.stream()
+                    .filter(order -> scopes.forSide(side).mayBePresent(order)
+                            && matchesSignature(productId, side, expectedVolume, price,
+                            order.productId(), order.side(), order.originalAmount(), order.price(), order.attribution()))
+                    .toList();
+            if (entries.size() <= live.size()) return null;
+
+            // Prefer a fresh entry no live order can legally reconcile to (e.g. a new 0% order alongside a partial/filled sibling).
+            var forcedNew = freshEntries.stream()
+                    .filter(entry -> live.stream().noneMatch(order -> canReconcile(entry, order)))
+                    .findFirst();
+            if (forcedNew.isPresent()) return forcedNew.get();
+
+            long liveFilled = live.stream().filter(Order::isFilled).count();
+            long entryFilled = entries.stream().filter(entry -> entry.observedStatus().isFilled()).count();
+            boolean pickFilled = entryFilled > liveFilled;
+
+            var bucket = freshEntries.stream()
+                    .filter(entry -> entry.observedStatus().isFilled() == pickFilled)
+                    .toList();
+            var candidates = bucket.isEmpty() ? freshEntries : bucket;
+            int liveInBucket = (int) live.stream().filter(order -> order.isFilled() == pickFilled).count();
+
+            return candidates.get(Math.min(liveInBucket, candidates.size() - 1));
+        }
+
+        private static @NotNull Order materializePlaced(
+                @NotNull ParsedPageOrder entry, long placedAt, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+            return buildObservedOrder(entry, placedAt, Optional.of(placedAt + Order.ORDER_EXPIRY_MS), origin);
+        }
+
+        private static boolean matchesSignature(
+                @NotNull String productId, @NotNull TransactionType.Side side, @NotNull UnitCount expectedVolume, @NotNull PriceInfo price,
+                @NotNull String candidateProductId, @NotNull TransactionType.Side candidateSide, int candidateVolume,
+                @NotNull PriceInfo candidatePrice, @NotNull OrderAttribution candidateAttribution) {
+            return candidateProductId.equals(productId)
+                    && candidateSide == side
+                    && expectedVolume.contains(candidateVolume)
+                    && candidatePrice.matches(price)
+                    && !(candidateAttribution instanceof OrderAttribution.CoopPeer);
+        }
+
+        private static boolean isAbsentFromScope(
+                @NotNull Order target, @NotNull Collection<Order> liveOrders, @NotNull List<ParsedPageOrder> parsed, @NotNull RenderScopes scopes) {
+            var scope = scopes.forSide(target.side());
+            if (!scope.contains(target)) return false;
+
+            var equivalentInScope = liveOrders.stream()
+                    .filter(order -> order.isEquivalentTo(target) && scope.contains(order))
+                    .toList();
+
+            long upperInScope = equivalentInScope.stream()
+                    .filter(order -> order.progress().confirmedFilledAmount() >= target.progress().confirmedFilledAmount())
+                    .count();
+            if (parsed.stream().filter(entry -> canReconcile(entry, target)).count() < upperInScope) return true;
+            if (upperInScope == equivalentInScope.size()) return false;
+
+            return parsed.stream().filter(entry -> matchesIdentity(entry, target)).count() < equivalentInScope.size();
+        }
+
+        private static @Nullable Order findLiveTarget(
+                @NotNull Map<UUID, Order> storedById,
+                @NotNull Map<UUID, Order> liveById,
+                @NotNull OrderRequest.Targeted<?> request,
+                @NotNull BazaarDataOrigin.OrdersScreen origin) {
+            Order requestTarget = request.target();
+            if (storedById.containsKey(requestTarget.id())) return liveById.get(requestTarget.id());
+
+            Order fallback = liveById.values().stream()
+                    .filter(order -> order.isFilled() == requestTarget.isFilled())
+                    .filter(order -> order.isEquivalentTo(requestTarget))
+                    .min(Comparator.comparingLong(Order::placedAt))
+                    .orElse(null);
+            if (fallback != null) {
+                Util.logMessage("%s — Request target stale [%s], resolved via fallback: %s"
+                        .formatted(origin.describe(), request.describe(), fallback.describe()));
+            }
+
+            return fallback;
+        }
+    }
+
     // ── Phase 1: Screen matching ─────────────────────────────────────────────
 
     private record ProductMatch(
             @NotNull String productId,
             @NotNull Map<UUID, Order> storedById,
-            @NotNull Map<UUID, Order> activeById,
+            @NotNull Map<UUID, Order> projectedById,
             @NotNull Map<UUID, Order> observedById,
             @NotNull Map<Integer, Order> observedBySlot
     ) {
         @NotNull MapDifference<UUID, Order> diff() {
-            return Maps.difference(activeById, observedById);
+            return Maps.difference(projectedById, observedById);
         }
 
         @NotNull Order stored(@NotNull UUID id) {
-            return Objects.requireNonNull(storedById.get(id), () -> "Active order missing from storedById: " + id);
+            return Objects.requireNonNull(storedById.get(id), () -> "Projected order missing from storedById: " + id);
         }
     }
 
     /**
-     * Phase 1 for one product: matches parsed screen entries against stored active orders.
+     * Phase 1 for one product: matches parsed screen entries against projected orders.
      * Entries are visited in ascending fill-ceiling order ({@link ParsedPageOrder#fillCeiling})
      * so nested threshold compatibility avoids stranding higher-fill siblings on a shift.
      */
     private @NotNull ProductMatch matchScreenEntries(
             @NotNull String productId,
             @NotNull List<Order> stored,
-            @NotNull List<Order> active,
+            @NotNull List<Order> projected,
             @NotNull List<ParsedPageOrder> entries,
+            @NotNull BufferProjection projection,
             @NotNull BazaarDataOrigin.OrdersScreen origin) {
         Map<UUID, Order> storedById = Maps.uniqueIndex(stored, Order::id);
-        Map<UUID, Order> activeById = Maps.uniqueIndex(active, Order::id);
-        if (entries.isEmpty()) return new ProductMatch(productId, storedById, activeById, Map.of(), Map.of());
+        Map<UUID, Order> projectedById = Maps.uniqueIndex(projected, Order::id);
+        if (entries.isEmpty()) return new ProductMatch(productId, storedById, projectedById, Map.of(), Map.of());
 
         var bySlot = entries.stream().sorted(Comparator.comparingInt(e -> e.item().slotIndex())).toList();
         var slotRank = new IdentityHashMap<ParsedPageOrder, Integer>(bySlot.size());
@@ -224,24 +583,33 @@ public final class OrdersScreenDataSource extends BUListener {
                 .toList();
 
         var matchedIds = new HashSet<UUID>();
-        var unmatched = Maps.filterKeys(activeById, id -> !matchedIds.contains(id));
+        var unmatched = Maps.filterKeys(projectedById, id -> !matchedIds.contains(id));
         var observedById = new LinkedHashMap<UUID, Order>(ordered.size());
 
         for (var entry : ordered) {
             Order candidate = findMatch(unmatched, entry);
             if (candidate != null) {
                 matchedIds.add(candidate.id());
-                observedById.put(candidate.id(), reconcileExisting(candidate, entry, origin));
+                boolean freezeClaim = projection.shouldFreezeClaim(candidate.id(), entry);
+
+                Order reconciled = reconcileExisting(candidate, entry, origin, freezeClaim);
+                if (freezeClaim && candidate.progress().reconcileScreen(
+                        entry.fill(), entry.claimable(), candidate.originalAmount(), false, false).claimedAmount() > candidate.claimedAmount()) {
+                    PlayerActionUtil.notifyAll("%s — Deferred partial claim awaiting chat (inexact screen fill): %s"
+                            .formatted(origin.describe(), reconciled.describe()), NotificationType.ORDERDATA);
+                }
+
+                observedById.put(candidate.id(), reconciled);
             } else {
                 long placedAt = resolvePlacedAt(entry, origin, bySlot.size() - 1 - slotRank.get(entry));
-                Order synthesized = synthesizeNew(entry, productId, origin, placedAt);
+                Order synthesized = buildObservedOrder(entry, placedAt, entry.expiresAt(), origin);
                 observedById.put(synthesized.id(), synthesized);
             }
         }
 
         normalizeMonotonicPlacedAt(observedById);
 
-        return new ProductMatch(productId, storedById, activeById, Collections.unmodifiableMap(observedById), indexBySlot(observedById));
+        return new ProductMatch(productId, storedById, projectedById, Collections.unmodifiableMap(observedById), indexBySlot(observedById));
     }
 
     private record DisplayTieGroup(@NotNull TransactionType.Side side, long priceBits) {
@@ -288,7 +656,7 @@ public final class OrdersScreenDataSource extends BUListener {
     }
 
     /**
-     * Lazy tiered match: slot+exact → slot+fuzzy → exact → compatible → filled {@code Unknown}.
+     * Lazy tiered match: slot+exact → slot+fuzzy → exact → compatible → {@code Unknown}.
      */
     private static @Nullable Order findMatch(@NotNull Map<UUID, Order> candidates, @NotNull ParsedPageOrder entry) {
         Predicate<Order> compatible = order -> canReconcile(entry, order);
@@ -316,10 +684,10 @@ public final class OrdersScreenDataSource extends BUListener {
      * reference when no field changed (relied upon by {@link Maps#difference}).
      */
     private static @NotNull Order reconcileExisting(
-            @Nullable Order found, @NotNull ParsedPageOrder entry, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+            @Nullable Order found, @NotNull ParsedPageOrder entry, @NotNull BazaarDataOrigin.OrdersScreen origin, boolean freezeClaim) {
         boolean allowDownwardCorrection = !isWithinChatSettleGrace(found, origin);
         OrderProgress reconciledProgress = found.progress().reconcileScreen(
-                entry.fill(), entry.claimable(), found.originalAmount(), false, allowDownwardCorrection);
+                entry.fill(), entry.claimable(), found.originalAmount(), freezeClaim, allowDownwardCorrection);
         OrderStatus reconciledStatus = found.status().reconciledWith(
                 found.progress(), reconciledProgress, found.originalAmount(), entry.expired(), origin.observedAt());
 
@@ -355,15 +723,15 @@ public final class OrdersScreenDataSource extends BUListener {
                 reconciledAttribution, reconciledExpiresAt);
     }
 
-    private static @NotNull Order synthesizeNew(
-            @NotNull ParsedPageOrder entry, @NotNull String productId, @NotNull BazaarDataOrigin.OrdersScreen origin, long placedAt) {
+    private static @NotNull Order buildObservedOrder(
+            @NotNull ParsedPageOrder entry, long placedAt, @NotNull Optional<Long> expiresAt, @NotNull BazaarDataOrigin.OrdersScreen origin) {
         var info = entry.info();
 
         return new Order(
-                UUID.randomUUID(), productId, info.side(), info.price(), info.getVolume(),
+                UUID.randomUUID(), info.getProductId(), info.side(), info.price(), info.getVolume(),
                 OrderProgress.fromScreen(entry.fill(), entry.claimable(), info.getVolume()),
                 new OrderSlotPosition.OnScreen(entry.item().slotIndex()), entry.observedStatus(),
-                placedAt, origin.observedAt(), entry.attribution(), entry.expiresAt());
+                placedAt, origin.observedAt(), entry.attribution(), expiresAt);
     }
 
     private static boolean matchesIdentity(@NotNull ParsedPageOrder entry, @NotNull Order order) {
@@ -389,7 +757,7 @@ public final class OrdersScreenDataSource extends BUListener {
     }
 
     private static boolean canReconcileUnknown(@NotNull ParsedPageOrder entry, @NotNull Order order) {
-        return order.isFilled() && canReconcile(entry, order, false);
+        return canReconcile(entry, order, false);
     }
 
     private static boolean canReconcile(@NotNull ParsedPageOrder entry, @NotNull Order order, boolean requireKnownPrice) {
@@ -420,6 +788,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
     private @Nullable StagedCommit reconcileProduct(
             @NotNull ProductMatch match,
+            @NotNull BufferProjection projection,
             @NotNull Map<Integer, Order> onScreenBySlot,
             @NotNull List<Order> layoutContext,
             @NotNull BazaarDataOrigin.OrdersScreen origin,
@@ -431,18 +800,43 @@ public final class OrdersScreenDataSource extends BUListener {
         var preserved = new ArrayList<Order>();
         var offScreen = new ArrayList<Order>();
         var unchanged = new ArrayList<Order>();
+        var deferredIds = new HashSet<UUID>();
         var deltas = new ArrayList<OrderDelta<BazaarDataOrigin.OrdersScreen>>();
+        var reconciledRequests = new ArrayList<OrderRequest<?>>();
+        var syntheticReconciled = new ArrayList<OrderRequest<?>>();
 
-        // Phase 2c: entriesInCommon (matched without change).
+        // Phase 2a: Phase 0 settled requests (Place, Flip, Cancel, terminal Claim).
+        for (var settled : projection.settledFor(productId)) {
+            deltas.add(settled.delta());
+            reconciledRequests.add(settled.request());
+
+            settled.log(origin);
+        }
+
+        // Phase 2b: Phase 0 deferred targets (emit positional delta when demoted from OnScreen).
+        for (var deferred : projection.deferredFor(productId)) {
+            deferredIds.add(deferred.id());
+            Order storedBefore = match.stored(deferred.id());
+            if (!storedBefore.slotPosition().equals(deferred.slotPosition())) {
+                deltas.add(OrderDelta.Update.of(storedBefore, deferred, BookMutation.none()));
+            } else {
+                preserved.add(deferred);
+            }
+
+            PlayerActionUtil.notifyAll("%s — Deferred request awaiting chat: %s".formatted(origin.describe(), deferred.describe()), NotificationType.ORDERDATA);
+        }
+
+        // Phase 2c: entriesInCommon (matched as projected).
         unchanged.addAll(diff.entriesInCommon().values());
 
         // Phase 2d: entriesDiffering (matched with state or unexpected slot delta).
         for (var entry : diff.entriesDiffering().entrySet()) {
             UUID id = entry.getKey();
+            Order projected = entry.getValue().leftValue();
             Order observed = entry.getValue().rightValue();
             Order storedBefore = match.stored(id);
 
-            if (!observed.slotPosition().equals(storedBefore.slotPosition())) {
+            if (!observed.slotPosition().equals(storedBefore.slotPosition()) && !observed.slotPosition().equals(projected.slotPosition())) {
                 PlayerActionUtil.notifyAll("%s — Reanchored %s → %s: %s".formatted(
                         origin.describe(), storedBefore.slotPosition().describe(), observed.slotPosition().describe(),
                         observed.describe()), NotificationType.ORDERDATA);
@@ -453,33 +847,39 @@ public final class OrdersScreenDataSource extends BUListener {
                 continue;
             }
 
-            reconcileUpdatedOrder(storedBefore, observed, deltas, origin);
+            reconcileUpdatedOrder(
+                    storedBefore, observed, projection.onScreenClaimFor(id),
+                    reconciledRequests, deltas, origin);
         }
 
-        // Phase 3a: entriesOnlyOnLeft (unmatched absences / off-screen).
+        // Phase 3a: entriesOnlyOnLeft (unmatched non-request absences / off-screen).
         for (var entry : diff.entriesOnlyOnLeft().entrySet()) {
             UUID id = entry.getKey();
-            Order activeOrder = entry.getValue();
+            Order projected = entry.getValue();
             Order storedBefore = match.stored(id);
 
-            Order occupant = activeOrder.slotPosition() instanceof OrderSlotPosition.OnScreen(int slot)
+            Order occupant = projected.slotPosition() instanceof OrderSlotPosition.OnScreen(int slot)
                     ? onScreenBySlot.get(slot) : null;
             boolean sameProductOccupant = occupant != null && occupant.productId().equals(productId);
 
-            if (!scopes.forSide(activeOrder.side()).contains(activeOrder)) {
+            if (!scopes.forSide(projected.side()).contains(projected)) {
                 if (occupant != null) {
                     var demoted = OrdersPageLayout.demoteOffScreen(storedBefore, layoutContext);
-                    deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
+                    if (!demoted.equals(storedBefore)) {
+                        deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
 
-                    PlayerActionUtil.notifyAll("%s — Reanchored off-screen (out of render scope) — slot held by %s: %s".formatted(
+                        PlayerActionUtil.notifyAll("%s — Reanchored off-screen (out of render scope) — slot held by %s: %s".formatted(
                             origin.describe(), occupant.describe(), demoted.describe()), NotificationType.ORDERDATA);
+                    } else {
+                        offScreen.add(storedBefore);
+                    }
                 } else {
-                    if (activeOrder.slotPosition().equals(storedBefore.slotPosition())) {
+                    if (projected.slotPosition().equals(storedBefore.slotPosition())) {
                         PlayerActionUtil.notifyAll("%s — Skipped — out of render scope: %s".formatted(
-                                origin.describe(), activeOrder.describe()), NotificationType.ORDERDATA);
+                                origin.describe(), projected.describe()), NotificationType.ORDERDATA);
                     }
 
-                    offScreen.add(activeOrder);
+                    offScreen.add(projected);
                 }
 
                 continue;
@@ -488,21 +888,27 @@ public final class OrdersScreenDataSource extends BUListener {
             if (isWithinChatSettleGrace(storedBefore, origin)) {
                 if (occupant != null) {
                     var demoted = OrdersPageLayout.demoteOffScreen(storedBefore, layoutContext);
-                    deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
+                    if (!demoted.equals(storedBefore)) {
+                        deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
 
-                    PlayerActionUtil.notifyAll("%s — Reanchored off-screen (position only — inside grace window) — slot confirmed held by %s: %s".formatted(
+                        PlayerActionUtil.notifyAll("%s — Reanchored off-screen (position only — inside grace window) — slot confirmed held by %s: %s".formatted(
                             origin.describe(), occupant.describe(), demoted.describe()), NotificationType.ORDERDATA);
+                    } else {
+                        preserved.add(storedBefore);
+                    }
                 } else {
-                    preserved.add(activeOrder);
+                    preserved.add(projected);
                 }
 
                 continue;
             }
 
             if (storedBefore.isFilled()) {
-                var update = OrderDelta.Update.claim(storedBefore, storedBefore.withClaim(storedBefore.unclaimedFilled(), origin));
+                var update = OrderRequest.Claim.compose(storedBefore, storedBefore.unclaimedFilled(), origin);
 
                 deltas.add(update);
+                syntheticReconciled.add(new OrderRequest.Claim(
+                        UUID.randomUUID(), origin.timestamp(), storedBefore, OptionalInt.of(storedBefore.unclaimedFilled())));
 
                 PlayerActionUtil.notifyAll("%s — Auto-claimed %d units (left screen filled%s): %s".formatted(
                         origin.describe(), storedBefore.unclaimedFilled(),
@@ -510,6 +916,7 @@ public final class OrdersScreenDataSource extends BUListener {
                         storedBefore.describe()), NotificationType.ORDERDATA);
             } else {
                 evictCancelled(storedBefore, origin, deltas);
+                syntheticReconciled.add(new OrderRequest.Cancel(UUID.randomUUID(), origin.timestamp(), storedBefore));
 
                 PlayerActionUtil.notifyAll("%s — Cancelled — %s%s: %s".formatted(
                         origin.describe(),
@@ -527,12 +934,12 @@ public final class OrdersScreenDataSource extends BUListener {
                     origin.describe(), order.describe()), NotificationType.ORDERDATA);
         }
 
-        return stageCommit(match, deltas, preserved, offScreen, unchanged, origin);
+        return stageCommit(match, deltas, reconciledRequests, syntheticReconciled, preserved, offScreen, unchanged, deferredIds, origin);
     }
 
     private static void reconcileUpdatedOrder(
-            @NotNull Order before, @NotNull Order after,
-            @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            @NotNull Order before, @NotNull Order after, @Nullable OrderRequest.Claim pendingClaim,
+            @NotNull List<OrderRequest<?>> reconciledRequests, @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
             @NotNull BazaarDataOrigin.OrdersScreen origin) {
         String productId = before.productId();
 
@@ -543,6 +950,8 @@ public final class OrdersScreenDataSource extends BUListener {
         boolean pricedDifferently = before.hasKnownPrice() && after.hasKnownPrice()
                 && Double.compare(before.pricePerItem(), after.pricePerItem()) != 0;
         boolean priceSettled = !before.price().equals(after.price());
+
+        if (claimedMore && pendingClaim != null) reconciledRequests.add(pendingClaim);
 
         var transaction = TransactionType.of(after.side(), TransactionType.Method.ORDER);
         var orderMutation = composeDiffBookMutation(before, after, transaction, origin, pricedDifferently, freshlyExpired, filledMore);
@@ -573,7 +982,7 @@ public final class OrdersScreenDataSource extends BUListener {
                         NotificationType.BAZAARDATA);
             }
         } else if (claimedMore) {
-            deltas.add(OrderDelta.Update.claim(before, after));
+            deltas.add(OrderDelta.Update.claim(before, after, orderMutation));
 
             PlayerActionUtil.notifyAll("%s — Claim advanced %d → %d (Δ%d): %s"
                     .formatted(origin.describe(), before.claimedAmount(), after.claimedAmount(),
@@ -593,13 +1002,12 @@ public final class OrdersScreenDataSource extends BUListener {
                         NotificationType.ORDERDATA);
             }
         }
-
     }
 
     private static @NotNull BookMutation<BazaarDataOrigin.OrdersScreen> composeDiffBookMutation(
             @NotNull Order before, @NotNull Order after, @NotNull TransactionType transaction, @NotNull BazaarDataOrigin.OrdersScreen origin,
             boolean pricedDifferently, boolean freshlyExpired, boolean filledMore) {
-        if (!before.isOpen()) return BookMutation.none();
+        if (!before.isOpen() || !before.hasKnownPrice()) return BookMutation.none();
 
         if (pricedDifferently) {
             if (before.unfilledAmount() > 0) {
@@ -611,6 +1019,7 @@ public final class OrdersScreenDataSource extends BUListener {
             return BookMutation.withdrawn(transaction, before.pricePerItem(), before.unfilledAmount());
         }
 
+        BookMutation<BazaarDataOrigin.OrdersScreen> mutation = BookMutation.none();
         if (filledMore) {
             mutation = BookMutation.filled(after.id(), transaction, after.pricePerItem(), after.filledAmount() - before.filledAmount(), after.isFilled());
         }
@@ -621,8 +1030,7 @@ public final class OrdersScreenDataSource extends BUListener {
         return mutation;
     }
 
-    private static @NotNull BookMutation<BazaarDataOrigin.OrdersScreen> affirmBookFloors(
-            @NotNull List<Order> open, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+    private static @NotNull BookMutation<BazaarDataOrigin.OrdersScreen> affirmBookFloors(@NotNull List<Order> open) {
         BookMutation<BazaarDataOrigin.OrdersScreen> floor = BookMutation.none();
 
         for (var side : TransactionType.Side.values()) {
@@ -632,13 +1040,10 @@ public final class OrdersScreenDataSource extends BUListener {
                     .toList();
             if (sideOrders.isEmpty()) continue;
 
-            var levels = Multimaps.index(sideOrders, Order::pricePerItem).asMap().entrySet().stream()
-                    .map(entry -> PriceLevel.of(
-                            entry.getKey(),
-                            PriceLevel.Occupancy.foldMap(entry.getValue(), Order::occupancy),
-                            origin))
-                    .toList();
-            floor = floor.then(BookMutation.floor(transaction, levels));
+            var floors = Maps.transformValues(
+                    Multimaps.index(sideOrders, Order::pricePerItem).asMap(),
+                    orders -> PriceLevel.Occupancy.foldMap(orders, Order::occupancy));
+            floor = floor.then(BookMutation.floor(transaction, floors));
         }
 
         return floor;
@@ -647,22 +1052,18 @@ public final class OrdersScreenDataSource extends BUListener {
     private static void evictCancelled(
             @NotNull Order order, @NotNull BazaarDataOrigin.OrdersScreen origin,
             @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas) {
-        Order settled = order.unclaimedFilled() > 0
-                ? order.withClaim(order.unclaimedFilled(), origin)
-                : order;
-        var transaction = TransactionType.of(order.side(), TransactionType.Method.ORDER);
-        BookMutation<BazaarDataOrigin.OrdersScreen> cancelMutation = order.isOpen()
-                ? BookMutation.withdrawn(transaction, order.pricePerItem(), order.unfilledAmount())
-                : BookMutation.none();
+        deltas.add(OrderRequest.Cancel.compose(order, origin));
+        logBookDecrement(order, origin, "evicted");
+    }
 
-        deltas.add(new OrderDelta.Evict<>(order, settled.cancelled(origin), cancelMutation));
+    private static void logBookDecrement(@NotNull Order order, @NotNull BazaarDataOrigin.OrdersScreen origin, @NotNull String reason) {
+        if (order.isOpen() && order.hasKnownPrice() && order.unfilledAmount() > 0) {
+            var transaction = TransactionType.of(order.side(), TransactionType.Method.ORDER);
 
-        if (order.isOpen() && order.unfilledAmount() > 0) {
-            PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (evicted)"
-                            .formatted(origin.describe(), transaction.getPriceType(), order.productId(), order.unfilledAmount(), order.pricePerItem()),
+            PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (%s)"
+                            .formatted(origin.describe(), transaction.getPriceType(), order.productId(), order.unfilledAmount(), order.pricePerItem(), reason),
                     NotificationType.BAZAARDATA);
         }
-
     }
 
     // ── Phase 3–4: Staging & commit boundary ─────────────────────────────────
@@ -671,6 +1072,8 @@ public final class OrdersScreenDataSource extends BUListener {
             @NotNull String productId,
             @NotNull List<Order> orders,
             @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            @NotNull List<OrderRequest<?>> reconciledRequests,
+            @NotNull List<OrderRequest<?>> syntheticReconciled,
             @NotNull BookMutation<BazaarDataOrigin.OrdersScreen> floorMutation,
             boolean orderChanged
     ) {}
@@ -678,9 +1081,12 @@ public final class OrdersScreenDataSource extends BUListener {
     private @NotNull StagedCommit stageCommit(
             @NotNull ProductMatch match,
             @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            @NotNull List<OrderRequest<?>> reconciledRequests,
+            @NotNull List<OrderRequest<?>> syntheticReconciled,
             @NotNull List<Order> preserved,
             @NotNull List<Order> offScreen,
             @NotNull List<Order> unchanged,
+            @NotNull Set<UUID> deferredIds,
             @NotNull BazaarDataOrigin.OrdersScreen origin) {
         var next = new ArrayList<Order>(preserved.size() + offScreen.size() + unchanged.size() + deltas.size());
 
@@ -693,8 +1099,8 @@ public final class OrdersScreenDataSource extends BUListener {
             if (result != null) next.add(result);
         }
 
-        var openForFloor = next.stream().filter(Order::isOpen).toList();
-        var floorMutation = affirmBookFloors(openForFloor, origin);
+        var openForFloor = next.stream().filter(Order::isOpen).filter(order -> !deferredIds.contains(order.id())).toList();
+        var floorMutation = affirmBookFloors(openForFloor);
 
         boolean orderChanged = !deltas.isEmpty() || !Maps.difference(
                 Maps.filterValues(match.storedById(), Order::isActionable),
@@ -703,21 +1109,22 @@ public final class OrdersScreenDataSource extends BUListener {
 
         if (!deltas.isEmpty() && NotificationType.ORDERDATA.isEnabled()) {
             long placed = deltas.stream().filter(it -> it instanceof OrderDelta.Place).count();
+            long swapped = deltas.stream().filter(it -> it instanceof OrderDelta.Swap).count();
             long evicted = deltas.stream().filter(it -> it instanceof OrderDelta.Evict).count();
             long expired = deltas.stream().filter(it -> it instanceof OrderDelta.Update u && u.after().hasExpired() && !u.before().hasExpired()).count();
             long updated = deltas.stream().filter(it -> it instanceof OrderDelta.Update u && !(u.after().hasExpired() && !u.before().hasExpired())).count();
 
-            PlayerActionUtil.notifyAll("%s — %s staged: Δ%d placed, Δ%d evicted, Δ%d updated, Δ%d expired"
-                    .formatted(origin.describe(), match.productId(), placed, evicted, updated, expired), NotificationType.ORDERDATA);
+            PlayerActionUtil.notifyAll("%s — %s staged: Δ%d placed, Δ%d swapped, Δ%d evicted, Δ%d updated, Δ%d expired"
+                    .formatted(origin.describe(), match.productId(), placed, swapped, evicted, updated, expired), NotificationType.ORDERDATA);
         }
 
-        return new StagedCommit(match.productId(), next, List.copyOf(deltas), floorMutation, orderChanged);
+        return new StagedCommit(match.productId(), next, List.copyOf(deltas), List.copyOf(reconciledRequests), List.copyOf(syntheticReconciled), floorMutation, orderChanged);
     }
 
     /**
      * Commits every staged product batch through {@link OrderSettlement} (applying book/floor
      * mutations, persisting storage atomically when orders changed, and settling fill inference),
-     * and posts events.
+     * reconciles matched requests, and posts events.
      */
     private @Nullable List<Order> commitAll(
             @NotNull List<StagedCommit> staged, @NotNull BazaarDataOrigin.OrdersScreen origin, @NotNull ProfileKey key) {
@@ -727,8 +1134,8 @@ public final class OrdersScreenDataSource extends BUListener {
                 .toList();
 
         if (!anyOrderChanged) {
-            var floorOnly = OrderSettlement.commitBatches(key, batches, origin, null);
-            floorOnly.changedProducts().forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
+            OrderSettlement.commitBookOnly(batches, origin)
+                    .forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
             return null;
         }
 
@@ -736,14 +1143,30 @@ public final class OrdersScreenDataSource extends BUListener {
         staged.forEach(commit -> next.addAll(commit.orders()));
 
         var result = OrderSettlement.commitBatches(key, batches, origin, ignored -> next);
-        List<Order> committed = result.ordersOrElse(next);
+        List<Order> committed = result.orders();
 
-        Map<UUID, Order> committedById = Maps.uniqueIndex(committed, Order::id);
+        var reconciledIds = staged.stream()
+                .flatMap(commit -> commit.reconciledRequests().stream())
+                .map(OrderRequest::id)
+                .toList();
+        if (!reconciledIds.isEmpty()) {
+            OrderRequestAPI.reconcileAll(key, reconciledIds, origin, OrdersScreenDataSource.class);
+        }
+
+        var syntheticReconciled = staged.stream()
+                .flatMap(commit -> commit.syntheticReconciled().stream())
+                .toList();
+        if (!syntheticReconciled.isEmpty()) {
+            OrderRequestAPI.recordReconciledAll(key, syntheticReconciled, origin, OrdersScreenDataSource.class);
+        }
+
+        Map<UUID, Order> primaryById = Maps.uniqueIndex(result.primaryOrders(), Order::id);
         for (var commit : staged) {
             for (var delta : commit.deltas()) {
-                delta.events(committedById, key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
+                delta.events(primaryById, key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
             }
         }
+        result.postInferredEvents();
 
         result.changedProducts().forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
 
