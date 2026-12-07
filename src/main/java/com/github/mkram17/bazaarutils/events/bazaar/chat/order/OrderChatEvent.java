@@ -61,7 +61,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      * and whole coins at or above it) and inverted via
      * {@link PriceInfo#fromDisplayedTotal(double, int)}.
      * Prefer the confirmation screen price via
-     * {@link com.github.mkram17.bazaarutils.data.TransactionAPI} when available.
+     * {@link com.github.mkram17.bazaarutils.data.OrderRequestAPI} when available.
      */
     public static final class BuyOrderCreated extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
@@ -93,7 +93,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      * and whole coins at or above it). The pre-tax listed price is inverted via
      * {@link PriceInfo#fromDisplayedTotal(double, int, double)}.
      * Prefer the exact confirmation screen price via
-     * {@link com.github.mkram17.bazaarutils.data.TransactionAPI} when available.
+     * {@link com.github.mkram17.bazaarutils.data.OrderRequestAPI} when available.
      */
     public static final class SellOfferCreated extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
