@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.sources.chat;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -20,8 +21,6 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-
-import java.util.List;
 
 @DataSource
 public final class OrderCancelledDataSource extends BUListener {
@@ -46,8 +45,8 @@ public final class OrderCancelledDataSource extends BUListener {
     }
 
     /**
-     * Resolves the cancelled order via {@link OrderResolver#forCancelCandidates} and
-     * {@link OrderResolver#selectCancelTarget}, and evicts it.
+     * Resolves the cancelled order via {@link OrderResolver#resolveTarget} with fallback to
+     * {@link OrderMatcher#matchCancel}, and evicts it.
      *
      * @param productId the resolved product ID, or {@code null} for a buy cancellation, which
      *                  reports only the coins refunded
@@ -64,35 +63,62 @@ public final class OrderCancelledDataSource extends BUListener {
 
         var storage = UserOrdersStorage.orders(key);
 
-        var candidates = OrderResolver.forCancelCandidates(productId, transaction, refunded, storage);
-        if (candidates.isEmpty()) {
-            Util.logMessage("%s — Cancel skipped (no candidate — already screen-reconciled, or untracked): type=%s refunded=%s".formatted(
-                    origin.describe(), transaction.getPriceType(), refunded.describe()));
-            return;
-        }
+        var resolution = OrderResolver.resolveTarget(
+                key,
+                storage,
+                OrderRequest.Cancel.class,
+                request -> request.matches(productId, transaction, refunded),
+                () -> OrderMatcher.matchCancel(storage, productId, transaction, refunded),
+                origin,
+                OrderCancelledDataSource.class);
 
-        var matched = OrderResolver.selectCancelTarget(candidates, refunded);
+        var matchedResolution = switch (resolution) {
+            case OrderResolver.Resolution.AlreadyReconciled(var bySource) -> {
+                Util.logMessage("%s — Cancel already reconciled by %s: %s (%s)"
+                        .formatted(origin.describe(), bySource.getSimpleName(), transaction.getPriceType(), refunded.describe()));
 
-        if (candidates.size() > 1) {
-            Util.logMessage("%s — Cancel ambiguous among %d candidates, choice: %s".formatted(
-                    origin.describe(), candidates.size(), matched.describe()));
-        }
+                yield null;
+            }
+            case OrderResolver.Resolution.Skipped(var reason, var discarded) -> {
+                switch (reason) {
+                    case STALE_REQUEST_NO_FALLBACK ->
+                            Util.logMessage("%s — Cancel skipped (pending request target missing & no fallback): request=%s"
+                                    .formatted(origin.describe(), discarded != null ? discarded.describe() : "none"));
+                    case NO_CANDIDATE ->
+                            Util.logMessage("%s — Cancel skipped (no request & no candidate — already screen-reconciled or untracked): type=%s refunded=%s"
+                                    .formatted(origin.describe(), transaction.getPriceType(), refunded.describe()));
+                }
 
-        Order settled = matched.unclaimedFilled() > 0
-                ? matched.withClaim(matched.unclaimedFilled(), origin)
-                : matched;
-        var cancelled = settled.cancelled(origin);
-        BookMutation<BazaarDataOrigin.OrderCancelled> mutation = matched.isOpen()
-                ? BookMutation.withdrawn(transaction, matched.pricePerItem(), matched.unfilledAmount())
-                : BookMutation.none();
-        var delta = new OrderDelta.Evict<>(matched, cancelled, mutation);
+                yield null;
+            }
+            case OrderResolver.Resolution.Resolved<Order> r -> {
+                if (r.isAmbiguous()) {
+                    Util.logMessage("%s — Cancel ambiguous among %d candidates, choice: %s".formatted(
+                            origin.describe(), r.candidateCount(), r.value().describe()));
+                }
+
+                switch (r.path()) {
+                    case REQUEST -> Util.logMessage("%s — Cancel resolved via request [%s]: %s"
+                            .formatted(origin.describe(), r.request().describe(), r.value().describe()));
+                    case STALE_REQUEST_FALLBACK -> Util.logMessage("%s — Cancel request target stale [%s], resolved via fallback: %s"
+                            .formatted(origin.describe(), r.request().describe(), r.value().describe()));
+                    case FALLBACK -> Util.logMessage("%s — Cancel resolved via fallback (no request): %s"
+                            .formatted(origin.describe(), r.value().describe()));
+                }
+
+                yield r;
+            }
+        };
+        if (matchedResolution == null) return;
+
+        var matched = matchedResolution.value();
+        var requestId = matchedResolution.requestId();
+
+        var delta = OrderRequest.Cancel.compose(matched, origin, refunded);
 
         PlayerActionUtil.notifyAll("%s — Cancelled: %s".formatted(origin.describe(), delta.after().describe()), NotificationType.ORDERDATA);
 
-        var storageOp = UserOrdersStorage.StorageOp.replace(delta.before(), ignored -> delta.after())
-                .then(UserOrdersStorage.StorageOp.reindexIfOffsets(delta.before(), delta.after()));
-
-        var result = OrderSettlement.commit(key, delta, origin, storageOp);
+        var result = OrderSettlement.commit(key, delta, origin);
 
         if (result.bookChanged(delta.productId()) && delta.mutation() instanceof BookMutation.Decrement<?> decrement) {
             PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (cancelled)".formatted(
@@ -101,7 +127,12 @@ public final class OrderCancelledDataSource extends BUListener {
                     matched.productId(), decrement.amount(), matched.pricePerItem()), NotificationType.BAZAARDATA);
         }
 
+        if (requestId != null) {
+            OrderRequestAPI.reconcile(key, requestId, origin, OrderCancelledDataSource.class);
+        }
+
         delta.events(key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
+        result.postInferredEvents();
 
         if (result.anyChanged()) {
             new BazaarDataUpdateEvent(delta.productId(), origin).post(BazaarUtils.EVENT_BUS);

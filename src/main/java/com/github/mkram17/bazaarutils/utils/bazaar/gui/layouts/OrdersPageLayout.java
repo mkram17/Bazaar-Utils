@@ -2,12 +2,19 @@ package com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts;
 
 import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenSwitch;
 import com.google.common.collect.ComparisonChain;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -116,6 +123,17 @@ public final class OrdersPageLayout {
         if (!event.isContainerClick()) return null;
 
         return classifyClick(order, event.isRightClick(), event.isShiftLeftClick() && sackClaimable);
+    }
+
+    /** Returns the "Claim All Coins" hopper item when {@code context} is the Orders page. */
+    public static @NotNull Optional<ItemInfo> getClaimAllCoinsItem(@NotNull ScreenContext context) {
+        return ScreenSwitch.<Optional<ItemInfo>>on(context)
+                .when(BazaarScreenType.ORDERS_PAGE, ctx ->
+                        ctx.as(ContainerScreen.class)
+                                .flatMap(screen -> SlotLookup.getInventoryItem(
+                                        screen.getMenu().getContainer(),
+                                        BazaarSlots.ORDERS_PAGE.CLAIM_ALL_COINS.slot)))
+                .orElse(Optional.empty());
     }
 
     /**
