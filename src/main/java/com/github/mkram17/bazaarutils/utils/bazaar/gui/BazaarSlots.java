@@ -158,6 +158,24 @@ public class BazaarSlots {
     }
 
     @AllArgsConstructor
+    public enum ORDERS_PAGE {
+        CLAIM_ALL_COINS(new BazaarSlot(
+                SlotLookup.IndexReference.negativeOffset(3),
+                (query) -> query
+                        .itemType(Items.HOPPER)
+                        .withCustomName("Claim All Coins")
+                        .withLore("Click to claim!")
+                )
+        );
+
+        public final BazaarSlot slot;
+
+        public ContainerQuery query(Container container) {
+            return slot.query(container);
+        }
+    }
+
+    @AllArgsConstructor
     public enum ORDER_OPTIONS {
         FLIP_FILLED_BUY_ORDER(new BazaarSlot(
                 SlotLookup.IndexReference.fixed(15),

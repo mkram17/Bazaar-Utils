@@ -187,24 +187,6 @@ public final class ProductData implements ProductInfo {
     }
 
     /**
-     * Returns how much of {@code volume} would be immediately matched at
-     * tradable levels no worse than {@code priceLimit}, without mutating
-     * anything.
-     */
-    public long estimateCrossVolume(@NotNull PriceType type, double priceLimit, long volume) {
-        var book = tradableLevels(type);
-        long remaining = volume;
-
-        for (var entry : book.entrySet()) {
-            if (remaining <= 0) break;
-            if (entry.getValue().exceedsBoundary(type, priceLimit)) break;
-            remaining -= Math.min(remaining, entry.getValue().totalVolume());
-        }
-
-        return volume - remaining;
-    }
-
-    /**
      * One side of the book — asks or bids — holding its raw layers and its
      * derived-view cache together, since every read and mutation acts on
      * exactly one side as a unit.

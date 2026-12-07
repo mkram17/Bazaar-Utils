@@ -38,6 +38,13 @@ public final class TransactionPageLayout {
                 .orElse(Optional.empty());
     }
 
+    public static Optional<ItemInfo> getConfirmItem(@NotNull ScreenContext context) {
+        return ScreenSwitch.<Optional<ItemInfo>>on(context)
+                .when(BazaarScreenType.BUY_ORDER_CONFIRMATION, ctx -> getSlot(ctx, BazaarSlots.BUY_ORDER.CONFIRM_BUY_ORDER.slot))
+                .when(BazaarScreenType.SELL_OFFER_CONFIRMATION, ctx -> getSlot(ctx, BazaarSlots.SELL_OFFER.CONFIRM_SELL_OFFER.slot))
+                .orElse(Optional.empty());
+    }
+
     public static Optional<String[]> getFlipSignLines(@Nullable ScreenContext context) {
         if (context == null) return Optional.empty();
 

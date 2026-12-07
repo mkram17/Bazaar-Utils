@@ -7,16 +7,22 @@ import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
+import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
-import org.jetbrains.annotations.NotNull;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
@@ -24,163 +30,126 @@ import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 /**
- * Holds the {@link OrderInfo} parsed from the most recently seen order confirmation screen,
- * and the {@link PendingFlip} parsed from the most recently seen flip price sign.
+ * Pre-submit Order Ticket module holding the {@link ParsedConfirmation.Submitted} currently staged
+ * on an open buy-order or sell-offer confirmation screen (including drafts carrying client UI
+ * rejection hints).
  *
- * <p>The confirmation screen always shows the exact fractional price per unit that Hypixel records,
- * whereas the chat placement message may round large-order totals.
- * {@link com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolver#resolveForPlacement}
- * consumes this to prefer the precise confirmation price over the chat-derived approximation. The
- * flip price sign is the same idea applied to flips:
- * {@link com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolver#resolveForFlip}
- * prefers it over the flip chat message's own rounding.
- *
- * <p>Cleared via {@link #consume()} / {@link #consumeFlip()}, on re-entering price/orders screens,
- * on failed confirmation parses, and on profile switches — not on container close, because the
- * chat confirmation message arrives after the screen has already dismissed.
+ * <p>Strictly scoped to the pre-wire UI phase ({@link #CONFIRM_FLOW}): cleared automatically
+ * whenever the player leaves the confirmation screen (including Escape) or switches profiles,
+ * guaranteeing that a present {@link #get()} always reflects an actively open confirmation
+ * screen. Once the player clicks Confirm, {@link com.github.mkram17.bazaarutils.data.bazaar.requests.OrderPlaceCapture}
+ * promotes the staged ticket across the wire into {@link OrderRequestAPI}.
  */
 @Module
-public final class TransactionAPI extends BUListener {
-    private static final AtomicReference<@Nullable OrderInfo> PENDING = new AtomicReference<>();
-    private static final AtomicReference<@Nullable PendingFlip> PENDING_FLIP = new AtomicReference<>();
+public final class TransactionAPI extends BUListener implements ScreenConstrained {
+    private static final ScreenMatcher<BazaarScreenType> CONFIRM_FLOW = BazaarScreenMatcher.of(
+            BazaarScreenType.BUY_ORDER_CONFIRMATION,
+            BazaarScreenType.SELL_OFFER_CONFIRMATION);
+
+    private static final AtomicReference<ParsedConfirmation.@Nullable Submitted> PENDING = new AtomicReference<>();
+
+    @Override
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+        return CONFIRM_FLOW;
+    }
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION)
     private void onBuyConfirmationScreen(ContainerLoadedEvent event) {
-        ScreenContext context = event.asContext();
-
-        TransactionPageLayout.getConfirmBuyOrderItem(context)
-                .flatMap(item -> TransactionConfirmationParser.parseBuyOrder(item).validInfo())
-                .ifPresentOrElse(
-                        info -> {
-                            PENDING.set(info);
-                            PlayerActionUtil.notifyAll("Buy confirmation captured: %s %dx@%.4f".formatted(info.getName(), info.getVolume(), info.getPricePerItem()), NotificationType.GUI);
-                        },
-                        () -> {
-                            clear();
-                            Util.logMessage("Buy confirmation screen visible but parse produced no result");
-                        }
-                );
+        handleConfirmationScreen(event, TransactionType.Side.BUY);
     }
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.SELL_OFFER_CONFIRMATION)
     private void onSellConfirmationScreen(ContainerLoadedEvent event) {
-        ScreenContext context = event.asContext();
-
-        TransactionPageLayout.getConfirmSellOfferItem(context)
-                .flatMap(item -> TransactionConfirmationParser.parseSellOffer(item).validInfo())
-                .ifPresentOrElse(
-                        info -> {
-                            PENDING.set(info);
-                            PlayerActionUtil.notifyAll("Sell confirmation captured: %s %dx@%.4f".formatted(info.getName(), info.getVolume(), info.getPricePerItem()), NotificationType.GUI);
-                        },
-                        () -> {
-                            clear();
-                            Util.logMessage("Sell confirmation screen visible but parse produced no result");
-                        }
-                );
+        handleConfirmationScreen(event, TransactionType.Side.SELL);
     }
 
-    @Subscription(priority = Priority.HIGH)
-    @OnlyOnSkyBlock
-    @OnlyBazaarScreen(value = BazaarScreenType.COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT, previous = true)
-    private void onFlipPriceInputClosed(ScreenChangeEvent.Post event) {
-        ScreenContext context = ScreenManager.getInstance().find(event.getOldScreen()).orElse(null);
+    private static void handleConfirmationScreen(ContainerLoadedEvent event, TransactionType.Side side) {
+        ItemStack carried = event.getScreen().getMenu().getCarried();
+        if (!carried.isEmpty()) {
+            clear();
+            Util.logMessage("Ignoring %s confirmation container load with item on cursor (carried=%s)"
+                    .formatted(side, describeStack(carried)));
 
-        Optional<Double> priceInput = Optional.ofNullable(context)
-                .flatMap(TransactionPageLayout::getFlipSignLines)
-                .flatMap(lines -> TransactionConfirmationParser.parseFlipPrice(lines)
-                        instanceof TransactionConfirmationParser.ParsedFlipPrice.Valid(var price)
-                                ? Optional.of(price)
-                                : Optional.empty());
+            return;
+        }
 
-        Optional<Order> matchedBuy = HandledOrderAPI.getForOptions()
-                .filter(Order::isFlippable);
+        BazaarSlots.BazaarSlot expectedSlot = side == TransactionType.Side.BUY
+                ? BazaarSlots.BUY_ORDER.CONFIRM_BUY_ORDER.slot
+                : BazaarSlots.SELL_OFFER.CONFIRM_SELL_OFFER.slot;
+        Container container = event.getContainer();
+        ItemInfo confirmItem = SlotLookup.getInventoryItem(container, expectedSlot).orElse(null);
 
-        Optional<PendingFlip> flip = priceInput.flatMap(pricePerUnit -> matchedBuy.map(buy -> new PendingFlip(buy, pricePerUnit)));
+        if (confirmItem == null) {
+            clear();
+            reportMissingConfirmSlot(side, expectedSlot, container, carried);
 
-        PENDING_FLIP.set(flip.orElse(null));
+            return;
+        }
 
-        flip.ifPresentOrElse(
-                f -> PlayerActionUtil.notifyAll("Flip price captured: %s %dx@%.4f".formatted(f.matchedBuy().productId(), f.matchedBuy().unclaimedFilled(), f.sellPrice()), NotificationType.GUI),
-                () -> Util.logMessage("Flip price sign closed but price=%s matchedBuy=%s".formatted(priceInput, matchedBuy))
-        );
+        switch (TransactionConfirmationParser.parse(side, confirmItem)) {
+            case ParsedConfirmation.Submitted submitted -> {
+                PENDING.set(submitted);
+                PlayerActionUtil.notifyAll("%s confirmation captured: %s".formatted(
+                        side, submitted.describe()), NotificationType.GUI);
+            }
+            case ParsedConfirmation.Malformed ignored -> clear();
+        }
     }
 
-    @Subscription
-    @OnlyOnSkyBlock
-    @OnlyBazaarScreen({BazaarScreenType.BUY_ORDER_PRICE, BazaarScreenType.SELL_OFFER_PRICE})
-    private void onTransactionDetails(ContainerLoadedEvent ignored) {
-        clear();
-    }
-
-    @Subscription
-    @OnlyOnSkyBlock
-    @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
-    private void onOrdersPageOpen(ContainerLoadedEvent ignored) {
-        clearFlip();
+    @Subscription(priority = Priority.LOW)
+    private void onScreenChange(ScreenChangeEvent.Post event) {
+        if (event.getNewScreen() == null || !inCorrectScreen()) {
+            clear();
+        }
     }
 
     @Subscription(priority = Priority.HIGH)
     private void onProfileChange(ProfileChangeEvent ignored) {
         clear();
-        clearFlip();
     }
 
-    /**
-     * Returns the most recently parsed confirmation order, if any.
-     * The value remains until {@link #consume()} is called.
-     */
-    public static Optional<OrderInfo> get() {
+    /** Returns the {@link ParsedConfirmation.Submitted} staged on the open confirmation screen, if any. */
+    public static Optional<ParsedConfirmation.Submitted> get() {
         return Optional.ofNullable(PENDING.get());
     }
 
-    /**
-     * Returns and clears the pending order in one atomic step.
-     */
-    public static Optional<OrderInfo> consume() {
-        OrderInfo value = PENDING.getAndSet(null);
-        if (value != null) Util.logMessage("Order transaction consumed: " + value);
-
-        return Optional.ofNullable(value);
-    }
-
-    /**
-     * Returns the most recently parsed flip price, if any.
-     * The value remains until {@link #consumeFlip()} is called.
-     */
-    public static Optional<PendingFlip> getFlip() {
-        return Optional.ofNullable(PENDING_FLIP.get());
-    }
-
-    /**
-     * Returns and clears the pending flip price in one atomic step.
-     */
-    public static Optional<PendingFlip> consumeFlip() {
-        PendingFlip value = PENDING_FLIP.getAndSet(null);
-        if (value != null) Util.logMessage("Flip price consumed: " + value);
-
-        return Optional.ofNullable(value);
-    }
-
     private static void clear() {
-        OrderInfo value = PENDING.getAndSet(null);
-        if (value != null) Util.logMessage("Pending transaction cleared: " + value);
+        ParsedConfirmation.Submitted value = PENDING.getAndSet(null);
+        if (value != null) Util.logMessage("Pending transaction cleared: " + value.name());
     }
 
-    private static void clearFlip() {
-        PendingFlip value = PENDING_FLIP.getAndSet(null);
-        if (value != null) Util.logMessage("Pending flip cleared: " + value);
+    private static void reportMissingConfirmSlot(
+            TransactionType.Side side, BazaarSlots.BazaarSlot expectedSlot, Container container, ItemStack carried) {
+        ItemInfo rawSlot = expectedSlot.ref().query(container).first(container).orElse(null);
+        if (rawSlot != null && TransactionConfirmationParser.isInvalidConfirmationLore(rawSlot)) {
+            Util.logMessage("%s confirmation screen shows invalid/rejected order at slot#%d: %s"
+                    .formatted(side, rawSlot.slotIndex(), describeSlot(rawSlot)));
+
+            return;
+        }
+
+        Util.logMessage("%s confirmation screen visible but confirm slot did not match (rawSlot=%s carried=%s)"
+                .formatted(side, describeSlot(rawSlot), describeStack(carried)));
     }
 
-    /**
-     * Pairs the buy order a flip-price sign belongs to with the exact price the
-     * player typed on it.
-     */
-    public record PendingFlip(@NotNull Order matchedBuy, double sellPrice) {}
+    private static String describeSlot(@Nullable ItemInfo item) {
+        if (item == null || item.isEmpty()) return "<empty>";
+
+        String lore = LoreParser.lines(item.itemStack()).stream()
+                .map(Component::getString)
+                .collect(Collectors.joining(" | "));
+
+        return "slot#" + item.slotIndex() + " [" + describeStack(item.itemStack()) + "] lore=[" + lore + "]";
+    }
+
+    private static String describeStack(ItemStack stack) {
+        return stack.isEmpty() ? "<empty>" : stack.getHoverName().getString();
+    }
 }

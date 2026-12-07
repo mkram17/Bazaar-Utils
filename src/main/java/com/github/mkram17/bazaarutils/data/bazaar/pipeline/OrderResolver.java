@@ -1,10 +1,5 @@
 package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
-import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
-import com.github.mkram17.bazaarutils.data.TransactionAPI;
-import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderQuantity;
@@ -22,64 +17,77 @@ import java.util.OptionalDouble;
 import java.util.function.Predicate;
 
 /**
- * Matches a Bazaar chat event's ({@link BazaarChatEvent}) approximate description of an order back
- * to one specific tracked {@link Order}, and picks the best available {@link PriceInfo} to record
- * for a newly placed or flipped one.
+ * Pure, stateless matching and fallback candidate resolution for Bazaar orders and
+ * {@link OrderRequest}s.
  *
- * <p>Fill, claim, and cancel resolution share one shape: {@code for*Candidates} narrows storage to
- * every order the event could describe, {@code select*Target} breaks any tie that remains.
+ * <p>Provides request predicates ({@code matches(...)}) for matching chat or screen
+ * observations against pending/reconciled {@link OrderRequest}s, plus fallback storage
+ * resolution ({@code for*Candidates} / {@code select*Target} / {@code forFlip}) when
+ * no matching request is present.
  *
- * <p>Cancellation, claim, and flip resolution all check the screen-selection hint from
- * {@link HandledOrderAPI} first (re-looked up in {@code storage} so stale click snapshots cannot
- * be used) and only then fall back to matching on what the chat event reports. Those fallbacks
- * absorb two kinds of imprecision: unit counts the Orders screen shows k/M/B-truncated, carried
- * via {@link OrderQuantity} bounds, and prices derived from rounded displayed totals, tolerated
- * through {@link PriceInfo}. Fill resolution checks no hint at all: {@link #forFillCandidates}
- * returns every same-size candidate for {@link #selectFillTarget} to disambiguate.
+ * <p>Fallback matchers absorb two kinds of imprecision: unit counts the Orders screen shows
+ * k/M/B-truncated, carried via {@link OrderQuantity} bounds, and prices derived from
+ * rounded displayed totals, tolerated through {@link PriceInfo}.
  */
 public final class OrderResolver {
     private OrderResolver() {}
 
-    // ── Placement ───────────────────────────────────────────────────────────────
+    // ── Request matchers ────────────────────────────────────────────────────────
 
-    /**
-     * Atomically consumes {@link TransactionAPI}'s pending confirmation and returns its
-     * exact price if (and only if) it matches {@code productId}, {@code transaction.getSide()},
-     * and {@code volume}. Stale or mismatched pending confirmations are discarded and logged.
-     */
-    public static @NotNull Optional<PriceInfo.Exact> consumeMatchingPlacement(
+    /** Matches a {@link OrderRequest.Place} against product, side, and volume. */
+    public static boolean matches(
+            @NotNull OrderRequest.Place request,
             @NotNull String productId,
             @NotNull TransactionType transaction,
             int volume) {
-        var pendingOpt = TransactionAPI.consume();
-        if (pendingOpt.isEmpty()) return Optional.empty();
+        var info = request.orderInfo().orElse(null);
+        if (info == null) return false;
 
-        var info = pendingOpt.get();
-        if (info.getProductId().equals(productId)
+        return info.productId().equals(productId)
                 && info.side() == transaction.getSide()
-                && info.getVolume() == volume) {
-            return Optional.of(PriceInfo.exact(info.getPricePerItem()));
-        }
-
-        Util.logMessage("Discarded mismatched TransactionAPI confirmation — expected=%s %s %dx, pending=%s %s %dx"
-                .formatted(productId, transaction.getSide(), volume, info.getProductId(), info.side(), info.getVolume()));
-
-        return Optional.empty();
+                && info.volume() == volume;
     }
 
-    /**
-     * Returns the {@link PriceInfo} a new placement should be recorded at: the exact price
-     * {@link TransactionAPI} captured if it matches {@code productId}/{@code transaction}/{@code volume},
-     * or {@link PriceInfo#implied(double, int)} over {@code chatPrice} otherwise.
-     */
-    public static @NotNull PriceInfo resolveForPlacement(
+    /** Matches a {@link OrderRequest.Flip} against product and flipped volume (within truncation & estimate bounds). */
+    public static boolean matches(
+            @NotNull OrderRequest.Flip request,
+            @NotNull String productId,
+            int flipVolume) {
+        if (request.expectsRejection()) return false;
+
+        var targetBuy = request.target();
+        return request.productId().equals(productId)
+                && targetBuy.unclaimed().contains(flipVolume, targetBuy.fill().unconfirmedDelta());
+    }
+
+    /** Matches a {@link OrderRequest.Claim} against product, side, price, and claimed volume capacity. */
+    public static boolean matches(
+            @NotNull OrderRequest.Claim request,
             @NotNull String productId,
             @NotNull TransactionType transaction,
-            int volume,
-            double chatPrice) {
-        return consumeMatchingPlacement(productId, transaction, volume)
-                .map(exact -> (PriceInfo) exact)
-                .orElseGet(() -> PriceInfo.implied(chatPrice, volume));
+            @NotNull PriceInfo price,
+            int volume) {
+        if (request.expectsRejection()) return false;
+
+        var target = request.target();
+
+        return target.productId().equals(productId)
+                && target.side() == transaction.getSide()
+                && Order.forPrice(price).test(target)
+                && unclaimedCapacityAtLeast(volume).test(target);
+    }
+
+    /** Matches a {@link OrderRequest.Cancel} against optional product, side, and refunded amount. */
+    public static boolean matches(
+            @NotNull OrderRequest.Cancel request,
+            @Nullable String productId,
+            @NotNull TransactionType transaction,
+            @NotNull OrderRefund refunded) {
+        if (request.expectsRejection()) return false;
+
+        var target = request.target();
+
+        return cancelScope(productId, transaction.getSide()).test(target) && refunds(refunded).test(target);
     }
 
     // ── Fill ────────────────────────────────────────────────────────────────────
@@ -94,7 +102,11 @@ public final class OrderResolver {
      * {@code volume}. Fill resolution has no price to match on, so several same-size orders can
      * qualify; pass the result to {@link #selectFillTarget} to pick one.
      */
-    public static List<Order> forFillCandidates(@NotNull String productId, @NotNull TransactionType transaction, int volume, List<Order> storage) {
+    public static List<Order> forFillCandidates(
+            @NotNull String productId,
+            @NotNull TransactionType transaction,
+            int volume,
+            @NotNull List<Order> storage) {
         return storage.stream()
                 .filter(Order::isOpen)
                 .filter(Order.forProduct(productId, transaction.getSide()))
@@ -117,28 +129,22 @@ public final class OrderResolver {
     // ── Claim ───────────────────────────────────────────────────────────────────
 
     /**
-     * Locates the order a claim advances. The screen-selection hint wins when its live
-     * storage entry is actionable on this product and side. Otherwise every actionable order
-     * there whose price matches {@code price} per {@link Order#forPrice(PriceInfo)} and whose
-     * remaining claim capacity can cover {@code volume} is a candidate.
+     * Locates every actionable order on {@code productId} and {@code transaction.getSide()}
+     * whose price matches {@code price} per {@link Order#forPrice(PriceInfo)} and whose
+     * remaining claim capacity can cover {@code volume}.
      */
     public static List<Order> forClaimCandidates(
             @NotNull String productId,
             @NotNull TransactionType transaction,
             @NotNull PriceInfo price,
             int volume,
-            List<Order> storage) {
-        var clicked = HandledOrderAPI.getForClaim()
-                .flatMap(order -> UserOrdersStorage.findById(storage, order.id()))
-                .filter(Order::isActionable)
-                .filter(Order.forProduct(productId, transaction.getSide()));
-
-        return clicked.map(List::of).orElseGet(() -> storage.stream()
+            @NotNull List<Order> storage) {
+        return storage.stream()
                 .filter(Order::isActionable)
                 .filter(Order.forProduct(productId, transaction.getSide()))
                 .filter(Order.forPrice(price))
                 .filter(unclaimedCapacityAtLeast(volume))
-                .toList());
+                .toList();
     }
 
     private static Predicate<Order> unclaimedCapacityAtLeast(int volume) {
@@ -209,12 +215,8 @@ public final class OrderResolver {
     }
 
     /**
-     * Returns every order a cancellation could describe — the cancel counterpart of
-     * {@link #forFillCandidates} and {@link #forClaimCandidates}, with {@link #selectCancelTarget}
-     * breaking any tie. The screen-selection hint wins when its live storage entry is a
-     * cancellable order in scope. Otherwise every cancellable order in scope whose expected
-     * refund is within {@link #refundTolerance} of {@code refunded} is a candidate, and none may
-     * qualify.
+     * Returns every cancellable order in scope whose expected refund is within
+     * {@link #refundTolerance} of {@code refunded}.
      *
      * @param productId the product the message names, or {@code null} when it names none: a buy
      *                  cancellation reports only coins, so every cancellable buy order is in scope
@@ -225,22 +227,17 @@ public final class OrderResolver {
             @Nullable String productId,
             @NotNull TransactionType transaction,
             @NotNull OrderRefund refunded,
-            List<Order> storage) {
+            @NotNull List<Order> storage) {
         Preconditions.checkArgument(refunded.matchesSide(transaction.getSide()),
                 "Refund unit %s does not match transaction side %s", refunded.describe(), transaction.getSide());
 
         var inScope = cancelScope(productId, transaction.getSide());
 
-        var clicked = HandledOrderAPI.getForOptions()
-                .flatMap(order -> UserOrdersStorage.findById(storage, order.id()))
-                .filter(Order::isCancellable)
-                .filter(inScope);
-
-        return clicked.map(List::of).orElseGet(() -> storage.stream()
+        return storage.stream()
                 .filter(Order::isCancellable)
                 .filter(inScope)
                 .filter(refunds(refunded))
-                .toList());
+                .toList();
     }
 
     /**
@@ -259,28 +256,6 @@ public final class OrderResolver {
     // ── Flip ────────────────────────────────────────────────────────────────────
 
     /**
-     * Returns the {@link PriceInfo} a flip's resulting sell offer should be recorded at.
-     *
-     * <p>Prefers whatever {@link TransactionAPI} captured from the flip price sign when its
-     * {@code matchedBuy} matches {@code matchedBuy.id()}, falling back to
-     * {@link PriceInfo#implied(double, int)} over {@code chatPrice} otherwise.
-     */
-    public static @NotNull PriceInfo resolveForFlip(@NotNull Order matchedBuy, int volume, double chatPrice) {
-        var pendingOpt = TransactionAPI.consumeFlip();
-        if (pendingOpt.isPresent()) {
-            var parsed = pendingOpt.get();
-            if (parsed.matchedBuy().id().equals(matchedBuy.id())) {
-                return PriceInfo.exact(parsed.sellPrice());
-            }
-
-            Util.logMessage("Discarded mismatched TransactionAPI pending flip — expected=%s, pending=%s"
-                    .formatted(matchedBuy.id(), parsed.matchedBuy().id()));
-        }
-
-        return PriceInfo.implied(chatPrice, volume);
-    }
-
-    /**
      * Matches an order whose unclaimed fill is enough to cover {@code volume}, incorporating any
      * fill/claim interval slack and unconfirmed estimated fill delta.
      */
@@ -289,22 +264,22 @@ public final class OrderResolver {
     }
 
     /**
-     * Locates the buy order a flip claims and replaces. The screen-selection hint wins when its
-     * live storage entry is a flippable buy order on {@code productId}. Otherwise, among flippable
-     * buy orders there whose unclaimed fill covers {@code flipVolume}, picks the closest match on
-     * {@code |unclaimedFilled - flipVolume|}, oldest {@code placedAt} on a tie.
+     * Locates the flippable buy order on {@code productId} whose unclaimed fill covers
+     * {@code flipVolume}, picking the closest match on {@code |unclaimedFilled - flipVolume|},
+     * oldest {@code placedAt} on a tie.
      */
-    public static Optional<Order> forFlip(String productId, int flipVolume, List<Order> storage) {
-        return HandledOrderAPI.getForOptions()
-                .flatMap(order -> UserOrdersStorage.findById(storage, order.id()))
+    public static List<Order> forFlipCandidates(@NotNull String productId, int flipVolume, @NotNull List<Order> storage) {
+        return storage.stream()
                 .filter(Order::isFlippable)
                 .filter(Order.forProduct(productId, TransactionType.Side.BUY))
-                .or(() -> storage.stream()
-                        .filter(Order::isFlippable)
-                        .filter(Order.forProduct(productId, TransactionType.Side.BUY))
-                        .filter(coversUnclaimedFill(flipVolume))
-                        .min(Comparator
-                                .comparingInt((Order order) -> Math.abs(order.unclaimedFilled() - flipVolume))
-                                .thenComparingLong(Order::placedAt)));
+                .filter(coversUnclaimedFill(flipVolume))
+                .sorted(Comparator
+                        .comparingInt((Order order) -> Math.abs(order.unclaimedFilled() - flipVolume))
+                        .thenComparingLong(Order::placedAt))
+                .toList();
+    }
+
+    public static Optional<Order> forFlip(@NotNull String productId, int flipVolume, @NotNull List<Order> storage) {
+        return forFlipCandidates(productId, flipVolume, storage).stream().findFirst();
     }
 }
