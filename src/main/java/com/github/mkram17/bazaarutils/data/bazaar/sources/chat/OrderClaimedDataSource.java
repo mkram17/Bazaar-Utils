@@ -1,11 +1,10 @@
 package com.github.mkram17.bazaarutils.data.bazaar.sources.chat;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
+import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderSettlement;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolver;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
@@ -46,76 +45,90 @@ public final class OrderClaimedDataSource extends BUListener {
         var product = ProductInfo.fromDisplayName(productDisplayName).orElse(null);
         if (product == null) {
             Util.logMessage("%s — Claim skipped (unknown product): %s".formatted(origin.describe(), productDisplayName));
+
             return;
         }
 
+        String productId = product.getProductId();
         var storage = UserOrdersStorage.orders(key);
-        var productId = product.getProductId();
         var price = PriceInfo.displayed(pricePerUnit);
 
-        var candidates = OrderResolver.forClaimCandidates(productId, transaction, price, volume, storage);
-        if (candidates.isEmpty()) {
-            Util.logMessage("%s — Claim skipped (no candidate — already screen-reconciled, or untracked): product=%s type=%s price=%.4f volume=%d".formatted(
-                    origin.describe(), productId, transaction.getPriceType(), pricePerUnit, volume));
-            return;
-        }
+        var resolution = OrderResolver.resolveTarget(
+                key,
+                storage,
+                OrderRequest.Claim.class,
+                request -> request.matches(productId, transaction, price, volume),
+                () -> OrderMatcher.matchClaim(storage, productId, transaction, price, volume),
+                origin,
+                OrderClaimedDataSource.class);
 
-        var matched = OrderResolver.selectClaimTarget(candidates, price, volume);
+        var matchedResolution = switch (resolution) {
+            case OrderResolver.Resolution.AlreadyReconciled(var bySource) -> {
+                Util.logMessage("%s — Claim already reconciled by %s: %s %s %dx"
+                        .formatted(origin.describe(), bySource.getSimpleName(), productId, transaction.getSide(), volume));
 
-        if (candidates.size() > 1) {
-            Util.logMessage("%s — Claim ambiguous among %d candidates, choice: %s".formatted(
-                    origin.describe(), candidates.size(), matched.describe()));
-        }
+                yield null;
+            }
+            case OrderResolver.Resolution.Skipped(var reason, var discarded) -> {
+                switch (reason) {
+                    case STALE_REQUEST_NO_FALLBACK ->
+                            Util.logMessage("%s — Claim skipped (pending request target missing & no fallback): request=%s"
+                                    .formatted(origin.describe(), discarded != null ? discarded.describe() : "none"));
+                    case NO_CANDIDATE ->
+                            Util.logMessage("%s — Claim skipped (no request & no candidate — already screen-reconciled or untracked): product=%s type=%s price=%.4f volume=%d"
+                                    .formatted(origin.describe(), productId, transaction.getPriceType(), pricePerUnit, volume));
+                }
 
-        // If the claim reveals fill volume not yet recorded on matched (e.g. player claimed
-        // before Orders screen or FillInference observed the fill), advance fill first so
-        // claimedAmount is never silently clamped downward and the book is decremented accurately.
-        int targetClaimed = (int) Math.min(matched.originalAmount(), (long) matched.claimedAmount() + volume);
-        int fillGap = Math.max(0, targetClaimed - matched.filledAmount());
+                yield null;
+            }
+            case OrderResolver.Resolution.Resolved<Order> r -> {
+                if (r.isAmbiguous()) {
+                    Util.logMessage("%s — Claim ambiguous among %d candidates, choice: %s".formatted(
+                            origin.describe(), r.candidateCount(), r.value().describe()));
+                }
+
+                switch (r.path()) {
+                    case REQUEST -> Util.logMessage("%s — Claim resolved via request [%s]: %s"
+                            .formatted(origin.describe(), r.request().describe(), r.value().describe()));
+                    case STALE_REQUEST_FALLBACK -> Util.logMessage("%s — Claim request target stale [%s], resolved via fallback: %s"
+                            .formatted(origin.describe(), r.request().describe(), r.value().describe()));
+                    case FALLBACK -> Util.logMessage("%s — Claim resolved via fallback (no request): %s"
+                            .formatted(origin.describe(), r.value().describe()));
+                }
+
+                yield r;
+            }
+        };
+        if (matchedResolution == null) return;
+
+        var matched = matchedResolution.value();
+        var requestId = matchedResolution.requestId();
+
+        var delta = OrderRequest.Claim.compose(matched, volume, origin);
+        int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
         PlayerActionUtil.notifyAll("%s — Claim Δ+%d (unclaimed=%d%s): %s".formatted(
                 origin.describe(), volume, matched.unclaimedFilled(),
                 fillGap > 0 ? ", inferred fillGap=+" + fillGap : "",
                 matched.describe()), NotificationType.ORDERDATA);
 
-        if (fillGap > 0) {
-            var filled = matched.withConfirmedFill(fillGap, origin);
-            var claimed = filled.withClaim(volume, origin);
+        var result = OrderSettlement.commit(key, delta, origin);
+        List<Order> committed = result.primaryOrders();
 
-            BookMutation<BazaarDataOrigin.OrderClaimed> mutation = matched.isOpen()
-                    ? BookMutation.filled(matched.id(), transaction, matched.pricePerItem(), fillGap, filled.isFilled())
-                    : BookMutation.none();
-
-            var delta = OrderDelta.Update.of(matched, claimed, mutation);
-            var result = OrderSettlement.commit(
-                    key,
-                    delta,
-                    origin,
-                    UserOrdersStorage.StorageOp.replace(matched, ignored -> claimed)
-                            .then(UserOrdersStorage.StorageOp.reindexIfOffsets(matched, claimed)));
-
-            var resolved = Order.findById(result.orders(), matched.id())
-                    .orElse(claimed);
-
-            delta.events(resolved, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
-
-            if (result.anyChanged()) {
-                new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS);
-            }
-
-            return;
+        if (delta.after().isTerminal()) {
+            RenderedOrdersAPI.projectRemoval(key, delta.before().id());
         }
 
-        // Pure claim transition — no book change, so skip FillInference and BazaarDataUpdateEvent.
-        var claimed = matched.withClaim(volume, origin);
-        var delta = OrderDelta.Update.claim(matched, claimed);
-        var committed = UserOrdersStorage.apply(
-                key,
-                UserOrdersStorage.StorageOp.replace(matched, ignored -> claimed)
-                        .then(UserOrdersStorage.StorageOp.reindexIfOffsets(matched, claimed)));
+        if (requestId != null) {
+            OrderRequestAPI.reconcile(key, requestId, origin, OrderClaimedDataSource.class);
+        }
 
-        var resolved = Order.findById(committed, matched.id()).orElse(claimed);
-
+        var resolved = Order.findById(committed, delta.before().id()).orElse(delta.after());
         delta.events(resolved, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
+        result.postInferredEvents();
+
+        if (result.anyChanged()) {
+            new BazaarDataUpdateEvent(delta.productId(), origin).post(BazaarUtils.EVENT_BUS);
+        }
     }
 }

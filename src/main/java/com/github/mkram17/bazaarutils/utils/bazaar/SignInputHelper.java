@@ -396,7 +396,7 @@ public abstract class SignInputHelper<T extends SignInputState> extends InputHel
 
         @Override
         protected Optional<ProductInfo> getItemProductInfo(ItemInfo inputSign) {
-            var result = HandledOrderAPI.getForOptions()
+            var result = HandledOrderAPI.get()
                     .flatMap(OrderInfo::of)
                     .map((info) -> (ProductInfo) info);
 
