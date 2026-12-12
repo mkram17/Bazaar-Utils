@@ -5,17 +5,18 @@ import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.FillInference;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Multimaps;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -35,6 +36,8 @@ import java.util.stream.Collectors;
  */
 @DataSource
 public final class OrderExpiryDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderExpiryDataSource.class);
+
     public OrderExpiryDataSource() {}
 
     @Subscription
@@ -86,11 +89,11 @@ public final class OrderExpiryDataSource extends BUListener {
                                 if (delta instanceof OrderDelta.Update<?> update
                                         && update.mutation() instanceof BookMutation.Decrement<?> decrement) {
                                     var order = update.before();
-                                    PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (order expired)".formatted(
-                                                    origin.describe(),
-                                                    decrement.type(),
-                                                    order.productId(), decrement.amount(), order.pricePerItem()),
-                                            NotificationType.BAZAARDATA);
+                                    LOG.debug("Book decrement: {} {} Δ{} @ {} (order expired)",
+                                            decrement.type(),
+                                            order.productId(),
+                                            decrement.amount(),
+                                            Describable.price(order.pricePerItem()));
                                 }
                             }
                         }
@@ -112,9 +115,14 @@ public final class OrderExpiryDataSource extends BUListener {
                     .forEach(order -> {
                         new UserOrderEvent.Expired(order, key).post(BazaarUtils.EVENT_BUS);
 
-                        PlayerActionUtil.notifyAll("%s — Expired (time-based): %s".formatted(
-                                        origin.describe(), order.describe()),
-                                NotificationType.ORDERDATA);
+                        OrderResolutionAudit.record(
+                                key,
+                                OrderExpiryDataSource.class,
+                                "Expired",
+                                "time-based",
+                                order);
+
+                        LOG.debug("Expired (time-based): {}", order);
                     });
         }
 

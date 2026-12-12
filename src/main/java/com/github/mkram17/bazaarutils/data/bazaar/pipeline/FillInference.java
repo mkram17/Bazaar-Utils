@@ -7,17 +7,17 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation.AttributedFills.Attribution;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Multimaps;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 /**
@@ -36,6 +36,8 @@ import java.util.stream.Collectors;
  * other known position too.
  */
 public final class FillInference {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FillInference.class);
+
     public record Result(@NotNull Set<String> changedProducts, @NotNull Map<ProfileKey, List<Order>> committedByProfile) {
 
         public static @NotNull Result empty() {
@@ -123,9 +125,16 @@ public final class FillInference {
         static List<OrderDelta.Update<BazaarDataOrigin>> run(
                 @NotNull List<Order> productOrders, @NotNull Eligibility eligibility,
                 @NotNull BookMutation.MutationOutcome outcome, @NotNull BazaarDataOrigin origin) {
+            return run(productOrders, eligibility, outcome, origin, (_, _) -> {});
+        }
+
+        static List<OrderDelta.Update<BazaarDataOrigin>> run(
+                @NotNull List<Order> productOrders, @NotNull Eligibility eligibility,
+                @NotNull BookMutation.MutationOutcome outcome, @NotNull BazaarDataOrigin origin,
+                @NotNull BiConsumer<UUID, String> branchRecorder) {
             var data = outcome.book();
             if (data == null) {
-                Util.logMessage("%s — Fill inference: skipped, mutation outcome carries no registered book".formatted(origin.describe()));
+                LOG.debug("Fill inference skipped — mutation outcome carries no registered book");
 
                 return List.of();
             }
@@ -134,8 +143,8 @@ public final class FillInference {
 
             if (eligible.isEmpty()) {
                 if (!productOrders.isEmpty()) {
-                    Util.logMessage("%s — Fill inference: %s — every candidate order filtered out before grouping".formatted(
-                            origin.describe(), data.getProductId()));
+                    LOG.trace("Fill inference skipped for {} — every candidate order filtered out before grouping",
+                            data.getProductId());
                 }
 
                 return List.of();
@@ -145,7 +154,7 @@ public final class FillInference {
 
             var result = new ArrayList<OrderDelta.Update<BazaarDataOrigin>>();
             for (var entry : grouped.asMap().entrySet()) {
-                result.addAll(level(entry.getKey(), List.copyOf(entry.getValue()), outcome, origin));
+                result.addAll(level(entry.getKey(), List.copyOf(entry.getValue()), outcome, origin, branchRecorder));
             }
 
             return List.copyOf(result);
@@ -178,16 +187,19 @@ public final class FillInference {
          */
         private static List<OrderDelta.Update<BazaarDataOrigin>> level(
                 @NotNull PriceGroup group, @NotNull List<Order> orders,
-                @NotNull BookMutation.MutationOutcome outcome, @NotNull BazaarDataOrigin origin) {
+                @NotNull BookMutation.MutationOutcome outcome, @NotNull BazaarDataOrigin origin,
+                @NotNull BiConsumer<UUID, String> branchRecorder) {
             var sorted = orders.stream().sorted(Order.byFillPriority(group.type())).toList();
             var attribution = outcome.attributed().at(group);
 
             return outcome.observe(group).fold(
-                    level -> volumeDelta(group, sorted, level, attribution, origin),
-                    () -> vanished(group, sorted, attribution, origin),
+                    level -> volumeDelta(group, sorted, level, attribution, origin, branchRecorder),
+                    () -> vanished(group, sorted, attribution, origin, branchRecorder),
                     () -> {
-                        Util.logMessage("%s — Fill inference: no entry @ %.4f, %d order(s), but read has no standing to call it absent"
-                                .formatted(origin.describe(), group.price(), sorted.size()));
+                        Order sample = sorted.getFirst();
+                        LOG.debug("{} {} has no entry @ {} ({} order(s)), read lacks standing to call it absent",
+                                sample.productId(), sample.side(),
+                                Describable.price(group.price()), sorted.size());
 
                         return List.of();
                     });
@@ -201,19 +213,23 @@ public final class FillInference {
          */
         private static List<OrderDelta.Update<BazaarDataOrigin>> vanished(
                 @NotNull PriceGroup group, @NotNull List<Order> sorted,
-                @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin) {
+                @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin,
+                @NotNull BiConsumer<UUID, String> branchRecorder) {
+            Order sample = sorted.getFirst();
             long totalRemaining = sorted.stream().mapToLong(Order::unfilledAmount).sum();
             if (totalRemaining <= 0) {
-                Util.logMessage("%s — Fill inference: level vanished @ %.4f, %d order(s), no shortfall (Δ%d attributed this batch)".formatted(
-                        origin.describe(), group.price(), sorted.size(), attribution.volume()));
+                LOG.debug("{} {} level vanished @ {} ({} order(s)) with no shortfall (Δ{} attributed this batch)",
+                        sample.productId(), sample.side(),
+                        Describable.price(group.price()), sorted.size(), attribution.volume());
 
                 return List.of();
             }
 
-            Util.logMessage("%s — Fill inference: level vanished @ %.4f, %d order(s), Δ%d".formatted(
-                    origin.describe(), group.price(), sorted.size(), totalRemaining));
+            LOG.debug("Inferred fill: {} {} level vanished @ {}, {} order(s), Δ{}",
+                    sample.productId(), sample.side(),
+                    Describable.price(group.price()), sorted.size(), totalRemaining);
 
-            return allocateFifo(sorted, totalRemaining, attribution, origin);
+            return allocateFifo(sorted, totalRemaining, attribution, origin, "level-vanished", branchRecorder);
         }
 
         /**
@@ -226,27 +242,34 @@ public final class FillInference {
          */
         private static List<OrderDelta.Update<BazaarDataOrigin>> volumeDelta(
                 @NotNull PriceGroup group, @NotNull List<Order> sorted, @NotNull PriceLevel<?> level,
-                @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin) {
+                @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin,
+                @NotNull BiConsumer<UUID, String> branchRecorder) {
+            Order sample = sorted.getFirst();
             var expected = PriceLevel.Occupancy.foldMap(sorted, Order::occupancy);
             if (!level.isExclusivelyOccupiedBy(expected)) {
-                Util.logMessage("%s — Fill inference: skipped @ %.4f, market=(%s) vs expected=(%s) — not exclusive".formatted(
-                        origin.describe(), group.price(), level.occupancy().describe(), expected.describe()));
+                LOG.debug("{} {} skipped @ {} — market=({}) vs expected=({}) (basis={}, not exclusive)",
+                        sample.productId(), sample.side(),
+                        Describable.price(group.price()),
+                        level.occupancy(), expected, PriceLevel.ownershipBasis());
 
                 return List.of();
             }
 
             long totalDelta = expected.totalVolume() - level.totalVolume();
             if (totalDelta <= 0) {
-                Util.logMessage("%s — Fill inference: no shortfall @ %.4f, %d order(s), expected=%d level=%d attributed=%d".formatted(
-                        origin.describe(), group.price(), sorted.size(), expected.totalVolume(), level.totalVolume(), attribution.volume()));
+                LOG.trace("{} {} no shortfall @ {} ({} order(s), expected={} level={} attributed={})",
+                        sample.productId(), sample.side(),
+                        Describable.price(group.price()),
+                        sorted.size(), expected.totalVolume(), level.totalVolume(), attribution.volume());
 
                 return List.of();
             }
 
-            Util.logMessage("%s — Fill inference: level delta @ %.4f, %d order(s), Δ%d (Δ%d attributed this batch)".formatted(
-                    origin.describe(), group.price(), sorted.size(), totalDelta, attribution.volume()));
+            LOG.debug("Inferred fill: {} {} level delta @ {}, {} order(s), Δ{} (Δ{} attributed this batch)",
+                    sample.productId(), sample.side(),
+                    Describable.price(group.price()), sorted.size(), totalDelta, attribution.volume());
 
-            return allocateFifo(sorted, totalDelta, attribution, origin);
+            return allocateFifo(sorted, totalDelta, attribution, origin, "level-delta", branchRecorder);
         }
 
         /**
@@ -259,7 +282,8 @@ public final class FillInference {
          */
         private static List<OrderDelta.Update<BazaarDataOrigin>> allocateFifo(
                 @NotNull List<Order> sortedByQueue, long totalDelta,
-                @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin) {
+                @NotNull Attribution attribution, @NotNull BazaarDataOrigin origin,
+                @NotNull String baseBranch, @NotNull BiConsumer<UUID, String> branchRecorder) {
             var results = new ArrayList<OrderDelta.Update<BazaarDataOrigin>>();
 
             // Unattributed orders first, in full; ones already attributed only for whatever's left over.
@@ -268,6 +292,7 @@ public final class FillInference {
 
             long remaining = totalDelta;
             for (boolean attributed : new boolean[] { false, true }) {
+                String branch = attributed ? baseBranch + ":attributed-residual" : baseBranch;
                 for (Order order : passes.get(attributed)) {
                     if (remaining <= 0) break;
 
@@ -276,6 +301,7 @@ public final class FillInference {
                     if (delta <= 0) continue;
 
                     results.add(OrderDelta.Update.fill(order, order.withEstimatedFill(delta, origin), BookMutation.none()));
+                    branchRecorder.accept(order.id(), branch);
                     remaining -= delta;
                 }
             }
@@ -327,9 +353,10 @@ public final class FillInference {
             });
 
             var allUpdates = new ArrayList<OrderDelta.Update<BazaarDataOrigin>>();
+            var branchByOrderId = new HashMap<UUID, String>();
             for (var entry : outcomesByProduct.entrySet()) {
                 var productOrders = ordersByProduct.get(entry.getKey());
-                allUpdates.addAll(Inference.run(productOrders, eligibility, entry.getValue(), origin));
+                allUpdates.addAll(Inference.run(productOrders, eligibility, entry.getValue(), origin, branchByOrderId::put));
             }
             if (allUpdates.isEmpty()) return Result.empty();
 
@@ -338,7 +365,7 @@ public final class FillInference {
 
             var committed = new HashMap<ProfileKey, List<Order>>();
             byOwner.asMap().forEach((owner, updates) ->
-                    Persistence.apply(owner, List.copyOf(updates), origin)
+                    Persistence.apply(owner, List.copyOf(updates), origin, branchByOrderId)
                             .ifPresent(list -> committed.put(owner, list)));
 
             var changedProducts = allUpdates.stream()
@@ -382,7 +409,8 @@ public final class FillInference {
         static Optional<List<Order>> apply(
                 @NotNull ProfileKey key,
                 @NotNull List<OrderDelta.Update<BazaarDataOrigin>> inferences,
-                @NotNull BazaarDataOrigin origin) {
+                @NotNull BazaarDataOrigin origin,
+                @NotNull Map<UUID, String> branchByOrderId) {
             if (inferences.isEmpty()) return Optional.empty();
 
             Map<UUID, OrderDelta.Update<BazaarDataOrigin>> updatesById = Maps.uniqueIndex(inferences, it -> it.before().id());
@@ -392,7 +420,7 @@ public final class FillInference {
                     .map(order -> fillMap.getOrDefault(order.id(), order))
                     .collect(Collectors.toCollection(ArrayList::new));
 
-            Util.logMessage("Applying Δ%d inferred fills [%s]".formatted(updatesById.size(), key));
+            LOG.debug("Applying Δ{} inferred fills [{}]", updatesById.size(), key);
 
             var result = UserOrdersStorage.apply(key, operation.then(UserOrdersStorage.StorageOp.reindex()));
 
@@ -401,12 +429,19 @@ public final class FillInference {
                 int delta = after.filledAmount() - before.filledAmount();
                 String status = after.isFilled() ? "fully filled" : "partially filled";
 
-                OrderDelta.eventsFor(before, after, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
+                OrderDelta.eventsFor(before, after, key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
 
-                String msg = "%s — Fill advanced %d → %d (Δ%d, %s): %s".formatted(
-                        origin.describe(), before.filledAmount(), after.filledAmount(), delta, status, after.describe());
+                LOG.debug("Fill advanced for {} {} ({} → {}, Δ{}, {}): {}",
+                        after.productId(), after.side(),
+                        before.fill(), after.fill(), delta, status, after);
 
-                PlayerActionUtil.notifyAll(msg, NotificationType.ORDERDATA);
+                String branch = branchByOrderId.getOrDefault(after.id(), "inferred");
+                OrderResolutionAudit.record(
+                        key,
+                        FillInference.class,
+                        "Inferred fill +%dx".formatted(delta),
+                        branch + "(" + origin.sourceLabel() + ")",
+                        after);
             });
 
             return Optional.of(result);

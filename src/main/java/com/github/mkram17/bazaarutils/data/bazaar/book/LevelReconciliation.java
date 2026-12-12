@@ -129,7 +129,16 @@ public record LevelReconciliation(
 
     @Override
     public @NotNull String describe() {
-        return "@%s [%s: %s]".formatted(
-                Describable.formatPrice(pricePerUnit), prevailingLayer(), prevailing().describe());
+        if (layersDisagree()) {
+            PriceLevel<?> losing = prevailingLayer() == Layer.OVERLAY ? base : overlay;
+            Layer losingLayer = prevailingLayer() == Layer.OVERLAY ? Layer.BASE : Layer.OVERLAY;
+
+            return "@%s [%s: %s; %s: %s]".formatted(
+                    Describable.formatPrice(pricePerUnit),
+                    prevailingLayer(), prevailing().describe(),
+                    losingLayer, losing.describe());
+        }
+
+        return "@%s [%s: %s]".formatted(Describable.formatPrice(pricePerUnit), prevailingLayer(), prevailing().describe());
     }
 }

@@ -1,97 +1,115 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.mojang.serialization.Codec;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
+/**
+ * Folder-backed JSON storage managing one {@link DataStorage} per {@code <id>.json} file
+ * under {@link DataStorage#DEFAULT_PATH}{@code /<folder>/}.
+ */
 public class FolderStorage<T> {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FolderStorage.class);
+    private static final String JSON_EXTENSION = ".json";
+
+    private final int version;
     private final String folder;
-    private final Codec<T> codec;
+    private final Function<Integer, Codec<T>> codec;
     private final Map<String, DataStorage<T>> storages = new LinkedHashMap<>();
     private final Path folderPath;
 
-    public FolderStorage(String folder, Codec<T> codec) {
+    public FolderStorage(int version, @NotNull String folder, @NotNull Function<Integer, Codec<T>> codec) {
+        this.version = version;
         this.folder = folder;
         this.codec = codec;
         this.folderPath = DataStorage.DEFAULT_PATH.resolve(folder);
         load();
     }
 
-    public void add(T value) {
+    public FolderStorage(int version, @NotNull String folder, @NotNull Codec<T> codec) {
+        this(version, folder, ignoredVersion -> codec);
+    }
+
+    public FolderStorage(@NotNull String folder, @NotNull Codec<T> codec) {
+        this(0, folder, ignoredVersion -> codec);
+    }
+
+    public void add(@NotNull T value) {
         set(String.valueOf(value.hashCode()), value);
     }
 
-    public void set(String id, T value) {
-        final T captured = value;
-
-        // computeIfAbsent only seeds the value for brand new entries — existing entries keep whatever
-        // was loaded from disk, so the value has to be written explicitly afterwards.
-        storages.computeIfAbsent(id, k -> new DataStorage<>(
-                () -> captured,
+    public void set(@NotNull String id, @NotNull T value) {
+        // computeIfAbsent only seeds brand-new entries — existing entries keep whatever was
+        // loaded from disk, so set(value) must still run afterwards.
+        storages.computeIfAbsent(id, ignoredKey -> new DataStorage<>(
+                version,
+                () -> value,
                 folder + "/" + id,
                 codec
-        )).set(captured);
+        )).set(value);
     }
 
     @Nullable
-    public T get(String id) {
-        DataStorage<T> s = storages.get(id);
-        return s != null ? s.get() : null;
+    public T get(@NotNull String id) {
+        DataStorage<T> storage = storages.get(id);
+        return storage != null ? storage.get() : null;
     }
 
-    public void remove(String id) {
-        DataStorage<T> s = storages.remove(id);
-        if (s != null) s.delete();
+    public void remove(@NotNull String id) {
+        DataStorage<T> storage = storages.remove(id);
+        if (storage != null) storage.delete();
     }
 
-    public Map<String, T> getAll() {
+    public @NotNull Map<String, T> getAll() {
         Map<String, T> result = new LinkedHashMap<>();
-        storages.forEach((k, v) -> result.put(k, v.get()));
+        storages.forEach((key, storage) -> result.put(key, storage.get()));
         return Collections.unmodifiableMap(result);
     }
 
-    public boolean contains(String id) {
+    public boolean contains(@NotNull String id) {
         return storages.containsKey(id);
     }
 
     public void refresh() {
-        storages.clear(); load();
+        storages.values().forEach(DataStorage::cancelPendingSave);
+        storages.clear();
+        load();
     }
 
     private void load() {
         try {
             Files.createDirectories(folderPath);
         } catch (IOException e) {
-            Util.logError("Failed to create folder storage directory — path=%s".formatted(folderPath), e);
-
+            LOG.error("Failed to create folder storage directory — path={}", folderPath, e);
             return;
         }
 
         try (Stream<Path> files = Files.list(folderPath)) {
-            files.filter(p -> Files.isRegularFile(p) && p.toString().endsWith(".json"))
+            files.filter(path -> Files.isRegularFile(path) && path.getFileName().toString().endsWith(JSON_EXTENSION))
                     .forEach(file -> {
-                        String id = file.getFileName().toString().replace(".json", "");
-                        try {
-                            storages.put(id, new DataStorage<>(
-                                    () -> { throw new IllegalStateException("No default for folder entry: %s".formatted(id)); },
-                                    folder + "/" + id, codec
-                            ));
-                        } catch (Exception exception) {
-                            Util.logError("Failed to load folder entry — skipping file=%s".formatted(file), exception);
+                        String fileName = file.getFileName().toString();
+                        String id = fileName.substring(0, fileName.length() - JSON_EXTENSION.length());
+
+                        DataStorage<T> loaded = DataStorage.loadExisting(version, folder + "/" + id, codec);
+                        if (loaded != null) {
+                            storages.put(id, loaded);
                         }
                     });
         } catch (IOException exception) {
-            Util.logError("Failed to list folder storage directory — path=%s".formatted(folderPath), exception);
-
+            LOG.error("Failed to list folder storage directory — path={}", folderPath, exception);
             return;
         }
 
-        Util.logMessage("FolderStorage loaded — folder=%s entries=%s".formatted(folder, storages.size()));
+        LOG.debug("Loaded folder={} entries={}", folder, storages.size());
     }
 }

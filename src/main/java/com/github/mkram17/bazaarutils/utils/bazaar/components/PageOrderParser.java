@@ -1,9 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryObservation;
@@ -18,8 +18,12 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderQuantity;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,6 +38,8 @@ import java.util.regex.Pattern;
  * frame and border glass slots are structurally excluded before any parsing.
  */
 public final class PageOrderParser {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PageOrderParser.class);
+
     /** Order/offer product name — "BUY Enchanted Coal" / "SELL Enchanted Coal". */
     private static final Pattern PRODUCT_PATTERN = Pattern.compile("(?<side>BUY|SELL)\\s+(?<product>.+)");
 
@@ -122,22 +128,21 @@ public final class PageOrderParser {
                 .filter(Objects::nonNull)
                 .toList();
 
-        if (NotificationType.GUI.isEnabled()) {
+        if (LOG.isDebugEnabled()) {
             for (var entry : result) {
-                PlayerActionUtil.notifyAll(
-                        "Slot#%d %s exp=%b → %s %s %dx @ %.4f | filled=%d claimable=%d claimed=%d".formatted(
-                                entry.item().slotIndex(),
-                                entry.attribution(),
-                                entry.expired(),
-                                entry.info().getProductId(),
-                                entry.info().getTransaction().getSide(),
-                                entry.info().getVolume(),
-                                entry.info().getPricePerItem(),
-                                entry.filledAmount(),
-                                entry.claimableAmount(),
-                                entry.displayScreenClaimed()) +
-                                " | contributors=%d(truncated=%b)".formatted(entry.contributors().contributions().size(), entry.contributors().truncated()),
-                        NotificationType.GUI);
+                LOG.debug("Slot#{} {} exp={} → {} {} {}x @ {} | filled={} claimable={} claimed={} | contributors={}(truncated={})",
+                        entry.item().slotIndex(),
+                        entry.attribution(),
+                        entry.expired(),
+                        entry.info().getProductId(),
+                        entry.info().getTransaction().getSide(),
+                        entry.info().getVolume(),
+                        Describable.price(entry.info().getPricePerItem()),
+                        entry.fill(),
+                        entry.claimable(),
+                        entry.displayScreenClaimed(),
+                        entry.contributors().contributions().size(),
+                        entry.contributors().truncated());
             }
         }
 
@@ -147,7 +152,7 @@ public final class PageOrderParser {
     private static @Nullable ParsedPageOrder parseEntry(ItemInfo item, ProfileKey key, String localPlayerName, boolean isKnownCoop, BazaarDataOrigin.OrdersScreen origin) {
         var name = item.itemStack().getCustomName();
         if (name == null) {
-            Util.logMessage("Slot#%d → null custom name (unexpected after slot filter)".formatted(item.slotIndex()));
+            LOG.warn("Slot#{} → null custom name (unexpected after slot filter)", item.slotIndex());
 
             return null;
         }
@@ -155,7 +160,7 @@ public final class PageOrderParser {
         String plainName = Util.stripFormatCodes(name.getString());
         Matcher productMatcher = PRODUCT_PATTERN.matcher(plainName);
         if (!productMatcher.find()) {
-            Util.logMessage("Slot#%d → name pattern miss — name='%s'".formatted(item.slotIndex(), plainName));
+            LOG.warn("Slot#{} → name pattern miss — name='{}'", item.slotIndex(), plainName);
 
             return null;
         }
@@ -202,7 +207,17 @@ public final class PageOrderParser {
         }
 
         if (totalStr == null || priceStr == null) {
-            Util.logMessage("Slot#%d → pattern miss — lore=%s".formatted(item.slotIndex(), lore.toString()));
+            PlayerChat.error(
+                    LOG,
+                    "page-order-parse-miss",
+                    "Failed to parse order in slot #" + item.slotIndex() + " (lore pattern miss)",
+                    ErrorReport.create()
+                            .field("product", productName)
+                            .field("side", side)
+                            .field("total", totalStr)
+                            .field("price", priceStr)
+                            .item("Order Slot", item.slotIndex(), item.itemStack())
+                            .attach(DebugDumpTopic.SCREEN_HISTORY));
 
             return null;
         }
@@ -245,9 +260,9 @@ public final class PageOrderParser {
                         ? Math.clamp(exactFill.getAsInt(), clampedClaimable, totalAmount)
                         : Math.clamp(exactFill.getAsInt(), 0, totalAmount);
 
-                if (vendorDerivedFill != correctedFill && NotificationType.GUI.isEnabled()) {
-                    PlayerActionUtil.notifyAll("Slot#%d — vendor breakdown corrected fill %d → %d (%d contributors, exact)".formatted(
-                            item.slotIndex(), correctedFill, vendorDerivedFill, contributors.contributions().size()), NotificationType.GUI);
+                if (vendorDerivedFill != correctedFill) {
+                    LOG.debug("Slot#{} — vendor breakdown corrected fill {} → {} ({} contributors, exact)",
+                            item.slotIndex(), correctedFill, vendorDerivedFill, contributors.contributions().size());
                 }
 
                 correctedFill = vendorDerivedFill;
@@ -263,21 +278,38 @@ public final class PageOrderParser {
 
             claimableAmount = Math.clamp(rawClaimable, 0, correctedFill);
         } catch (Exception exception) {
-            Util.logError("Slot#%d → arithmetic failed — total='%s' price='%s' filled='%s' claim='%s'".formatted(item.slotIndex(), totalStr, priceStr, filledStr, claimStr), exception);
+            PlayerChat.error(
+                    LOG,
+                    "page-order-parse-arithmetic",
+                    "Failed to parse numeric values for order in slot #" + item.slotIndex(),
+                    exception,
+                    ErrorReport.create()
+                            .field("product", productName)
+                            .field("side", side)
+                            .field("total", totalStr)
+                            .field("price", priceStr)
+                            .field("filled", filledStr)
+                            .field("claim", claimStr)
+                            .field("expiryAmount", expiryAmountStr)
+                            .field("expiryUnit", expiryUnitStr)
+                            .item("Order Slot", item.slotIndex(), item.itemStack())
+                            .attach(DebugDumpTopic.SCREEN_HISTORY));
 
             return null;
         }
 
         if (fullyFilled && claimableAmount == 0) {
             // Hypixel removes a 100% filled order from ORDERS_PAGE as soon as the final unit/coin is claimed.
-            Util.logMessage("Slot#%d %s — discarding inconsistent 100%%! order with 0 claimable (claimStr='%s' lore=%s)"
-                    .formatted(item.slotIndex(), productName, claimStr, plainLoreLines(lore)));
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("Slot#{} {} — discarding inconsistent 100%! order with 0 claimable (claimStr='{}' lore={})",
+                        item.slotIndex(), productName, claimStr, plainLoreLines(lore));
+            }
             return null;
         }
 
         Optional<OrderInfo> info = OrderInfo.of(productName, side, price, totalAmount, true);
         if (info.isEmpty()) {
-            PlayerActionUtil.notifyAll("Could not resolve '%s' — try /bu updateresources or restart the game.".formatted(productName));
+            BazaarConversions.reportUnresolvedProduct(LOG, productName);
 
             return null;
         }
@@ -370,7 +402,7 @@ public final class PageOrderParser {
                     && !FILL_CONTRIBUTIONS_TRUNCATED_PATTERN.matcher(plain).find()
                     && plain.startsWith("- ");
             if (unrecognizedBullet) {
-                Util.logMessage("parseContributors: unrecognized bullet line '%s'".formatted(plain));
+                LOG.debug("parseContributors: unrecognized bullet line '{}'", plain);
             }
             truncated = isEntry
                     || FILL_CONTRIBUTIONS_TRUNCATED_PATTERN.matcher(plain).find()

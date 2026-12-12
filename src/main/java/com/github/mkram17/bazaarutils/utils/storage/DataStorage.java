@@ -2,10 +2,13 @@ package com.github.mkram17.bazaarutils.utils.storage;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
 import net.fabricmc.loader.api.FabricLoader;
+import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
 import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
@@ -13,6 +16,7 @@ import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +25,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class DataStorage<T> {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DataStorage.class);
+
     public static final Path DEFAULT_PATH = FabricLoader.getInstance().getConfigDir().resolve(BazaarUtils.MOD_ID).resolve("data");
 
     private static final Set<DataStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
@@ -56,6 +62,14 @@ public class DataStorage<T> {
     private final Path path;
     private volatile T data;
 
+    private DataStorage(int version, Function<Integer, Codec<T>> codec, Path path, T data) {
+        this.version = version;
+        this.codec = codec;
+        this.currentCodec = codec.apply(version);
+        this.path = path;
+        this.data = data;
+    }
+
     public DataStorage(int version, Supplier<T> defaultData, String fileName, Function<Integer, Codec<T>> codec) {
         this.version = version;
         this.codec = codec;
@@ -65,11 +79,35 @@ public class DataStorage<T> {
     }
 
     public DataStorage(int version, Supplier<T> defaultData, String fileName, Codec<T> codec) {
-        this(version, defaultData, fileName, v -> codec);
+        this(version, defaultData, fileName, ignoredVersion -> codec);
     }
 
     public DataStorage(Supplier<T> defaultData, String fileName, Codec<T> codec) {
-        this(0, defaultData, fileName, v -> codec);
+        this(0, defaultData, fileName, ignoredVersion -> codec);
+    }
+
+    static <T> @Nullable DataStorage<T> loadExisting(int version, String fileName, Function<Integer, Codec<T>> codec) {
+        Path path = DEFAULT_PATH.resolve(fileName + ".json");
+        if (!Files.exists(path)) return null;
+
+        try {
+            var result = JsonStorageIO.readAndMigrate(path, version, codec);
+            DataStorage<T> storage = new DataStorage<>(version, codec, path, result.value());
+            if (result.migrated()) storage.save();
+
+            LOG.debug("Loaded {} (v{})", DEFAULT_PATH.relativize(path), version);
+
+            return storage;
+        } catch (Exception e) {
+            reportLoadFailure(path, "ignoring corrupt file", e);
+            JsonStorageIO.quarantine(path);
+
+            return null;
+        }
+    }
+
+    void cancelPendingSave() {
+        REQUIRES_SAVE.remove(this);
     }
 
     public T get() {
@@ -94,9 +132,9 @@ public class DataStorage<T> {
         REQUIRES_SAVE.remove(this);
         try {
             Files.deleteIfExists(path);
-            Util.logMessage("Deleted %s".formatted(path));
+            LOG.debug("Deleted {}", path);
         } catch (IOException e) {
-            Util.logError("Failed to delete " + path, e);
+            LOG.error("Failed to delete {}", path, e);
         }
     }
 
@@ -105,9 +143,9 @@ public class DataStorage<T> {
             try {
                 Files.createDirectories(path.getParent());
             } catch (IOException e) {
-                Util.logError("Failed to create data directory", e);
+                LOG.error("Failed to create data directory", e);
             }
-            Util.logMessage("No existing data at %s — initialising defaults".formatted(path));
+            LOG.debug("No existing data at {} — initialising defaults", path);
 
             return defaultData.get();
         }
@@ -116,26 +154,40 @@ public class DataStorage<T> {
             var result = JsonStorageIO.readAndMigrate(path, this.version, codec);
             if (result.migrated()) save();
 
-            Util.logMessage("Loaded %s (v%d)".formatted(DataStorage.DEFAULT_PATH.relativize(path), this.version));
+            LOG.debug("Loaded {} (v{})", DataStorage.DEFAULT_PATH.relativize(path), this.version);
 
             return result.value();
         } catch (Exception e) {
-            Util.logError("Failed to load " + DEFAULT_PATH.relativize(path) + ", using defaults.", e);
+            reportLoadFailure(path, "using defaults", e);
+
             JsonStorageIO.quarantine(path);
 
             return defaultData.get();
         }
     }
 
+    private static void reportLoadFailure(Path path, String resolution, Exception e) {
+        String relPath = DEFAULT_PATH.relativize(path).toString();
+
+        PlayerChat.error(
+                LOG,
+                "storage-load-failed",
+                "Failed to load " + relPath + ", " + resolution,
+                e,
+                ErrorReport.create().field("path", relPath));
+    }
+
     private boolean saveToSystem() {
-        Util.logMessage("Saving " + path);
+        LOG.trace("Saving {}", path);
+
         try {
             JsonStorageIO.writeAtomic(path, version, currentCodec, data);
-            Util.logMessage("Saved %s (v%d)".formatted(DataStorage.DEFAULT_PATH.relativize(path), version));
+            LOG.debug("Saved {} (v{})", DataStorage.DEFAULT_PATH.relativize(path), version);
 
             return true;
         } catch (Exception exception) {
-            Util.logError("Failed to save %s — data may be lost".formatted(DataStorage.DEFAULT_PATH.relativize(path)), exception);
+            LOG.warnThrottled("save-failed:" + path, Duration.ofSeconds(60),
+                    "Failed to save {} — data may be lost", DataStorage.DEFAULT_PATH.relativize(path), exception);
 
             return false;
         }

@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -12,16 +13,15 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
@@ -30,6 +30,8 @@ import java.util.UUID;
 
 @DataSource
 public final class OrderFlippedDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderFlippedDataSource.class);
+
     @Subscription(priority = Priority.FIRST)
     public void onOrderFlipped(BazaarChatEvent.BuyOrderFlipped event) {
         var origin = new BazaarDataOrigin.OrderFlipped(event.receivedAt);
@@ -39,7 +41,7 @@ public final class OrderFlippedDataSource extends BUListener {
 
         var product = ProductInfo.fromDisplayName(event.product).orElse(null);
         if (product == null) {
-            Util.logMessage("%s — Flip skipped (unknown product): %s".formatted(origin.describe(), event.product));
+            BazaarConversions.reportUnresolvedProduct(LOG, event.product);
 
             return;
         }
@@ -60,10 +62,10 @@ public final class OrderFlippedDataSource extends BUListener {
                 origin,
                 OrderFlippedDataSource.class);
 
-        var resolved = switch (lookup) {
+        ResolvedFlip resolution = switch (lookup) {
             case OrderRequestBuffer.Lookup.Reconciled(var ignored, var by, var source) -> {
-                Util.logMessage("%s — Flip already reconciled by %s: %s %dx"
-                        .formatted(origin.describe(), source.getSimpleName(), productId, flipVolume));
+                LOG.debug("Flip already reconciled earlier by {}: {} {}x",
+                        source.getSimpleName(), productId, flipVolume);
 
                 yield null;
             }
@@ -72,50 +74,45 @@ public final class OrderFlippedDataSource extends BUListener {
 
                 var exact = flipRequest.resolveTarget(storage).orElse(null);
                 if (exact != null) {
-                    Util.logMessage("%s — Flip resolved via request [%s]: %s"
-                            .formatted(origin.describe(), flipRequest.describe(), exact.describe()));
+                    LOG.debug("Flip resolved via request [{}]: {}", flipRequest, exact);
 
-                    yield new ResolvedFlip(exact, requestPrice, flipRequest.id());
+                    yield new ResolvedFlip(exact, requestPrice, flipRequest.id(), "request");
                 }
 
                 var candidates = OrderResolver.forFlipCandidates(productId, flipVolume, storage);
                 var fallback = candidates.isEmpty() ? null : candidates.getFirst();
                 if (fallback == null) {
                     OrderRequestAPI.discard(key, flipRequest.id());
-                    Util.logMessage("%s — Flip skipped (pending request target missing & no fallback): request=%s"
-                            .formatted(origin.describe(), flipRequest.describe()));
+                    LOG.warn("Flip skipped (pending request target missing & no fallback): request={}", flipRequest);
 
                     yield null;
                 }
                 if (candidates.size() > 1) {
-                    Util.logMessage("%s — Flip ambiguous among %d candidates, choice: %s"
-                            .formatted(origin.describe(), candidates.size(), fallback.describe()));
+                    LOG.warn("Flip ambiguous among {} candidates, choice: {}", candidates.size(), fallback);
                 }
 
-                Util.logMessage("%s — Flip request target stale [%s], resolved via fallback: %s"
-                        .formatted(origin.describe(), flipRequest.describe(), fallback.describe()));
+                LOG.warn("Flip request target stale [{}], resolved via fallback: {}", flipRequest, fallback);
 
-                yield new ResolvedFlip(fallback, requestPrice, flipRequest.id());
+                yield new ResolvedFlip(fallback, requestPrice, flipRequest.id(), "stale-request-fallback");
             }
             case OrderRequestBuffer.Lookup.None() -> {
                 var candidates = OrderResolver.forFlipCandidates(productId, flipVolume, storage);
                 var fallback = candidates.isEmpty() ? null : candidates.getFirst();
                 if (fallback == null) {
-                    Util.logMessage("%s — Flip skipped (no request & no matching buy order): %s vol=%d profitPerUnit=%.4f"
-                            .formatted(origin.describe(), productId, flipVolume, profitPerUnit));
+                    LOG.debug("Flip skipped (no request & no matching buy order): {} vol={} profitPerUnit={}",
+                            productId, flipVolume,
+                            Describable.price(profitPerUnit));
 
                     yield null;
                 }
                 if (candidates.size() > 1) {
-                    Util.logMessage("%s — Flip ambiguous among %d candidates, choice: %s"
-                            .formatted(origin.describe(), candidates.size(), fallback.describe()));
+                    LOG.warn("Flip ambiguous among {} candidates, choice: {}", candidates.size(), fallback);
                 }
 
                 PriceInfo sellPrice = recoverFallbackSellPrice(fallback, event.totalProfit, flipVolume);
-                Util.logMessage("%s — Flip resolved via fallback (no request): %s"
-                        .formatted(origin.describe(), fallback.describe()));
+                LOG.debug("Flip resolved via fallback (no request): {}", fallback);
 
-                yield new ResolvedFlip(fallback, sellPrice, null);
+                yield new ResolvedFlip(fallback, sellPrice, null, "fallback");
             }
         };
         if (resolution == null) return;
@@ -137,23 +134,30 @@ public final class OrderFlippedDataSource extends BUListener {
                 ? price.pricePerItem() - matchedBuy.pricePerItem()
                 : profitPerUnit;
 
-        PlayerActionUtil.notifyAll("%s — Flipped %s %dx: buy @ %s → sell @ %s (Δprofit/unit=%.4f)".formatted(
-                origin.describe(), productId, flipVolume,
-                matchedBuy.price().describe(), price.describe(), unitProfitDelta), NotificationType.ORDERDATA);
+        LOG.debug("Flipped {} {}x: buy @ {} → sell @ {} (Δprofit/unit={})",
+                productId, flipVolume,
+                matchedBuy.price(), price, Describable.price(unitProfitDelta));
+        OrderResolutionAudit.recordFlip(
+                key,
+                OrderFlippedDataSource.class,
+                "Flipped %dx".formatted(flipVolume),
+                resolution.path(),
+                delta.buyAfter(),
+                delta.newSell());
 
         if (!(price instanceof PriceInfo.Unknown)) {
             double pricePerUnit = price.pricePerItem();
 
             if (restingVolume > 0) {
-                PlayerActionUtil.notifyAll("%s — Book place: %s %s Δ%d @ %.4f (flip)".formatted(
-                        origin.describe(), type,
-                        productId, restingVolume, pricePerUnit), NotificationType.BAZAARDATA);
+                LOG.debug("Book place: {} {} Δ{} @ {} (flip)",
+                        type, productId, restingVolume,
+                        Describable.price(pricePerUnit));
             }
 
             if (crossed > 0) {
-                PlayerActionUtil.notifyAll("%s — Book walk: %s %s Δ%d crossed ≤ %.4f (flip)".formatted(
-                        origin.describe(), oppositeType,
-                        productId, crossed, pricePerUnit), NotificationType.BAZAARDATA);
+                LOG.debug("Book walk: {} {} Δ{} crossed ≤ {} (flip)",
+                        oppositeType, productId, crossed,
+                        Describable.price(pricePerUnit));
             }
         }
 
@@ -195,13 +199,12 @@ public final class OrderFlippedDataSource extends BUListener {
 
         double raw = (totalProfit + fallback.pricePerItem() * fallback.originalAmount()) / flipVolume;
         if (!Double.isFinite(raw) || raw <= 0.0) {
-            Util.logMessage("Flip fallback sell price non-positive (%.4f) — using Unknown price for %s"
-                    .formatted(raw, fallback.describe()));
+            LOG.warn("Flip fallback sell price non-positive ({}) — using Unknown price for {}", raw, fallback);
             return PriceInfo.Unknown.INSTANCE;
         }
 
         return PriceInfo.implied(PriceInfo.truncateNum(raw), flipVolume);
     }
 
-    private record ResolvedFlip(Order targetBuy, PriceInfo sellPrice, @Nullable UUID requestId) {}
+    private record ResolvedFlip(Order targetBuy, PriceInfo sellPrice, @Nullable UUID requestId, String path) {}
 }

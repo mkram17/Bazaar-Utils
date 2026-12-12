@@ -6,7 +6,8 @@ import com.mojang.serialization.Codec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Locale;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -107,11 +108,15 @@ public enum AbbreviationScale {
 
     /** Formats {@code exactValue} with fixed decimal places and an explicit minimum scale (e.g. {@code "15.00B"}, {@code "0.50M"}). */
     public static @NotNull String formatFixed(double exactValue, int decimals, @NotNull AbbreviationScale minScale) {
+        if (!Double.isFinite(exactValue)) return Double.toString(exactValue);
+
         AbbreviationScale scale = forMagnitude(exactValue);
         if (scale.ordinal() < minScale.ordinal()) {
             scale = minScale;
         }
 
-        return String.format(Locale.US, "%." + decimals + "f%c", exactValue / scale.divisor, scale.suffix);
+        return BigDecimal.valueOf(exactValue / scale.divisor)
+                .setScale(decimals, RoundingMode.HALF_UP)
+                .toPlainString() + scale.suffix;
     }
 }

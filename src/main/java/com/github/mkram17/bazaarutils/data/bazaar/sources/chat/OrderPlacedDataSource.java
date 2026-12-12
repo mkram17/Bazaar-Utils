@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -12,11 +13,8 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
 import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
@@ -25,6 +23,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -34,6 +33,8 @@ import java.util.UUID;
 
 @DataSource
 public final class OrderPlacedDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderPlacedDataSource.class);
+
     @Subscription(priority = Priority.FIRST)
     public void onBuyOrderCreated(BazaarChatEvent.BuyOrderCreated event) {
         applyPlacement(event.product, TransactionType.BUY_ORDER, event.totalCoins, event.amount, event.receivedAt);
@@ -61,7 +62,7 @@ public final class OrderPlacedDataSource extends BUListener {
 
         var product = ProductInfo.fromDisplayName(productDisplayName).orElse(null);
         if (product == null) {
-            Util.logMessage("%s — Placement skipped (unknown product): %s".formatted(origin.describe(), productDisplayName));
+            BazaarConversions.reportUnresolvedProduct(LOG, productDisplayName);
 
             return;
         }
@@ -76,35 +77,33 @@ public final class OrderPlacedDataSource extends BUListener {
                 origin,
                 OrderPlacedDataSource.class);
 
-        var resolved = switch (lookup) {
+        ResolvedPlacement resolution = switch (lookup) {
             case OrderRequestBuffer.Lookup.Reconciled(var ignored, var by, var source) -> {
-                Util.logMessage("%s — Placement already reconciled by %s: %s %s %dx"
-                        .formatted(origin.describe(), source.getSimpleName(), productId, transaction.getSide(), volume));
+                LOG.debug("Place already reconciled earlier by {}: {} {} {}x",
+                        source.getSimpleName(), productId, transaction.getSide(), volume);
 
                 yield null;
             }
             case OrderRequestBuffer.Lookup.Pending(var placeRequest) -> {
                 PriceInfo requestPrice = placeRequest.orderInfo().orElseThrow().price();
 
-                Util.logMessage("%s — Placement resolved via request [%s]: price=%.4f"
-                        .formatted(origin.describe(), placeRequest.describe(), requestPrice.pricePerItem()));
+                LOG.debug("Placement resolved via request [{}]: price={}", placeRequest, requestPrice);
 
                 yield new ResolvedPlacement(requestPrice, placeRequest.id());
             }
             case OrderRequestBuffer.Lookup.None() -> {
                 PriceInfo fallbackPrice = transaction == TransactionType.BUY_ORDER
-                        ? recoverBuyOrderPrice(totalCoins, volume, origin)
+                        ? recoverBuyOrderPrice(totalCoins, volume)
                         : recoverSellOfferPrice(key, totalCoins, volume);
 
                 if (fallbackPrice == null) {
-                    Util.logMessage("%s — Placement skipped (no request & sell price recovery failed): %s vol=%d totalCoins=%.4f"
-                            .formatted(origin.describe(), productId, volume, totalCoins));
+                    LOG.warn("Placement skipped (no request & sell price recovery failed): {} vol={} totalCoins={}",
+                            productId, volume, Describable.price(totalCoins));
 
                     yield null;
                 }
 
-                Util.logMessage("%s — Placement resolved via fallback (no request): price=%.4f%s"
-                        .formatted(origin.describe(), fallbackPrice.pricePerItem(), fallbackPrice.isExact() ? "" : "~"));
+                LOG.debug("Placement resolved via fallback (no request): price={}", fallbackPrice);
 
                 yield new ResolvedPlacement(fallbackPrice, null);
             }
@@ -129,18 +128,24 @@ public final class OrderPlacedDataSource extends BUListener {
         int crossed = order.filledAmount();
         int restingVolume = volume - crossed;
 
-        PlayerActionUtil.notifyAll("%s — Placed: %s".formatted(origin.describe(), order.describe()), NotificationType.ORDERDATA);
+        LOG.debug("Placed: {}", order);
+        OrderResolutionAudit.record(
+                key,
+                OrderPlacedDataSource.class,
+                "Placed %dx".formatted(volume),
+                requestId != null ? "request(" + requestId.toString().substring(0, 8) + ")" : "fallback",
+                order);
 
         if (restingVolume > 0) {
-            PlayerActionUtil.notifyAll("%s — Book place: %s %s Δ%d @ %.4f%s".formatted(
-                    origin.describe(), type,
-                    productId, restingVolume, pricePerUnit, price.isExact() ? "" : "~"), NotificationType.BAZAARDATA);
+            LOG.debug("Book place: {} {} Δ{} @ {}{}",
+                    type, productId, restingVolume,
+                    Describable.price(pricePerUnit), price.isExact() ? "" : "~");
         }
 
         if (crossed > 0) {
-            PlayerActionUtil.notifyAll("%s — Book walk: %s %s Δ%d crossed ≤ %.4f".formatted(
-                    origin.describe(), oppositeType,
-                    productId, crossed, pricePerUnit), NotificationType.BAZAARDATA);
+            LOG.debug("Book walk: {} {} Δ{} crossed ≤ {}",
+                    oppositeType, productId, crossed,
+                    Describable.price(pricePerUnit));
         }
 
         var outcome = delta.mutation().apply(delta.productId(), origin);
@@ -167,11 +172,11 @@ public final class OrderPlacedDataSource extends BUListener {
         }
     }
 
-    private static PriceInfo recoverBuyOrderPrice(double totalCoins, int volume, BazaarDataOrigin origin) {
+    private static PriceInfo recoverBuyOrderPrice(double totalCoins, int volume) {
         return PriceInfo.fromDisplayedTotal(totalCoins, volume)
                 .orElseGet(() -> {
-                    Util.logMessage("%s — Buy order price inversion found no matching 0.1-tick (totalCoins=%s, vol=%d) — falling back to implied"
-                            .formatted(origin.describe(), Describable.formatPrice(totalCoins), volume));
+                    LOG.warn("Buy order price inversion found no matching 0.1-tick (totalCoins={}, vol={}) — falling back to implied",
+                            Describable.price(totalCoins), volume);
                     return PriceInfo.implied(totalCoins / volume, volume);
                 });
     }

@@ -129,23 +129,30 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         };
     }
 
+    default @NotNull String shortId() {
+        return id().toString().substring(0, 8);
+    }
+
     @Override
     default @NotNull String describe() {
         return switch (this) {
             case Place place -> "Place[%s]".formatted(place.confirmation().describe());
-            case Claim claim -> "Claim[%s %s%s projected=%s%s]".formatted(
+            case Claim claim -> "Claim[#%s %s %s%s projected=%s%s]".formatted(
+                    claim.target().shortId(),
                     claim.target().productId(), claim.target().side(),
                     claim.destination() == ClaimDestination.SACKS ? " ->sacks" : "",
                     claim.projectedClaim().isPresent() ? claim.projectedClaim().getAsInt() : "unknown",
                     claim.rejectionHint() != null ? " (" + claim.rejectionHint().describe() + ")" : "");
-            case Cancel cancel -> "Cancel[%s %s %dx@%s%s]".formatted(
+            case Cancel cancel -> "Cancel[#%s %s %s %dx@%s%s]".formatted(
+                    cancel.target().shortId(),
                     cancel.target().productId(), cancel.target().side(),
                     cancel.target().originalAmount(),
-                    cancel.target().hasKnownPrice() ? Describable.formatPrice(cancel.target().pricePerItem()) : "<unknown>",
+                    cancel.target().price().describe(),
                     cancel.rejectionHint() != null ? " (" + cancel.rejectionHint().describe() + ")" : "");
-            case Flip flip -> "Flip[%s %dx buy@%s -> sell@%s]".formatted(
+            case Flip flip -> "Flip[#%s %s %dx buy@%s -> sell@%s]".formatted(
+                    flip.target().shortId(),
                     flip.target().productId(), flip.target().unclaimedFilled(),
-                    flip.target().hasKnownPrice() ? Describable.formatPrice(flip.target().pricePerItem()) : "<unknown>",
+                    flip.target().price().describe(),
                     flip.priceInput().describe());
         };
     }

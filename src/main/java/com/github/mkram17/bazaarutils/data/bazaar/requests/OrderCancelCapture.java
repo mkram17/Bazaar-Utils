@@ -9,11 +9,11 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -34,6 +34,7 @@ import java.util.UUID;
  */
 @Module
 public final class OrderCancelCapture extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderCancelCapture.class);
 
     @Subscription(priority = Priority.LOW)
     @OnlyOnSkyBlock
@@ -53,23 +54,22 @@ public final class OrderCancelCapture extends BUListener {
 
         Order focused = HandledOrderAPI.get().orElse(null);
         if (focused == null) {
-            Util.logMessage("OrderCancelCapture: cancel click dropped (no-focused-order)");
+            LOG.debug("Cancel click dropped (no-focused-order)");
 
             return;
         }
 
         OrderRequest.CancelHint rejectionHint = match.rejectionHint();
         if (rejectionHint == null && !focused.isCancellable()) {
-            Util.logMessage("OrderCancelCapture: cancel click captured despite non-cancellable order state: " + focused.describe());
+            LOG.debug("Cancel click captured despite non-cancellable order state: {}", focused);
             rejectionHint = OrderRequest.CancelHint.UNCLAIMED_GOODS;
         } else if (rejectionHint != null) {
-            Util.logMessage("OrderCancelCapture: cancel click captured with UI hint (%s): %s"
-                    .formatted(rejectionHint.describe(), focused.describe()));
+            LOG.debug("Cancel click captured with UI hint ({}): {}", rejectionHint.describe(), focused);
         }
 
         ProfileKey key = ProfileKey.current().orElse(null);
         if (key == null) {
-            Util.logMessage("OrderCancelCapture: cancel click dropped (no-profile)");
+            LOG.debug("Cancel click dropped (no-profile)");
 
             return;
         }

@@ -7,12 +7,15 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.DebugDump;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpBuilder;
+import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpProvider;
+import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -36,25 +39,113 @@ import java.util.function.Predicate;
  */
 @Module
 public final class OrderRequestAPI extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderRequestAPI.class);
+
     private static final OrderRequestBuffer BUFFER = new OrderRequestBuffer();
+
+    @DebugDump
+    public static final DebugDumpProvider DEBUG_DUMP = DebugDumpProvider.of(DebugDumpTopic.REQUESTS, 50, OrderRequestAPI::buildDebugDump);
+
+    public static @NotNull DebugDumpBuilder.RootDump buildDebugDump() {
+        OrderRequestBuffer.DebugSnapshot snapshot = BUFFER.captureDebugSnapshot();
+        List<OrderRequestBuffer.PendingRequestSnapshot> livePending = snapshot.livePending();
+        List<OrderRequestBuffer.ReconciledTombstoneSnapshot> liveTombstones = snapshot.liveTombstones();
+        List<OrderRequestBuffer.RequestOutcome> outcomes = snapshot.recentOutcomes();
+
+        DebugDumpBuilder.RootDump root = DebugDumpBuilder.root(
+                "Bazaar Utils - Request Buffer (last " + OrderRequestBuffer.OUTCOME_HISTORY_CAPACITY + ")");
+        root.section("Live Now", live -> live
+                .field("pending", livePending.size())
+                .field("tombstones", liveTombstones.size()));
+
+        if (!livePending.isEmpty()) {
+            root.list("Live Pending", list -> {
+                for (var pending : livePending) {
+                    list.item("[%s] %s".formatted(pending.request().shortId(), pending.request().describe()), nested -> nested
+                            .field("profile", pending.profile().profileName())
+                            .field("submitted", "%s (age=%dms, ttlLeft=%dms)".formatted(
+                                    TimeUtil.formatLocalTime(pending.submittedAtMs()),
+                                    pending.ageMs(),
+                                    pending.remainingTtlMs())));
+                }
+            });
+        }
+        if (!liveTombstones.isEmpty()) {
+            root.list("Live Tombstones", list -> {
+                for (var tombstone : liveTombstones) {
+                    list.item("[%s] %s".formatted(tombstone.request().shortId(), tombstone.request().describe()), nested -> nested
+                            .field("profile", tombstone.profile().profileName())
+                            .field("winner", tombstone.winnerSource())
+                            .field("reconciled", "%s (age=%dms, ttlLeft=%dms)".formatted(
+                                    TimeUtil.formatLocalTime(tombstone.reconciledAtMs()),
+                                    tombstone.ageMs(),
+                                    tombstone.remainingTtlMs())));
+                }
+            });
+        }
+
+        root.list("Recent Outcomes (newest -> oldest)", list -> {
+            if (outcomes.isEmpty()) {
+                list.item("none");
+                return;
+            }
+
+            for (OrderRequestBuffer.RequestOutcome outcome : outcomes) {
+                String finishedAt = TimeUtil.formatTimestampWithAge(outcome.finishedAtMs());
+
+                list.item("[%s] [%s] %s".formatted(finishedAt, outcome.request().shortId(), outcome.request().describe()), nested -> {
+                    switch (outcome.kind()) {
+                        case OrderRequestBuffer.OutcomeKind.Reconciled reconciled -> {
+                            nested.field("outcome", "reconciled")
+                                    .field("submitted", "%s (latency=%dms)".formatted(
+                                            TimeUtil.formatLocalTime(outcome.submittedAtMs()), reconciled.elapsedMs()))
+                                    .field("winner", reconciled.winnerSource());
+                            if (reconciled.siblingSource() != null && reconciled.siblingDeltaMs() != null) {
+                                nested.field("sibling", "%s (+%dms)".formatted(
+                                        reconciled.siblingSource(), reconciled.siblingDeltaMs()));
+                            }
+                        }
+                        case OrderRequestBuffer.OutcomeKind.Aborted aborted -> {
+                            nested.field("outcome", "aborted")
+                                    .field("submitted", "%s (latency=%dms)".formatted(
+                                            TimeUtil.formatLocalTime(outcome.submittedAtMs()), aborted.elapsedMs()));
+                            if (aborted.reason() != null && !aborted.reason().isBlank()) {
+                                nested.field("reason", aborted.reason());
+                            }
+                        }
+                        case OrderRequestBuffer.OutcomeKind.Discarded discarded -> nested
+                                .field("outcome", "discarded")
+                                .field("submitted", "%s (latency=%dms)".formatted(
+                                        TimeUtil.formatLocalTime(outcome.submittedAtMs()), discarded.elapsedMs()));
+                        case OrderRequestBuffer.OutcomeKind.Expired expired -> nested
+                                .field("outcome", "expired")
+                                .field("submitted", "%s (ttl=%dms)".formatted(
+                                        TimeUtil.formatLocalTime(outcome.submittedAtMs()), expired.ttlMs()));
+                    }
+                });
+            }
+        });
+
+        return root;
+    }
 
     public static boolean submit(@NotNull ProfileKey key, @NotNull OrderRequest<?> request) {
         if (request instanceof OrderRequest.Targeted<?> targeted
                 && Order.findById(UserOrdersStorage.orders(key), targeted.target().id())
                         .filter(Order::isActionable)
                         .isEmpty()) {
-            Util.logMessage("OrderRequestAPI: dropped stale targeted request (target no longer actionable): " + request.describe());
+            LOG.debug("Dropped stale targeted request (target no longer actionable): {}", request);
 
             return false;
         }
 
         if (!BUFFER.submit(key, request)) {
-            Util.logMessage("OrderRequestAPI: dropped duplicate request (dedup-rejected): " + request.describe());
+            LOG.debug("Dropped duplicate request (dedup-rejected): {}", request);
 
             return false;
         }
 
-        PlayerActionUtil.notifyAll("Request submitted: " + request.describe(), NotificationType.ORDERDATA);
+        LOG.debug("Request submitted: {}", request);
 
         return true;
     }
@@ -97,7 +188,7 @@ public final class OrderRequestAPI extends BUListener {
     public static @NotNull Optional<OrderRequest<?>> abort(
             @NotNull ProfileKey key,
             @Nullable String reason) {
-        var aborted = BUFFER.abort(key);
+        var aborted = BUFFER.abort(key, reason);
 
         return reportAbort(aborted, reason, "pending request");
     }
@@ -106,7 +197,7 @@ public final class OrderRequestAPI extends BUListener {
             @NotNull ProfileKey key,
             @NotNull Predicate<OrderRequest<?>> match,
             @Nullable String reason) {
-        var aborted = BUFFER.abort(key, match);
+        var aborted = BUFFER.abort(key, match, reason);
 
         return reportAbort(aborted, reason, "matching pending request");
     }
@@ -115,7 +206,7 @@ public final class OrderRequestAPI extends BUListener {
             @NotNull ProfileKey key,
             @NotNull Class<R> type,
             @Nullable String reason) {
-        var aborted = BUFFER.abort(key, type);
+        var aborted = BUFFER.abort(key, type, reason);
 
         return reportAbort(aborted, reason, "pending " + type.getSimpleName() + " request");
     }
@@ -125,15 +216,20 @@ public final class OrderRequestAPI extends BUListener {
             @Nullable String reason,
             @NotNull String missingLabel) {
         if (aborted.isEmpty()) {
-            Util.logMessage("OrderRequestAPI: abort missed (%s) — no %s".formatted(reason, missingLabel));
+            LOG.debug("Abort missed ({}) — no {}", reason, missingLabel);
         } else {
-            if (reason != null && !reason.isBlank()) {
-                Util.logMessage("Aborted request (%s): %s".formatted(reason, aborted.get().describe()));
-            }
-            PlayerActionUtil.notifyAll("Request aborted: " + aborted.get().describe(), NotificationType.ORDERDATA);
+            logAbort(aborted.get(), reason);
         }
 
         return aborted;
+    }
+
+    private static void logAbort(@NotNull OrderRequest<?> request, @Nullable String reason) {
+        if (reason != null && !reason.isBlank()) {
+            LOG.warn("Aborted request ({}): {}", reason, request);
+        } else {
+            LOG.debug("Request aborted: {}", request);
+        }
     }
 
     @Subscription
@@ -162,6 +258,10 @@ public final class OrderRequestAPI extends BUListener {
 
     @Subscription(priority = Priority.HIGH)
     private void onProfileChange(ProfileChangeEvent ignored) {
-        BUFFER.clear();
+        OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
+
+        if (cleared.pending() > 0 || cleared.tombstones() > 0) {
+            LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on profile change", cleared.pending(), cleared.tombstones());
+        }
     }
 }

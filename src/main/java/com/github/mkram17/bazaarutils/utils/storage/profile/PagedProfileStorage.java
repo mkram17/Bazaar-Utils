@@ -1,8 +1,11 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.dumps.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
 import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
@@ -18,6 +21,7 @@ import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,6 +31,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -48,6 +53,7 @@ import java.util.stream.Stream;
  * handled per {@link StoragePolicy.CorruptionPolicy}.
  */
 public final class PagedProfileStorage<T> {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PagedProfileStorage.class);
 
     private static final Set<PagedProfileStorage<?>> INSTANCES = ConcurrentHashMap.newKeySet();
 
@@ -142,7 +148,22 @@ public final class PagedProfileStorage<T> {
                     try {
                         cache.getUnchecked(identity);
                     } catch (Exception exception) {
-                        Util.logError("Failed to eagerly warm %s for %s".formatted(fileName, identity), exception);
+                        if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST
+                                && exception.getCause() instanceof IllegalStateException) {
+                            LOG.debug("Skipping duplicate error banner for FAIL_FAST warm failure on {} ({})", fileName, identity);
+
+                            continue;
+                        }
+
+                        PlayerChat.error(
+                                LOG,
+                                "paged-profile-storage-warm-failed",
+                                "Failed to load " + fileName + " for profile " + identity,
+                                exception,
+                                ErrorReport.create()
+                                        .field("fileName", fileName)
+                                        .field("identity", identity.toString())
+                                        .attach(DebugDumpTopic.PROFILE));
                     }
                 }
             });
@@ -151,10 +172,15 @@ public final class PagedProfileStorage<T> {
 
     /** @see #PagedProfileStorage(int, String, Supplier, Function, StoragePolicy) — version 0, {@link StoragePolicy#DEFAULT}. */
     public PagedProfileStorage(@NotNull String fileName, @NotNull Supplier<@NotNull T> defaultValue, @NotNull Codec<T> codec) {
-        this(0, fileName, defaultValue, v -> codec, StoragePolicy.DEFAULT);
+        this(0, fileName, defaultValue, ignoredVersion -> codec, StoragePolicy.DEFAULT);
     }
 
-    /** Returns this identity's value, loading it from disk on first touch if not already cached. */
+    /** Returns the currently cached value for {@code identity} without triggering disk I/O or mutation. */
+    public @NotNull Optional<T> peek(@NotNull ProfileIdentity identity) {
+        return Optional.ofNullable(cache.getIfPresent(identity));
+    }
+
+    /** Returns the value for {@code identity}, loading from disk if not yet cached. */
     public @NotNull T get(@NotNull ProfileIdentity identity) {
         knownIdentities.add(identity);
         return cache.getUnchecked(identity);
@@ -260,9 +286,9 @@ public final class PagedProfileStorage<T> {
         try (Stream<Path> playerDirs = Files.list(DataStorage.DEFAULT_PATH)) {
             return playerDirs.filter(Files::isDirectory)
                     .flatMap(this::listProfilesFor)
-                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                    .collect(Collectors.toUnmodifiableSet());
         } catch (IOException exception) {
-            Util.logError("Failed to list known identities for %s".formatted(fileName), exception);
+            LOG.error("Failed to list known identities for {}", fileName, exception);
 
             return Set.of();
         }
@@ -286,6 +312,7 @@ public final class PagedProfileStorage<T> {
                     .map(name -> new ProfileIdentity(playerUuid, name))
                     .toList().stream();
         } catch (IOException exception) {
+            LOG.warn("Failed to list profiles in {} for {}", playerDir, fileName, exception);
             return Stream.empty();
         }
     }
@@ -312,7 +339,15 @@ public final class PagedProfileStorage<T> {
 
             return result.value();
         } catch (Exception exception) {
-            Util.logError("Failed to load %s for %s".formatted(fileName, identity), exception);
+            PlayerChat.error(
+                    LOG,
+                    "paged-profile-storage-load-failed",
+                    "Failed to load " + fileName + " for profile " + identity,
+                    exception,
+                    ErrorReport.create()
+                            .field("fileName", fileName)
+                            .field("identity", identity.toString())
+                            .attach(DebugDumpTopic.PROFILE));
 
             if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST) {
                 throw new IllegalStateException("Refusing to silently discard unreadable data at " + path, exception);
@@ -355,11 +390,12 @@ public final class PagedProfileStorage<T> {
 
         try {
             JsonStorageIO.writeAtomic(path, version, codec.apply(version), value);
-            Util.logMessage("Saved %s for %s".formatted(fileName, identity));
+            LOG.debug("Saved {} for {}", fileName, identity);
 
             return true;
         } catch (Exception exception) {
-            Util.logError("Failed to write %s for %s — your progress may not be saved".formatted(fileName, identity), exception);
+            LOG.warnThrottled("save-failed:" + fileName + ":" + identity, Duration.ofSeconds(60),
+                    "Failed to write {} for {} — your progress may not be saved", fileName, identity, exception);
 
             return false;
         }

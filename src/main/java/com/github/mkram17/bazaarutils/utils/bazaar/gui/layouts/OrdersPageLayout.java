@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
@@ -41,6 +42,8 @@ import java.util.function.Function;
  * Logical position {@code n} maps to screen slot {@code 10 + (n/7)*9 + (n%7)}.
  */
 public final class OrdersPageLayout {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrdersPageLayout.class);
+
     private static final int CONTENT_START = 10;
     private static final int ROW_STRIDE = 9;
     private static final int COLS = 7;
@@ -388,16 +391,16 @@ public final class OrdersPageLayout {
 
             if (!computed.equals(order.slotPosition())) {
                 movedCount++;
-                Util.logMessage("reindex %s %s @%s filled=%b %s → %s".formatted(
-                        order.productId(), order.side(), order.price().describe(),
-                        order.isFilled(), order.slotPosition().describe(), computed.describe()));
+                LOG.debug("reindex {} {} @{} filled={} {} → {}",
+                        order.productId(), order.side(), order.price(),
+                        order.isFilled(), order.slotPosition(), computed);
             }
 
             result.add(order.reanchored(computed));
         }
 
-        Util.logMessage("reindexActive — %d orders (%d anchored, %d moved)"
-                .formatted(orders.size(), sells.size() + buys.size(), movedCount));
+        LOG.debug("reindexActive — {} orders ({} anchored, {} moved)",
+                orders.size(), sells.size() + buys.size(), movedCount);
 
         return result;
     }

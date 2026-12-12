@@ -8,22 +8,25 @@ import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
+import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -32,11 +35,24 @@ import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
 import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.util.List;
 import java.util.Optional;
 
-public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionState> extends BUListener implements LoreModifier, AbstractItemModifier {
+public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionState> extends BUListener implements LoreModifier, DebuggableItemModifier {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(RestrictionHelper.class);
+
+    @DeveloperTool
+    public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
+            "tooltips/restrictions",
+            "Shows sell restriction evaluation details on tooltips."
+    );
+
+    public static boolean isDebugTooltipEnabled() {
+        return DEBUG_TOOLTIP.get();
+    }
+
     public interface RestrictionState {
         @NotNull
         ItemInfo targetItem();
@@ -98,13 +114,17 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
 
             // Refresh the "Safety clicks remaining" lore now that the count changed.
             retriggerModifier();
-            PlayerActionUtil.notifyAll(getMessage(state.get()));
+            PlayerChat.info(getMessage(state.get()));
 
             event.cancel();
             return;
         }
 
-        Util.logMessage("%s: override threshold reached (%d) — action proceeding".formatted(name, getClicksOverride()));
+        if (isRestricted) {
+            LOG.info("{}: override threshold reached ({}) — action proceeding", name, getClicksOverride());
+        } else {
+            LOG.debug("{}: unrestricted sell — action proceeding", name);
+        }
     }
 
     @Subscription(inherited = true)
@@ -113,7 +133,7 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
     @OnlyBazaarScreen(useConstraintsInterface = true)
     public void onContainerLoaded(ContainerLoadedEvent event) {
         state = makeState(event);
-        isRestricted = state.map(state -> !state.triggeredRestrictors().isEmpty()).orElse(true);
+        isRestricted = state.map(currentState -> !currentState.triggeredRestrictors().isEmpty()).orElse(true);
         clicks = 0;
     }
 
@@ -123,7 +143,7 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
 
         if (!isRestricted || remaining <= 0) return false;
 
-        return slot != null && state
+        return slot != null && !(slot.container instanceof Inventory) && state
                 .map(RestrictionState::targetItem)
                 .map(info -> info.slotIndex() == slot.getContainerSlot())
                 .orElse(false);
@@ -135,16 +155,62 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
 
         if (!isRestricted || remaining <= 0) return false;
 
+        return matchesTargetStack(stack, null);
+    }
+
+    @Override
+    public boolean isDebugEnabled() {
+        return isDebugTooltipEnabled();
+    }
+
+    @Override
+    public boolean appliesToDebug(ItemStack stack, @Nullable ScreenContext context) {
+        return matchesTargetStack(stack, context);
+    }
+
+    @Override
+    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable ScreenContext context) {
+        int threshold = getClicksOverride();
+        boolean blocked = isRestricted && clicks < threshold;
+        boolean overridden = isRestricted && clicks >= threshold;
+
+        String status = blocked
+                ? name + ": blocking (" + clicks + "/" + threshold + ")"
+                : overridden
+                ? name + ": overridden (" + clicks + "/" + threshold + ")"
+                : name + ": clear";
+
+        boolean expanded = DebuggableItemModifier.isAltDown();
+
+        tooltip.add(Component.empty());
+        tooltip.add(DebuggableItemModifier.debugHeader(status, expanded));
+
+        if (expanded) {
+            state.ifPresent(currentState -> {
+                if (currentState.triggeredRestrictors().isEmpty()) {
+                    tooltip.add(DebuggableItemModifier.debugLine("Rules", "none"));
+                } else {
+                    for (RestrictionControl<?> control : currentState.triggeredRestrictors()) {
+                        tooltip.add(DebuggableItemModifier.debugLine("Rule", control.describeRule()));
+                    }
+                }
+            });
+        }
+
+        return Result.HANDLED;
+    }
+
+    private boolean matchesTargetStack(ItemStack stack, @Nullable ScreenContext context) {
         return state.map(RestrictionState::targetItem)
                 .map(info -> {
-                    var context = ScreenManager.getInstance().currentOrNull();
-                    if (context == null) return false;
+                    var resolvedContext = context != null ? context : ScreenManager.getInstance().currentOrNull();
+                    if (resolvedContext == null) return false;
 
-                    var screen = context.as(AbstractContainerScreen.class);
+                    var screen = resolvedContext.as(AbstractContainerScreen.class);
                     if (screen.isEmpty()) return false;
 
                     for (Slot slot : screen.get().getMenu().slots) {
-                        if (slot.getContainerSlot() != info.slotIndex()) continue;
+                        if (slot.container instanceof Inventory || slot.getContainerSlot() != info.slotIndex()) continue;
 
                         ItemStack original = slot.getItem();
                         ItemStack visual = VisualItemAccessorKt.getVisualItem(original);
@@ -224,6 +290,7 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
                     if (screen.isEmpty()) return;
 
                     screen.get().getMenu().slots.stream()
+                            .filter(slot -> !(slot.container instanceof Inventory))
                             .filter(slot -> slot.getContainerSlot() == info.slotIndex())
                             .findFirst()
                             .ifPresent(slot -> {
