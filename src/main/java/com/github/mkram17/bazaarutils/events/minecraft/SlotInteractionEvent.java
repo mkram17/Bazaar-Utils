@@ -65,17 +65,50 @@ public class SlotInteractionEvent extends CancellableSkyBlockEvent {
      */
     private final boolean inPlayerInventory;
 
+    /**
+     * {@code true} when this dispatch originated from vanilla's {@code mouseReleased}
+     * Shift+Left double-click multi-slot transfer burst rather than an individual click.
+     */
+    private final boolean doubleClickBurst;
+
     public SlotInteractionEvent(
             @NotNull AbstractContainerScreen<?> screen,
             @NotNull Slot slot,
             int slotId,
             int button,
-            @NotNull ContainerInput actionType) {
+            @NotNull ContainerInput actionType,
+            boolean doubleClickBurst) {
         this.screen = screen;
         this.slot = slot;
         this.slotId = slotId;
         this.button = button;
         this.actionType = actionType;
         this.inPlayerInventory = slot.container instanceof Inventory;
+        this.doubleClickBurst = doubleClickBurst;
+    }
+
+    /**
+     * {@code true} when this interaction is an actionable container slot click —
+     * not in the player's inventory, not cancelled, not part of a {@code doubleClickBurst},
+     * not {@link ContainerInput#CLONE} or {@link ContainerInput#QUICK_CRAFT},
+     * and left/right button ({@code 0}/{@code 1})
+     * for {@link ContainerInput#PICKUP}/{@link ContainerInput#QUICK_MOVE}.
+     */
+    public boolean isContainerClick() {
+        if (inPlayerInventory || isCancelled() || doubleClickBurst) return false;
+        if (actionType == ContainerInput.CLONE || actionType == ContainerInput.QUICK_CRAFT) return false;
+
+        return (actionType != ContainerInput.PICKUP && actionType != ContainerInput.QUICK_MOVE)
+                || button == 0 || button == 1;
+    }
+
+    /** {@code true} when this interaction is a right-click ({@code button == 1}) pickup or quick-move. */
+    public boolean isRightClick() {
+        return (actionType == ContainerInput.PICKUP || actionType == ContainerInput.QUICK_MOVE) && button == 1;
+    }
+
+    /** {@code true} when this interaction is a shift-left-click ({@link ContainerInput#QUICK_MOVE} with {@code button == 0}). */
+    public boolean isShiftLeftClick() {
+        return actionType == ContainerInput.QUICK_MOVE && button == 0;
     }
 }

@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
+import com.google.common.math.DoubleMath;
 import lombok.AllArgsConstructor;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.network.chat.ClickEvent;
@@ -11,8 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
 import org.apache.logging.log4j.LogManager;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Arrays;
@@ -143,7 +142,7 @@ public class Util {
     }
 
     public static boolean genericIsSimilarValue(double value1, double value2, double tolerance) {
-        return Math.abs(value1 - value2) <= tolerance;
+        return DoubleMath.fuzzyEquals(value1, value2, tolerance);
     }
 
     public static String stripFormatCodes(String s) {
@@ -152,32 +151,6 @@ public class Util {
 
     public static String removeFormatting(String s) {
         return stripFormatCodes(s).replace(",", "").trim();
-    }
-
-    public static int parseNumber(String input) {
-        input = input.toUpperCase();
-        double value = Double.parseDouble(input.replaceAll("[^0-9.]", ""));
-
-        if (input.endsWith("K")) return (int) (value * 1_000);
-        if (input.endsWith("M")) return (int) (value * 1_000_000);
-        if (input.endsWith("B")) return (int) (value * 1_000_000_000);
-
-        return (int) value;
-    }
-
-    public static String formatNumberWithPrefix(double number) {
-        String prefix;
-        double value;
-
-        if (number >= 1_000_000_000) {
-            prefix = "B";
-            value = number / 1_000_000_000.0;
-        } else {
-            prefix = "M";
-            value = number / 1_000_000.0;
-        }
-
-        return String.format("%.2f", value) + prefix;
     }
 
     public static String extractTextAfterWord(String text, String word) {
@@ -211,11 +184,5 @@ public class Util {
 
     public static String getPrettyString(double num) {
         return String.format("%,.1f", num);
-    }
-
-    public static double truncateNum(double num) {
-        return BigDecimal.valueOf(num)
-                .setScale(1, RoundingMode.HALF_UP)
-                .doubleValue();
     }
 }
