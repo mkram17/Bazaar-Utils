@@ -2,11 +2,20 @@ package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.AbstractSoundInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.resources.sounds.TickableSoundInstance;
+import net.minecraft.client.sounds.SoundEngine;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.function.Supplier;
@@ -33,27 +42,112 @@ public final class PlayerController {
         });
     }
 
+    public static void playSound(@NotNull SoundHolder holder) {
+        holder.resolveSound().ifPresent(soundId ->
+                playSound(soundId, holder.getSoundVolume(), holder.getSoundPitch(), holder.getAudioSource())
+        );
+    }
+
     public static void playSound(@NotNull SoundEvent sound, float volume) {
+        playSound(sound.location(), volume, DEFAULT_PITCH, AudioSource.AMBIENT);
+    }
+
+    public static void playSound(@NotNull Holder<SoundEvent> soundEntry, float volume) {
+        playSound(soundEntry.value().location(), volume, DEFAULT_PITCH, AudioSource.AMBIENT);
+    }
+
+    public static void playSound(@NotNull SoundEvent sound, float volume, float pitch, @NotNull AudioSource source) {
+        playSound(sound.location(), volume, pitch, source);
+    }
+
+    public static void playSound(@NotNull Holder<SoundEvent> soundEntry, float volume, float pitch, @NotNull AudioSource source) {
+        playSound(soundEntry.value().location(), volume, pitch, source);
+    }
+
+    public static void playSound(@NotNull Identifier soundId, float volume, float pitch, @NotNull AudioSource source) {
+        boolean requiresWorld = source != AudioSource.UI;
         playSoundWithRetry(
-                "sound-unavailable",
-                () -> sound.location().toString(),
-                () -> SimpleSoundInstance.forLocalAmbience(sound, DEFAULT_PITCH, volume),
+                requiresWorld ? "sound-unavailable" : "ui-sound-unavailable",
+                soundId,
+                source,
+                volume,
+                pitch,
+                requiresWorld,
+                () -> createLocalInstance(soundId, source, volume, pitch),
                 1
         );
     }
 
-    public static void playSound(@NotNull Holder<SoundEvent> soundEntry, float volume) {
-        playSoundWithRetry(
-                "sound-holder-unavailable",
-                () -> soundEntry.unwrapKey().map(Object::toString).orElse("<unregistered>"),
-                () -> SimpleSoundInstance.forLocalAmbience(soundEntry.value(), DEFAULT_PITCH, volume),
-                1
+    /**
+     * Plays a non-attenuated client preview sound immediately on the sound manager (works on the
+     * title screen without an active world) and returns a cancellable {@link SoundInstance} handle so
+     * callers can query {@link #isSoundActive(SoundInstance)} or cancel it via {@link #stopSound(SoundInstance)}.
+     */
+    public static @Nullable SoundInstance playSoundPreview(
+            @NotNull Identifier soundId,
+            float volume,
+            float pitch,
+            @NotNull AudioSource source
+    ) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return null;
+
+        SoundManager soundManager = client.getSoundManager();
+        if (soundManager == null) return null;
+
+        PreviewSoundInstance instance = new PreviewSoundInstance(soundId, source, volume, pitch);
+        SoundEngine.PlayResult result = soundManager.play(instance);
+        LOG.trace("Preview sound {} -> {} (source={}, volume={}, pitch={})", soundId, result, source, volume, pitch);
+        return result == SoundEngine.PlayResult.NOT_STARTED ? null : instance;
+    }
+
+    public static void stopSound(@Nullable SoundInstance instance) {
+        if (instance == null) return;
+        if (instance instanceof PreviewSoundInstance preview) {
+            preview.cancel();
+        }
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.getSoundManager() == null) return;
+
+        client.getSoundManager().stop(instance);
+    }
+
+    public static boolean isSoundActive(@Nullable SoundInstance instance) {
+        if (instance == null) return false;
+        if (instance instanceof PreviewSoundInstance preview && preview.isStopped()) return false;
+        Minecraft client = Minecraft.getInstance();
+        return client != null && client.getSoundManager() != null && client.getSoundManager().isActive(instance);
+    }
+
+    private static SimpleSoundInstance createLocalInstance(
+            Identifier soundId,
+            AudioSource source,
+            float volume,
+            float pitch
+    ) {
+        return new SimpleSoundInstance(
+                soundId,
+                source.vanilla(),
+                volume,
+                pitch,
+                SoundInstance.createUnseededRandom(),
+                false,
+                0,
+                SoundInstance.Attenuation.NONE,
+                0.0,
+                0.0,
+                0.0,
+                true
         );
     }
 
     private static void playSoundWithRetry(
             String throttleKey,
-            Supplier<String> soundId,
+            Identifier soundId,
+            AudioSource source,
+            float volume,
+            float pitch,
+            boolean requiresWorld,
             Supplier<SimpleSoundInstance> instanceFactory,
             int attempt
     ) {
@@ -61,18 +155,55 @@ public final class PlayerController {
         if (client == null) return;
 
         client.execute(() -> {
-            if (client.level == null || client.player == null || client.getSoundManager() == null) {
+            SoundManager soundManager = client.getSoundManager();
+            boolean notReady = soundManager == null || (requiresWorld && (client.level == null || client.player == null));
+
+            if (notReady) {
                 if (attempt >= MAX_RETRY_ATTEMPTS) {
                     LOG.warnThrottled(throttleKey, SOUND_DROP_LOG_INTERVAL,
-                            "Dropped sound {} after {} attempts (client/world not ready)", soundId.get(), attempt);
+                            "Dropped sound {} after {} attempts (client/world not ready)", soundId, attempt);
                     return;
                 }
                 TickScheduler.schedule(RETRY_DELAY_TICKS,
-                        () -> playSoundWithRetry(throttleKey, soundId, instanceFactory, attempt + 1));
+                        () -> playSoundWithRetry(throttleKey, soundId, source, volume, pitch, requiresWorld, instanceFactory, attempt + 1));
                 return;
             }
 
-            client.getSoundManager().play(instanceFactory.get());
+            SoundEngine.PlayResult result = soundManager.play(instanceFactory.get());
+            LOG.trace("Sound {} -> {} (source={}, volume={}, pitch={})", soundId, result, source, volume, pitch);
         });
+    }
+
+    /**
+     * Tickable preview handle so {@link SoundEngine} automatically re-stops late-arriving
+     * asynchronous static/streaming audio buffers once {@link #cancel()} is called.
+     */
+    private static final class PreviewSoundInstance extends AbstractSoundInstance implements TickableSoundInstance {
+        private boolean stopped;
+
+        PreviewSoundInstance(Identifier soundId, AudioSource source, float volume, float pitch) {
+            super(soundId, source.vanilla(), SoundInstance.createUnseededRandom());
+            this.volume = volume;
+            this.pitch = pitch;
+            this.attenuation = SoundInstance.Attenuation.NONE;
+            this.relative = true;
+        }
+
+        void cancel() {
+            this.stopped = true;
+        }
+
+        @Override
+        public boolean isStopped() {
+            return stopped;
+        }
+
+        @Override
+        public boolean canPlaySound() {
+            return !stopped;
+        }
+
+        @Override
+        public void tick() {}
     }
 }
