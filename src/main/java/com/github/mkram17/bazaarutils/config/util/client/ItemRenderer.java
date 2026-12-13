@@ -1,21 +1,22 @@
 package com.github.mkram17.bazaarutils.config.util.client;
 
 import com.github.mkram17.bazaarutils.config.util.api.ItemElement;
+import com.github.mkram17.bazaarutils.config.util.client.components.options.ResetOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.ItemOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.ItemStringOptionWidget;
-import com.github.mkram17.bazaarutils.config.util.client.components.options.ResetOptionWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElementRenderer;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public record ItemRenderer(ItemElement element) implements ResourcefulConfigElementRenderer {
+public record ItemRenderer(@NotNull ItemElement element) implements ResourcefulConfigElementRenderer {
     @Override
     public Component title() {
         return element.title();
@@ -37,26 +38,23 @@ public record ItemRenderer(ItemElement element) implements ResourcefulConfigElem
 
         ItemStringOptionWidget stringWidget = new ItemStringOptionWidget(
                 entry::getString,
-                s -> {
-                    ItemStack resolved = ItemsRepo.resolve(s);
+                rawInput -> {
+                    ItemStack resolved = ItemsRepo.resolve(rawInput);
                     if (resolved == null) return false;
 
                     String resolvedId = ItemsRepo.identify(resolved);
                     if (!allowedIds.contains(resolvedId)) return false;
 
-                    entry.setString(s);
-
+                    entry.setString(rawInput);
                     return true;
                 }
         );
 
+        List<AbstractWidget> rowWidgets = List.of(itemWidget, stringWidget);
         return List.of(
                 itemWidget,
                 stringWidget,
-                ResetOptionWidget.of(() -> {
-                    entry.reset();
-                    stringWidget.reset();
-                })
+                ResetOptionWidget.forEntry(entry, rowWidgets)
         );
     }
 }
