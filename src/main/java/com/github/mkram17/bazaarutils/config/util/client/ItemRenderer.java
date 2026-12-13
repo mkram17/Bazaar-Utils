@@ -3,7 +3,8 @@ package com.github.mkram17.bazaarutils.config.util.client;
 import com.github.mkram17.bazaarutils.config.util.api.ItemElement;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.ResetOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.ItemOptionWidget;
-import com.github.mkram17.bazaarutils.config.util.client.components.options.types.ItemStringOptionWidget;
+import com.github.mkram17.bazaarutils.config.util.client.components.options.types.ResolvedStringOptionWidget;
+import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElementRenderer;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
@@ -36,7 +37,7 @@ public record ItemRenderer(@NotNull ItemElement element) implements ResourcefulC
 
         ItemOptionWidget itemWidget = new ItemOptionWidget(items, entry::getString, entry::setString);
 
-        ItemStringOptionWidget stringWidget = new ItemStringOptionWidget(
+        ResolvedStringOptionWidget stringWidget = new ResolvedStringOptionWidget(
                 entry::getString,
                 rawInput -> {
                     ItemStack resolved = ItemsRepo.resolve(rawInput);
@@ -45,8 +46,12 @@ public record ItemRenderer(@NotNull ItemElement element) implements ResourcefulC
                     String resolvedId = ItemsRepo.identify(resolved);
                     if (!allowedIds.contains(resolvedId)) return false;
 
-                    entry.setString(rawInput);
+                    entry.setString(resolvedId);
                     return true;
+                },
+                rawId -> {
+                    ItemStack resolved = ItemsRepo.resolve(rawId);
+                    return resolved != null ? Util.stripFormatCodes(resolved.getHoverName().getString()) : rawId;
                 }
         );
 
