@@ -61,7 +61,10 @@
   "bazaarutils.rconfig.ui.{}": {
     "constant.{}": {
       "search": "Search...",
-      "select": "Select"
+      "select": "Select",
+      "no_results": "No results",
+      "preview_sound": "Preview sound",
+      "stop_preview": "Stop preview"
     }
   },
 
@@ -131,6 +134,53 @@
       "runnable": "Reset",
       "confirm.title": "Reset all Bazaar Utils settings?",
       "confirm.message": "Every setting returns to its default. Bookmarks, tracked orders and daily limits are kept."
+    },
+
+    "audio_source.{}": {
+      "ui.{}": {
+        "label": "UI",
+        "hint": "UI Volume"
+      },
+      "master.{}": {
+        "label": "Master",
+        "hint": "Master Volume"
+      },
+      "players.{}": {
+        "label": "Players",
+        "hint": "Players Volume"
+      },
+      "ambient.{}": {
+        "label": "Ambient",
+        "hint": "Ambient/Environment Volume"
+      },
+      "voice.{}": {
+        "label": "Voice",
+        "hint": "Narrator/Voice Volume"
+      },
+      "blocks.{}": {
+        "label": "Blocks",
+        "hint": "Blocks Volume"
+      },
+      "hostile.{}": {
+        "label": "Hostile",
+        "hint": "Hostile Mobs Volume"
+      },
+      "neutral.{}": {
+        "label": "Friendly Mobs",
+        "hint": "Friendly Mobs Volume"
+      },
+      "weather.{}": {
+        "label": "Weather",
+        "hint": "Weather Volume"
+      },
+      "records.{}": {
+        "label": "Jukebox/Note Blocks",
+        "hint": "Jukebox/Note Blocks Volume"
+      },
+      "music.{}": {
+        "label": "Music",
+        "hint": "Music Volume"
+      }
     },
 
     "chat.{}": {
