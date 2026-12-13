@@ -5,29 +5,33 @@ import com.github.mkram17.bazaarutils.config.util.client.components.options.Sele
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.selector.ContainerCell;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.selector.ItemCell;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
+import com.teamresourceful.resourcefulconfig.client.UIConstants;
 import com.teamresourceful.resourcefulconfig.client.components.ModSprites;
+import com.teamresourceful.resourcefulconfig.client.components.base.ContainerWidget;
+import com.teamresourceful.resourcefulconfig.client.components.base.ListWidget;
 import com.teamresourceful.resourcefulconfig.client.components.options.text.TextBox;
 import com.teamresourceful.resourcefulconfig.client.utils.ListenableState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class ItemOptionWidget extends SelectorOptionWidget {
     protected static final Component SEARCH = Component.translatable("bazaarutils.rconfig.ui.constant.search");
+    protected static final Component NO_RESULTS = Component.translatable("bazaarutils.rconfig.ui.constant.no_results");
 
     private final List<ItemStack> items;
     private final Supplier<String> getter;
@@ -64,27 +68,25 @@ public class ItemOptionWidget extends SelectorOptionWidget {
     }
 
     public static class ItemSelector extends AbstractSelectorOverlay {
-        private final ItemOptionWidget source;
-
         private static final int PADDING = 4;
         private static final int SPACING = 2;
+        private static final int SCROLLBAR_RESERVE = 6;
 
         private static final int GRID_COLS = 8;
         private static final int MAX_ROWS = 5;
 
         private static final int SEARCH_HEIGHT = 14;
-        private static final int OVERLAY_WIDTH = GRID_COLS * ContainerCell.CELL_SIZE + PADDING * 2;
+        private static final int LIST_HEIGHT = MAX_ROWS * ContainerCell.CELL_SIZE;
+        private static final int OVERLAY_WIDTH = GRID_COLS * ContainerCell.CELL_SIZE + SCROLLBAR_RESERVE + PADDING * 2;
 
+        private final ItemOptionWidget source;
         private final Consumer<String> setter;
 
         private final List<ItemStack> allItems;
         private List<ItemStack> filteredItems;
 
-        private int scrollOffset = 0;
-
-        private final List<AbstractWidget> cellWidgets = new ArrayList<>();
-
         private TextBox searchBox;
+        private ItemGridListWidget gridList;
 
         public ItemSelector(ItemOptionWidget source) {
             this.source = source;
@@ -93,67 +95,42 @@ public class ItemOptionWidget extends SelectorOptionWidget {
             this.filteredItems = new ArrayList<>(allItems);
         }
 
-        private int totalRows() {
-            return (int) Math.ceil(filteredItems.size() / (double) GRID_COLS);
-        }
-
-        private int maxScroll() {
-            return Math.max(0, totalRows() - MAX_ROWS);
-        }
-
-        private int visibleRows() {
-            return Math.min(MAX_ROWS, totalRows());
-        }
-
         private int overlayHeight() {
-            return PADDING * 2 + SEARCH_HEIGHT + SPACING + MAX_ROWS * ContainerCell.CELL_SIZE;
+            return PADDING * 2 + SEARCH_HEIGHT + SPACING + LIST_HEIGHT;
         }
 
-        private void rebuildCells() {
-            cellWidgets.forEach(this::removeWidget);
-            cellWidgets.clear();
+        private void populateGrid() {
+            gridList.clear();
 
-            scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll());
-            oh = overlayHeight();
-
-            int startX = ox + PADDING;
-            int startY = oy + PADDING + SEARCH_HEIGHT + SPACING;
-            int startIndex = scrollOffset * GRID_COLS;
-
-            for (int i = 0; i < MAX_ROWS * GRID_COLS; i++) {
-                int itemIndex = startIndex + i;
-                if (itemIndex >= filteredItems.size()) break;
-
-                ItemStack stack = filteredItems.get(itemIndex);
-                int col = i % GRID_COLS;
-                int row = i / GRID_COLS;
-
-                ItemCell cell = new ItemCell(
-                        startX + col * ContainerCell.CELL_SIZE,
-                        startY + row * ContainerCell.CELL_SIZE,
-                        stack,
+            for (int start = 0; start < filteredItems.size(); start += GRID_COLS) {
+                int end = Math.min(start + GRID_COLS, filteredItems.size());
+                List<ItemStack> rowStacks = filteredItems.subList(start, end);
+                gridList.add(new ItemGridRow(
+                        rowStacks,
+                        gridList,
                         selected -> {
                             this.setter.accept(ItemsRepo.identify(selected));
                             onClose();
                         }
-                );
-                cellWidgets.add(cell);
-                addRenderableWidget(cell);
+                ));
             }
+
+            gridList.resetScroll();
         }
 
         private void applySearch(String query) {
-            String q = query.toLowerCase().trim();
-            scrollOffset = 0;
+            String normalizedQuery = query.toLowerCase(Locale.ROOT).trim();
 
             filteredItems = allItems.stream().filter(stack -> {
-                if (q.isEmpty()) return true;
+                if (normalizedQuery.isEmpty()) return true;
 
-                String name = stack.getHoverName().getString().toLowerCase();
-                String key = ItemsRepo.identify(stack).toLowerCase();
+                String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
+                String key = ItemsRepo.identify(stack).toLowerCase(Locale.ROOT);
 
-                return name.contains(q) || key.contains(q);
+                return name.contains(normalizedQuery) || key.contains(normalizedQuery);
             }).toList();
+
+            populateGrid();
         }
 
         @Override
@@ -163,58 +140,43 @@ public class ItemOptionWidget extends SelectorOptionWidget {
 
             oy = (source.getY() + source.getHeight() + SPACING + oh <= this.height)
                     ? source.getY() + source.getHeight() + SPACING
-                    : source.getY() - oh - SPACING;
+                    : Math.max(0, source.getY() - oh - SPACING);
 
             int centerX = source.getX() + source.getWidth() / 2;
-            ox = Mth.clamp(centerX - ow / 2, 0, this.width - ow);
+            ox = Mth.clamp(centerX - ow / 2, 0, Math.max(0, this.width - ow));
 
             ListenableState<String> searchState = ListenableState.of("");
-            searchState.registerListener(q -> {
-                applySearch(q);
-                rebuildCells();
-            });
+            searchState.registerListener(this::applySearch);
 
             this.searchBox = new TextBox(ow - PADDING * 2, SEARCH_HEIGHT, searchState) {
                 @Override
                 public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ModSprites.BUTTON, getX(), getY(), getWidth(), getHeight());
                     super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
-                    this.applyCursor(graphics);
                 }
             };
             this.searchBox.setPosition(ox + PADDING, oy + PADDING);
-            this.searchBox.setPlaceholder(SEARCH.getString(), 0xFF808080);
+            this.searchBox.setPlaceholder(SEARCH.getString(), UIConstants.TEXT_PARAGRAPH);
             addRenderableWidget(this.searchBox);
 
-            rebuildCells();
+            this.gridList = addRenderableWidget(new ItemGridListWidget(
+                    ox + PADDING,
+                    oy + PADDING + SEARCH_HEIGHT + SPACING,
+                    ow - PADDING * 2,
+                    LIST_HEIGHT
+            ));
+
+            populateGrid();
         }
 
         @Override
         public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
             super.extractBackground(graphics, mouseX, mouseY, delta);
 
-            if (maxScroll() > 0) {
-                int trackTop = oy + PADDING + SEARCH_HEIGHT + SPACING;
-                int trackHeight = visibleRows() * ContainerCell.CELL_SIZE;
-                int thumbHeight = Math.max(6, trackHeight * MAX_ROWS / totalRows());
-                int thumbTop = trackTop + (trackHeight - thumbHeight) * scrollOffset / Math.max(1, maxScroll());
-                graphics.fill(ox + ow - 3, trackTop, ox + ow - 1, trackTop + trackHeight, 0x44FFFFFF);
-                graphics.fill(ox + ow - 3, thumbTop, ox + ow - 1, thumbTop + thumbHeight, 0xAAFFFFFF);
+            if (filteredItems.isEmpty()) {
+                int textY = oy + PADDING + SEARCH_HEIGHT + SPACING + (LIST_HEIGHT - this.font.lineHeight) / 2;
+                graphics.centeredText(this.font, NO_RESULTS, ox + ow / 2, textY, UIConstants.TEXT_PARAGRAPH);
             }
-        }
-
-        @Override
-        public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-            if (!isOverOverlay(mouseX, mouseY)) return false;
-
-            int newOffset = Mth.clamp(scrollOffset - (int) Math.signum(scrollY), 0, maxScroll());
-
-            if (newOffset != scrollOffset) {
-                scrollOffset = newOffset;
-                rebuildCells();
-            }
-
-            return true;
         }
 
         @Override
@@ -225,6 +187,63 @@ public class ItemOptionWidget extends SelectorOptionWidget {
             }
 
             return super.charTyped(input);
+        }
+    }
+
+    private static final class ItemGridListWidget extends ListWidget {
+        public ItemGridListWidget(int x, int y, int width, int height) {
+            super(x, y, width, height);
+        }
+
+        public boolean isRowVisible(int rowY, int rowHeight) {
+            return rowY + rowHeight > getY() && rowY < getY() + getHeight();
+        }
+
+        public void resetScroll() {
+            updateLastHeight();
+            if (this.items.isEmpty()) return;
+            int currentScroll = Math.max(0, (getY() + 1) - this.items.getFirst().getY());
+            if (currentScroll > 0) {
+                super.mouseScrolled(0, 0, 0, currentScroll / 10.0);
+                updateLastHeight();
+            }
+        }
+    }
+
+    private static final class ItemGridRow extends ContainerWidget implements ListWidget.Item {
+        private final ItemGridListWidget parentList;
+        private final List<ItemCell> cells;
+
+        public ItemGridRow(List<ItemStack> stacks, ItemGridListWidget parentList, Consumer<ItemStack> onSelect) {
+            super(0, 0, stacks.size() * ContainerCell.CELL_SIZE, ContainerCell.CELL_SIZE);
+            this.parentList = parentList;
+            this.cells = new ArrayList<>(stacks.size());
+
+            for (int col = 0; col < stacks.size(); col++) {
+                ItemCell cell = new ItemCell(col * ContainerCell.CELL_SIZE, 0, stacks.get(col), onSelect);
+                this.cells.add(cell);
+                addRenderableWidget(cell);
+            }
+        }
+
+        @Override
+        protected void positionUpdated() {
+            for (int col = 0; col < cells.size(); col++) {
+                cells.get(col).setPosition(getX() + col * ContainerCell.CELL_SIZE, getY());
+            }
+        }
+
+        @Override
+        public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+            if (!parentList.isRowVisible(getY(), getHeight())) return;
+            int effectiveMouseX = parentList.isMouseOver(mouseX, mouseY) ? mouseX : -1;
+            int effectiveMouseY = parentList.isMouseOver(mouseX, mouseY) ? mouseY : -1;
+            super.extractWidgetRenderState(graphics, effectiveMouseX, effectiveMouseY, partialTicks);
+        }
+
+        @Override
+        public void setItemWidth(int width) {
+            this.setWidth(width);
         }
     }
 }
