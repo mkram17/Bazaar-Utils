@@ -67,7 +67,7 @@ public class ToggleBookmarkButton extends BUListener implements ItemButton {
 
     @Override
     public Result onButtonClicked(int button) {
-        PlayerController.playSound(BUTTON_SOUND, BUTTON_VOLUME);
+        PlayerController.playSound(this);
 
         BookmarkUtil.currentPage().ifPresent(this::toggleBookmark);
 
