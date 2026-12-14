@@ -1,0 +1,26 @@
+package com.github.mkram17.bazaarutils.utils.notifications;
+
+import com.github.mkram17.bazaarutils.utils.Describable;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Notification topic emitted across the mod.
+ * Feature domains define their own topic enums implementing this interface.
+ */
+public interface NotificationTopic extends Describable {
+    /** Stable dot-delimited identifier for config persistence and debug dumps (e.g. {@code "order.outbid"}). */
+    @NotNull String id();
+
+    /**
+     * Topic-level gate evaluated both at admission (before batching) and at dispatch.
+     * Defaults to {@link NotificationCondition#always()}.
+     */
+    default @NotNull NotificationCondition<BusPayload> condition() {
+        return NotificationCondition.always();
+    }
+
+    @Override
+    default @NotNull String describe() {
+        return id();
+    }
+}
