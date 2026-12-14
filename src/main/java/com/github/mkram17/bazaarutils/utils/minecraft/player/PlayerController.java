@@ -2,9 +2,13 @@ package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastBanner;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -40,6 +44,84 @@ public final class PlayerController {
                 client.player.connection.sendCommand(normalized);
             }
         });
+    }
+
+    public static void showToast(@NotNull ToastHolder holder) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
+
+        Runnable dispatch = () -> {
+            if (!holder.isDeliverable()) return;
+            if (client.gui == null) return;
+            ToastManager toastManager = client.gui.toastManager();
+            if (toastManager == null) return;
+
+            Object token = extractToken(holder);
+            if (token == null) {
+                toastManager.addToast(new ToastBanner(holder));
+                return;
+            }
+
+            ToastHolder toCreate = holder;
+            ToastBanner existing = toastManager.getToast(ToastBanner.class, token);
+            if (existing != null && existing.isActive()) {
+                ToastHolder next = existing.holder().merge(holder).orElse(holder);
+                if (!next.isDeliverable()) {
+                    existing.dismiss();
+                    return;
+                }
+                if (existing.apply(next, next.resetTimerOnUpdate())) {
+                    return;
+                }
+                toCreate = next;
+            }
+
+            toastManager.addToast(new ToastBanner(toCreate));
+        };
+
+        if (client.isSameThread()) {
+            dispatch.run();
+        } else {
+            client.execute(dispatch);
+        }
+    }
+
+    public static void dismissToast(@NotNull Object token) {
+        if (token == Toast.NO_TOKEN) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
+
+        Runnable dismiss = () -> {
+            if (client.gui == null) return;
+            ToastManager toastManager = client.gui.toastManager();
+            if (toastManager == null) return;
+
+            ToastBanner existing = toastManager.getToast(ToastBanner.class, token);
+            if (existing != null) {
+                existing.dismiss();
+            }
+        };
+
+        if (client.isSameThread()) {
+            dismiss.run();
+        } else {
+            client.execute(dismiss);
+        }
+    }
+
+    public static boolean isToastActive(@NotNull Object token) {
+        if (token == Toast.NO_TOKEN) return false;
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || !client.isSameThread() || client.gui == null) return false;
+        ToastManager toastManager = client.gui.toastManager();
+        if (toastManager == null) return false;
+        ToastBanner active = toastManager.getToast(ToastBanner.class, token);
+        return active != null && active.isActive();
+    }
+
+    private static @Nullable Object extractToken(@NotNull ToastHolder holder) {
+        Object token = holder.getToken().orElse(null);
+        return (token == null || token == Toast.NO_TOKEN) ? null : token;
     }
 
     public static void playSound(@NotNull SoundHolder holder) {
