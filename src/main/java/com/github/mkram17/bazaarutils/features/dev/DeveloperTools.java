@@ -41,7 +41,7 @@ public final class DeveloperTools extends DevUtils {
     private static boolean detectDevEnvironment() {
         try {
             return FabricLoader.getInstance().isDevelopmentEnvironment();
-        } catch (IllegalStateException | LinkageError ignored) {
+        } catch (IllegalStateException | NullPointerException | LinkageError ignored) {
             return false;
         }
     }
@@ -71,7 +71,7 @@ public final class DeveloperTools extends DevUtils {
 
         try {
             return FabricLoader.getInstance().getConfigDir().resolve("bazaarutils-dev.properties");
-        } catch (IllegalStateException | LinkageError exception) {
+        } catch (IllegalStateException | NullPointerException | LinkageError exception) {
             return Path.of(System.getProperty("java.io.tmpdir", "/tmp"), "bazaarutils-dev.properties");
         }
     }
