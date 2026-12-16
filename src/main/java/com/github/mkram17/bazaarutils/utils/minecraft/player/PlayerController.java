@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -67,7 +67,7 @@ public final class PlayerController {
                             "Dropped sound {} after {} attempts (client/world not ready)", soundId.get(), attempt);
                     return;
                 }
-                Util.tickExecuteLater(RETRY_DELAY_TICKS,
+                TickScheduler.schedule(RETRY_DELAY_TICKS,
                         () -> playSoundWithRetry(throttleKey, soundId, instanceFactory, attempt + 1));
                 return;
             }

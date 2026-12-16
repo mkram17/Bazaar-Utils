@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
 import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -112,7 +112,7 @@ public final class ConfigUtil {
     /** Coalesces save requests into one save after 20 client ticks; requires ticking to complete. */
     public static void scheduleConfigSave() {
         if (CONFIG_SAVE_SCHEDULED.compareAndSet(false, true)) {
-            Util.tickExecuteLater(20, () -> { // 1 second
+            TickScheduler.schedule(20, () -> { // 1 second
                 if (!CONFIG_SAVE_SCHEDULED.compareAndSet(true, false)) return;
                 CONFIGURATOR.saveConfig(BUConfig.class);
             });

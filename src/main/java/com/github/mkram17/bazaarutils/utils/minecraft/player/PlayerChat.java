@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.player;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
 import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.dumps.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -321,7 +321,7 @@ public final class PlayerChat {
             if (client.player != null) {
                 client.player.sendSystemMessage(message);
             } else if (attemptsRemaining > 1) {
-                Util.tickExecuteLater(RETRY_DELAY_TICKS, () -> sendToPlayer(message, attemptsRemaining - 1));
+                TickScheduler.schedule(RETRY_DELAY_TICKS, () -> sendToPlayer(message, attemptsRemaining - 1));
             }
         });
     }
@@ -340,7 +340,7 @@ public final class PlayerChat {
             pendingErrors.put(sourceKey, new PendingError(sourceKey, banner));
             if (!errorRetryScheduled) {
                 errorRetryScheduled = true;
-                Util.tickExecuteLater(RETRY_DELAY_TICKS, PlayerChat::sendPendingErrors);
+                TickScheduler.schedule(RETRY_DELAY_TICKS, PlayerChat::sendPendingErrors);
             }
         };
 
@@ -363,7 +363,7 @@ public final class PlayerChat {
 
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.player == null) {
-            Util.tickExecuteLater(RETRY_DELAY_TICKS, PlayerChat::sendPendingErrors);
+            TickScheduler.schedule(RETRY_DELAY_TICKS, PlayerChat::sendPendingErrors);
             return;
         }
 
