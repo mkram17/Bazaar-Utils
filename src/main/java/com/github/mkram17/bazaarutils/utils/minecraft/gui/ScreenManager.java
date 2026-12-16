@@ -18,18 +18,22 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
-import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /** Tracks screen history before assignment; recognised screen types do not guarantee loaded contents. */
 public class ScreenManager {
+    public static final String UNKNOWN_SCREEN_ID = "unknown";
+
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ScreenManager.class);
+    private static final Set<ScreenType> types = ConcurrentHashMap.newKeySet();
 
     @Getter
     private static final ScreenManager instance = new ScreenManager();
@@ -42,8 +46,6 @@ public class ScreenManager {
 
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> instance.setCurrentScreen(screen));
     }
-
-    private static final Set<ScreenType> types = ConcurrentHashMap.newKeySet();
 
     public static void register(@NotNull ScreenType type) {
         if (!types.add(type)) {
@@ -83,13 +85,20 @@ public class ScreenManager {
         return Optional.ofNullable(fallback);
     }
 
-    public static final String UNKNOWN_SCREEN_ID = "unknown";
-
     public static @NotNull String screenId(@NotNull Screen screen) {
         return String.format("%08x", System.identityHashCode(screen));
     }
 
+    private final Function<Screen, Optional<ScreenType>> matcher;
     private final ScreenHistory history = new ScreenHistory();
+
+    public ScreenManager() {
+        this(ScreenManager::matchType);
+    }
+
+    public ScreenManager(@NotNull Function<Screen, Optional<ScreenType>> matcher) {
+        this.matcher = matcher;
+    }
 
     /**
      * Retains the context of the most recently closed screen across the synchronous
@@ -121,41 +130,33 @@ public class ScreenManager {
             if (prev == null) return;
 
             // A screen closed. We check whether it is a known overlay which double nulls currentScreen
-            instance.expectingServerFollowUp = isFollowUpScreen(prev);
-            if (!instance.expectingServerFollowUp) {
-                instance.lastClosed = instance.find(prev).orElse(null);
-                instance.history.clear(); // context is gone, currentOrNull() now returns null
+            this.expectingServerFollowUp = isFollowUpScreen(prev);
+            if (!this.expectingServerFollowUp) {
+                this.lastClosed = this.find(prev).orElse(null);
+                this.history.clear(); // context is gone, currentOrNull() now returns null
             }
-            instance.logHistory("CLOSE");
+            this.logHistory("CLOSE");
 
             return;
         }
 
         // A real screen is arriving. prev=null means nothing was open before it — either
         // we're starting fresh from the game world, or a server follow-up just arrived.
-        if (prev == null && !instance.expectingServerFollowUp && !instance.history.isEmpty()) {
-            instance.history.clear();
-            instance.logHistory("CLEAR");
+        if (prev == null && !this.expectingServerFollowUp && !this.history.isEmpty()) {
+            this.history.clear();
+            this.logHistory("CLEAR");
         }
-        instance.expectingServerFollowUp = false;
-        instance.lastClosed = null;
+        this.expectingServerFollowUp = false;
+        this.lastClosed = null;
 
-        instance.setCurrentScreen(next);
+        this.setCurrentScreen(next);
     }
 
     @Subscription(priority = Priority.LAST)
     private void onScreenChangePost(@NotNull ScreenChangeEvent.Post event) {
         if (event.getNewScreen() == null) {
-            instance.lastClosed = null;
+            this.lastClosed = null;
         }
-    }
-
-    /**
-     * Returns true for screens that are known to cause the server to immediately open
-     * a follow-up screen after they close, resulting in a prev=null arrival.
-     */
-    private static boolean isFollowUpScreen(@NotNull Screen screen) {
-        return screen instanceof SignEditScreen;
     }
 
     @Subscription(priority = Priority.FIRST)
@@ -167,17 +168,17 @@ public class ScreenManager {
 
         if (resolved instanceof BazaarScreenType bst && bst.isEager()) resolved = null;
 
-        int index = instance.indexOf(screen);
+        int index = this.indexOf(screen);
         if (index < 0) return;
 
-        instance.history.set(index, new ScreenContext(screen, resolved));
-        instance.logHistory("LOADED");
+        this.history.set(index, new ScreenContext(screen, resolved));
+        this.logHistory("LOADED");
     }
 
     public void setCurrentScreen(@Nullable Screen screen) {
         if (screen == null) return;
 
-        ScreenContext context = new ScreenContext(screen, matchType(screen).orElse(null));
+        ScreenContext context = new ScreenContext(screen, matcher.apply(screen).orElse(null));
 
         // ScreenEvents.AFTER_INIT fires after setScreen — same screen instance arriving twice is a no-op
         // we no longer check for a RETYPE op as the cases were we fall to that are generally ones where
@@ -188,12 +189,8 @@ public class ScreenManager {
         logHistory("PUSH");
     }
 
-    private void logHistory(@NotNull String trigger) {
-        LOG.trace(() -> "[" + trigger.strip() + "] " + history.toBreadcrumb());
-    }
-
     public @NotNull Optional<String> currentScreenId() {
-        return current().map(context -> screenId(context.screen()));
+        return current().map(context -> String.format("%08x", System.identityHashCode(context.screen())));
     }
 
     public @NotNull String getBreadcrumb() {
@@ -235,18 +232,6 @@ public class ScreenManager {
         return Optional.empty();
     }
 
-    private int indexOf(@Nullable Screen screen) {
-        if (screen == null) return -1;
-
-        for (int i = 0; i < history.size(); i++) {
-            ScreenContext ctx = history.get(i);
-
-            if (ctx != null && ctx.screen() == screen) return i;
-        }
-
-        return -1;
-    }
-
     public @NotNull Optional<ScreenContext> findBack(@NotNull ScreenType... wanted) {
         for (int i = 1; i < history.size(); i++) {
             ScreenContext ctx = history.get(i);
@@ -270,6 +255,30 @@ public class ScreenManager {
 
     public boolean isCurrent(@NotNull ScreenType... wanted) {
         return current().map(ctx -> ctx.isAnyOf(wanted)).orElse(false);
+    }
+
+    /**
+     * Returns true for screens that are known to cause the server to immediately open
+     * a follow-up screen after they close, resulting in a prev=null arrival.
+     */
+    private static boolean isFollowUpScreen(@NotNull Screen screen) {
+        return screen instanceof SignEditScreen;
+    }
+
+    private void logHistory(@NotNull String trigger) {
+        LOG.trace(() -> "[" + trigger.strip() + "] " + history.toBreadcrumb());
+    }
+
+    private int indexOf(@Nullable Screen screen) {
+        if (screen == null) return -1;
+
+        for (int i = 0; i < history.size(); i++) {
+            ScreenContext ctx = history.get(i);
+
+            if (ctx != null && ctx.screen() == screen) return i;
+        }
+
+        return -1;
     }
 
     public static <T extends AbstractContainerMenu> @NotNull Optional<T> getMenu(@NotNull Class<T> type) {
