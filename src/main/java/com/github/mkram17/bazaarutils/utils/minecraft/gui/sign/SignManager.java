@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
@@ -101,7 +101,7 @@ public class SignManager {
             Optional<ScreenContext> context = ScreenManager.getInstance().current();
 
             if (context.isEmpty() || !(context.get().screen() instanceof SignEditScreen)) {
-                Util.tickExecuteLater(4, () -> setSignTextInternal(text, closeAfter, attemptsLeft - 1));
+                TickScheduler.schedule(4, () -> setSignTextInternal(text, closeAfter, attemptsLeft - 1));
 
                 return;
             }

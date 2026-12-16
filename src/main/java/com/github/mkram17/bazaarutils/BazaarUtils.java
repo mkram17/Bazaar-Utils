@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.generated.*;
 import com.github.mkram17.bazaarutils.misc.BUCompatibilityHelper;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
@@ -166,7 +166,7 @@ public class BazaarUtils implements ClientModInitializer {
                 BazaarUtilsLateInitModules.init();
 
                 UpdateUtil.checkForUpdates();
-                Util.tickExecuteLater(1, ItemsRepo::buildSkyBlockItemsCache);
+                TickScheduler.schedule(1, ItemsRepo::buildSkyBlockItemsCache);
                 LOG.info("Late initialization complete");
             });
         }

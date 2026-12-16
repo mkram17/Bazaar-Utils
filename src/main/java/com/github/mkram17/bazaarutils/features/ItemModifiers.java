@@ -8,7 +8,7 @@ import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsPreInitModules;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.LateInitModule;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
@@ -174,7 +174,7 @@ public class ItemModifiers extends BUListener {
             LocalPlayer player = client.player;
             if (player == null) return;
 
-            Util.tickExecuteLater(1, () -> {
+            TickScheduler.schedule(1, () -> {
                 var currentContext = ScreenManager.getInstance().currentOrNull();
 
                 reapplyInventory(player, currentContext);
