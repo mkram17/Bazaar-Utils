@@ -35,6 +35,10 @@ public class ContainerQuery {
         return new ContainerQuery(Ints.between(minInclusive, maxInclusive), item -> true);
     }
 
+    public @NotNull Ints slotRange() {
+        return slotRange;
+    }
+
     public @NotNull ContainerQuery itemType(@NotNull Item... wanted) {
         return chain(filter.and(stack -> {
             Item item = stack.getItem();

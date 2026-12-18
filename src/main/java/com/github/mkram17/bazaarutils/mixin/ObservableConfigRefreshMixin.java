@@ -13,8 +13,17 @@ public class ObservableConfigRefreshMixin {
 
     @Inject(method = "accept", at = @At("TAIL"))
     private void bazaarutils$onAccept(Object value, CallbackInfo ci) {
-        if (Minecraft.getInstance().gui.screen() instanceof ConfigScreen configScreen) {
-            configScreen.updateOptions();
-        }
+        Minecraft client = Minecraft.getInstance();
+        // Config loads during Fabric client init before Minecraft.gui is constructed.
+        if (client == null || client.gui == null) return;
+
+        Runnable refresh = () -> {
+            if (client.gui.screen() instanceof ConfigScreen configScreen) {
+                configScreen.updateOptions();
+            }
+        };
+
+        if (client.isSameThread()) refresh.run();
+        else client.execute(refresh);
     }
 }

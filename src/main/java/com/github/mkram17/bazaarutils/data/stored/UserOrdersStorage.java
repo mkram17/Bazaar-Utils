@@ -1,9 +1,9 @@
 package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
@@ -11,8 +11,9 @@ import com.mojang.serialization.Codec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
+
+import java.util.*;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
  * persisting, and bumps {@link #version()} so read-through views can detect changes.
  */
 public final class UserOrdersStorage {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(UserOrdersStorage.class);
     private static final AtomicLong VERSION = new AtomicLong();
 
     private UserOrdersStorage() {}
@@ -34,7 +36,7 @@ public final class UserOrdersStorage {
             0,
             "user_orders",
             ArrayList::new,
-            (v) -> Codec.list(Order.CODEC).xmap(ArrayList::new, ArrayList::new),
+            ignoredVersion -> Codec.list(Order.CODEC).xmap(ArrayList::new, ArrayList::new),
             new StoragePolicy(new RetentionPolicy.Resident(), StoragePolicy.LoadPolicy.EAGER, StoragePolicy.CorruptionPolicy.QUARANTINE)
     );
 
@@ -71,7 +73,6 @@ public final class UserOrdersStorage {
      * Applies {@code operation} to {@code key}'s stored order list, strips terminal
      * orders (cancelled or claimed) from the result, persists it, and returns an immutable
      * post-persist snapshot.
-     *
      */
     public static @NotNull List<Order> apply(@NotNull ProfileKey key, @NotNull StorageOp operation) {
         var identity = key.toIdentity();
@@ -81,8 +82,8 @@ public final class UserOrdersStorage {
             var transformed = operation.apply(new ArrayList<>(current));
             var filtered = transformed.stream().filter(Order::isActionable).toList();
 
-            Util.logMessage("Persist[%s]: %d → %d orders (dropped %d terminal)"
-                    .formatted(key, transformed.size(), filtered.size(), transformed.size() - filtered.size()));
+            LOG.debug("Persist[{}]: {} → {} orders (dropped {} terminal)",
+                    key, transformed.size(), filtered.size(), transformed.size() - filtered.size());
 
             current.clear();
             current.addAll(filtered);

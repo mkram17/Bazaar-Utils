@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.data.stored;
 
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.profile.ProfileIdentity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,6 +16,8 @@ import java.util.UUID;
  * itself addresses by, via {@link #toIdentity()} and {@link #of}.
  */
 public record ProfileKey(@NotNull UUID playerUuid, @NotNull String profileName) {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ProfileKey.class);
+
     public ProfileKey {
         if (profileName.isBlank()) {
             throw new IllegalArgumentException("ProfileKey profileName must not be blank");
@@ -57,7 +59,7 @@ public record ProfileKey(@NotNull UUID playerUuid, @NotNull String profileName) 
     @Nullable
     public static ProfileKey requireProfile(String context) {
         return ProfileKey.current().orElseGet(() -> {
-            Util.notifyError(context + " skipped — profile data not loaded", null);
+            LOG.warn("{} skipped — profile data not loaded", context);
 
             return null;
         });

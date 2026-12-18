@@ -107,6 +107,13 @@ public enum PricingPosition {
 
         @Override
         public @NotNull String describe() {
+            if (ahead > 0
+                    && market.equals(PriceLevel.Occupancy.EMPTY)
+                    && own.equals(PriceLevel.Occupancy.EMPTY)
+                    && subject.equals(PriceLevel.Occupancy.EMPTY)) {
+                return "ahead=%d".formatted(ahead);
+            }
+
             String base = "ahead=%d market=[%s] own=[%s]".formatted(ahead, market.describe(), own.describe());
 
             return subject.equals(PriceLevel.Occupancy.EMPTY) ? base : base + " subject=[" + subject.describe() + "]";

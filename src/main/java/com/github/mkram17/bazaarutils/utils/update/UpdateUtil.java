@@ -4,10 +4,10 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.features.dev.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import moe.nea.libautoupdate.*;
-import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.metadata.CustomValue;
@@ -16,9 +16,11 @@ import net.fabricmc.loader.api.metadata.ModMetadata;
 import java.util.concurrent.CompletableFuture;
 
 public final class UpdateUtil {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(UpdateUtil.class);
+
     private static UpdateContext updateContext;
 
-    private static UpdateContext getUpdateContext() {
+    private static synchronized UpdateContext getUpdateContext() {
         if (updateContext == null) {
             String versionTag = "v" + BazaarUtils.MOD_CONTAINER.getMetadata().getVersion().getFriendlyString();
 
@@ -75,7 +77,7 @@ public final class UpdateUtil {
 
             return newMinor > oldMinor || newMajor > oldMajor;
         } catch (Exception exception) {
-            Util.logMessage("Could not compare versions '%s' and '%s': %s".formatted(oldRaw, newRaw, exception.getMessage()));
+            LOG.warn("Could not compare versions '{}' and '{}'", oldRaw, newRaw, exception);
 
             return false;
         }
@@ -86,8 +88,8 @@ public final class UpdateUtil {
     }
 
     public static void checkForUpdates() {
-        if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
-            Util.logMessage("Skipping self-update check: development environment.");
+        if (DeveloperTools.IS_DEV) {
+            LOG.debug("Skipping self-update check: development environment.");
             return;
         }
 
@@ -98,15 +100,15 @@ public final class UpdateUtil {
             context.checkUpdate(getUpdateStream().toAutoUpdateKey())
                     .thenCompose(update -> {
                         if (!update.isUpdateAvailable()) {
-                            Util.logMessage("Already up to date.");
+                            LOG.debug("Already up to date.");
 
                             return CompletableFuture.completedFuture(null);
                         }
 
                         if (BUConfig.AUTOMATIC_UPDATES_TOGGLE) {
-                            return update.launchUpdate().thenRun(() -> PlayerActionUtil.notifyAll("Update downloaded! Restart to apply."));
+                            return update.launchUpdate().thenRun(() -> PlayerChat.info("Update downloaded! Restart to apply."));
                         } else {
-                            PlayerActionUtil.notifyAll(
+                            PlayerChat.info(
                                     "A new Bazaar Utils version is available! " +
                                             "Download it from Modrinth/GitHub, or enable auto-update in settings."
                             );
@@ -115,12 +117,16 @@ public final class UpdateUtil {
                         }
                     })
                     .exceptionally(exception -> {
-                        Util.logMessage("Update check failed: %s".formatted(exception.getMessage()));
+                        LOG.warn("Update check failed", exception);
 
                         return null;
                     });
 
-        }, BazaarUtils.BUExecutorService);
+        }, BazaarUtils.BUExecutorService).exceptionally(exception -> {
+            LOG.warn("Update check initialization failed", exception);
+
+            return null;
+        });
     }
 
     private static String stripLeadingV(String version) {
