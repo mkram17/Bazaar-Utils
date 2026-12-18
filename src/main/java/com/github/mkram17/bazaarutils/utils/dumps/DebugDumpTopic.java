@@ -15,7 +15,8 @@ public enum DebugDumpTopic {
     RESOLUTION("resolution"),
     SCREEN_HISTORY("screen", "history"),
     SCREEN_ORDERS("screen", "orders"),
-    SCREEN_SELLABLE("screen", "sellable");
+    SCREEN_SELLABLE("screen", "sellable"),
+    NOTIFICATIONS("notifications");
 
     private final @Nullable String group;
     private final @NotNull String leaf;
