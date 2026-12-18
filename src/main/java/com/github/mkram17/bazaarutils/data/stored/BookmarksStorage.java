@@ -12,7 +12,7 @@ public final class BookmarksStorage {
             0,
             ArrayList::new,
             "bookmarks",
-            v -> Codec.list(Bookmark.CODEC).xmap(ArrayList::new, ArrayList::new)
+            ignoredVersion -> Codec.list(Bookmark.CODEC).xmap(ArrayList::new, ArrayList::new)
     );
 
     private BookmarksStorage() { }

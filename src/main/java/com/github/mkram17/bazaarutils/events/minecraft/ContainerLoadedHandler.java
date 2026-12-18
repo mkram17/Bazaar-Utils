@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import net.minecraft.client.Minecraft;
@@ -70,12 +71,12 @@ public final class ContainerLoadedHandler extends BUListener {
                     new ContainerLoadedEvent(typedScreen, type, inventory, container.getTitle(), List.copyOf(containerSlots), List.copyOf(playerSlots)).post(BazaarUtils.EVENT_BUS);
                 } else if (attempts.getAndIncrement() < MAX_ATTEMPTS) {
                     // GUI not loaded, schedule the check for the next tick
-                    Util.tickExecuteLater(1, this);
+                    TickScheduler.schedule(1, this);
                 }
             }
         };
         // Schedule the first check
-        Util.tickExecuteLater(1, checkGuiLoaded);
+        TickScheduler.schedule(1, checkGuiLoaded);
     }
 
     private static boolean isItemLoading(Container inventory) {

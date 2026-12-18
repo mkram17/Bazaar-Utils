@@ -34,11 +34,11 @@ public record SlotRenderer(SlotElement element) implements ResourcefulConfigElem
 
         SlotNumberOptionWidget numberWidget = new SlotNumberOptionWidget(element);
 
-        AbstractWidget resetWidget = ResetOptionWidget.of(() -> {
-            entry.reset();
-            numberWidget.reset();
-        });
-
-        return List.of(slotWidget, numberWidget, resetWidget);
+        List<AbstractWidget> rowWidgets = List.of(slotWidget, numberWidget);
+        return List.of(
+                slotWidget,
+                numberWidget,
+                ResetOptionWidget.forEntry(entry, rowWidgets)
+        );
     }
 }

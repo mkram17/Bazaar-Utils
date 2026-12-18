@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
@@ -98,7 +98,7 @@ public class ContainerManager {
 
         int syncId = menu.get().containerId;
 
-        Util.tickExecuteLater(1, () ->
+        TickScheduler.schedule(1, () ->
                 interactionManager.handleContainerInput(syncId, slotIndex, button, ContainerInput.PICKUP, player)
         );
     }

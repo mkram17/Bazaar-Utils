@@ -5,15 +5,16 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerQue
 import lombok.AllArgsConstructor;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Function;
 
 public class BazaarSlots {
     public record BazaarSlot(
-            SlotLookup.IndexReference ref,
-            Function<ContainerQuery, ContainerQuery> builder
+            @NotNull SlotLookup.IndexReference ref,
+            @NotNull Function<ContainerQuery, ContainerQuery> builder
     ) {
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return builder.apply(ref.query(container));
         }
     }
@@ -36,9 +37,9 @@ public class BazaarSlots {
                 )
         );
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }
@@ -98,9 +99,9 @@ public class BazaarSlots {
                 )
         );
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }
@@ -115,9 +116,9 @@ public class BazaarSlots {
             )
         );
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }
@@ -150,9 +151,27 @@ public class BazaarSlots {
                 )
         );
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
+            return slot.query(container);
+        }
+    }
+
+    @AllArgsConstructor
+    public enum ORDERS_PAGE {
+        CLAIM_ALL_COINS(new BazaarSlot(
+                SlotLookup.IndexReference.negativeOffset(3),
+                (query) -> query
+                        .itemType(Items.HOPPER)
+                        .withCustomName("Claim All Coins")
+                        .withLore("Click to claim!")
+                )
+        );
+
+        public final @NotNull BazaarSlot slot;
+
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }
@@ -205,9 +224,9 @@ public class BazaarSlots {
         );
 
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }
@@ -238,9 +257,9 @@ public class BazaarSlots {
                 )
         );
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }
@@ -271,9 +290,9 @@ public class BazaarSlots {
                 )
         );
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }
@@ -304,9 +323,9 @@ public class BazaarSlots {
                 )
         );
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }
@@ -329,9 +348,9 @@ public class BazaarSlots {
                 )
         );
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }
@@ -346,9 +365,9 @@ public class BazaarSlots {
                 )
         );
 
-        public final BazaarSlot slot;
+        public final @NotNull BazaarSlot slot;
 
-        public ContainerQuery query(Container container) {
+        public @NotNull ContainerQuery query(@NotNull Container container) {
             return slot.query(container);
         }
     }

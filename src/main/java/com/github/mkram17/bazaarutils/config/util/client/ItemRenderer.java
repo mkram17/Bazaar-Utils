@@ -1,9 +1,9 @@
 package com.github.mkram17.bazaarutils.config.util.client;
 
 import com.github.mkram17.bazaarutils.config.util.api.ItemElement;
+import com.github.mkram17.bazaarutils.config.util.client.components.options.ResetOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.ItemOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.ItemStringOptionWidget;
-import com.github.mkram17.bazaarutils.config.util.client.components.options.ResetOptionWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElementRenderer;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
@@ -37,26 +37,23 @@ public record ItemRenderer(ItemElement element) implements ResourcefulConfigElem
 
         ItemStringOptionWidget stringWidget = new ItemStringOptionWidget(
                 entry::getString,
-                s -> {
-                    ItemStack resolved = ItemsRepo.resolve(s);
+                rawInput -> {
+                    ItemStack resolved = ItemsRepo.resolve(rawInput);
                     if (resolved == null) return false;
 
                     String resolvedId = ItemsRepo.identify(resolved);
                     if (!allowedIds.contains(resolvedId)) return false;
 
-                    entry.setString(s);
-
+                    entry.setString(rawInput);
                     return true;
                 }
         );
 
+        List<AbstractWidget> rowWidgets = List.of(itemWidget, stringWidget);
         return List.of(
                 itemWidget,
                 stringWidget,
-                ResetOptionWidget.of(() -> {
-                    entry.reset();
-                    stringWidget.reset();
-                })
+                ResetOptionWidget.forEntry(entry, rowWidgets)
         );
     }
 }

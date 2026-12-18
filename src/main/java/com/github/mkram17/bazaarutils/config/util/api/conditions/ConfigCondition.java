@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 
 import java.util.Optional;
 
@@ -72,6 +73,12 @@ public interface ConfigCondition {
         return instance -> !this.shouldShow(instance);
     }
 
+    final class LogHolder {
+        private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ConfigCondition.class);
+
+        private LogHolder() {}
+    }
+
     /**
      * Instantiates the given condition class via its public no-arg constructor and
      * returns the result. Fails open — returns a condition that always returns
@@ -86,8 +93,10 @@ public interface ConfigCondition {
     static ConfigCondition of(Class<? extends ConfigCondition> cls) {
         try {
             return cls.getDeclaredConstructor().newInstance();
-        } catch (Exception e) {
-            return instance -> true;
+        } catch (Exception exception) {
+            LogHolder.LOG.warn("Failed to instantiate ConfigCondition {}, failing open", cls.getName(), exception);
+
+            return TOP;
         }
     }
 

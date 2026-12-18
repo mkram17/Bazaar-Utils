@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -65,7 +66,7 @@ class PlayerActionUtilTest {
         Component latest = null;
         for (int i = 1; i <= 20; i++) {
             latest = Component.literal("Fetch failure (failures=" + i + ")").withStyle(ChatFormatting.RED);
-            PlayerActionUtil.sendErrorMessage("BazaarDataManager", latest);
+            PlayerChat.sendErrorMessage("BazaarDataManager", latest);
         }
         runClientTasks();
         assertEquals(1, retryTasks.size());
@@ -82,8 +83,8 @@ class PlayerActionUtilTest {
     void separateErrorSourcesKeepTheirOwnPendingMessages() {
         var marketError = Component.literal("Market data unavailable");
         var configError = Component.literal("Config could not be saved");
-        PlayerActionUtil.sendErrorMessage("BazaarDataManager", marketError);
-        PlayerActionUtil.sendErrorMessage("ConfigUtil", configError);
+        PlayerChat.sendErrorMessage("BazaarDataManager", marketError);
+        PlayerChat.sendErrorMessage("ConfigUtil", configError);
         runClientTasks();
         assertEquals(1, retryTasks.size());
 
@@ -97,11 +98,11 @@ class PlayerActionUtilTest {
     @Test
     void waitingForAPlayerKeepsOnlyOneScheduledRetry() {
         var message = Component.literal("Fetch failure");
-        PlayerActionUtil.sendErrorMessage("BazaarDataManager", message);
+        PlayerChat.sendErrorMessage("BazaarDataManager", message);
         runClientTasks();
         for (int i = 0; i < 3; i++) {
             retryTasks.removeFirst().run();
-            PlayerActionUtil.sendErrorMessage("BazaarDataManager", message);
+            PlayerChat.sendErrorMessage("BazaarDataManager", message);
             runClientTasks();
             assertEquals(1, retryTasks.size());
         }
@@ -117,14 +118,14 @@ class PlayerActionUtilTest {
     @Test
     void deliveredErrorsDoNotSuppressErrorsDuringALaterDisconnect() {
         var first = Component.literal("First failure");
-        PlayerActionUtil.sendErrorMessage("BazaarDataManager", first);
+        PlayerChat.sendErrorMessage("BazaarDataManager", first);
         runClientTasks();
         client.player = player;
         retryTasks.removeFirst().run();
 
         client.player = null;
         var second = Component.literal("Later failure");
-        PlayerActionUtil.sendErrorMessage("BazaarDataManager", second);
+        PlayerChat.sendErrorMessage("BazaarDataManager", second);
         runClientTasks();
         assertEquals(1, retryTasks.size());
         client.player = player;
@@ -137,11 +138,11 @@ class PlayerActionUtilTest {
 
     @Test
     void anErrorDeliveredAfterJoiningReplacesItsOlderPendingMessage() {
-        PlayerActionUtil.sendErrorMessage("BazaarDataManager", Component.literal("Old failure"));
+        PlayerChat.sendErrorMessage("BazaarDataManager", Component.literal("Old failure"));
         runClientTasks();
         client.player = player;
         var latest = Component.literal("Latest failure");
-        PlayerActionUtil.sendErrorMessage("BazaarDataManager", latest);
+        PlayerChat.sendErrorMessage("BazaarDataManager", latest);
         runClientTasks();
         retryTasks.removeFirst().run();
 
@@ -155,8 +156,8 @@ class PlayerActionUtilTest {
         client.player = player;
         var first = Component.literal("First failure");
         var second = Component.literal("Second failure");
-        PlayerActionUtil.sendErrorMessage("BazaarDataManager", first);
-        PlayerActionUtil.sendErrorMessage("BazaarDataManager", second);
+        PlayerChat.sendErrorMessage("BazaarDataManager", first);
+        PlayerChat.sendErrorMessage("BazaarDataManager", second);
         verifyNoInteractions(player);
 
         runClientTasks();

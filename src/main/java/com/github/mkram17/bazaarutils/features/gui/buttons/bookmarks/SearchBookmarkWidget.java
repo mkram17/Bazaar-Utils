@@ -3,19 +3,18 @@ package com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderUtil;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.ItemSlotButtonWidget;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import com.github.mkram17.bazaarutils.utils.SoundUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.resources.Identifier;
@@ -26,10 +25,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 public class SearchBookmarkWidget {
 
@@ -43,13 +39,15 @@ public class SearchBookmarkWidget {
         var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.values());
         if (dimensions.isEmpty()) return Collections.emptyList();
 
+        List<Bookmark> bookmarks = BookmarksStorage.INSTANCE.get();
+        if (bookmarks == null || bookmarks.isEmpty()) return Collections.emptyList();
+
         int buttonSize = ButtonsConfig.BookmarksConfig.OPEN_BOOKMARK_BUTTON.size;
         int spacing = ButtonsConfig.BookmarksConfig.OPEN_BOOKMARK_BUTTON.spacing;
         int buttonX = dimensions.get().x() + dimensions.get().backgroundWidth() + spacing;
         int currentButtonY = dimensions.get().y() + spacing;
 
         List<ItemSlotButtonWidget> widgets = new ArrayList<>();
-        List<Bookmark> bookmarks = BookmarksStorage.INSTANCE.get();
 
         for (Bookmark bookmark : bookmarks) {
             ItemStack configuredItem = bookmark.itemStack();
@@ -57,9 +55,13 @@ public class SearchBookmarkWidget {
             final ItemStack itemForButton = (configuredItem == null) ? Items.BARRIER.getDefaultInstance() : configuredItem;
             MutableComponent text = Component.literal(bookmark.name()).withStyle(ChatFormatting.BOLD);
 
+            OptionalDouble instaBuy = PriceInfo.marketPrice(bookmark.productId(), TransactionType.INSTANT_BUY);
+            OptionalDouble instaSell = PriceInfo.marketPrice(bookmark.productId(), TransactionType.INSTANT_SELL);
+
             Style style = Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false);
-            text.append(Component.literal("\nInsta Buy: " + Util.getPrettyString(OrderUtil.getPriceForPosition(bookmark.productId(), PricingPosition.MATCHED, TransactionType.of(TransactionType.Side.BUY, TransactionType.Method.INSTANT))) + " coins").setStyle(style));
-            text.append(Component.literal("\nInsta Sell: " + Util.getPrettyString(OrderUtil.getPriceForPosition(bookmark.productId(), PricingPosition.MATCHED, TransactionType.of(TransactionType.Side.SELL, TransactionType.Method.INSTANT))) + " coins").setStyle(style));
+
+            text.append(Component.literal("\nInsta Buy: " + (instaBuy.isPresent() ? Util.getPrettyString(instaBuy.getAsDouble()) + " coins" : "N/A")).setStyle(style));
+            text.append(Component.literal("\nInsta Sell: " + (instaSell.isPresent() ? Util.getPrettyString(instaSell.getAsDouble()) + " coins" : "N/A")).setStyle(style));
 
             ItemSlotButtonWidget button = new ItemSlotButtonWidget(
                     buttonX,
@@ -68,7 +70,7 @@ public class SearchBookmarkWidget {
                     SLOT_BUTTON_TEXTURES,
                     (btn) -> {
                         if (Minecraft.getInstance().hasShiftDown()) {
-                            PlayerActionUtil.notifyAll("Removed " + bookmark.name() + " bookmark from shift-click. Open Bazaar again to display changes.");
+                            PlayerChat.info("Removed " + bookmark.name() + " bookmark from shift-click. Open Bazaar again to display changes.");
                             onWidgetShiftClick(bookmark);
                         } else {
                             onWidgetLeftClick(bookmark);
@@ -92,7 +94,7 @@ public class SearchBookmarkWidget {
     }
 
     public static void onWidgetLeftClick(Bookmark bookmark) {
-        SoundUtil.playSound(ItemButton.BUTTON_SOUND, ItemButton.BUTTON_VOLUME);
+        PlayerController.playSound(ItemButton.DEFAULT_CLICK_SOUND);
 
         Optional<Integer> inventorySlot = SlotLookup.findScreenSlotByProductId(bookmark.productId());
 
@@ -101,6 +103,6 @@ public class SearchBookmarkWidget {
             return;
         }
 
-        PlayerActionUtil.runCommand("bz " + bookmark.name());
+        PlayerController.runCommand("bz " + bookmark.name());
     }
 }
