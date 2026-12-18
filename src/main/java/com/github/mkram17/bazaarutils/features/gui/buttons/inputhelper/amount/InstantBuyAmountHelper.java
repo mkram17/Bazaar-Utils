@@ -5,12 +5,11 @@ import com.github.mkram17.bazaarutils.config.util.api.SlotProviders;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ContainerSlot;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.BazaarDataUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
@@ -24,7 +23,6 @@ import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvide
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
 
-import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
@@ -83,7 +81,7 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
     @ShowIf(SignInputHelper.TransactionAmount.WhenFixedStrategy.class)
     public int fixedAmount = 1;
 
-    public TransactionType transactionType = TransactionType.of(TransactionType.Side.BUY, TransactionType.Method.INSTANT);
+    public TransactionType transactionType = TransactionType.INSTANT_BUY;
 
     @Override
     public ItemRef getItemRef() {
@@ -117,23 +115,10 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
                 .map(ItemInfo::itemStack)
                 .flatMap(TransactionPageLayout::findOptionAmount)
                 .map(value -> (int) Math.floor(value))
-                .orElse(state.playerInventory()
-                        .getNonEquipmentItems()
-                        .stream()
-                        .mapToInt(stack -> {
-                            int maxStackSize = state.productItem().itemStack().getMaxStackSize();
-                            if (stack.isEmpty()) return maxStackSize;
-
-                            boolean isSameItem = Optional.ofNullable(stack.getCustomName())
-                                    .map(Component::getString)
-                                    .flatMap(BazaarDataUtil::findProductIdOptional)
-                                    .map(id -> id.equals(state.productId()))
-                                    .orElse(false);
-
-                            return isSameItem ? maxStackSize - stack.getCount() : 0;
-                        })
-                        .sum()
-                ));
+                .orElseGet(() -> SlotLookup.remainingInventoryCapacity(
+                        state.playerInventory(),
+                        state.productItem().itemStack(),
+                        state.productInfo().getProductId())));
     }
 
     @Override
