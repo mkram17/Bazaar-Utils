@@ -6,32 +6,39 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.SingleRestrictionHelper;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.SellablePageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarLayouts;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.SellableLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.*;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 //TODO maybe color chest if it is locked
 @ItemModifier
 public class InstantSellRestrictions extends SingleRestrictionHelper<InstantSellRestrictions.InstantSellState> {
-    public record InstantSellState(
-            @NotNull
-            ItemInfo targetItem,
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(SellableLayout.class);
 
-            @NotNull
-            List<RestrictionControl<?>> triggeredRestrictors
-    ) implements SingleRestrictionHelper.RestrictionState {}
+    public InstantSellRestrictions() {
+        super("Instant Sell Restrictions");
+    }
 
     @Override
     public boolean isEnabled() {
-        return InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE && RestrictionFeature.isEnabled(RestrictionFeature.INSTANT_SELL);
+        return InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE
+                && RestrictionFeature.isEnabled(RestrictionFeature.INSTANT_SELL);
+    }
+
+    @Override
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+        return SCREENS;
     }
 
     @Override
@@ -42,17 +49,6 @@ public class InstantSellRestrictions extends SingleRestrictionHelper<InstantSell
     @Override
     protected List<RestrictionControl<?>> getRestrictors() {
         return InventoryConfig.RestrictionRules.restrictors(RestrictionTarget.INSTANT_SELL);
-    }
-
-    public InstantSellRestrictions() {
-        super("Instant Sell Restrictions");
-    }
-
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.MAIN_PAGE, BazaarScreenType.SEARCH_PAGE, BazaarScreenType.PRODUCTS_CATALOG_PAGE, BazaarScreenType.PRODUCT_PAGE);
-
-    @Override
-    public ScreenMatcher<BazaarScreenType> screenConstraints() {
-        return SCREENS;
     }
 
     @Override
@@ -66,7 +62,8 @@ public class InstantSellRestrictions extends SingleRestrictionHelper<InstantSell
 
         ScreenContext context = event.asContext();
 
-        Optional<ItemInfo> instantSellItem = SellablePageLayout.getInstantSellItem(context);
+        Optional<ItemInfo> instantSellItem = BazaarLayouts.as(context, SellableLayout.class)
+                .flatMap(layout -> layout.resolveInstantSell(context));
 
         if (instantSellItem.isEmpty()) return Optional.empty();
 
@@ -81,4 +78,9 @@ public class InstantSellRestrictions extends SingleRestrictionHelper<InstantSell
 
         return Optional.of(new InstantSellState(instantSellItem.get(), List.copyOf(triggered)));
     }
+
+    public record InstantSellState(
+            @NotNull ItemInfo targetItem,
+            @NotNull List<RestrictionControl<?>> triggeredRestrictors
+    ) implements SingleRestrictionHelper.RestrictionState {}
 }

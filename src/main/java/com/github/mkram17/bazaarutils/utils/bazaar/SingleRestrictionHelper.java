@@ -1,16 +1,17 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
+import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -21,13 +22,6 @@ import java.util.Optional;
 
 public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.RestrictionState> extends RestrictionHelper<T> {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SingleRestrictionHelper.class);
-
-    public interface RestrictionState {
-        @NotNull
-        ItemInfo targetItem();
-        @NotNull
-        List<RestrictionControl<?>> triggeredRestrictors();
-    }
 
     @Getter
     private transient int clicks = 0;
@@ -51,27 +45,28 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
     }
 
     @Override
-    protected void handleSlotClicked(SlotInteractionEvent event) {
+    protected Result handleSlotClicked(@NotNull ContainerActionEvent.Pre event) {
+        Slot slot = event.getSlot();
+        if (slot == null) return Result.UNMODIFIED;
+
         boolean isRestrictedSlot = getState().map(RestrictionState::targetItem)
-                .map(info -> info.slotIndex() == event.getSlot().getContainerSlot())
+                .map(info -> info.slotIndex() == slot.getContainerSlot())
                 .orElse(false);
 
-        if (!isRestrictedSlot) return;
+        if (!isRestrictedSlot) return Result.UNMODIFIED;
 
         if (isRestricted && clicks < getClicksOverride()) {
             clicks++;
             bumpGeneration();
 
-            // Refresh the "Safety clicks remaining" lore now that the count changed.
-            retriggerSlotModifier(event.getSlot());
+            ItemModifiers.retrigger(slot);
             T currentState = getState().get();
             PlayerChat.info(getMessage(currentState));
             LOG.info("{}: blocked sell ({}/{} clicks; rules={})",
                     name, clicks, getClicksOverride(),
                     currentState.triggeredRestrictors().stream().map(RestrictionControl::describeRule).toList());
 
-            event.cancel();
-            return;
+            return Result.CANCELLED;
         }
 
         if (isRestricted) {
@@ -79,6 +74,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
         } else {
             LOG.debug("{}: unrestricted sell — action proceeding", name);
         }
+        return Result.UNMODIFIED;
     }
 
     @Override
@@ -104,13 +100,6 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
         return appendRestrictionDebugTooltip(tooltip, isRestricted, clicks, triggered);
     }
 
-    private boolean matchesTargetSlot(@Nullable Slot slot) {
-        return slot != null && !(slot.container instanceof Inventory) && getState()
-                .map(RestrictionState::targetItem)
-                .map(info -> info.slotIndex() == slot.getContainerSlot())
-                .orElse(false);
-    }
-
     @Override
     public Result modifyLore(
             ItemStack stack,
@@ -133,5 +122,20 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
 
     protected @NotNull String getMessage(@NotNull T state) {
         return formatMessage(state.triggeredRestrictors(), getClicksOverride() - getClicks());
+    }
+
+    private boolean matchesTargetSlot(@Nullable Slot slot) {
+        return slot != null
+                && SlotZone.of(slot, slot.index).isTopContainer()
+                && getState()
+                        .map(RestrictionState::targetItem)
+                        .map(info -> info.slotIndex() == slot.getContainerSlot())
+                        .orElse(false);
+    }
+
+    public interface RestrictionState {
+        @NotNull ItemInfo targetItem();
+
+        @NotNull List<RestrictionControl<?>> triggeredRestrictors();
     }
 }

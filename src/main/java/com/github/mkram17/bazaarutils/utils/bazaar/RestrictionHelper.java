@@ -1,20 +1,22 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
-import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.utils.GenerationKeyed;
+import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInputProfile;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
@@ -22,8 +24,6 @@ import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,17 +37,13 @@ import java.util.List;
 import java.util.Optional;
 
 public abstract class RestrictionHelper<T> extends BUListener implements LoreModifier, DebuggableItemModifier, GenerationKeyed {
-    private static final EnumSet<ModifierSource> CONTAINER_ONLY_SOURCES = EnumSet.of(ModifierSource.CONTAINER);
-
     @DeveloperTool
     public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
             "tooltips/restrictions",
             "Shows sell restriction evaluation details on tooltips."
     );
 
-    public static boolean isDebugTooltipEnabled() {
-        return DEBUG_TOOLTIP.get();
-    }
+    private static final EnumSet<SlotZone> TOP_CONTAINER_ONLY = EnumSet.of(SlotZone.TOP_CONTAINER);
 
     @Getter
     protected String name;
@@ -58,48 +54,16 @@ public abstract class RestrictionHelper<T> extends BUListener implements LoreMod
     @Getter
     private transient GenerationKeyed.Token generation = GenerationKeyed.Token.initial();
 
-    protected final void bumpGeneration() {
-        generation = generation.next();
-    }
-
-    protected void resetState() {
-        state = Optional.empty();
-        bumpGeneration();
-    }
-
     public RestrictionHelper(@NotNull String name) {
         super();
         this.name = name;
     }
-
-    protected abstract int getClicksOverride();
-    protected abstract String getMessagePrefix();
-    protected abstract List<RestrictionControl<?>> getRestrictors();
-    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
-    protected abstract void onStateLoaded(@NotNull Optional<T> loaded);
-    protected abstract void handleSlotClicked(@NotNull SlotInteractionEvent event);
-
 
     @Subscription(inherited = true)
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
     public final void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
         resetState();
-    }
-
-    // Subscribes to the local SlotInteractionEvent rather than SkyblockAPI's mouse-only
-    // SlotClickEvent so keyboard-driven interactions (hotbar number keys, drop key, ...) are also
-    // gated — the whole point of the restriction is to prevent accidental irreversible sells.
-    @Subscription(inherited = true)
-    @OnlyWhenEnabled
-    @OnlyOnSkyBlock
-    @OnlyBazaarScreen(useConstraintsInterface = true)
-    public final void onSlotClicked(@NotNull SlotInteractionEvent event) {
-        // Restriction helpers only operate on container slots; player-inventory indices (0–35)
-        // overlap container indices and are never restricted.
-        if (event.isInPlayerInventory()) return;
-
-        handleSlotClicked(event);
     }
 
     @Subscription(inherited = true)
@@ -112,10 +76,16 @@ public abstract class RestrictionHelper<T> extends BUListener implements LoreMod
         bumpGeneration();
     }
 
-    // Bazaar restriction helpers only operate on container slots and never on player inventory.
+    // Runs at LOW priority so higher-priority modifiers (such as PriceCharts) run first
+    // without burning safety clicks.
     @Override
-    public final EnumSet<ModifierSource> getModifierSources() {
-        return CONTAINER_ONLY_SOURCES;
+    public int getPriority() {
+        return Priority.LOW;
+    }
+
+    @Override
+    public final EnumSet<SlotZone> getSlotZones() {
+        return TOP_CONTAINER_ONLY;
     }
 
     @Override
@@ -126,6 +96,50 @@ public abstract class RestrictionHelper<T> extends BUListener implements LoreMod
     @Override
     public ModifyIndicator.IndicatorPlacement indicatorPlacement() {
         return ModifyIndicator.IndicatorPlacement.AT_MODIFICATION;
+    }
+
+    @Override
+    public final Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
+        if (!event.getZone().isTopContainer()
+                || event.isDoubleClickBurst()
+                || !isActionGated(event.getAction())) {
+            return Result.UNMODIFIED;
+        }
+
+        return handleSlotClicked(event);
+    }
+
+    public static boolean isDebugTooltipEnabled() {
+        return DEBUG_TOOLTIP.get();
+    }
+
+    protected abstract int getClicksOverride();
+
+    protected abstract String getMessagePrefix();
+
+    protected abstract List<RestrictionControl<?>> getRestrictors();
+
+    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
+
+    protected abstract void onStateLoaded(@NotNull Optional<T> loaded);
+
+    protected abstract Result handleSlotClicked(@NotNull ContainerActionEvent.Pre event);
+
+    /**
+     * Returns {@code true} if {@code action} triggers the restricted Hypixel control and should
+     * count against / be blocked by safety clicks. Defaults to {@link BazaarInputProfile#STANDARD_BUTTON}.
+     */
+    protected boolean isActionGated(@NotNull ContainerAction action) {
+        return BazaarInputProfile.STANDARD_BUTTON.test(action);
+    }
+
+    protected final void bumpGeneration() {
+        generation = generation.next();
+    }
+
+    protected void resetState() {
+        state = Optional.empty();
+        bumpGeneration();
     }
 
     protected @NotNull Result applySafetyClicksLore(@NotNull List<Component> lore, int remaining) {
@@ -205,19 +219,5 @@ public abstract class RestrictionHelper<T> extends BUListener implements LoreMod
                     case VOLUME -> otherItems.volume() > doubleControl.getAmount();
                 })
                 .toList();
-    }
-
-    protected void retriggerSlotModifier(@NotNull Slot slot) {
-        // Restriction helpers only operate on container slots (never player inventory).
-        if (slot.container instanceof Inventory) return;
-
-        var context = ScreenManager.getInstance().currentOrNull();
-        if (context == null) return;
-
-        ItemStack stack = slot.getItem();
-        if (stack == null || stack.isEmpty()) return;
-
-        ItemModifiers.clear(stack);
-        ItemModifiers.tryModify(stack, ModifierSource.CONTAINER, context, slot);
     }
 }
