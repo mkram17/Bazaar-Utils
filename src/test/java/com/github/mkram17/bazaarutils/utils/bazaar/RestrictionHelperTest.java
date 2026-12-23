@@ -159,7 +159,7 @@ class RestrictionHelperTest {
         }
     }
 
-    private static final class TestRestrictionHelper extends RestrictionHelper<RestrictionHelper.RestrictionState> {
+    private static final class TestRestrictionHelper extends SingleRestrictionHelper<SingleRestrictionHelper.RestrictionState> {
         private final int safetyClicks;
         private final boolean restricted;
 
