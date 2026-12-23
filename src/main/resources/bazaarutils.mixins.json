@@ -7,15 +7,16 @@
     "defaultRequire": 1
   },
   "client": [
-    "GuiMixin",
     "AccessorAbstractContainerScreen",
     "AccessorScreen",
     "AccessorSignEditScreen",
+    "AccessorSkyBlockBazaarReply",
     "AccessorToastInstance",
     "DrawContentMixin",
+    "GuiMixin",
     "MixinAbstractContainerScreen",
+    "MixinMultiPlayerGameMode",
     "MixinSignEditScreen",
-    "AccessorSkyBlockBazaarReply",
     "ToastManagerMixin"
   ],
   "mixins": [
