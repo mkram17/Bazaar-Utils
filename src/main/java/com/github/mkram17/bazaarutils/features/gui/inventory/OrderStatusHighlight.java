@@ -3,7 +3,6 @@ package com.github.mkram17.bazaarutils.features.gui.inventory;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.GenerationKeyed;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
@@ -19,21 +18,20 @@ import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.StackStateCache;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
-import com.google.common.collect.MapMaker;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentMap;
 
 @ItemModifier
 public class OrderStatusHighlight implements LoreModifier, SlotHighlight, DebuggableItemModifier {
@@ -98,16 +96,20 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         }
     }
 
-    private record CachedState(
-            @NotNull GenerationKeyed.Token generation,
-            @Nullable Order order,
+    private record ResolvedOrder(
+            @NotNull Order order,
+            boolean selfOutbid,
             @NotNull Optional<HighlightState> highlight,
             @NotNull OptionalDouble outbidMarketPrice
     ) {
-        static final CachedState EMPTY = new CachedState(GenerationKeyed.Token.initial(), null, Optional.empty(), OptionalDouble.empty());
+        @NotNull ResolvedOrder withOrder(@NotNull Order updated) {
+            return new ResolvedOrder(updated, selfOutbid, highlight, outbidMarketPrice);
+        }
     }
 
-    private final ConcurrentMap<ItemStack, CachedState> cache = new MapMaker().weakKeys().makeMap();
+    private final StackStateCache<ResolvedOrder> cache = StackStateCache.of(
+            StackStateCache.Generation.of(RenderedOrdersAPI::generation)
+                    .and(() -> InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE));
 
     @Override
     public boolean isEnabled() {
@@ -137,12 +139,12 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
 
     @Override
     public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        return resolve(slot).highlight().isPresent();
+        return resolve(stack, slot).flatMap(ResolvedOrder::highlight).isPresent();
     }
 
     @Override
     public Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot) {
-        return resolve(slot).highlight().map(HighlightState::color);
+        return resolve(stack, slot).flatMap(ResolvedOrder::highlight).map(HighlightState::color);
     }
 
     @Override
@@ -153,10 +155,10 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
             @Nullable Slot slot,
             @Nullable ScreenContext context
     ) {
-        var entry = resolve(slot);
-        var order = entry.order();
+        var entry = resolve(stack, slot).orElse(null);
+        if (entry == null) return Result.UNMODIFIED;
         var highlight = entry.highlight().orElse(null);
-        if (order == null || highlight == null) return Result.UNMODIFIED;
+        if (highlight == null) return Result.UNMODIFIED;
 
         return withMerger(lore, merger -> {
             merger.copy();
@@ -182,13 +184,14 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
 
     @Override
     public boolean appliesToDebug(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        return resolve(slot).order() != null;
+        return resolve(stack, slot).isPresent();
     }
 
     @Override
     public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context) {
-        var order = resolve(slot).order();
-        if (order == null) return Result.UNMODIFIED;
+        var entry = resolve(stack, slot).orElse(null);
+        if (entry == null) return Result.UNMODIFIED;
+        var order = entry.order();
 
         boolean expanded = DebuggableItemModifier.isAltDown();
 
@@ -227,36 +230,32 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         return price.isPresent() ? Describable.formatPrice(price.getAsDouble()) : "—";
     }
 
-    private @Nullable CachedState resolve(@Nullable Slot slot) {
-        if (slot == null) return CachedState.EMPTY;
+    private @NotNull Optional<ResolvedOrder> resolve(@NotNull ItemStack stack, @Nullable Slot slot) {
+        if (slot == null) return Optional.empty();
+        return cache.resolve(stack, slot, OrderStatusHighlight::computeState);
+    }
 
-        ItemStack key = slot.getItem();
-        if (key.isEmpty()) return CachedState.EMPTY;
-
-        GenerationKeyed.Token generation = RenderedOrdersAPI.generation();
-        CachedState cached = cache.get(key);
-        if (cached != null && cached.generation() == generation) return cached;
-
+    private static @Nullable Optional<ResolvedOrder> computeState(@NotNull ItemStack ignored, @NotNull Slot slot, @NotNull Optional<ResolvedOrder> previous) {
         Order order = RenderedOrdersAPI.get(slot.getContainerSlot()).orElse(null);
-        if (cached != null && order != null && cached.order() != null
-                && cached.order().id().equals(order.id())
-                && cached.order().status().equals(order.status())) {
-            CachedState carried = new CachedState(generation, order, cached.highlight(), cached.outbidMarketPrice());
-            cache.put(key, carried);
-            return carried;
+        if (order == null) return Optional.empty();
+
+        boolean selfOutbid = InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE;
+        if (previous.isPresent()
+                && previous.get().selfOutbid() == selfOutbid
+                && previous.get().order().id().equals(order.id())
+                && previous.get().order().status().equals(order.status())) {
+            return Optional.of(previous.get().withOrder(order));
         }
 
-        Optional<HighlightState> highlight = order != null ? HighlightState.create(order) : Optional.empty();
+        Optional<HighlightState> highlight = HighlightState.create(order);
         OptionalDouble outbidMarketPrice = highlight
                 .filter(state -> state instanceof HighlightState.Unsettled(var pos) && pos == PricingPosition.OUTBID)
-                .map(ignored -> PriceInfo.marketPrice(
+                .map(ignoredState -> PriceInfo.marketPrice(
                         order.productId(),
                         TransactionType.of(order.side(), TransactionType.Method.ORDER)))
                 .orElse(OptionalDouble.empty());
 
-        CachedState computed = new CachedState(generation, order, highlight, outbidMarketPrice);
-        cache.put(key, computed);
-        return computed;
+        return Optional.of(new ResolvedOrder(order, selfOutbid, highlight, outbidMarketPrice));
     }
 
     private static @NotNull Component styledText(@NotNull String content, int rgb, boolean bold) {
