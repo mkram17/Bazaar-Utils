@@ -15,7 +15,7 @@ import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
@@ -129,7 +129,7 @@ public final class OrderClaimCapture extends BUListener implements ScreenConstra
         UserOrdersStorage.active(key).stream()
                 .filter(Order::isSellOffer)
                 .filter(Order::hasUnclaimedFill)
-                .sorted(OrdersPageLayout.BY_DISPLAY_ORDER)
+                .sorted(OrdersPageGrid.BY_DISPLAY_ORDER)
                 .forEach(order -> OrderRequestAPI.submit(
                         key,
                         new OrderRequest.Claim(UUID.randomUUID(), now, order, OptionalInt.of(order.unclaimedFilled()))));
