@@ -12,7 +12,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtur
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.Result;
@@ -79,9 +78,6 @@ class MultiRestrictionHelperTest {
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 
     @RegisterExtension
-    final VisualItemFixture visualItems = VisualItemFixture.extension();
-
-    @RegisterExtension
     final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
 
     @RegisterExtension
@@ -125,7 +121,7 @@ class MultiRestrictionHelperTest {
             assertTrue(helper.appliesTo(scene.infoB().itemStack(), scene.slotB(), scene.context()));
             RestrictionAssertions.assertSafetyClicksPatch(helper.patchComponents(scene.infoB().itemStack(), scene.slotB()), 2);
             List<Component> loreB = RestrictionFixtures.mutableLore("Slot B", "Body B");
-            assertEquals(Result.HANDLED, modifyLoreFor(helper, scene.infoB().itemStack(), loreB, scene.context()));
+            assertEquals(Result.HANDLED, modifyLoreFor(helper, scene.infoB().itemStack(), loreB, scene.slotB(), scene.context()));
             RestrictionAssertions.assertSafetyClicksLore(loreB, "Slot B", 2, true, List.of("Body B"));
 
             // Tracked-but-clear and untracked slots proceed immediately.
@@ -169,7 +165,7 @@ class MultiRestrictionHelperTest {
             assertFalse(helper.appliesTo(scene.infoA().itemStack(), scene.slotA(), scene.context()));
 
             List<Component> tooltip = RestrictionFixtures.mutableLore("Slot A");
-            assertEquals(Result.HANDLED, appendDebugFor(helper, scene.infoA().itemStack(), tooltip, scene.context()));
+            assertEquals(Result.HANDLED, appendDebugFor(helper, scene.infoA().itemStack(), tooltip, scene.slotA(), scene.context()));
             RestrictionAssertions.assertDebugTooltip(tooltip, 1, "Multi sell: overridden (0/0)", false, List.of());
         }
 
@@ -225,9 +221,9 @@ class MultiRestrictionHelperTest {
             if (testCase.expectSlotATrackedClear()) {
                 assertEquals(List.of(), helper.getComputedRestrictions().get(scene.infoA()));
                 assertFalse(helper.appliesTo(scene.infoA().itemStack(), scene.slotA(), scene.context()));
-                assertTrue(appliesToDebugFor(helper, scene.infoA().itemStack(), scene.context()));
+                assertTrue(appliesToDebugFor(helper, scene.infoA().itemStack(), scene.slotA(), scene.context()));
             } else {
-                assertFalse(appliesToDebugFor(helper, scene.infoA().itemStack(), scene.context()));
+                assertFalse(appliesToDebugFor(helper, scene.infoA().itemStack(), scene.slotA(), scene.context()));
             }
         }
 
@@ -346,10 +342,19 @@ class MultiRestrictionHelperTest {
             // 4. patchComponents(stack, playerSlot) is empty.
             RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.infoA().itemStack(), scene.playerOverlapSlotA()));
 
-            // 5. findContainerSlot never returns the player slot (even with a player-only reference).
-            ItemStack playerOnlyStack = ItemInfoFixtures.itemStack("Only In Player");
-            scene.playerInventory().setItem(SLOT_B, playerOnlyStack);
-            assertTrue(helper.findContainerSlot(playerOnlyStack, scene.context()).isEmpty());
+            // 5. Debug and lore modification ignore the player slot even when holding the same reference.
+            assertFalse(appliesToDebugFor(helper, scene.infoA().itemStack(), scene.playerOverlapSlotA(), scene.context()));
+            assertEquals(
+                    Result.UNMODIFIED,
+                    modifyLoreFor(
+                            helper,
+                            scene.infoA().itemStack(),
+                            RestrictionFixtures.mutableLore("Slot A", "Body A"),
+                            scene.playerOverlapSlotA(),
+                            scene.context()));
+            List<Component> playerDebug = RestrictionFixtures.mutableLore("Slot A");
+            assertEquals(Result.UNMODIFIED, appendDebugFor(helper, scene.infoA().itemStack(), playerDebug, scene.playerOverlapSlotA(), scene.context()));
+            assertEquals(1, playerDebug.size());
 
             // 6. retriggerSlotModifier on player slot produces zero ItemModifiers calls.
             itemModifiers.clear();
@@ -376,39 +381,39 @@ class MultiRestrictionHelperTest {
             assertTrue(helper.appliesTo(scene.infoA().itemStack(), scene.slotA(), scene.context()));
             RestrictionAssertions.assertSafetyClicksPatch(helper.patchComponents(scene.infoA().itemStack(), scene.slotA()), 2);
             List<Component> loreA = RestrictionFixtures.mutableLore("Slot A", "Body A");
-            assertEquals(Result.HANDLED, modifyLoreFor(helper, scene.infoA().itemStack(), loreA, scene.context()));
+            assertEquals(Result.HANDLED, modifyLoreFor(helper, scene.infoA().itemStack(), loreA, scene.slotA(), scene.context()));
             RestrictionAssertions.assertSafetyClicksLore(loreA, "Slot A", 2, true, List.of("Body A"));
-            assertTrue(appliesToDebugFor(helper, scene.infoA().itemStack(), scene.context()));
+            assertTrue(appliesToDebugFor(helper, scene.infoA().itemStack(), scene.slotA(), scene.context()));
             List<Component> debugA = RestrictionFixtures.mutableLore("Slot A");
-            assertEquals(Result.HANDLED, appendDebugFor(helper, scene.infoA().itemStack(), debugA, scene.context()));
+            assertEquals(Result.HANDLED, appendDebugFor(helper, scene.infoA().itemStack(), debugA, scene.slotA(), scene.context()));
             RestrictionAssertions.assertDebugTooltip(debugA, 1, "Multi sell: blocking (0/2)", true, List.of("Rule: PRICE > 100.0"));
 
             // Tracked-but-clear slot: modifiers off, debug ON showing clear + Rules: none.
             assertFalse(helper.appliesTo(scene.clearInfo().itemStack(), scene.clearSlot(), scene.context()));
             RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.clearInfo().itemStack(), scene.clearSlot()));
-            assertEquals(Result.UNMODIFIED, modifyLoreFor(helper, scene.clearInfo().itemStack(), RestrictionFixtures.mutableLore("Clear Slot", "Body C"), scene.context()));
-            assertTrue(appliesToDebugFor(helper, scene.clearInfo().itemStack(), scene.context()));
+            assertEquals(Result.UNMODIFIED, modifyLoreFor(helper, scene.clearInfo().itemStack(), RestrictionFixtures.mutableLore("Clear Slot", "Body C"), scene.clearSlot(), scene.context()));
+            assertTrue(appliesToDebugFor(helper, scene.clearInfo().itemStack(), scene.clearSlot(), scene.context()));
             List<Component> debugClear = RestrictionFixtures.mutableLore("Clear Slot");
-            assertEquals(Result.HANDLED, appendDebugFor(helper, scene.clearInfo().itemStack(), debugClear, scene.context()));
+            assertEquals(Result.HANDLED, appendDebugFor(helper, scene.clearInfo().itemStack(), debugClear, scene.clearSlot(), scene.context()));
             RestrictionAssertions.assertDebugTooltip(debugClear, 1, "Multi sell: clear", true, List.of("Rules: none"));
 
             // Untracked slot: modifiers off AND debug off (Result.UNMODIFIED).
             assertFalse(helper.appliesTo(scene.untrackedStack(), scene.untrackedSlot(), scene.context()));
             RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.untrackedStack(), scene.untrackedSlot()));
-            assertEquals(Result.UNMODIFIED, modifyLoreFor(helper, scene.untrackedStack(), RestrictionFixtures.mutableLore("Untracked Slot", "Body U"), scene.context()));
-            assertFalse(appliesToDebugFor(helper, scene.untrackedStack(), scene.context()));
+            assertEquals(Result.UNMODIFIED, modifyLoreFor(helper, scene.untrackedStack(), RestrictionFixtures.mutableLore("Untracked Slot", "Body U"), scene.untrackedSlot(), scene.context()));
+            assertFalse(appliesToDebugFor(helper, scene.untrackedStack(), scene.untrackedSlot(), scene.context()));
             List<Component> debugUntracked = RestrictionFixtures.mutableLore("Untracked Slot");
-            assertEquals(Result.UNMODIFIED, appendDebugFor(helper, scene.untrackedStack(), debugUntracked, scene.context()));
+            assertEquals(Result.UNMODIFIED, appendDebugFor(helper, scene.untrackedStack(), debugUntracked, scene.untrackedSlot(), scene.context()));
             assertEquals(1, debugUntracked.size());
         }
     }
 
     @Nested
-    @DisplayName("Null-slot stack fallback")
-    class NullSlotStackFallback {
+    @DisplayName("Null slot rejection")
+    class NullSlotRejection {
         @Test
-        @DisplayName("resolves canonical and visual stacks when slot is null")
-        void resolvesCanonicalAndVisualStacksWhenSlotNull() {
+        @DisplayName("returns inactive results across all modifier and debug hooks when slot is null")
+        void returnsInactiveWhenSlotNull() {
             MultiScene scene = openScene();
             TestMultiRestrictionHelper helper = eventBus.register(new TestMultiRestrictionHelper("Multi sell", 2));
             helper.restrictionsToCompute = Map.of(
@@ -416,18 +421,23 @@ class MultiRestrictionHelperTest {
                     scene.clearInfo(), List.of());
             loadContainer(scene);
 
-            ItemStack visualA = ItemInfoFixtures.itemStack("Visual A");
-            visualItems.setVisualItem(scene.infoA().itemStack(), visualA);
-
-            assertTrue(helper.appliesTo(scene.infoA().itemStack(), null, scene.context()));
-            assertTrue(helper.appliesTo(visualA, null, scene.context()));
-            assertTrue(helper.appliesTo(scene.infoA().itemStack()));
-            assertTrue(helper.appliesTo(visualA));
-            RestrictionAssertions.assertSafetyClicksPatch(helper.patchComponents(scene.infoA().itemStack(), null), 2);
-            RestrictionAssertions.assertSafetyClicksPatch(helper.patchComponents(visualA, null), 2);
+            assertFalse(helper.appliesTo(scene.infoA().itemStack(), null, scene.context()));
+            assertFalse(appliesToDebugFor(helper, scene.infoA().itemStack(), null, scene.context()));
+            assertEquals(
+                    Result.UNMODIFIED,
+                    modifyLoreFor(
+                            helper,
+                            scene.infoA().itemStack(),
+                            RestrictionFixtures.mutableLore("Slot A", "Body A"),
+                            null,
+                            scene.context()));
+            List<Component> tooltip = RestrictionFixtures.mutableLore("Slot A");
+            assertEquals(Result.UNMODIFIED, appendDebugFor(helper, scene.infoA().itemStack(), tooltip, null, scene.context()));
+            assertEquals(1, tooltip.size());
+            RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.infoA().itemStack(), null));
 
             assertFalse(helper.appliesTo(scene.clearInfo().itemStack(), null, scene.context()));
-            assertFalse(helper.appliesTo(scene.untrackedStack()));
+            assertFalse(appliesToDebugFor(helper, scene.clearInfo().itemStack(), null, scene.context()));
             RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.clearInfo().itemStack(), null));
             RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.untrackedStack(), null));
         }
@@ -472,16 +482,33 @@ class MultiRestrictionHelperTest {
         eventBus.post(scene.container().loadedEvent(scene.screen(), BazaarScreenType.MAIN_PAGE, "Bazaar ➜ Multi"));
     }
 
-    private Result modifyLoreFor(TestMultiRestrictionHelper helper, ItemStack stack, List<Component> lore, ScreenContext context) {
-        return helper.modifyLore(stack, lore, null, context);
+    private Result modifyLoreFor(
+            TestMultiRestrictionHelper helper,
+            ItemStack stack,
+            List<Component> lore,
+            @Nullable Slot slot,
+            ScreenContext context
+    ) {
+        return helper.modifyLore(stack, lore, null, slot, context);
     }
 
-    private boolean appliesToDebugFor(TestMultiRestrictionHelper helper, ItemStack stack, ScreenContext context) {
-        return helper.appliesToDebug(stack, context);
+    private boolean appliesToDebugFor(
+            TestMultiRestrictionHelper helper,
+            ItemStack stack,
+            @Nullable Slot slot,
+            ScreenContext context
+    ) {
+        return helper.appliesToDebug(stack, slot, context);
     }
 
-    private Result appendDebugFor(TestMultiRestrictionHelper helper, ItemStack stack, List<Component> tooltip, ScreenContext context) {
-        return helper.appendDebugTooltip(stack, tooltip, context);
+    private Result appendDebugFor(
+            TestMultiRestrictionHelper helper,
+            ItemStack stack,
+            List<Component> tooltip,
+            @Nullable Slot slot,
+            ScreenContext context
+    ) {
+        return helper.appendDebugTooltip(stack, tooltip, slot, context);
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────

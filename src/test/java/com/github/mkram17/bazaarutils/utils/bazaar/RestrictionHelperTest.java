@@ -14,7 +14,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtur
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
@@ -23,7 +22,6 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -63,9 +61,6 @@ class RestrictionHelperTest {
 
     @RegisterExtension
     final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
-
-    @RegisterExtension
-    final VisualItemFixture visualItems = VisualItemFixture.extension();
 
     @RegisterExtension
     final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
@@ -308,46 +303,6 @@ class RestrictionHelperTest {
     }
 
     @Nested
-    @DisplayName("Container slot lookup and visual identity")
-    class StackLookupAndVisualIdentity {
-        @Test
-        @DisplayName("matches canonical and visual-replaced container stacks by identity while excluding player slots")
-        void matchesCanonicalAndVisualStacksByIdentity() {
-            ItemStack targetStack = ItemInfoFixtures.itemStack("Target");
-            ItemStack visualStack = ItemInfoFixtures.itemStack("Visual Target");
-            ItemStack playerStack = ItemInfoFixtures.itemStack("Player Item");
-            Inventory playerInventory = StubContainer.stubPlayerInventory(11, playerStack);
-
-            StubContainer container = StubContainer.chest(3).put(11, targetStack);
-            ContainerScreen screen = container.asContainerScreen(playerInventory);
-            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
-            visualItems.setVisualItem(targetStack, visualStack);
-
-            var helper = helper(2, List.of());
-
-            // Canonical reference matches; structurally equal copy does not.
-            assertSame(container.slot(screen, 11), helper.findContainerSlot(targetStack, context).orElseThrow());
-            assertTrue(helper.findContainerSlot(targetStack.copy(), context).isEmpty());
-
-            // Visual replacement resolves back to its owning container slot.
-            assertSame(container.slot(screen, 11), helper.findContainerSlot(visualStack, context).orElseThrow());
-
-            // Falls back to ScreenManager.getInstance().currentOrNull() when context is null.
-            assertSame(container.slot(screen, 11), helper.findContainerSlot(targetStack, null).orElseThrow());
-
-            // Excludes player-inventory slots even when holding the exact reference.
-            assertTrue(helper.findContainerSlot(playerStack, context).isEmpty());
-
-            // Non-container screen and empty current screen return empty.
-            Screen nonContainer = Mockito.mock(Screen.class, Mockito.withSettings().stubOnly());
-            assertTrue(helper.findContainerSlot(targetStack, new ScreenContext(nonContainer, BazaarScreenType.MAIN_PAGE)).isEmpty());
-
-            screenFixture.clearCurrentScreen();
-            assertTrue(helper.findContainerSlot(targetStack, null).isEmpty());
-        }
-    }
-
-    @Nested
     @DisplayName("Retriggering slot modifiers")
     class RetriggerSlotModifier {
         @Test
@@ -452,7 +407,11 @@ class RestrictionHelperTest {
         }
 
         @Override
-        public boolean appliesTo(ItemStack stack) {
+        public boolean appliesTo(
+                @NotNull ItemStack stack,
+                @Nullable Slot slot,
+                @Nullable ScreenContext context
+        ) {
             return false;
         }
 
@@ -460,6 +419,7 @@ class RestrictionHelperTest {
         public Result appendDebugTooltip(
                 @NotNull ItemStack stack,
                 @NotNull List<Component> tooltip,
+                @Nullable Slot slot,
                 @Nullable ScreenContext context
         ) {
             return Result.UNMODIFIED;

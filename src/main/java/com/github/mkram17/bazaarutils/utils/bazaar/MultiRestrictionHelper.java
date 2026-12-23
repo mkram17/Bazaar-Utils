@@ -128,6 +128,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
 
         if (tracked.isRestricted() && tracked.clicks < threshold) {
             tracked.clicks++;
+            bumpGeneration();
 
             // Refresh the "Safety clicks remaining" lore and count overlay for this slot.
             retriggerSlotModifier(slot);
@@ -153,28 +154,19 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
 
     @Override
     public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        Optional<TrackedItem> tracked = slot != null
-                ? findTracked(slot)
-                : findTracked(stack, context);
-
-        return tracked.filter(this::hasRemainingSafetyClicks).isPresent();
-    }
-
-    @Override
-    public boolean appliesTo(ItemStack stack) {
-        return findTracked(stack, null)
+        return findTracked(slot)
                 .filter(this::hasRemainingSafetyClicks)
                 .isPresent();
     }
 
     @Override
-    public boolean appliesToDebug(ItemStack stack, @Nullable ScreenContext context) {
-        return findTracked(stack, context).isPresent();
+    public boolean appliesToDebug(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+        return findTracked(slot).isPresent();
     }
 
     @Override
-    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable ScreenContext context) {
-        return findTracked(stack, context)
+    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context) {
+        return findTracked(slot)
                 .map(tracked -> appendRestrictionDebugTooltip(
                         tooltip,
                         tracked.isRestricted(),
@@ -184,8 +176,14 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
     }
 
     @Override
-    public Result modifyLore(ItemStack stack, List<Component> lore, @Nullable Result previous, @Nullable ScreenContext context) {
-        return findTracked(stack, context)
+    public Result modifyLore(
+            ItemStack stack,
+            List<Component> lore,
+            @Nullable Result previous,
+            @Nullable Slot slot,
+            @Nullable ScreenContext context
+    ) {
+        return findTracked(slot)
                 .filter(this::hasRemainingSafetyClicks)
                 .map(tracked -> applySafetyClicksLore(lore, remainingClicks(tracked)))
                 .orElse(Result.UNMODIFIED);
@@ -193,11 +191,8 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
 
     @Override
     public Optional<DataComponentPatch> patchComponents(ItemStack stack, @Nullable Slot slot) {
-        Optional<TrackedItem> tracked = slot != null
-                ? findTracked(slot)
-                : findTracked(stack, null);
-
-        return tracked.filter(this::hasRemainingSafetyClicks)
+        return findTracked(slot)
+                .filter(this::hasRemainingSafetyClicks)
                 .flatMap(entry -> safetyClicksPatch(remainingClicks(entry)));
     }
 
@@ -222,16 +217,9 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
         return tracked.isRestricted() && remainingClicks(tracked) > 0;
     }
 
-    private @NotNull Optional<TrackedItem> findTracked(@NotNull Slot slot) {
-        if (slot.container instanceof Inventory) return Optional.empty();
+    private @NotNull Optional<TrackedItem> findTracked(@Nullable Slot slot) {
+        if (slot == null || slot.container instanceof Inventory) return Optional.empty();
 
         return Optional.ofNullable(trackedBySlot.get(slot.getContainerSlot()));
-    }
-
-    private @NotNull Optional<TrackedItem> findTracked(@NotNull ItemStack stack, @Nullable ScreenContext context) {
-        if (trackedBySlot.isEmpty()) return Optional.empty();
-
-        return findContainerSlot(stack, context)
-                .map(slot -> trackedBySlot.get(slot.getContainerSlot()));
     }
 }

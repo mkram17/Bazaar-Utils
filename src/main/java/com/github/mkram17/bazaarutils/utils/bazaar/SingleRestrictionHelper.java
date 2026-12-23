@@ -60,6 +60,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
 
         if (isRestricted && clicks < getClicksOverride()) {
             clicks++;
+            bumpGeneration();
 
             // Refresh the "Safety clicks remaining" lore now that the count changed.
             retriggerSlotModifier(event.getSlot());
@@ -86,28 +87,16 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
 
         if (!isRestricted || remaining <= 0) return false;
 
-        return slot != null && !(slot.container instanceof Inventory) && getState()
-                .map(RestrictionState::targetItem)
-                .map(info -> info.slotIndex() == slot.getContainerSlot())
-                .orElse(false);
+        return matchesTargetSlot(slot);
     }
 
     @Override
-    public boolean appliesTo(ItemStack stack) {
-        int remaining = getClicksOverride() - getClicks();
-
-        if (!isRestricted || remaining <= 0) return false;
-
-        return matchesTargetStack(stack, null);
+    public boolean appliesToDebug(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+        return matchesTargetSlot(slot);
     }
 
     @Override
-    public boolean appliesToDebug(ItemStack stack, @Nullable ScreenContext context) {
-        return matchesTargetStack(stack, context);
-    }
-
-    @Override
-    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable ScreenContext context) {
+    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context) {
         List<RestrictionControl<?>> triggered = getState()
                 .map(RestrictionState::triggeredRestrictors)
                 .orElse(null);
@@ -115,15 +104,21 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
         return appendRestrictionDebugTooltip(tooltip, isRestricted, clicks, triggered);
     }
 
-    private boolean matchesTargetStack(@NotNull ItemStack stack, @Nullable ScreenContext context) {
-        return getState().map(RestrictionState::targetItem)
-                .flatMap(info -> findContainerSlot(stack, context)
-                        .map(slot -> slot.getContainerSlot() == info.slotIndex()))
+    private boolean matchesTargetSlot(@Nullable Slot slot) {
+        return slot != null && !(slot.container instanceof Inventory) && getState()
+                .map(RestrictionState::targetItem)
+                .map(info -> info.slotIndex() == slot.getContainerSlot())
                 .orElse(false);
     }
 
     @Override
-    public Result modifyLore(ItemStack stack, List<Component> lore, @Nullable Result previous, @Nullable ScreenContext context) {
+    public Result modifyLore(
+            ItemStack stack,
+            List<Component> lore,
+            @Nullable Result previous,
+            @Nullable Slot slot,
+            @Nullable ScreenContext context
+    ) {
         if (!isRestricted) return Result.UNMODIFIED;
 
         return applySafetyClicksLore(lore, getClicksOverride() - getClicks());
