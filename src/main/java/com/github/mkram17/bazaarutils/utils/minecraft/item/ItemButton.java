@@ -1,9 +1,13 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.StateItemGroup;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
@@ -11,19 +15,18 @@ import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundRef;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.Holder;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
-import net.minecraft.core.Holder;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.EnumSet;
 import java.util.Optional;
 
 public interface ItemButton extends AbstractItemModifier, SoundHolder {
@@ -32,6 +35,22 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
 
     Holder<SoundEvent> BUTTON_SOUND = SoundEvents.UI_BUTTON_CLICK;
     SoundCue DEFAULT_CLICK_SOUND = SoundCue.ui(BUTTON_SOUND, SoundHolder.DEFAULT_VOLUME);
+
+    EnumSet<SlotZone> TOP_CONTAINER_ONLY = EnumSet.of(SlotZone.TOP_CONTAINER);
+
+    int getSlotIndex();
+
+    ItemRef getItemRef();
+
+    Result onButtonClicked(@NotNull ContainerAction action);
+
+    default @NotNull SlotAddress getSlotAddress() {
+        return SlotAddress.fixed(getSlotIndex());
+    }
+
+    default boolean acceptsAction(@NotNull ContainerAction action) {
+        return action.isClick();
+    }
 
     @Override
     default SoundRef getSoundRef() {
@@ -42,10 +61,6 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
     default AudioSource getAudioSource() {
         return AudioSource.UI;
     }
-
-    int getSlotIndex();
-    ItemRef getItemRef();
-    Result onButtonClicked(int button);
 
     @Override
     default boolean isEnabled() {
@@ -58,8 +73,15 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
     }
 
     @Override
+    default EnumSet<SlotZone> getSlotZones() {
+        return TOP_CONTAINER_ONLY;
+    }
+
+    @Override
     default boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        return slot != null && slot.getContainerSlot() == getSlotIndex();
+        return slot != null
+                && SlotZone.of(slot, slot.index).isTopContainer()
+                && getSlotAddress().contains(slot.getContainerSlot(), slot.container.getContainerSize());
     }
 
     @Override
@@ -67,32 +89,16 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
         return Optional.of(resolveStack());
     }
 
-    List<ModifierSource> MODIFIER_SOURCES = List.of(ModifierSource.CONTAINER);
-
     @Override
-    default List<ModifierSource> getModifierSources() {
-        return MODIFIER_SOURCES;
-    }
-
-    @Override
-    default Result onClick(ItemStack stack, int button, @Nullable Slot slot, @Nullable ScreenContext context) {
-        return onButtonClicked(button);
+    default Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
+        if (event.isDoubleClickBurst() || !acceptsAction(event.getAction())) {
+            return Result.CANCELLED;
+        }
+        return onButtonClicked(event.getAction());
     }
 
     default void retriggerModifier() {
-        var context = ScreenManager.getInstance().currentOrNull();
-        if (context == null) return;
-
-        var screen = context.as(AbstractContainerScreen.class);
-        if (screen.isEmpty()) return;
-
-        screen.get().getMenu().slots.stream()
-                .filter(slot -> slot.getContainerSlot() == getSlotIndex())
-                .findFirst()
-                .ifPresent(slot -> {
-                    ItemModifiers.clear(slot.getItem());
-                    ItemModifiers.tryModify(slot.getItem(), ModifierSource.CONTAINER, context, slot);
-                });
+        ItemModifiers.retrigger(ScreenManager.getInstance().currentOrNull(), getSlotAddress());
     }
 
     default @NotNull ItemStack resolveStack() {
