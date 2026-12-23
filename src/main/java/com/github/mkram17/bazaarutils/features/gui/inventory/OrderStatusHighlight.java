@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.features.gui.inventory;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.utils.GenerationKeyed;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
@@ -103,12 +104,12 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     }
 
     private record CachedState(
-            long generation,
+            @NotNull GenerationKeyed.Token generation,
             @Nullable Order order,
             @NotNull Optional<HighlightState> highlight,
             @NotNull OptionalDouble outbidMarketPrice
     ) {
-        static final CachedState EMPTY = new CachedState(-1L, null, Optional.empty(), OptionalDouble.empty());
+        static final CachedState EMPTY = new CachedState(GenerationKeyed.Token.initial(), null, Optional.empty(), OptionalDouble.empty());
     }
 
     private final ConcurrentMap<ItemStack, CachedState> cache = new MapMaker().weakKeys().makeMap();
@@ -236,7 +237,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         ItemStack key = slot.getItem();
         if (key.isEmpty()) return CachedState.EMPTY;
 
-        long generation = RenderedOrdersAPI.generation();
+        GenerationKeyed.Token generation = RenderedOrdersAPI.generation();
         CachedState cached = cache.get(key);
         if (cached != null && cached.generation() == generation) return cached;
 
