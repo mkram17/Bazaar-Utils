@@ -30,7 +30,7 @@ public class SellSacksRestrictions extends SingleRestrictionHelper<SellSacksRest
 
     @Override
     public boolean isEnabled() {
-        return InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE && RestrictionTarget.isRestrictorFeatureEnabled(RestrictionTarget.SELL_SACKS);
+        return InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE && RestrictionFeature.isEnabled(RestrictionFeature.SELL_SACKS);
     }
 
     @Override

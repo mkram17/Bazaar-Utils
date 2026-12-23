@@ -31,7 +31,7 @@ public class InstantSellRestrictions extends SingleRestrictionHelper<InstantSell
 
     @Override
     public boolean isEnabled() {
-        return InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE && RestrictionTarget.isRestrictorFeatureEnabled(RestrictionTarget.INSTANT_SELL);
+        return InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE && RestrictionFeature.isEnabled(RestrictionFeature.INSTANT_SELL);
     }
 
     @Override
