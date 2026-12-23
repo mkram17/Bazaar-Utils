@@ -1,26 +1,23 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
+import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
-import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
-import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -37,11 +34,12 @@ import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
 import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
-public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionState> extends BUListener implements LoreModifier, DebuggableItemModifier {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(RestrictionHelper.class);
+public abstract class RestrictionHelper<T> extends BUListener implements LoreModifier, DebuggableItemModifier {
+    private static final EnumSet<ModifierSource> CONTAINER_ONLY_SOURCES = EnumSet.of(ModifierSource.CONTAINER);
 
     @DeveloperTool
     public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
@@ -53,26 +51,11 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
         return DEBUG_TOOLTIP.get();
     }
 
-    public interface RestrictionState {
-        @NotNull
-        ItemInfo targetItem();
-        @NotNull
-        List<RestrictionControl<?>> triggeredRestrictors();
-    }
-
     @Getter
     protected String name;
 
-    protected abstract int getClicksOverride();
-    protected abstract String getMessagePrefix();
-    protected abstract List<RestrictionControl<?>> getRestrictors();
-
     @Getter
-    private transient int clicks = 0;
-    private transient boolean isRestricted = true;
     private transient Optional<T> state = Optional.empty();
-
-    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
 
     protected void resetState() {
         state = Optional.empty();
@@ -83,13 +66,19 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
         this.name = name;
     }
 
+    protected abstract int getClicksOverride();
+    protected abstract String getMessagePrefix();
+    protected abstract List<RestrictionControl<?>> getRestrictors();
+    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
+    protected abstract void onStateLoaded(@NotNull Optional<T> loaded);
+    protected abstract void handleSlotClicked(@NotNull SlotInteractionEvent event);
+
+
     @Subscription(inherited = true)
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
-    public void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
-        clicks = 0;
-        isRestricted = true;
-        state = Optional.empty();
+    public final void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
+        resetState();
     }
 
     // Subscribes to the local SlotInteractionEvent rather than SkyblockAPI's mouse-only
@@ -99,67 +88,27 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    public void onSlotClicked(@NotNull SlotInteractionEvent event) {
-        // ItemInfo.slotIndex() is a container index (see SellablePageLayout#getSlot), so it is
-        // correct to compare against getContainerSlot(); but player-inventory slots share that
-        // index space (0-35) and would trip the restriction on unrelated clicks. Exclude them.
-        boolean isRestrictedSlot = !event.isInPlayerInventory() && state.map(RestrictionState::targetItem)
-                .map(info -> info.slotIndex() == event.getSlot().getContainerSlot())
-                .orElse(false);
+    public final void onSlotClicked(@NotNull SlotInteractionEvent event) {
+        // Restriction helpers only operate on container slots; player-inventory indices (0–35)
+        // overlap container indices and are never restricted.
+        if (event.isInPlayerInventory()) return;
 
-        if (!isRestrictedSlot) return;
-
-        if (isRestricted && clicks < getClicksOverride()) {
-            clicks++;
-
-            // Refresh the "Safety clicks remaining" lore now that the count changed.
-            retriggerModifier();
-            T currentState = state.get();
-            PlayerChat.info(getMessage(currentState));
-            LOG.info("{}: blocked sell ({}/{} clicks; rules={})",
-                    name, clicks, getClicksOverride(),
-                    currentState.triggeredRestrictors().stream().map(RestrictionControl::describeRule).toList());
-
-            event.cancel();
-            return;
-        }
-
-        if (isRestricted) {
-            LOG.info("{}: override threshold reached ({}) — action proceeding", name, getClicksOverride());
-        } else {
-            LOG.debug("{}: unrestricted sell — action proceeding", name);
-        }
+        handleSlotClicked(event);
     }
 
     @Subscription(inherited = true)
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    public void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    public final void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         state = makeState(event);
-        isRestricted = state.map(currentState -> !currentState.triggeredRestrictors().isEmpty()).orElse(true);
-        clicks = 0;
+        onStateLoaded(state);
     }
 
+    // Bazaar restriction helpers only operate on container slots and never on player inventory.
     @Override
-    public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        int remaining = getClicksOverride() - getClicks();
-
-        if (!isRestricted || remaining <= 0) return false;
-
-        return slot != null && !(slot.container instanceof Inventory) && state
-                .map(RestrictionState::targetItem)
-                .map(info -> info.slotIndex() == slot.getContainerSlot())
-                .orElse(false);
-    }
-
-    @Override
-    public boolean appliesTo(ItemStack stack) {
-        int remaining = getClicksOverride() - getClicks();
-
-        if (!isRestricted || remaining <= 0) return false;
-
-        return matchesTargetStack(stack, null);
+    public final EnumSet<ModifierSource> getModifierSources() {
+        return CONTAINER_ONLY_SOURCES;
     }
 
     @Override
@@ -168,78 +117,15 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
     }
 
     @Override
-    public boolean appliesToDebug(ItemStack stack, @Nullable ScreenContext context) {
-        return matchesTargetStack(stack, context);
-    }
-
-    @Override
-    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable ScreenContext context) {
-        int threshold = getClicksOverride();
-        boolean blocked = isRestricted && clicks < threshold;
-        boolean overridden = isRestricted && clicks >= threshold;
-
-        String status = blocked
-                ? name + ": blocking (" + clicks + "/" + threshold + ")"
-                : overridden
-                ? name + ": overridden (" + clicks + "/" + threshold + ")"
-                : name + ": clear";
-
-        boolean expanded = DebuggableItemModifier.isAltDown();
-
-        tooltip.add(Component.empty());
-        tooltip.add(DebuggableItemModifier.debugHeader(status, expanded));
-
-        if (expanded) {
-            state.ifPresent(currentState -> {
-                if (currentState.triggeredRestrictors().isEmpty()) {
-                    tooltip.add(DebuggableItemModifier.debugLine("Rules", "none"));
-                } else {
-                    for (RestrictionControl<?> control : currentState.triggeredRestrictors()) {
-                        tooltip.add(DebuggableItemModifier.debugLine("Rule", control.describeRule()));
-                    }
-                }
-            });
-        }
-
-        return Result.HANDLED;
-    }
-
-    private boolean matchesTargetStack(@NotNull ItemStack stack, @Nullable ScreenContext context) {
-        return state.map(RestrictionState::targetItem)
-                .map(info -> {
-                    var resolvedContext = context != null ? context : ScreenManager.getInstance().currentOrNull();
-                    if (resolvedContext == null) return false;
-
-                    var screen = resolvedContext.as(AbstractContainerScreen.class);
-                    if (screen.isEmpty()) return false;
-
-                    for (Slot slot : screen.get().getMenu().slots) {
-                        if (slot.container instanceof Inventory || slot.getContainerSlot() != info.slotIndex()) continue;
-
-                        ItemStack original = slot.getItem();
-                        ItemStack visual = VisualItemAccessorKt.getVisualItem(original);
-
-                        if (original == stack || (visual != null && visual == stack)) return true;
-                    }
-
-                    return false;
-                })
-                .orElse(false);
-    }
-
-    @Override
     public ModifyIndicator.IndicatorPlacement indicatorPlacement() {
         return ModifyIndicator.IndicatorPlacement.AT_MODIFICATION;
     }
 
-    @Override
-    public Result modifyLore(ItemStack stack, List<Component> lore, @Nullable Result previous, @Nullable ScreenContext context) {
-        int remaining = getClicksOverride() - getClicks();
-
-        if (!isRestricted || remaining <= 0) return Result.UNMODIFIED;
+    protected @NotNull Result applySafetyClicksLore(@NotNull List<Component> lore, int remaining) {
+        if (remaining <= 0) return Result.UNMODIFIED;
 
         return withMerger(lore, merger -> {
-            merger.copy(); // item name
+            if (merger.canRead()) merger.copy(); // item name
 
             merger.add(withAtModificationIndicator(
                     Component.literal("Safety clicks remaining: " + remaining)
@@ -253,15 +139,56 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
         });
     }
 
-    @Override
-    public Optional<DataComponentPatch> patchComponents(ItemStack stack, @Nullable Slot slot) {
-        int remaining = getClicksOverride() - getClicks();
-
-        if (!isRestricted || remaining <= 0) return Optional.empty();
+    protected @NotNull Optional<DataComponentPatch> safetyClicksPatch(int remaining) {
+        if (remaining <= 0) return Optional.empty();
 
         return Optional.of(DataComponentPatch.builder()
                 .set(CustomDataComponents.CUSTOM_SIZE, String.valueOf(remaining))
                 .build());
+    }
+
+    protected @NotNull Result appendRestrictionDebugTooltip(
+            @NotNull List<Component> tooltip,
+            boolean restricted,
+            int clicks,
+            @Nullable List<RestrictionControl<?>> triggeredRestrictors) {
+        int threshold = getClicksOverride();
+        boolean blocked = restricted && clicks < threshold;
+        boolean overridden = restricted && clicks >= threshold;
+
+        String status = blocked
+                ? name + ": blocking (" + clicks + "/" + threshold + ")"
+                : overridden
+                ? name + ": overridden (" + clicks + "/" + threshold + ")"
+                : name + ": clear";
+
+        boolean expanded = DebuggableItemModifier.isAltDown();
+
+        tooltip.add(Component.empty());
+        tooltip.add(DebuggableItemModifier.debugHeader(status, expanded));
+
+        if (expanded && triggeredRestrictors != null) {
+            if (triggeredRestrictors.isEmpty()) {
+                tooltip.add(DebuggableItemModifier.debugLine("Rules", "none"));
+            } else {
+                for (RestrictionControl<?> control : triggeredRestrictors) {
+                    tooltip.add(DebuggableItemModifier.debugLine("Rule", control.describeRule()));
+                }
+            }
+        }
+
+        return Result.HANDLED;
+    }
+
+    protected @NotNull String formatMessage(@NotNull List<RestrictionControl<?>> triggeredRestrictors, int remaining) {
+        StringBuilder message = new StringBuilder(getMessagePrefix());
+
+        for (RestrictionControl<?> control : triggeredRestrictors) {
+            message.append(" ").append(control.describeRule());
+        }
+
+        message.append(" (Safety Clicks Left: ").append(remaining).append(")");
+        return message.toString();
     }
 
     protected @NotNull List<RestrictionControl<?>> collectOtherItemsTriggered(@NotNull SellableItemList.OtherItems otherItems) {
@@ -273,34 +200,38 @@ public abstract class RestrictionHelper<T extends RestrictionHelper.RestrictionS
                 .toList();
     }
 
-    protected @NotNull String getMessage(@NotNull T state) {
-        StringBuilder message = new StringBuilder(getMessagePrefix());
+    protected @NotNull Optional<Slot> findContainerSlot(@NotNull ItemStack stack, @Nullable ScreenContext context) {
+        var resolvedContext = context != null ? context : ScreenManager.getInstance().currentOrNull();
+        if (resolvedContext == null) return Optional.empty();
 
-        for (RestrictionControl<?> control : state.triggeredRestrictors()) {
-            message.append(" ").append(control.describeRule());
+        var screen = resolvedContext.as(AbstractContainerScreen.class);
+        if (screen.isEmpty()) return Optional.empty();
+
+        for (Slot slot : screen.get().getMenu().slots) {
+            if (slot.container instanceof Inventory) continue;
+
+            ItemStack original = slot.getItem();
+            ItemStack visual = VisualItemAccessorKt.getVisualItem(original);
+
+            if (original == stack || (visual != null && visual == stack)) {
+                return Optional.of(slot);
+            }
         }
 
-        message.append(" (Safety Clicks Left: ").append(getClicksOverride() - getClicks()).append(")");
-        return message.toString();
+        return Optional.empty();
     }
 
-    private void retriggerModifier() {
-        state.map(RestrictionState::targetItem)
-                .ifPresent(info -> {
-                    var context = ScreenManager.getInstance().currentOrNull();
-                    if (context == null) return;
+    protected void retriggerSlotModifier(@NotNull Slot slot) {
+        // Restriction helpers only operate on container slots (never player inventory).
+        if (slot.container instanceof Inventory) return;
 
-                    var screen = context.as(AbstractContainerScreen.class);
-                    if (screen.isEmpty()) return;
+        var context = ScreenManager.getInstance().currentOrNull();
+        if (context == null) return;
 
-                    screen.get().getMenu().slots.stream()
-                            .filter(slot -> !(slot.container instanceof Inventory))
-                            .filter(slot -> slot.getContainerSlot() == info.slotIndex())
-                            .findFirst()
-                            .ifPresent(slot -> {
-                                ItemModifiers.clear(slot.getItem());
-                                ItemModifiers.tryModify(slot.getItem(), ModifierSource.CONTAINER, context, slot);
-                            });
-                });
+        ItemStack stack = slot.getItem();
+        if (stack == null || stack.isEmpty()) return;
+
+        ItemModifiers.clear(stack);
+        ItemModifiers.tryModify(stack, ModifierSource.CONTAINER, context, slot);
     }
 }
