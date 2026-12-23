@@ -4,15 +4,16 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import lombok.Getter;
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,23 +25,9 @@ public abstract class InputHelper<T> implements ItemButton {
     @Getter
     protected String name;
 
-    /**
-     * The market action which this helper is operating on (to buy, to sell; instant, order).
-     */
-    protected abstract TransactionType getTransactionType();
-
-//    Event cycle routines stuff
-
     @Getter
     @NotNull
     private transient Optional<T> state = Optional.empty();
-
-    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
-
-    protected void resetState() {
-        state = Optional.empty();
-        retriggerModifier();
-    }
 
     public InputHelper(@NotNull String name) {
         this.name = name;
@@ -63,6 +50,21 @@ public abstract class InputHelper<T> implements ItemButton {
                 .build());
     }
 
+    @Override
+    public Result onButtonClicked(@NotNull ContainerAction action) {
+        if (state.isEmpty()) {
+            LOG.warn("Cannot handle action for {}, state is empty.", name);
+
+            return Result.CANCELLED;
+        }
+
+        PlayerController.playSound(this);
+
+        handleAction(state.get(), action, this::resetState);
+
+        return Result.CONSUMED;
+    }
+
     public void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         if (!inCorrectScreen(event)) {
             resetState();
@@ -74,30 +76,25 @@ public abstract class InputHelper<T> implements ItemButton {
         state = makeState(event);
     }
 
-    /** Hook invoked right before {@link #makeState} replaces state on a matching container reload. */
-    protected void onStateReset() {}
-
-    public @NotNull Result onButtonClicked(int button) {
-        if (state.isEmpty()) {
-            LOG.warn("Cannot handle action for {}, state is empty.", name);
-
-            return Result.CANCELLED;
-        }
-
-        PlayerController.playSound(this);
-
-        handleAction(state.get(), this::resetState);
-
-        return Result.CONSUMED;
+    public void resetState() {
+        onStateReset();
+        state = Optional.empty();
+        retriggerModifier();
     }
 
-    //    Button stuff
+    /**
+     * The market action which this helper is operating on (to buy, to sell; instant, order).
+     */
+    protected abstract TransactionType getTransactionType();
+
+    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
 
     protected abstract Component getButtonItemText(@NotNull T state);
 
     protected abstract String getButtonItemStackSize(@NotNull T state);
 
-    //    Action stuff
+    protected abstract void handleAction(@NotNull T state, @NotNull ContainerAction action, @NotNull Runnable resetState);
 
-    protected abstract void handleAction(@NotNull T state, @NotNull Runnable callback);
+    /** Hook invoked right before {@link #makeState} replaces state on a matching container reload. */
+    protected void onStateReset() {}
 }

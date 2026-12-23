@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigu
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.SellOfferLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
@@ -28,6 +28,8 @@ import java.util.stream.IntStream;
 @Getter
 @ConfigObject
 public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implements ListEntryInfoProvider {
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.SELL_OFFER_PRICE);
+
     @ConfigEntry(
             id = "item_id",
             translation = "bazaarutils.config.buttons.button.container.item_id.label"
@@ -102,26 +104,24 @@ public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implem
 
     public TransactionType transactionType = TransactionType.SELL_OFFER;
 
-    @Override
-    public ItemRef getItemRef() {
-        return ItemRef.of(this::getItemId);
-    }
-
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.SELL_OFFER_PRICE);
-
-    @Override
-    public ScreenMatcher<BazaarScreenType> screenConstraints() {
-        return SCREENS;
-    }
-
     public SellOfferPriceHelper(int slotIndex, @NotNull PricingPosition pricingPosition) {
-        super("Sell Offer Price Helper", BazaarSlots.SELL_OFFER.INPUT_CUSTOM_PRICE.slot);
+        super("Sell Offer Price Helper", SellOfferLayouts.Price.INSTANCE);
         this.slotIndex = slotIndex;
         this.pricingPosition = pricingPosition;
     }
 
     public SellOfferPriceHelper() {
         this(getNextSlotIndex(), PricingPosition.COMPETITIVE);
+    }
+
+    @Override
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+        return SCREENS;
+    }
+
+    @Override
+    public ItemRef getItemRef() {
+        return ItemRef.of(this::getItemId);
     }
 
     @Override
