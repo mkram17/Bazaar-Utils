@@ -1,15 +1,13 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+import net.minecraft.advancements.predicates.MinMaxBounds.Ints;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.advancements.predicates.MinMaxBounds.Ints;
-import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -18,7 +16,6 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 public class ContainerQuery {
-
     private final Ints slotRange;
     private final Predicate<ItemStack> filter;
 
@@ -33,10 +30,6 @@ public class ContainerQuery {
 
     public static @NotNull ContainerQuery range(int minInclusive, int maxInclusive) {
         return new ContainerQuery(Ints.between(minInclusive, maxInclusive), item -> true);
-    }
-
-    public @NotNull Ints slotRange() {
-        return slotRange;
     }
 
     public @NotNull ContainerQuery itemType(@NotNull Item... wanted) {
@@ -69,13 +62,18 @@ public class ContainerQuery {
         return chain(filter.and(stack -> LoreParser.joined(stack).contains(lore)));
     }
 
+    /** Returns {@code true} when {@code stack} is non-empty and satisfies this query's item filter. */
+    public boolean matchesStack(@NotNull ItemStack stack) {
+        return !stack.isEmpty() && filter.test(stack);
+    }
+
     public @NotNull Optional<ItemInfo> first(@NotNull Container inventory) {
         int invSize = inventory.getContainerSize();
         int min = Math.max(0, slotRange.min().orElse(0));
         int max = Math.min(invSize - 1, slotRange.max().orElse(invSize - 1));
 
         for (int i = min; i <= max; i++) {
-            ItemInfo item = SlotLookup.getInventoryItem(inventory, i);
+            ItemInfo item = new ItemInfo(i, inventory.getItem(i));
 
             if (!item.itemStack().isEmpty() && filter.test(item.itemStack())) {
                 return Optional.of(item);
@@ -85,13 +83,6 @@ public class ContainerQuery {
         return Optional.empty();
     }
 
-    public @NotNull Optional<ItemInfo> first() {
-        Optional<Container> inventory = ContainerManager.getContainer();
-        if (inventory.isEmpty()) return Optional.empty();
-
-        return first(inventory.get());
-    }
-
     public @NotNull List<ItemInfo> all(@NotNull Container inventory) {
         int invSize = inventory.getContainerSize();
         int min = Math.max(0, slotRange.min().orElse(0));
@@ -99,21 +90,13 @@ public class ContainerQuery {
         List<ItemInfo> out = new ArrayList<>();
 
         for (int i = min; i <= max; i++) {
-            ItemInfo item = SlotLookup.getInventoryItem(inventory, i);
+            ItemInfo item = new ItemInfo(i, inventory.getItem(i));
             if (!item.itemStack().isEmpty() && filter.test(item.itemStack())) {
                 out.add(item);
             }
         }
 
         return out;
-    }
-
-    public @NotNull List<ItemInfo> all() {
-        Optional<Container> inventory = ContainerManager.getContainer();
-
-        if (inventory.isEmpty()) return new ArrayList<>();
-
-        return all(inventory.get());
     }
 
     private @NotNull ContainerQuery chain(@NotNull Predicate<ItemStack> newFilter) {
