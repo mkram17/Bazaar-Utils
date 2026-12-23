@@ -391,6 +391,20 @@
         }
       },
 
+      "separator.order_coop_highlight.label": "Order Co-op Highlight",
+      "order_coop_highlight.{}": {
+        "label": "Order Co-op Highlight",
+        "hint": "Highlights Bazaar Orders placed by co-op members so they stand out from your own.",
+        "style.{}": {
+          "label": "Highlight Style",
+          "hint": "Determines how the co-op highlight color is rendered on matching order slots."
+        },
+        "color.{}": {
+          "label": "Highlight Color",
+          "hint": "The color used to highlight orders placed by co-op members."
+        }
+      },
+
       "restrictions.{}": {
         "separator.introductory.{}": {
           "label": "Inventory Restrictions"
@@ -410,6 +424,7 @@
           "target.{}": {
             "instant_sell.label": "Instant Sell",
             "sell_sacks.label": "Sell Sacks",
+            "coop_orders.label": "Co-op Orders",
           }
         },
 
