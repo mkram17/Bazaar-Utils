@@ -5,19 +5,21 @@ import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SignLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import org.jetbrains.annotations.NotNull;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
+import java.util.Iterator;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -35,47 +37,20 @@ public class SignManager {
      */
     private static final long HANDLER_TTL_MILLIS = 5_000L;
 
-    private record PendingHandler(@NotNull Function<SignOpenEvent, Result> handler, long expiresAtMillis) {
-        static @NotNull PendingHandler of(@NotNull Function<SignOpenEvent, Result> handler) {
-            return new PendingHandler(handler, System.currentTimeMillis() + HANDLER_TTL_MILLIS);
-        }
-
-        boolean isExpired() {
-            return System.currentTimeMillis() > expiresAtMillis;
-        }
-    }
-
-    /** Handlers queued for the next sign open; drained by {@link SignQueueDispatcher} in order. */
+    /** Handlers queued for the next matching sign open; drained by {@link SignQueueDispatcher} in order. */
     private static final Queue<PendingHandler> PENDING = new ConcurrentLinkedQueue<>();
 
-    @PreInitModule
-    public static final class SignQueueDispatcher extends BUListener {
-        @Subscription(priority = Priority.FIRST)
-        private void onSignOpen(@NotNull SignOpenEvent event) {
-            PendingHandler pending;
-
-            while ((pending = PENDING.poll()) != null) {
-                if (pending.isExpired()) continue;
-
-                if (!pending.handler().apply(event).propagate()) {
-                    // Claiming the sign also discards the rest: they were queued for a different one.
-                    PENDING.clear();
-
-                    break;
-                }
-            }
-        }
-    }
-
     /**
-     * Queues a handler for the next sign that opens. Handlers run in order against a single
-     * {@link SignOpenEvent}; return {@link Result#CONSUMED} once you've claimed the sign so
-     * nothing else queued fires on it. A handler whose sign never opens expires after
-     * {@link #HANDLER_TTL_MILLIS}, so it can't fire on some later, unrelated one.
+     * Queues a handler for the next sign that matches {@code expectedLayout}. Non-matching
+     * signs leave this handler queued until a matching sign opens or {@link #HANDLER_TTL_MILLIS}
+     * elapses. Return {@link Result#CONSUMED} once you've claimed the sign so nothing else queued
+     * fires on it.
      */
-    public static void runOnNextSignOpen(@NotNull Function<SignOpenEvent, Result> handler) {
+    public static void runOnNextSignOpen(
+            @NotNull SignLayout<?> expectedLayout,
+            @NotNull Function<SignOpenEvent, Result> handler) {
         PENDING.removeIf(PendingHandler::isExpired);
-        PENDING.add(PendingHandler.of(handler));
+        PENDING.add(PendingHandler.of(expectedLayout, handler));
     }
 
     public static int pendingCount() {
@@ -87,6 +62,52 @@ public class SignManager {
         setSignTextInternal(text, closeAfter, 5);
     }
 
+    public static void closeSign() {
+        try {
+            LOG.debug("Closing sign");
+
+            syncSignScreen();
+
+            ScreenManager.getInstance().current()
+                    .map(ScreenContext::screen)
+                    .ifPresentOrElse(
+                            screen -> Minecraft.getInstance().execute(screen::onClose),
+                            () -> LOG.warn("Error closing sign: not in a sign screen")
+                    );
+        } catch (Exception e) {
+            PlayerChat.error(
+                    LOG,
+                    "sign-close-unknown-error",
+                    "Unknown error while closing sign",
+                    e,
+                    ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
+        }
+    }
+
+    static void dispatch(@NotNull SignOpenEvent event, @NotNull ScreenContext context) {
+        Iterator<PendingHandler> iterator = PENDING.iterator();
+        while (iterator.hasNext()) {
+            PendingHandler pending = iterator.next();
+            if (pending.isExpired()) {
+                iterator.remove();
+                continue;
+            }
+            if (!pending.expectedLayout().matches(context)) {
+                continue;
+            }
+
+            iterator.remove();
+            if (!pending.handler().apply(event).propagate()) {
+                // Claiming the sign also discards the rest: they were queued for a different one.
+                PENDING.clear();
+                break;
+            }
+        }
+    }
+
+    static void clearPending() {
+        PENDING.clear();
+    }
 
     private static void setSignTextInternal(@NotNull String text, boolean closeAfter, int attemptsLeft) {
         if (attemptsLeft <= 0) {
@@ -130,28 +151,6 @@ public class SignManager {
         });
     }
 
-    public static void closeSign() {
-        try {
-            LOG.debug("Closing sign");
-
-            syncSignScreen();
-
-            ScreenManager.getInstance().current()
-                    .map(ScreenContext::screen)
-                    .ifPresentOrElse(
-                            screen -> Minecraft.getInstance().execute(screen::onClose),
-                            () -> LOG.warn("Error closing sign: not in a sign screen")
-                    );
-        } catch (Exception e) {
-            PlayerChat.error(
-                    LOG,
-                    "sign-close-unknown-error",
-                    "Unknown error while closing sign",
-                    e,
-                    ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
-        }
-    }
-
     private static void syncSignScreen() {
         ScreenManager.getScreen(SignEditScreen.class).ifPresent(live -> {
             boolean outOfSync = ScreenManager.getInstance().current()
@@ -160,5 +159,33 @@ public class SignManager {
 
             if (outOfSync) ScreenManager.getInstance().setCurrentScreen(live);
         });
+    }
+
+    private record PendingHandler(
+            @NotNull SignLayout<?> expectedLayout,
+            @NotNull Function<SignOpenEvent, Result> handler,
+            long expiresAtMillis) {
+        static @NotNull PendingHandler of(
+                @NotNull SignLayout<?> expectedLayout,
+                @NotNull Function<SignOpenEvent, Result> handler) {
+            return new PendingHandler(expectedLayout, handler, System.currentTimeMillis() + HANDLER_TTL_MILLIS);
+        }
+
+        boolean isExpired() {
+            return System.currentTimeMillis() > expiresAtMillis;
+        }
+    }
+
+    @PreInitModule
+    public static final class SignQueueDispatcher extends BUListener {
+        @Subscription(priority = Priority.FIRST)
+        private void onSignOpen(@NotNull SignOpenEvent event) {
+            ScreenContext context = ScreenManager.getInstance()
+                    .find(event.getScreen())
+                    .orElseGet(() -> new ScreenContext(
+                            event.getScreen(),
+                            ScreenManager.matchType(event.getScreen()).orElse(null)));
+            dispatch(event, context);
+        }
     }
 }
