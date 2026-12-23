@@ -9,15 +9,15 @@ import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.OrderConfirmLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -47,9 +47,7 @@ import java.util.stream.Collectors;
 public final class TransactionAPI extends BUListener implements ScreenConstrained {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TransactionAPI.class);
 
-    private static final ScreenMatcher<BazaarScreenType> CONFIRM_FLOW = BazaarScreenMatcher.of(
-            BazaarScreenType.BUY_ORDER_CONFIRMATION,
-            BazaarScreenType.SELL_OFFER_CONFIRMATION);
+    private static final ScreenMatcher<BazaarScreenType> CONFIRM_FLOW = BazaarLayouts.screensOf(OrderConfirmLayout.class);
 
     private static final AtomicReference<ParsedConfirmation.@Nullable Submitted> PENDING = new AtomicReference<>();
 
@@ -60,19 +58,12 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
-    @OnlyBazaarScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION)
-    private void onBuyConfirmationScreen(@NotNull ContainerLoadedEvent event) {
-        handleConfirmationScreen(event, TransactionType.Side.BUY);
-    }
+    @OnlyBazaarScreen(useConstraintsInterface = true)
+    private void onConfirmationScreen(@NotNull ContainerLoadedEvent event) {
+        OrderConfirmLayout layout = BazaarLayouts.as(event.asContext(), OrderConfirmLayout.class).orElse(null);
+        if (layout == null) return;
 
-    @Subscription(priority = Priority.HIGH)
-    @OnlyOnSkyBlock
-    @OnlyBazaarScreen(BazaarScreenType.SELL_OFFER_CONFIRMATION)
-    private void onSellConfirmationScreen(@NotNull ContainerLoadedEvent event) {
-        handleConfirmationScreen(event, TransactionType.Side.SELL);
-    }
-
-    private static void handleConfirmationScreen(@NotNull ContainerLoadedEvent event, @NotNull TransactionType.Side side) {
+        TransactionType.Side side = layout.getSide();
         ItemStack carried = event.getScreen().getMenu().getCarried();
         if (!carried.isEmpty()) {
             clear();
@@ -82,11 +73,9 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
             return;
         }
 
-        BazaarSlots.BazaarSlot expectedSlot = side == TransactionType.Side.BUY
-                ? BazaarSlots.BUY_ORDER.CONFIRM_BUY_ORDER.slot
-                : BazaarSlots.SELL_OFFER.CONFIRM_SELL_OFFER.slot;
+        SlotSpec expectedSlot = layout.getConfirmSpec();
         Container container = event.getContainer();
-        ItemInfo confirmItem = SlotLookup.getInventoryItem(container, expectedSlot).orElse(null);
+        ItemInfo confirmItem = layout.resolveConfirm(event.asContext()).orElse(null);
 
         if (confirmItem == null) {
             clear();
@@ -132,8 +121,8 @@ public final class TransactionAPI extends BUListener implements ScreenConstraine
     }
 
     private static void reportMissingConfirmSlot(
-            @NotNull TransactionType.Side side, @NotNull BazaarSlots.BazaarSlot expectedSlot, @NotNull Container container, @NotNull ItemStack carried) {
-        ItemInfo rawSlot = expectedSlot.ref().query(container).first(container).orElse(null);
+            @NotNull TransactionType.Side side, @NotNull SlotSpec expectedSlot, @NotNull Container container, @NotNull ItemStack carried) {
+        ItemInfo rawSlot = expectedSlot.address().query(container).first(container).orElse(null);
         if (rawSlot != null && TransactionConfirmationParser.isInvalidConfirmationLore(rawSlot)) {
             LOG.debug("{} confirmation screen shows invalid/rejected order at slot#{}: {}",
                     side, rawSlot.slotIndex(), describeSlot(rawSlot));

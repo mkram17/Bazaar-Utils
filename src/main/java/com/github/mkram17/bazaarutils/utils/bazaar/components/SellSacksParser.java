@@ -18,8 +18,10 @@ public final class SellSacksParser {
      *
      * <p>Targets</p>
      * <ul>
-     *  <li>{@code MAIN_PAGE | SEARCH_PAGE}: {@code BazaarSlots.OVERVIEW_PAGE.SELL_SACKS},</li>
-     *  <li>{@code PRODUCTS_CATALOG_PAGE}: {@code BazaarSlots.PRODUCTS_CATALOG_PAGE.SELL_SACKS}</li>
+     *  <li>{@code MAIN_PAGE}: {@code OverviewLayouts.Main.SELL_SACKS},</li>
+     *  <li>{@code SEARCH_PAGE}: {@code OverviewLayouts.Search.SELL_SACKS},</li>
+     *  <li>{@code PRODUCTS_CATALOG_PAGE}: {@code ProductLayouts.Catalog.SELL_SACKS},</li>
+     *  <li>{@code PRODUCT_PAGE}: {@code ProductLayouts.Page.SELL_SACKS}</li>
      * </ul>
      */
     public static @NotNull SellableItemList parseSackOrders(@NotNull ItemInfo sellSacksItem) {

@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.data;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
@@ -51,13 +51,16 @@ public final class HandledOrderAPI extends BUListener implements ScreenConstrain
         return MANAGEMENT_FLOW;
     }
 
-    @Subscription(priority = Priority.LOW)
+    @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
-    private void onSlotClick(@NotNull SlotInteractionEvent event) {
-        if (!event.isContainerClick()) return;
+    private void onSlotClick(@NotNull ContainerActionEvent.Post event) {
+        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) {
+            return;
+        }
 
-        Order order = RenderedOrdersAPI.get(event.getSlot().getContainerSlot()).orElse(null);
+        int slotIndex = event.getContainerSlot().orElse(-1);
+        Order order = RenderedOrdersAPI.get(slotIndex).orElse(null);
 
         if (order == null) {
             clear();
@@ -65,14 +68,14 @@ public final class HandledOrderAPI extends BUListener implements ScreenConstrain
             return;
         }
 
-        OrdersPageLayout.ClickAction action = OrdersPageLayout.classifyClick(order, event, false);
+        OrdersPageLayout.ClickAction action = OrdersPageLayout.classifyClick(order, event.getInteraction());
         if (action == OrdersPageLayout.ClickAction.OPTIONS) {
             FOCUSED.set(order);
 
             LOG.debug("Focused order captured for options: {}", order);
         } else {
             LOG.debug("Slot#{} click did not open options (action={} order={})",
-                    event.getSlot().getContainerSlot(), action, order);
+                    slotIndex, action, order);
             clear();
         }
     }
