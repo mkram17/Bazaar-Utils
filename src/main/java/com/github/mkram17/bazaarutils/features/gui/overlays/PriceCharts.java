@@ -63,12 +63,18 @@ public class PriceCharts implements LoreModifier {
     public PriceCharts() {}
 
     @Override
-    public boolean appliesTo(ItemStack stack) {
+    public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
         return ProductInfo.fromItemStack(stack).isPresent();
     }
 
     @Override
-    public Result modifyLore(ItemStack stack, List<Component> lore, @Nullable Result previous, @Nullable ScreenContext context) {
+    public Result modifyLore(
+            ItemStack stack,
+            List<Component> lore,
+            @Nullable Result previous,
+            @Nullable Slot slot,
+            @Nullable ScreenContext context
+    ) {
         Optional<ProductInfo> product = ProductInfo.fromItemStack(stack);
         if (product.isEmpty()) return Result.UNMODIFIED;
 

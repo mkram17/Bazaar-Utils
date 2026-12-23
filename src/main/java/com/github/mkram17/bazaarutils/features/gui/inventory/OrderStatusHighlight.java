@@ -17,16 +17,12 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.google.common.collect.MapMaker;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Style;
@@ -34,7 +30,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
-import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.util.*;
@@ -146,18 +141,19 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     }
 
     @Override
-    public boolean appliesTo(ItemStack stack) {
-        return resolve(findSlot(stack, null)).highlight().isPresent();
-    }
-
-    @Override
     public Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot) {
         return resolve(slot).highlight().map(HighlightState::color);
     }
 
     @Override
-    public Result modifyLore(ItemStack stack, List<Component> lore, @Nullable Result previous, @Nullable ScreenContext context) {
-        var entry = resolve(findSlot(stack, context));
+    public Result modifyLore(
+            ItemStack stack,
+            List<Component> lore,
+            @Nullable Result previous,
+            @Nullable Slot slot,
+            @Nullable ScreenContext context
+    ) {
+        var entry = resolve(slot);
         var order = entry.order();
         var highlight = entry.highlight().orElse(null);
         if (order == null || highlight == null) return Result.UNMODIFIED;
@@ -185,13 +181,13 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     }
 
     @Override
-    public boolean appliesToDebug(ItemStack stack, @Nullable ScreenContext context) {
-        return resolve(findSlot(stack, context)).order() != null;
+    public boolean appliesToDebug(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+        return resolve(slot).order() != null;
     }
 
     @Override
-    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable ScreenContext context) {
-        var order = resolve(findSlot(stack, context)).order();
+    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context) {
+        var order = resolve(slot).order();
         if (order == null) return Result.UNMODIFIED;
 
         boolean expanded = DebuggableItemModifier.isAltDown();
@@ -261,26 +257,6 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         CachedState computed = new CachedState(generation, order, highlight, outbidMarketPrice);
         cache.put(key, computed);
         return computed;
-    }
-
-    private static @Nullable Slot findSlot(@NotNull ItemStack stack, @Nullable ScreenContext context) {
-        var menuOpt = context != null
-                ? context.as(AbstractContainerScreen.class).map(AbstractContainerScreen::getMenu)
-                : ScreenManager.getMenu(AbstractContainerMenu.class);
-
-        return menuOpt.map(menu -> {
-            for (Slot slot : menu.slots) {
-                if (slot.container instanceof Inventory) continue;
-
-                ItemStack item = slot.getItem();
-
-                if (item == stack || VisualItemAccessorKt.getVisualItem(item) == stack) {
-                    return slot;
-                }
-            }
-
-            return null;
-        }).orElse(null);
     }
 
     private static @NotNull Component styledText(@NotNull String content, int rgb, boolean bold) {

@@ -360,7 +360,7 @@ class SellRestrictionsTest {
                     playerChat.infoMessages().getFirst().text());
 
             List<Component> instantDebug = RestrictionFixtures.mutableLore("Sell Inventory Now");
-            assertEquals(Result.HANDLED, appendDebugFor(instantSell, instantSlot.getItem(), instantDebug, context));
+            assertEquals(Result.HANDLED, appendDebugFor(instantSell, instantSlot.getItem(), instantDebug, instantSlot, context));
             RestrictionAssertions.assertDebugTooltip(
                     instantDebug, 1, "Instant Sell Restrictions: blocking (1/4)", true,
                     List.of("Rule: PRICE > 100.0", "Rule: VOLUME > 200.0"));
@@ -458,8 +458,9 @@ class SellRestrictionsTest {
             SingleRestrictionHelper<?> helper,
             ItemStack stack,
             List<Component> tooltip,
+            @Nullable Slot slot,
             ScreenContext context
     ) {
-        return helper.appendDebugTooltip(stack, tooltip, context);
+        return helper.appendDebugTooltip(stack, tooltip, slot, context);
     }
 }
