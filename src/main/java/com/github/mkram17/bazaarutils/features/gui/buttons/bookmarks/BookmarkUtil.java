@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.ProductPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.ProductLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
@@ -24,26 +24,7 @@ import java.util.Optional;
 public final class BookmarkUtil extends BUListener {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BookmarkUtil.class);
 
-    record PageContext(@NotNull ProductInfo info, @NotNull ItemStack itemStack, @NotNull String name, @Nullable Bookmark bookmark) {
-        boolean isBookmarked() {
-            return bookmark != null;
-        }
-
-        @NotNull Bookmark toBookmark() {
-            return new Bookmark(name, itemStack, info.getProductId());
-        }
-    }
-
     private static @Nullable PageContext currentPage = null;
-
-    public static void setCurrentBookmark(@Nullable Bookmark bookmark) {
-        if (currentPage == null) return;
-        currentPage = new PageContext(currentPage.info(), currentPage.itemStack(), currentPage.name(), bookmark);
-    }
-
-    public static @NotNull Optional<PageContext> currentPage() {
-        return Optional.ofNullable(currentPage);
-    }
 
     public BookmarkUtil() {}
 
@@ -56,8 +37,9 @@ public final class BookmarkUtil extends BUListener {
 
         var context = event.asContext();
 
-        var info = ProductPageLayout.getDisplayProductInfo(context).orElse(null);
-        var stack = ProductPageLayout.getDisplayItem(context).map(ItemInfo::itemStack).orElse(null);
+        var info = ProductLayouts.Page.displayProduct(context).orElse(null);
+        var stack = ProductLayouts.Page.INSTANCE.resolve(context, ProductLayouts.Page.ITEM_DISPLAY)
+                .map(ItemInfo::itemStack).orElse(null);
         var name = Optional.ofNullable(stack).map(ItemStack::getCustomName).map(Component::getString).orElse(null);
 
         if (info == null || name == null) {
@@ -79,5 +61,24 @@ public final class BookmarkUtil extends BUListener {
     @Subscription
     private void onScreenChange(@NotNull ScreenChangeEvent.Post event) {
         currentPage = null;
+    }
+
+    public static void setCurrentBookmark(@Nullable Bookmark bookmark) {
+        if (currentPage == null) return;
+        currentPage = new PageContext(currentPage.info(), currentPage.itemStack(), currentPage.name(), bookmark);
+    }
+
+    public static @NotNull Optional<PageContext> currentPage() {
+        return Optional.ofNullable(currentPage);
+    }
+
+    record PageContext(@NotNull ProductInfo info, @NotNull ItemStack itemStack, @NotNull String name, @Nullable Bookmark bookmark) {
+        boolean isBookmarked() {
+            return bookmark != null;
+        }
+
+        @NotNull Bookmark toBookmark() {
+            return new Bookmark(name, itemStack, info.getProductId());
+        }
     }
 }
