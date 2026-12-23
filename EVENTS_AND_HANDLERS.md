@@ -86,7 +86,7 @@ Two easy things to get backwards:
 2. Post it with `new MyEvent(...).post(EVENT_BUS)` — `post` is a method on `SkyBlockEvent`.
 3. By convention, the code that fires an event lives beside it: Minecraft-facing events under `events/minecraft` (posted from a mixin or a small handler), bazaar events under `events/bazaar` (posted from `BazaarChatHandler` or the order utilities).
 
-All current mod events extend `SkyBlockEvent`; `SlotInteractionEvent` is the only cancellable one.
+All current mod events extend `SkyBlockEvent`; `ContainerActionEvent.Pre` is the only cancellable one.
 
 ## Event index
 
@@ -94,11 +94,10 @@ Field lists and usage examples are in each class's javadoc — follow the link.
 
 | Event | Package | Purpose | Posted from |
 |---|---|---|---|
+| [`ContainerActionEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ContainerActionEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | `.Pre` is cancellable/remappable before client prediction; `.Post` is read-only before wire send. Covers mouse, keyboard, programmatic, and external dispatches. | `ContainerActionDispatcher` (via `MixinAbstractContainerScreen`, `MixinMultiPlayerGameMode`, `ContainerManager`) |
 | [`ContainerLoadedEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ContainerLoadedEvent.java) | `events.minecraft` | A chest GUI has fully loaded (every slot populated, past Hypixel's "Loading…" state). | `ContainerLoadedHandler` |
-| [`ReplaceItemEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ReplaceItemEvent.java) | `events.minecraft` | An item in a `SimpleContainer` is about to be replaced; handlers may swap the shown stack. | `MixinSimpleContainer` |
-| [`ScreenChangeEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ScreenChangeEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | The current screen is changing. | `MinecraftMixin` |
+| [`ScreenChangeEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ScreenChangeEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | The current screen is changing. | `GuiMixin` |
 | [`SignOpenEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/SignOpenEvent.java) | `events.minecraft` | A sign-edit screen opened. | `MixinSignEditScreen` |
-| [`SlotInteractionEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/SlotInteractionEvent.java) | `events.minecraft` | Cancellable; every slot interaction — mouse and keyboard — on a container screen. | `MixinAbstractContainerScreen` |
 | [`BazaarChatEvent<T>`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/BazaarChatEvent.java) | `events.bazaar` | A parsed bazaar chat action (order created / filled / claimed / flipped / insta-sell / insta-buy). | `BazaarChatHandler` |
 | [`BazaarDataUpdateEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/BazaarDataUpdateEvent.java) | `events.bazaar` | Fresh bazaar market data arrived from the Hypixel API. | `BazaarDataManager` |
 | [`UserOrdersChangeEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/UserOrdersChangeEvent.java) | `events.bazaar` | The tracked user-orders list changed (add / remove). | `OrderUtil`, `Order` |
