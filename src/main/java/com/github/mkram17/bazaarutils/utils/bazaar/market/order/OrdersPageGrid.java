@@ -1,28 +1,25 @@
-package com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts;
+package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenSwitch;
 import com.google.common.collect.ComparisonChain;
-import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Screen geometry and slot arithmetic for the Bazaar Orders page.
+ * Display ordering, capacity math, and slot projection for the Bazaar Orders page.
  *
  * <p>All methods in this class compute <em>display positions only</em> — where orders
  * appear on the Orders page. Display ordering and fill-priority ordering are distinct
@@ -37,34 +34,18 @@ import java.util.function.Function;
  * </ul>
  * Logical position {@code n} maps to screen slot {@code 10 + (n/7)*9 + (n%7)}.
  */
-public final class OrdersPageLayout {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrdersPageLayout.class);
+public final class OrdersPageGrid {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrdersPageGrid.class);
 
-    private static final int CONTENT_START = 10;
-    private static final int ROW_STRIDE = 9;
-    private static final int COLS = 7;
-    private static final int ROWS = 4;
-
+    public static final int ROW_STRIDE = 9;
+    public static final int FIRST_COL = 1;
+    public static final int COLS = 7;
+    public static final int FIRST_ROW = 1;
+    public static final int ROWS = 4;
     private static final int RESERVED_ROWS_FOR_OTHER_SIDE = 1;
 
     public static final int SCREEN_CAPACITY = COLS * ROWS;
     public static final int MAX_SIDE_CAPACITY = SCREEN_CAPACITY - RESERVED_ROWS_FOR_OTHER_SIDE * COLS;
-
-    private static int compareDisplayKey(
-            @NotNull TransactionType.Side side,
-            @NotNull String productA, double priceA, boolean filledA,
-            @NotNull String productB, double priceB, boolean filledB) {
-        int byProduct = productA.compareTo(productB);
-        if (byProduct != 0) return byProduct;
-
-        // Hypixel renders BUY highest bid first; SELL offers keep filled/placement order within a product.
-        if (side == TransactionType.Side.BUY) {
-            int byPrice = Double.compare(priceB, priceA);
-            if (byPrice != 0) return byPrice;
-        }
-
-        return Boolean.compare(filledB, filledA);
-    }
 
     /**
      * Strict total display ordering within one side of the Orders page:
@@ -80,63 +61,7 @@ public final class OrdersPageLayout {
             .compare(a.id(), b.id())
             .result();
 
-    private OrdersPageLayout() {}
-
-    /** Action resulting from clicking an order slot on the Orders page. */
-    public enum ClickAction {
-        OPTIONS,
-        CLAIM,
-        CLAIM_TO_SACKS
-    }
-
-    /**
-     * Classifies what clicking {@code order} on the Orders page does, treating
-     * {@code claimToSacks} on a claimable buy order as {@link ClickAction#CLAIM_TO_SACKS}.
-     * Returns {@code null} if the order is off-screen or neither claiming nor opening options is valid.
-     */
-    public static @Nullable ClickAction classifyClick(
-            @NotNull Order order,
-            boolean isRightClick,
-            boolean claimToSacks) {
-        if (!order.isVisible()) return null;
-
-        if (!order.isClaimable()) {
-            return order.canOpenOptions() ? ClickAction.OPTIONS : null;
-        }
-
-        if (order.isBuyOrder()) {
-            if (order.isFilled() && isRightClick) return ClickAction.OPTIONS;
-            if (claimToSacks) return ClickAction.CLAIM_TO_SACKS;
-        }
-
-        return ClickAction.CLAIM;
-    }
-
-    /**
-     * Classifies what {@code event} does to {@code order} on the Orders page, returning
-     * {@code null} for non-actionable clicks or orders with no valid action.
-     *
-     * @param sackClaimable whether the clicked slot advertises Hypixel's claim-into-sacks lore.
-     */
-    public static @Nullable ClickAction classifyClick(
-            @NotNull Order order,
-            @NotNull SlotInteractionEvent event,
-            boolean sackClaimable) {
-        if (!event.isContainerClick()) return null;
-
-        return classifyClick(order, event.isRightClick(), event.isShiftLeftClick() && sackClaimable);
-    }
-
-    /** Returns the "Claim All Coins" hopper item when {@code context} is the Orders page. */
-    public static @NotNull Optional<ItemInfo> getClaimAllCoinsItem(@NotNull ScreenContext context) {
-        return ScreenSwitch.<Optional<ItemInfo>>on(context)
-                .when(BazaarScreenType.ORDERS_PAGE, ctx ->
-                        ctx.as(ContainerScreen.class)
-                                .flatMap(screen -> SlotLookup.getInventoryItem(
-                                        screen.getMenu().getContainer(),
-                                        BazaarSlots.ORDERS_PAGE.CLAIM_ALL_COINS.slot)))
-                .orElse(Optional.empty());
-    }
+    private OrdersPageGrid() {}
 
     /**
      * {@code true} when an order participates in Orders-page slot layout.
@@ -184,6 +109,186 @@ public final class OrdersPageLayout {
         }
 
         return order.reanchored(new OrderSlotPosition.OffScreen(logicalPositionOf(order, activeOrders)));
+    }
+
+    /** Effective slot capacity available to {@code side} given {@code otherSideCount} visible orders on the opposite side. */
+    public static int sideCapacity(@NotNull TransactionType.Side side, int otherSideCount) {
+        return side == TransactionType.Side.BUY
+                ? SCREEN_CAPACITY - sellRowsFor(otherSideCount) * COLS
+                : MAX_SIDE_CAPACITY;
+    }
+
+    public static boolean isSideExhaustive(@NotNull TransactionType.Side side, int activeCount, int otherSideCount) {
+        return activeCount < sideCapacity(side, otherSideCount);
+    }
+
+    /** Logical position → screen slot index. */
+    public static int toScreenSlot(int logicalPos) {
+        if (logicalPos < 0) {
+            throw new IllegalArgumentException("logicalPos must be >= 0: " + logicalPos);
+        }
+        int row = FIRST_ROW + (logicalPos / COLS);
+        int col = FIRST_COL + (logicalPos % COLS);
+        return row * ROW_STRIDE + col;
+    }
+
+    /**
+     * Recomputes {@link OrderSlotPosition} for every live (non-terminal) order using a
+     * single total-order sort per side so assigned screen slots are provably unique.
+     * Terminal orders are passed through unchanged; {@link PriceInfo.Unknown} placeholders
+     * stay {@link OrderSlotPosition.Unknown} until confirmed on screen.
+     */
+    public static @NotNull List<Order> reindexActive(@NotNull List<Order> orders) {
+        List<Order> sells = new ArrayList<>();
+        List<Order> buys = new ArrayList<>();
+
+        for (Order order : orders) {
+            if (!isLayoutAnchored(order)) continue;
+            if (order.isSellOffer()) sells.add(order);
+            else buys.add(order);
+        }
+
+        sells.sort(BY_DISPLAY_ORDER);
+        buys.sort(BY_DISPLAY_ORDER);
+
+        int sellCapacity = MAX_SIDE_CAPACITY;
+        int buyOffset = sellRowsFor(sells.size()) * COLS;
+
+        Map<UUID, OrderSlotPosition> computedById = HashMap.newHashMap(sells.size() + buys.size());
+        for (int i = 0; i < sells.size(); i++) {
+            OrderSlotPosition pos = i < sellCapacity
+                    ? new OrderSlotPosition.OnScreen(toScreenSlot(i))
+                    : new OrderSlotPosition.OffScreen(i);
+            computedById.put(sells.get(i).id(), pos);
+        }
+        for (int i = 0; i < buys.size(); i++) {
+            int logical = buyOffset + i;
+            OrderSlotPosition pos = logical < SCREEN_CAPACITY
+                    ? new OrderSlotPosition.OnScreen(toScreenSlot(logical))
+                    : new OrderSlotPosition.OffScreen(logical);
+            computedById.put(buys.get(i).id(), pos);
+        }
+
+        List<Order> result = new ArrayList<>(orders.size());
+        int movedCount = 0;
+        for (Order order : orders) {
+            if (order.isTerminal()) {
+                result.add(order);
+                continue;
+            }
+
+            OrderSlotPosition computed = computedById.getOrDefault(order.id(), OrderSlotPosition.Unknown.INSTANCE);
+
+            if (!computed.equals(order.slotPosition())) {
+                movedCount++;
+                LOG.debug("reindex {} {} @{} filled={} {} → {}",
+                        order.productId(), order.side(), order.price(),
+                        order.isFilled(), order.slotPosition(), computed);
+            }
+
+            result.add(order.reanchored(computed));
+        }
+
+        LOG.debug("reindexActive — {} orders ({} anchored, {} moved)",
+                orders.size(), sells.size() + buys.size(), movedCount);
+
+        return result;
+    }
+
+    /**
+     * Derives the display {@link OrderSlotPosition} for an order given the full active-order context.
+     *
+     * <p>Returns the screen slot where the order <em>appears</em> on the Orders page —
+     * a display position only. This has no relation to fill priority; for fill-priority
+     * ordering see {@link Order#byFillPriority(PriceType)}.
+     *
+     * <p>Returns {@link OrderSlotPosition.Unknown} when {@code price} is
+     * {@link PriceInfo.Unknown}, {@link OrderSlotPosition.OnScreen} when logical position
+     * is within the side's visible capacity, otherwise {@link OrderSlotPosition.OffScreen}.
+     *
+     * <p>Ordering rules (Hypixel screen layout):
+     * <ol>
+     *   <li>SELL offers occupy at least one full row; BUY orders begin on the next row.</li>
+     *   <li>Within each side, products are sorted alphabetically by product ID.</li>
+     *   <li>Within a product group, BUY orders sort by price descending first while SELL
+     *       offers keep filled/placement order within the product; filled orders precede open
+     *       orders, and ties break by {@code placedAt} ascending.</li>
+     * </ol>
+     */
+    public static @NotNull OrderSlotPosition computeScreenSlot(
+            @NotNull String productId, @NotNull TransactionType transaction, @NotNull PriceInfo price,
+            long placedAt, boolean filled, @NotNull List<Order> activeOthers) {
+        if (price instanceof PriceInfo.Unknown) return OrderSlotPosition.Unknown.INSTANCE;
+
+        double pricePerItem = price.pricePerItem();
+        var side = transaction.getSide();
+
+        var liveOthers = activeOthers.stream().filter(OrdersPageGrid::isLayoutAnchored).toList();
+
+        var sameSideOthers = liveOthers.stream()
+                .filter(order -> order.side() == side)
+                .toList();
+
+        int sideOffset;
+        int sideCapacity;
+        if (side == TransactionType.Side.BUY) {
+            int activeSellCount = (int) liveOthers.stream()
+                    .filter(order -> order.side() == TransactionType.Side.SELL)
+                    .count();
+
+            sideOffset = sellRowsFor(activeSellCount) * COLS;
+            sideCapacity = SCREEN_CAPACITY;
+        } else {
+            sideOffset = 0;
+            // Mirrors the BUY branch: SELL can never claim BUY's reserved row, so SELL's own
+            // ceiling sits one row short of the full screen — regardless of BUY's actual count,
+            // including zero.
+            sideCapacity = MAX_SIDE_CAPACITY;
+        }
+
+        int intraSideAhead = (int) sameSideOthers.stream()
+                .filter(order -> {
+                    int keyCmp = compareDisplayKey(
+                            side,
+                            order.productId(), order.pricePerItem(), order.isFilled(),
+                            productId, pricePerItem, filled);
+                    return keyCmp < 0 || (keyCmp == 0 && order.placedAt() < placedAt);
+                })
+                .count();
+
+        int logicalPos = sideOffset + intraSideAhead;
+
+        if (logicalPos >= sideCapacity) {
+            return new OrderSlotPosition.OffScreen(logicalPos);
+        }
+
+        return new OrderSlotPosition.OnScreen(toScreenSlot(logicalPos));
+    }
+
+    private static int compareDisplayKey(
+            @NotNull TransactionType.Side side,
+            @NotNull String productA, double priceA, boolean filledA,
+            @NotNull String productB, double priceB, boolean filledB) {
+        int byProduct = productA.compareTo(productB);
+        if (byProduct != 0) return byProduct;
+
+        // Hypixel renders BUY highest bid first; SELL offers keep filled/placement order within a product.
+        if (side == TransactionType.Side.BUY) {
+            int byPrice = Double.compare(priceB, priceA);
+            if (byPrice != 0) return byPrice;
+        }
+
+        return Boolean.compare(filledB, filledA);
+    }
+
+    /**
+     * Content rows SELL currently occupies, and therefore how far BUY's own region is
+     * pushed down. Clamped to leave at least one row for each side regardless of the
+     * other's count, including zero. Factored out of {@link #computeScreenSlot}'s inline
+     * computation so {@link #isSideExhaustive} can't drift from the same rule.
+     */
+    private static int sellRowsFor(int activeSellCount) {
+        return Math.clamp((int) Math.ceil(activeSellCount / (double) COLS), RESERVED_ROWS_FOR_OTHER_SIDE, ROWS - RESERVED_ROWS_FOR_OTHER_SIDE);
     }
 
     /**
@@ -288,176 +393,5 @@ public final class OrdersPageLayout {
                 return new UpTo(side, order.productId(), order.pricePerItem(), order.isFilled()).compareTo(this) < 0;
             }
         }
-    }
-
-    /**
-     * Content rows SELL currently occupies, and therefore how far BUY's own region is
-     * pushed down. Clamped to leave at least one row for each side regardless of the
-     * other's count, including zero. Factored out of {@link #computeScreenSlot}'s inline
-     * computation so {@link #isSideExhaustive} can't drift from the same rule.
-     */
-    private static int sellRowsFor(int activeSellCount) {
-        return Math.clamp((int) Math.ceil(activeSellCount / (double) COLS), RESERVED_ROWS_FOR_OTHER_SIDE, ROWS - RESERVED_ROWS_FOR_OTHER_SIDE);
-    }
-
-    /** Effective slot capacity available to {@code side} given {@code otherSideCount} visible orders on the opposite side. */
-    public static int sideCapacity(@NotNull TransactionType.Side side, int otherSideCount) {
-        return side == TransactionType.Side.BUY
-                ? SCREEN_CAPACITY - sellRowsFor(otherSideCount) * COLS
-                : MAX_SIDE_CAPACITY;
-    }
-
-    public static boolean isSideExhaustive(@NotNull TransactionType.Side side, int activeCount, int otherSideCount) {
-        return activeCount < sideCapacity(side, otherSideCount);
-    }
-
-    /**
-     * Returns {@code true} when {@code slot} is a valid order cell.
-     * Slots in the top and bottom frame rows and border columns are excluded.
-     */
-    public static boolean isOrderSlot(int slot, int containerSize) {
-        if (slot < CONTENT_START) return false;
-        if (slot >= containerSize - ROW_STRIDE) return false;
-        int col = (slot - CONTENT_START) % ROW_STRIDE;
-
-        return col < COLS;
-    }
-
-    /** Logical position → screen slot index. */
-    public static int toScreenSlot(int logicalPos) {
-        return CONTENT_START + (logicalPos / COLS) * ROW_STRIDE + (logicalPos % COLS);
-    }
-
-    /**
-     * Recomputes {@link OrderSlotPosition} for every live (non-terminal) order using a
-     * single total-order sort per side so assigned screen slots are provably unique.
-     * Terminal orders are passed through unchanged; {@link PriceInfo.Unknown} placeholders
-     * stay {@link OrderSlotPosition.Unknown} until confirmed on screen.
-     */
-    public static @NotNull List<Order> reindexActive(@NotNull List<Order> orders) {
-        List<Order> sells = new ArrayList<>();
-        List<Order> buys = new ArrayList<>();
-
-        for (Order order : orders) {
-            if (!isLayoutAnchored(order)) continue;
-            if (order.isSellOffer()) sells.add(order);
-            else buys.add(order);
-        }
-
-        sells.sort(BY_DISPLAY_ORDER);
-        buys.sort(BY_DISPLAY_ORDER);
-
-        int sellCapacity = MAX_SIDE_CAPACITY;
-        int buyOffset = sellRowsFor(sells.size()) * COLS;
-
-        Map<UUID, OrderSlotPosition> computedById = HashMap.newHashMap(sells.size() + buys.size());
-        for (int i = 0; i < sells.size(); i++) {
-            OrderSlotPosition pos = i < sellCapacity
-                    ? new OrderSlotPosition.OnScreen(toScreenSlot(i))
-                    : new OrderSlotPosition.OffScreen(i);
-            computedById.put(sells.get(i).id(), pos);
-        }
-        for (int i = 0; i < buys.size(); i++) {
-            int logical = buyOffset + i;
-            OrderSlotPosition pos = logical < SCREEN_CAPACITY
-                    ? new OrderSlotPosition.OnScreen(toScreenSlot(logical))
-                    : new OrderSlotPosition.OffScreen(logical);
-            computedById.put(buys.get(i).id(), pos);
-        }
-
-        List<Order> result = new ArrayList<>(orders.size());
-        int movedCount = 0;
-        for (Order order : orders) {
-            if (order.isTerminal()) {
-                result.add(order);
-                continue;
-            }
-
-            OrderSlotPosition computed = computedById.getOrDefault(order.id(), OrderSlotPosition.Unknown.INSTANCE);
-
-            if (!computed.equals(order.slotPosition())) {
-                movedCount++;
-                LOG.debug("reindex {} {} @{} filled={} {} → {}",
-                        order.productId(), order.side(), order.price(),
-                        order.isFilled(), order.slotPosition(), computed);
-            }
-
-            result.add(order.reanchored(computed));
-        }
-
-        LOG.debug("reindexActive — {} orders ({} anchored, {} moved)",
-                orders.size(), sells.size() + buys.size(), movedCount);
-
-        return result;
-    }
-
-    /**
-     * Derives the display {@link OrderSlotPosition} for an order given the full active-order context.
-     *
-     * <p>Returns the screen slot where the order <em>appears</em> on the Orders page —
-     * a display position only. This has no relation to fill priority; for fill-priority
-     * ordering see {@link Order#byFillPriority(PriceType)}.
-     *
-     * <p>Returns {@link OrderSlotPosition.Unknown} when {@code price} is
-     * {@link PriceInfo.Unknown}, {@link OrderSlotPosition.OnScreen} when logical position
-     * is within the side's visible capacity, otherwise {@link OrderSlotPosition.OffScreen}.
-     *
-     * <p>Ordering rules (Hypixel screen layout):
-     * <ol>
-     *   <li>SELL offers occupy at least one full row; BUY orders begin on the next row.</li>
-     *   <li>Within each side, products are sorted alphabetically by product ID.</li>
-     *   <li>Within a product group, BUY orders sort by price descending first while SELL
-     *       offers keep filled/placement order within the product; filled orders precede open
-     *       orders, and ties break by {@code placedAt} ascending.</li>
-     * </ol>
-     */
-    public static @NotNull OrderSlotPosition computeScreenSlot(
-            @NotNull String productId, @NotNull TransactionType transaction, @NotNull PriceInfo price,
-            long placedAt, boolean filled, @NotNull List<Order> activeOthers) {
-        if (price instanceof PriceInfo.Unknown) return OrderSlotPosition.Unknown.INSTANCE;
-
-        double pricePerItem = price.pricePerItem();
-        var side = transaction.getSide();
-
-        var liveOthers = activeOthers.stream().filter(OrdersPageLayout::isLayoutAnchored).toList();
-
-        var sameSideOthers = liveOthers.stream()
-                .filter(order -> order.side() == side)
-                .toList();
-
-        int sideOffset;
-        int sideCapacity;
-        if (side == TransactionType.Side.BUY) {
-            int activeSellCount = (int) liveOthers.stream()
-                    .filter(order -> order.side() == TransactionType.Side.SELL)
-                    .count();
-
-            sideOffset = sellRowsFor(activeSellCount) * COLS;
-            sideCapacity = SCREEN_CAPACITY;
-        } else {
-            sideOffset = 0;
-            // Mirrors the BUY branch: SELL can never claim BUY's reserved row, so SELL's own
-            // ceiling sits one row short of the full screen — regardless of BUY's actual count,
-            // including zero.
-            sideCapacity = MAX_SIDE_CAPACITY;
-        }
-
-        int intraSideAhead = (int) sameSideOthers.stream()
-                .filter(order -> {
-                    int keyCmp = compareDisplayKey(
-                            side,
-                            order.productId(), order.pricePerItem(), order.isFilled(),
-                            productId, pricePerItem, filled);
-                    return keyCmp < 0 || (keyCmp == 0 && order.placedAt() < placedAt);
-                })
-                .count();
-
-        int logicalPos = sideOffset + intraSideAhead;
-
-        if (logicalPos >= sideCapacity) {
-            return new OrderSlotPosition.OffScreen(logicalPos);
-        }
-
-        return new OrderSlotPosition.OnScreen(toScreenSlot(logicalPos));
     }
 }

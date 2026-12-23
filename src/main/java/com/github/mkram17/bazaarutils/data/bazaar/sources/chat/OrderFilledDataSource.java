@@ -18,7 +18,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
@@ -115,7 +115,7 @@ public final class OrderFilledDataSource extends BUListener {
             }
 
             long expiresAt = origin.timestamp() + Order.ORDER_EXPIRY_MS;
-            var slotPosition = OrdersPageLayout.computeScreenSlot(
+            var slotPosition = OrdersPageGrid.computeScreenSlot(
                     productId, transaction, PriceInfo.Unknown.INSTANCE, origin.timestamp(), true, storage);
 
             var synthesized = new Order(

@@ -15,7 +15,7 @@ import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
@@ -315,7 +315,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
                     .toList();
             if (remaining.size() == page.orders().size()) return page;
 
-            List<Order> reindexed = List.copyOf(OrdersPageLayout.reindexActive(remaining));
+            List<Order> reindexed = List.copyOf(OrdersPageGrid.reindexActive(remaining));
             SlotIndexResult indexed = indexVisible(reindexed);
             return new FrozenPage(
                     generation.bump(),

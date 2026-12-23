@@ -16,7 +16,7 @@ import java.util.OptionalInt;
  * ({@link Terminal}).
  *
  * <p>Computed at placement time by
- * {@link com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout#computeScreenSlot},
+ * {@link OrdersPageGrid#computeScreenSlot},
  * before an order has ever been rendered, and restamped authoritatively by
  * {@code OrdersScreenDataSource} on every screen reconciliation thereafter.
  */
