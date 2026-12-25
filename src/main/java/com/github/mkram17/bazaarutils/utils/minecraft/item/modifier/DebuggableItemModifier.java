@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item.modifier;
 
-import com.github.mkram17.bazaarutils.utils.Result;
+import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;

@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.market.InstantDealChatE
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.FlipAllowedUnitPriceEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
-import com.github.mkram17.bazaarutils.utils.Priority;
+import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;

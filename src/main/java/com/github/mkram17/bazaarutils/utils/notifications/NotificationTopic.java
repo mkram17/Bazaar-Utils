@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.notifications;
 
-import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.core.Describable;
 import org.jetbrains.annotations.NotNull;
 
 /**

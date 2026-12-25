@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.features.gui.overlays;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
-import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -12,6 +12,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.LogoDisplayWid
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
 import java.util.List;
@@ -34,7 +35,7 @@ public class BazaarUtilsWatermark implements ToggleableFeature {
     public BazaarUtilsWatermark() {}
 
     @RegisterWidget
-    public static List<LogoDisplayWidget> getWidgets() {
+    public static @NotNull List<LogoDisplayWidget> getWidgets() {
         if (!BazaarUtilsModules.BazaarUtilsWatermark.isEnabled()) {
             return Collections.emptyList();
         }

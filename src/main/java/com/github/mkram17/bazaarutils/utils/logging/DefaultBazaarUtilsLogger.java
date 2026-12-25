@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.logging;
 
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
-import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;

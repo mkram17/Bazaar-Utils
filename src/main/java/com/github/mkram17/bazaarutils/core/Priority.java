@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.utils;
+package com.github.mkram17.bazaarutils.core;
 
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
@@ -15,8 +15,6 @@ import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
  * raw integers are for fine-grained relative ordering only.
  */
 public final class Priority {
-    private Priority() {}
-
     /** Runs before anything else in the pipeline. Use for bootstrap/safety guards. */
     public static final int FIRST = Integer.MIN_VALUE;
 
@@ -37,4 +35,6 @@ public final class Priority {
 
     /** Runs after everything else. Use for terminal/audit handlers. */
     public static final int LAST = Integer.MAX_VALUE;
+
+    private Priority() {}
 }

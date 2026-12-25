@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
-import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.core.Describable;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

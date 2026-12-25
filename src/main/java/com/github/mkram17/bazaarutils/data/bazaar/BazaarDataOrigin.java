@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar;
 
-import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import org.jetbrains.annotations.NotNull;
 /**

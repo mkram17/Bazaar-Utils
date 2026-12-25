@@ -1,12 +1,11 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.toast;
 
-import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.core.Describable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
 
 /**
  * Immutable visual chrome configuration for {@link ToastBanner}.
