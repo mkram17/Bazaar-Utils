@@ -1,0 +1,115 @@
+package com.github.mkram17.bazaarutils.testsupport.data.bazaar;
+
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
+import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
+import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.extension.AfterEachCallback;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.mockito.AdditionalAnswers;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+
+import java.util.Collections;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Scoped per-test isolation for {@link BazaarDataRegistry} backed by an isolated
+ * {@link ConcurrentHashMap} so tests never share static product book state.
+ */
+public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
+    private final ConcurrentHashMap<String, ProductData> registry = new ConcurrentHashMap<>();
+
+    private @Nullable MockedStatic<BazaarDataRegistry> registryMock;
+
+    public BazaarDataRegistryFixture() {
+        this(true);
+    }
+
+    private BazaarDataRegistryFixture(boolean startImmediately) {
+        if (startImmediately) {
+            start();
+        }
+    }
+
+    public static @NotNull BazaarDataRegistryFixture extension() {
+        return new BazaarDataRegistryFixture(false);
+    }
+
+    // ── Public API ────────────────────────────────────────────────────────
+
+    public void start() {
+        if (registryMock != null) return;
+
+        MockedStatic<BazaarDataRegistry> mock = Mockito.mockStatic(BazaarDataRegistry.class);
+        try {
+            mock.when(() -> BazaarDataRegistry.getOrCreate(Mockito.anyString()))
+                    .thenAnswer(AdditionalAnswers.answer(this::getOrCreateProduct));
+            mock.when(() -> BazaarDataRegistry.get(Mockito.anyString()))
+                    .thenAnswer(AdditionalAnswers.answer(this::getProduct));
+            mock.when(BazaarDataRegistry::productIds)
+                    .thenAnswer(invocation -> productIds());
+            this.registryMock = mock;
+        } catch (Throwable failure) {
+            mock.close();
+            throw failure;
+        }
+    }
+
+    public @NotNull ProductData getOrCreate(@NotNull String productId) {
+        return getOrCreateProduct(productId);
+    }
+
+    public @Nullable ProductData productData(@NotNull String productId) {
+        return getProduct(productId);
+    }
+
+    public @NotNull Set<String> productIds() {
+        return Collections.unmodifiableSet(registry.keySet());
+    }
+
+    public void clear() {
+        registry.clear();
+    }
+
+    // ── JUnit Callbacks ───────────────────────────────────────────────────
+
+    @Override
+    public void beforeEach(ExtensionContext context) {
+        clear();
+        start();
+    }
+
+    @Override
+    public void afterEach(ExtensionContext context) {
+        close();
+    }
+
+    @Override
+    public void close() {
+        MockedStatic<BazaarDataRegistry> mock = registryMock;
+        registryMock = null;
+        try {
+            if (mock != null) {
+                mock.close();
+            }
+        } finally {
+            PriceLevel.OWNERSHIP_BASIS.reset();
+            PriceLevel.EQUALITY_BASIS.reset();
+            registry.clear();
+        }
+    }
+
+    // ── Internal Helpers ──────────────────────────────────────────────────
+
+    private @NotNull ProductData getOrCreateProduct(@NotNull String productId) {
+        return registry.computeIfAbsent(productId, ProductData::new);
+    }
+
+    private @Nullable ProductData getProduct(@NotNull String productId) {
+        return registry.get(productId);
+    }
+}

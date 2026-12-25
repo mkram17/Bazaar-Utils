@@ -1,0 +1,282 @@
+package com.github.mkram17.bazaarutils.testsupport.data.stored;
+
+import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
+import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
+import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.extension.AfterEachCallback;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.mockito.AdditionalAnswers;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Isolated per-test profile, flags, and {@link Minecraft} client session fixture.
+ *
+ * <p>Always supplies a non-null {@link UUID} on {@link GameProfile#id()} so Kotlin non-null
+ * getters like {@code McPlayer.INSTANCE.getUuid()} never throw during profile-guard tests.
+ */
+public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
+    private static final String DEFAULT_PROFILE_NAME = "MainProfile";
+    private static final String DEFAULT_PLAYER_NAME = "TestPlayer";
+
+    private final ProfileKey initialProfile;
+    private final UUID fallbackUuid;
+    private final Map<ProfileKey, Boolean> coopFlags = new LinkedHashMap<>();
+    private final Map<ProfileKey, BazaarFlipper> flipperTiers = new LinkedHashMap<>();
+
+    private @Nullable ProfileKey activeProfile;
+    private String playerName = DEFAULT_PLAYER_NAME;
+    private @Nullable Minecraft minecraftClient;
+
+    private @Nullable MockedStatic<ProfileKey> profileKeyMock;
+    private @Nullable MockedStatic<ProfileFlagsStorage> profileFlagsMock;
+    private @Nullable MockedStatic<Minecraft> minecraftMock;
+
+    public ProfileSessionFixture() {
+        this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true);
+    }
+
+    public ProfileSessionFixture(@NotNull ProfileKey primaryProfile) {
+        this(primaryProfile, true);
+    }
+
+    private ProfileSessionFixture(@NotNull ProfileKey primaryProfile, boolean startImmediately) {
+        this.initialProfile = primaryProfile;
+        this.fallbackUuid = primaryProfile.playerUuid();
+        this.activeProfile = primaryProfile;
+        if (startImmediately) {
+            start();
+        }
+    }
+
+    public static @NotNull ProfileSessionFixture extension() {
+        return new ProfileSessionFixture(RequestFixtures.profile(DEFAULT_PROFILE_NAME), false);
+    }
+
+    public static @NotNull ProfileSessionFixture extension(@NotNull ProfileKey primaryProfile) {
+        return new ProfileSessionFixture(primaryProfile, false);
+    }
+
+    // ── Public API ────────────────────────────────────────────────────────
+
+    public void start() {
+        if (profileKeyMock != null) return;
+
+        try {
+            this.profileKeyMock = mockProfileKey();
+            this.profileFlagsMock = mockProfileFlagsStorage();
+            this.minecraftMock = mockMinecraft();
+        } catch (Throwable failure) {
+            close();
+            throw failure;
+        }
+    }
+
+    public @Nullable ProfileKey activeProfile() {
+        return activeProfile;
+    }
+
+    public @NotNull ProfileKey requireActiveProfile() {
+        if (activeProfile == null) {
+            throw new IllegalStateException("No active profile configured in ProfileSessionFixture");
+        }
+        return activeProfile;
+    }
+
+    public @NotNull ProfileSessionFixture setActiveProfile(@Nullable ProfileKey profile) {
+        this.activeProfile = profile;
+        return this;
+    }
+
+    public @NotNull ProfileSessionFixture setPlayerName(@NotNull String playerName) {
+        this.playerName = playerName;
+        return this;
+    }
+
+    public @NotNull ProfileSessionFixture setLocalPlayer(@Nullable LocalPlayer localPlayer) {
+        if (minecraftClient == null) {
+            throw new IllegalStateException("ProfileSessionFixture is not started");
+        }
+        minecraftClient.player = localPlayer;
+        return this;
+    }
+
+    public @NotNull Minecraft minecraftClient() {
+        if (minecraftClient == null) {
+            throw new IllegalStateException("ProfileSessionFixture is not started");
+        }
+        return minecraftClient;
+    }
+
+    public @NotNull ProfileSessionFixture setCoop(boolean coop) {
+        setCoop(requireActiveProfile(), coop);
+        return this;
+    }
+
+    public @NotNull ProfileSessionFixture setCoop(@NotNull ProfileKey key, boolean coop) {
+        coopFlags.put(key, coop);
+        return this;
+    }
+
+    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull BazaarFlipper tier) {
+        setFlipperTier(requireActiveProfile(), tier);
+        return this;
+    }
+
+    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull ProfileKey key, @NotNull BazaarFlipper tier) {
+        flipperTiers.put(key, tier);
+        return this;
+    }
+
+    // ── JUnit Callbacks ───────────────────────────────────────────────────
+
+    @Override
+    public void beforeEach(ExtensionContext context) {
+        activeProfile = initialProfile;
+        playerName = DEFAULT_PLAYER_NAME;
+        coopFlags.clear();
+        flipperTiers.clear();
+        start();
+    }
+
+    @Override
+    public void afterEach(ExtensionContext context) {
+        close();
+    }
+
+    @Override
+    public void close() {
+        boolean wasActive = profileFlagsMock != null;
+        try {
+            if (wasActive) {
+                ProfileFlagsStorage.FORCE_COOP.reset();
+                ProfileFlagsStorage.FORCE_FLIPPER_TIER.reset();
+            }
+        } finally {
+            closeSafely(minecraftMock);
+            minecraftMock = null;
+            minecraftClient = null;
+            closeSafely(profileFlagsMock);
+            profileFlagsMock = null;
+            closeSafely(profileKeyMock);
+            profileKeyMock = null;
+            coopFlags.clear();
+            flipperTiers.clear();
+        }
+    }
+
+    // ── Internal Helpers ──────────────────────────────────────────────────
+
+    private MockedStatic<ProfileKey> mockProfileKey() {
+        MockedStatic<ProfileKey> mock = Mockito.mockStatic(ProfileKey.class);
+        mock.when(ProfileKey::current).thenAnswer(invocation -> Optional.ofNullable(activeProfile));
+        mock.when(() -> ProfileKey.requireProfile(Mockito.nullable(String.class)))
+                .thenAnswer(AdditionalAnswers.answer(this::requireActiveProfileForContext));
+        return mock;
+    }
+
+    private MockedStatic<ProfileFlagsStorage> mockProfileFlagsStorage() {
+        MockedStatic<ProfileFlagsStorage> mock = Mockito.mockStatic(ProfileFlagsStorage.class);
+        mock.when(() -> ProfileFlagsStorage.isKnownCoop(Mockito.any()))
+                .thenAnswer(AdditionalAnswers.answer(this::isKnownCoop));
+        mock.when(() -> ProfileFlagsStorage.markObservedCoop(Mockito.any()))
+                .thenAnswer(AdditionalAnswers.answerVoid(this::markObservedCoop));
+        mock.when(() -> ProfileFlagsStorage.effectiveBazaarFlipperTier(Mockito.any()))
+                .thenAnswer(AdditionalAnswers.answer(this::effectiveFlipperTier));
+        mock.when(() -> ProfileFlagsStorage.peekEffectiveBazaarFlipperTier(Mockito.any()))
+                .thenAnswer(AdditionalAnswers.answer(this::peekEffectiveFlipperTier));
+        mock.when(() -> ProfileFlagsStorage.markBazaarFlipperTier(Mockito.any(), Mockito.any()))
+                .thenAnswer(AdditionalAnswers.answerVoid(this::markFlipperTier));
+        mock.when(() -> ProfileFlagsStorage.get(Mockito.any()))
+                .thenAnswer(AdditionalAnswers.answer(this::profileFlagsData));
+        mock.when(() -> ProfileFlagsStorage.peek(Mockito.any()))
+                .thenAnswer(AdditionalAnswers.answer(this::peekProfileFlagsData));
+        return mock;
+    }
+
+    private MockedStatic<Minecraft> mockMinecraft() {
+        GameProfile gameProfile = Mockito.mock(GameProfile.class);
+        Mockito.lenient().when(gameProfile.name()).thenAnswer(invocation -> playerName);
+        Mockito.lenient().when(gameProfile.id()).thenAnswer(invocation ->
+                activeProfile != null ? activeProfile.playerUuid() : fallbackUuid);
+
+        Minecraft client = Mockito.mock(Minecraft.class);
+        Mockito.lenient().when(client.getGameProfile()).thenReturn(gameProfile);
+        Mockito.lenient().when(client.isSameThread()).thenReturn(true);
+        Mockito.lenient().doAnswer(AdditionalAnswers.answerVoid(this::runImmediate))
+                .when(client).execute(Mockito.any(Runnable.class));
+        this.minecraftClient = client;
+
+        MockedStatic<Minecraft> mock = Mockito.mockStatic(Minecraft.class);
+        mock.when(Minecraft::getInstance).thenReturn(client);
+        return mock;
+    }
+
+    private @Nullable ProfileKey requireActiveProfileForContext(@Nullable String ignoredContext) {
+        return activeProfile;
+    }
+
+    private boolean isKnownCoop(@NotNull ProfileKey key) {
+        Boolean override = ProfileFlagsStorage.FORCE_COOP.get();
+        if (override != null) return override;
+        return coopFlags.getOrDefault(key, false);
+    }
+
+    private void markObservedCoop(@NotNull ProfileKey key) {
+        coopFlags.put(key, true);
+    }
+
+    private @NotNull BazaarFlipper effectiveFlipperTier(@NotNull ProfileKey key) {
+        BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
+        if (override != null) return override;
+        return flipperTiers.getOrDefault(key, BazaarFlipper.NOT_UPGRADED);
+    }
+
+    private @NotNull Optional<BazaarFlipper> peekEffectiveFlipperTier(@NotNull ProfileKey key) {
+        BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
+        if (override != null) return Optional.of(override);
+        return Optional.ofNullable(flipperTiers.get(key));
+    }
+
+    private void markFlipperTier(@NotNull ProfileKey key, @NotNull BazaarFlipper tier) {
+        flipperTiers.put(key, tier);
+    }
+
+    private @NotNull ProfileFlagsStorage.Data profileFlagsData(@NotNull ProfileKey key) {
+        return new ProfileFlagsStorage.Data(
+                coopFlags.getOrDefault(key, false),
+                flipperTiers.getOrDefault(key, BazaarFlipper.NOT_UPGRADED));
+    }
+
+    private @NotNull Optional<ProfileFlagsStorage.Data> peekProfileFlagsData(@NotNull ProfileKey key) {
+        if (!coopFlags.containsKey(key) && !flipperTiers.containsKey(key)) {
+            return Optional.empty();
+        }
+        return Optional.of(profileFlagsData(key));
+    }
+
+    private void runImmediate(@Nullable Runnable task) {
+        if (task != null) task.run();
+    }
+
+    private static void closeSafely(@Nullable AutoCloseable closeable) {
+        if (closeable == null) return;
+        try {
+            closeable.close();
+        } catch (Exception ignored) {
+            // Ensure remaining static mocks still tear down cleanly.
+        }
+    }
+}
