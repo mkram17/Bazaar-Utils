@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.features.gui.buttons;
 
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
@@ -12,7 +11,7 @@ import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
 
 @ConfigObject
-public class CancelOrderAndSearch extends BUListener {
+public class CancelOrderAndSearch {
 
     public int getSlotIndex() {
         return ButtonsConfig.CANCEL_ORDER_AND_SEARCH.slotIndex;
@@ -59,5 +58,4 @@ public class CancelOrderAndSearch extends BUListener {
 //        GUIUtils.closeHandledScreen();
 //        PlayerController.runCommand("bz " + orderInfo.getName());
 //    }
-
 }

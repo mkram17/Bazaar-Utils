@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item.modifier;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
-import com.github.mkram17.bazaarutils.utils.ListMerger;
 import com.github.mkram17.bazaarutils.core.Result;
+import com.github.mkram17.bazaarutils.utils.ListMerger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.TextSearch;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;

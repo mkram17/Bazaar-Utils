@@ -2,13 +2,12 @@ package com.github.mkram17.bazaarutils.features.notification.order;
 
 import com.github.mkram17.bazaarutils.config.features.notification.NotificationsConfig;
 import com.github.mkram17.bazaarutils.config.features.notification.OrderNotificationRule;
+import com.github.mkram17.bazaarutils.core.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderPositionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
-import com.github.mkram17.bazaarutils.core.ToggleableFeature;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -24,8 +23,9 @@ import java.util.List;
  * Bridges Bazaar order lifecycle & position events into {@link NotificationEngine}
  * using order-scoped filters and rules configured in {@link NotificationsConfig}.
  */
-@Module
-public final class OrderNotificationHandler extends BUListener implements ToggleableFeature {
+@BazaarUtilsModule
+public final class OrderNotificationHandler implements ToggleableFeature {
+
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderNotificationHandler.class);
 
     @Override

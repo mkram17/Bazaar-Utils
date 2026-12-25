@@ -1,11 +1,10 @@
 package com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks;
 
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.ProductLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
@@ -20,13 +19,11 @@ import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 
 import java.util.Optional;
 
-@Module
-public final class BookmarkUtil extends BUListener {
+@BazaarUtilsModule
+public final class BookmarkUtil {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BookmarkUtil.class);
 
     private static @Nullable PageContext currentPage = null;
-
-    public BookmarkUtil() {}
 
     @Subscription
     @OnlyOnSkyBlock

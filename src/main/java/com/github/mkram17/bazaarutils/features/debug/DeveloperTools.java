@@ -1,11 +1,13 @@
 package com.github.mkram17.bazaarutils.features.debug;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsDeveloperTools;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
@@ -28,10 +30,10 @@ import java.util.function.Function;
 /**
  * SkyBlockAPI {@link DevUtils} host for Bazaar Utils.
  * Subsystems declare their own entries via the static factory methods below and annotate them
- * with {@link DeveloperTool} so {@link Bootstrap} initializes them during pre-init.
+ * with {@link DeveloperTool} so {@link #registerAll(List)} initializes them during {@link InitPhase#PRE_INIT}.
  */
 public final class DeveloperTools extends DevUtils {
-    public static final boolean IS_DEV = detectDevEnvironment();
+    public static final boolean IS_DEV = BazaarUtilsEnvironment.isDevelopmentEnvironment();
     // Raw SLF4J logger avoids a <clinit> cycle with DefaultBazaarUtilsLogger's dev entry.
     private static final Logger LOG = LoggerFactory.getLogger("BazaarUtils");
 
@@ -49,12 +51,12 @@ public final class DeveloperTools extends DevUtils {
         }
     }
 
-    @PreInitModule
-    public static final class Bootstrap {
-        public Bootstrap() {
-            BazaarUtilsDeveloperTools.init();
-            LOG.info("DeveloperTools initialized — {} entries registered", BazaarUtilsDeveloperTools.collected.size());
-        }
+    /** Collects every {@link DeveloperTool}-annotated {@link DebugEntry} via parameter DI without retaining the list. */
+    @BazaarUtilsBinding(phase = InitPhase.PRE_INIT, priority = Priority.LAST)
+    public static @NotNull OnModuleInit registerAll(@NotNull List<DebugEntry> entries) {
+        int count = entries.size();
+
+        return () -> LOG.info("DeveloperTools initialized — {} entries registered", count);
     }
 
     @Override
@@ -188,25 +190,13 @@ public final class DeveloperTools extends DevUtils {
         return List.copyOf(active);
     }
 
-    private static boolean detectDevEnvironment() {
-        try {
-            return FabricLoader.getInstance().isDevelopmentEnvironment();
-        } catch (IllegalStateException | NullPointerException | LinkageError ignored) {
-            return false;
-        }
-    }
-
     private static @NotNull Path resolvePath() {
         String specifiedPath = System.getProperty("bazaarutils.property_path");
         if (specifiedPath != null && !specifiedPath.isBlank()) {
             return Path.of(specifiedPath);
         }
 
-        try {
-            return FabricLoader.getInstance().getConfigDir().resolve("bazaarutils-dev.properties");
-        } catch (IllegalStateException | NullPointerException | LinkageError exception) {
-            return Path.of(System.getProperty("java.io.tmpdir", "/tmp"), "bazaarutils-dev.properties");
-        }
+        return BazaarUtilsEnvironment.configDirOrTemp().resolve("bazaarutils-dev.properties");
     }
 
     private static @NotNull Identifier id(@NotNull String path) {

@@ -1,18 +1,15 @@
 package com.github.mkram17.bazaarutils.features;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
-import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsItemModifiers;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsPreInitModules;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.core.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.LateInitModule;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -70,8 +67,8 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-@LateInitModule
-public class ItemModifiers extends BUListener {
+@BazaarUtilsModule
+public class ItemModifiers implements OnModuleInit {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ItemModifiers.class);
 
     @DeveloperTool
@@ -86,19 +83,19 @@ public class ItemModifiers extends BUListener {
     private static final Set<AbstractItemModifier> DYNAMIC_MODIFIERS =
             Collections.newSetFromMap(new MapMaker().weakKeys().concurrencyLevel(1).makeMap());
 
-    private static List<AbstractItemModifier> MODIFIERS = List.of();
+    private static volatile List<AbstractItemModifier> MODIFIERS = List.of();
 
-    public ItemModifiers() {
+    private final List<AbstractItemModifier> injectedModifiers;
+
+    public ItemModifiers(@NotNull List<AbstractItemModifier> modifiers) {
+        this.injectedModifiers = List.copyOf(modifiers);
+    }
+
+    @Override
+    public void onModuleInit() {
         MODIFIERS = ImmutableList.sortedCopyOf(
                 Comparator.comparingInt(AbstractItemModifier::getPriority),
-                Stream.of(
-                                BazaarUtilsPreInitModules.collected,
-                                BazaarUtilsModules.collected,
-                                BazaarUtilsItemModifiers.collected
-                        ).flatMap(List::stream)
-                        .filter(AbstractItemModifier.class::isInstance)
-                        .map(AbstractItemModifier.class::cast)
-                        .toList());
+                injectedModifiers);
 
         LOG.info("ItemModifiers initialized — {} modifiers registered", MODIFIERS.size());
     }
