@@ -1,27 +1,27 @@
 package com.github.mkram17.bazaarutils.data.bazaar.sources.lifecycle;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
+import com.github.mkram17.bazaarutils.data.bazaar.DataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderSettlement;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.core.Describable;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
 import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -34,10 +34,8 @@ import java.util.stream.Collectors;
  * withdrawing their unfilled remainder from the order book.
  */
 @DataSource
-public final class OrderExpiryDataSource extends BUListener {
+public final class OrderExpiryDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderExpiryDataSource.class);
-
-    public OrderExpiryDataSource() {}
 
     @Subscription
     @OnlyOnSkyBlock
@@ -111,8 +109,6 @@ public final class OrderExpiryDataSource extends BUListener {
                     .filter(order -> expiredIds.contains(order.id()) && order.hasExpired())
                     .forEach(order -> {
                         new UserOrderEvent.Expired(order, key).post(BazaarUtils.EVENT_BUS);
-
-
                         LOG.debug("Expired (time-based): {}", order);
                     });
             result.postInferredEvents();

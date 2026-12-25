@@ -1,7 +1,9 @@
 package com.github.mkram17.bazaarutils.data.stored;
 
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
 import com.github.mkram17.bazaarutils.utils.debug.DebugClipboard;
@@ -16,7 +18,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Path;
@@ -32,8 +34,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>Only bounded entry metadata stays in memory; payloads live on disk until copied on demand
  * and are wiped at client startup and shutdown.
  */
-@Module
-public final class SessionDumpStorage extends BUListener {
+@BazaarUtilsModule(phase = InitPhase.PRE_INIT)
+public final class SessionDumpStorage implements OnModuleInit, OnClientStopping {
     public static final int CAPACITY = 16;
 
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SessionDumpStorage.class);
@@ -43,26 +45,23 @@ public final class SessionDumpStorage extends BUListener {
     private static final OffHeapFolderStorage<CapturedDump> STORAGE =
             OffHeapFolderStorage.ephemeral("session-dump", DIRECTORY, CAPACITY);
 
-    public SessionDumpStorage() {
-        initialize();
-    }
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     @Override
-    protected void registerFabricEvents() {
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> clear());
-    }
-
-    public static @NotNull Path directory() {
-        return DIRECTORY;
-    }
-
-    public static void initialize() {
+    public void onModuleInit() {
         STORAGE.initialize();
     }
 
-    public static void clear() {
+    @Override
+    public void onClientStopping(@NotNull Minecraft client) {
         KEY_SEQUENCES.clear();
         STORAGE.clear();
+    }
+
+    // ── Public API ────────────────────────────────────────────────────────────
+
+    public static @NotNull Path directory() {
+        return DIRECTORY;
     }
 
     public static @NotNull CapturedDump storeDebug(
@@ -131,6 +130,8 @@ public final class SessionDumpStorage extends BUListener {
     public static boolean containsId(@NotNull String id) {
         return STORAGE.containsId(id);
     }
+
+    // ── Internal Helpers ──────────────────────────────────────────────────────
 
     private static @NotNull CapturedDump store(
             @NotNull Kind kind,
