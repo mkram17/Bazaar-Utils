@@ -26,9 +26,6 @@ repositories {
     maven("https://maven.teamresourceful.com/repository/maven-public/"){
         name = "Resourceful Config"
     }
-    maven("https://maven.terraformersmc.com/") {
-        name = "Terraformers (for gui)"
-    }
     maven("https://maven.wispforest.io") {
         name = "Owo Lib"
     }
@@ -73,7 +70,6 @@ val deps = ModDependencies()
 val mcVersion = stonecutter.current.version
 val maxMcVersion = deps["core.maxMcVersion"]
 val fabricKotlinVersion = property("fabric_kotlin_version").toString().trim()
-val modMenuVersion = deps["modmenu_version"]
 val devAuthVersion = deps["devauth_version"]
 val hypixelApiVersion = deps["hypixel_api_version"]
 val apacheHttpClientVersion = deps["apache_httpclient_version"]
@@ -117,6 +113,7 @@ dependencies {
     implementation(project(":api"))
     include(project(":api"))
     annotationProcessor(project(":processor"))
+    compileOnly("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
 
     implementation("net.fabricmc:fabric-loader:${deps["fabricLoaderVersion"]}")
     implementation("net.fabricmc.fabric-api:fabric-api:${deps["fabric_api"]}")
@@ -145,7 +142,6 @@ dependencies {
     include("commons-codec:commons-codec:$commonsCodecVersion")
 
     implementation("com.teamresourceful.resourcefulconfig:resourcefulconfig-fabric-$resourcefulConfigVersion")
-    compileOnly("com.terraformersmc:modmenu:$modMenuVersion")
 
     // Project Lombok
     compileOnly("org.projectlombok:lombok:$lombokVersion")
@@ -165,9 +161,6 @@ dependencies {
     //gson extras for easy type adapters
     implementation("org.danilopianini:gson-extras:$gsonExtrasVersion")
     include("org.danilopianini:gson-extras:$gsonExtrasVersion")
-
-    // Skyblocker for compatibility
-    compileOnly("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
 
     // Owo Lib for lang features
     implementation("io.wispforest:owo-lib:$owoLibVersion")
