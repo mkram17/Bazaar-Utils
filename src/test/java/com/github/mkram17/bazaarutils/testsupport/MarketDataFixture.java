@@ -48,6 +48,16 @@ public final class MarketDataFixture implements AutoCloseable {
         queries.when(() -> BazaarDataQuery.product(Mockito.anyString())).thenReturn(Optional.of(book));
     }
 
+    // ── JUnit Callbacks ───────────────────────────────────────────────────
+
+    @Override
+    public void close() {
+        queries.close();
+        products.close();
+    }
+
+    // ── Internal Helpers ──────────────────────────────────────────────────
+
     private static ProductInfo stubProduct(@NotNull String productId, @NotNull String name) {
         return new ProductInfo() {
             @Override
@@ -60,11 +70,5 @@ public final class MarketDataFixture implements AutoCloseable {
                 return name;
             }
         };
-    }
-
-    @Override
-    public void close() {
-        queries.close();
-        products.close();
     }
 }

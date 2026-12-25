@@ -66,6 +66,8 @@ class ConfigPatchTest {
         assertTrue(json.get("keep").getAsBoolean());
     }
 
+    // ── Helpers ───────────────────────────────────────────────────────────
+
     private static JsonObject json(String text) {
         return JsonParser.parseString(text).getAsJsonObject();
     }

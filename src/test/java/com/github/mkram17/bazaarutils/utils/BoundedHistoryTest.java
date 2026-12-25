@@ -10,9 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BoundedHistoryTest {
-
-    private record Entry(String id, int value) {}
-
     @Test
     void recordsFindsUpdatesAndEvictsInKeyedHistory() {
         BoundedHistory.Keyed<String, Entry> history = BoundedHistory.keyed(3, Entry::id);
@@ -49,4 +46,6 @@ class BoundedHistoryTest {
         assertTrue(view.snapshot().isEmpty());
         assertEquals(0, view.size());
     }
+
+    private record Entry(String id, int value) {}
 }

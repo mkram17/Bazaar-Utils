@@ -2,11 +2,11 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.testsupport.MarketDataFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import net.minecraft.core.component.DataComponents;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
@@ -24,14 +24,12 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SellLoreParserTest {
-    private enum Parser { INSTANT_SELL, SELL_SACKS }
-    private record OtherItems(int volume, double totalValue) {}
-    private record Parsed(List<OrderInfo> items, Optional<OtherItems> otherItems) {}
-
     @BeforeAll
     static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
+
+    // ── Tests ─────────────────────────────────────────────────────────────
 
     @ParameterizedTest
     @EnumSource(Parser.class)
@@ -102,6 +100,8 @@ class SellLoreParserTest {
         }
     }
 
+    // ── Helpers ───────────────────────────────────────────────────────────
+
     private static Parsed parse(Parser parser, ItemInfo stack) {
         if (parser == Parser.INSTANT_SELL) {
             var result = InstantSellParser.parseInstantSellOrders(stack);
@@ -129,4 +129,12 @@ class SellLoreParserTest {
         Mockito.when(stack.getComponents()).thenReturn(components.build());
         return new ItemInfo(0, stack);
     }
+
+    // ── Nested Types ──────────────────────────────────────────────────────
+
+    private enum Parser { INSTANT_SELL, SELL_SACKS }
+
+    private record OtherItems(int volume, double totalValue) {}
+
+    private record Parsed(List<OrderInfo> items, Optional<OtherItems> otherItems) {}
 }

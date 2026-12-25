@@ -3,8 +3,8 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.contr
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
 import com.github.mkram17.bazaarutils.testsupport.MarketDataFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,6 +17,8 @@ class RestrictionControlTest {
     static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
+
+    // ── Tests ─────────────────────────────────────────────────────────────
 
     @ParameterizedTest
     @CsvSource({

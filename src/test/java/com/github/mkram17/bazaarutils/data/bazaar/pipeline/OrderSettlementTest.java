@@ -26,25 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OrderSettlementTest {
-
     @TempDir
     Path tempConfigDir;
 
-    private static Order sampleOrder(long timestampMs) {
-        return new Order(
-                UUID.randomUUID(),
-                "ENCHANTED_DIAMOND",
-                TransactionType.Side.BUY,
-                PriceInfo.exact(1000.0),
-                64,
-                OrderProgress.exact(0, 0),
-                new OrderSlotPosition.OffScreen(0),
-                OrderStatus.Set.INSTANCE,
-                timestampMs,
-                timestampMs,
-                OrderAttribution.Self.INSTANCE,
-                Optional.empty());
-    }
+    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Test
     void doesNotRecordAuditWhenStorageApplyThrows() throws Exception {
@@ -107,5 +92,23 @@ class OrderSettlementTest {
         assertEquals(100L, recorded.timestampMs());
         assertEquals("Placed 64x", recorded.summary());
         assertEquals(order, recorded.order());
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+
+    private static Order sampleOrder(long timestampMs) {
+        return new Order(
+                UUID.randomUUID(),
+                "ENCHANTED_DIAMOND",
+                TransactionType.Side.BUY,
+                PriceInfo.exact(1000.0),
+                64,
+                OrderProgress.exact(0, 0),
+                new OrderSlotPosition.OffScreen(0),
+                OrderStatus.Set.INSTANCE,
+                timestampMs,
+                timestampMs,
+                OrderAttribution.Self.INSTANCE,
+                Optional.empty());
     }
 }
