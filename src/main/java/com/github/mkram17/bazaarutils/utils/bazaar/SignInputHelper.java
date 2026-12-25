@@ -4,12 +4,12 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigu
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AllOf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.MethodEquals;
+import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.SignTriggerLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.ProductLayouts;

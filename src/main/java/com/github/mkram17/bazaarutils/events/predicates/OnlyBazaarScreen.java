@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.events.predicates;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
-import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 
 import java.lang.annotation.ElementType;

@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.events.minecraft;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.Priority;
+import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;

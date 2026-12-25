@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.utils;
+package com.github.mkram17.bazaarutils.core;
 
 import org.jetbrains.annotations.NotNull;
 

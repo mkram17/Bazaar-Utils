@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
-import com.github.mkram17.bazaarutils.utils.GenerationKeyed;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.google.common.base.Equivalence;
 import com.google.common.collect.MapMaker;
 import net.minecraft.world.item.ItemStack;

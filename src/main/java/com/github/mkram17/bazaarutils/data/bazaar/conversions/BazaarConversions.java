@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
-import com.github.mkram17.bazaarutils.utils.GenerationKeyed;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;

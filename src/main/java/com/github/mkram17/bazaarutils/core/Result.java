@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.utils;
+package com.github.mkram17.bazaarutils.core;
 
 /**
  * Represents the outcome of a single handler's execution within an ordered pipeline.
