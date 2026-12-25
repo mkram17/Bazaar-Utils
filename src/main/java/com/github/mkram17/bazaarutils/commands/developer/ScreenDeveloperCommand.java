@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.commands.developer;
 
 import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
+import com.github.mkram17.bazaarutils.commands.Command;
 import com.github.mkram17.bazaarutils.commands.DeveloperCommands;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import lombok.Getter;
@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 
 @Command(parent = DeveloperCommands.class)
 public final class ScreenDeveloperCommand implements BazaarUtilsCommand {
+
     @Getter
     public final String commandName = "screen";
 
