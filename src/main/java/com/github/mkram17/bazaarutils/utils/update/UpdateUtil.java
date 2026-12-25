@@ -4,23 +4,39 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStarted;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import moe.nea.libautoupdate.*;
-import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.SemanticVersion;
+import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModMetadata;
+import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
 
-public final class UpdateUtil {
+@BazaarUtilsModule
+public final class UpdateUtil implements OnModuleInit, OnClientStarted {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(UpdateUtil.class);
 
     private static UpdateContext updateContext;
+
+    @Override
+    public void onModuleInit() {
+        updateModProperties();
+    }
+
+    @Override
+    public void onClientStarted(@NotNull Minecraft client) {
+        checkForUpdates();
+    }
 
     private static synchronized @NotNull UpdateContext getUpdateContext() {
         if (updateContext == null) {
@@ -92,6 +108,7 @@ public final class UpdateUtil {
     public static void checkForUpdates() {
         if (DeveloperTools.IS_DEV) {
             LOG.debug("Skipping self-update check: development environment.");
+
             return;
         }
 
@@ -124,7 +141,7 @@ public final class UpdateUtil {
                         return null;
                     });
 
-        }, BazaarUtils.BUExecutorService).exceptionally(exception -> {
+        }, BazaarUtilsWorkerExecutor.shared()).exceptionally(exception -> {
             LOG.warn("Update check initialization failed", exception);
 
             return null;

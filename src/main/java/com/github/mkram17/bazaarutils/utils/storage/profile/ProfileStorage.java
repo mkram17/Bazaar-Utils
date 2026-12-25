@@ -1,8 +1,10 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -36,20 +38,24 @@ public class ProfileStorage<T> {
 
     private static final Set<ProfileStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
 
-    @PreInitModule
-    public static final class Listener extends BUListener {
+    @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
+    public static final class Listener {
         @Subscription(priority = Priority.FIRST)
-        public void onProfileSwitch(@NotNull ProfileChangeEvent event) {
+        private void onProfileSwitch(@NotNull ProfileChangeEvent event) {
             LOG.info("Profile switch → {}", event.getName());
             currentProfile = event.getName();
         }
 
         @Subscription(priority = Priority.LAST)
         @TimePassed(duration = "5s")
-        public void onTick(@NotNull TickEvent event) {
+        private void onTick(@NotNull TickEvent ignored) {
             flushAll();
         }
     }
+
+    @BazaarUtilsBinding
+    public static final OnClientStopping ON_STOPPING =
+            ignored -> JsonStorageIO.flushSafely(LOG, "ProfileStorage", ProfileStorage::flushAll, true);
 
     @Nullable
     private static volatile String currentProfile = null;

@@ -1,11 +1,10 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.sign;
 
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
-import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.Result;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
+import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -176,8 +175,9 @@ public class SignManager {
         }
     }
 
-    @PreInitModule
-    public static final class SignQueueDispatcher extends BUListener {
+    @BazaarUtilsModule
+    public static final class SignQueueDispatcher {
+
         @Subscription(priority = Priority.FIRST)
         private void onSignOpen(@NotNull SignOpenEvent event) {
             ScreenContext context = ScreenManager.getInstance()
