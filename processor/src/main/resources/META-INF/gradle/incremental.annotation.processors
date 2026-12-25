@@ -1,2 +1,3 @@
 com.github.mkram17.bazaarutils.processor.module.BazaarUtilsModuleProcessor,aggregating
 com.github.mkram17.bazaarutils.processor.compat.CompatProviderProcessor,aggregating
+com.github.mkram17.bazaarutils.processor.codec.BazaarUtilsCodecProcessor,aggregating
