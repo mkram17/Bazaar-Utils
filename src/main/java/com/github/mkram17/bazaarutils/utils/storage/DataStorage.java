@@ -1,13 +1,15 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
-import net.fabricmc.loader.api.FabricLoader;
+import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -28,18 +30,21 @@ import java.util.function.Supplier;
 public class DataStorage<T> {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DataStorage.class);
 
-    public static final Path DEFAULT_PATH = FabricLoader.getInstance().getConfigDir().resolve(BazaarUtils.MOD_ID).resolve("data");
+    public static final Path DEFAULT_PATH = BazaarUtilsEnvironment.modConfigDir().resolve("data");
 
     private static final Set<DataStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
 
-    @PreInitModule
-    public static final class Listener extends BUListener {
+    @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
+    public static final class Listener {
         @Subscription
         @TimePassed(duration = "5s")
-        public void onTick(@NotNull TickEvent event) {
+        private void onTick(@NotNull TickEvent ignored) {
             flushAll();
         }
     }
+
+    @BazaarUtilsBinding
+    public static final OnClientStopping ON_STOPPING = ignored -> JsonStorageIO.flushSafely(LOG, "DataStorage", DataStorage::flushAll, true);
 
     private final int version;
     private final Function<Integer, Codec<T>> codec;
@@ -71,6 +76,22 @@ public class DataStorage<T> {
         this(0, defaultData, fileName, ignoredVersion -> codec);
     }
 
+    /**
+     * Runs synchronously on the main thread. Encoding walks the live data, which {@link #edit} and its
+     * callers mutate from the main thread — doing it off-thread throws ConcurrentModificationException
+     * mid-encode and loses the save.
+     */
+    public static void flushAll() {
+        if (REQUIRES_SAVE.isEmpty()) return;
+
+        for (DataStorage<?> storage : List.copyOf(REQUIRES_SAVE)) {
+            if (!REQUIRES_SAVE.remove(storage)) continue;
+            if (!storage.saveToSystem()) {
+                REQUIRES_SAVE.add(storage);
+            }
+        }
+    }
+
     static <T> @Nullable DataStorage<T> loadExisting(int version, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec) {
         Path path = DEFAULT_PATH.resolve(fileName + ".json");
         if (!Files.exists(path)) return null;
@@ -93,22 +114,6 @@ public class DataStorage<T> {
 
     void cancelPendingSave() {
         REQUIRES_SAVE.remove(this);
-    }
-
-    /**
-     * Runs synchronously on the main thread. Encoding walks the live data, which {@link #edit} and its
-     * callers mutate from the main thread — doing it off-thread throws ConcurrentModificationException
-     * mid-encode and loses the save.
-     */
-    public static void flushAll() {
-        if (REQUIRES_SAVE.isEmpty()) return;
-
-        for (DataStorage<?> storage : List.copyOf(REQUIRES_SAVE)) {
-            if (!REQUIRES_SAVE.remove(storage)) continue;
-            if (!storage.saveToSystem()) {
-                REQUIRES_SAVE.add(storage);
-            }
-        }
     }
 
     public @NotNull T get() {

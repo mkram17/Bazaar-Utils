@@ -170,27 +170,6 @@ dependencies {
     shadow("moe.nea:libautoupdate:$autoUpdateVersion")
 }
 
-val buildtimeInjectionTask = tasks.register<com.github.mkram17.bazaarutils.build.BuildtimeInjectionTask>("processInitAnnotations") {
-    group = "build"
-    description = "Scans for @RunOnInit @RegisterWidget annotations and injects method calls into their respective methods."
-    // This task should run after compileJava
-    dependsOn(tasks.compileJava)
-    // The input is the output directory of the compileJava task
-    classesDir.set(tasks.compileJava.get().destinationDirectory)
-}
-
-val generateModuleRegistry = tasks.register<com.github.mkram17.bazaarutils.build.ModuleRegistryGeneratingTask>("generateModuleRegistry") {
-    group = "build"
-    sourcesDir.set(rootProject.file("src/main/java"))
-    outputDir.set(layout.buildDirectory.dir("generated/modules"))
-}
-
-sourceSets {
-    main {
-        java.srcDir(generateModuleRegistry.flatMap { it.outputDir })
-    }
-}
-
 tasks.withType<JavaCompile>().configureEach {
     options.release = 25
 }
@@ -246,12 +225,8 @@ tasks.register<Test>("testUnit") {
     doFirst { workingDir.mkdirs() }
 }
 
-tasks.classes {
-    dependsOn(buildtimeInjectionTask)
-}
-
 tasks.jar {
-    enabled = false
+    archiveClassifier.set("plain")
 }
 
 tasks.shadowJar {
@@ -259,7 +234,12 @@ tasks.shadowJar {
 
     configurations = listOf(project.configurations.shadow.get())
 
-    from("LICENSE") {
+    filesMatching("META-INF/services/**") {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+    mergeServiceFiles()
+
+    from(rootProject.file("LICENSE")) {
         rename { "${it}_${archiveBaseName.get()}" }
     }
 }
@@ -269,10 +249,14 @@ tasks.assemble {
 }
 
 loom {
+    runs {
+        remove(getByName("server"))
+    }
     runConfigs.all {
         generateRunConfig.set(true)
         runDirectory.set(layout.projectDirectory.dir("../../run"))
     }
+    nestJars(tasks.shadowJar, configurations.named("include"))
 }
 
 publishMods {
