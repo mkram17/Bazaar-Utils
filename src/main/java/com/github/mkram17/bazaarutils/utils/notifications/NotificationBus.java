@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.notifications;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
@@ -8,11 +8,12 @@ import org.jetbrains.annotations.NotNull;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 import java.time.Duration;
-import java.util.List;
+import java.util.concurrent.Executor;
 
 /**
- * Single-purpose delivery sink for one {@link NotificationBusType}, together with the five built-in
- * Minecraft / desktop buses returned by {@link #builtIn()}.
+ * Single-purpose delivery sink for one {@link NotificationBusType}. Implementations annotated
+ * with {@link NotificationChannel} are discovered at compile time and injected into
+ * {@link com.github.mkram17.bazaarutils.features.notification.NotificationEngine}.
  */
 public interface NotificationBus<P extends BusPayload> {
     @NotNull BusPayload.Key<P> payloadKey();
@@ -27,17 +28,7 @@ public interface NotificationBus<P extends BusPayload> {
 
     void deliver(@NotNull NotificationSubject subject, @NotNull P payload);
 
-    /** Returns the canonical built-in buses registered by {@link NotificationEngine}. */
-    static @NotNull List<NotificationBus<?>> builtIn() {
-        return List.of(
-                new ToastBus(),
-                new ChatBus(),
-                new SoundBus(),
-                new OsBus(),
-                new AutoCommandBus()
-        );
-    }
-
+    @NotificationChannel
     final class ToastBus implements NotificationBus<BusPayload.Toast> {
         private static final NotificationCondition<BusPayload.Toast> CONDITION = NotificationCondition.guiReady();
 
@@ -57,6 +48,7 @@ public interface NotificationBus<P extends BusPayload> {
         }
     }
 
+    @NotificationChannel
     final class ChatBus implements NotificationBus<BusPayload.Chat> {
         @Override
         public @NotNull BusPayload.Key<BusPayload.Chat> payloadKey() {
@@ -69,6 +61,7 @@ public interface NotificationBus<P extends BusPayload> {
         }
     }
 
+    @NotificationChannel
     final class SoundBus implements NotificationBus<BusPayload.Sound> {
         @Override
         public @NotNull BusPayload.Key<BusPayload.Sound> payloadKey() {
@@ -86,9 +79,12 @@ public interface NotificationBus<P extends BusPayload> {
         }
     }
 
+    @NotificationChannel
     final class OsBus implements NotificationBus<BusPayload.Os> {
         private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OsBus.class);
         private static final Duration FAILURE_LOG_THROTTLE = Duration.ofMinutes(1);
+
+        private final Executor executor = BazaarUtilsWorkerExecutor.newSequentialIo();
 
         @Override
         public @NotNull BusPayload.Key<BusPayload.Os> payloadKey() {
@@ -97,7 +93,7 @@ public interface NotificationBus<P extends BusPayload> {
 
         @Override
         public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Os payload) {
-            BazaarUtils.BUExecutorService.execute(() -> dispatchNative(payload));
+            executor.execute(() -> dispatchNative(payload));
         }
 
         private static void dispatchNative(@NotNull BusPayload.Os payload) {
@@ -125,6 +121,7 @@ public interface NotificationBus<P extends BusPayload> {
         }
     }
 
+    @NotificationChannel
     final class AutoCommandBus implements NotificationBus<BusPayload.Command> {
         private static final NotificationCondition<BusPayload.Command> CONDITION =
                 NotificationCondition.COMMAND_NON_EMPTY

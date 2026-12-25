@@ -1,4 +1,24 @@
 package com.github.mkram17.bazaarutils.features.gui.overlays;
+
+import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
+import com.github.mkram17.bazaarutils.core.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.compat.CompatRegistry;
+import com.github.mkram17.bazaarutils.core.compat.ContainerTopClearanceCompat;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.data.stored.BazaarLimitsStorage;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextDisplayWidget;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
 import java.time.Duration;
@@ -6,37 +26,55 @@ import java.time.ZonedDateTime;
 import java.util.Collections;
 import java.util.List;
 
-import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
-import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
-import com.github.mkram17.bazaarutils.data.stored.BazaarLimitsStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
-import com.github.mkram17.bazaarutils.misc.BUCompatibilityHelper;
-import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
-import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextDisplayWidget;
-import com.github.mkram17.bazaarutils.utils.TimeUtil;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.core.ToggleableFeature;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.minecraft.network.chat.Component;
-import net.minecraft.ChatFormatting;
-
 /** Estimates limits from locally observed transactions per profile; no server history is fetched. */
-@Module
-public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeature {
+@BazaarUtilsModule
+public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, OnRegisterHudWidgets {
     private static final double COIN_LIMIT = 15_000_000_000d;
     private static final int TEXT_HEIGHT = 8;
     private static final int LINE_GAP = 4;
     private static final int OVERLAY_WIDTH = 116;
     private static final int OVERLAY_HEIGHT = TEXT_HEIGHT * 2 + LINE_GAP;
+
+    private final CompatRegistry compatRegistry;
+
+    public BazaarLimitsVisualizer(@NotNull CompatRegistry compatRegistry) {
+        this.compatRegistry = compatRegistry;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return OverlaysConfig.BAZAAR_LIMITS_VISUALIZER_TOGGLE;
+    }
+
+    @Override
+    public void onModuleInit() {
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (!ScreenManager.getInstance().isCurrent(BazaarScreenType.values())) {
+                return;
+            }
+
+            BazaarLimitsVisualizer.removeOldEntries();
+        });
+    }
+
+    @Override
+    public @NotNull List<? extends AbstractWidget> createWidgets() {
+        if (!this.isEnabled()) {
+            return Collections.emptyList();
+        }
+
+        var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.MAIN_PAGE);
+        if (dimensions.isEmpty()) return Collections.emptyList();
+
+        int spacing = compatRegistry.get(ContainerTopClearanceCompat.class)
+                .map(ContainerTopClearanceCompat::topClearancePixels)
+                .orElse(ContainerTopClearanceCompat.DEFAULT_CLEARANCE_PX);
+
+        return List.of(
+                createLimitWidget(dimensions.get(), spacing),
+                createTimeUntilResetWidget(dimensions.get(), spacing)
+        );
+    }
 
     public static void resetLimits() {
         BazaarLimitsStorage.INSTANCE.edit(List::clear);
@@ -51,24 +89,6 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
         List<OrderLimitEntry> limits = BazaarLimitsStorage.INSTANCE.get();
 
         return limits != null ? limits : List.of();
-    }
-
-    @Override
-    public boolean isEnabled() {
-        return OverlaysConfig.BAZAAR_LIMITS_VISUALIZER_TOGGLE;
-    }
-
-    public BazaarLimitsVisualizer() {}
-
-    @RunOnInit
-    public static void registerBazaarOpen() {
-        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!ScreenManager.getInstance().isCurrent(BazaarScreenType.values())) {
-                return;
-            }
-
-            BazaarLimitsVisualizer.removeOldEntries();
-        });
     }
 
     public static void addOrderToLimit(double price) {
@@ -87,19 +107,7 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
         );
     }
 
-    @RegisterWidget
-    public static @NotNull List<TextDisplayWidget> getWidget() {
-        if (!BazaarUtilsModules.BazaarLimitsVisualizer.isEnabled()) {
-            return Collections.emptyList();
-        }
-
-        var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.MAIN_PAGE);
-        if (dimensions.isEmpty()) return Collections.emptyList();
-
-        return List.of(createLimitWidget(dimensions.get()), createTimeUntilResetWidget(dimensions.get()));
-    }
-
-    private static @NotNull TextDisplayWidget createLimitWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
+    private static @NotNull TextDisplayWidget createLimitWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions, int spacing) {
         double ordered = BazaarLimitsVisualizer.getTotalOrderedCoins();
         String current = AbbreviationScale.formatFixed(ordered, 2, AbbreviationScale.MILLION);
         String max = AbbreviationScale.formatFixed(BazaarLimitsVisualizer.COIN_LIMIT, 2, AbbreviationScale.MILLION);
@@ -109,15 +117,13 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
                 .append(Component.literal(current).withStyle(color))
                 .append(Component.literal(" / " + max).withStyle(ChatFormatting.GRAY));
 
-        int spacing = BUCompatibilityHelper.isSkyblockerLoaded() ? 26 : 5;
-
         int x = dimensions.x();
         int y = dimensions.y() - spacing - OVERLAY_HEIGHT;
 
         return new TextDisplayWidget(x, y, OVERLAY_WIDTH, TEXT_HEIGHT, message, TextDisplayWidget.Alignment.LEFT);
     }
 
-    private static @NotNull TextDisplayWidget createTimeUntilResetWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
+    private static @NotNull TextDisplayWidget createTimeUntilResetWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions, int spacing) {
         ZonedDateTime nextReset = TimeUtil.getNextBazaarLimitReset();
         Duration duration = Duration.between(ZonedDateTime.now(), nextReset);
 
@@ -129,8 +135,6 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
         String timeLabel = String.format("%dh %dm", hours, minutes);
         Component timeText = Component.literal("Until Reset: ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(timeLabel).withStyle(urgencyColor));
-
-        int spacing = BUCompatibilityHelper.isSkyblockerLoaded() ? 26 : 5;
 
         int x = dimensions.x();
         int y = dimensions.y() - spacing - OVERLAY_HEIGHT + TEXT_HEIGHT + LINE_GAP;

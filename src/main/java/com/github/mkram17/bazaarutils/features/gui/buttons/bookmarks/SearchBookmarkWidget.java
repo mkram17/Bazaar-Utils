@@ -2,9 +2,10 @@ package com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInventoryLookup;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
@@ -17,6 +18,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -32,14 +34,18 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
-public class SearchBookmarkWidget {
+public final class SearchBookmarkWidget {
     public static final Identifier DEFAULT_WIDGET_TEXTURE = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/bookmark_widget_base");
     public static final Identifier HOVER_WIDGET_TEXTURE = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/bookmark_widget_hover");
 
     public static final WidgetSprites SLOT_BUTTON_TEXTURES = new WidgetSprites(DEFAULT_WIDGET_TEXTURE, HOVER_WIDGET_TEXTURE);
 
-    @RegisterWidget
-    public static @NotNull List<ItemSlotButtonWidget> getWidgets() {
+    @BazaarUtilsBinding
+    public static final OnRegisterHudWidgets WIDGETS = SearchBookmarkWidget::createWidgets;
+
+    private SearchBookmarkWidget() {}
+
+    private static @NotNull List<? extends AbstractWidget> createWidgets() {
         var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.values());
         if (dimensions.isEmpty()) return Collections.emptyList();
 

@@ -1,10 +1,9 @@
 package com.github.mkram17.bazaarutils.features.gui.overlays;
 
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
+import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
-import com.github.mkram17.bazaarutils.core.Result;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
@@ -15,6 +14,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.StackStateCache;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -41,8 +41,6 @@ public class PriceCharts implements LoreModifier {
             SlotZone.TOP_CONTAINER, SlotZone.PLAYER_MAIN, SlotZone.PLAYER_HOTBAR, SlotZone.PLAYER_OFFHAND);
 
     private final StackStateCache<ProductInfo> productCache = StackStateCache.of(BazaarConversions.INSTANCE);
-
-    public PriceCharts() {}
 
     @Override
     public boolean isEnabled() {

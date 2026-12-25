@@ -1,17 +1,18 @@
-package com.github.mkram17.bazaarutils.misc;
+package com.github.mkram17.bazaarutils.features.chat;
 
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.events.BUListener;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientJoin;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
-@Module
-public final class JoinMessages extends BUListener {
+@BazaarUtilsModule
+public final class JoinMessages implements OnClientJoin {
 
     private static final Component WELCOME_MESSAGE = Component.literal("Thanks for installing! Use /bu or /bazaarutils help to configure the mod.").withStyle(ChatFormatting.GREEN);
 
@@ -20,23 +21,13 @@ public final class JoinMessages extends BUListener {
             .append(PlayerChat.DISCORD_TEXT)
             .append(Component.literal("!").withStyle(ChatFormatting.GREEN));
 
-    private final Component updateMessage;
-
-    public JoinMessages() {
-        super();
-
-        this.updateMessage = Component.literal(MetadataConfig.UPDATE_NOTES).withStyle(ChatFormatting.DARK_GREEN);
-    }
-
     @Override
-    protected void registerFabricEvents() {
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            if (MetadataConfig.IS_FIRST_LOAD) {
-                sendFirstLoadMessages();
-            } else if (MetadataConfig.SIGNIFICANT_VERSION_UPGRADE) {
-                sendSignificantUpdateMessages();
-            }
-        });
+    public void onClientJoin(@NotNull Minecraft client) {
+        if (MetadataConfig.IS_FIRST_LOAD) {
+            sendFirstLoadMessages();
+        } else if (MetadataConfig.SIGNIFICANT_VERSION_UPGRADE) {
+            sendSignificantUpdateMessages();
+        }
     }
 
     private void sendFirstLoadMessages() {
@@ -48,6 +39,7 @@ public final class JoinMessages extends BUListener {
     }
 
     private void sendSignificantUpdateMessages() {
+        Component updateMessage = Component.literal(MetadataConfig.UPDATE_NOTES).withStyle(ChatFormatting.DARK_GREEN);
         TickScheduler.schedule(40, () -> PlayerChat.info(updateMessage));
         TickScheduler.schedule(41, () -> PlayerChat.info(PlayerChat.CHANGELOG_TEXT));
 

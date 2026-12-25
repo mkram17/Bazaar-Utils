@@ -1,8 +1,10 @@
 package com.github.mkram17.bazaarutils.features.notification;
 
 import com.github.mkram17.bazaarutils.config.features.notification.NotificationsConfig;
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.LateInitModule;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
@@ -14,7 +16,6 @@ import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
@@ -28,35 +29,48 @@ import java.util.stream.Collectors;
 
 /**
  * Runtime host wiring {@link NotificationBatchBuffer}, {@link NotificationDispatcher},
- * built-in {@link NotificationBus}es, profile-swap flushes, and client-tick window draining.
+ * injected {@link NotificationBus} channels, profile-swap flushes, and client-tick window draining.
  */
-@LateInitModule
-public final class NotificationEngine extends BUListener {
+@BazaarUtilsModule
+public final class NotificationEngine implements OnModuleInit, OnClientStopping {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(NotificationEngine.class);
 
-    private static final State STATE = new State(Clock.systemUTC(), NotificationBus.builtIn());
+    private static final State STATE = new State(Clock.systemUTC(), List.of());
 
     private final @NotNull State state;
+    private final @NotNull List<NotificationBus<?>> buses;
 
-    public NotificationEngine() {
-        this(STATE);
+    public NotificationEngine(@NotNull List<NotificationBus<?>> buses) {
+        this.state = STATE;
+        this.buses = List.copyOf(buses);
     }
 
-    public NotificationEngine(@NotNull State state) {
+    NotificationEngine(@NotNull State state) {
         this.state = state;
+        this.buses = List.of();
+    }
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    @Override
+    public void onModuleInit() {
+        state.registerBuses(buses);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> state.drainExpired());
+
         LOG.debug("NotificationEngine initialized — {} buses registered", state.dispatcher().registeredBusTypes().size());
     }
 
     @Override
-    protected void registerFabricEvents() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> state.drainExpired());
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> state.clear());
+    public void onClientStopping(@NotNull Minecraft client) {
+        state.clear();
     }
 
-    @Subscription
-    public void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+    @Subscription(priority = Priority.FIRST)
+    private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
         state.flushAll();
     }
+
+    // ── Public API ────────────────────────────────────────────────────────────
 
     public static <S extends NotificationSubject> void submit(
             @NotNull S subject,
@@ -69,6 +83,8 @@ public final class NotificationEngine extends BUListener {
     public static void flushAll() {
         STATE.flushAll();
     }
+
+    // ── Debug ─────────────────────────────────────────────────────────────────
 
     @DebugDump
     public static final DebugDumpEntry DUMP = STATE.dumpEntry();
@@ -85,6 +101,10 @@ public final class NotificationEngine extends BUListener {
             this.buffer = new NotificationBatchBuffer(clock);
             this.dispatcher = new NotificationDispatcher(clock);
             this.dispatcher.registerAll(buses);
+        }
+
+        public void registerBuses(@NotNull Collection<? extends NotificationBus<?>> buses) {
+            dispatcher.registerAll(buses);
         }
 
         public @NotNull NotificationBatchBuffer buffer() {

@@ -1,8 +1,7 @@
 package com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks;
 
-import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.core.Result;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
+import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -13,6 +12,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.ItemGroups;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
@@ -27,8 +27,6 @@ import java.util.Optional;
 public class ToggleBookmarkButton implements ItemButton {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ToggleBookmarkButton.class);
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.PRODUCT_PAGE);
-
-    public ToggleBookmarkButton() {}
 
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {

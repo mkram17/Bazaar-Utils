@@ -3,15 +3,14 @@ package com.github.mkram17.bazaarutils.features.gui.overlays;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
+import com.github.mkram17.bazaarutils.core.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
-import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -20,12 +19,13 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextDisplayWid
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
 import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,8 +38,8 @@ import java.util.function.Supplier;
  * Lists the player's tracked orders beside the main Bazaar screen, so their status is readable
  * without opening the orders menu.
  */
-@Module
-public class UserOrdersOverlay implements ToggleableFeature {
+@BazaarUtilsModule
+public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidgets {
     /** Which flank of the Bazaar GUI the list is anchored to. */
     public enum Side implements Translatable {
         LEFT,
@@ -78,11 +78,9 @@ public class UserOrdersOverlay implements ToggleableFeature {
         return OverlaysConfig.USER_ORDERS_OVERLAY_TOGGLE;
     }
 
-    public UserOrdersOverlay() {}
-
-    @RegisterWidget
-    public static @NotNull List<TextDisplayWidget> getWidgets() {
-        if (!BazaarUtilsModules.UserOrdersOverlay.isEnabled()) {
+    @Override
+    public @NotNull List<? extends AbstractWidget> createWidgets() {
+        if (!this.isEnabled()) {
             return Collections.emptyList();
         }
 

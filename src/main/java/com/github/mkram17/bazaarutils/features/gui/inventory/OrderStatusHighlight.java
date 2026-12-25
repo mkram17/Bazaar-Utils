@@ -1,13 +1,12 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
-import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
-import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Result;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
@@ -22,6 +21,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.StackStateCache;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -52,8 +52,6 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     private final StackStateCache<ResolvedOrder> cache = StackStateCache.of(
             StackStateCache.Generation.of(RenderedOrdersAPI::generation)
                     .and(() -> InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE));
-
-    public OrderStatusHighlight() {}
 
     @Override
     public boolean isEnabled() {

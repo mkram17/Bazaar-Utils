@@ -1,17 +1,16 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
-import com.github.mkram17.bazaarutils.events.BUListener;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
+import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
-import com.github.mkram17.bazaarutils.core.GenerationKeyed;
-import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.core.Result;
-import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInputProfile;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
@@ -36,7 +35,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
-public abstract class RestrictionHelper<T> extends BUListener implements LoreModifier, DebuggableItemModifier, GenerationKeyed {
+public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableItemModifier, GenerationKeyed {
     @DeveloperTool
     public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
             "tooltips/restrictions",
