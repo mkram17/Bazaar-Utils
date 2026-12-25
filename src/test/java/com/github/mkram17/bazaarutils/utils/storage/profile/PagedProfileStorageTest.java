@@ -1,0 +1,347 @@
+package com.github.mkram17.bazaarutils.utils.storage.profile;
+
+import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
+import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
+import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
+import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
+import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.CorruptionPolicy;
+import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.LoadPolicy;
+import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
+import com.google.common.util.concurrent.UncheckedExecutionException;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@Tag("unit")
+@DisplayName("PagedProfileStorage — multi-profile cached storage and retention policies")
+@ExtendWith(MockitoExtension.class)
+class PagedProfileStorageTest {
+    private static final Codec<List<String>> LIST_CODEC = Codec.STRING.listOf()
+            .xmap(ArrayList::new, List::copyOf);
+
+    private static final Codec<CounterRecord> COUNTER_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.STRING.fieldOf("tag").forGetter(CounterRecord::tag),
+            Codec.INT.fieldOf("count").forGetter(CounterRecord::count)
+    ).apply(instance, CounterRecord::new));
+
+    private static final StoragePolicy LAZY_QUARANTINE = new StoragePolicy(
+            new RetentionPolicy.Resident(), LoadPolicy.LAZY, CorruptionPolicy.QUARANTINE);
+
+    private static final StoragePolicy LAZY_FAIL_FAST = new StoragePolicy(
+            new RetentionPolicy.Resident(), LoadPolicy.LAZY, CorruptionPolicy.FAIL_FAST);
+
+    @Order(1)
+    @RegisterExtension
+    final FabricRuntimeFixture fabricRuntime = FabricRuntimeFixture.extension();
+
+    @Order(2)
+    @RegisterExtension
+    final PlayerChatFixture playerChat = PlayerChatFixture.extension();
+
+    private final List<Path> pathsToClean = new ArrayList<>();
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────
+
+    @AfterEach
+    void tearDown() {
+        for (Path path : pathsToClean) {
+            deleteRecursively(path);
+        }
+        pathsToClean.clear();
+    }
+
+    // ── Tests ─────────────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("RetentionPolicy validation")
+    class RetentionPolicyValidation {
+        @ParameterizedTest(name = "maxEntries={0}")
+        @DisplayName("Bounded retention rejects zero and negative capacities")
+        @ValueSource(longs = {0L, -1L, -50L})
+        void boundedRejectsNonPositiveCapacity(long badMaxEntries) {
+            assertThrows(IllegalArgumentException.class, () -> new RetentionPolicy.Bounded(badMaxEntries));
+        }
+    }
+
+    @Nested
+    @DisplayName("Cache lookup, dirty tracking, and disk discovery")
+    class CacheAndMutationSemantics {
+        @Test
+        @DisplayName("peek does not load or register unknown identities while get loads defaults")
+        void peekDoesNotLoadWhileGetLoadsDefault() {
+            String fileName = uniqueFileName("peek_get");
+            ProfileIdentity identity = newIdentity("Apple");
+            var storage = new PagedProfileStorage<>(0, fileName, ArrayList::new, ignoredVersion -> LIST_CODEC, LAZY_QUARANTINE);
+
+            assertEquals(Optional.empty(), storage.peek(identity));
+            assertFalse(storage.knownKeys().contains(identity));
+
+            List<String> loaded = storage.get(identity);
+            assertEquals(List.of(), loaded);
+            assertEquals(Optional.of(List.of()), storage.peek(identity));
+            assertTrue(storage.knownKeys().contains(identity));
+        }
+
+        @Test
+        @DisplayName("editIfChanged and replaceIfChanged mark dirty only when state actually changes")
+        void conditionalMutationsOnlyPersistWhenChanged() {
+            String fileName = uniqueFileName("conditional_mutations");
+            ProfileIdentity unchangedEditId = newIdentity("Apple");
+            ProfileIdentity changedEditId = newIdentity("Banana");
+            ProfileIdentity unchangedReplaceId = newIdentity("Cherry");
+            ProfileIdentity changedReplaceId = newIdentity("Date");
+
+            var listStorage = new PagedProfileStorage<List<String>>(
+                    0, fileName + "_list", ArrayList::new, ignoredVersion -> LIST_CODEC, LAZY_QUARANTINE);
+
+            assertFalse(listStorage.editIfChanged(unchangedEditId, entries -> false));
+            assertTrue(listStorage.editIfChanged(changedEditId, entries -> entries.add("mutated")));
+            listStorage.flushNow();
+
+            assertFalse(Files.exists(storagePath(unchangedEditId, fileName + "_list")));
+            assertTrue(Files.exists(storagePath(changedEditId, fileName + "_list")));
+
+            var recordStorage = new PagedProfileStorage<>(
+                    0,
+                    fileName + "_rec",
+                    () -> new CounterRecord("init", 0),
+                    ignoredVersion -> COUNTER_CODEC,
+                    LAZY_QUARANTINE);
+
+            assertFalse(recordStorage.replaceIfChanged(unchangedReplaceId, current -> new CounterRecord("init", 0)));
+            assertTrue(recordStorage.replaceIfChanged(changedReplaceId, current -> new CounterRecord("next", current.count() + 1)));
+            recordStorage.flushNow();
+
+            assertFalse(Files.exists(storagePath(unchangedReplaceId, fileName + "_rec")));
+            assertTrue(Files.exists(storagePath(changedReplaceId, fileName + "_rec")));
+            assertEquals(new CounterRecord("next", 1), recordStorage.get(changedReplaceId));
+        }
+
+        @Test
+        @DisplayName("Discovers persisted identities on startup without eagerly loading under LAZY policy")
+        void discoversPersistedIdentitiesAndCombinesWithInMemoryTouches() throws IOException {
+            String fileName = uniqueFileName("disk_scan");
+            ProfileIdentity persistedId = newIdentity("Persisted");
+            ProfileIdentity inMemoryId = newIdentity("InMemory");
+
+            JsonStorageIO.writeAtomic(
+                    storagePath(persistedId, fileName),
+                    0,
+                    COUNTER_CODEC,
+                    new CounterRecord("from-disk", 42));
+
+            Path nonUuidDir = DataStorage.DEFAULT_PATH.resolve("not-a-uuid-dir");
+            Files.createDirectories(nonUuidDir);
+            pathsToClean.add(nonUuidDir);
+
+            var storage = new PagedProfileStorage<>(
+                    0, fileName, () -> new CounterRecord("default", 0), ignoredVersion -> COUNTER_CODEC, LAZY_QUARANTINE);
+
+            assertTrue(storage.knownKeys().contains(persistedId));
+            assertEquals(Optional.empty(), storage.peek(persistedId));
+
+            storage.set(inMemoryId, new CounterRecord("in-memory", 7));
+            Map<ProfileIdentity, CounterRecord> all = storage.allKnown();
+
+            assertEquals(new CounterRecord("from-disk", 42), all.get(persistedId));
+            assertEquals(new CounterRecord("in-memory", 7), all.get(inMemoryId));
+        }
+    }
+
+    @Nested
+    @DisplayName("Bounded retention eviction and global flush")
+    class BoundedEvictionAndFlushing {
+        @Test
+        @DisplayName("Bounded retention flushes dirty entry synchronously to disk when evicted by capacity")
+        void boundedRetentionFlushesDirtyEntryOnEviction() {
+            String fileName = uniqueFileName("bounded_eviction");
+            ProfileIdentity first = newIdentity("First");
+            ProfileIdentity second = newIdentity("Second");
+            StoragePolicy boundedPolicy = new StoragePolicy(
+                    new RetentionPolicy.Bounded(1L), LoadPolicy.LAZY, CorruptionPolicy.QUARANTINE);
+
+            var storage = new PagedProfileStorage<>(
+                    0, fileName, () -> new CounterRecord("default", 0), ignoredVersion -> COUNTER_CODEC, boundedPolicy);
+
+            storage.set(first, new CounterRecord("evicted-value", 99));
+            assertFalse(Files.exists(storagePath(first, fileName)));
+
+            storage.set(second, new CounterRecord("resident-value", 1));
+
+            assertTrue(Files.exists(storagePath(first, fileName)), "Evicted dirty entry must flush synchronously");
+            assertEquals(new CounterRecord("evicted-value", 99), storage.get(first));
+        }
+
+        @Test
+        @DisplayName("flushAll persists dirty entries across all live storage instances")
+        void flushAllPersistsAcrossInstances() {
+            String firstFile = uniqueFileName("flush_all_a");
+            String secondFile = uniqueFileName("flush_all_b");
+            ProfileIdentity identity = newIdentity("GlobalFlush");
+
+            var firstStorage = new PagedProfileStorage<>(
+                    0, firstFile, () -> new CounterRecord("a", 0), ignoredVersion -> COUNTER_CODEC, LAZY_QUARANTINE);
+            var secondStorage = new PagedProfileStorage<>(
+                    0, secondFile, () -> new CounterRecord("b", 0), ignoredVersion -> COUNTER_CODEC, LAZY_QUARANTINE);
+
+            firstStorage.set(identity, new CounterRecord("a-saved", 10));
+            secondStorage.set(identity, new CounterRecord("b-saved", 20));
+
+            PagedProfileStorage.flushAll();
+
+            assertTrue(Files.exists(storagePath(identity, firstFile)));
+            assertTrue(Files.exists(storagePath(identity, secondFile)));
+        }
+    }
+
+    @Nested
+    @DisplayName("Schema migration and corruption handling")
+    class MigrationAndCorruptionPolicies {
+        @Test
+        @DisplayName("Migrates older version on load and re-writes current schema on flushNow")
+        void migratesOlderVersionAndPersistsOnFlush() throws IOException {
+            String fileName = uniqueFileName("paged_migration");
+            ProfileIdentity identity = newIdentity("Migrated");
+            Path path = storagePath(identity, fileName);
+
+            JsonStorageIO.writeAtomic(path, 0, versionedCodec(0), new CounterRecord("v0-tag", 5));
+
+            var storage = new PagedProfileStorage<>(
+                    1,
+                    fileName,
+                    () -> new CounterRecord("default", 0),
+                    PagedProfileStorageTest::versionedCodec,
+                    LAZY_QUARANTINE);
+
+            assertEquals(new CounterRecord("v0-tag-v1", 5), storage.get(identity));
+
+            storage.flushNow();
+            var reRead = JsonStorageIO.readAndMigrate(path, 1, PagedProfileStorageTest::versionedCodec);
+            assertFalse(reRead.migrated());
+            assertEquals(new CounterRecord("v0-tag-v1", 5), reRead.value());
+        }
+
+        @Test
+        @DisplayName("QUARANTINE policy quarantines corrupt file, reports error, and returns default")
+        void quarantinePolicyQuarantinesAndReturnsDefault() throws IOException {
+            String fileName = uniqueFileName("paged_quarantine");
+            ProfileIdentity identity = newIdentity("CorruptQ");
+            Path path = storagePath(identity, fileName);
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, "{{broken", StandardCharsets.UTF_8);
+
+            var storage = new PagedProfileStorage<>(
+                    0, fileName, () -> new CounterRecord("fallback", 0), ignoredVersion -> COUNTER_CODEC, LAZY_QUARANTINE);
+
+            assertEquals(new CounterRecord("fallback", 0), storage.get(identity));
+            assertFalse(Files.exists(path));
+
+            var error = playerChat.assertError("paged-profile-storage-load-failed");
+            assertEquals("Failed to load " + fileName + " for profile " + identity, error.message());
+            assertNotNull(error.cause());
+            assertNotNull(error.report());
+
+            try (Stream<Path> siblings = Files.list(path.getParent())) {
+                boolean hasQuarantinedFile = siblings
+                        .map(sibling -> sibling.getFileName().toString())
+                        .anyMatch(name -> name.startsWith(fileName + ".json.corrupt-"));
+                assertTrue(hasQuarantinedFile);
+            }
+        }
+
+        @Test
+        @DisplayName("FAIL_FAST policy throws IllegalStateException and preserves corrupt file without quarantine")
+        void failFastPolicyThrowsWithoutQuarantining() throws IOException {
+            String fileName = uniqueFileName("paged_fail_fast");
+            ProfileIdentity identity = newIdentity("CorruptFF");
+            Path path = storagePath(identity, fileName);
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, "{{broken", StandardCharsets.UTF_8);
+
+            var storage = new PagedProfileStorage<>(
+                    0, fileName, () -> new CounterRecord("fallback", 0), ignoredVersion -> COUNTER_CODEC, LAZY_FAIL_FAST);
+
+            UncheckedExecutionException thrown = assertThrows(UncheckedExecutionException.class, () -> storage.get(identity));
+            assertInstanceOf(IllegalStateException.class, thrown.getCause());
+            assertTrue(Files.exists(path), "FAIL_FAST must leave the unreadable file intact on disk");
+        }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+
+    private ProfileIdentity newIdentity(String profileName) {
+        UUID playerUuid = UUID.randomUUID();
+        pathsToClean.add(DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()));
+        return new ProfileIdentity(playerUuid, profileName);
+    }
+
+    private static String uniqueFileName(String prefix) {
+        return prefix + "_" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    private static Path storagePath(ProfileIdentity identity, String fileName) {
+        return DataStorage.DEFAULT_PATH
+                .resolve(identity.playerUuid().toString())
+                .resolve(identity.profileName())
+                .resolve(fileName + ".json");
+    }
+
+    private static Codec<CounterRecord> versionedCodec(int version) {
+        return switch (version) {
+            case 0 -> RecordCodecBuilder.create(instance -> instance.group(
+                    Codec.STRING.fieldOf("legacyTag").forGetter(CounterRecord::tag),
+                    Codec.INT.fieldOf("count").forGetter(CounterRecord::count)
+            ).apply(instance, CounterRecord::new));
+            case 1 -> RecordCodecBuilder.create(instance -> instance.group(
+                    Codec.STRING.fieldOf("tag").forGetter(record ->
+                            record.tag().endsWith("-v1") ? record.tag() : record.tag() + "-v1"),
+                    Codec.INT.fieldOf("count").forGetter(CounterRecord::count)
+            ).apply(instance, CounterRecord::new));
+            default -> throw new IllegalArgumentException("Unsupported version: " + version);
+        };
+    }
+
+    private static void deleteRecursively(Path root) {
+        if (root == null || !Files.exists(root)) return;
+        try (Stream<Path> walk = Files.walk(root)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup of test directories.
+                }
+            });
+        } catch (IOException ignored) {
+            // Best-effort cleanup of test directories.
+        }
+    }
+
+    // ── Nested Types ──────────────────────────────────────────────────────
+
+    private record CounterRecord(String tag, int count) {}
+}
