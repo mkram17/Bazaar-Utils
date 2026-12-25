@@ -22,7 +22,7 @@
 			"com.github.mkram17.bazaarutils.BazaarUtils"
 		],
 		"modmenu": [
-			"com.github.mkram17.bazaarutils.config.BUModMenu"
+			"com.github.mkram17.bazaarutils.compat.modmenu.BazaarUtilsModMenuCompat"
 		]
 	},
 	"mixins": [

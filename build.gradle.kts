@@ -145,7 +145,6 @@ dependencies {
     include("commons-codec:commons-codec:$commonsCodecVersion")
 
     implementation("com.teamresourceful.resourcefulconfig:resourcefulconfig-fabric-$resourcefulConfigVersion")
-    compileOnly("com.terraformersmc:modmenu:$modMenuVersion")
 
     // Project Lombok
     compileOnly("org.projectlombok:lombok:$lombokVersion")
@@ -166,15 +165,30 @@ dependencies {
     implementation("org.danilopianini:gson-extras:$gsonExtrasVersion")
     include("org.danilopianini:gson-extras:$gsonExtrasVersion")
 
-    // Skyblocker for compatibility
-    compileOnly("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
-
     // Owo Lib for lang features
     implementation("io.wispforest:owo-lib:$owoLibVersion")
 
     // Auto Update Library
     implementation("moe.nea:libautoupdate:$autoUpdateVersion")
     shadow("moe.nea:libautoupdate:$autoUpdateVersion")
+}
+
+val compatSkyblocker by sourceSets.creating {
+    java.srcDir(rootProject.file("src/compat/skyblocker/java"))
+    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+    runtimeClasspath += output + compileClasspath
+}
+
+val compatModmenu by sourceSets.creating {
+    java.srcDir(rootProject.file("src/compat/modmenu/java"))
+    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+    runtimeClasspath += output + compileClasspath
+}
+
+dependencies {
+    "compatSkyblockerCompileOnly"("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
+    "compatSkyblockerAnnotationProcessor"(project(":processor"))
+    "compatModmenuCompileOnly"("com.terraformersmc:modmenu:$modMenuVersion")
 }
 
 val buildtimeInjectionTask = tasks.register<com.github.mkram17.bazaarutils.build.BuildtimeInjectionTask>("processInitAnnotations") {
