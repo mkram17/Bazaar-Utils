@@ -116,6 +116,7 @@ dependencies {
 
     implementation(project(":api"))
     include(project(":api"))
+    annotationProcessor(project(":processor"))
 
     implementation("net.fabricmc:fabric-loader:${deps["fabricLoaderVersion"]}")
     implementation("net.fabricmc.fabric-api:fabric-api:${deps["fabric_api"]}")
