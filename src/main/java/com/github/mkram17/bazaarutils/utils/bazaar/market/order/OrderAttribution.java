@@ -1,10 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.core.Describable;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,30 +12,16 @@ import java.util.Optional;
  * Who placed a tracked order, and — a separate question — whether the order's
  * profile is shared with anyone else who could still act on it since.
  */
+@GenerateDispatchCodec
 public sealed interface OrderAttribution extends Describable permits
         OrderAttribution.Self,
         OrderAttribution.SelfInCoop,
         OrderAttribution.CoopPeer {
 
-    Codec<OrderAttribution> CODEC = Codec.STRING.partialDispatch(
-            "type",
-            attribution -> DataResult.success(switch (attribution) {
-                case Self ignored -> "self";
-                case SelfInCoop ignored -> "self_in_coop";
-                case CoopPeer ignored -> "coop_peer";
-            }),
-            type -> switch (type) {
-                case "self" -> DataResult.success(Self.CODEC);
-                case "self_in_coop" -> DataResult.success(SelfInCoop.CODEC);
-                case "coop_peer" -> DataResult.success(CoopPeer.CODEC);
-                default -> DataResult.error(() -> "Unknown OrderAttribution: " + type);
-            }
-    );
-
     /** Placed by the local player, on a profile not known to be coop. No one else can act on it. */
+    @GenerateCodec
     record Self() implements OrderAttribution {
         public static final Self INSTANCE = new Self();
-        static final MapCodec<Self> CODEC = MapCodec.unit(INSTANCE);
     }
 
     /**
@@ -46,9 +30,9 @@ public sealed interface OrderAttribution extends Describable permits
      * for it — the order stays exposed to a peer's claim or cancel despite being
      * self-placed.
      */
+    @GenerateCodec
     record SelfInCoop() implements OrderAttribution {
         public static final SelfInCoop INSTANCE = new SelfInCoop();
-        static final MapCodec<SelfInCoop> CODEC = MapCodec.unit(INSTANCE);
     }
 
     /**
@@ -56,12 +40,9 @@ public sealed interface OrderAttribution extends Describable permits
      * observed from an Orders screen "By:" line, and empty when synthesized from a
      * {@code "Your co-op ..."} fill chat message prior to screen reconciliation.
      */
+    @GenerateCodec
     record CoopPeer(@NotNull Optional<String> username) implements OrderAttribution {
         public static final CoopPeer UNKNOWN = new CoopPeer(Optional.empty());
-
-        static final MapCodec<CoopPeer> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(Codec.STRING.optionalFieldOf("username").forGetter(CoopPeer::username))
-                        .apply(instance, CoopPeer::new));
 
         public CoopPeer {
             username.ifPresent(name -> {

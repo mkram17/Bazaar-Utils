@@ -1,14 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.price;
 
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
-import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecCreator;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.FieldName;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,6 +32,7 @@ import java.util.function.DoublePredicate;
  * ({@link #MINIMUM_PRICE}, {@link #minimumBid}, {@link #maximumAsk}) and live market
  * queries routed through {@link BazaarDataQuery}.
  */
+@GenerateDispatchCodec
 public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, PriceInfo.Implied, PriceInfo.Unknown {
     /** Absolute game floor — {@code 0.0} is never a valid Bazaar order price. */
     double MINIMUM_PRICE = 0.1;
@@ -47,21 +48,6 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
 
     /** Notional order value at or above which Hypixel rounds displayed coin totals to whole coins. */
     double FOLDING_THRESHOLD = 10_000.0;
-
-    Codec<PriceInfo> CODEC = Codec.STRING.partialDispatch(
-            "type",
-            price -> DataResult.success(switch (price) {
-                case Exact ignored -> "exact";
-                case Implied ignored -> "implied";
-                case Unknown ignored -> "unknown";
-            }),
-            type -> switch (type) {
-                case "exact" -> DataResult.success(Exact.CODEC);
-                case "implied" -> DataResult.success(Implied.CODEC);
-                case "unknown" -> DataResult.success(Unknown.CODEC);
-                default -> DataResult.error(() -> "Unknown PriceInfo type: " + type);
-            }
-    );
 
     /** Per-unit price in coins. Only valid when this is not {@link Unknown}. */
     double pricePerItem();
@@ -93,11 +79,8 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * Exact decimal price reading — zero tolerance. Used for item-stack {@code Price per unit:}
      * lines, confirmation screens, direct sign input, and uniquely inverted chat totals.
      */
-    record Exact(double pricePerItem) implements PriceInfo {
-        static final MapCodec<Exact> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(Codec.DOUBLE.fieldOf("price").forGetter(Exact::pricePerItem))
-                        .apply(instance, Exact::new));
-
+    @GenerateCodec
+    record Exact(@FieldName("price") double pricePerItem) implements PriceInfo {
         public Exact {
             requireNonNegative(pricePerItem, "Exact price");
         }
@@ -128,17 +111,24 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * across {@code volume} units (inverted from Hypixel {@code HALF_EVEN} chat totals/unit prices
      * or symmetric tolerance from multi-level book walks like Instant Sell / Sell Sacks).
      */
-    record Implied(double pricePerItem, int volume, double minPrice, double maxPrice) implements PriceInfo {
-        static final MapCodec<Implied> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(
-                        Codec.DOUBLE.fieldOf("price").forGetter(Implied::pricePerItem),
-                        Codec.INT.fieldOf("volume").forGetter(Implied::volume),
-                        Codec.DOUBLE.optionalFieldOf("minPrice").forGetter(i -> Optional.of(i.minPrice())),
-                        Codec.DOUBLE.optionalFieldOf("maxPrice").forGetter(i -> Optional.of(i.maxPrice()))
-                ).apply(instance, (price, volume, minOpt, maxOpt) ->
-                        (minOpt.isPresent() && maxOpt.isPresent())
-                                ? new Implied(price, volume, minOpt.get(), maxOpt.get())
-                                : symmetric(price, volume)));
+    @GenerateCodec
+    record Implied(
+            @FieldName("price") double pricePerItem,
+            int volume,
+            double minPrice,
+            double maxPrice
+    ) implements PriceInfo {
+        @CodecCreator
+        static @NotNull Implied decode(
+                double pricePerItem,
+                int volume,
+                @Nullable Double minPrice,
+                @Nullable Double maxPrice
+        ) {
+            return (minPrice != null && maxPrice != null)
+                    ? new Implied(pricePerItem, volume, minPrice, maxPrice)
+                    : symmetric(pricePerItem, volume);
+        }
 
         public Implied {
             requireNonNegative(pricePerItem, "Implied price");
@@ -165,9 +155,9 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * Absent price reading — used when a filled order was synthesized from a price-less
      * chat notification before the order has been observed on the Orders screen.
      */
+    @GenerateCodec
     record Unknown() implements PriceInfo {
         public static final Unknown INSTANCE = new Unknown();
-        static final MapCodec<Unknown> CODEC = MapCodec.unit(INSTANCE);
 
         @Override
         public double pricePerItem() {

@@ -2,20 +2,18 @@ package com.github.mkram17.bazaarutils.config.patcher.ops;
 
 import com.github.mkram17.bazaarutils.config.patcher.Patch;
 import com.github.mkram17.bazaarutils.utils.JsonUtils;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecKey;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.NotNull;
 
-public record MovePatch(String from, String to) implements Patch {
+@GenerateCodec
+@CodecKey("bazaarutils:move")
+public record MovePatch(@NotNull String from, @NotNull String to) implements Patch {
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath("bazaarutils", "move");
-    public static final MapCodec<MovePatch> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-            Codec.STRING.fieldOf("from").forGetter(MovePatch::from),
-            Codec.STRING.fieldOf("to").forGetter(MovePatch::to)
-    ).apply(i, MovePatch::new));
 
     @Override
     public Identifier id() { return ID; }

@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.tax;
 
 import com.github.mkram17.bazaarutils.core.Describable;
-import com.mojang.serialization.Codec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -9,8 +9,8 @@ import java.util.Locale;
 /**
  * Percentage-denominated Bazaar tax rate (e.g. {@code 1.25} representing {@code 1.25%}).
  */
+@GenerateCodec(inline = true)
 public record TaxRate(double percent) implements Describable {
-    public static final Codec<TaxRate> CODEC = Codec.DOUBLE.xmap(TaxRate::ofPercent, TaxRate::percent);
 
     public TaxRate {
         if (!Double.isFinite(percent) || percent < 0.0 || percent >= 100.0) {
