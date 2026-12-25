@@ -1,17 +1,16 @@
 package com.github.mkram17.bazaarutils.data.bazaar.requests;
 
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.TransactionAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.core.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.OrderConfirmLayout;
@@ -30,8 +29,9 @@ import java.util.UUID;
  * in {@link TransactionAPI} into the {@link OrderRequestAPI} outbox on confirmation click, and
  * aborts the in-flight request on venue rejection.
  */
-@Module
-public final class OrderPlaceCapture extends BUListener implements ScreenConstrained {
+@BazaarUtilsModule
+public final class OrderPlaceCapture implements ScreenConstrained {
+
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderPlaceCapture.class);
 
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(OrderConfirmLayout.class);

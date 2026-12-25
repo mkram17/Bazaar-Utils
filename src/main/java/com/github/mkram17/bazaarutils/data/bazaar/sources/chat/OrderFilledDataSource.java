@@ -1,7 +1,11 @@
 package com.github.mkram17.bazaarutils.data.bazaar.sources.chat;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
+import com.github.mkram17.bazaarutils.data.bazaar.DataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
@@ -11,13 +15,9 @@ import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderSettlement;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.core.Describable;
-import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
@@ -27,11 +27,12 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @DataSource
-public final class OrderFilledDataSource extends BUListener {
+public final class OrderFilledDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderFilledDataSource.class);
 
     @Subscription(priority = Priority.FIRST)

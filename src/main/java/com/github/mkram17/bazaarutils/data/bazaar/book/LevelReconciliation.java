@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.book;
 
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

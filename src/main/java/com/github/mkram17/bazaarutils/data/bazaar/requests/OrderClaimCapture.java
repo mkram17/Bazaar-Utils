@@ -1,16 +1,15 @@
 package com.github.mkram17.bazaarutils.data.bazaar.requests;
 
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.core.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInventoryLookup;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -34,8 +33,9 @@ import java.util.UUID;
  * {@link UserOrdersStorage} into the {@link OrderRequestAPI} outbox (bounding physical buy
  * claims by free inventory capacity) and aborts on venue rejection.
  */
-@Module
-public final class OrderClaimCapture extends BUListener implements ScreenConstrained {
+@BazaarUtilsModule
+public final class OrderClaimCapture implements ScreenConstrained {
+
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderClaimCapture.class);
 
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);

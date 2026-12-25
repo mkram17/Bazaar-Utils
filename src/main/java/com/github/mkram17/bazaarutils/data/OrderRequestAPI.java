@@ -1,19 +1,18 @@
 package com.github.mkram17.bazaarutils.data;
 
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequestBuffer;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
-import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,17 +36,12 @@ import java.util.function.Predicate;
  * ({@link OrderRejectionEvent}) or profile switch. Pre-submit UI state lives strictly in
  * {@link TransactionAPI} and {@link HandledOrderAPI}, never here.
  */
-@Module
-public final class OrderRequestAPI extends BUListener {
+@BazaarUtilsModule(priority = Priority.HIGH)
+public final class OrderRequestAPI {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderRequestAPI.class);
-
     private static final OrderRequestBuffer BUFFER = new OrderRequestBuffer();
 
-    @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.REQUESTS.live(
-            DebugDumpTopic.REQUESTS.documentTitle() + " (last " + OrderRequestBuffer.OUTCOME_HISTORY_CAPACITY + ")",
-            BUFFER::appendDebug
-    );
+    // ── Public API ────────────────────────────────────────────────────────────
 
     public static boolean submit(@NotNull ProfileKey key, @NotNull OrderRequest<?> request) {
         if (request instanceof OrderRequest.Targeted<?> targeted
@@ -55,18 +49,15 @@ public final class OrderRequestAPI extends BUListener {
                         .filter(Order::isActionable)
                         .isEmpty()) {
             LOG.debug("Dropped stale targeted request (target no longer actionable): {}", request);
-
             return false;
         }
 
         if (!BUFFER.submit(key, request)) {
             LOG.debug("Dropped duplicate request (dedup-rejected): {}", request);
-
             return false;
         }
 
         LOG.info("[{}] Request submitted: {}", key.profileName(), request);
-
         return true;
     }
 
@@ -79,7 +70,8 @@ public final class OrderRequestAPI extends BUListener {
             @NotNull Class<R> type,
             @NotNull Predicate<R> match,
             @NotNull BazaarDataOrigin.UserPositionEvent caller,
-            @NotNull Class<?> callerSource) {
+            @NotNull Class<?> callerSource
+    ) {
         return BUFFER.resolve(key, type, match, caller, callerSource);
     }
 
@@ -87,7 +79,8 @@ public final class OrderRequestAPI extends BUListener {
             @NotNull ProfileKey key,
             @NotNull UUID requestId,
             @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source) {
+            @NotNull Class<?> source
+    ) {
         BUFFER.reconcile(key, requestId, by, source);
     }
 
@@ -95,7 +88,8 @@ public final class OrderRequestAPI extends BUListener {
             @NotNull ProfileKey key,
             @NotNull Collection<UUID> requestIds,
             @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source) {
+            @NotNull Class<?> source
+    ) {
         BUFFER.reconcileAll(key, requestIds, by, source);
     }
 
@@ -103,69 +97,53 @@ public final class OrderRequestAPI extends BUListener {
             @NotNull ProfileKey key,
             @NotNull Collection<? extends OrderRequest<?>> requests,
             @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source) {
+            @NotNull Class<?> source
+    ) {
         BUFFER.recordReconciledAll(key, requests, by, source);
     }
 
     public static @NotNull Optional<OrderRequest<?>> discard(
             @NotNull ProfileKey key,
-            @NotNull UUID requestId) {
+            @NotNull UUID requestId
+    ) {
         return BUFFER.discard(key, requestId);
     }
 
     public static @NotNull Optional<OrderRequest<?>> abort(
             @NotNull ProfileKey key,
-            @Nullable String reason) {
+            @Nullable String reason
+    ) {
         var aborted = BUFFER.abort(key, reason);
-
         return reportAbort(aborted, reason, "pending request");
     }
 
     public static @NotNull Optional<OrderRequest<?>> abort(
             @NotNull ProfileKey key,
             @NotNull Predicate<OrderRequest<?>> match,
-            @Nullable String reason) {
+            @Nullable String reason
+    ) {
         var aborted = BUFFER.abort(key, match, reason);
-
         return reportAbort(aborted, reason, "matching pending request");
     }
 
     public static <R extends OrderRequest<?>> @NotNull Optional<R> abort(
             @NotNull ProfileKey key,
             @NotNull Class<R> type,
-            @Nullable String reason) {
+            @Nullable String reason
+    ) {
         var aborted = BUFFER.abort(key, type, reason);
-
         return reportAbort(aborted, reason, "pending " + type.getSimpleName() + " request");
     }
 
-    private static <R extends OrderRequest<?>> @NotNull Optional<R> reportAbort(
-            @NotNull Optional<R> aborted,
-            @Nullable String reason,
-            @NotNull String missingLabel) {
-        if (aborted.isEmpty()) {
-            LOG.debug("Abort missed ({}) — no {}", reason, missingLabel);
-        } else {
-            logAbort(aborted.get(), reason);
-        }
-
-        return aborted;
-    }
-
-    private static void logAbort(@NotNull OrderRequest<?> request, @Nullable String reason) {
-        if (reason != null && !reason.isBlank()) {
-            LOG.warn("Aborted request ({}): {}", reason, request);
-        } else {
-            LOG.debug("Request aborted: {}", request);
-        }
-    }
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     @Subscription(priority = Priority.FIRST)
     private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
         OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
 
         if (cleared.pending() > 0 || cleared.tombstones() > 0) {
-            LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on profile change", cleared.pending(), cleared.tombstones());
+            LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on profile change",
+                    cleared.pending(), cleared.tombstones());
         }
     }
 
@@ -174,7 +152,8 @@ public final class OrderRequestAPI extends BUListener {
         OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
 
         if (cleared.pending() > 0 || cleared.tombstones() > 0) {
-            LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on server disconnect", cleared.pending(), cleared.tombstones());
+            LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on server disconnect",
+                    cleared.pending(), cleared.tombstones());
         }
     }
 
@@ -198,5 +177,37 @@ public final class OrderRequestAPI extends BUListener {
                 key,
                 request -> request instanceof OrderRequest.Targeted<?>,
                 event.message));
+    }
+
+    // ── Debug ─────────────────────────────────────────────────────────────────
+
+    @DebugDump
+    public static final DebugDumpEntry DUMP = DebugDumpTopic.REQUESTS.live(
+            DebugDumpTopic.REQUESTS.documentTitle() + " (last " + OrderRequestBuffer.OUTCOME_HISTORY_CAPACITY + ")",
+            BUFFER::appendDebug
+    );
+
+    // ── Internal Helpers ──────────────────────────────────────────────────────
+
+    private static <R extends OrderRequest<?>> @NotNull Optional<R> reportAbort(
+            @NotNull Optional<R> aborted,
+            @Nullable String reason,
+            @NotNull String missingLabel
+    ) {
+        if (aborted.isEmpty()) {
+            LOG.debug("Abort missed ({}) — no {}", reason, missingLabel);
+        } else {
+            logAbort(aborted.get(), reason);
+        }
+
+        return aborted;
+    }
+
+    private static void logAbort(@NotNull OrderRequest<?> request, @Nullable String reason) {
+        if (reason != null && !reason.isBlank()) {
+            LOG.warn("Aborted request ({}): {}", reason, request);
+        } else {
+            LOG.debug("Request aborted: {}", request);
+        }
     }
 }

@@ -1,20 +1,19 @@
 package com.github.mkram17.bazaarutils.data.bazaar.requests;
 
+import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.FlipAllowedUnitPriceEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.core.Describable;
-import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.core.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedFlipPrice;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrderOptionsLayouts;
@@ -38,8 +37,9 @@ import java.util.UUID;
  * <p>Runs on {@link ScreenChangeEvent.Pre} (after {@link ScreenManager}'s {@link Priority#FIRST}
  * handler), strictly before {@link HandledOrderAPI} clears focus on {@link ScreenChangeEvent.Post}.
  */
-@Module
-public final class OrderFlipCapture extends BUListener implements ScreenConstrained {
+@BazaarUtilsModule
+public final class OrderFlipCapture implements ScreenConstrained {
+
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderFlipCapture.class);
 
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT);

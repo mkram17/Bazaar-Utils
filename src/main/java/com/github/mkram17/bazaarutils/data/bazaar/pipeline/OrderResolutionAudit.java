@@ -1,8 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
 import com.github.mkram17.bazaarutils.data.TransactionAPI;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -29,53 +28,14 @@ import java.util.function.LongSupplier;
  * Bounded post-commit audit trail of recent order resolution transitions across screen and chat data sources.
  */
 public final class OrderResolutionAudit {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderResolutionAudit.class);
-
     public static final int CAPACITY = 20;
 
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderResolutionAudit.class);
     private static final OrderResolutionAudit DEFAULT = new OrderResolutionAudit();
     private static final ScopedValue<OrderResolutionAudit> SCOPED = ScopedValue.newInstance();
 
     private static @NotNull OrderResolutionAudit current() {
         return SCOPED.orElse(DEFAULT);
-    }
-
-    @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.RESOLUTION.live(dump -> {
-        OrderResolutionAudit audit = current();
-        dump.title(DebugDumpTopic.RESOLUTION.documentTitle() + " (last " + audit.capacity + ")");
-
-        Optional<Order> focused = HandledOrderAPI.get();
-        Optional<TransactionConfirmationParser.ParsedConfirmation.Submitted> confirm = TransactionAPI.get();
-        if (focused.isPresent() || confirm.isPresent()) {
-            dump.section("Staged Now", section -> {
-                section.field("focused", focused.map(Order::describe).orElse("none"));
-                section.field("confirm", confirm.map(TransactionConfirmationParser.ParsedConfirmation::describe).orElse("none"));
-            });
-        }
-
-        dump.list("Recent Resolutions (newest -> oldest)", audit.recentEntries(), (list, entry) -> {
-            String timestamp = TimeUtil.formatTimestampWithAge(entry.timestampMs());
-            String header = "[%s] %s -> %s".formatted(timestamp, entry.source(), entry.summary());
-            list.item(header, item -> {
-                item.field("profile", entry.profileName());
-                item.field("path", entry.path());
-                if (entry.order() != null) {
-                    OrderDumpFormatter.appendEntry(item, entry.order());
-                }
-                if (entry.secondaryOrder() != null) {
-                    item.section("newSell", section -> OrderDumpFormatter.appendEntry(section, entry.secondaryOrder()));
-                }
-            });
-        });
-    });
-
-    @Module
-    public static final class Listener extends BUListener {
-        @Subscription(priority = Priority.FIRST)
-        public void onProfileChange(@NotNull ProfileChangeEvent ignored) {
-            current().clearOnProfileChange();
-        }
     }
 
     private final int capacity;
@@ -91,6 +51,8 @@ public final class OrderResolutionAudit {
         this.history = new BoundedHistory<>(capacity);
         this.clock = clock;
     }
+
+    // ── Public API ────────────────────────────────────────────────────────────
 
     public static <T, X extends Throwable> @NotNull T callWith(
             @NotNull OrderResolutionAudit audit,
@@ -132,13 +94,39 @@ public final class OrderResolutionAudit {
         return current().recentEntries();
     }
 
-    private void clearOnProfileChange() {
-        int cleared = history.size();
-        history.clear();
-        if (cleared > 0) {
-            LOG.debug("Cleared {} order resolution audit entry(ies) on profile change", cleared);
+    // ── Debug ─────────────────────────────────────────────────────────────────
+
+    @DebugDump
+    public static final DebugDumpEntry DUMP = DebugDumpTopic.RESOLUTION.live(dump -> {
+        OrderResolutionAudit audit = current();
+        dump.title(DebugDumpTopic.RESOLUTION.documentTitle() + " (last " + audit.capacity + ")");
+
+        Optional<Order> focused = HandledOrderAPI.get();
+        Optional<TransactionConfirmationParser.ParsedConfirmation.Submitted> confirm = TransactionAPI.get();
+        if (focused.isPresent() || confirm.isPresent()) {
+            dump.section("Staged Now", section -> {
+                section.field("focused", focused.map(Order::describe).orElse("none"));
+                section.field("confirm", confirm.map(TransactionConfirmationParser.ParsedConfirmation::describe).orElse("none"));
+            });
         }
-    }
+
+        dump.list("Recent Resolutions (newest -> oldest)", audit.recentEntries(), (list, entry) -> {
+            String timestamp = TimeUtil.formatTimestampWithAge(entry.timestampMs());
+            String header = "[%s] %s -> %s".formatted(timestamp, entry.source(), entry.summary());
+            list.item(header, item -> {
+                item.field("profile", entry.profileName());
+                item.field("path", entry.path());
+                if (entry.order() != null) {
+                    OrderDumpFormatter.appendEntry(item, entry.order());
+                }
+                if (entry.secondaryOrder() != null) {
+                    item.section("newSell", section -> OrderDumpFormatter.appendEntry(section, entry.secondaryOrder()));
+                }
+            });
+        });
+    });
+
+    // ── Internal Operations ───────────────────────────────────────────────────
 
     @NotNull Batch createBatch() {
         return new Batch();
@@ -173,6 +161,14 @@ public final class OrderResolutionAudit {
         return history.snapshot();
     }
 
+    private void clearOnProfileChange() {
+        int cleared = history.size();
+        history.clear();
+        if (cleared > 0) {
+            LOG.debug("Cleared {} order resolution audit entry(ies) on profile change", cleared);
+        }
+    }
+
     private void record(@NotNull Entry entry) {
         history.record(entry);
         if (entry.secondaryOrder() != null) {
@@ -182,6 +178,16 @@ public final class OrderResolutionAudit {
         } else {
             LOG.info("[{}] {} ({}) — {}: {}",
                     entry.profileName(), entry.source(), entry.path(), entry.summary(), entry.order());
+        }
+    }
+
+    // ── Nested Types ──────────────────────────────────────────────────────────
+
+    @BazaarUtilsModule(priority = Priority.HIGH)
+    public static final class Listener {
+        @Subscription(priority = Priority.FIRST)
+        private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+            current().clearOnProfileChange();
         }
     }
 

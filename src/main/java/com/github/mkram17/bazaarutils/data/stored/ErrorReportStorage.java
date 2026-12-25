@@ -1,8 +1,10 @@
 package com.github.mkram17.bazaarutils.data.stored;
 
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
+import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -24,8 +26,8 @@ import java.util.regex.Pattern;
  * Cross-session persistent off-heap storage for {@link Kind#ERROR} diagnostic reports
  * written under {@code config/bazaarutils/errors/}.
  */
-@Module
-public final class ErrorReportStorage {
+@BazaarUtilsModule(phase = InitPhase.PRE_INIT)
+public final class ErrorReportStorage implements OnModuleInit {
     public static final int CAPACITY = 32;
 
     private static final String MARKDOWN_EXTENSION = ".md";
@@ -39,7 +41,8 @@ public final class ErrorReportStorage {
     private static final OffHeapFolderStorage<CapturedDump> STORAGE =
             OffHeapFolderStorage.persistent("error-report", DIRECTORY, CAPACITY, ErrorReportStorage::parsePersistedEntry);
 
-    public ErrorReportStorage() {
+    @Override
+    public void onModuleInit() {
         initialize();
     }
 

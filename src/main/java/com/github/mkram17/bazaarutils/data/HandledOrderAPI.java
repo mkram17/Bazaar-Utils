@@ -1,12 +1,11 @@
 package com.github.mkram17.bazaarutils.data;
 
-import com.github.mkram17.bazaarutils.events.BUListener;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.core.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
@@ -14,8 +13,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
@@ -36,8 +35,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * {@link com.github.mkram17.bazaarutils.data.bazaar.requests.OrderFlipCapture} promotes a
  * closing flip sign on {@link ScreenChangeEvent.Pre}.
  */
-@Module
-public final class HandledOrderAPI extends BUListener implements ScreenConstrained {
+@BazaarUtilsModule(priority = Priority.HIGH)
+public final class HandledOrderAPI implements ScreenConstrained {
+
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(HandledOrderAPI.class);
 
     private static final ScreenMatcher<BazaarScreenType> MANAGEMENT_FLOW = BazaarScreenMatcher.of(
@@ -87,7 +87,7 @@ public final class HandledOrderAPI extends BUListener implements ScreenConstrain
         }
     }
 
-    @Subscription(priority = Priority.HIGH)
+    @Subscription(priority = Priority.FIRST)
     private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
         clear();
     }

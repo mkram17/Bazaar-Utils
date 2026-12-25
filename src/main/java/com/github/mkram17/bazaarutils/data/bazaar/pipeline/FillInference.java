@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
@@ -8,7 +9,6 @@ import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation.Mutation
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
-import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -46,13 +46,14 @@ public final class FillInference {
      */
     private static final long API_SNAPSHOT_SETTLE_GRACE_MS = 5_000L;
 
+    private FillInference() {}
+
     public record Result(
             @NotNull Set<String> changedProducts,
             @NotNull Map<ProfileKey, List<Order>> committedByProfile,
             @NotNull List<UserOrderEvent> events,
             @NotNull OrderResolutionAudit.Batch auditBatch
     ) {
-
         public static @NotNull Result empty() {
             return new Result(Set.of(), Map.of(), List.of(), OrderResolutionAudit.newBatch());
         }
@@ -76,8 +77,6 @@ public final class FillInference {
     }
 
     private record InferredFill(@NotNull Order before, int delta, @NotNull String branch) {}
-
-    private FillInference() {}
 
     /**
      * Infers fill progress from {@code outcomes} across every known profile's tracked
