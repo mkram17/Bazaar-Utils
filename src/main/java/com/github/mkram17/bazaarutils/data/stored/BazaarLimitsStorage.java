@@ -1,8 +1,9 @@
 package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.features.gui.overlays.BazaarLimitsVisualizer;
+import com.github.mkram17.bazaarutils.features.gui.overlays.BazaarLimitsVisualizerCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import com.github.mkram17.bazaarutils.utils.storage.profile.ProfileStorage;
-import com.mojang.serialization.Codec;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +13,7 @@ public final class BazaarLimitsStorage {
             0,
             ArrayList::new,
             "bazaar_limits",
-            ignoredVersion -> Codec.list(BazaarLimitsVisualizer.OrderLimitEntry.CODEC).xmap(ArrayList::new, ArrayList::new)
+            ignoredVersion -> CodecUtils.mutableList(BazaarLimitsVisualizerCodec.OrderLimitEntry.CODEC)
     );
 
     private BazaarLimitsStorage() {}

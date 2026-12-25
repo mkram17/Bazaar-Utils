@@ -8,7 +8,7 @@ import java.util.List;
 
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
-import com.github.mkram17.bazaarutils.utils.codecs.ZonedDateTimeCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.data.stored.BazaarLimitsStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
@@ -145,10 +145,6 @@ public class BazaarLimitsVisualizer extends BUListener implements ToggleableFeat
                 .sum();
     }
 
-    public record OrderLimitEntry(double price, @NotNull ZonedDateTime time) {
-        public static final Codec<OrderLimitEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.DOUBLE.fieldOf("price").forGetter(OrderLimitEntry::price),
-                ZonedDateTimeCodec.CODEC.fieldOf("time").forGetter(OrderLimitEntry::time)
-        ).apply(instance, OrderLimitEntry::new));
-    }
+    @GenerateCodec
+    public record OrderLimitEntry(double price, @NotNull ZonedDateTime time) {}
 }

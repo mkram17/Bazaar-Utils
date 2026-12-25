@@ -4,17 +4,16 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Objects;
 import java.util.Optional;
 
 /**
  * Immutable snapshot of one Bazaar order interaction: product display name, product ID,
  * side, unit {@link PriceInfo} (exact or total-derived), and volume.
  */
+@GenerateCodec
 public record OrderInfo(
         @NotNull String name,
         @NotNull String productId,
@@ -22,13 +21,6 @@ public record OrderInfo(
         @NotNull PriceInfo price,
         int volume
 ) implements ProductInfo, Describable {
-    public static final Codec<OrderInfo> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.STRING.fieldOf("name").forGetter(OrderInfo::name),
-            Codec.STRING.fieldOf("productId").forGetter(OrderInfo::productId),
-            TransactionType.Side.CODEC.fieldOf("side").forGetter(OrderInfo::side),
-            PriceInfo.CODEC.fieldOf("price").forGetter(OrderInfo::price),
-            Codec.INT.fieldOf("volume").forGetter(OrderInfo::volume)
-    ).apply(instance, OrderInfo::new));
 
     /**
      * Resolves {@code productDisplayName} to a product ID via {@link ProductInfo#fromDisplayName}

@@ -2,9 +2,10 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.util.InclusiveRange;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,6 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * at parse time via {@link #fromItemWire} / {@link #fromCoinWire}, so downstream matching and
  * reconciliation operate purely on closed integer intervals.
  */
+@GenerateCodec
 public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) implements Describable {
     public static final UnitCount ZERO = new UnitCount(0, new InclusiveRange<>(0));
 
@@ -25,13 +27,9 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
     private static final double UNABBREVIATED_COIN_HALF_STEP = 0.05;
     private static final double UNABBREVIATED_COIN_STEP = 0.1;
 
-    private static final Codec<UnitCount> BOUNDED_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.fieldOf("amount").forGetter(UnitCount::amount),
-            InclusiveRange.INT.fieldOf("bounds").forGetter(UnitCount::bounds)
-    ).apply(instance, UnitCount::new));
-
     /** Encodes exact counts as a plain JSON int and bounded counts as {@code {amount, bounds}}. */
-    public static final Codec<UnitCount> CODEC = Codec.either(Codec.INT, BOUNDED_CODEC).xmap(
+    @IncludedCodec
+    public static final Codec<UnitCount> CODEC = Codec.either(Codec.INT, UnitCountCodec.CODEC).xmap(
             either -> either.map(UnitCount::exact, bounded -> bounded),
             unit -> unit.isExact() ? Either.left(unit.amount()) : Either.right(unit)
     );

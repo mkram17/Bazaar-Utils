@@ -3,17 +3,16 @@ package com.github.mkram17.bazaarutils.data.stored;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
-import com.mojang.serialization.Codec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.concurrent.atomic.AtomicLong;
-
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -36,7 +35,7 @@ public final class UserOrdersStorage {
             0,
             "user_orders",
             ArrayList::new,
-            ignoredVersion -> Codec.list(Order.CODEC).xmap(ArrayList::new, ArrayList::new),
+            ignoredVersion -> CodecUtils.mutableList(Order.CODEC),
             new StoragePolicy(new RetentionPolicy.Resident(), StoragePolicy.LoadPolicy.EAGER, StoragePolicy.CorruptionPolicy.QUARANTINE)
     );
 

@@ -1,16 +1,15 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
-import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.UUIDUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Comparator;
@@ -31,6 +30,7 @@ import java.util.function.Predicate;
  * Exact prices compare strictly; implied prices compare within their combined tolerance bands via
  * {@link PriceInfo#matches}; unknown prices match nothing until observed on screen.
  */
+@GenerateCodec
 public record Order(
         @NotNull UUID id,
         @NotNull String productId,
@@ -48,20 +48,7 @@ public record Order(
     /** Standard Hypixel Bazaar order lifetime: 7 days in milliseconds. */
     public static final long ORDER_EXPIRY_MS = 7L * 24 * 3_600_000L;
 
-    public static final Codec<Order> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            UUIDUtil.STRING_CODEC.fieldOf("id").forGetter(Order::id),
-            Codec.STRING.fieldOf("productId").forGetter(Order::productId),
-            TransactionType.Side.CODEC.fieldOf("side").forGetter(Order::side),
-            PriceInfo.CODEC.fieldOf("price").forGetter(Order::price),
-            Codec.INT.fieldOf("originalAmount").forGetter(Order::originalAmount),
-            OrderProgress.CODEC.fieldOf("progress").forGetter(Order::progress),
-            OrderSlotPosition.CODEC.fieldOf("slotPosition").forGetter(Order::slotPosition),
-            OrderStatus.CODEC.fieldOf("status").forGetter(Order::status),
-            Codec.LONG.fieldOf("placedAt").forGetter(Order::placedAt),
-            Codec.LONG.fieldOf("lastUpdatedAt").forGetter(Order::lastUpdatedAt),
-            OrderAttribution.CODEC.fieldOf("attribution").forGetter(Order::attribution),
-            Codec.LONG.optionalFieldOf("expiresAt").forGetter(Order::expiresAt)
-    ).apply(instance, Order::new));
+    public static final Codec<Order> CODEC = OrderCodec.CODEC;
 
     public Order {
         if (originalAmount <= 0) {

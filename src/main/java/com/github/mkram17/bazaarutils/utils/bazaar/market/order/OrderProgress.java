@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.core.Describable;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.DefaultInt;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -16,18 +16,13 @@ import org.jetbrains.annotations.NotNull;
  *   <li>{@code predictedFill == 0 || predictedFill > filled.amount()}</li>
  * </ul>
  */
+@GenerateCodec
 public record OrderProgress(
         @NotNull UnitCount filled,
         @NotNull UnitCount claimed,
-        int predictedFill
+        @DefaultInt int predictedFill
 ) implements Describable {
     public static final OrderProgress EMPTY = new OrderProgress(UnitCount.ZERO, UnitCount.ZERO, 0);
-
-    public static final Codec<OrderProgress> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            UnitCount.CODEC.fieldOf("filled").forGetter(OrderProgress::filled),
-            UnitCount.CODEC.fieldOf("claimed").forGetter(OrderProgress::claimed),
-            Codec.INT.optionalFieldOf("predictedFill", 0).forGetter(OrderProgress::predictedFill)
-    ).apply(instance, OrderProgress::new));
 
     public OrderProgress {
         if (claimed.amount() > filled.amount()) {
