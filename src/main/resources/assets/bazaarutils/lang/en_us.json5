@@ -111,6 +111,15 @@
       "hint": "Automatically update the mod when an update is found."
     },
 
+    "update_channel.{}": {
+      "label": "Update Channel",
+      "hint": "Release channel to check for updates. Auto matches your currently installed version.",
+      "auto.label": "Auto",
+      "stable.label": "Stable",
+      "beta.label": "Beta",
+      "alpha.label": "Alpha"
+    },
+
     "bazaar_flipper_account_upgrade.{}": {
       "label": "Bazaar Flipper Account Upgrade",
       "hint": [
