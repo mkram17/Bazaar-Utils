@@ -1,121 +1,226 @@
 package com.github.mkram17.bazaarutils.core.compat;
 
-import net.fabricmc.loader.api.Version;
-import net.fabricmc.loader.api.VersionParsingException;
-import net.fabricmc.loader.api.metadata.version.VersionPredicate;
-import org.jetbrains.annotations.NotNull;
+import com.github.mkram17.bazaarutils.testsupport.core.compat.CompatFixtures;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("unit")
+@DisplayName("CompatRegistry")
 class CompatRegistryTest {
-    @Test
-    void doesNotInvokeFactoryWhenModIsAbsent() {
-        AtomicBoolean factoryCalled = new AtomicBoolean(false);
-        CompatRegistry registry = new CompatRegistry(
-                List.of(entry("skyblocker", ">=6.0.0", 0, "SkyblockerFake", () -> {
-                    factoryCalled.set(true);
+    @Nested
+    @DisplayName("Activation & priority ordering")
+    class ActivationAndPriorityOrdering {
+        @Test
+        void selectsLowestPriorityThenModIdThenImplementationName() {
+            CompatEntry<FakeService> lateName = CompatFixtures.entry(FakeService.class)
+                    .modId("alpha")
+                    .priority(10)
+                    .implName("ZCompat")
+                    .returning(() -> "alpha-Z")
+                    .build();
+            CompatEntry<FakeService> earlyName = CompatFixtures.entry(FakeService.class)
+                    .modId("alpha")
+                    .priority(10)
+                    .implName("ACompat")
+                    .returning(() -> "alpha-A")
+                    .build();
+            CompatEntry<FakeService> higherPriority = CompatFixtures.entry(FakeService.class)
+                    .modId("zeta")
+                    .priority(1)
+                    .implName("HighestCompat")
+                    .returning(() -> "zeta-highest")
+                    .build();
 
-                    return () -> "loaded";
-                })),
-                modId -> Optional.empty()
-        );
+            CompatRegistry registry = CompatFixtures.registry(
+                    List.of(lateName, earlyName, higherPriority),
+                    Map.of("alpha", CompatFixtures.version("1.0.0"), "zeta", CompatFixtures.version("1.0.0"))
+            );
 
-        assertFalse(factoryCalled.get());
-        assertTrue(registry.get(FakeService.class).isEmpty());
-        assertInstanceOf(CompatStatus.ModAbsent.class, registry.statuses().get("SkyblockerFake"));
+            assertEquals("zeta-highest", registry.get(FakeService.class).orElseThrow().label());
+            assertTrue(registry.get(OtherService.class).isEmpty());
+
+            CompatRegistry tieRegistry = CompatFixtures.registry(
+                    List.of(lateName, earlyName),
+                    Map.of("alpha", CompatFixtures.version("1.0.0"))
+            );
+            assertEquals("alpha-A", tieRegistry.get(FakeService.class).orElseThrow().label());
+        }
+
+        @Test
+        void fallsBackToLowerPriorityProviderWhenHigherPriorityModIsAbsentOrMismatched() {
+            CompatEntry<FakeService> primary = CompatFixtures.entry(FakeService.class)
+                    .modId("missing")
+                    .priority(0)
+                    .implName("MissingCompat")
+                    .returning(() -> "missing")
+                    .build();
+            CompatEntry<FakeService> mismatched = CompatFixtures.entry(FakeService.class)
+                    .modId("oldmod")
+                    .range(">=2.0.0")
+                    .priority(5)
+                    .implName("OldCompat")
+                    .returning(() -> "old")
+                    .build();
+            CompatEntry<FakeService> fallback = CompatFixtures.entry(FakeService.class)
+                    .modId("backup")
+                    .range(">=1.0.0")
+                    .priority(10)
+                    .implName("BackupCompat")
+                    .returning(() -> "backup")
+                    .build();
+
+            CompatRegistry registry = CompatFixtures.registry(
+                    List.of(primary, mismatched, fallback),
+                    Map.of("oldmod", CompatFixtures.version("1.9.9"), "backup", CompatFixtures.version("1.2.0"))
+            );
+
+            assertEquals("backup", registry.get(FakeService.class).orElseThrow().label());
+            assertInstanceOf(CompatStatus.ModAbsent.class, registry.statuses().get("MissingCompat"));
+            assertInstanceOf(CompatStatus.VersionMismatch.class, registry.statuses().get("OldCompat"));
+            assertInstanceOf(CompatStatus.Active.class, registry.statuses().get("BackupCompat"));
+        }
     }
 
-    @Test
-    void reportsVersionMismatchWithoutLoadingFactory() {
-        AtomicBoolean factoryCalled = new AtomicBoolean(false);
-        CompatRegistry registry = new CompatRegistry(
-                List.of(entry("skyblocker", ">=6.0.0", 0, "SkyblockerOld", () -> {
-                    factoryCalled.set(true);
+    @Nested
+    @DisplayName("Version predicate gating")
+    class VersionPredicateGating {
+        @ParameterizedTest(name = "{0} vs {1} -> active={2}")
+        @CsvSource(delimiter = '|', value = {
+                ">=6.0.0          | 6.0.0        | true",
+                ">=6.0.0          | 6.10.2+26.2  | true",
+                ">=6.0.0          | 5.9.9        | false",
+                ">=1.0.0 <2.0.0   | 1.5.0        | true",
+                ">=1.0.0 <2.0.0   | 2.0.0        | false",
+                "*                | 0.0.1-alpha  | true"
+        })
+        void gatesFactoryInvocationByVersionPredicate(String range, String installed, boolean expectActive) {
+            AtomicBoolean factoryCalled = new AtomicBoolean(false);
+            CompatEntry<FakeService> entry = CompatFixtures.entry(FakeService.class)
+                    .modId("skyblocker")
+                    .range(range)
+                    .implName("SkyblockerCompat")
+                    .factory(() -> {
+                        factoryCalled.set(true);
+                        return () -> "loaded";
+                    })
+                    .build();
 
-                    return () -> "old";
-                })),
-                modId -> Optional.of(version("5.9.9"))
-        );
+            CompatRegistry registry = CompatFixtures.registry(
+                    List.of(entry),
+                    Map.of("skyblocker", CompatFixtures.version(installed))
+            );
 
-        assertFalse(factoryCalled.get());
-        assertTrue(registry.get(FakeService.class).isEmpty());
-        CompatStatus.VersionMismatch mismatch =
-                assertInstanceOf(CompatStatus.VersionMismatch.class, registry.statuses().get("SkyblockerOld"));
-        assertEquals("skyblocker", mismatch.modId());
+            assertEquals(expectActive, factoryCalled.get());
+            assertEquals(expectActive, registry.get(FakeService.class).isPresent());
+            if (expectActive) {
+                CompatStatus.Active active =
+                        assertInstanceOf(CompatStatus.Active.class, registry.statuses().get("SkyblockerCompat"));
+                assertEquals("skyblocker", active.modId());
+                assertEquals(installed, active.detectedVersion().getFriendlyString());
+            } else {
+                CompatStatus.VersionMismatch mismatch =
+                        assertInstanceOf(CompatStatus.VersionMismatch.class, registry.statuses().get("SkyblockerCompat"));
+                assertEquals("skyblocker", mismatch.modId());
+                assertEquals(installed, mismatch.detectedVersion().getFriendlyString());
+            }
+        }
+
+        @Test
+        void doesNotInvokeFactoryWhenModIsAbsent() {
+            AtomicBoolean factoryCalled = new AtomicBoolean(false);
+            CompatEntry<FakeService> entry = CompatFixtures.entry(FakeService.class)
+                    .modId("skyblocker")
+                    .range(">=6.0.0")
+                    .implName("SkyblockerFake")
+                    .factory(() -> {
+                        factoryCalled.set(true);
+                        return () -> "loaded";
+                    })
+                    .build();
+
+            CompatRegistry registry = CompatFixtures.registry(List.of(entry), Map.of());
+
+            assertFalse(factoryCalled.get());
+            assertTrue(registry.get(FakeService.class).isEmpty());
+            CompatStatus.ModAbsent absent =
+                    assertInstanceOf(CompatStatus.ModAbsent.class, registry.statuses().get("SkyblockerFake"));
+            assertEquals("skyblocker", absent.modId());
+        }
+
+        @Test
+        void rejectsInvalidVersionPredicate() {
+            assertThrows(IllegalArgumentException.class, () -> CompatVersionPredicates.parse("not a valid >>> range"));
+        }
     }
 
-    @Test
-    void activatesMatchingProviderAndCapturesFailures() {
-        CompatRegistry registry = new CompatRegistry(
-                List.of(
-                        entry("failing-mod", "*", 0, "BrokenCompat", () -> {
-                            throw new IllegalStateException("boom");
-                        }),
-                        entry("skyblocker", ">=6.0.0", 1, "WorkingCompat", () -> () -> "ok")
-                ),
-                modId -> Optional.of(version("6.10.2+26.2"))
-        );
+    @Nested
+    @DisplayName("Failure containment & isolation")
+    class FailureContainmentAndIsolation {
+        @Test
+        void isolatesLinkageErrorAndRuntimeExceptionsWithAndWithoutMessage() {
+            CompatEntry<FakeService> linkageFail = CompatFixtures.entry(FakeService.class)
+                    .modId("broken-linkage")
+                    .priority(0)
+                    .implName("LinkageBroken")
+                    .failingWith(new NoClassDefFoundError("missing/OptionalClass"))
+                    .build();
+            CompatEntry<FakeService> runtimeWithMsg = CompatFixtures.entry(FakeService.class)
+                    .modId("broken-msg")
+                    .priority(1)
+                    .implName("MsgBroken")
+                    .failingWith(new IllegalStateException("boom"))
+                    .build();
+            CompatEntry<FakeService> runtimeNoMsg = CompatFixtures.entry(FakeService.class)
+                    .modId("broken-nomsg")
+                    .priority(2)
+                    .implName("NoMsgBroken")
+                    .failingWith(new IllegalStateException())
+                    .build();
+            CompatEntry<FakeService> working = CompatFixtures.entry(FakeService.class)
+                    .modId("working")
+                    .priority(3)
+                    .implName("WorkingCompat")
+                    .returning(() -> "ok")
+                    .build();
 
-        assertInstanceOf(CompatStatus.Failed.class, registry.statuses().get("BrokenCompat"));
-        assertInstanceOf(CompatStatus.Active.class, registry.statuses().get("WorkingCompat"));
-        assertEquals("ok", registry.get(FakeService.class).orElseThrow().label());
-    }
+            CompatRegistry registry = CompatFixtures.registry(
+                    List.of(linkageFail, runtimeWithMsg, runtimeNoMsg, working),
+                    Map.of(
+                            "broken-linkage", CompatFixtures.version("1.0.0"),
+                            "broken-msg", CompatFixtures.version("1.0.0"),
+                            "broken-nomsg", CompatFixtures.version("1.0.0"),
+                            "working", CompatFixtures.version("1.0.0")
+                    )
+            );
 
-    // ── Helpers ───────────────────────────────────────────────────────────
+            CompatStatus.Failed linkageStatus =
+                    assertInstanceOf(CompatStatus.Failed.class, registry.statuses().get("LinkageBroken"));
+            assertEquals("NoClassDefFoundError: missing/OptionalClass", linkageStatus.reason());
 
-    private static CompatEntry<FakeService> entry(
-            String modId,
-            String range,
-            int priority,
-            String implName,
-            CompatFactory<FakeService> factory
-    ) {
-        return new CompatEntry<>() {
-            @Override
-            public @NotNull String modId() {
-                return modId;
-            }
+            CompatStatus.Failed msgStatus =
+                    assertInstanceOf(CompatStatus.Failed.class, registry.statuses().get("MsgBroken"));
+            assertEquals("IllegalStateException: boom", msgStatus.reason());
 
-            @Override
-            public @NotNull VersionPredicate versionRange() {
-                return CompatVersionPredicates.parse(range);
-            }
+            CompatStatus.Failed noMsgStatus =
+                    assertInstanceOf(CompatStatus.Failed.class, registry.statuses().get("NoMsgBroken"));
+            assertEquals("IllegalStateException", noMsgStatus.reason());
 
-            @Override
-            public int priority() {
-                return priority;
-            }
-
-            @Override
-            public @NotNull String implementationName() {
-                return implName;
-            }
-
-            @Override
-            public @NotNull Class<FakeService> type() {
-                return FakeService.class;
-            }
-
-            @Override
-            public @NotNull CompatFactory<FakeService> factory() {
-                return factory;
-            }
-        };
-    }
-
-    private static Version version(String raw) {
-        try {
-            return Version.parse(raw);
-        } catch (VersionParsingException exception) {
-            throw new AssertionError(exception);
+            assertInstanceOf(CompatStatus.Active.class, registry.statuses().get("WorkingCompat"));
+            assertEquals("ok", registry.get(FakeService.class).orElseThrow().label());
         }
     }
 
@@ -125,4 +230,6 @@ class CompatRegistryTest {
     interface FakeService {
         String label();
     }
+
+    interface OtherService {}
 }
