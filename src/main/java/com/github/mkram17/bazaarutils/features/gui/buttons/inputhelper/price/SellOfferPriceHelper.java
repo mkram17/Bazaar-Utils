@@ -32,11 +32,11 @@ public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implem
 
     @ConfigEntry(
             id = "item_id",
-            translation = "bazaarutils.config.buttons.button.container.item_id.label"
+            translation = "bazaarutils.config.schema.container_button.item_id.label"
     )
     @Comment(
             value = "The item that will be placed as the button.",
-            translation = "bazaarutils.config.buttons.button.container.item_id.hint"
+            translation = "bazaarutils.config.schema.container_button.item_id.hint"
     )
     @ConfigOption.Renderer("bazaarutils:item")
     @ShowIf(AdvancedConfigurationMode.class)
@@ -44,11 +44,11 @@ public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implem
 
     @ConfigEntry(
             id = "slot_index",
-            translation = "bazaarutils.config.buttons.button.container.slot_index.label"
+            translation = "bazaarutils.config.schema.container_button.slot_index.label"
     )
     @Comment(
             value = "The container slot where the button will be registered at",
-            translation = "bazaarutils.config.buttons.button.container.slot_index.hint"
+            translation = "bazaarutils.config.schema.container_button.slot_index.hint"
     )
     @ContainerSlot(rows = 4, cols = 9, provider = "bazaar:sell_offer_price")
     @ConfigOption.Range(min = 0, max = 35)
@@ -58,7 +58,7 @@ public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implem
 
     @ConfigEntry(
             id = "pricing_position",
-            translation = "bazaarutils.config.buttons.button.container.pricing_position.label"
+            translation = "bazaarutils.config.buttons.helpers.entry.pricing_position.label"
     )
     @Comment(
             value = """
@@ -68,13 +68,14 @@ public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implem
                     MATCHED: The ask will be equal to the current best sell offer on the market
                     OUTBID: The ask will be +0.1 above the current best sell offer on the market
                     """,
-            translation = "bazaarutils.config.buttons.button.container.pricing_position.hint"
+            translation = "bazaarutils.config.buttons.helpers.entry.pricing_position.hint"
     )
+    @ConfigOption.SearchTerm({"price", "pricing", "position", "competitive", "matched", "outbid"})
     public PricingPosition pricingPosition;
 
     @ConfigEntry(
             id = "empty_market_price",
-            translation = "bazaarutils.config.buttons.button.container.empty_market_price.label"
+            translation = "bazaarutils.config.buttons.helpers.entry.empty_market_price.label"
     )
     @Comment(
             value = """
@@ -82,7 +83,7 @@ public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implem
                     Set this to a value you'd be comfortable starting from — it gets treated
                     the same way a live market price would, with your position strategy applied on top.
                     """,
-            translation = "bazaarutils.config.buttons.button.container.empty_market_price.hint"
+            translation = "bazaarutils.config.buttons.helpers.entry.empty_market_price.hint"
     )
     @ConfigOption.Range(min = 0.1, max = 1_000_000_000.0)
     @ShowIf(AdvancedConfigurationMode.class)
@@ -90,14 +91,14 @@ public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implem
 
     @ConfigEntry(
             id = "self_outbid",
-            translation = "bazaarutils.config.buttons.button.container.self_outbid.label"
+            translation = "bazaarutils.config.buttons.helpers.entry.self_outbid.label"
     )
     @Comment(
             value = """
                 When you're already the lowest seller, stepping below yourself gains you nothing in the queue and only loses coins.
                 Leave this off and the helper holds steady when you're already ahead. Enable it if you want it to always price competitively, even against your own offers.
                 """,
-            translation = "bazaarutils.config.buttons.button.container.self_outbid.hint"
+            translation = "bazaarutils.config.buttons.helpers.entry.self_outbid.hint"
     )
     @ShowIf(SignInputHelper.TransactionCost.WhenCompetitivePosition.AndAdvancedMode.class)
     public boolean selfOutbid = false;

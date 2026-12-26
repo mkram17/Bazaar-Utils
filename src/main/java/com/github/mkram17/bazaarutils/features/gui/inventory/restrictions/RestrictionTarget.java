@@ -3,30 +3,21 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions;
 import com.teamresourceful.resourcefulconfig.api.types.info.TooltipProvider;
 import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Locale;
 
 public enum RestrictionTarget implements TooltipProvider, Translatable {
-    INSTANT_SELL {
-        @Override
-        public String getTranslationKey() {
-            return "bazaarutils.config.inventory.restrictions.features.target.instant_sell.label";
-        }
+    INSTANT_SELL,
+    SELL_SACKS;
 
-        @Override
-        public Component getTooltip() {
-            return Component.translatable("bazaarutils.config.inventory.restrictions.features.target.instant_sell.label");
-        }
-    },
-    SELL_SACKS {
-        @Override
-        public String getTranslationKey() {
-            return "bazaarutils.config.inventory.restrictions.features.target.sell_sacks.label";
-        }
+    @Override
+    public @NotNull String getTranslationKey() {
+        return "bazaarutils.restrictions.target." + name().toLowerCase(Locale.ROOT) + ".label";
+    }
 
-        @Override
-        public Component getTooltip() {
-            return Component.translatable("bazaarutils.config.inventory.restrictions.features.target.sell_sacks.label");
-        }
-    };
-
-    public abstract String getTranslationKey();
+    @Override
+    public @NotNull Component getTooltip() {
+        return Component.translatable(getTranslationKey());
+    }
 }

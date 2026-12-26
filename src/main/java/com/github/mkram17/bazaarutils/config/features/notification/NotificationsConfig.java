@@ -54,6 +54,7 @@ public class NotificationsConfig {
             value = "Temporarily silence selected output channels across all notifications without editing individual rules.",
             translation = "bazaarutils.config.notifications.muted_channels.hint"
     )
+    @ConfigOption.Select("bazaarutils.ui.selector.select")
     public static NotificationBusType[] MUTED_CHANNELS = new NotificationBusType[]{};
 
     @ConfigEntry(
@@ -126,66 +127,66 @@ public class NotificationsConfig {
 
     @ConfigEntry(
             id = "order_notifications",
-            translation = "bazaarutils.config.notifications.order_notifications.label"
+            translation = "bazaarutils.config.notifications.order.label"
     )
     @Comment(
             value = "Produces notifications across configurable channels in response to Bazaar order events.",
-            translation = "bazaarutils.config.notifications.order_notifications.hint"
+            translation = "bazaarutils.config.notifications.order.hint"
     )
     @ConfigOption.Separator(
-            value = "bazaarutils.config.notifications.separator.order_notifications.label",
-            description = "bazaarutils.config.notifications.separator.order_notifications.hint"
+            value = "bazaarutils.config.notifications.separator.order.label",
+            description = "bazaarutils.config.notifications.separator.order.hint"
     )
     public static boolean ORDER_NOTIFICATIONS_TOGGLE = false;
 
     @ConfigEntry(
             id = "order_notifications:only_on_skyblock",
-            translation = "bazaarutils.config.notifications.order_notifications.only_on_skyblock.label"
+            translation = "bazaarutils.config.notifications.order.only_on_skyblock.label"
     )
     @Comment(
             value = "Only fire order notifications while you are on SkyBlock.",
-            translation = "bazaarutils.config.notifications.order_notifications.only_on_skyblock.hint"
+            translation = "bazaarutils.config.notifications.order.only_on_skyblock.hint"
     )
     public static boolean ORDER_ONLY_ON_SKYBLOCK = false;
 
     @ConfigEntry(
             id = "order_notifications:ignore_coop_peers",
-            translation = "bazaarutils.config.notifications.order_notifications.ignore_coop_peers.label"
+            translation = "bazaarutils.config.notifications.order.ignore_coop_peers.label"
     )
     @Comment(
             value = "Ignore orders confirmed to belong to co-op members.",
-            translation = "bazaarutils.config.notifications.order_notifications.ignore_coop_peers.hint"
+            translation = "bazaarutils.config.notifications.order.ignore_coop_peers.hint"
     )
     public static boolean ORDER_IGNORE_COOP_PEERS = true;
 
     @ConfigEntry(
             id = "order_notifications:only_current_profile",
-            translation = "bazaarutils.config.notifications.order_notifications.only_current_profile.label"
+            translation = "bazaarutils.config.notifications.order.only_current_profile.label"
     )
     @Comment(
             value = "Only fire order notifications for your currently active SkyBlock profile.",
-            translation = "bazaarutils.config.notifications.order_notifications.only_current_profile.hint"
+            translation = "bazaarutils.config.notifications.order.only_current_profile.hint"
     )
     public static boolean ORDER_ONLY_CURRENT_PROFILE = false;
 
     @ConfigEntry(
             id = "order_notifications:self_outbid",
-            translation = "bazaarutils.config.notifications.order_notifications.self_outbid.label"
+            translation = "bazaarutils.config.notifications.order.self_outbid.label"
     )
     @Comment(
             value = "Count your own orders at the same price level as external competition when classifying position.",
-            translation = "bazaarutils.config.notifications.order_notifications.self_outbid.hint"
+            translation = "bazaarutils.config.notifications.order.self_outbid.hint"
     )
     @ShowIf(AdvancedConfigurationMode.class)
     public static boolean ORDER_SELF_OUTBID = false;
 
     @ConfigEntry(
             id = "order_notifications:rules",
-            translation = "bazaarutils.config.notifications.order_notifications.rules.label"
+            translation = "bazaarutils.config.notifications.order.rules.label"
     )
     @Comment(
             value = "Each rule selects which order events trigger it and which channels deliver it. Multiple rules may match the same event.",
-            translation = "bazaarutils.config.notifications.order_notifications.rules.hint"
+            translation = "bazaarutils.config.notifications.order.rules.hint"
     )
     public static final @NotNull List<OrderNotificationRule> ORDER_NOTIFICATIONS = new ArrayList<>(List.of(
             OrderNotificationRule.defaultOutbid(),
@@ -250,11 +251,11 @@ public class NotificationsConfig {
 
         @ConfigEntry(
                 id = "master_sound_volume",
-                translation = "bazaarutils.config.notifications.channels.master_sound_volume.label"
+                translation = "bazaarutils.config.notifications.channels.sound.master_volume.label"
         )
         @Comment(
                 value = "Global volume multiplier applied on top of each rule's configured sound volume.",
-                translation = "bazaarutils.config.notifications.channels.master_sound_volume.hint"
+                translation = "bazaarutils.config.notifications.channels.sound.master_volume.hint"
         )
         @ConfigOption.Separator(
                 value = "bazaarutils.config.notifications.channels.separator.sound.label",
@@ -266,11 +267,11 @@ public class NotificationsConfig {
 
         @ConfigEntry(
                 id = "audio_source",
-                translation = "bazaarutils.config.notifications.channels.audio_source.label"
+                translation = "bazaarutils.config.notifications.channels.sound.audio_source.label"
         )
         @Comment(
                 value = "Minecraft sound mixer category used for notification playback.",
-                translation = "bazaarutils.config.notifications.channels.audio_source.hint"
+                translation = "bazaarutils.config.notifications.channels.sound.audio_source.hint"
         )
         public AudioSource audioSource = AudioSource.UI;
 
@@ -278,11 +279,11 @@ public class NotificationsConfig {
 
         @ConfigEntry(
                 id = "toast_duration_ms",
-                translation = "bazaarutils.config.notifications.channels.toast_duration_ms.label"
+                translation = "bazaarutils.config.notifications.channels.toast.duration_ms.label"
         )
         @Comment(
                 value = "How long (ms) toast banners remain visible before sliding away.",
-                translation = "bazaarutils.config.notifications.channels.toast_duration_ms.hint"
+                translation = "bazaarutils.config.notifications.channels.toast.duration_ms.hint"
         )
         @ConfigOption.Separator(
                 value = "bazaarutils.config.notifications.channels.separator.toast.label",
@@ -296,11 +297,11 @@ public class NotificationsConfig {
 
         @ConfigEntry(
                 id = "os_only_when_unfocused",
-                translation = "bazaarutils.config.notifications.channels.os_only_when_unfocused.label"
+                translation = "bazaarutils.config.notifications.channels.os.only_when_unfocused.label"
         )
         @Comment(
                 value = "Only send desktop notifications while the Minecraft window is not focused.",
-                translation = "bazaarutils.config.notifications.channels.os_only_when_unfocused.hint"
+                translation = "bazaarutils.config.notifications.channels.os.only_when_unfocused.hint"
         )
         @ConfigOption.Separator(
                 value = "bazaarutils.config.notifications.channels.separator.os.label",

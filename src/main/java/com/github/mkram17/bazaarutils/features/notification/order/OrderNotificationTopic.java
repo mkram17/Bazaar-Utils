@@ -9,6 +9,8 @@ import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
+
 public enum OrderNotificationTopic implements NotificationTopic, Translatable, TooltipProvider {
     COMPETITIVE("order.competitive"),
     MATCHED("order.matched"),
@@ -49,11 +51,11 @@ public enum OrderNotificationTopic implements NotificationTopic, Translatable, T
 
     @Override
     public @NotNull String getTranslationKey() {
-        return "bazaarutils.config.notifications.order.topic." + name().toLowerCase() + ".label";
+        return "bazaarutils.notifications.order.topic." + name().toLowerCase(Locale.ROOT) + ".label";
     }
 
     @Override
     public @NotNull Component getTooltip() {
-        return Component.translatable("bazaarutils.config.notifications.order.topic." + name().toLowerCase() + ".hint");
+        return Component.translatable("bazaarutils.notifications.order.topic." + name().toLowerCase(Locale.ROOT) + ".hint");
     }
 }

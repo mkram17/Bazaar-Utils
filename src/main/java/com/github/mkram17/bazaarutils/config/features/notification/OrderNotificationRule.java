@@ -40,10 +40,12 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
 
     @ConfigEntry(id = "topics", translation = "bazaarutils.config.notifications.rule.topics.label")
     @Comment(value = "Order lifecycle events that trigger this rule.", translation = "bazaarutils.config.notifications.rule.topics.hint")
+    @ConfigOption.Select("bazaarutils.ui.selector.select")
     public @NotNull OrderNotificationTopic[] topics = new OrderNotificationTopic[]{ OrderNotificationTopic.OUTBID };
 
     @ConfigEntry(id = "channels", translation = "bazaarutils.config.notifications.rule.channels.label")
     @Comment(value = "Output channels that deliver this rule.", translation = "bazaarutils.config.notifications.rule.channels.hint")
+    @ConfigOption.Select("bazaarutils.ui.selector.select")
     public @NotNull NotificationBusType[] channels = new NotificationBusType[]{
             NotificationBusType.TOAST,
             NotificationBusType.CHAT
@@ -56,8 +58,8 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
 
     // --- Chat Channel ---
 
-    @ConfigEntry(id = "click_command", translation = "bazaarutils.config.notifications.rule.click_command.label")
-    @Comment(value = "Command executed when clicking the chat notification.", translation = "bazaarutils.config.notifications.rule.click_command.hint")
+    @ConfigEntry(id = "click_command", translation = "bazaarutils.config.notifications.rule.chat.click_command.label")
+    @Comment(value = "Command executed when clicking the chat notification.", translation = "bazaarutils.config.notifications.rule.chat.click_command.hint")
     @ConfigOption.Separator(
             value = "bazaarutils.config.notifications.rule.separator.chat_channel.label",
             description = "bazaarutils.config.notifications.rule.separator.chat_channel.hint"
@@ -67,8 +69,8 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
 
     // --- Sound Channel ---
 
-    @ConfigEntry(id = "sound_id", translation = "bazaarutils.config.notifications.rule.sound_id.label")
-    @Comment(value = "Sound event identifier played when this rule triggers.", translation = "bazaarutils.config.notifications.rule.sound_id.hint")
+    @ConfigEntry(id = "sound_id", translation = "bazaarutils.config.notifications.rule.sound.id.label")
+    @Comment(value = "Sound event identifier played when this rule triggers.", translation = "bazaarutils.config.notifications.rule.sound.id.hint")
     @ConfigOption.Separator(
             value = "bazaarutils.config.notifications.rule.separator.sound_channel.label",
             description = "bazaarutils.config.notifications.rule.separator.sound_channel.hint"
@@ -77,15 +79,15 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     @ShowIf(WhenSoundSelected.class)
     public String soundId = "minecraft:ui.cartography_table.take_result";
 
-    @ConfigEntry(id = "sound_volume", translation = "bazaarutils.config.notifications.rule.sound_volume.label")
-    @Comment(value = "Volume at which the notification sound plays.", translation = "bazaarutils.config.notifications.rule.sound_volume.hint")
+    @ConfigEntry(id = "sound_volume", translation = "bazaarutils.config.notifications.rule.sound.volume.label")
+    @Comment(value = "Volume at which the notification sound plays.", translation = "bazaarutils.config.notifications.rule.sound.volume.hint")
     @ConfigOption.Slider
     @ConfigOption.Range(min = 0.0, max = 2.0)
     @ShowIf(WhenSoundSelected.class)
     public float soundVolume = 0.2f;
 
-    @ConfigEntry(id = "sound_pitch", translation = "bazaarutils.config.notifications.rule.sound_pitch.label")
-    @Comment(value = "Pitch multiplier for the notification sound.", translation = "bazaarutils.config.notifications.rule.sound_pitch.hint")
+    @ConfigEntry(id = "sound_pitch", translation = "bazaarutils.config.notifications.rule.sound.pitch.label")
+    @Comment(value = "Pitch multiplier for the notification sound.", translation = "bazaarutils.config.notifications.rule.sound.pitch.hint")
     @ConfigOption.Slider
     @ConfigOption.Range(min = 0.5, max = 2.0)
     @ShowIf(WhenSoundSelected.class)
@@ -93,8 +95,8 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
 
     // --- Auto Command Channel ---
 
-    @ConfigEntry(id = "auto_command", translation = "bazaarutils.config.notifications.rule.auto_command.label")
-    @Comment(value = "Command executed automatically when this rule triggers.", translation = "bazaarutils.config.notifications.rule.auto_command.hint")
+    @ConfigEntry(id = "auto_command", translation = "bazaarutils.config.notifications.rule.command.auto_command.label")
+    @Comment(value = "Command executed automatically when this rule triggers.", translation = "bazaarutils.config.notifications.rule.command.auto_command.hint")
     @ConfigOption.Separator(
             value = "bazaarutils.config.notifications.rule.separator.command_channel.label",
             description = "bazaarutils.config.notifications.rule.separator.command_channel.hint"

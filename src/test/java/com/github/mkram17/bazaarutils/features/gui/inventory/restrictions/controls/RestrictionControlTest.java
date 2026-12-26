@@ -276,9 +276,14 @@ class RestrictionControlTest {
                 String key = target.getTranslationKey();
                 assertTrue(target.getTooltip().getString().equals(key),
                         () -> "Expected translatable tooltip key " + key);
-                String leafKey = key.substring(key.indexOf("target.") + "target.".length());
-                LangAssertions.assertContainsKey(leafKey);
+                LangAssertions.assertResolves(target);
             }
+        }
+
+        @Test
+        @DisplayName("defines en_us entries for NumericRestrictBy labels")
+        void definesLangEntriesForNumericRestrictBy() {
+            LangAssertions.assertResolvesEnum(NumericRestrictBy.class);
         }
     }
 }

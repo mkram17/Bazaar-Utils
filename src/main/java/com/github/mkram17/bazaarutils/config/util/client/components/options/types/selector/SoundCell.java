@@ -22,8 +22,8 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
     private static final int RIGHT_PADDING = 4;
     private static final int CHECK_ICON_SIZE = 8;
 
-    private static final Component PREVIEW_TOOLTIP = Component.translatable("bazaarutils.rconfig.ui.constant.preview_sound");
-    private static final Component STOP_TOOLTIP = Component.translatable("bazaarutils.rconfig.ui.constant.stop_preview");
+    private static final Component PREVIEW_TOOLTIP = Component.translatable("bazaarutils.ui.selector.preview_sound");
+    private static final Component STOP_TOOLTIP = Component.translatable("bazaarutils.ui.selector.stop_preview");
 
     private final SoundEntry sound;
     private final boolean selected;

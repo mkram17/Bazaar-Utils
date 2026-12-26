@@ -32,11 +32,11 @@ public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount imp
 
     @ConfigEntry(
             id = "item_id",
-            translation = "bazaarutils.config.buttons.button.container.item_id.label"
+            translation = "bazaarutils.config.schema.container_button.item_id.label"
     )
     @Comment(
             value = "The item that will be placed as the button.",
-            translation = "bazaarutils.config.buttons.button.container.item_id.hint"
+            translation = "bazaarutils.config.schema.container_button.item_id.hint"
     )
     @ConfigOption.Renderer("bazaarutils:item")
     @ShowIf(AdvancedConfigurationMode.class)
@@ -44,11 +44,11 @@ public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount imp
 
     @ConfigEntry(
             id = "slot_index",
-            translation = "bazaarutils.config.buttons.button.container.slot_index.label"
+            translation = "bazaarutils.config.schema.container_button.slot_index.label"
     )
     @Comment(
             value = "The container slot where the button will be registered at",
-            translation = "bazaarutils.config.buttons.button.container.slot_index.hint"
+            translation = "bazaarutils.config.schema.container_button.slot_index.hint"
     )
     @ContainerSlot(rows = 4, cols = 9, provider = "bazaar:sell_offer_amount")
     @ConfigOption.Range(min = 0, max = 35)
@@ -58,7 +58,7 @@ public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount imp
 
     @ConfigEntry(
             id = "amount_strategy",
-            translation = "bazaarutils.config.buttons.button.container.amount_strategy.label"
+            translation = "bazaarutils.config.buttons.helpers.entry.amount_strategy.label"
     )
     @Comment(
             value = """
@@ -67,18 +67,20 @@ public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount imp
                     MAX: Will order the maximum amount you may order considering the action (instant, order).
                     FIXED: Will order whatever amount you've configured below.
                     """,
-            translation = "bazaarutils.config.buttons.button.container.amount_strategy.hint"
+            translation = "bazaarutils.config.buttons.helpers.entry.amount_strategy.hint"
     )
+    @ConfigOption.SearchTerm({"amount", "strategy", "max", "fixed"})
     public AmountStrategy amountStrategy = AmountStrategy.MAX;
 
     @ConfigEntry(
             id = "fixed_amount",
-            translation = "bazaarutils.config.buttons.button.container.fixed_amount.label"
+            translation = "bazaarutils.config.buttons.helpers.entry.fixed_amount.label"
     )
     @Comment(
             value = "Amount used for FIXED input strategy.",
-            translation = "bazaarutils.config.buttons.button.container.fixed_amount.hint"
+            translation = "bazaarutils.config.buttons.helpers.entry.fixed_amount.hint"
     )
+    @ConfigOption.SearchTerm({"fixed", "amount"})
     @ShowIf(SignInputHelper.TransactionAmount.WhenFixedStrategy.class)
     public int fixedAmount = 1;
 

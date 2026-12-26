@@ -43,8 +43,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class SoundOptionWidget extends SelectorOptionWidget {
-    protected static final Component SEARCH = Component.translatable("bazaarutils.rconfig.ui.constant.search");
-    protected static final Component NO_RESULTS = Component.translatable("bazaarutils.rconfig.ui.constant.no_results");
+    protected static final Component SEARCH = Component.translatable("bazaarutils.ui.selector.search");
+    protected static final Component NO_RESULTS = Component.translatable("bazaarutils.ui.selector.no_results");
 
     private final List<SoundEntry> sounds;
     private final Supplier<String> getter;

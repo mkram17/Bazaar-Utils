@@ -30,11 +30,11 @@ public enum NotificationBusType implements Describable, Translatable, TooltipPro
 
     @Override
     public @NotNull String getTranslationKey() {
-        return "bazaarutils.config.notifications.channel." + id + ".label";
+        return "bazaarutils.notifications.channel." + id + ".label";
     }
 
     @Override
     public @NotNull Component getTooltip() {
-        return Component.translatable("bazaarutils.config.notifications.channel." + id + ".hint");
+        return Component.translatable("bazaarutils.notifications.channel." + id + ".hint");
     }
 }

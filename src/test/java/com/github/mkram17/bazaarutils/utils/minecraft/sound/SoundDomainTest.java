@@ -58,7 +58,7 @@ class SoundDomainTest {
         @DisplayName("builds consistent translation and tooltip keys")
         void buildsTranslationAndTooltipKeys() {
             for (AudioSource source : AudioSource.values()) {
-                String prefix = "bazaarutils.config.audio_source." + source.name().toLowerCase(Locale.ROOT);
+                String prefix = "bazaarutils.sound.source." + source.name().toLowerCase(Locale.ROOT);
                 assertEquals(prefix + ".label", source.getTranslationKey());
                 assertEquals(Component.translatable(prefix + ".hint"), source.getTooltip());
             }
@@ -67,11 +67,14 @@ class SoundDomainTest {
         @Test
         @DisplayName("defines en_us.json5 entries for every AudioSource and selector constant")
         void enUsLangContainsAllAudioSourceAndSelectorKeys() {
-            LangAssertions.assertContainsBlock("audio_source");
-            LangAssertions.assertContainsEnumBlocks(AudioSource.class, source -> source.name().toLowerCase(Locale.ROOT));
-            LangAssertions.assertContainsKey("no_results");
-            LangAssertions.assertContainsKey("preview_sound");
-            LangAssertions.assertContainsKey("stop_preview");
+            LangAssertions.assertResolvesEnum(AudioSource.class);
+            LangAssertions.assertHasAllKeys(
+                    "bazaarutils.ui.selector.search",
+                    "bazaarutils.ui.selector.select",
+                    "bazaarutils.ui.selector.no_results",
+                    "bazaarutils.ui.selector.preview_sound",
+                    "bazaarutils.ui.selector.stop_preview"
+            );
         }
     }
 

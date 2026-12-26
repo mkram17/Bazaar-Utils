@@ -83,8 +83,7 @@ class RestrictionFeatureTest {
         void definesLangEntriesForAllFeatures(RestrictionFeature feature) {
             String key = feature.getTranslationKey();
             assertEquals(key, feature.getTooltip().getString());
-            String leafKey = key.substring(key.indexOf("target.") + "target.".length());
-            LangAssertions.assertContainsKey(leafKey);
+            LangAssertions.assertResolves(feature);
         }
 
         @Test
@@ -93,7 +92,7 @@ class RestrictionFeatureTest {
             Locale previous = Locale.getDefault();
             Locale.setDefault(Locale.forLanguageTag("tr-TR"));
             try {
-                String expected = "bazaarutils.config.inventory.restrictions.features.target.instant_sell.label";
+                String expected = "bazaarutils.restrictions.target.instant_sell.label";
                 assertEquals(expected, RestrictionFeature.INSTANT_SELL.getTranslationKey());
                 assertEquals(expected, RestrictionFeature.INSTANT_SELL.getTooltip().getString());
             } finally {
@@ -109,9 +108,12 @@ class RestrictionFeatureTest {
             assertEquals(0xFF55FFFF, InventoryConfig.ORDER_COOP_HIGHLIGHT_COLOR);
             assertEquals(0, InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES.length);
 
-            LangAssertions.assertContainsKey("separator.order_coop_highlight.label");
-            LangAssertions.assertContainsBlock("order_coop_highlight");
-            LangAssertions.assertContainsKey("coop_orders.label");
+            LangAssertions.assertHasAllKeys(
+                    "bazaarutils.config.inventory.separator.order_coop_highlight.label",
+                    "bazaarutils.config.inventory.order_coop_highlight.label",
+                    "bazaarutils.config.inventory.order_coop_highlight.hint",
+                    "bazaarutils.restrictions.target.coop_orders.label"
+            );
         }
     }
 }

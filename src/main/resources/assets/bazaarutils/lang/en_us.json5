@@ -1,758 +1,784 @@
 {
-  "owo:extended_lang": true,
-
-  "bazaarutils.ref.{}": {
-    "mark_indicator": [
-      {
-        "text": "₿",
-        "color": "gold"
-      }
-    ],
-
-    "instant_sell": [{
-      "text": "Instant Sell",
-      "color": "green"
-    }],
-
-    "booster_cookie": [{
-      "text": "Booster Cookie",
-      "color": "light_purple",
-      "hover_event": {
-        "action": "show_text",
-        "value": [
-          { "text": "Booster Cookie\n", "color": "light_purple", "bold": true },
-          { "text": "Grants access to the Bazaar order API\nand other SkyBlock perks.\n\n", "color": "gray" },
-          { "text": "↗ Click to open wiki", "color": "dark_gray", "italic": true }
-        ]
-      },
-      "click_event": {
-        "action": "open_url",
-        "url": "https://wiki.hypixel.net/Booster_Cookie"
-      }
-    }],
-
-    "elizabeth": [{
-      "text": "Elizabeth",
-      "color": "light_purple",
-      "hover_event": {
-        "action": "show_text",
-        "value": [
-          { "text": "Elizabeth\n", "color": "light_purple", "bold": true },
-          { "text": "NPC at the ", "color": "gray" },
-          { "text": "Community Center", "color": "gray" },
-          { "text": " in the SkyBlock Hub.\n", "color": "gray" },
-          { "text": "Sells Account Upgrades using Gems.\n\n", "color": "gray" },
-          { "text": "↗ Click to open wiki", "color": "dark_gray", "italic": true }
-        ]
-      },
-      "click_event": {
-        "action": "open_url",
-        "url": "https://wiki.hypixel.net/Elizabeth"
-      }
-    }],
-
-    "community_center": [{ "text": "Community Center", "color": "aqua" }],
-    "skyblock_hub": [{ "text": "SkyBlock Hub", "color": "aqua" }]
+  // =========================================================================
+  // Vanilla / Loader-owned roots
+  // =========================================================================
+  "modmenu.{}Translation.bazaarutils": {
+    "name": "Bazaar Utils",
+    "description": "Bazaar Utils is a QOL mod for the Bazaar. It has useful features like outdated order notifications, item bookmarks, custom order amounts, and more!",
   },
+  "key.category.bazaarutils.main": "Bazaar Utils",
+  "key.bazaarutils.pick_up_stash": "Pick Up Stash",
 
-  "mod.bazaarutils": "Bazaar Utils",
-  "key.category.minecraft.bazaarutils": "Bazaar Utils",
-
-  "bazaarutils.rconfig.ui.{}": {
-    "constant.{}": {
-      "search": "Search...",
-      "select": "Select",
-      "no_results": "No results",
-      "preview_sound": "Preview sound",
-      "stop_preview": "Stop preview"
-    }
-  },
-
-  "bazaarutils.hypixel.{}": {
-    "account_upgrades.bazaar_flipper.{}": {
-      "not_upgraded.label": "Not Upgraded",
-      "first_tier.label": "Bazaar Flipper I",
-      "second_tier.label": "Bazaar Flipper II"
-    },
-
-    "commands.bazaar.{}": {
-      "open_bazaar.{}": {
-        "label": "Open Bazaar",
-        "hint": "Open the Bazaar"
-      },
-      "open_orders.{}": {
-        "label": "Open Orders",
-        "hint": "Open the Manage Orders page"
-      },
-      "search_item.{}": {
-        "label": "Search Item",
-        "hint": "Search the item on the Bazaar"
-      }
-    }
-  },
-
-  "bazaarutils.config.{}": {
-
-    "separator.introductory.label": "Welcome to Bazaar Utils!",
-    "separator.introductory.hint": "Thank you for installing Bazaar Utils! This mod provides quality of life features for the Hypixel Bazaar.",
-
-    "advanced_configuration_mode.{}": {
-      "label": "Advanced Configuration Mode",
-      "hint": "Certain feature customization is hidden away from a normal configuration of the mod as they're options generally of no interest. Here you can toggle to see and configure them as well."
-    },
-
-    "developer_mode.{}": {
-      "label": "Developer Mode",
-      "hint": "Global toggle for all developer related functionalities/utilities."
-    },
-
-    "automatic_updates.{}": {
-      "label": "Automatic Updates",
-      "hint": "Automatically update the mod when an update is found."
-    },
-
-    "update_channel.{}": {
-      "label": "Update Channel",
-      "hint": "Release channel to check for updates. Auto matches your currently installed version.",
-      "auto.label": "Auto",
-      "stable.label": "Stable",
-      "beta.label": "Beta",
-      "alpha.label": "Alpha"
-    },
-
-    "bazaar_flipper_account_upgrade.{}": {
-      "label": "Bazaar Flipper Account Upgrade",
-      "hint": [
-        "The tier of your ", { "translate": "bazaarutils.ref.bazaar_flipper" },
-        " Account Upgrade, which is factored in on tax calculation and current order limits.",
-        "\nYour Bazaar Flipper level can be upgraded by talking to ",
-        { "translate": "bazaarutils.ref.elizabeth" }, " at the ",
-        { "translate": "bazaarutils.ref.community_center" }, " in the ",
-        { "translate": "bazaarutils.ref.skyblock_hub" }, "."
-      ]
-    },
-
-    "modify_indicator.{}": {
-      "label": "Modify Indicator",
-      "hint": [
-        "Item modified or added by Bazaar Utils will have a small indicator (",
-        { "translate":  "bazaarutils.ref.mark_indicator" }, ") to signal modification."
+  "bazaarutils.{}": {
+    // =======================================================================
+    // Reusable inline rich-text references (cross-referenced via "translate")
+    // Leading "" prevents ResourcefulConfig's withColor() from clobbering
+    // root styles if ever rendered standalone.
+    // =======================================================================
+    "ref.{}": {
+      "mark_indicator": ["", { "text": "₿", "color": "gold" }],
+      "instant_sell": ["", { "text": "Instant Sell", "color": "green" }],
+      "booster_cookie": [
+        "",
+        {
+          "text": "Booster Cookie",
+          "color": "light_purple",
+          "hover_event": {
+            "action": "show_text",
+            "value": [
+              { "text": "Booster Cookie\n", "color": "light_purple", "bold": true },
+              { "text": "Grants access to the Bazaar order API\nand other SkyBlock perks.\n\n", "color": "gray" },
+              { "text": "↗ Click to open wiki", "color": "dark_gray", "italic": true },
+            ],
+          },
+          "click_event": {
+            "action": "open_url",
+            "url": "https://wiki.hypixel.net/Booster_Cookie",
+          },
+        },
       ],
-      "prefix.label": "Prefix in name",
-      "suffix.label": "Suffix in name",
-      "lore.label": "Last line in lore",
-      "at_modification.label": "At Modification",
-      "disabled.label": "No indicator"
     },
 
+    // =======================================================================
+    // Generic UI chrome (custom config selectors & shared controls)
+    // =======================================================================
+    "ui.{}": {
+      "selector.{}": {
+        "search": "Search...",
+        "select": "Select",
+        "no_results": "No results",
+        "preview_sound": "Preview sound",
+        "stop_preview": "Stop preview",
+      },
+    },
+
+    // =======================================================================
+    // External Hypixel SkyBlock domain concepts
+    // =======================================================================
+    "hypixel.{}": {
+      "account_upgrades.bazaar_flipper.{}.label": {
+        "not_upgraded": "Not Upgraded",
+        "first_tier": "Bazaar Flipper I",
+        "second_tier": "Bazaar Flipper II",
+      },
+      "commands.bazaar.{}": {
+        "open_bazaar.{}": {
+          "label": "Open Bazaar",
+          "hint": "Open the Bazaar",
+        },
+        "open_orders.{}": {
+          "label": "Open Orders",
+          "hint": "Open the Manage Orders page",
+        },
+        "search_item.{}": {
+          "label": "Search Item",
+          "hint": "Search the item on the Bazaar",
+        },
+      },
+    },
+
+    // =======================================================================
+    // Mod subsystem namespaces (domain enums + future runtime content)
+    // =======================================================================
     "highlight.{}": {
-      "style.{}": {
-        "background.label": "Background Fill",
-        "foreground.label": "Foreground Tint",
-        "border.label": "Border Outline"
-      }
-    },
-
-    "reset_config.{}": {
-      "label": "Reset All Settings",
-      "runnable": "Reset",
-      "confirm.title": "Reset all Bazaar Utils settings?",
-      "confirm.message": "Every setting returns to its default. Bookmarks, tracked orders and daily limits are kept."
-    },
-
-    "audio_source.{}": {
-      "ui.{}": {
-        "label": "UI",
-        "hint": "UI Volume"
-      },
-      "master.{}": {
-        "label": "Master",
-        "hint": "Master Volume"
-      },
-      "players.{}": {
-        "label": "Players",
-        "hint": "Players Volume"
-      },
-      "ambient.{}": {
-        "label": "Ambient",
-        "hint": "Ambient/Environment Volume"
-      },
-      "voice.{}": {
-        "label": "Voice",
-        "hint": "Narrator/Voice Volume"
-      },
-      "blocks.{}": {
-        "label": "Blocks",
-        "hint": "Blocks Volume"
-      },
-      "hostile.{}": {
-        "label": "Hostile",
-        "hint": "Hostile Mobs Volume"
-      },
-      "neutral.{}": {
-        "label": "Friendly Mobs",
-        "hint": "Friendly Mobs Volume"
-      },
-      "weather.{}": {
-        "label": "Weather",
-        "hint": "Weather Volume"
-      },
-      "records.{}": {
-        "label": "Jukebox/Note Blocks",
-        "hint": "Jukebox/Note Blocks Volume"
-      },
-      "music.{}": {
-        "label": "Music",
-        "hint": "Music Volume"
-      }
-    },
-
-    "chat.{}": {
-      "category.label": "Chat",
-      "category.hint": "Configurations for the chat features of the mod",
-
-      "separator.useless_bazaar_notifications_remover.label": "Useless Bazaar Notifications",
-      "useless_bazaar_notifications_remover.{}": {
-        "label": "Useless Bazaar Notifications",
-        "hint": "Removes specific transient messages sent to chat when interacting with the Bazaar to reduce clutter.",
-        "excluded_notifications.{}": {
-          "label": "Excluded Notifications",
-          "hint": "A list of messages and notifications to block from chat."
-        }
-      },
-
-      "separator.stash_messages_remover.label": "Stash Messages",
-      "stash_messages_remover.{}": {
-        "label": "Stash Messages",
-        "hint": "Removes chat messages reminding you to pick up items from your stash."
-      }
-    },
-
-    "buttons.{}": {
-      "category.label": "Buttons",
-      "category.hint": "Configurations for the buttons to be injected/handled by the mod",
-
-      "separator.mod_buttons.{}": {
-        "label": "Mod Buttons",
-        "hint": "Adds buttons to inventory screens for quick access to mod features."
-      },
-
-      "open_settings.{}": {
-        "label": "Mod Settings Button",
-        "hint": "Adds a button to selected menus for quick access to the mod's settings."
-      },
-
-      "open_orders.{}": {
-        "label": "Orders Page Button",
-        "hint": [
-          "Adds a button to selected menus for quick access to your orders page.",
-          "\n\nRequires an active ", { "translate": "bazaarutils.ref.booster_cookie" }, "."
-        ]
-      },
-
-      "separator.container_buttons.{}": {
-        "label": "Container Buttons",
-        "hint": "Adds helper buttons to specific container interfaces."
-      },
-
-      "cancel_order_and_search.{}": {
-        "label": "Cancel & Search Button",
-        "hint": "Adds a button to unfilled order/offer pages to cancel the order and immediately search for the item again."
-      },
-
-      "button.{}": {
-        "widget.{}": {
-          "enabled.{}": {
-            "label": "Enabled",
-            "hint": "Whether the button will be enabled."
-          },
-          "size.label": "Button Size",
-          "spacing.label": "Spacing"
-        },
-        "container.{}": {
-          "enabled.{}": {
-            "label": "Enabled",
-            "hint": "Whether the button will be enabled."
-          },
-          "item_id.{}": {
-            "label": "Item",
-            "hint": "The item that will be placed as the button."
-          },
-          "slot_index.{}": {
-            "label": "Slot Number",
-            "hint": "The container slot where the button will be placed."
-          },
-          "amount_strategy.{}": {
-            "label": "Amount Strategy",
-            "hint": "The strategy with which to calculate the amount value.\n\nMAX: Will order the maximum amount you may order considering the action (instant, order).\nFIXED: Will order whatever amount you've configured below."
-          },
-          "pricing_position.{}": {
-            "label": "Pricing Position",
-            "hint": "The strategy with which to calculate the unit price relative to top of book\n\nCOMPETITIVE: Improves on the current best order by 0.1 coins (+0.1 for buys, -0.1 for sells)\nMATCHED: Matches the current best order on the market\nOUTBID: Steps behind the current best order by 0.1 coins (-0.1 for buys, +0.1 for sells)"
-          },
-          "fixed_amount.{}": {
-            "label": "Fixed Amount",
-            "hint": "The amount which will be used if FIXED is set as the amount strategy."
-          },
-          "self_outbid.{}": {
-            "label": "Self Outbid",
-            "hint": "When you're already the sole top-of-book order, stepping past yourself gains you nothing in the queue and only costs coins. Leave this off and the helper holds steady when you're already ahead. Enable it to always price competitively, even against your own orders."
-          },
-          "empty_market_price.{}": {
-            "label": "Empty Market Price",
-            "hint": "When the order book has no resting orders on this side, the helper has no live market price to reference. Set this to a fallback reference price — your pricing position offset and bounds are applied on top of it."
-          }
-        }
-      },
-
-      "bookmarks.{}": {
-        "category.label": "Bookmarks",
-
-        "separator.introductory.{}": {
-          "label": "Item Bookmarks",
-          "hint": "Item Bookmarks allow you to quickly search for specific items on the Bazaar."
-        },
-
-        "open_bookmark.{}": {
-          "label": "Open Bookmark",
-          "hint": "Configures the button on selected menus that quickly searches for the bookmarked item."
-        },
-
-        "toggle_bookmark.{}": {
-          "label": "Bookmark Item",
-          "hint": "Adds a button to item pages to toggle whether the item is bookmarked for quick access."
-        },
-
-        "reset_bookmarks.label": "Saved Bookmarks",
-        "reset_bookmarks.runnable": "Reset"
-      },
-
-      "helpers.{}": {
-        "category.label": "Input Helpers",
-
-        "separator.buy_related.{}": {
-          "label": "Buy Helpers",
-          "hint": "Helpers that appear when buying stuff off the Bazaar. Configure buttons to auto-fill amounts or prices when instant buying or placing buy orders."
-        },
-
-        "instant_buy_amount.label": "Instant Buy Amount",
-        "buy_order_amount.label": "Buy Order Amount",
-        "buy_order_price.label": "Buy Order Price",
-
-        "separator.sell_related.{}": {
-          "label": "Sell Helpers",
-          "hint": "Helpers that appear when selling stuff in the Bazaar. Configure buttons to auto-fill amounts or prices when placing sell offers or flipping orders."
-        },
-
-        "flip_order_price.label": "Flip Order Price",
-        "sell_offer_amount.label": "Sell Offer Amount",
-        "sell_offer_price.label": "Sell Offer Price",
+      "style.{}.label": {
+        "background": "Background Fill",
+        "foreground": "Foreground Tint",
+        "border": "Border Outline",
       },
     },
 
-    "inventory.{}": {
-      "category.label": "Inventory",
-      "category.hint": "Configurations for the inventory features of the mod",
-
-      "separator.instant_sell_highlight.label": "Instant Sell Highlight",
-      "instant_sell_highlight.{}": {
-        "label": "Instant Sell Highlight",
-        "hint": "Highlights items in your inventory that would be sold by the Instant Sell button.",
-        "style.{}": {
-          "label": "Highlight Style",
-          "hint": "Determines how the highlight color is rendered on matching inventory slots."
-        },
-        "color.label": "Highlight Color"
+    "modifier.{}": {
+      "indicator.{}.label": {
+        "prefix": "Prefix in name",
+        "suffix": "Suffix in name",
+        "lore": "Last line in lore",
+        "at_modification": "At Modification",
+        "disabled": "No indicator",
       },
+    },
 
-      "separator.order_status_highlight.label": "Order Status Highlight",
-      "order_status_highlight.{}": {
-        "label": "Order Status Highlight",
-        "hint": "Highlights the status of your Bazaar Orders by coloring the items with representative colors.",
-        "style.{}": {
-          "label": "Highlight Style",
-          "hint": "Determines how the status colors are rendered on your order slots."
-        },
-
-        "self_outbid.{}": {
-          "label": "Self Outbid",
-          "hint": "By default, your own volume at a price level doesn't count against you — so a spot you hold alone still shows as COMPETITIVE. Enable this if you'd rather any shared price level report MATCHED regardless of who owns the volume."
-        },
-
-        "settled_color.{}": {
-          "label": "Settled Color",
-          "hint": "The color to highlight orders which have been fully filled or have expired and are awaiting flip or claim.",
-        },
-
-        "competitive_color.{}": {
-          "label": "Competitive Color",
-          "hint": "The highlight color for orders that are currently the best market offer."
-        },
-
-        "matched_color.{}": {
-          "label": "Matched Color",
-          "hint": "The highlight color for orders that match the current market price."
-        },
-
-        "outbid_color.{}": {
-          "label": "Outbid Color",
-          "hint": "The highlight color for orders that have been outbid."
-        }
+    "sound.{}": {
+      "source.{}": {
+        "ui.{}": { "label": "UI", "hint": "UI Volume" },
+        "master.{}": { "label": "Master", "hint": "Master Volume" },
+        "players.{}": { "label": "Players", "hint": "Players Volume" },
+        "ambient.{}": { "label": "Ambient", "hint": "Ambient/Environment Volume" },
+        "voice.{}": { "label": "Voice", "hint": "Narrator/Voice Volume" },
+        "blocks.{}": { "label": "Blocks", "hint": "Blocks Volume" },
+        "hostile.{}": { "label": "Hostile", "hint": "Hostile Mobs Volume" },
+        "neutral.{}": { "label": "Friendly Mobs", "hint": "Friendly Mobs Volume" },
+        "weather.{}": { "label": "Weather", "hint": "Weather Volume" },
+        "records.{}": { "label": "Jukebox/Note Blocks", "hint": "Jukebox/Note Blocks Volume" },
+        "music.{}": { "label": "Music", "hint": "Music Volume" },
       },
+    },
 
-      "separator.order_coop_highlight.label": "Order Co-op Highlight",
-      "order_coop_highlight.{}": {
-        "label": "Order Co-op Highlight",
-        "hint": "Highlights Bazaar Orders placed by co-op members so they stand out from your own.",
-        "style.{}": {
-          "label": "Highlight Style",
-          "hint": "Determines how the co-op highlight color is rendered on matching order slots."
-        },
-        "color.{}": {
-          "label": "Highlight Color",
-          "hint": "The color used to highlight orders placed by co-op members."
-        }
+    "update.{}": {
+      "channel.{}.label": {
+        "auto": "Auto",
+        "stable": "Stable",
+        "beta": "Beta",
+        "alpha": "Alpha",
       },
+    },
 
-      "restrictions.{}": {
-        "separator.introductory.{}": {
-          "label": "Inventory Restrictions"
-        },
+    "bazaar.{}": {
+      "pricing_position.{}.label": {
+        "competitive": "Competitive",
+        "matched": "Matched",
+        "outbid": "Outbid",
+      },
+      "amount_strategy.{}.label": {
+        "max": "Max",
+        "fixed": "Fixed",
+      },
+    },
 
-        "category.label": "Inventory Restrictions",
-
-        "enabled.{}": {
-          "label": "Inventory Restrictions",
-          "hint": "Locks selected Bazaar buttons based on inventory or action criteria to prevent accidental market actions.",
-        },
-
-        "features.{}": {
-          "label": "Restricted Buttons",
-          "hint": "The inventory buttons for which restrictions are enabled.",
-
-          "target.{}": {
-            "instant_sell.label": "Instant Sell",
-            "sell_sacks.label": "Sell Sacks",
-            "coop_orders.label": "Co-op Orders",
-          }
-        },
-
-        "clicks_required.{}": {
-          "label": "Clicks Required",
-          "hint": "The number of clicks required on the feature button to confirm the action."
-        },
-
-        "separator.rules_informational.{}": {
-          "label": "Restriction Rules",
-          "hint": "Manage the rules to be checked by the Restrictions feature"
-        },
-
-        "numeric_restrictions.{}": {
-          "label": "Numeric Predicates",
-          "hint": "Rules checking numeric conditions (e.g., total items or coins) to restrict targeted actions."
-        },
-
-        "string_restrictions.{}": {
-          "label": "Name Predicates",
-          "hint": "Rules checking specific item names or types to restrict targeted actions."
-        },
-
-        "control.{}": {
-          "targets.{}": {
-            "label": "Features",
-            "hint": "The features for which this rule is active."
-          },
-
-          "numeric.{}": {
-            "type.{}": {
-              "label": "Restriction Type",
-              "hint": "Whether the restriction triggers on total coin value or item quantity."
-            },
-            "threshold.{}": {
-              "label": "Threshold",
-              "hint": "The value above which the restriction will trigger."
-            }
-          },
-
-          "name.{}": {
-            "value.{}": {
-              "label": "Item Name",
-              "hint": "The item name that, if present in the sell action, will trigger the restriction."
-            }
-          }
-        }
-      }
+    "restrictions.{}": {
+      "target.{}.label": {
+        "instant_sell": "Instant Sell",
+        "sell_sacks": "Sell Sacks",
+        "coop_orders": "Co-op Orders",
+      },
+      "numeric_type.{}.label": {
+        "price": "Total Price",
+        "volume": "Item Volume",
+      },
     },
 
     "overlays.{}": {
-      "category.label": "Overlays",
-      "category.hint": "Configurations for the overlays created by the mod",
-
-      "separator.price_charts.label": "Price Charts",
-      "price_charts.{}": {
-        "label": "Price Charts",
-        "hint": "Adds a link to Bazaar item tooltips for quick access to market price charts.",
-        "show_outside_bazaar.{}": {
-          "label": "Show Outside of Bazaar",
-          "hint": "Whether to show price charts in tooltips when outside of a Bazaar menu."
-        }
+      "user_orders.side.{}.label": {
+        "left": "Left",
+        "right": "Right",
       },
-
-      "separator.bazaar_limits_visualizer.label": "Bazaar Limits",
-      "bazaar_limits_visualizer.{}": {
-        "label": "Bazaar Limits",
-        "hint": [
-          "Displays your daily Bazaar Limit status on Bazaar screens.\n\nProfiles are limited to ",
-          {
-            "text": "15,000,000,000.00 coins",
-            "color": "gold",
-            "hover_event": {
-              "action": "show_text",
-              "value": [
-                { "text": "Daily Bazaar Limit\n", "color": "gold", "bold": true },
-                { "text": "Resets at midnight UTC.\n", "color": "gray" },
-                { "text": "Applies per-profile, not per-account.", "color": "dark_gray", "italic": true }
-              ]
-            }
-          },
-          " in tradeable orders/offers per day."
-        ],
-        "reset_limits.label": "Daily Order Limits",
-        "reset_limits.runnable": "Reset"
-      },
-
-      "separator.user_orders_overlay.label": "Your Orders",
-      "user_orders_overlay.{}": {
-        "label": "Your Orders",
-        "hint": "Lists your own orders next to the main Bazaar screen, so you can read their status without opening the orders menu.",
-        "side.{}": {
-          "label": "Side",
-          "hint": "Which side of the Bazaar screen the list is anchored to. It is placed clear of the mod buttons and bookmarks already on that side.",
-          "left.label": "Left",
-          "right.label": "Right"
-        },
-        "max_rows.{}": {
-          "label": "Rows Shown",
-          "hint": "How many orders to list. Orders that do not fit are summarised on a final line."
-        }
-      },
-
-      "separator.watermark.label": "Watermark",
-      "watermark.{}": {
-        "label": "Watermark",
-        "hint": "Shows the Bazaar Utils logo and name in the top left corner of the screen while a Bazaar menu is open."
-      }
     },
 
     "notifications.{}": {
-      "category.label": "Notifications",
-      "category.hint": "Configurations for the notifications pushed by the mod",
-
-      "separator.{}": {
-        "introductory.label": "Notifications",
-        "batching.{}": {
-          "label": "Batching",
-          "hint": "Coalesces bursts of matching events into a single summary notification."
-        },
-        "order_notifications.{}": {
-          "label": "Order Notifications",
-          "hint": "Filtering and notification rules for Bazaar order events."
-        }
-      },
-
-      "enabled.{}": {
-        "label": "Enabled",
-        "hint": "Master switch for all notifications pushed by Bazaar Utils."
-      },
-      "muted_channels.{}": {
-        "label": "Muted Channels",
-        "hint": "Temporarily silence selected output channels across all notifications without editing individual rules."
-      },
-
-      "channels.{}": {
-        "label": "Channel Defaults",
-        "hint": "Shared presentation and delivery defaults across all notification channels.",
-        "separator.{}": {
-          "sound.{}": {
-            "label": "Sound Channel \uD83D\uDD09",
-            "hint": "Global volume multiplier and audio mixer category for notification sounds."
-          },
-          "toast.{}": {
-            "label": "Toast Channel \uD83D\uDD14",
-            "hint": "Shared display settings for native Minecraft toast banners."
-          },
-          "os.{}": {
-            "label": "OS Notification \uD83D\uDDA5",
-            "hint": "Shared delivery settings for native desktop notifications."
-          }
-        },
-        "master_sound_volume.{}": {
-          "label": "Master Sound Volume",
-          "hint": "Global volume multiplier applied on top of each rule's configured sound volume."
-        },
-        "audio_source.{}": {
-          "label": "Audio Source",
-          "hint": "Minecraft sound mixer category used for notification playback."
-        },
-        "toast_duration_ms.{}": {
-          "label": "Toast Duration (ms)",
-          "hint": "How long (ms) toast banners remain visible before sliding away."
-        },
-        "os_only_when_unfocused.{}": {
-          "label": "Only When Unfocused",
-          "hint": "Only send desktop notifications while the Minecraft window is not focused."
-        }
-      },
-
-      "batching.{}": {
-        "enabled.{}": {
-          "label": "Enable Batching",
-          "hint": "Coalesce bursts of notifications for the same topic into a single summary."
-        },
-        "window_ms.{}": {
-          "label": "Batch Quiet Window (ms)",
-          "hint": "Quiet period (ms) before a burst window flushes."
-        },
-        "max_wait_ms.{}": {
-          "label": "Batch Max Wait (ms)",
-          "hint": "Maximum total wait (ms) before a busy window is forced to flush."
-        },
-        "max_size.{}": {
-          "label": "Batch Max Size",
-          "hint": "Maximum number of events combined into a single batched notification."
-        }
-      },
-
-      "order_notifications.{}": {
-        "label": "Enabled",
-        "hint": "Produces notifications across configurable channels in response to Bazaar order events.",
-        "only_on_skyblock.{}": {
-          "label": "Only On SkyBlock",
-          "hint": "Only fire order notifications while you are on SkyBlock."
-        },
-        "ignore_coop_peers.{}": {
-          "label": "Ignore Co-op Peers",
-          "hint": "Ignore orders confirmed to belong to co-op members."
-        },
-        "only_current_profile.{}": {
-          "label": "Only Current Profile",
-          "hint": "Only fire order notifications for your currently active SkyBlock profile."
-        },
-        "self_outbid.{}": {
-          "label": "Self Outbid",
-          "hint": "Count your own orders at the same price level as external competition when classifying position."
-        },
-        "rules.{}": {
-          "label": "Order Notification Rules",
-          "hint": "Each rule selects which order events trigger it and which channels deliver it. Multiple rules may match the same event."
-        }
-      },
-
-      "rule.{}": {
-        "separator.{}": {
-          "chat_channel.{}": {
-            "label": "Chat Channel \uD83D\uDCAC",
-            "hint": "Settings for the in-game chat notification."
-          },
-          "sound_channel.{}": {
-            "label": "Sound Channel \uD83D\uDD09",
-            "hint": "Sound selection and playback settings."
-          },
-          "command_channel.{}": {
-            "label": "Auto Command \uD83D\uDD27",
-            "hint": "Command executed automatically when this rule triggers."
-          }
-        },
-
-        "enabled.{}": {
-          "label": "Enabled",
-          "hint": "Whether this notification rule is active."
-        },
-        "topics.{}": {
-          "label": "Topics",
-          "hint": "Order lifecycle events that trigger this rule."
-        },
-        "channels.{}": {
-          "label": "Channels",
-          "hint": "Output channels that deliver this rule."
-        },
-        "batch.{}": {
-          "label": "Batch Burst Events",
-          "hint": "Allow this rule to coalesce rapid bursts using the global batching settings."
-        },
-        "click_command.{}": {
-          "label": "Click Command",
-          "hint": "Command executed when clicking the chat notification."
-        },
-        "sound_id.{}": {
-          "label": "Sound",
-          "hint": "Sound event identifier played when this rule triggers."
-        },
-        "sound_volume.{}": {
-          "label": "Sound Volume",
-          "hint": "Volume at which the notification sound plays."
-        },
-        "sound_pitch.{}": {
-          "label": "Sound Pitch",
-          "hint": "Pitch multiplier for the notification sound."
-        },
-        "auto_command.{}": {
-          "label": "Executed Command",
-          "hint": "Command executed automatically when this rule triggers."
-        }
-      },
-
       "channel.{}": {
         "toast.{}": {
           "label": "Toast",
-          "hint": "Displays a native Minecraft toast banner in the top-right corner."
+          "hint": "Displays a native Minecraft toast banner in the top-right corner.",
         },
         "chat.{}": {
           "label": "Chat",
-          "hint": "Posts a formatted message with a clickable manage-orders action to chat."
+          "hint": "Posts a formatted message with a clickable manage-orders action to chat.",
         },
         "sound.{}": {
           "label": "Sound",
-          "hint": "Plays the configured notification sound."
+          "hint": "Plays the configured notification sound.",
         },
         "os.{}": {
           "label": "OS Notification",
-          "hint": "Sends a native desktop notification via LWJGL TinyFileDialogs."
+          "hint": "Sends a native desktop notification via LWJGL TinyFileDialogs.",
         },
         "command.{}": {
           "label": "Auto Command",
-          "hint": "Automatically runs the configured command."
-        }
+          "hint": "Automatically runs the configured command.",
+        },
+      },
+      "order.topic.{}": {
+        "competitive.{}": {
+          "label": "Competitive",
+          "hint": "Your order is the best offer on the book with no external orders ahead or at the same price.",
+        },
+        "matched.{}": {
+          "label": "Matched",
+          "hint": "Your order is at the top of the book but matched by other orders at the same price.",
+        },
+        "outbid.{}": {
+          "label": "Outbid",
+          "hint": "Your order has been outbid by another order.",
+        },
+        "filled.{}": {
+          "label": "Filled",
+          "hint": "Your order has completely filled and is ready to claim.",
+        },
+        "partially_filled.{}": {
+          "label": "Partially Filled",
+          "hint": "Your order has been partially filled.",
+        },
+        "expired.{}": {
+          "label": "Expired",
+          "hint": "Your order expired before filling.",
+        },
+      },
+    },
+
+    // =======================================================================
+    // ResourcefulConfig UI tree
+    // =======================================================================
+    "config.{}": {
+      // --- Cross-feature @ConfigObject schemas ---
+      "schema.{}": {
+        "widget_button.{}": {
+          "enabled.{}": {
+            "label": "Enabled",
+            "hint": "Whether the button will be enabled.",
+          },
+          "{}.label": {
+            "size": "Button Size",
+            "spacing": "Spacing",
+          },
+        },
+        "container_button.{}": {
+          "enabled.{}": {
+            "label": "Enabled",
+            "hint": "Whether the button will be enabled.",
+          },
+          "item_id.{}": {
+            "label": "Item",
+            "hint": "The item that will be placed as the button.",
+          },
+          "slot_index.{}": {
+            "label": "Slot Number",
+            "hint": "The container slot where the button will be placed.",
+          },
+        },
       },
 
-      "order.{}": {
-        "topic.{}": {
-          "competitive.{}": {
-            "label": "Competitive",
-            "hint": "Your order is the best offer on the book with no external orders ahead or at the same price."
+      // --- Root page (BUConfig) ---
+      "general.{}": {
+        "info.{}": {
+          "title": "Bazaar Utils",
+          "description": "A QOL mod for Hypixel SkyBlock focused on the Bazaar.",
+          "links.modrinth": "Modrinth",
+        },
+        "separator.{}": {
+          "introductory.{}": {
+            "label": "Welcome to Bazaar Utils!",
+            "hint": "Thank you for installing Bazaar Utils! This mod provides quality of life features for the Hypixel Bazaar.",
           },
-          "matched.{}": {
-            "label": "Matched",
-            "hint": "Your order is at the top of the book but matched by other orders at the same price."
+        },
+        "advanced_configuration_mode.{}": {
+          "label": "Advanced Configuration Mode",
+          "hint": "Certain feature customization is hidden away from a normal configuration of the mod as they're options generally of no interest. Here you can toggle to see and configure them as well.",
+        },
+        "developer_mode.{}": {
+          "label": "Developer Mode",
+          "hint": "Global toggle for all developer related functionalities/utilities.",
+        },
+        "automatic_updates.{}": {
+          "label": "Automatic Updates",
+          "hint": "Automatically update the mod when an update is found.",
+        },
+        "update_channel.{}": {
+          "label": "Update Channel",
+          "hint": "Release channel to check for updates. Auto matches your currently installed version.",
+        },
+        "modify_indicator.{}": {
+          "label": "Modify Indicator",
+          "hint": [
+            "Item modified or added by Bazaar Utils will have a small indicator (",
+            { "translate": "bazaarutils.ref.mark_indicator" },
+            ") to signal modification.",
+          ],
+        },
+        "reset.{}": {
+          "label": "Reset All Settings",
+          "hint": "Restores every setting to its default value without clearing bookmarks, tracked orders, or daily limits.",
+          "action": "Reset",
+          "confirm.{}": {
+            "title": "Reset all Bazaar Utils settings?",
+            "message": "Every setting returns to its default. Bookmarks, tracked orders and daily limits are kept.",
           },
-          "outbid.{}": {
-            "label": "Outbid",
-            "hint": "Your order has been outbid by another order."
+        },
+      },
+
+      // --- Chat category (ChatConfig) ---
+      "chat.{}": {
+        "category.{}": {
+          "label": "Chat",
+          "hint": "Configurations for the chat features of the mod",
+        },
+        "separator.{}.label": {
+          "useless_bazaar_notifications_remover": "Useless Bazaar Notifications",
+          "stash_messages_remover": "Stash Messages",
+        },
+        "useless_bazaar_notifications_remover.{}": {
+          "label": "Useless Bazaar Notifications",
+          "hint": "Removes specific transient messages sent to chat when interacting with the Bazaar to reduce clutter.",
+          "excluded_notifications.{}": {
+            "label": "Excluded Notifications",
+            "hint": "A list of messages and notifications to block from chat.",
           },
-          "filled.{}": {
-            "label": "Filled",
-            "hint": "Your order has completely filled and is ready to claim."
+        },
+        "stash_messages_remover.{}": {
+          "label": "Stash Messages",
+          "hint": "Removes chat messages reminding you to pick up items from your stash.",
+        },
+      },
+
+      // --- Buttons category (ButtonsConfig) ---
+      "buttons.{}": {
+        "category.{}": {
+          "label": "Buttons",
+          "hint": "Configurations for the buttons to be injected/handled by the mod",
+        },
+        "separator.{}": {
+          "container_buttons.{}": {
+            "label": "Container Buttons",
+            "hint": "Adds helper buttons to specific container interfaces.",
           },
-          "partially_filled.{}": {
-            "label": "Partially Filled",
-            "hint": "Your order has been partially filled."
+        },
+        "open_settings.{}": {
+          "label": "Mod Settings Button",
+          "hint": "Adds a button to selected menus for quick access to the mod's settings.",
+        },
+        "open_orders.{}": {
+          "label": "Orders Page Button",
+          "hint": [
+            "Adds a button to selected menus for quick access to your orders page.",
+            "\n\nRequires an active ",
+            { "translate": "bazaarutils.ref.booster_cookie" },
+            ".",
+          ],
+        },
+        "cancel_order_and_search.{}": {
+          "label": "Cancel & Search Button",
+          "hint": "Adds a button to unfilled order/offer pages to cancel the order and immediately search for the item again.",
+        },
+
+        "bookmarks.{}": {
+          "category.label": "Bookmarks",
+          "separator.{}": {
+            "introductory.{}": {
+              "label": "Item Bookmarks",
+              "hint": "Item Bookmarks allow you to quickly search for specific items on the Bazaar.",
+            },
           },
-          "expired.{}": {
-            "label": "Expired",
-            "hint": "Your order expired before filling."
-          }
-        }
-      }
-    }
-  }
+          "open_bookmark.{}": {
+            "label": "Open Bookmark",
+            "hint": "Configures the button on selected menus that quickly searches for the bookmarked item.",
+          },
+          "reset.{}": {
+            "label": "Saved Bookmarks",
+            "hint": "Clears all saved Bazaar item bookmarks.",
+            "action": "Reset",
+          },
+        },
+
+        "helpers.{}": {
+          "category.label": "Input Helpers",
+          "separator.{}": {
+            "buy_related.{}": {
+              "label": "Buy Helpers",
+              "hint": "Helpers that appear when buying stuff off the Bazaar. Configure buttons to auto-fill amounts or prices when instant buying or placing buy orders.",
+            },
+            "sell_related.{}": {
+              "label": "Sell Helpers",
+              "hint": "Helpers that appear when selling stuff in the Bazaar. Configure buttons to auto-fill amounts or prices when placing sell offers or flipping orders.",
+            },
+          },
+          "buy.{}.label": {
+            "instant_buy_amount": "Instant Buy Amount",
+            "buy_order_amount": "Buy Order Amount",
+            "buy_order_price": "Buy Order Price",
+          },
+          "sell.{}.label": {
+            "flip_order_price": "Flip Order Price",
+            "sell_offer_amount": "Sell Offer Amount",
+            "sell_offer_price": "Sell Offer Price",
+          },
+          // Feature-private SignInputHelper fields (item_id & slot_index use config.schema.container_button.*)
+          "entry.{}": {
+            "amount_strategy.{}": {
+              "label": "Amount Strategy",
+              "hint": [
+                "The strategy with which to calculate the amount value.\n\n",
+                { "translate": "bazaarutils.bazaar.amount_strategy.max.label", "color": "green" },
+                ": Will order the maximum amount you may order considering the action (instant, order).\n",
+                { "translate": "bazaarutils.bazaar.amount_strategy.fixed.label", "color": "gold" },
+                ": Will order whatever amount you've configured below.",
+              ],
+            },
+            "pricing_position.{}": {
+              "label": "Pricing Position",
+              "hint": [
+                "The strategy with which to calculate the unit price relative to top of book.\n\n",
+                { "translate": "bazaarutils.bazaar.pricing_position.competitive.label", "color": "green" },
+                ": Improves on the current best order by 0.1 coins (+0.1 for buys, -0.1 for sells).\n",
+                { "translate": "bazaarutils.bazaar.pricing_position.matched.label", "color": "yellow" },
+                ": Matches the current best order on the market.\n",
+                { "translate": "bazaarutils.bazaar.pricing_position.outbid.label", "color": "red" },
+                ": Steps behind the current best order by 0.1 coins (-0.1 for buys, +0.1 for sells).",
+              ],
+            },
+            "fixed_amount.{}": {
+              "label": "Fixed Amount",
+              "hint": [
+                "The amount which will be used if ",
+                { "translate": "bazaarutils.bazaar.amount_strategy.fixed.label", "color": "gold" },
+                " is set as the amount strategy.",
+              ],
+            },
+            "self_outbid.{}": {
+              "label": "Self Outbid",
+              "hint": "When you're already the sole top-of-book order, stepping past yourself gains you nothing in the queue and only costs coins. Leave this off and the helper holds steady when you're already ahead. Enable it to always price competitively, even against your own orders.",
+            },
+            "empty_market_price.{}": {
+              "label": "Empty Market Price",
+              "hint": "When the order book has no resting orders on this side, the helper has no live market price to reference. Set this to a fallback reference price — your pricing position offset and bounds are applied on top of it.",
+            },
+          },
+        },
+      },
+
+      // --- Inventory category (InventoryConfig) ---
+      "inventory.{}": {
+        "category.{}": {
+          "label": "Inventory",
+          "hint": "Configurations for the inventory features of the mod",
+        },
+        "separator.{}.label": {
+          "instant_sell_highlight": "Instant Sell Highlight",
+          "order_status_highlight": "Order Status Highlight",
+          "order_coop_highlight": "Order Co-op Highlight",
+        },
+        "instant_sell_highlight.{}": {
+          "label": "Instant Sell Highlight",
+          "hint": [
+            "Highlights items in your inventory that would be sold by the ",
+            { "translate": "bazaarutils.ref.instant_sell" },
+            " button.",
+          ],
+          "style.{}": {
+            "label": "Highlight Style",
+            "hint": "Determines how the highlight color is rendered on matching inventory slots.",
+          },
+          "color.label": "Highlight Color",
+        },
+        "order_status_highlight.{}": {
+          "label": "Order Status Highlight",
+          "hint": "Highlights the status of your Bazaar Orders by coloring the items with representative colors.",
+          "style.{}": {
+            "label": "Highlight Style",
+            "hint": "Determines how the status colors are rendered on your order slots.",
+          },
+          "self_outbid.{}": {
+            "label": "Self Outbid",
+            "hint": [
+              "By default, your own volume at a price level doesn't count against you — so a spot you hold alone still shows as ",
+              { "translate": "bazaarutils.bazaar.pricing_position.competitive.label", "color": "green" },
+              ". Enable this if you'd rather any shared price level report ",
+              { "translate": "bazaarutils.bazaar.pricing_position.matched.label", "color": "yellow" },
+              " regardless of who owns the volume.",
+            ],
+          },
+          "color.{}": {
+            "settled.{}": {
+              "label": "Settled Color",
+              "hint": "The color to highlight orders which have been fully filled or have expired and are awaiting flip or claim.",
+            },
+            "competitive.{}": {
+              "label": "Competitive Color",
+              "hint": "The highlight color for orders that are currently the best market offer.",
+            },
+            "matched.{}": {
+              "label": "Matched Color",
+              "hint": "The highlight color for orders that match the current market price.",
+            },
+            "outbid.{}": {
+              "label": "Outbid Color",
+              "hint": "The highlight color for orders that have been outbid.",
+            },
+          },
+        },
+        "order_coop_highlight.{}": {
+          "label": "Order Co-op Highlight",
+          "hint": "Highlights Bazaar Orders placed by co-op members so they stand out from your own.",
+          "style.{}": {
+            "label": "Highlight Style",
+            "hint": "Determines how the co-op highlight color is rendered on matching order slots.",
+          },
+          "color.{}": {
+            "label": "Highlight Color",
+            "hint": "The color used to highlight orders placed by co-op members.",
+          },
+        },
+
+        "restrictions.{}": {
+          "category.label": "Inventory Restrictions",
+          "separator.{}": {
+            "introductory.label": "Inventory Restrictions",
+            "rules_informational.{}": {
+              "label": "Restriction Rules",
+              "hint": "Manage the rules to be checked by the Restrictions feature",
+            },
+          },
+          "enabled.{}": {
+            "label": "Inventory Restrictions",
+            "hint": "Locks selected Bazaar buttons based on inventory or action criteria to prevent accidental market actions.",
+          },
+          "features.{}": {
+            "label": "Restricted Buttons",
+            "hint": "The inventory buttons for which restrictions are enabled.",
+          },
+          "clicks_required.{}": {
+            "label": "Clicks Required",
+            "hint": "The number of clicks required on the feature button to confirm the action.",
+          },
+          "numeric_rules.{}": {
+            "label": "Numeric Predicates",
+            "hint": "Rules checking numeric conditions (e.g., total items or coins) to restrict targeted actions.",
+          },
+          "string_rules.{}": {
+            "label": "Name Predicates",
+            "hint": "Rules checking specific item names or types to restrict targeted actions.",
+          },
+          // Feature-private DoubleRestrictionControl & StringRestrictionControl fields
+          "rule.{}": {
+            "targets.{}": {
+              "label": "Features",
+              "hint": "The features for which this rule is active.",
+            },
+            "numeric.{}": {
+              "type.{}": {
+                "label": "Restriction Type",
+                "hint": "Whether the restriction triggers on total coin value or item quantity.",
+              },
+              "threshold.{}": {
+                "label": "Threshold",
+                "hint": "The value above which the restriction will trigger.",
+              },
+            },
+            "name.{}": {
+              "label": "Item Name",
+              "hint": "The item name that, if present in the sell action, will trigger the restriction.",
+            },
+          },
+        },
+      },
+
+      // --- Overlays category (OverlaysConfig) ---
+      "overlays.{}": {
+        "category.{}": {
+          "label": "Overlays",
+          "hint": "Configurations for the overlays created by the mod",
+        },
+        "separator.{}.label": {
+          "price_charts": "Price Charts",
+          "bazaar_limits": "Bazaar Limits",
+          "user_orders": "Your Orders",
+          "watermark": "Watermark",
+        },
+        "price_charts.{}": {
+          "label": "Price Charts",
+          "hint": "Adds a link to Bazaar item tooltips for quick access to market price charts.",
+          "show_outside_bazaar.{}": {
+            "label": "Show Outside of Bazaar",
+            "hint": "Whether to show price charts in tooltips when outside of a Bazaar menu.",
+          },
+        },
+        "bazaar_limits.{}": {
+          "label": "Bazaar Limits",
+          "hint": [
+            "Displays your daily Bazaar Limit status on Bazaar screens.\n\nProfiles are limited to ",
+            {
+              "text": "15,000,000,000.00 coins",
+              "color": "gold",
+              "hover_event": {
+                "action": "show_text",
+                "value": [
+                  { "text": "Daily Bazaar Limit\n", "color": "gold", "bold": true },
+                  { "text": "Resets at midnight UTC.\n", "color": "gray" },
+                  { "text": "Applies per-profile, not per-account.", "color": "dark_gray", "italic": true },
+                ],
+              },
+            },
+            " in tradeable orders/offers per day.",
+          ],
+          "reset.{}": {
+            "label": "Daily Order Limits",
+            "hint": "Clears locally tracked daily order volume for the current profile.",
+            "action": "Reset",
+          },
+        },
+        "user_orders.{}": {
+          "label": "Your Orders",
+          "hint": "Lists your own orders next to the main Bazaar screen, so you can read their status without opening the orders menu.",
+          "side.{}": {
+            "label": "Side",
+            "hint": "Which side of the Bazaar screen the list is anchored to. It is placed clear of the mod buttons and bookmarks already on that side.",
+          },
+          "max_rows.{}": {
+            "label": "Rows Shown",
+            "hint": "How many orders to list. Orders that do not fit are summarised on a final line.",
+          },
+        },
+        "watermark.{}": {
+          "label": "Watermark",
+          "hint": "Shows the Bazaar Utils logo and name in the top left corner of the screen while a Bazaar menu is open.",
+        },
+      },
+
+      // --- Notifications category (NotificationsConfig) ---
+      "notifications.{}": {
+        "category.{}": {
+          "label": "Notifications",
+          "hint": "Configurations for the notifications pushed by the mod",
+        },
+        "separator.{}": {
+          "introductory.label": "Notifications",
+          "batching.{}": {
+            "label": "Batching",
+            "hint": "Coalesces bursts of matching events into a single summary notification.",
+          },
+          "order.{}": {
+            "label": "Order Notifications",
+            "hint": "Filtering and notification rules for Bazaar order events.",
+          },
+        },
+        "enabled.{}": {
+          "label": "Enabled",
+          "hint": "Master switch for all notifications pushed by Bazaar Utils.",
+        },
+        "muted_channels.{}": {
+          "label": "Muted Channels",
+          "hint": "Temporarily silence selected output channels across all notifications without editing individual rules.",
+        },
+        "channels.{}": {
+          "label": "Channel Defaults",
+          "hint": "Shared presentation and delivery defaults across all notification channels.",
+          "separator.{}": {
+            "sound.{}": {
+              "label": "Sound Channel \uD83D\uDD09",
+              "hint": "Global volume multiplier and audio mixer category for notification sounds.",
+            },
+            "toast.{}": {
+              "label": "Toast Channel \uD83D\uDD14",
+              "hint": "Shared display settings for native Minecraft toast banners.",
+            },
+            "os.{}": {
+              "label": "OS Notification \uD83D\uDDA5",
+              "hint": "Shared delivery settings for native desktop notifications.",
+            },
+          },
+          "sound.{}": {
+            "master_volume.{}": {
+              "label": "Master Sound Volume",
+              "hint": "Global volume multiplier applied on top of each rule's configured sound volume.",
+            },
+            "audio_source.{}": {
+              "label": "Audio Source",
+              "hint": "Minecraft sound mixer category used for notification playback.",
+            },
+          },
+          "toast.{}": {
+            "duration_ms.{}": {
+              "label": "Toast Duration (ms)",
+              "hint": "How long (ms) toast banners remain visible before sliding away.",
+            },
+          },
+          "os.{}": {
+            "only_when_unfocused.{}": {
+              "label": "Only When Unfocused",
+              "hint": "Only send desktop notifications while the Minecraft window is not focused.",
+            },
+          },
+        },
+        "batching.{}": {
+          "enabled.{}": {
+            "label": "Enable Batching",
+            "hint": "Coalesce bursts of notifications for the same topic into a single summary.",
+          },
+          "window_ms.{}": {
+            "label": "Batch Quiet Window (ms)",
+            "hint": "Quiet period (ms) before a burst window flushes.",
+          },
+          "max_wait_ms.{}": {
+            "label": "Batch Max Wait (ms)",
+            "hint": "Maximum total wait (ms) before a busy window is forced to flush.",
+          },
+          "max_size.{}": {
+            "label": "Batch Max Size",
+            "hint": "Maximum number of events combined into a single batched notification.",
+          },
+        },
+        "order.{}": {
+          "label": "Enabled",
+          "hint": "Produces notifications across configurable channels in response to Bazaar order events.",
+          "only_on_skyblock.{}": {
+            "label": "Only On SkyBlock",
+            "hint": "Only fire order notifications while you are on SkyBlock.",
+          },
+          "ignore_coop_peers.{}": {
+            "label": "Ignore Co-op Peers",
+            "hint": "Ignore orders confirmed to belong to co-op members.",
+          },
+          "only_current_profile.{}": {
+            "label": "Only Current Profile",
+            "hint": "Only fire order notifications for your currently active SkyBlock profile.",
+          },
+          "self_outbid.{}": {
+            "label": "Self Outbid",
+            "hint": "Count your own orders at the same price level as external competition when classifying position.",
+          },
+          "rules.{}": {
+            "label": "Order Notification Rules",
+            "hint": "Each rule selects which order events trigger it and which channels deliver it. Multiple rules may match the same event.",
+          },
+        },
+        // Feature-private OrderNotificationRule fields
+        "rule.{}": {
+          "separator.{}": {
+            "chat_channel.{}": {
+              "label": "Chat Channel \uD83D\uDCAC",
+              "hint": "Settings for the in-game chat notification.",
+            },
+            "sound_channel.{}": {
+              "label": "Sound Channel \uD83D\uDD09",
+              "hint": "Sound selection and playback settings.",
+            },
+            "command_channel.{}": {
+              "label": "Auto Command \uD83D\uDD27",
+              "hint": "Command executed automatically when this rule triggers.",
+            },
+          },
+          "enabled.{}": {
+            "label": "Enabled",
+            "hint": "Whether this notification rule is active.",
+          },
+          "topics.{}": {
+            "label": "Topics",
+            "hint": "Order lifecycle events that trigger this rule.",
+          },
+          "channels.{}": {
+            "label": "Channels",
+            "hint": "Output channels that deliver this rule.",
+          },
+          "batch.{}": {
+            "label": "Batch Burst Events",
+            "hint": "Allow this rule to coalesce rapid bursts using the global batching settings.",
+          },
+          "chat.{}": {
+            "click_command.{}": {
+              "label": "Click Command",
+              "hint": "Command executed when clicking the chat notification.",
+            },
+          },
+          "sound.{}": {
+            "id.{}": {
+              "label": "Sound",
+              "hint": "Sound event identifier played when this rule triggers.",
+            },
+            "volume.{}": {
+              "label": "Sound Volume",
+              "hint": "Volume at which the notification sound plays.",
+            },
+            "pitch.{}": {
+              "label": "Sound Pitch",
+              "hint": "Pitch multiplier for the notification sound.",
+            },
+          },
+          "command.{}": {
+            "auto_command.{}": {
+              "label": "Executed Command",
+              "hint": "Command executed automatically when this rule triggers.",
+            },
+          },
+        },
+      },
+    },
+  },
 }
