@@ -443,6 +443,44 @@ class MultiRestrictionHelperTest {
         }
     }
 
+    @Nested
+    @DisplayName("GenerationKeyed tracking")
+    class GenerationTracking {
+        @Test
+        @DisplayName("bumps generation on load, init, and blocking clicks, but not on allowed or unrelated clicks")
+        void bumpsGenerationOnlyOnStateChangingEvents() {
+            MultiScene scene = openScene();
+            TestMultiRestrictionHelper helper = eventBus.register(new TestMultiRestrictionHelper("Tracked multi", 1));
+            helper.restrictionsToCompute = Map.of(
+                    scene.infoA(), List.of(PRICE_RULE),
+                    scene.clearInfo(), List.of());
+
+            var g0 = helper.getGeneration();
+            loadContainer(scene);
+            var g1 = helper.getGeneration();
+            assertNotSame(g0, g1);
+
+            // Clear, untracked, and overlapping player clicks must NOT bump generation.
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.clearSlot()));
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.untrackedSlot()));
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.playerOverlapSlotA()));
+            assertSame(g1, helper.getGeneration());
+
+            // Blocking click bumps generation.
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            var g2 = helper.getGeneration();
+            assertNotSame(g1, g2);
+
+            // Override click (allowed) must NOT bump generation.
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            assertSame(g2, helper.getGeneration());
+
+            // ScreenInitializedEvent resets state and bumps generation.
+            eventBus.post(new ScreenInitializedEvent(scene.screen()));
+            assertNotSame(g2, helper.getGeneration());
+        }
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────
 
     private MultiScene openScene() {

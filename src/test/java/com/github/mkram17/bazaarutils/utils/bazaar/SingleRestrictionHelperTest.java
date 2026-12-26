@@ -419,6 +419,50 @@ class SingleRestrictionHelperTest {
         }
     }
 
+    @Nested
+    @DisplayName("GenerationKeyed tracking")
+    class GenerationTracking {
+        @Test
+        @DisplayName("bumps generation on load, init, and blocking clicks, but not on allowed or unrelated clicks")
+        void bumpsGenerationOnlyOnStateChangingEvents() {
+            FixtureScene scene = openScene(BazaarScreenType.MAIN_PAGE);
+            TestSingleRestrictionHelper helper = eventBus.register(
+                    new TestSingleRestrictionHelper("Tracked sell", 1, List.of(PRICE_RULE)));
+
+            var g0 = helper.getGeneration();
+            loadContainer(scene);
+            var g1 = helper.getGeneration();
+            assertNotSame(g0, g1);
+
+            // Unrelated container slot and overlapping player slot must NOT bump generation.
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.otherSlot()));
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.overlappingPlayerSlot()));
+            assertSame(g1, helper.getGeneration());
+
+            // Blocking click bumps generation.
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.targetSlot()));
+            var g2 = helper.getGeneration();
+            assertNotSame(g1, g2);
+
+            // Override click (allowed) must NOT bump generation.
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.targetSlot()));
+            assertSame(g2, helper.getGeneration());
+
+            // ScreenInitializedEvent resets state and bumps generation.
+            eventBus.post(new ScreenInitializedEvent(scene.screen()));
+            var g3 = helper.getGeneration();
+            assertNotSame(g2, g3);
+
+            // Unrestricted reload bumps on load, not on allowed click.
+            helper.rules = List.of();
+            loadContainer(scene);
+            var g4 = helper.getGeneration();
+            assertNotSame(g3, g4);
+            eventBus.post(scene.container().clickSlot(scene.screen(), scene.targetSlot()));
+            assertSame(g4, helper.getGeneration());
+        }
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────
 
     private FixtureScene openScene(BazaarScreenType screenType) {
