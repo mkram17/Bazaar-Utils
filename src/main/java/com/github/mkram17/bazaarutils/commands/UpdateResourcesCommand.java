@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.commands;
 
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import com.github.mkram17.bazaarutils.utils.ResourceManager;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsUpdater;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
@@ -10,7 +10,7 @@ import net.minecraft.ChatFormatting;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 @Command
-public final class UpdateResourcesCommand implements BUCommand {
+public final class UpdateResourcesCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "updateresources";
 
@@ -20,8 +20,9 @@ public final class UpdateResourcesCommand implements BUCommand {
     @Override
     public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(LiteralArgumentBuilder<FabricClientCommandSource> base) {
         return base.executes(context -> {
-            PlayerActionUtil.notifyAll("Checking for resource updates...");
-            ResourceManager.checkForUpdates(true);
+            PlayerChat.info("Checking for resource updates...");
+
+            BazaarConversionsUpdater.checkForUpdates(true);
 
             return 1;
         });

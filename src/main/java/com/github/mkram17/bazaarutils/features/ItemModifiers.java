@@ -8,12 +8,17 @@ import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsPreInitModules;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
+import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.LateInitModule;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.MapMaker;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
@@ -38,6 +43,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.predicates.MustBeContainer
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.minecraft.ui.GatherItemTooltipComponentsEvent;
 import tech.thatgravyboat.skyblockapi.api.events.screen.*;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
 import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 
@@ -48,36 +54,54 @@ import java.util.stream.Stream;
 
 @LateInitModule
 public class ItemModifiers extends BUListener {
-    public static List<AbstractItemModifier> MODIFIERS = new ArrayList<>(List.of());
-    public static final ConcurrentMap<ItemStack, List<AbstractItemModifier>> MODIFIED_ITEMS = new MapMaker().weakKeys().makeMap();
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ItemModifiers.class);
 
-    public ItemModifiers() {
-        MODIFIERS = Stream.of(
-                        BazaarUtilsPreInitModules.collected,
-                        BazaarUtilsModules.collected,
-                        BazaarUtilsItemModifiers.collected
-                ).flatMap(List::stream)
-                .filter(it -> it instanceof AbstractItemModifier)
-                .map(it -> (AbstractItemModifier) it)
-                .sorted(Comparator.comparingInt(AbstractItemModifier::getPriority))
-                .toList();
+    @DeveloperTool
+    public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
+            "tooltips/item_modifiers",
+            "Shows item modifier pipeline diagnostics on modified item tooltips."
+    );
 
-        Util.logMessage("ItemModifiers initialized — %d modifiers registered".formatted(MODIFIERS.size()));
+    public static boolean isDebugTooltipEnabled() {
+        return DEBUG_TOOLTIP.get();
     }
 
-    private static final Set<AbstractItemModifier> DYNAMIC_MODIFIERS = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
+    public static List<AbstractItemModifier> MODIFIERS = List.of();
+    public static final ConcurrentMap<ItemStack, List<AbstractItemModifier>> MODIFIED_ITEMS = new MapMaker().weakKeys().concurrencyLevel(1).makeMap();
 
-    public static void registerDynamic(AbstractItemModifier modifier) {
+    public ItemModifiers() {
+        MODIFIERS = ImmutableList.sortedCopyOf(
+                Comparator.comparingInt(AbstractItemModifier::getPriority),
+                Stream.of(
+                                BazaarUtilsPreInitModules.collected,
+                                BazaarUtilsModules.collected,
+                                BazaarUtilsItemModifiers.collected
+                        ).flatMap(List::stream)
+                        .filter(AbstractItemModifier.class::isInstance)
+                        .map(AbstractItemModifier.class::cast)
+                        .toList());
+
+        LOG.info("ItemModifiers initialized — {} modifiers registered", MODIFIERS.size());
+    }
+
+    private static final Set<AbstractItemModifier> DYNAMIC_MODIFIERS = Collections.newSetFromMap(new MapMaker().weakKeys().concurrencyLevel(1).makeMap());
+
+    public static void registerDynamic(@NotNull AbstractItemModifier modifier) {
         DYNAMIC_MODIFIERS.add(modifier);
     }
 
-    public static void unregisterDynamic(AbstractItemModifier modifier) {
+    public static void unregisterDynamic(@NotNull AbstractItemModifier modifier) {
         DYNAMIC_MODIFIERS.remove(modifier);
     }
 
-    private static Stream<AbstractItemModifier> allModifiers() {
-        return Stream.concat(MODIFIERS.stream(), DYNAMIC_MODIFIERS.stream())
-                .sorted(Comparator.comparingInt(AbstractItemModifier::getPriority));
+    private static @NotNull List<AbstractItemModifier> allModifiers() {
+        if (DYNAMIC_MODIFIERS.isEmpty()) return MODIFIERS;
+
+        List<AbstractItemModifier> combined = new ArrayList<>(MODIFIERS.size() + DYNAMIC_MODIFIERS.size());
+        combined.addAll(MODIFIERS);
+        combined.addAll(DYNAMIC_MODIFIERS);
+        combined.sort(Comparator.comparingInt(AbstractItemModifier::getPriority));
+        return combined;
     }
 
 
@@ -93,9 +117,9 @@ public class ItemModifiers extends BUListener {
 
         final class Default<T> implements DataMarker<T> {}
 
-        record ForComponent<T>(DataComponentType<T> type) implements DataMarker<T> {}
+        record ForComponent<T>(@NotNull DataComponentType<T> type) implements DataMarker<T> {}
 
-        static <T> boolean put(Map<DataMarker<?>, Object> map, DataMarker<T> key, @Nullable T value) {
+        static <T> boolean put(@NotNull Map<DataMarker<?>, Object> map, @NotNull DataMarker<T> key, @Nullable T value) {
             if (value == null || map.containsKey(key)) return false;
 
             map.put(key, value);
@@ -104,7 +128,7 @@ public class ItemModifiers extends BUListener {
         }
 
         @SuppressWarnings("unchecked")
-        static <T> Optional<T> get(Map<DataMarker<?>, Object> map, DataMarker<T> key, Class<T> type) {
+        static <T> @NotNull Optional<T> get(@NotNull Map<DataMarker<?>, Object> map, @NotNull DataMarker<T> key, @NotNull Class<T> type) {
             Object v = map.get(key);
 
             return type.isInstance(v) ? Optional.of((T) v) : Optional.empty();
@@ -115,35 +139,35 @@ public class ItemModifiers extends BUListener {
     @Subscription
     @OnlyOnSkyBlock
     @MustBeContainer
-    private void onContainerChange(InventoryChangeEvent event) {
+    private void onContainerChange(@NotNull InventoryChangeEvent event) {
         var context = ScreenManager.getInstance().currentOrNull();
         tryModify(event.getItem(), AbstractItemModifier.ModifierSource.CONTAINER, context, event.getSlot());
     }
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onPlayerInventoryChange(PlayerInventoryChangeEvent event) {
+    private void onPlayerInventoryChange(@NotNull PlayerInventoryChangeEvent event) {
         var context = ScreenManager.getInstance().currentOrNull();
         tryModify(event.getItem(), playerSlotToSource(event.getSlotIndex(), PlayerHotbarChangeEvent.FIRST_HOTBAR_SLOT, context), context, event.getInventorySlot());
     }
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onHotbarChange(PlayerHotbarChangeEvent event) {
+    private void onHotbarChange(@NotNull PlayerHotbarChangeEvent event) {
         var context = ScreenManager.getInstance().currentOrNull();
         tryModify(event.getItem(), playerSlotToSource(event.getSlotIndex(), 0, context), context, event.getInventorySlot());
     }
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onEquipmentChange(PlayerEquipmentChangeEvent event) {
+    private void onEquipmentChange(@NotNull PlayerEquipmentChangeEvent event) {
         var context = ScreenManager.getInstance().currentOrNull();
         tryModify(event.getItem(), AbstractItemModifier.ModifierSource.EQUIPMENT, context, null);
     }
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onScreenInitialized(ScreenInitializedEvent event) {
+    private void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
         Screen screen = event.getScreen();
         if (!(screen instanceof ContainerScreen) && !(screen instanceof InventoryScreen)) return;
 
@@ -153,11 +177,11 @@ public class ItemModifiers extends BUListener {
         var context = ScreenManager.getInstance().currentOrNull();
         reapplyInventory(client.player, context);
 
-        ScreenEvents.remove(screen).register(s -> {
+        ScreenEvents.remove(screen).register(removedScreen -> {
             LocalPlayer player = client.player;
             if (player == null) return;
 
-            Util.tickExecuteLater(1, () -> {
+            TickScheduler.schedule(1, () -> {
                 var currentContext = ScreenManager.getInstance().currentOrNull();
 
                 reapplyInventory(player, currentContext);
@@ -172,12 +196,12 @@ public class ItemModifiers extends BUListener {
     // have stamped their components.
     @Subscription(priority = Subscription.LOWEST)
     @OnlyOnSkyBlock
-    private void onContainerLoaded(ContainerLoadedEvent event) {
+    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         reapplySlots(event.getContainerSlots(), AbstractItemModifier.ModifierSource.CONTAINER, event.asContext());
         reapplySlots(event.getPlayerSlots(), AbstractItemModifier.ModifierSource.PLAYER_INVENTORY, event.asContext());
     }
 
-    private static void reapplySlots(List<Slot> slots, AbstractItemModifier.ModifierSource source, @Nullable ScreenContext context) {
+    private static void reapplySlots(@NotNull List<Slot> slots, @NotNull AbstractItemModifier.ModifierSource source, @Nullable ScreenContext context) {
         for (Slot slot : slots) {
             if (!slot.hasItem()) continue;
 
@@ -190,7 +214,7 @@ public class ItemModifiers extends BUListener {
 
     // MODIFIED_ITEMS is keyed by the visual stack tryModify produced, so a lookup that
     // starts from the original has to resolve through the accessor first.
-    private static ItemStack modifiedKey(ItemStack stack) {
+    private static @NotNull ItemStack modifiedKey(@NotNull ItemStack stack) {
         if (MODIFIED_ITEMS.containsKey(stack)) return stack;
 
         ItemStack visual = VisualItemAccessorKt.getVisualItem(stack);
@@ -198,15 +222,15 @@ public class ItemModifiers extends BUListener {
         return visual != null ? visual : stack;
     }
 
-    private static boolean isModified(ItemStack stack) {
+    private static boolean isModified(@NotNull ItemStack stack) {
         return MODIFIED_ITEMS.containsKey(modifiedKey(stack));
     }
 
-    private static List<AbstractItemModifier> modifiersFor(ItemStack stack) {
+    private static @NotNull List<AbstractItemModifier> modifiersFor(@NotNull ItemStack stack) {
         return MODIFIED_ITEMS.getOrDefault(modifiedKey(stack), List.of());
     }
 
-    public static void clear(ItemStack stack) {
+    public static void clear(@NotNull ItemStack stack) {
         MODIFIED_ITEMS.remove(stack);
 
         ItemStack visual = VisualItemAccessorKt.getVisualItem(stack);
@@ -216,7 +240,7 @@ public class ItemModifiers extends BUListener {
     }
 
 
-    public static void replace(ItemStack stack, Consumer<ItemBuilder> init) {
+    public static void replace(@NotNull ItemStack stack, @NotNull Consumer<ItemBuilder> init) {
         VisualItemAccessorKt.replaceVisually(stack, builder -> {
             builder.copyFrom(stack);
 
@@ -266,10 +290,10 @@ public class ItemModifiers extends BUListener {
         }
     }
 
-    public static void tryModify(ItemStack stack, AbstractItemModifier.ModifierSource source, @Nullable ScreenContext context, @Nullable Slot slot) {
+    public static void tryModify(@NotNull ItemStack stack, @NotNull AbstractItemModifier.ModifierSource source, @Nullable ScreenContext context, @Nullable Slot slot) {
         if (stack.isEmpty() || isModified(stack)) return;
 
-        List<AbstractItemModifier> matching = allModifiers()
+        List<AbstractItemModifier> matching = allModifiers().stream()
                 .filter(ToggleableFeature::isEnabled)
                 .filter(modifier -> modifier.getModifierSources().contains(source))
                 .filter(modifier -> modifier.appliesToScreen(context))
@@ -307,7 +331,7 @@ public class ItemModifiers extends BUListener {
 
         replace(stack, builder -> {
             DataMarker.get(props, DataMarker.STACK, ItemStack.class).ifPresent(builder::applyFrom);
-            DataMarker.get(props, DataMarker.ITEM, Item.class).ifPresent(i -> builder.item = i);
+            DataMarker.get(props, DataMarker.ITEM, Item.class).ifPresent(item -> builder.item = item);
             DataMarker.get(props, DataMarker.BACKGROUND, ItemStack.class).ifPresent(builder::setBackgroundItem);
             DataMarker.get(props, DataMarker.NAME, Component.class).ifPresent(builder::name);
             DataMarker.get(props, DataMarker.COUNT, Component.class).ifPresent(builder::setCustomSlotComponent);
@@ -347,23 +371,23 @@ public class ItemModifiers extends BUListener {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onTooltip(ItemTooltipEvent event) {
+    private void onTooltip(@NotNull ItemTooltipEvent event) {
         ItemStack stack = event.getItem();
         List<Component> lines = event.getTooltip();
         if (lines.isEmpty()) return;
 
         var context = ScreenManager.getInstance().currentOrNull();
-        AbstractItemModifier.ModifierSource source = resolveTooltipSource(stack, context);
+        TooltipTarget target = resolveTooltipTarget(stack, context);
 
         List<AbstractItemModifier> applied = new ArrayList<>();
         Result result = Result.UNMODIFIED;
 
-        for (AbstractItemModifier modifier : allModifiers().toList()) {
-            if (!modifier.isEnabled() || !modifier.getModifierSources().contains(source)) continue;
+        for (AbstractItemModifier modifier : allModifiers()) {
+            if (!modifier.isEnabled() || !modifier.getModifierSources().contains(target.source())) continue;
             if (!modifier.appliesToScreen(context)) continue;
-            if (!modifier.appliesTo(stack)) continue;
+            if (!modifier.appliesTo(target.canonicalStack(), target.slot(), context)) continue;
 
-            result = modifier.modifyLore(stack, lines, result, context);
+            result = modifier.modifyLore(target.canonicalStack(), lines, result, target.slot(), context);
             if (result.acted()) applied.add(modifier);
             if (!result.propagate()) break;
         }
@@ -381,23 +405,81 @@ public class ItemModifiers extends BUListener {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onGatherTooltipComponents(GatherItemTooltipComponentsEvent event) {
+    private void onDebugTooltip(@NotNull ItemDebugTooltipEvent event) {
         ItemStack stack = event.getItem();
+        List<Component> lines = event.getTooltip();
+        if (lines.isEmpty()) return;
 
-        var context = ScreenManager.getInstance().currentOrNull();
-        AbstractItemModifier.ModifierSource source = resolveTooltipSource(stack, context);
+        ScreenContext context = ScreenManager.getInstance().currentOrNull();
+        TooltipTarget target = resolveTooltipTarget(stack, context);
+        List<AbstractItemModifier> modifiers = allModifiers();
 
-        for (AbstractItemModifier modifier : allModifiers().toList()) {
-            if (!modifier.isEnabled() || !modifier.getModifierSources().contains(source)) continue;
+        boolean showPipeline = isDebugTooltipEnabled();
+        Set<AbstractItemModifier> active = showPipeline ? new LinkedHashSet<>(modifiersFor(stack)) : null;
+        List<DebuggableItemModifier> matchingDebuggables = new ArrayList<>();
+
+        for (AbstractItemModifier modifier : modifiers) {
+            if (!modifier.isEnabled()) continue;
+            if (!modifier.getModifierSources().contains(target.source())) continue;
             if (!modifier.appliesToScreen(context)) continue;
-            if (!modifier.appliesTo(stack)) continue;
 
-            Result result = modifier.appendComponents(stack, event.getComponents(), context);
+            if (modifier instanceof DebuggableItemModifier debuggable) {
+                boolean wantDebug = debuggable.isDebugEnabled();
+                if ((showPipeline || wantDebug) && debuggable.appliesToDebug(target.canonicalStack(), target.slot(), context)) {
+                    if (showPipeline) active.add(modifier);
+                    if (wantDebug) matchingDebuggables.add(debuggable);
+                }
+            } else if (showPipeline && modifier.appliesTo(target.canonicalStack(), target.slot(), context)) {
+                active.add(modifier);
+            }
+        }
+
+        if (showPipeline && !active.isEmpty()) {
+            boolean expanded = DebuggableItemModifier.isAltDown();
+
+            lines.add(Component.empty());
+            lines.add(DebuggableItemModifier.debugHeader(active.size() + " Item Modifier(s)", expanded));
+
+            if (expanded) {
+                for (AbstractItemModifier modifier : active) {
+                    lines.add(DebuggableItemModifier.debugLine(
+                            modifier.getClass().getSimpleName(),
+                            "priority=" + modifier.getPriority()));
+                }
+            }
+        }
+
+        for (DebuggableItemModifier debuggable : matchingDebuggables) {
+            Result result = debuggable.appendDebugTooltip(target.canonicalStack(), lines, target.slot(), context);
             if (!result.propagate()) break;
         }
     }
 
-    private static AbstractItemModifier.ModifierSource resolveTooltipSource(ItemStack stack, @Nullable ScreenContext context) {
+    @Subscription
+    @OnlyOnSkyBlock
+    private void onGatherTooltipComponents(@NotNull GatherItemTooltipComponentsEvent event) {
+        ItemStack stack = event.getItem();
+
+        var context = ScreenManager.getInstance().currentOrNull();
+        TooltipTarget target = resolveTooltipTarget(stack, context);
+
+        for (AbstractItemModifier modifier : allModifiers()) {
+            if (!modifier.isEnabled() || !modifier.getModifierSources().contains(target.source())) continue;
+            if (!modifier.appliesToScreen(context)) continue;
+            if (!modifier.appliesTo(target.canonicalStack(), target.slot(), context)) continue;
+
+            Result result = modifier.appendComponents(target.canonicalStack(), event.getComponents(), target.slot(), context);
+            if (!result.propagate()) break;
+        }
+    }
+
+    private record TooltipTarget(
+            @NotNull AbstractItemModifier.ModifierSource source,
+            @Nullable Slot slot,
+            @NotNull ItemStack canonicalStack
+    ) {}
+
+    private static @NotNull TooltipTarget resolveTooltipTarget(@NotNull ItemStack stack, @Nullable ScreenContext context) {
         if (context != null) {
             Optional<ContainerScreen> containerScreen = context.as(ContainerScreen.class);
             if (containerScreen.isPresent()) {
@@ -407,11 +489,22 @@ public class ItemModifiers extends BUListener {
                     ItemStack item = slot.getItem();
                     if (item != stack && VisualItemAccessorKt.getVisualItem(item) != stack) continue;
 
-                    if (!(slot.container instanceof Inventory)) {
-                        return AbstractItemModifier.ModifierSource.CONTAINER;
-                    }
+                    AbstractItemModifier.ModifierSource source = slot.container instanceof Inventory
+                            ? playerSlotToSource(slot.getContainerSlot(), context)
+                            : AbstractItemModifier.ModifierSource.CONTAINER;
+                    return new TooltipTarget(source, slot, item);
+                }
+            } else {
+                Optional<InventoryScreen> inventoryScreen = context.as(InventoryScreen.class);
+                if (inventoryScreen.isPresent()) {
+                    for (Slot slot : inventoryScreen.get().getMenu().slots) {
+                        if (!(slot.container instanceof Inventory) || !slot.hasItem()) continue;
 
-                    break;
+                        ItemStack item = slot.getItem();
+                        if (item != stack && VisualItemAccessorKt.getVisualItem(item) != stack) continue;
+
+                        return new TooltipTarget(playerSlotToSource(slot.getContainerSlot(), context), slot, item);
+                    }
                 }
             }
         }
@@ -423,19 +516,19 @@ public class ItemModifiers extends BUListener {
                 ItemStack item = inventory.getItem(i);
 
                 if (item == stack || VisualItemAccessorKt.getVisualItem(item) == stack) {
-                    return playerSlotToSource(i, context);
+                    return new TooltipTarget(playerSlotToSource(i, context), null, item);
                 }
             }
         }
 
-        return AbstractItemModifier.ModifierSource.PLAYER_INVENTORY;
+        return new TooltipTarget(AbstractItemModifier.ModifierSource.PLAYER_INVENTORY, null, stack);
     }
 
-    private static AbstractItemModifier.ModifierSource playerSlotToSource(int slot, @Nullable ScreenContext context) {
+    private static @NotNull AbstractItemModifier.ModifierSource playerSlotToSource(int slot, @Nullable ScreenContext context) {
         return playerSlotToSource(slot, 0, context);
     }
 
-    private static AbstractItemModifier.ModifierSource playerSlotToSource(int slot, int start, @Nullable ScreenContext context) {
+    private static @NotNull AbstractItemModifier.ModifierSource playerSlotToSource(int slot, int start, @Nullable ScreenContext context) {
         boolean isInventoryOpen = context != null && (context.screen() instanceof ContainerScreen || context.screen() instanceof InventoryScreen);
 
         return (slot >= start && slot <= start + 8 && !isInventoryOpen)

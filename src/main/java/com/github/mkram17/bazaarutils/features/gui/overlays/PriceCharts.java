@@ -1,17 +1,20 @@
 package com.github.mkram17.bazaarutils.features.gui.overlays;
 
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
-import com.github.mkram17.bazaarutils.utils.*;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
+import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
-import com.github.mkram17.bazaarutils.utils.bazaar.data.BazaarDataUtil;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.StackStateCache;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.network.chat.Component;
@@ -19,22 +22,17 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import tech.thatgravyboat.skyblockapi.api.datatype.DataTypeItemStackKt;
-import tech.thatgravyboat.skyblockapi.api.datatype.DataTypes;
-import tech.thatgravyboat.skyblockapi.impl.tagkey.ItemTag;
+import org.jetbrains.annotations.NotNull;
 
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 @ItemModifier
-public class PriceCharts implements LoreModifier, AbstractItemModifier {
-    // Cache: sanitized item name -> should show tooltip
-    private static final Map<String, Boolean> SHOW_CACHE = new ConcurrentHashMap<>();
+public class PriceCharts implements LoreModifier {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PriceCharts.class);
 
     @Override
     public boolean isEnabled() {
@@ -58,33 +56,36 @@ public class PriceCharts implements LoreModifier, AbstractItemModifier {
         return OverlaysConfig.PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR || LoreModifier.super.appliesToScreen(context);
     }
 
-    public final List<ModifierSource> MODIFIER_SOURCES = List.of(ModifierSource.CONTAINER, ModifierSource.PLAYER_INVENTORY, ModifierSource.HOTBAR);
+    public final EnumSet<ModifierSource> MODIFIER_SOURCES = EnumSet.of(ModifierSource.CONTAINER, ModifierSource.PLAYER_INVENTORY, ModifierSource.HOTBAR);
 
     @Override
-    public List<ModifierSource> getModifierSources() {
+    public EnumSet<ModifierSource> getModifierSources() {
         return MODIFIER_SOURCES; // to prevent instantiating the list very single iteration
     }
 
+    private final StackStateCache<ProductInfo> productCache = StackStateCache.of(BazaarConversions.INSTANCE);
+
     public PriceCharts() {}
 
-    private static @Nullable String cleanName(ItemStack stack) {
-        return DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getCLEAN_NAME());
-    }
-
-    private static boolean shouldShow(@Nullable String key) {
-        return key != null && SHOW_CACHE.computeIfAbsent(key, OrderInfo::isValidName);
+    private @NotNull Optional<ProductInfo> resolveProduct(@NotNull ItemStack stack) {
+        return productCache.get(stack, ProductInfo::fromItemStack);
     }
 
     @Override
-    public boolean appliesTo(ItemStack stack) {
-        if (stack.isEmpty() || ItemTag.GLASS_PANES.contains(stack)) return false;
-
-        return shouldShow(cleanName(stack));
+    public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+        return resolveProduct(stack).isPresent();
     }
 
     @Override
-    public Result modifyLore(ItemStack stack, List<Component> lore, @Nullable Result previous, @Nullable ScreenContext context) {
-        if (!shouldShow(cleanName(stack))) return Result.UNMODIFIED;
+    public Result modifyLore(
+            ItemStack stack,
+            List<Component> lore,
+            @Nullable Result previous,
+            @Nullable Slot slot,
+            @Nullable ScreenContext context
+    ) {
+        Optional<ProductInfo> product = resolveProduct(stack);
+        if (product.isEmpty()) return Result.UNMODIFIED;
 
         return withMerger(lore, merger -> {
             copyAll(merger);
@@ -111,21 +112,24 @@ public class PriceCharts implements LoreModifier, AbstractItemModifier {
     public Result onClick(ItemStack stack, int button, @Nullable Slot slot, @Nullable ScreenContext context) {
         if (!Minecraft.getInstance().hasShiftDown() || !Minecraft.getInstance().hasControlDown()) return Result.UNMODIFIED;
 
-        String key = cleanName(stack);
+        Optional<ProductInfo> productInfo = resolveProduct(stack);
+        if (productInfo.isEmpty()) return Result.UNMODIFIED;
 
-        if (key == null || !SHOW_CACHE.getOrDefault(key, false)) return Result.UNMODIFIED;
-
-        Optional<String> productId = BazaarDataUtil.findProductIdOptional(key); // All cached items are safe
-        if (productId.isEmpty()) return Result.UNMODIFIED;
-
-        String link = "https://skyblock.finance/items/" + productId.get();
+        String link = "https://skyblock.finance/items/" + productInfo.get().getProductId();
 
         Minecraft.getInstance().gui.setScreen(new ConfirmLinkScreen(confirmed -> {
             if (confirmed) {
                 try {
                     net.minecraft.util.Util.getPlatform().openUri(new URI(link));
                 } catch (URISyntaxException ex) {
-                    Util.notifyError("Failed to open skyblock.finance link.", ex);
+                    PlayerChat.error(
+                            LOG,
+                            "price-charts-uri",
+                            "Failed to open skyblock.finance link (" + link + ")",
+                            ex,
+                            ErrorReport.create()
+                                    .field("productId", productInfo.get().getProductId())
+                                    .field("link", link));
                 }
             }
 

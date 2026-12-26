@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.data.stored;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.mojang.serialization.Codec;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,16 +13,16 @@ public final class BookmarksStorage {
             0,
             ArrayList::new,
             "bookmarks",
-            v -> Codec.list(Bookmark.CODEC).xmap(ArrayList::new, ArrayList::new)
+            ignoredVersion -> Codec.list(Bookmark.CODEC).xmap(ArrayList::new, ArrayList::new)
     );
 
     private BookmarksStorage() { }
 
-    public static void add(Bookmark bookmark) {
+    public static void add(@NotNull Bookmark bookmark) {
         INSTANCE.edit(list -> list.add(bookmark));
     }
 
-    public static void remove(Bookmark bookmark) {
+    public static void remove(@NotNull Bookmark bookmark) {
         INSTANCE.edit(list -> list.remove(bookmark));
     }
 

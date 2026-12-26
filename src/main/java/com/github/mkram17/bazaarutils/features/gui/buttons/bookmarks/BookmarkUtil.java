@@ -5,14 +5,16 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.ProductPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 
@@ -20,13 +22,15 @@ import java.util.Optional;
 
 @Module
 public final class BookmarkUtil extends BUListener {
-    record PageContext(String productId, ItemStack itemStack, String name, @Nullable Bookmark bookmark) {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BookmarkUtil.class);
+
+    record PageContext(@NotNull ProductInfo info, @NotNull ItemStack itemStack, @NotNull String name, @Nullable Bookmark bookmark) {
         boolean isBookmarked() {
             return bookmark != null;
         }
 
-        Bookmark toBookmark() {
-            return new Bookmark(name, itemStack, productId);
+        @NotNull Bookmark toBookmark() {
+            return new Bookmark(name, itemStack, info.getProductId());
         }
     }
 
@@ -34,10 +38,10 @@ public final class BookmarkUtil extends BUListener {
 
     public static void setCurrentBookmark(@Nullable Bookmark bookmark) {
         if (currentPage == null) return;
-        currentPage = new PageContext(currentPage.productId(), currentPage.itemStack(), currentPage.name(), bookmark);
+        currentPage = new PageContext(currentPage.info(), currentPage.itemStack(), currentPage.name(), bookmark);
     }
 
-    public static Optional<PageContext> currentPage() {
+    public static @NotNull Optional<PageContext> currentPage() {
         return Optional.ofNullable(currentPage);
     }
 
@@ -46,32 +50,34 @@ public final class BookmarkUtil extends BUListener {
     @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.PRODUCT_PAGE)
-    private void onContainerLoaded(ContainerLoadedEvent event) {
+    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         var storage = BookmarksStorage.INSTANCE.get();
         if (storage == null) return;
 
         var context = event.asContext();
 
-        var productId = ProductPageLayout.getDisplayProductInfo(context).orElse(null);
+        var info = ProductPageLayout.getDisplayProductInfo(context).orElse(null);
         var stack = ProductPageLayout.getDisplayItem(context).map(ItemInfo::itemStack).orElse(null);
         var name = Optional.ofNullable(stack).map(ItemStack::getCustomName).map(Component::getString).orElse(null);
 
-        if (productId == null || name == null) {
-            Util.logMessage("BookmarkUtil: no product info on ITEM_PAGE — clearing currentPage");
+        if (info == null || name == null) {
+            LOG.debug("No product info on PRODUCT_PAGE — clearing currentPage");
             currentPage = null;
 
             return;
         }
 
         Bookmark existing = storage.stream()
-                .filter(bookmark -> bookmark.productId().equals(productId))
+                .filter(bookmark -> bookmark.productId().equals(info.getProductId()))
                 .findFirst().orElse(null);
 
-        currentPage = new PageContext(productId, stack, name, existing);
+        LOG.debug("{} — bookmarked={}", info, existing != null);
+
+        currentPage = new PageContext(info, stack, name, existing);
     }
 
     @Subscription
-    private void onScreenChange(ScreenChangeEvent.Post event) {
+    private void onScreenChange(@NotNull ScreenChangeEvent.Post event) {
         currentPage = null;
     }
 }

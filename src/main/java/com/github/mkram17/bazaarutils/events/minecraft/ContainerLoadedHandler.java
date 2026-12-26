@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import net.minecraft.client.Minecraft;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ContainerLoadedHandler extends BUListener {
 
     @Subscription(priority = Priority.FIRST)
-    private void onScreenInitialized(ScreenInitializedEvent event) {
+    private void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> container)) return;
         if (!(container.getMenu() instanceof ChestMenu chest)) return;
 
@@ -70,15 +72,15 @@ public final class ContainerLoadedHandler extends BUListener {
                     new ContainerLoadedEvent(typedScreen, type, inventory, container.getTitle(), List.copyOf(containerSlots), List.copyOf(playerSlots)).post(BazaarUtils.EVENT_BUS);
                 } else if (attempts.getAndIncrement() < MAX_ATTEMPTS) {
                     // GUI not loaded, schedule the check for the next tick
-                    Util.tickExecuteLater(1, this);
+                    TickScheduler.schedule(1, this);
                 }
             }
         };
         // Schedule the first check
-        Util.tickExecuteLater(1, checkGuiLoaded);
+        TickScheduler.schedule(1, checkGuiLoaded);
     }
 
-    private static boolean isItemLoading(Container inventory) {
+    private static boolean isItemLoading(@NotNull Container inventory) {
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack item = inventory.getItem(i);
             if (item.isEmpty()) continue;

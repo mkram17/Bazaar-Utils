@@ -1,19 +1,21 @@
 package com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.amount;
 
-import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.config.util.api.SlotProviders;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ContainerSlot;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
+import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
+import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderUtil;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
@@ -23,13 +25,13 @@ import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvide
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
 
-import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
 @Getter
 @ConfigObject
 public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount implements ListEntryInfoProvider {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BuyOrderAmountHelper.class);
     @ConfigEntry(
             id = "item_id",
             translation = "bazaarutils.config.buttons.button.container.item_id.label"
@@ -82,7 +84,23 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
     @ShowIf(SignInputHelper.TransactionAmount.WhenFixedStrategy.class)
     public int fixedAmount = 1;
 
-    public TransactionType transactionType = TransactionType.of(TransactionType.Side.BUY, TransactionType.Method.ORDER);
+    @ConfigEntry(
+            id = "empty_market_price",
+            translation = "bazaarutils.config.buttons.button.container.empty_market_price.label"
+    )
+    @Comment(
+            value = """
+                    When the order book is completely empty, the helper has no price to reference.
+                    Set this to a value you'd be comfortable starting from — it gets treated
+                    the same way a live market price would, with your position strategy applied on top.
+                    """,
+            translation = "bazaarutils.config.buttons.button.container.empty_market_price.hint"
+    )
+    @ConfigOption.Range(min = 0.1, max = 1_000_000_000.0)
+    @ShowIf(AdvancedConfigurationMode.class)
+    public double emptyMarketPrice = PriceInfo.MINIMUM_PRICE;
+
+    public TransactionType transactionType = TransactionType.BUY_ORDER;
 
     @Override
     public ItemRef getItemRef() {
@@ -112,16 +130,25 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
 
     @Override
     protected OptionalInt computeMaxValue(TransactionAmount.TransactionState state) {
-        OptionalDouble price = OrderUtil.getPriceForPositionOptional(state.productId(), PricingPosition.COMPETITIVE, getTransactionType());
+        var competitiveOpt = PriceInfo.priceForPosition(state.productInfo().getProductId(), getTransactionType(), PricingPosition.COMPETITIVE);
 
-        // A missing or non-positive price divides into an amount that is nonsense rather than large.
-        if (price.isEmpty() || price.getAsDouble() <= 0) return OptionalInt.empty();
+        double competitive;
+        if (competitiveOpt.isPresent()) {
+            competitive = competitiveOpt.getAsDouble();
+        } else {
+            if (!BazaarApiFetcher.hasAppliedSnapshot()) {
+                return OptionalInt.empty();
+            }
 
-        int amountCanAfford = (int) (state.purse() / price.getAsDouble());
+            competitive = Math.max(PriceInfo.MINIMUM_PRICE, emptyMarketPrice);
+            LOG.debug("{}.computeMaxValue: book empty for {} — using fallback price {}", name, state.productInfo().getProductId(), competitive);
+        }
+
+        int amountCanAfford = (int) Math.min(state.purse() / competitive, 71680);
 
         return OptionalInt.of(TransactionPageLayout.findBuyOrderAmountLimit(state.inputSign().itemStack())
-                            .map(limit -> Math.min(amountCanAfford, limit))
-                            .orElse(amountCanAfford));
+                .map(limit -> Math.min(amountCanAfford, limit))
+                .orElse(amountCanAfford));
     }
 
     @Override
@@ -146,7 +173,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
 
     private static int getNextSlotIndex() {
         return IntStream.rangeClosed(0, 35)
-                .filter(i -> !SlotProviders.get("bazaar:buy_order_amount").getStack(i)
+                .filter(slotIndex -> !SlotProviders.get("bazaar:buy_order_amount").getStack(slotIndex)
                         .getOrDefault(CustomDataComponents.SLOT_SELECTOR_LOCKED, false))
                 .findFirst()
                 .orElse(35);

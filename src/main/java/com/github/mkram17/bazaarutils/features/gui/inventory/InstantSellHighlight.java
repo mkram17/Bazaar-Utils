@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.data.SellableAPI;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import net.minecraft.world.inventory.Slot;
@@ -44,7 +45,7 @@ public class InstantSellHighlight implements SlotHighlight {
     }
 
     @Override
-    public boolean appliesTo(ItemStack stack) {
+    public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
         return SellableAPI.Targets.get(stack)
                 .map(target -> target.isInstant() && target.isSell())
                 .orElse(false);

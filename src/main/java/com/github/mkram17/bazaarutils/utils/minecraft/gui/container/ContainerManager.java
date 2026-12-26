@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
@@ -45,7 +45,7 @@ public class ContainerManager {
     @NotNull
     private static List<Slot> playerSlots = List.of();
 
-    public static void onContainerLoaded(ContainerLoadedEvent event) {
+    public static void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         screen = event.getScreen();
         container = event.getContainer();
         title = event.getTitle();
@@ -54,19 +54,19 @@ public class ContainerManager {
         playerSlots = event.getPlayerSlots();
     }
 
-    public static Optional<Container> getContainer() {
+    public static @NotNull Optional<Container> getContainer() {
         return Optional.ofNullable(container);
     }
 
-    public static Optional<String> getTitle() {
+    public static @NotNull Optional<String> getTitle() {
         return Optional.ofNullable(title);
     }
 
-    public static Optional<Component> getTitleComponent() {
+    public static @NotNull Optional<Component> getTitleComponent() {
         return Optional.ofNullable(titleComponent);
     }
 
-    public static Optional<AbstractContainerScreen<ChestMenu>> getScreen() {
+    public static @NotNull Optional<AbstractContainerScreen<ChestMenu>> getScreen() {
         return Optional.ofNullable(screen);
     }
 
@@ -74,13 +74,13 @@ public class ContainerManager {
         return container != null ? container.getContainerSize() : -1;
     }
 
-    public static ItemInfo getContainerItem(int chestSlot) {
+    public static @NotNull ItemInfo getContainerItem(int chestSlot) {
         return getContainer()
                 .map(container -> SlotLookup.getInventoryItem(container, chestSlot))
                 .orElse(ItemInfo.empty(chestSlot));
     }
 
-    public static Optional<Integer> getContainerSlotOf(ItemStack wanted) {
+    public static @NotNull Optional<Integer> getContainerSlotOf(@NotNull ItemStack wanted) {
         return getContainer()
                 .flatMap(container -> SlotLookup.getInventorySlotFromItemStack(container, wanted));
     }
@@ -98,7 +98,7 @@ public class ContainerManager {
 
         int syncId = menu.get().containerId;
 
-        Util.tickExecuteLater(1, () ->
+        TickScheduler.schedule(1, () ->
                 interactionManager.handleContainerInput(syncId, slotIndex, button, ContainerInput.PICKUP, player)
         );
     }

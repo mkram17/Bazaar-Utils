@@ -8,7 +8,10 @@ public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor
     String describeRule();
 
     default boolean appliesTo(RestrictionTarget target) {
-        for (RestrictionTarget scoped : getTargets()) {
+        RestrictionTarget[] targets = getTargets();
+        if (targets == null) return false;
+
+        for (RestrictionTarget scoped : targets) {
             if (scoped == target) return true;
         }
 

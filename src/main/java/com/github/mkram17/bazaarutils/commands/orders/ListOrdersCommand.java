@@ -1,19 +1,24 @@
 package com.github.mkram17.bazaarutils.commands.orders;
 
-import com.github.mkram17.bazaarutils.commands.BUCommand;
+import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.OrdersCommands;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import org.jetbrains.annotations.NotNull;
 
 @Command(parent = OrdersCommands.class)
-public final class ListOrdersCommand implements BUCommand {
+public final class ListOrdersCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "list";
 
@@ -25,8 +30,36 @@ public final class ListOrdersCommand implements BUCommand {
         return base.executes(this::queryAll);
     }
 
-    private int queryAll(CommandContext<FabricClientCommandSource> context) {
-        PlayerActionUtil.notifyAll(Order.getVariables(Order::getName).toString());
+    private int queryAll(@NotNull CommandContext<FabricClientCommandSource> context) {
+        ProfileKey key = ProfileKey.requireProfile("ListOrdersCommand");
+        if (key == null) return 0;
+
+        var storage = UserOrdersStorage.orders(key);
+
+        if (storage.isEmpty()) {
+            PlayerChat.info("No orders loaded for the active profile.");
+
+            return 1;
+        }
+
+        BazaarConversions.ensureLoaded();
+
+        MutableComponent output = Component.literal("Tracked Orders (" + storage.size() + ")")
+                .withStyle(ChatFormatting.GOLD);
+
+        for (int i = 0; i < storage.size(); i++) {
+            Order order = storage.get(i);
+            String name = BazaarConversions.getProductIdToNameCache().getOrDefault(order.productId(), order.productId());
+
+            var component = Component.literal("\n[" + i + "] " + name + " | " + order.side() + " | "
+                            + order.price().describe() + " x" + order.originalAmount() + " | " + order.status().describe())
+                    .withStyle(ChatFormatting.WHITE);
+
+            output.append(component);
+
+        }
+
+        PlayerChat.info(output);
 
         return 1;
     }

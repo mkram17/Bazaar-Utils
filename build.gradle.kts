@@ -108,6 +108,8 @@ val releaseLabel = "$versionNumber-$releaseChannel$prereleaseSuffix"
 
 version = "$releaseLabel+mc$mcVersion"
 
+val mockitoAgent by configurations.creating
+
 dependencies {
     // Mojang Minecraft dependency (no mappings required for 26.1+)
     minecraft("com.mojang:minecraft:${mcVersion}")
@@ -150,6 +152,8 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.mockito:mockito-core:5.20.0")
+    mockitoAgent("org.mockito:mockito-core:5.20.0") { isTransitive = false }
+    testImplementation("org.mockito:mockito-junit-jupiter:5.20.0")
     testRuntimeOnly("org.jetbrains.kotlin:kotlin-stdlib")
 
     include(implementation("com.moulberry:mixinconstraints:$mixinConstraintsVersion")!!)
@@ -229,6 +233,18 @@ tasks.processResources {
 
 tasks.test {
     useJUnitPlatform()
+    jvmArgs("-javaagent:${mockitoAgent.asPath}")
+    workingDir = layout.buildDirectory.dir("test-work").get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+tasks.register<Test>("testUnit") {
+    useJUnitPlatform {
+        includeTags("unit")
+    }
+    jvmArgs("-javaagent:${mockitoAgent.asPath}")
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
     workingDir = layout.buildDirectory.dir("test-work").get().asFile
     doFirst { workingDir.mkdirs() }
 }

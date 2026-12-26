@@ -1,0 +1,284 @@
+package com.github.mkram17.bazaarutils.features.notification.order;
+
+import com.github.mkram17.bazaarutils.config.features.notification.OrderNotificationRule;
+import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
+import com.github.mkram17.bazaarutils.events.bazaar.UserOrderPositionEvent;
+import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
+import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
+import com.github.mkram17.bazaarutils.testsupport.config.features.notification.NotificationsConfigFixture;
+import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
+import com.github.mkram17.bazaarutils.testsupport.features.notification.NotificationEngineFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
+import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.List;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@Tag("integration")
+@Tag("headless-runtime")
+@DisplayName("OrderNotificationHandler")
+class OrderNotificationHandlerTest {
+    private static final long BASE_TIME_MS = 1_000_000_000L;
+
+    @org.junit.jupiter.api.Order(1)
+    @RegisterExtension
+    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
+
+    @org.junit.jupiter.api.Order(2)
+    @RegisterExtension
+    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
+
+    @RegisterExtension
+    final ProfileSessionFixture profile = ProfileSessionFixture.extension();
+
+    @RegisterExtension
+    final NotificationsConfigFixture config = NotificationsConfigFixture.extension();
+
+    @RegisterExtension
+    final NotificationEngineFixture engine = NotificationEngineFixture.extension();
+
+    private OrderNotificationHandler handler;
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────
+
+    @BeforeAll
+    static void bootstrap() {
+        MinecraftTestSupport.bootstrap();
+    }
+
+    @BeforeEach
+    void registerHandler() {
+        config.setEnabled(true)
+                .setOrderNotificationsEnabled(true)
+                .setIgnoreCoopPeers(true)
+                .setSelfOutbid(false)
+                .clearOrderRules();
+
+        handler = eventBus.register(new OrderNotificationHandler());
+    }
+
+    // ── Tests ─────────────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("Toggle gating and rule eligibility")
+    class GatingAndEligibility {
+        @Test
+        @DisplayName("requires both master and order toggles to be enabled")
+        void checksBothToggles() {
+            config.addOrderRule(NotificationFixtures.orderRule()
+                    .topics(OrderNotificationTopic.FILLED)
+                    .build());
+
+            Order filled = OrderFixtures.buy("ENCHANTED_DIAMOND").price(1200.0).amount(64).placedAt(BASE_TIME_MS).filledAt(BASE_TIME_MS + 10).build();
+            ProfileKey key = profile.requireActiveProfile();
+
+            config.setEnabled(false);
+            assertFalse(handler.isEnabled());
+            eventBus.post(new UserOrderEvent.Filled(filled, key));
+            engine.assertNoSubmissions();
+
+            config.setEnabled(true).setOrderNotificationsEnabled(false);
+            assertFalse(handler.isEnabled());
+            eventBus.post(new UserOrderEvent.Filled(filled, key));
+            engine.assertNoSubmissions();
+
+            config.setOrderNotificationsEnabled(true);
+            assertTrue(handler.isEnabled());
+            eventBus.post(new UserOrderEvent.Filled(filled, key));
+            assertEquals(1, engine.submissions(OrderNotificationSubject.class).size());
+        }
+
+        @Test
+        @DisplayName("fans out to matching rules with distinct ruleIds and skips disabled, unmatched, or muted-empty rules")
+        void fansOutToMatchingRulesOnly() {
+            OrderNotificationRule matchA = NotificationFixtures.orderRule()
+                    .topics(OrderNotificationTopic.FILLED)
+                    .channels(NotificationBusType.CHAT)
+                    .build();
+            OrderNotificationRule matchB = NotificationFixtures.orderRule()
+                    .topics(OrderNotificationTopic.FILLED, OrderNotificationTopic.EXPIRED)
+                    .channels(NotificationBusType.TOAST)
+                    .build();
+            OrderNotificationRule disabled = NotificationFixtures.orderRule()
+                    .disabled()
+                    .topics(OrderNotificationTopic.FILLED)
+                    .build();
+            OrderNotificationRule wrongTopic = NotificationFixtures.orderRule()
+                    .topics(OrderNotificationTopic.OUTBID)
+                    .build();
+            OrderNotificationRule emptyChannels = NotificationFixtures.orderRule()
+                    .topics(OrderNotificationTopic.FILLED)
+                    .channels()
+                    .build();
+            OrderNotificationRule allMuted = NotificationFixtures.orderRule()
+                    .topics(OrderNotificationTopic.FILLED)
+                    .channels(NotificationBusType.SOUND)
+                    .build();
+
+            config.muteChannels(NotificationBusType.SOUND)
+                    .setOrderRules(matchA, matchB, disabled, wrongTopic, emptyChannels, allMuted);
+            Order filled = OrderFixtures.buy("ENCHANTED_DIAMOND").price(1200.0).amount(64).placedAt(BASE_TIME_MS).filledAt(BASE_TIME_MS + 10).build();
+            ProfileKey key = profile.requireActiveProfile();
+
+            eventBus.post(new UserOrderEvent.Filled(filled, key));
+
+            var calls = engine.submissions(OrderNotificationSubject.class);
+            assertEquals(2, calls.size());
+            assertEquals(List.of(matchA.ruleId(), matchB.ruleId()),
+                    calls.stream().map(call -> call.subject().ruleId()).toList());
+            assertNotEquals(calls.get(0).subject().batchKey(), calls.get(1).subject().batchKey());
+            assertFalse(OrderNotificationHandler.isRuleEligible(null, OrderNotificationTopic.FILLED));
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("Position transitions and self-outbid policy")
+    class PositionTransitions {
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("transitionCases")
+        @DisplayName("classifies standing transitions according to previous state and ORDER_SELF_OUTBID")
+        void classifiesPositionTransitions(TransitionCase testCase) {
+            config.setSelfOutbid(testCase.selfOutbid())
+                    .addOrderRule(NotificationFixtures.orderRule()
+                            .topics(
+                                    OrderNotificationTopic.COMPETITIVE,
+                                    OrderNotificationTopic.MATCHED,
+                                    OrderNotificationTopic.OUTBID
+                            )
+                            .build());
+
+            Order order = OrderFixtures.buyOrder("ENCHANTED_DIAMOND", 1200.0, 64, BASE_TIME_MS);
+            ProfileKey key = profile.requireActiveProfile();
+
+            eventBus.post(new UserOrderPositionEvent(key, order, testCase.current(), testCase.previous()));
+
+            if (testCase.expectedTopic() == null) {
+                engine.assertNoSubmissions();
+            } else {
+                var calls = engine.submissions(OrderNotificationSubject.class);
+                assertEquals(1, calls.size());
+                assertEquals(testCase.expectedTopic(), calls.getFirst().subject().topic());
+            }
+        }
+
+        Stream<TransitionCase> transitionCases() {
+            var sole = NotificationFixtures.soleTopOfBook(64);
+            var sharedSelf = NotificationFixtures.sharedTopWithSelf(64, 128, 2);
+            var sharedExternal = NotificationFixtures.sharedTopWithExternal(64, 128, 2);
+            var outbid1 = NotificationFixtures.outbidBy(1);
+            var outbid2 = NotificationFixtures.outbidBy(2);
+
+            return Stream.of(
+                    new TransitionCase("initial observation (previous == null) suppressed",
+                            null, outbid1, false, null),
+                    new TransitionCase("unchanged outbid depth suppressed",
+                            outbid1, outbid2, false, null),
+                    new TransitionCase("COMPETITIVE -> OUTBID emits OUTBID",
+                            sole, outbid1, false, OrderNotificationTopic.OUTBID),
+                    new TransitionCase("OUTBID -> COMPETITIVE emits COMPETITIVE",
+                            outbid1, sole, false, OrderNotificationTopic.COMPETITIVE),
+                    new TransitionCase("COMPETITIVE -> MATCHED (external) emits MATCHED",
+                            sole, sharedExternal, false, OrderNotificationTopic.MATCHED),
+                    new TransitionCase("MATCHED -> OUTBID emits OUTBID",
+                            sharedExternal, outbid1, false, OrderNotificationTopic.OUTBID),
+                    new TransitionCase("COMPETITIVE -> sharedWithSelf suppressed when selfOutbid=false",
+                            sole, sharedSelf, false, null),
+                    new TransitionCase("COMPETITIVE -> sharedWithSelf emits MATCHED when selfOutbid=true",
+                            sole, sharedSelf, true, OrderNotificationTopic.MATCHED)
+            );
+        }
+
+        record TransitionCase(
+                String label,
+                @Nullable PricingPosition.PositionContext previous,
+                PricingPosition.PositionContext current,
+                boolean selfOutbid,
+                @Nullable OrderNotificationTopic expectedTopic
+        ) {
+            @Override
+            public String toString() {
+                return label;
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("Lifecycle events and co-op peer filtering")
+    class LifecycleAndCoopPeers {
+        @Test
+        @DisplayName("dispatches PartiallyFilled with filledDelta and Expired with zero delta")
+        void dispatchesPartialFillAndExpired() {
+            config.addOrderRule(NotificationFixtures.orderRule()
+                    .topics(OrderNotificationTopic.PARTIALLY_FILLED, OrderNotificationTopic.EXPIRED)
+                    .build());
+            ProfileKey key = profile.requireActiveProfile();
+            Order partial = OrderFixtures.buy("ENCHANTED_DIAMOND")
+                    .price(1200.0)
+                    .amount(64)
+                    .fill(16)
+                    .status(OrderStatus.FillState.of(16, 64, BASE_TIME_MS + 5))
+                    .placedAt(BASE_TIME_MS)
+                    .lastUpdatedAt(BASE_TIME_MS + 5)
+                    .build();
+            Order expired = OrderFixtures.sell("ENCHANTED_DIAMOND")
+                    .price(1300.0)
+                    .amount(64)
+                    .status(new OrderStatus.Expired(BASE_TIME_MS + 100, OrderStatus.FillState.of(0, 64, BASE_TIME_MS + 100)))
+                    .placedAt(BASE_TIME_MS)
+                    .lastUpdatedAt(BASE_TIME_MS + 100)
+                    .build();
+
+            eventBus.post(new UserOrderEvent.PartiallyFilled(partial, 16, key));
+            eventBus.post(new UserOrderEvent.Expired(expired, key));
+
+            var calls = engine.submissions(OrderNotificationSubject.class);
+            assertEquals(2, calls.size());
+            assertEquals(OrderNotificationTopic.PARTIALLY_FILLED, calls.get(0).subject().topic());
+            assertEquals(16, calls.get(0).subject().filledDelta());
+            assertEquals(OrderNotificationTopic.EXPIRED, calls.get(1).subject().topic());
+            assertEquals(0, calls.get(1).subject().filledDelta());
+        }
+
+        @Test
+        @DisplayName("filters confirmed co-op peer orders only when ORDER_IGNORE_COOP_PEERS is true")
+        void filtersConfirmedCoopPeersWhenEnabled() {
+            config.addOrderRule(NotificationFixtures.orderRule()
+                    .topics(OrderNotificationTopic.FILLED)
+                    .build());
+            ProfileKey key = profile.requireActiveProfile();
+            Order peerOrder = OrderFixtures.buy("ENCHANTED_DIAMOND").price(1200.0).amount(64).placedAt(BASE_TIME_MS).coopPeer("CoopMate").build();
+
+            config.setIgnoreCoopPeers(true);
+            eventBus.post(new UserOrderEvent.Filled(peerOrder, key));
+            engine.assertNoSubmissions();
+
+            config.setIgnoreCoopPeers(false);
+            eventBus.post(new UserOrderEvent.Filled(peerOrder, key));
+
+            var calls = engine.submissions(OrderNotificationSubject.class);
+            assertEquals(1, calls.size());
+            assertEquals(peerOrder, calls.getFirst().subject().order());
+        }
+    }
+}

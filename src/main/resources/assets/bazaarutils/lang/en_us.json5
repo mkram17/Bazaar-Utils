@@ -31,23 +31,6 @@
       }
     }],
 
-    "bazaar_flipper": [{
-      "text": "Bazaar Flipper",
-      "color": "gold",
-      "hover_event": {
-        "action": "show_text",
-        "value": [
-          { "text": "Bazaar Flipper\n", "color": "gold", "bold": true },
-          { "text": "An Account Upgrade that reduces tax\nand increases your active order limit.\n\n", "color": "gray" },
-          { "text": "↗ Click to open wiki", "color": "dark_gray", "italic": true }
-        ]
-      },
-      "click_event": {
-        "action": "open_url",
-        "url": "https://wiki.hypixel.net/Bazaar_Flipper"
-      }
-    }],
-
     "elizabeth": [{
       "text": "Elizabeth",
       "color": "light_purple",
@@ -78,14 +61,34 @@
   "bazaarutils.rconfig.ui.{}": {
     "constant.{}": {
       "search": "Search...",
-      "select": "Select"
+      "select": "Select",
+      "no_results": "No results",
+      "preview_sound": "Preview sound",
+      "stop_preview": "Stop preview"
     }
   },
 
-  "bazaarutils.hypixel.account_upgrades.bazaar_flipper.{}": {
-    "not_upgraded.label": "Not Upgraded",
-    "first_tier.label": "Bazaar Flipper I",
-    "second_tier.label": "Bazaar Flipper II"
+  "bazaarutils.hypixel.{}": {
+    "account_upgrades.bazaar_flipper.{}": {
+      "not_upgraded.label": "Not Upgraded",
+      "first_tier.label": "Bazaar Flipper I",
+      "second_tier.label": "Bazaar Flipper II"
+    },
+
+    "commands.bazaar.{}": {
+      "open_bazaar.{}": {
+        "label": "Open Bazaar",
+        "hint": "Open the Bazaar"
+      },
+      "open_orders.{}": {
+        "label": "Open Orders",
+        "hint": "Open the Manage Orders page"
+      },
+      "search_item.{}": {
+        "label": "Search Item",
+        "hint": "Search the item on the Bazaar"
+      }
+    }
   },
 
   "bazaarutils.config.{}": {
@@ -96,6 +99,11 @@
     "advanced_configuration_mode.{}": {
       "label": "Advanced Configuration Mode",
       "hint": "Certain feature customization is hidden away from a normal configuration of the mod as they're options generally of no interest. Here you can toggle to see and configure them as well."
+    },
+
+    "developer_mode.{}": {
+      "label": "Developer Mode",
+      "hint": "Global toggle for all developer related functionalities/utilities."
     },
 
     "automatic_updates.{}": {
@@ -141,6 +149,53 @@
       "runnable": "Reset",
       "confirm.title": "Reset all Bazaar Utils settings?",
       "confirm.message": "Every setting returns to its default. Bookmarks, tracked orders and daily limits are kept."
+    },
+
+    "audio_source.{}": {
+      "ui.{}": {
+        "label": "UI",
+        "hint": "UI Volume"
+      },
+      "master.{}": {
+        "label": "Master",
+        "hint": "Master Volume"
+      },
+      "players.{}": {
+        "label": "Players",
+        "hint": "Players Volume"
+      },
+      "ambient.{}": {
+        "label": "Ambient",
+        "hint": "Ambient/Environment Volume"
+      },
+      "voice.{}": {
+        "label": "Voice",
+        "hint": "Narrator/Voice Volume"
+      },
+      "blocks.{}": {
+        "label": "Blocks",
+        "hint": "Blocks Volume"
+      },
+      "hostile.{}": {
+        "label": "Hostile",
+        "hint": "Hostile Mobs Volume"
+      },
+      "neutral.{}": {
+        "label": "Friendly Mobs",
+        "hint": "Friendly Mobs Volume"
+      },
+      "weather.{}": {
+        "label": "Weather",
+        "hint": "Weather Volume"
+      },
+      "records.{}": {
+        "label": "Jukebox/Note Blocks",
+        "hint": "Jukebox/Note Blocks Volume"
+      },
+      "music.{}": {
+        "label": "Music",
+        "hint": "Music Volume"
+      }
     },
 
     "chat.{}": {
@@ -224,11 +279,19 @@
           },
           "pricing_position.{}": {
             "label": "Pricing Position",
-            "hint": "The strategy with which to calculate the price to bid per item\n\nCOMPETITIVE: The bid will be +0.1 the current best offer on the market\nMATCHED: The bid will be equal to that of the current best offer on the market\nOUTBID: The bid will be -0.1 the current best offer on the market"
+            "hint": "The strategy with which to calculate the unit price relative to top of book\n\nCOMPETITIVE: Improves on the current best order by 0.1 coins (+0.1 for buys, -0.1 for sells)\nMATCHED: Matches the current best order on the market\nOUTBID: Steps behind the current best order by 0.1 coins (-0.1 for buys, +0.1 for sells)"
           },
           "fixed_amount.{}": {
             "label": "Fixed Amount",
             "hint": "The amount which will be used if FIXED is set as the amount strategy."
+          },
+          "self_outbid.{}": {
+            "label": "Self Outbid",
+            "hint": "When you're already the sole top-of-book order, stepping past yourself gains you nothing in the queue and only costs coins. Leave this off and the helper holds steady when you're already ahead. Enable it to always price competitively, even against your own orders."
+          },
+          "empty_market_price.{}": {
+            "label": "Empty Market Price",
+            "hint": "When the order book has no resting orders on this side, the helper has no live market price to reference. Set this to a fallback reference price — your pricing position offset and bounds are applied on top of it."
           }
         }
       },
@@ -300,6 +363,16 @@
         "style.{}": {
           "label": "Highlight Style",
           "hint": "Determines how the status colors are rendered on your order slots."
+        },
+
+        "self_outbid.{}": {
+          "label": "Self Outbid",
+          "hint": "By default, your own volume at a price level doesn't count against you — so a spot you hold alone still shows as COMPETITIVE. Enable this if you'd rather any shared price level report MATCHED regardless of who owns the volume."
+        },
+
+        "settled_color.{}": {
+          "label": "Settled Color",
+          "hint": "The color to highlight orders which have been fully filled or have expired and are awaiting flip or claim.",
         },
 
         "competitive_color.{}": {
@@ -451,42 +524,210 @@
       "category.label": "Notifications",
       "category.hint": "Configurations for the notifications pushed by the mod",
 
-      "separator.order_notifications.label": "Order Notifications",
-      "order_notifications.{}": {
-        "label": "Order Notifications",
-        "hint": "Enables notifications related to the status of your Bazaar orders.",
-        "outbid.{}": {
-          "label": "Order Outbidded",
-          "hint": "Configures the notification shown when your order is outbid."
+      "separator.{}": {
+        "introductory.label": "Notifications",
+        "batching.{}": {
+          "label": "Batching",
+          "hint": "Coalesces bursts of matching events into a single summary notification."
         },
-        "filled.{}": {
-          "label": "Order Filled",
-          "hint": "Configures the notification shown when your order is filled."
+        "order_notifications.{}": {
+          "label": "Order Notifications",
+          "hint": "Filtering and notification rules for Bazaar order events."
         }
       },
 
-      "notification.{}": {
-        "enabled.{}": {
-          "label": "Enabled",
-          "hint": "Whether the notification will be produced."
-        },
-        "auto_open_bazaar.label": "Auto Open Bazaar",
-        "emit_chat_message.label": "Emit Chat Message",
-        "emit_client_sound.label": "Emit Client Sound"
-      }
-    },
-
-    "developer.{}": {
-      "category.label": "Developer Config",
-      "category.hint": "Developer configurations & toggleable tools of the mod",
       "enabled.{}": {
         "label": "Enabled",
-        "hint": "Global toggle for all developer features and utilities."
+        "hint": "Master switch for all notifications pushed by Bazaar Utils."
       },
-      "disable_error_notifications.label": "Disable Error Notifications",
-      "debug_messages.{}": {
-        "label": "Debug Messages",
-        "hint": "Configures debug messages sent to chat regarding mod routines and state"
+      "muted_channels.{}": {
+        "label": "Muted Channels",
+        "hint": "Temporarily silence selected output channels across all notifications without editing individual rules."
+      },
+
+      "channels.{}": {
+        "label": "Channel Defaults",
+        "hint": "Shared presentation and delivery defaults across all notification channels.",
+        "separator.{}": {
+          "sound.{}": {
+            "label": "Sound Channel \uD83D\uDD09",
+            "hint": "Global volume multiplier and audio mixer category for notification sounds."
+          },
+          "toast.{}": {
+            "label": "Toast Channel \uD83D\uDD14",
+            "hint": "Shared display settings for native Minecraft toast banners."
+          },
+          "os.{}": {
+            "label": "OS Notification \uD83D\uDDA5",
+            "hint": "Shared delivery settings for native desktop notifications."
+          }
+        },
+        "master_sound_volume.{}": {
+          "label": "Master Sound Volume",
+          "hint": "Global volume multiplier applied on top of each rule's configured sound volume."
+        },
+        "audio_source.{}": {
+          "label": "Audio Source",
+          "hint": "Minecraft sound mixer category used for notification playback."
+        },
+        "toast_duration_ms.{}": {
+          "label": "Toast Duration (ms)",
+          "hint": "How long (ms) toast banners remain visible before sliding away."
+        },
+        "os_only_when_unfocused.{}": {
+          "label": "Only When Unfocused",
+          "hint": "Only send desktop notifications while the Minecraft window is not focused."
+        }
+      },
+
+      "batching.{}": {
+        "enabled.{}": {
+          "label": "Enable Batching",
+          "hint": "Coalesce bursts of notifications for the same topic into a single summary."
+        },
+        "window_ms.{}": {
+          "label": "Batch Quiet Window (ms)",
+          "hint": "Quiet period (ms) before a burst window flushes."
+        },
+        "max_wait_ms.{}": {
+          "label": "Batch Max Wait (ms)",
+          "hint": "Maximum total wait (ms) before a busy window is forced to flush."
+        },
+        "max_size.{}": {
+          "label": "Batch Max Size",
+          "hint": "Maximum number of events combined into a single batched notification."
+        }
+      },
+
+      "order_notifications.{}": {
+        "label": "Enabled",
+        "hint": "Produces notifications across configurable channels in response to Bazaar order events.",
+        "only_on_skyblock.{}": {
+          "label": "Only On SkyBlock",
+          "hint": "Only fire order notifications while you are on SkyBlock."
+        },
+        "ignore_coop_peers.{}": {
+          "label": "Ignore Co-op Peers",
+          "hint": "Ignore orders confirmed to belong to co-op members."
+        },
+        "only_current_profile.{}": {
+          "label": "Only Current Profile",
+          "hint": "Only fire order notifications for your currently active SkyBlock profile."
+        },
+        "self_outbid.{}": {
+          "label": "Self Outbid",
+          "hint": "Count your own orders at the same price level as external competition when classifying position."
+        },
+        "rules.{}": {
+          "label": "Order Notification Rules",
+          "hint": "Each rule selects which order events trigger it and which channels deliver it. Multiple rules may match the same event."
+        }
+      },
+
+      "rule.{}": {
+        "separator.{}": {
+          "chat_channel.{}": {
+            "label": "Chat Channel \uD83D\uDCAC",
+            "hint": "Settings for the in-game chat notification."
+          },
+          "sound_channel.{}": {
+            "label": "Sound Channel \uD83D\uDD09",
+            "hint": "Sound selection and playback settings."
+          },
+          "command_channel.{}": {
+            "label": "Auto Command \uD83D\uDD27",
+            "hint": "Command executed automatically when this rule triggers."
+          }
+        },
+
+        "enabled.{}": {
+          "label": "Enabled",
+          "hint": "Whether this notification rule is active."
+        },
+        "topics.{}": {
+          "label": "Topics",
+          "hint": "Order lifecycle events that trigger this rule."
+        },
+        "channels.{}": {
+          "label": "Channels",
+          "hint": "Output channels that deliver this rule."
+        },
+        "batch.{}": {
+          "label": "Batch Burst Events",
+          "hint": "Allow this rule to coalesce rapid bursts using the global batching settings."
+        },
+        "click_command.{}": {
+          "label": "Click Command",
+          "hint": "Command executed when clicking the chat notification."
+        },
+        "sound_id.{}": {
+          "label": "Sound",
+          "hint": "Sound event identifier played when this rule triggers."
+        },
+        "sound_volume.{}": {
+          "label": "Sound Volume",
+          "hint": "Volume at which the notification sound plays."
+        },
+        "sound_pitch.{}": {
+          "label": "Sound Pitch",
+          "hint": "Pitch multiplier for the notification sound."
+        },
+        "auto_command.{}": {
+          "label": "Executed Command",
+          "hint": "Command executed automatically when this rule triggers."
+        }
+      },
+
+      "channel.{}": {
+        "toast.{}": {
+          "label": "Toast",
+          "hint": "Displays a native Minecraft toast banner in the top-right corner."
+        },
+        "chat.{}": {
+          "label": "Chat",
+          "hint": "Posts a formatted message with a clickable manage-orders action to chat."
+        },
+        "sound.{}": {
+          "label": "Sound",
+          "hint": "Plays the configured notification sound."
+        },
+        "os.{}": {
+          "label": "OS Notification",
+          "hint": "Sends a native desktop notification via LWJGL TinyFileDialogs."
+        },
+        "command.{}": {
+          "label": "Auto Command",
+          "hint": "Automatically runs the configured command."
+        }
+      },
+
+      "order.{}": {
+        "topic.{}": {
+          "competitive.{}": {
+            "label": "Competitive",
+            "hint": "Your order is the best offer on the book with no external orders ahead or at the same price."
+          },
+          "matched.{}": {
+            "label": "Matched",
+            "hint": "Your order is at the top of the book but matched by other orders at the same price."
+          },
+          "outbid.{}": {
+            "label": "Outbid",
+            "hint": "Your order has been outbid by another order."
+          },
+          "filled.{}": {
+            "label": "Filled",
+            "hint": "Your order has completely filled and is ready to claim."
+          },
+          "partially_filled.{}": {
+            "label": "Partially Filled",
+            "hint": "Your order has been partially filled."
+          },
+          "expired.{}": {
+            "label": "Expired",
+            "hint": "Your order expired before filling."
+          }
+        }
       }
     }
   }

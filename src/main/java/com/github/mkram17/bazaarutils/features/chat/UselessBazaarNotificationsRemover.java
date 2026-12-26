@@ -3,16 +3,17 @@ package com.github.mkram17.bazaarutils.features.chat;
 import com.github.mkram17.bazaarutils.config.features.chat.ChatConfig;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.teamresourceful.resourcefulconfig.api.types.info.TooltipProvider;
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.chat.ChatReceivedEvent;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 
@@ -31,7 +32,7 @@ public class UselessBazaarNotificationsRemover extends BUListener implements Tog
         @Getter
         private final String message;
 
-        TransientBazaarMessages(String message) {
+        TransientBazaarMessages(@NotNull String message) {
             this.message = message;
         }
 
@@ -57,14 +58,14 @@ public class UselessBazaarNotificationsRemover extends BUListener implements Tog
     @Subscription
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
-    private void onChat(ChatReceivedEvent.Pre event) {
+    private void onChat(@NotNull ChatReceivedEvent.Pre event) {
         String message = event.getText();
 
         if (isNotificationUseless(message)) {
             if (firstTimeRemoved) {
                 firstTimeRemoved = false;
 
-                Util.tickExecuteLater(2, () -> PlayerActionUtil.notifyAll("TIP - Useless Bazaar notifications such as \"Putting goods in escrow...\" are removed by default! " +
+                TickScheduler.schedule(2, () -> PlayerChat.info("TIP - Useless Bazaar notifications such as \"Putting goods in escrow...\" are removed by default! " +
                         "To disable this feature, uncheck the \"Remove Useless Bazaar Notifications\" option in the Bazaar Utils settings."));
             }
 
@@ -72,7 +73,7 @@ public class UselessBazaarNotificationsRemover extends BUListener implements Tog
         }
     }
 
-    private boolean isNotificationUseless(String message) {
+    private boolean isNotificationUseless(@NotNull String message) {
         return Arrays.stream(getExcludedNotifications()).anyMatch(n -> message.contains(n.getMessage()));
     }
 }
