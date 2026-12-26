@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -33,6 +34,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
     private final Map<Screen, ScreenType> screenTypes = new IdentityHashMap<>();
     private final Map<Integer, Order> seededRenderedOrders = new LinkedHashMap<>();
     private final AtomicReference<ScreenManager> activeScreenManager = new AtomicReference<>();
+    private final AtomicInteger orderLookupCount = new AtomicInteger();
 
     private @Nullable ScreenManager screenManager;
     private @Nullable RenderedOrdersAPI.State renderedOrders;
@@ -67,7 +69,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
 
             RenderedOrdersAPI.State state = new RenderedOrdersAPI.State();
             this.renderedOrders = state;
-            this.renderedOrdersMock = routeRenderedOrdersApi(state);
+            this.renderedOrdersMock = routeRenderedOrdersApi(state, orderLookupCount);
         } catch (Throwable failure) {
             close();
             throw failure;
@@ -124,6 +126,15 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         return renderedOrders;
     }
 
+    public int orderLookupCount() {
+        return orderLookupCount.get();
+    }
+
+    public @NotNull BazaarScreenFixture resetLookupCounts() {
+        orderLookupCount.set(0);
+        return this;
+    }
+
     // ── JUnit Callbacks ───────────────────────────────────────────────────
 
     @Override
@@ -157,6 +168,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
     private void clearState() {
         screenTypes.clear();
         seededRenderedOrders.clear();
+        orderLookupCount.set(0);
     }
 
     private static MockedStatic<ScreenManager> routeScreenManager(@NotNull AtomicReference<ScreenManager> managerRef) {
@@ -165,10 +177,16 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         return mock;
     }
 
-    private static MockedStatic<RenderedOrdersAPI> routeRenderedOrdersApi(@NotNull RenderedOrdersAPI.State state) {
+    private static MockedStatic<RenderedOrdersAPI> routeRenderedOrdersApi(
+            @NotNull RenderedOrdersAPI.State state,
+            @NotNull AtomicInteger orderLookupCount
+    ) {
         MockedStatic<RenderedOrdersAPI> mock = Mockito.mockStatic(RenderedOrdersAPI.class);
         mock.when(() -> RenderedOrdersAPI.get(Mockito.anyInt()))
-                .thenAnswer(invocation -> state.get(invocation.getArgument(0, Integer.class)));
+                .thenAnswer(invocation -> {
+                    orderLookupCount.incrementAndGet();
+                    return state.get(invocation.getArgument(0, Integer.class));
+                });
         mock.when(RenderedOrdersAPI::bySlot).thenAnswer(invocation -> state.bySlot());
         mock.when(RenderedOrdersAPI::orders).thenAnswer(invocation -> state.orders());
         mock.when(RenderedOrdersAPI::key).thenAnswer(invocation -> state.key());
