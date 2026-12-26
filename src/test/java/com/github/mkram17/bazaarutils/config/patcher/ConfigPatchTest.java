@@ -5,6 +5,8 @@ import com.github.mkram17.bazaarutils.config.patcher.ops.MovePatch;
 import com.github.mkram17.bazaarutils.config.patcher.ops.RemovePatch;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -13,6 +15,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
+@DisplayName("Config patch operations")
 class ConfigPatchTest {
     @Test
     void movingANestedSettingPreservesItsValueAndUnrelatedSettings() {
