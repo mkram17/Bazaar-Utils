@@ -86,23 +86,12 @@ val autoUpdateVersion = deps["autoupdate_version"]
 val skyblockerVersion = deps["skyblocker_version"]
 
 group = property("maven_group")!!
-val versionNumber = property("mod_version").toString().trim()
-val releaseChannel = property("mod_release_channel").toString().trim().ifEmpty { "stable" }.lowercase()
+val releaseChannel = rootProject.extra["modReleaseChannel"] as String
+val semverVersion = rootProject.extra["modSemverVersion"] as String
+val jarVersion = "$semverVersion-mc$mcVersion"
 
-require(releaseChannel in setOf("stable", "beta", "alpha")) {
-    "mod_release_channel must be one of: stable, beta, alpha"
-}
-val preReleaseNumber = property("mod_prerelease_number").toString().trim().toIntOrNull()
-    ?: error("mod_prerelease_number must be a valid integer")
-
-require(preReleaseNumber >= 0) {
-    "mod_prerelease_number must be >= 0, got $preReleaseNumber"
-}
-
-val prereleaseSuffix = if (preReleaseNumber == 0) "" else ".$preReleaseNumber"
-val releaseLabel = "$versionNumber-$releaseChannel$prereleaseSuffix"
-
-version = "$releaseLabel+mc$mcVersion"
+// Valid SemVer 2.0.0 with MC build metadata (ignored in Fabric SemanticVersion precedence)
+version = "$semverVersion+mc$mcVersion"
 
 val mockitoAgent by configurations.creating
 
@@ -166,8 +155,12 @@ dependencies {
     implementation("io.wispforest:owo-lib:$owoLibVersion")
 
     // Auto Update Library
-    implementation("moe.nea:libautoupdate:$autoUpdateVersion")
-    shadow("moe.nea:libautoupdate:$autoUpdateVersion")
+    implementation("moe.nea:libautoupdate:$autoUpdateVersion") {
+        exclude(group = "com.google.code.gson")
+    }
+    shadow("moe.nea:libautoupdate:$autoUpdateVersion") {
+        exclude(group = "com.google.code.gson")
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -226,13 +219,21 @@ tasks.register<Test>("testUnit") {
 }
 
 tasks.jar {
+    archiveVersion.set(jarVersion)
     archiveClassifier.set("plain")
 }
 
+tasks.named<Jar>("sourcesJar") {
+    archiveVersion.set(jarVersion)
+}
+
 tasks.shadowJar {
+    archiveVersion.set(jarVersion)
     archiveClassifier.set("")
 
     configurations = listOf(project.configurations.shadow.get())
+
+    relocate("moe.nea.libautoupdate", "com.github.mkram17.bazaarutils.deps.libautoupdate")
 
     filesMatching("META-INF/services/**") {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
@@ -265,13 +266,13 @@ publishMods {
 
     type = when (releaseChannel) {
         "alpha" -> ALPHA
-        "beta" -> BETA
+        "beta", "rc" -> BETA
         else -> STABLE
     }
     modLoaders.add("fabric")
     changelog = rootProject.file("UPDATES.MD").readText()
-    displayName = "Bazaar Utils v$releaseLabel for $mcVersion"
-    dryRun = true
+    displayName = "Bazaar Utils v$semverVersion for $mcVersion"
+    dryRun.set(providers.gradleProperty("publishDryRun").map(String::toBoolean).orElse(true))
 
     modrinth {
         accessToken = providers.environmentVariable("MODRINTH_TOKEN")
@@ -288,7 +289,7 @@ publishMods {
         tagName = "v" + project.version.toString()
         type = when (releaseChannel) {
             "alpha" -> ALPHA
-            "beta" -> BETA
+            "beta", "rc" -> BETA
             else -> STABLE
         }
     }
