@@ -7,6 +7,10 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.StateItemGroup;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundRef;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -17,16 +21,27 @@ import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface ItemButton extends AbstractItemModifier {
+public interface ItemButton extends AbstractItemModifier, SoundHolder {
     Item DEFAULT_ITEM = Items.BARRIER;
     ItemStackTemplate DEFAULT_TEMPLATE = new ItemStackTemplate(DEFAULT_ITEM);
 
-    float BUTTON_VOLUME = 0.2f;
     Holder<SoundEvent> BUTTON_SOUND = SoundEvents.UI_BUTTON_CLICK;
+    SoundCue DEFAULT_CLICK_SOUND = SoundCue.ui(BUTTON_SOUND, SoundHolder.DEFAULT_VOLUME);
+
+    @Override
+    default SoundRef getSoundRef() {
+        return SoundRef.of(BUTTON_SOUND);
+    }
+
+    @Override
+    default AudioSource getAudioSource() {
+        return AudioSource.UI;
+    }
 
     int getSlotIndex();
     ItemRef getItemRef();
@@ -85,11 +100,11 @@ public interface ItemButton extends AbstractItemModifier {
                 });
     }
 
-    default ItemStack resolveStack() {
+    default @NotNull ItemStack resolveStack() {
         return resolveTemplate().create();
     }
 
-    default ItemStackTemplate resolveTemplate() {
+    default @NotNull ItemStackTemplate resolveTemplate() {
         return switch (getItemRef()) {
             case ItemRef.Direct(ItemStackTemplate template) -> template;
             case ItemRef.ById(var id) -> resolveId(id.get());
@@ -97,13 +112,13 @@ public interface ItemButton extends AbstractItemModifier {
         };
     }
 
-    private static ItemStackTemplate resolveId(String rawId) {
+    private static @NotNull ItemStackTemplate resolveId(@NotNull String rawId) {
         ItemStackTemplate resolved = ItemsRepo.resolveTemplate(rawId);
 
         return resolved != null ? resolved : DEFAULT_TEMPLATE;
     }
 
-    private static <S> ItemStackTemplate resolveStatefulTemplate(ItemRef.Stateful<S> stateful) {
+    private static <S> @NotNull ItemStackTemplate resolveStatefulTemplate(@NotNull ItemRef.Stateful<S> stateful) {
         ItemStackTemplate resolved = stateful.source()
                 .map(source -> switch (source) {
                     case ItemRef.Direct(ItemStackTemplate template) -> template;
