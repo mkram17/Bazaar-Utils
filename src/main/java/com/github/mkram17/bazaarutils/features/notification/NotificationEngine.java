@@ -23,6 +23,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -35,24 +36,28 @@ import java.util.stream.Collectors;
 public final class NotificationEngine extends BUListener {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(NotificationEngine.class);
 
-    private static final Clock CLOCK = Clock.systemUTC();
-    private static final NotificationBatchBuffer BUFFER = new NotificationBatchBuffer(CLOCK);
-    private static final NotificationDispatcher DISPATCHER = new NotificationDispatcher(CLOCK);
+    private static final State STATE = new State(Clock.systemUTC(), NotificationBus.builtIn());
+
+    private final @NotNull State state;
 
     public NotificationEngine() {
-        DISPATCHER.registerAll(NotificationBus.builtIn());
-        LOG.debug("NotificationEngine initialized — {} buses registered", DISPATCHER.registeredBusTypes().size());
+        this(STATE);
+    }
+
+    public NotificationEngine(@NotNull State state) {
+        this.state = state;
+        LOG.debug("NotificationEngine initialized — {} buses registered", state.dispatcher().registeredBusTypes().size());
     }
 
     @Override
     protected void registerFabricEvents() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> drainExpiredOnClientThread());
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BUFFER.clear());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> state.drainExpired());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> state.clear());
     }
 
     @Subscription
     public void onProfileChange(@NotNull ProfileChangeEvent ignored) {
-        flushAll();
+        state.flushAll();
     }
 
     public static <S extends NotificationSubject> void submit(
@@ -60,12 +65,7 @@ public final class NotificationEngine extends BUListener {
             @NotNull NotificationRoute route,
             @NotNull NotificationBatchBuffer.Renderer<S> renderer
     ) {
-        if (!NotificationsConfig.NOTIFICATIONS_TOGGLE || route.enabledBuses().isEmpty()) {
-            return;
-        }
-
-        runOnClientThread(() -> BUFFER.submit(subject, route, renderer)
-                .ifPresent(NotificationEngine::dispatchAndTrace));
+        STATE.submit(subject, route, renderer);
     }
 
     public static void evict(
@@ -73,7 +73,7 @@ public final class NotificationEngine extends BUListener {
             @NotNull Object entityKey,
             @NotNull Predicate<NotificationTopic> topicFilter
     ) {
-        runOnClientThread(() -> BUFFER.evict(subjectType, entityKey, topicFilter));
+        STATE.evict(subjectType, entityKey, topicFilter);
     }
 
     public static void evict(
@@ -82,74 +82,152 @@ public final class NotificationEngine extends BUListener {
             @NotNull Predicate<Object> routeKeyFilter,
             @NotNull Predicate<NotificationTopic> topicFilter
     ) {
-        runOnClientThread(() -> BUFFER.evict(subjectType, entityKey, routeKeyFilter, topicFilter));
+        STATE.evict(subjectType, entityKey, routeKeyFilter, topicFilter);
     }
 
     public static void flushAll() {
-        runOnClientThread(() -> {
-            for (NotificationBatchBuffer.ReadyNotification ready : BUFFER.flushAll()) {
-                dispatchAndTrace(ready);
-            }
-        });
-    }
-
-    private static void drainExpiredOnClientThread() {
-        for (NotificationBatchBuffer.ReadyNotification ready : BUFFER.drainExpired()) {
-            dispatchAndTrace(ready);
-        }
-    }
-
-    private static void runOnClientThread(@NotNull Runnable action) {
-        Minecraft client = Minecraft.getInstance();
-        if (client == null || client.isSameThread()) {
-            action.run();
-        } else {
-            client.execute(action);
-        }
-    }
-
-    private static void dispatchAndTrace(@NotNull NotificationBatchBuffer.ReadyNotification ready) {
-        NotificationDispatcher.Trace trace = DISPATCHER.dispatch(ready);
-        LOG.debug("Dispatched {}", trace);
+        STATE.flushAll();
     }
 
     @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.NOTIFICATIONS.live(
-            DebugDumpTopic.NOTIFICATIONS.documentTitle() + " (last " + NotificationDispatcher.TRACE_HISTORY_CAPACITY + ")",
-            dump -> {
-                List<NotificationBatchBuffer.Window> activeWindows = BUFFER.activeWindows();
-                dump.field("Buses", DISPATCHER.registeredBusTypes().stream()
-                        .map(NotificationBusType::id)
-                        .collect(Collectors.joining(", ")));
-                dump.field("Active Windows", activeWindows.size());
-                dump.field("Totals", "dispatched=%d, delivered=%d, skipped=%d, failed=%d, admissionSkipped=%d".formatted(
-                        DISPATCHER.totalDispatched(),
-                        DISPATCHER.totalDelivered(),
-                        DISPATCHER.totalSkipped(),
-                        DISPATCHER.totalFailed(),
-                        BUFFER.totalAdmissionSkipped()));
+    public static final DebugDumpEntry DUMP = STATE.dumpEntry();
 
-                if (!activeWindows.isEmpty()) {
-                    dump.list("Active Batch Windows", activeWindows, (list, window) ->
-                            list.item(window.describe(), item -> {
-                                item.field("openedAt", TimeUtil.formatTimestampWithAge(window.openedAt().toEpochMilli()));
-                                item.field("lastUpdatedAt", TimeUtil.formatTimestampWithAge(window.lastUpdatedAt().toEpochMilli()));
-                                item.field("subjects", window.subjectCount());
-                            }));
-                }
+    /**
+     * Self-contained notification runtime owning a {@link NotificationBatchBuffer} and
+     * {@link NotificationDispatcher} bound to a specific {@link Clock} and set of buses.
+     */
+    public static final class State {
+        private final @NotNull NotificationBatchBuffer buffer;
+        private final @NotNull NotificationDispatcher dispatcher;
 
-                dump.list("Recent Dispatches (newest -> oldest)", DISPATCHER.recentTraces(), (list, trace) -> {
-                    String header = "[%s] %s".formatted(
-                            TimeUtil.formatTimestampWithAge(trace.dispatchedAt().toEpochMilli()),
-                            trace.topic().id());
-                    list.item(header, item -> {
-                        item.field("batchSize", trace.batchSize());
-                        item.field("flushReason", trace.flushReason().name().toLowerCase());
-                        for (NotificationDispatcher.Trace.BusOutcome outcome : trace.outcomes()) {
-                            item.field(outcome.busType().id(), outcome.describe());
-                        }
-                    });
-                });
+        public State(@NotNull Clock clock, @NotNull Collection<? extends NotificationBus<?>> buses) {
+            this.buffer = new NotificationBatchBuffer(clock);
+            this.dispatcher = new NotificationDispatcher(clock);
+            this.dispatcher.registerAll(buses);
+        }
+
+        public @NotNull NotificationBatchBuffer buffer() {
+            return buffer;
+        }
+
+        public @NotNull NotificationDispatcher dispatcher() {
+            return dispatcher;
+        }
+
+        public <S extends NotificationSubject> void submit(
+                @NotNull S subject,
+                @NotNull NotificationRoute route,
+                @NotNull NotificationBatchBuffer.Renderer<S> renderer
+        ) {
+            if (!NotificationsConfig.NOTIFICATIONS_TOGGLE || route.enabledBuses().isEmpty()) {
+                return;
             }
-    );
+
+            runOnClientThread(() -> buffer.submit(subject, route, renderer)
+                    .ifPresent(this::dispatchAndTrace));
+        }
+
+        public void evict(
+                @NotNull Class<? extends NotificationSubject> subjectType,
+                @NotNull Object entityKey,
+                @NotNull Predicate<NotificationTopic> topicFilter
+        ) {
+            runOnClientThread(() -> buffer.evict(subjectType, entityKey, topicFilter));
+        }
+
+        public void evict(
+                @NotNull Class<? extends NotificationSubject> subjectType,
+                @NotNull Object entityKey,
+                @NotNull Predicate<Object> routeKeyFilter,
+                @NotNull Predicate<NotificationTopic> topicFilter
+        ) {
+            runOnClientThread(() -> buffer.evict(subjectType, entityKey, routeKeyFilter, topicFilter));
+        }
+
+        public void flushAll() {
+            runOnClientThread(() -> {
+                for (NotificationBatchBuffer.ReadyNotification ready : buffer.flushAll()) {
+                    dispatchAndTrace(ready);
+                }
+            });
+        }
+
+        private static void runOnClientThread(@NotNull Runnable action) {
+            Minecraft client = Minecraft.getInstance();
+            if (client == null || client.isSameThread()) {
+                action.run();
+            } else {
+                client.execute(action);
+            }
+        }
+
+        public void drainExpired() {
+            for (NotificationBatchBuffer.ReadyNotification ready : buffer.drainExpired()) {
+                dispatchAndTrace(ready);
+            }
+        }
+
+        public void clear() {
+            buffer.clear();
+        }
+
+        private void dispatchAndTrace(@NotNull NotificationBatchBuffer.ReadyNotification ready) {
+            NotificationDispatcher.Trace trace = dispatcher.dispatch(ready);
+            LOG.debug("Dispatched {}", trace);
+        }
+
+        public @NotNull DebugDumpEntry dumpEntry() {
+            return DebugDumpTopic.NOTIFICATIONS.live(
+                    DebugDumpTopic.NOTIFICATIONS.documentTitle() + " (last " + NotificationDispatcher.TRACE_HISTORY_CAPACITY + ")",
+                    dump -> {
+                        List<NotificationBatchBuffer.Window> activeWindows = buffer.activeWindows();
+                        List<NotificationBatchBuffer.AdmissionSkip> admissionSkips = buffer.recentAdmissionSkips();
+                        dump.field("Buses", dispatcher.registeredBusTypes().stream()
+                                .map(NotificationBusType::id)
+                                .collect(Collectors.joining(", ")));
+                        dump.field("Active Windows", activeWindows.size());
+                        dump.field("Totals", "dispatched=%d, delivered=%d, skipped=%d, failed=%d, admissionSkipped=%d".formatted(
+                                dispatcher.totalDispatched(),
+                                dispatcher.totalDelivered(),
+                                dispatcher.totalSkipped(),
+                                dispatcher.totalFailed(),
+                                buffer.totalAdmissionSkipped()));
+
+                        if (!activeWindows.isEmpty()) {
+                            dump.list("Active Batch Windows", activeWindows, (list, window) ->
+                                    list.item(window.describe(), item -> {
+                                        item.field("openedAt", TimeUtil.formatTimestampWithAge(window.openedAt().toEpochMilli()));
+                                        item.field("lastUpdatedAt", TimeUtil.formatTimestampWithAge(window.lastUpdatedAt().toEpochMilli()));
+                                        item.field("subjects", window.subjectCount());
+                                    }));
+                        }
+
+                        if (!admissionSkips.isEmpty()) {
+                            dump.list("Recent Admission Skips (newest -> oldest)", admissionSkips, (list, skip) -> {
+                                String header = "[%s] %s".formatted(
+                                        TimeUtil.formatTimestampWithAge(skip.skippedAt().toEpochMilli()),
+                                        skip.topic().id());
+                                list.item(header, item -> {
+                                    item.field("subject", skip.subject());
+                                    item.field("condition", skip.condition());
+                                });
+                            });
+                        }
+
+                        dump.list("Recent Dispatches (newest -> oldest)", dispatcher.recentTraces(), (list, trace) -> {
+                            String header = "[%s] %s".formatted(
+                                    TimeUtil.formatTimestampWithAge(trace.dispatchedAt().toEpochMilli()),
+                                    trace.topic().id());
+                            list.item(header, item -> {
+                                item.field("batchSize", trace.batchSize());
+                                item.field("flushReason", trace.flushReason().name().toLowerCase());
+                                for (NotificationDispatcher.Trace.BusOutcome outcome : trace.outcomes()) {
+                                    item.field(outcome.busType().id(), outcome.describe());
+                                }
+                            });
+                        });
+                    }
+            );
+        }
+    }
 }
