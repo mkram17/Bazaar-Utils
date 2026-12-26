@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
@@ -14,6 +15,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -82,6 +84,28 @@ public final class StubContainer extends SimpleContainer {
 
     public @NotNull ContainerScreen asContainerScreen(@NotNull Inventory playerInventory) {
         return createContainerScreen(playerInventory);
+    }
+
+    public static @NotNull InventoryScreen asInventoryScreen(@NotNull Inventory playerInventory) {
+        InventoryMenu menu = Mockito.mock(InventoryMenu.class, Mockito.withSettings().stubOnly());
+        NonNullList<Slot> slots = NonNullList.create();
+        for (int i = 0; i < PLAYER_INVENTORY_SIZE; i++) {
+            Slot slot = new Slot(playerInventory, i, 0, 0);
+            slot.index = i;
+            slots.add(slot);
+        }
+        MinecraftClientReflection.setMenuSlots(menu, slots);
+
+        InventoryScreen screen = Mockito.mock(InventoryScreen.class, Mockito.withSettings().stubOnly());
+        Mockito.when(screen.getMenu()).thenReturn(menu);
+        return screen;
+    }
+
+    public static @NotNull Slot inventorySlot(@NotNull InventoryScreen screen, int playerSlotIndex) {
+        return screen.getMenu().slots.stream()
+                .filter(slot -> slot.container instanceof Inventory && slot.getContainerSlot() == playerSlotIndex)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No inventory slot at index " + playerSlotIndex));
     }
 
     public static @NotNull Inventory stubPlayerInventory() {
