@@ -6,6 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,11 +18,11 @@ public interface DebuggableItemModifier extends AbstractItemModifier {
     /** Each debuggable modifier gates itself on its own developer tool configuration. */
     boolean isDebugEnabled();
 
-    default boolean appliesToDebug(@NotNull ItemStack stack, @Nullable ScreenContext context) {
-        return appliesTo(stack);
+    default boolean appliesToDebug(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+        return appliesTo(stack, slot, context);
     }
 
-    Result appendDebugTooltip(@NotNull ItemStack stack, @NotNull List<Component> tooltip, @Nullable ScreenContext context);
+    Result appendDebugTooltip(@NotNull ItemStack stack, @NotNull List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context);
 
     static boolean isAltDown() {
         return McScreen.INSTANCE.isAltDown();

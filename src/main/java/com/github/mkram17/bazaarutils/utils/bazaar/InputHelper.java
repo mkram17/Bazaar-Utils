@@ -84,7 +84,7 @@ public abstract class InputHelper<T> implements ItemButton {
             return Result.CANCELLED;
         }
 
-        PlayerController.playSound(BUTTON_SOUND, BUTTON_VOLUME);
+        PlayerController.playSound(this);
 
         handleAction(state.get(), this::resetState);
 

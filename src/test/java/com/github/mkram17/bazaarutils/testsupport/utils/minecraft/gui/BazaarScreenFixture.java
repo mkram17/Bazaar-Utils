@@ -23,6 +23,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Per-test isolation for {@link ScreenManager} and {@link RenderedOrdersAPI} backed by fresh,
@@ -31,6 +33,8 @@ import java.util.Optional;
 public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final Map<Screen, ScreenType> screenTypes = new IdentityHashMap<>();
     private final Map<Integer, Order> seededRenderedOrders = new LinkedHashMap<>();
+    private final AtomicReference<ScreenManager> activeScreenManager = new AtomicReference<>();
+    private final AtomicInteger orderLookupCount = new AtomicInteger();
 
     private @Nullable ScreenManager screenManager;
     private @Nullable RenderedOrdersAPI.State renderedOrders;
@@ -60,11 +64,12 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         try {
             ScreenManager manager = new ScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
             this.screenManager = manager;
-            this.screenManagerMock = routeScreenManager(manager);
+            this.activeScreenManager.set(manager);
+            this.screenManagerMock = routeScreenManager(this.activeScreenManager);
 
             RenderedOrdersAPI.State state = new RenderedOrdersAPI.State();
             this.renderedOrders = state;
-            this.renderedOrdersMock = routeRenderedOrdersApi(state);
+            this.renderedOrdersMock = routeRenderedOrdersApi(state, orderLookupCount);
         } catch (Throwable failure) {
             close();
             throw failure;
@@ -79,6 +84,13 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
 
     public @NotNull ScreenContext registerScreen(@NotNull Screen screen, @NotNull BazaarScreenType screenType) {
         return setCurrentScreen(screen, screenType);
+    }
+
+    public @NotNull BazaarScreenFixture clearCurrentScreen() {
+        ScreenManager manager = new ScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
+        this.screenManager = manager;
+        this.activeScreenManager.set(manager);
+        return this;
     }
 
     public @NotNull String currentScreenId() {
@@ -100,6 +112,43 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         return this;
     }
 
+    public @NotNull BazaarScreenFixture bindRenderedOrders(@NotNull Map<Integer, Order> ordersBySlot) {
+        ProfileKey activeProfile = ProfileKey.current().orElseThrow(() ->
+                new IllegalStateException("Active ProfileKey is required to bind rendered orders"));
+        seededRenderedOrders.clear();
+        seededRenderedOrders.putAll(ordersBySlot);
+        renderedOrders().update(
+                Map.copyOf(seededRenderedOrders),
+                List.copyOf(seededRenderedOrders.values()),
+                activeProfile,
+                List.of(),
+                List.of(),
+                currentScreenId(),
+                "Bazaar Orders");
+        return this;
+    }
+
+    public @NotNull BazaarScreenFixture openEmptyOrdersPage() {
+        ProfileKey activeProfile = ProfileKey.current().orElseThrow(() ->
+                new IllegalStateException("Active ProfileKey is required to open an empty orders page"));
+        seededRenderedOrders.clear();
+        renderedOrders().update(
+                Map.of(),
+                List.of(),
+                activeProfile,
+                List.of(),
+                List.of(),
+                currentScreenId(),
+                "Bazaar Orders");
+        return this;
+    }
+
+    public @NotNull BazaarScreenFixture clearFrozenOrders() {
+        seededRenderedOrders.clear();
+        renderedOrders().clearFrozen();
+        return this;
+    }
+
     public @NotNull ScreenManager screenManager() {
         if (screenManager == null) {
             throw new IllegalStateException("BazaarScreenFixture is not started");
@@ -112,6 +161,15 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
             throw new IllegalStateException("BazaarScreenFixture is not started");
         }
         return renderedOrders;
+    }
+
+    public int orderLookupCount() {
+        return orderLookupCount.get();
+    }
+
+    public @NotNull BazaarScreenFixture resetLookupCounts() {
+        orderLookupCount.set(0);
+        return this;
     }
 
     // ── JUnit Callbacks ───────────────────────────────────────────────────
@@ -135,6 +193,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
             renderedOrders = null;
             closeSafely(screenManagerMock);
             screenManagerMock = null;
+            activeScreenManager.set(null);
             screenManager = null;
         } finally {
             clearState();
@@ -146,18 +205,25 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
     private void clearState() {
         screenTypes.clear();
         seededRenderedOrders.clear();
+        orderLookupCount.set(0);
     }
 
-    private static MockedStatic<ScreenManager> routeScreenManager(@NotNull ScreenManager manager) {
+    private static MockedStatic<ScreenManager> routeScreenManager(@NotNull AtomicReference<ScreenManager> managerRef) {
         MockedStatic<ScreenManager> mock = Mockito.mockStatic(ScreenManager.class);
-        mock.when(ScreenManager::getInstance).thenReturn(manager);
+        mock.when(ScreenManager::getInstance).thenAnswer(invocation -> managerRef.get());
         return mock;
     }
 
-    private static MockedStatic<RenderedOrdersAPI> routeRenderedOrdersApi(@NotNull RenderedOrdersAPI.State state) {
+    private static MockedStatic<RenderedOrdersAPI> routeRenderedOrdersApi(
+            @NotNull RenderedOrdersAPI.State state,
+            @NotNull AtomicInteger orderLookupCount
+    ) {
         MockedStatic<RenderedOrdersAPI> mock = Mockito.mockStatic(RenderedOrdersAPI.class);
         mock.when(() -> RenderedOrdersAPI.get(Mockito.anyInt()))
-                .thenAnswer(invocation -> state.get(invocation.getArgument(0, Integer.class)));
+                .thenAnswer(invocation -> {
+                    orderLookupCount.incrementAndGet();
+                    return state.get(invocation.getArgument(0, Integer.class));
+                });
         mock.when(RenderedOrdersAPI::bySlot).thenAnswer(invocation -> state.bySlot());
         mock.when(RenderedOrdersAPI::orders).thenAnswer(invocation -> state.orders());
         mock.when(RenderedOrdersAPI::key).thenAnswer(invocation -> state.key());

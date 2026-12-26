@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.utils.GenerationKeyed;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.Util;
@@ -56,7 +57,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -68,7 +68,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * clears the frozen page, falling back to a lazy cached projection of {@link UserOrdersStorage}.
  */
 @Module
-public final class RenderedOrdersAPI extends BUListener implements ScreenConstrained {
+public final class RenderedOrdersAPI extends BUListener implements ScreenConstrained, GenerationKeyed {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(RenderedOrdersAPI.class);
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
     private static final State STATE = new State();
@@ -101,8 +101,13 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
     }
 
     /** Bumped atomically every time the active slot → order mapping changes. */
-    public static long generation() {
+    public static @NotNull GenerationKeyed.Token generation() {
         return STATE.generation();
+    }
+
+    @Override
+    public @NotNull GenerationKeyed.Token getGeneration() {
+        return generation();
     }
 
     /**
@@ -189,8 +194,10 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
      * <p>Holds the sealed {@link FrozenPage} while the Orders page is open, falls back to a lazy
      * cached projection of {@link UserOrdersStorage} while closed, and tracks recent screen snapshots.
      */
-    public static final class State {
-        private final AtomicLong generation = new AtomicLong();
+    public static final class State implements GenerationKeyed {
+        private static final GenerationKeyed.Token EMPTY_GENERATION = GenerationKeyed.Token.initial();
+
+        private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
         private final AtomicReference<@Nullable FrozenPage> frozen = new AtomicReference<>();
         private final AtomicReference<@Nullable LiveView> liveCache = new AtomicReference<>();
         private static final int SNAPSHOT_CAPACITY = 16;
@@ -228,12 +235,17 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             return frozen.get() != null;
         }
 
-        public long generation() {
+        public @NotNull GenerationKeyed.Token generation() {
             FrozenPage page = frozen.get();
             if (page != null) return page.generation();
 
             LiveView live = liveView();
-            return live != null ? live.generation() : 0L;
+            return live != null ? live.generation() : EMPTY_GENERATION;
+        }
+
+        @Override
+        public @NotNull GenerationKeyed.Token getGeneration() {
+            return generation();
         }
 
         public void update(
@@ -254,7 +266,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             List<RequestSnapshot> requestCopy = List.copyOf(pendingRequests);
 
             FrozenPage next = new FrozenPage(
-                    generation.incrementAndGet(),
+                    generation.bump(),
                     screenId,
                     cleanTitle,
                     slotCopy,
@@ -306,7 +318,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             List<Order> reindexed = List.copyOf(OrdersPageLayout.reindexActive(remaining));
             SlotIndexResult indexed = indexVisible(reindexed);
             return new FrozenPage(
-                    generation.incrementAndGet(),
+                    generation.bump(),
                     page.screenId(),
                     page.title(),
                     indexed.bySlot(),
@@ -328,7 +340,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
 
             List<Order> orders = UserOrdersStorage.active(key);
             SlotIndexResult indexed = indexVisible(orders);
-            LiveView next = new LiveView(generation.incrementAndGet(), storageVersion, key, indexed.bySlot(), orders);
+            LiveView next = new LiveView(generation.bump(), storageVersion, key, indexed.bySlot(), orders);
             if (liveCache.compareAndSet(cached, next)) {
                 reportCollisions(indexed.collisions(), key, orders);
             }
@@ -396,7 +408,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         }
 
         private record FrozenPage(
-                long generation,
+                @NotNull GenerationKeyed.Token generation,
                 @NotNull String screenId,
                 @NotNull String title,
                 @NotNull Map<Integer, Order> bySlot,
@@ -407,7 +419,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         ) {}
 
         private record LiveView(
-                long generation,
+                @NotNull GenerationKeyed.Token generation,
                 long storageVersion,
                 @NotNull ProfileKey key,
                 @NotNull Map<Integer, Order> bySlot,
