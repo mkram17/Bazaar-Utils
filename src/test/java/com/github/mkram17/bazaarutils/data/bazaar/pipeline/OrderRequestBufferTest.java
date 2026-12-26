@@ -6,12 +6,12 @@ import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import org.junit.jupiter.api.DisplayName;
@@ -400,7 +400,7 @@ class OrderRequestBufferTest {
             var offScreenSwap = OrderRequest.Flip.composeOffScreen(
                     filledOrder, PriceInfo.exact(12.0), 0L, flipOrigin, List.of(), OrderAttribution.Self.INSTANCE);
             assertEquals(
-                    new OrderSlotPosition.OffScreen(OrdersPageLayout.MAX_SIDE_CAPACITY),
+                    new OrderSlotPosition.OffScreen(OrdersPageGrid.MAX_SIDE_CAPACITY),
                     offScreenSwap.newSell().slotPosition());
         }
     }
