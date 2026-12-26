@@ -1,53 +1,51 @@
 package com.github.mkram17.bazaarutils.data;
 
+import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.SessionDumpStorage;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
-import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
+import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.BoundedHistory;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
-import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
-import com.github.mkram17.bazaarutils.utils.TimeUtil;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderDumpFormatter;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.DefaultEmpty;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.DebugScreenSnapshot;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
-import com.mojang.blaze3d.platform.InputConstants;
-import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
-import com.github.mkram17.bazaarutils.utils.BoundedHistory;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
+import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenKeyPressedEvent;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -56,7 +54,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -67,8 +64,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * claim removals via {@link #projectRemoval}). Leaving the Orders page or switching profiles
  * clears the frozen page, falling back to a lazy cached projection of {@link UserOrdersStorage}.
  */
-@Module
-public final class RenderedOrdersAPI extends BUListener implements ScreenConstrained {
+@BazaarUtilsModule(priority = Priority.HIGH)
+public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKeyed {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(RenderedOrdersAPI.class);
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
     private static final State STATE = new State();
@@ -101,8 +98,13 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
     }
 
     /** Bumped atomically every time the active slot → order mapping changes. */
-    public static long generation() {
+    public static @NotNull GenerationKeyed.Token generation() {
         return STATE.generation();
+    }
+
+    @Override
+    public @NotNull GenerationKeyed.Token getGeneration() {
+        return generation();
     }
 
     /**
@@ -164,12 +166,12 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         event.cancel();
         SessionDumpStorage.copySnapshot(
                 DebugDumpTopic.SCREEN_ORDERS,
-                OrdersSnapshot.CODEC,
+                RenderedOrdersAPICodec.OrdersSnapshot.CODEC,
                 STATE.captureActiveSnapshot()
         );
     }
 
-    // ── Debug Dumps & Snapshots ───────────────────────────────────────────────
+    // ── Debug ─────────────────────────────────────────────────────────────────
 
     @DeveloperTool
     public static final DebugToggle ORDERS_SCREEN_DUMP = DeveloperTools.toggle(
@@ -183,18 +185,23 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             STATE::captureActiveSnapshot
     );
 
+    // ── State & Snapshots ─────────────────────────────────────────────────────
+
     /**
      * Instantiable state backing {@link RenderedOrdersAPI}.
      *
      * <p>Holds the sealed {@link FrozenPage} while the Orders page is open, falls back to a lazy
      * cached projection of {@link UserOrdersStorage} while closed, and tracks recent screen snapshots.
      */
-    public static final class State {
-        private final AtomicLong generation = new AtomicLong();
+    public static final class State implements GenerationKeyed {
+        private static final GenerationKeyed.Token EMPTY_GENERATION = GenerationKeyed.Token.initial();
+        private static final int SNAPSHOT_CAPACITY = 16;
+
+        private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
         private final AtomicReference<@Nullable FrozenPage> frozen = new AtomicReference<>();
         private final AtomicReference<@Nullable LiveView> liveCache = new AtomicReference<>();
-        private static final int SNAPSHOT_CAPACITY = 16;
-        private final BoundedHistory.Keyed<String, OrdersSnapshot> snapshots = BoundedHistory.keyed(SNAPSHOT_CAPACITY, OrdersSnapshot::screenId);
+        private final BoundedHistory.Keyed<String, OrdersSnapshot> snapshots =
+                BoundedHistory.keyed(SNAPSHOT_CAPACITY, OrdersSnapshot::screenId);
 
         public @NotNull Optional<Order> get(int slot) {
             return Optional.ofNullable(bySlot().get(slot));
@@ -228,12 +235,17 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             return frozen.get() != null;
         }
 
-        public long generation() {
+        public @NotNull GenerationKeyed.Token generation() {
             FrozenPage page = frozen.get();
             if (page != null) return page.generation();
 
             LiveView live = liveView();
-            return live != null ? live.generation() : 0L;
+            return live != null ? live.generation() : EMPTY_GENERATION;
+        }
+
+        @Override
+        public @NotNull GenerationKeyed.Token getGeneration() {
+            return generation();
         }
 
         public void update(
@@ -254,7 +266,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             List<RequestSnapshot> requestCopy = List.copyOf(pendingRequests);
 
             FrozenPage next = new FrozenPage(
-                    generation.incrementAndGet(),
+                    generation.bump(),
                     screenId,
                     cleanTitle,
                     slotCopy,
@@ -303,10 +315,10 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
                     .toList();
             if (remaining.size() == page.orders().size()) return page;
 
-            List<Order> reindexed = List.copyOf(OrdersPageLayout.reindexActive(remaining));
+            List<Order> reindexed = List.copyOf(OrdersPageGrid.reindexActive(remaining));
             SlotIndexResult indexed = indexVisible(reindexed);
             return new FrozenPage(
-                    generation.incrementAndGet(),
+                    generation.bump(),
                     page.screenId(),
                     page.title(),
                     indexed.bySlot(),
@@ -328,7 +340,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
 
             List<Order> orders = UserOrdersStorage.active(key);
             SlotIndexResult indexed = indexVisible(orders);
-            LiveView next = new LiveView(generation.incrementAndGet(), storageVersion, key, indexed.bySlot(), orders);
+            LiveView next = new LiveView(generation.bump(), storageVersion, key, indexed.bySlot(), orders);
             if (liveCache.compareAndSet(cached, next)) {
                 reportCollisions(indexed.collisions(), key, orders);
             }
@@ -396,7 +408,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         }
 
         private record FrozenPage(
-                long generation,
+                @NotNull GenerationKeyed.Token generation,
                 @NotNull String screenId,
                 @NotNull String title,
                 @NotNull Map<Integer, Order> bySlot,
@@ -407,7 +419,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         ) {}
 
         private record LiveView(
-                long generation,
+                @NotNull GenerationKeyed.Token generation,
                 long storageVersion,
                 @NotNull ProfileKey key,
                 @NotNull Map<Integer, Order> bySlot,
@@ -420,6 +432,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
     }
 
     /** Codec-serializable view of one {@link ParsedPageOrder} observed on the Orders page. */
+    @GenerateCodec
     public record ParsedEntrySnapshot(
             int slot,
             @NotNull OrderInfo info,
@@ -431,28 +444,6 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             int contributorCount,
             boolean contributorsTruncated
     ) {
-        public static final Codec<ParsedEntrySnapshot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.INT.fieldOf("slot").forGetter(ParsedEntrySnapshot::slot),
-                OrderInfo.CODEC.fieldOf("info").forGetter(ParsedEntrySnapshot::info),
-                UnitCount.CODEC.fieldOf("fill").forGetter(ParsedEntrySnapshot::fill),
-                UnitCount.CODEC.fieldOf("claimable").forGetter(ParsedEntrySnapshot::claimable),
-                OrderAttribution.CODEC.fieldOf("attribution").forGetter(ParsedEntrySnapshot::attribution),
-                OrderStatus.CODEC.fieldOf("observedStatus").forGetter(ParsedEntrySnapshot::observedStatus),
-                Codec.LONG.optionalFieldOf("expiresAt").forGetter(snapshot -> Optional.ofNullable(snapshot.expiresAt())),
-                Codec.INT.fieldOf("contributorCount").forGetter(ParsedEntrySnapshot::contributorCount),
-                Codec.BOOL.fieldOf("contributorsTruncated").forGetter(ParsedEntrySnapshot::contributorsTruncated)
-        ).apply(instance, (slot, info, fill, claimable, attribution, observedStatus, expiresAt, contributorCount, contributorsTruncated) ->
-                new ParsedEntrySnapshot(
-                        slot,
-                        info,
-                        fill,
-                        claimable,
-                        attribution,
-                        observedStatus,
-                        expiresAt.orElse(null),
-                        contributorCount,
-                        contributorsTruncated)));
-
         public static @NotNull ParsedEntrySnapshot from(@NotNull ParsedPageOrder entry) {
             Integer slotIndex = entry.item() != null ? entry.item().slotIndex() : null;
 
@@ -470,6 +461,7 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
     }
 
     /** Codec-serializable view of one pending {@link OrderRequest} at Orders page load. */
+    @GenerateCodec
     public record RequestSnapshot(
             @NotNull String id,
             @NotNull String type,
@@ -477,14 +469,6 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             @NotNull String productId,
             @NotNull String description
     ) implements Describable {
-        public static final Codec<RequestSnapshot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.STRING.fieldOf("id").forGetter(RequestSnapshot::id),
-                Codec.STRING.fieldOf("type").forGetter(RequestSnapshot::type),
-                Codec.LONG.fieldOf("timestamp").forGetter(RequestSnapshot::timestamp),
-                Codec.STRING.fieldOf("productId").forGetter(RequestSnapshot::productId),
-                Codec.STRING.fieldOf("description").forGetter(RequestSnapshot::description)
-        ).apply(instance, RequestSnapshot::new));
-
         public static @NotNull RequestSnapshot from(@NotNull OrderRequest<?> request) {
             return new RequestSnapshot(
                     request.id().toString(),
@@ -500,32 +484,17 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
         }
     }
 
+    @GenerateCodec
     public record OrdersSnapshot(
             @NotNull String screenId,
             @NotNull String title,
             long capturedAtMs,
             @Nullable String profileName,
             @NotNull Map<Integer, Order> bySlot,
-            @NotNull List<Order> offScreenOrders,
+            @DefaultEmpty @NotNull List<Order> offScreenOrders,
             @NotNull List<ParsedEntrySnapshot> parsedEntries,
             @NotNull List<RequestSnapshot> pendingRequests
     ) implements DebugScreenSnapshot {
-        private static final Codec<Map<Integer, Order>> BY_SLOT_CODEC = Codec.unboundedMap(
-                Codec.STRING.xmap(Integer::parseInt, Object::toString),
-                Order.CODEC);
-
-        public static final Codec<OrdersSnapshot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.STRING.fieldOf("screenId").forGetter(OrdersSnapshot::screenId),
-                Codec.STRING.fieldOf("title").forGetter(OrdersSnapshot::title),
-                Codec.LONG.fieldOf("capturedAtMs").forGetter(OrdersSnapshot::capturedAtMs),
-                Codec.STRING.optionalFieldOf("profileName").forGetter(snapshot -> Optional.ofNullable(snapshot.profileName())),
-                BY_SLOT_CODEC.fieldOf("bySlot").forGetter(OrdersSnapshot::bySlot),
-                Order.CODEC.listOf().optionalFieldOf("offScreenOrders", List.of()).forGetter(OrdersSnapshot::offScreenOrders),
-                ParsedEntrySnapshot.CODEC.listOf().fieldOf("parsedEntries").forGetter(OrdersSnapshot::parsedEntries),
-                RequestSnapshot.CODEC.listOf().fieldOf("pendingRequests").forGetter(OrdersSnapshot::pendingRequests)
-        ).apply(instance, (screenId, title, capturedAtMs, profileName, bySlot, offScreenOrders, parsedEntries, pendingRequests) ->
-                new OrdersSnapshot(screenId, title, capturedAtMs, profileName.orElse(null), bySlot, offScreenOrders, parsedEntries, pendingRequests)));
-
         public OrdersSnapshot {
             bySlot = Map.copyOf(bySlot);
             offScreenOrders = List.copyOf(offScreenOrders);

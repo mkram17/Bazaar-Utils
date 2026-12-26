@@ -20,6 +20,8 @@ public enum DebugDumpTopic {
     SCREEN_HISTORY("screen", "history", "Screen: History", true, true),
     REQUESTS(null, "requests", "Request Buffer", true, false),
     RESOLUTION(null, "resolution", "Order Resolution & Synthesis", true, false),
+    NOTIFICATIONS(null, "notifications", "Notifications", true, false),
+    UPDATES(null, "updates", "Updates", true, false),
     SCREEN_ORDERS("screen", "orders", "Screen: Orders", false, false),
     SCREEN_SELLABLE("screen", "sellable", "Screen: Sellable", false, false);
 

@@ -1,0 +1,33 @@
+name: Feature Request
+description: Propose a new feature or improvement for Bazaar Utils.
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement! Please search existing [issues](https://github.com/mkram17/Bazaar-Utils/issues) first to avoid duplicates.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Motivation
+      description: What problem does this solve, or what workflow feels clunky today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior
+      description: Describe how you envision this feature or improvement working.
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Optional UI / Config Details
+      description: Any mockups, config options, edge cases, or references to other mods.
+    validations:
+      required: false

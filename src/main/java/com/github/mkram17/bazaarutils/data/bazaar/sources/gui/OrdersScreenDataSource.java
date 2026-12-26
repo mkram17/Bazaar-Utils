@@ -1,10 +1,14 @@
 package com.github.mkram17.bazaarutils.data.bazaar.sources.gui;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
+import com.github.mkram17.bazaarutils.data.bazaar.DataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
@@ -14,17 +18,14 @@ import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderSettlement;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
@@ -36,8 +37,8 @@ import com.google.common.collect.MapDifference;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Multimaps;
 import com.google.common.collect.Sets;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
@@ -50,10 +51,10 @@ import java.util.function.Predicate;
  * Reconciles all tracked orders against the live Orders page on each container load.
  *
  * <p>The screen is the authoritative source for: order existence (absent orders within
- * the rendered {@link OrdersPageLayout.RenderScope} past the grace window — or explained
+ * the rendered {@link OrdersPageGrid.RenderScope} past the grace window — or explained
  * directly by a pending {@link OrderRequest} — are settled/evicted), container slot
  * position (stamped directly; off-screen demotions positioned via
- * {@link OrdersPageLayout#demoteOffScreen}), fill and claim counts (floor only; stored
+ * {@link OrdersPageGrid#demoteOffScreen}), fill and claim counts (floor only; stored
  * value never regressed), and newly observed orders (synthesized when no stored match
  * explains them).
  *
@@ -68,7 +69,7 @@ import java.util.function.Predicate;
  * {@link OrderSettlement}, reconciles requests, and posts events.
  */
 @DataSource
-public final class OrdersScreenDataSource extends BUListener {
+public final class OrdersScreenDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrdersScreenDataSource.class);
 
     /**
@@ -77,8 +78,6 @@ public final class OrdersScreenDataSource extends BUListener {
      * {@code lastUpdatedAt} right before the container-loaded event fires.
      */
     private static final long EVICTION_GRACE_MS = 600L;
-
-    public OrdersScreenDataSource() {}
 
     /**
      * Reconciles every product's tracked orders against this tick's Orders page render.
@@ -191,9 +190,9 @@ public final class OrdersScreenDataSource extends BUListener {
 
     // ── Phase 0: Buffer projection ───────────────────────────────────────────
 
-    /** Per-side {@link OrdersPageLayout.RenderScope} derived from this tick's screen entries. */
-    private record RenderScopes(@NotNull OrdersPageLayout.RenderScope buy, @NotNull OrdersPageLayout.RenderScope sell) {
-        @NotNull OrdersPageLayout.RenderScope forSide(@NotNull TransactionType.Side side) {
+    /** Per-side {@link OrdersPageGrid.RenderScope} derived from this tick's screen entries. */
+    private record RenderScopes(@NotNull OrdersPageGrid.RenderScope buy, @NotNull OrdersPageGrid.RenderScope sell) {
+        @NotNull OrdersPageGrid.RenderScope forSide(@NotNull TransactionType.Side side) {
             return side == TransactionType.Side.BUY ? buy : sell;
         }
 
@@ -201,16 +200,16 @@ public final class OrdersScreenDataSource extends BUListener {
             var buys = parsed.stream().filter(entry -> entry.info().side() == TransactionType.Side.BUY).toList();
             var sells = parsed.stream().filter(entry -> entry.info().side() == TransactionType.Side.SELL).toList();
 
-            Function<ParsedPageOrder, OrdersPageLayout.RenderScope.@Nullable UpTo> boundaryOf =
-                    entry -> new OrdersPageLayout.RenderScope.UpTo(
+            Function<ParsedPageOrder, OrdersPageGrid.RenderScope.@Nullable UpTo> boundaryOf =
+                    entry -> new OrdersPageGrid.RenderScope.UpTo(
                             entry.info().side(),
                             entry.info().getProductId(),
                             entry.info().getPricePerItem(),
                             entry.observedStatus().isFilled());
 
             return new RenderScopes(
-                    OrdersPageLayout.RenderScope.of(TransactionType.Side.BUY, reliable, buys, sells.size(), boundaryOf),
-                    OrdersPageLayout.RenderScope.of(TransactionType.Side.SELL, reliable, sells, buys.size(), boundaryOf));
+                    OrdersPageGrid.RenderScope.of(TransactionType.Side.BUY, reliable, buys, sells.size(), boundaryOf),
+                    OrdersPageGrid.RenderScope.of(TransactionType.Side.SELL, reliable, sells, buys.size(), boundaryOf));
         }
     }
 
@@ -306,7 +305,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
         /**
          * Projects stored actionable orders forward through all evidenced pending requests, settling
-         * realized removals and additions directly and running {@link OrdersPageLayout#reindexActive}
+         * realized removals and additions directly and running {@link OrdersPageGrid#reindexActive}
          * once when any layout change was realized.
          */
         static @Nullable BufferProjection project(
@@ -453,7 +452,7 @@ public final class OrdersScreenDataSource extends BUListener {
             if (layoutChanged) {
                 // Include settledAdditions and deferredRaw so workingActive gets accurate row/slot offsets,
                 // then filter them back out so reindexActive never overrides settled or deferred positions.
-                var reindexed = Maps.uniqueIndex(OrdersPageLayout.reindexActive(layoutOrders), Order::id);
+                var reindexed = Maps.uniqueIndex(OrdersPageGrid.reindexActive(layoutOrders), Order::id);
                 projectedById = Map.copyOf(Maps.filterKeys(reindexed, workingActive::containsKey));
             } else {
                 projectedById = Map.copyOf(workingActive);
@@ -461,7 +460,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
             var deferred = ImmutableListMultimap.<String, Order>builder();
             for (var live : deferredRaw) {
-                deferred.put(live.productId(), OrdersPageLayout.demoteOffScreen(live, layoutOrders));
+                deferred.put(live.productId(), OrdersPageGrid.demoteOffScreen(live, layoutOrders));
             }
 
             return new BufferProjection(
@@ -901,7 +900,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
             if (!scopes.forSide(projected.side()).contains(projected)) {
                 if (occupant != null) {
-                    var demoted = OrdersPageLayout.demoteOffScreen(storedBefore, layoutContext);
+                    var demoted = OrdersPageGrid.demoteOffScreen(storedBefore, layoutContext);
                     if (!demoted.equals(storedBefore)) {
                         deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
 
@@ -923,7 +922,7 @@ public final class OrdersScreenDataSource extends BUListener {
 
             if (isWithinChatSettleGrace(storedBefore, origin)) {
                 if (occupant != null) {
-                    var demoted = OrdersPageLayout.demoteOffScreen(storedBefore, layoutContext);
+                    var demoted = OrdersPageGrid.demoteOffScreen(storedBefore, layoutContext);
                     if (!demoted.equals(storedBefore)) {
                         deltas.add(OrderDelta.Update.of(storedBefore, demoted, BookMutation.none()));
 

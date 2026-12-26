@@ -1,6 +1,9 @@
 package com.github.mkram17.bazaarutils.utils;
 
-import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
+import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 
@@ -22,10 +25,17 @@ public final class TimeUtil {
 
     public static final ZonedDateTime LAST_BAZAAR_LIMIT_RESET_TIME = ZonedDateTime.of(LocalDate.now(ZoneOffset.UTC), LocalTime.MIDNIGHT, ZoneOffset.UTC);
 
-    private TimeUtil() {}
-
     private static final DateTimeFormatter LOCAL_TIME_FORMAT =
             DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
+
+    @BazaarUtilsBinding(phase = InitPhase.PRE_INIT)
+    public static final OnModuleInit ON_INIT = () -> {
+        ZonedDateTime initTime = ZonedDateTime.now(ZoneOffset.UTC);
+        modInitTime = initTime;
+        modInitEpochMs = initTime.toInstant().toEpochMilli();
+    };
+
+    private TimeUtil() {}
 
     public static @NotNull String formatLocalTime(long epochMs) {
         return LOCAL_TIME_FORMAT.format(Instant.ofEpochMilli(epochMs));
@@ -79,12 +89,5 @@ public final class TimeUtil {
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
 
         return Duration.between(now, getNextBazaarLimitReset()).toSeconds();
-    }
-
-    @RunOnInit
-    public static void startTimer() {
-        ZonedDateTime initTime = ZonedDateTime.now(ZoneOffset.UTC);
-        modInitTime = initTime;
-        modInitEpochMs = initTime.toInstant().toEpochMilli();
     }
 }

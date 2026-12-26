@@ -1,6 +1,10 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jetbrains.annotations.NotNull;
@@ -20,8 +24,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -33,13 +36,21 @@ import java.util.stream.Stream;
  * metadata indices stay in memory.
  *
  * <p>All disk operations (startup sweep/index, writes, evictions, and clears) run sequentially
- * on a dedicated single-thread daemon writer so startup housekeeping never races with concurrent
- * writes, and {@code pendingWrites} is registered before any entry becomes visible in the index.
+ * via a per-instance FIFO executor backed by the shared virtual-thread I/O lane so startup
+ * housekeeping never races with concurrent writes, and {@code pendingWrites} is registered before
+ * any entry becomes visible in the index.
  */
 public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OffHeapFolderStorage.class);
     private static final long PENDING_IO_WAIT_SECONDS = 2L;
     private static final Set<OffHeapFolderStorage<?>> PERSISTENT_INSTANCES = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Highest-priority shutdown listener so {@link OnClientStopping.Dispatcher}'s reverse-order
+     * shutdown drains persistent off-heap folders strictly last with {@code captureReport = false}.
+     */
+    @BazaarUtilsBinding(priority = Priority.FIRST)
+    public static final OnClientStopping ON_STOPPING = ignored -> JsonStorageIO.flushSafely(LOG, "OffHeapFolderStorage", OffHeapFolderStorage::flushAllPersistent, false);
 
     public interface Entry {
         @NotNull String id();
@@ -58,7 +69,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
     private final Path directory;
     private final int capacity;
     @Nullable private final PersistedFileParser<E> persistedFileParser;
-    private final ExecutorService executor;
+    private final Executor executor;
 
     private final Object initLock = new Object();
     private volatile boolean initialized;
@@ -81,11 +92,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
         this.capacity = capacity;
         this.persistedFileParser = persistedFileParser;
         this.index = new LinkedHashMap<>(capacity + 1, 0.75f, false);
-        this.executor = Executors.newSingleThreadExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "BazaarUtils-" + label + "-IO");
-            thread.setDaemon(true);
-            return thread;
-        });
+        this.executor = BazaarUtilsWorkerExecutor.newSequentialIo();
         if (persistedFileParser != null) {
             PERSISTENT_INSTANCES.add(this);
         }

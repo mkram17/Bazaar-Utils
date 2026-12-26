@@ -1,10 +1,10 @@
 package com.github.mkram17.bazaarutils.features.debug;
 
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
 import com.github.mkram17.bazaarutils.data.stored.SessionDumpStorage;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsDebugDumps;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugClipboard;
@@ -37,24 +37,17 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Host module, interpreter, and lookup registry over collected {@link DebugDumpEntry} instances,
- * as well as captured dump history in {@link SessionDumpStorage} and {@link ErrorReportStorage}.
+ * Host module, interpreter, and lookup registry over injected {@link DebugDumpEntry} instances,
+ * as well as captured dump/error history in {@link SessionDumpStorage} and {@link ErrorReportStorage}.
  */
-@Module
-public final class DebugDumps {
+@BazaarUtilsModule
+public final class DebugDumps implements OnModuleInit {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DebugDumps.class);
     private static final Index EMPTY = new Index(List.of(), List.of(), Map.of(), List.of(), List.of());
 
-    private static volatile @Nullable DebugDumps instance;
     private static volatile @NotNull Index activeIndex = EMPTY;
 
     private final @NotNull Index index;
-
-    public DebugDumps() {
-        this(collectRegisteredEntries());
-        instance = this;
-        validate(DeveloperTools.IS_DEV);
-    }
 
     public DebugDumps(@NotNull List<DebugDumpEntry> entries) {
         this.index = buildIndex(entries);
@@ -62,30 +55,12 @@ public final class DebugDumps {
         ErrorReport.setDefaultResolver(this::resolveTopic);
     }
 
-    public static @NotNull DebugDumps getInstance() {
-        DebugDumps current = instance;
-        if (current != null) return current;
-
-        synchronized (DebugDumps.class) {
-            if (instance == null) {
-                instance = new DebugDumps();
-            }
-            return instance;
-        }
-    }
-
-    private static @NotNull List<DebugDumpEntry> collectRegisteredEntries() {
-        BazaarUtilsDebugDumps.init();
-        List<DebugDumpEntry> entries = new ArrayList<>();
-        for (Object collected : BazaarUtilsDebugDumps.collected) {
-            if (collected instanceof DebugDumpEntry entry) {
-                entries.add(entry);
-            }
-        }
-        return entries;
-    }
-
     // ── Lifecycle & Validation ────────────────────────────────────────────────
+
+    @Override
+    public void onModuleInit() {
+        validate(DeveloperTools.IS_DEV);
+    }
 
     void validate(boolean failFast) {
         validateIndex(index, failFast);

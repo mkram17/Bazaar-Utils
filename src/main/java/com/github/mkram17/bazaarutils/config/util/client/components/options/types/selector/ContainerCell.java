@@ -2,7 +2,6 @@ package com.github.mkram17.bazaarutils.config.util.client.components.options.typ
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.teamresourceful.resourcefulconfig.client.components.base.BaseWidget;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -24,7 +23,7 @@ public class ContainerCell extends BaseWidget {
 
     private final Runnable onSelect;
 
-    public ContainerCell(int x, int y, ItemStack stack, boolean selected, Runnable onSelect) {
+    public ContainerCell(int x, int y, @NotNull ItemStack stack, boolean selected, @NotNull Runnable onSelect) {
         super(CELL_SIZE, CELL_SIZE);
         setPosition(x, y);
         this.stack    = stack;
@@ -48,7 +47,7 @@ public class ContainerCell extends BaseWidget {
 
             if (isHovered() && !stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT).hideTooltip()) {
                 graphics.setComponentTooltipForNextFrame(
-                        Minecraft.getInstance().font,
+                        this.font,
                         stack.getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL),
                         mouseX, mouseY
                 );

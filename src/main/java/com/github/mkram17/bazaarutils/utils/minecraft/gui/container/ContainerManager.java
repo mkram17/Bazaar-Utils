@@ -1,22 +1,16 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionDispatcher;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
-import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import lombok.Getter;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -74,32 +68,21 @@ public class ContainerManager {
         return container != null ? container.getContainerSize() : -1;
     }
 
-    public static @NotNull ItemInfo getContainerItem(int chestSlot) {
-        return getContainer()
-                .map(container -> SlotLookup.getInventoryItem(container, chestSlot))
-                .orElse(ItemInfo.empty(chestSlot));
+    /** Left-clicks {@code slotIndex} after one tick using {@link #interact(int, ContainerAction)}. */
+    public static void leftClick(int slotIndex) {
+        interact(slotIndex, ContainerAction.LEFT);
     }
 
-    public static @NotNull Optional<Integer> getContainerSlotOf(@NotNull ItemStack wanted) {
-        return getContainer()
-                .flatMap(container -> SlotLookup.getInventorySlotFromItemStack(container, wanted));
-    }
+    /**
+     * Dispatches {@code action} against {@code slotIndex} after one tick via
+     * {@link ContainerActionDispatcher#dispatchProgrammatic(int, int, ContainerAction)}.
+     */
+    public static void interact(int slotIndex, @NotNull ContainerAction action) {
+        Optional<AbstractContainerMenu> menuOpt = ScreenManager.getMenu(AbstractContainerMenu.class);
+        if (menuOpt.isEmpty()) return;
 
-    /** Clicks after one tick using the captured container ID; callers must guard screen changes. */
-    public static void clickSlot(int slotIndex, int button) {
-        Optional<AbstractContainerMenu> menu = ScreenManager.getMenu(AbstractContainerMenu.class);
-
-        Minecraft client = Minecraft.getInstance();
-        MultiPlayerGameMode interactionManager = client.gameMode;
-
-        LocalPlayer player = client.player;
-
-        if (interactionManager == null || player == null || menu.isEmpty()) return;
-
-        int syncId = menu.get().containerId;
-
+        int expectedContainerId = menuOpt.get().containerId;
         TickScheduler.schedule(1, () ->
-                interactionManager.handleContainerInput(syncId, slotIndex, button, ContainerInput.PICKUP, player)
-        );
+                ContainerActionDispatcher.dispatchProgrammatic(expectedContainerId, slotIndex, action));
     }
 }

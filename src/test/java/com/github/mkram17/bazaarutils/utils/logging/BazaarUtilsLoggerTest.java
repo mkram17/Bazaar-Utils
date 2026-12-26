@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.logging;
 
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;

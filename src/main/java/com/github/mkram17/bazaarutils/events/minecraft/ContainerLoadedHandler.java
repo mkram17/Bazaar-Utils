@@ -1,19 +1,18 @@
 package com.github.mkram17.bazaarutils.events.minecraft;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.Priority;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -26,8 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-@Module
-public final class ContainerLoadedHandler extends BUListener {
+@BazaarUtilsModule
+public final class ContainerLoadedHandler {
 
     @Subscription(priority = Priority.FIRST)
     private void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
@@ -62,7 +61,7 @@ public final class ContainerLoadedHandler extends BUListener {
                     List<Slot> playerSlots = new ArrayList<>();
 
                     for (Slot slot : chest.slots) {
-                        if (slot.container instanceof Inventory) {
+                        if (SlotZone.of(slot, slot.index).isPlayerInventory()) {
                             playerSlots.add(slot);
                         } else {
                             containerSlots.add(slot);

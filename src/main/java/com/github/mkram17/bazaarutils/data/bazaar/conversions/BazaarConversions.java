@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -17,12 +18,24 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * In-memory lookup cache for Bazaar product conversions.
  */
-public final class BazaarConversions {
+public final class BazaarConversions implements GenerationKeyed {
+    public static final BazaarConversions INSTANCE = new BazaarConversions();
+
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarConversions.class);
 
     private static final String UNRESOLVED_HINT_KEY = "unresolved-product-hint";
+    private static final GenerationKeyed.Counter GENERATION = GenerationKeyed.counter();
 
     private BazaarConversions() {}
+
+    public static @NotNull GenerationKeyed.Token generation() {
+        return GENERATION.getGeneration();
+    }
+
+    @Override
+    public @NotNull GenerationKeyed.Token getGeneration() {
+        return GENERATION.getGeneration();
+    }
 
     private record ConversionCache(@NotNull Map<String, String> nameToId, @NotNull Map<String, String> idToName) {
         static final ConversionCache EMPTY = new ConversionCache(Map.of(), Map.of());
@@ -85,6 +98,7 @@ public final class BazaarConversions {
             ImmutableMap<String, String> idToName = idToNameBuilder.buildOrThrow();
 
             CACHE.set(new ConversionCache(nameToId, idToName));
+            GENERATION.bump();
             PlayerChat.resetThrottle(UNRESOLVED_HINT_KEY);
 
             LOG.info("Resource cache loaded — {} entries", nameToId.size());

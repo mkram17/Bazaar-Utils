@@ -1,10 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
-import com.github.mkram17.bazaarutils.utils.Describable;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.OptionalInt;
@@ -16,39 +14,20 @@ import java.util.OptionalInt;
  * ({@link Terminal}).
  *
  * <p>Computed at placement time by
- * {@link com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout#computeScreenSlot},
+ * {@link OrdersPageGrid#computeScreenSlot},
  * before an order has ever been rendered, and restamped authoritatively by
  * {@code OrdersScreenDataSource} on every screen reconciliation thereafter.
  */
+@GenerateDispatchCodec
 public sealed interface OrderSlotPosition extends Describable permits
         OrderSlotPosition.OnScreen,
         OrderSlotPosition.OffScreen,
         OrderSlotPosition.Unknown,
         OrderSlotPosition.Terminal {
 
-    Codec<OrderSlotPosition> CODEC = Codec.STRING.partialDispatch(
-            "type",
-            pos -> DataResult.success(switch (pos) {
-                case OnScreen ignored -> "on_screen";
-                case OffScreen ignored -> "off_screen";
-                case Unknown ignored -> "unknown";
-                case Terminal ignored -> "terminal";
-            }),
-            type -> switch (type) {
-                case "on_screen" -> DataResult.success(OnScreen.CODEC);
-                case "off_screen" -> DataResult.success(OffScreen.CODEC);
-                case "unknown" -> DataResult.success(Unknown.CODEC);
-                case "terminal" -> DataResult.success(Terminal.CODEC);
-                default -> DataResult.error(() -> "Unknown OrderSlotPosition type: " + type);
-            }
-    );
-
     /** Rendered at container slot {@code slot} on the Orders page. */
+    @GenerateCodec
     record OnScreen(int slot) implements OrderSlotPosition {
-        static final MapCodec<OnScreen> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(Codec.INT.fieldOf("slot").forGetter(OnScreen::slot))
-                        .apply(instance, OnScreen::new));
-
         public OnScreen {
             if (slot < 0) {
                 throw new IllegalArgumentException("OnScreen slot must be non-negative: " + slot);
@@ -61,11 +40,8 @@ public sealed interface OrderSlotPosition extends Describable permits
      * full product/side queue, independent of whether that queue is even partially
      * rendered right now.
      */
+    @GenerateCodec
     record OffScreen(int logicalPos) implements OrderSlotPosition {
-        static final MapCodec<OffScreen> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(Codec.INT.fieldOf("logicalPos").forGetter(OffScreen::logicalPos))
-                        .apply(instance, OffScreen::new));
-
         public OffScreen {
             if (logicalPos < 0) {
                 throw new IllegalArgumentException("OffScreen logicalPos must be non-negative: " + logicalPos);
@@ -74,15 +50,15 @@ public sealed interface OrderSlotPosition extends Describable permits
     }
 
     /** Slot position is unresolvable until the order's price is observed on screen. */
+    @GenerateCodec
     record Unknown() implements OrderSlotPosition {
         public static final Unknown INSTANCE = new Unknown();
-        static final MapCodec<Unknown> CODEC = MapCodec.unit(INSTANCE);
     }
 
     /** No longer part of any queue, on-screen or off — the order is {@link OrderStatus.Terminal}. */
+    @GenerateCodec
     record Terminal() implements OrderSlotPosition {
         public static final Terminal INSTANCE = new Terminal();
-        static final MapCodec<Terminal> CODEC = MapCodec.unit(INSTANCE);
     }
 
     /** {@code true} when this position is {@link OnScreen} — the order is currently rendered. */

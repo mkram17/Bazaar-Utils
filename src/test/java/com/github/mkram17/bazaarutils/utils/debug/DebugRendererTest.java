@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
-import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.core.Describable;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -10,6 +12,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("unit")
+@DisplayName("DebugRenderer & DebugBuilder")
 class DebugRendererTest {
     @Test
     void rendersPlainBodyWithNestedSectionsListsAndValueNormalization() {
