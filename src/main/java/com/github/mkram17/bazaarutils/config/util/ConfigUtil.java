@@ -109,8 +109,8 @@ public final class ConfigUtil {
 
                     if (confirmed && parent instanceof ConfigScreen screen) screen.updateOptions();
                 },
-                Component.translatable("bazaarutils.config.reset_config.confirm.title"),
-                Component.translatable("bazaarutils.config.reset_config.confirm.message")
+                Component.translatable("bazaarutils.config.general.reset.confirm.title"),
+                Component.translatable("bazaarutils.config.general.reset.confirm.message")
         ));
     }
 

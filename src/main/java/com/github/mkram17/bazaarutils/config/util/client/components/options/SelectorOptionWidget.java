@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public abstract class SelectorOptionWidget extends SpriteButton implements ResetableWidget {
-    protected static final Component SELECT = Component.translatable("bazaarutils.rconfig.ui.constant.select");
+    protected static final Component SELECT = Component.translatable("bazaarutils.ui.selector.select");
 
     protected SelectorOptionWidget(Identifier sprite, Component tooltip) {
         super(12, 12, 2, sprite, () -> {}, tooltip);

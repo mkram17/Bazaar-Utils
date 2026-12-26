@@ -15,7 +15,7 @@ public enum RestrictionFeature implements TooltipProvider, Translatable {
 
     @Override
     public String getTranslationKey() {
-        return "bazaarutils.config.inventory.restrictions.features.target." + name().toLowerCase(Locale.ROOT) + ".label";
+        return "bazaarutils.restrictions.target." + name().toLowerCase(Locale.ROOT) + ".label";
     }
 
     @Override

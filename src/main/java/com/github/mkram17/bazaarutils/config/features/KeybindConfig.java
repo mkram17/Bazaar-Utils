@@ -9,11 +9,13 @@ import org.lwjgl.glfw.GLFW;
 
 public class KeybindConfig {
 
-    public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.parse(BazaarUtils.MOD_ID));
+    public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
+            Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "main")
+    );
 
     //Keybinds get registered on object creation.
     public StashHelper stashHelper = new StashHelper(new KeyMapping(
-            "Pick Up Stash",
+            "key.bazaarutils.pick_up_stash",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_V,
             CATEGORY

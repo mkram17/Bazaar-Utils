@@ -6,6 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
+import java.util.Locale;
 
 public enum ModifyIndicator implements Translatable {
     PREFIX,
@@ -16,7 +17,7 @@ public enum ModifyIndicator implements Translatable {
 
     @Override
     public String getTranslationKey() {
-        return "bazaarutils.config.modify_indicator." + name().toLowerCase() + ".label";
+        return "bazaarutils.modifier.indicator." + name().toLowerCase(Locale.ROOT) + ".label";
     }
 
     public sealed interface IndicatorPlacement permits

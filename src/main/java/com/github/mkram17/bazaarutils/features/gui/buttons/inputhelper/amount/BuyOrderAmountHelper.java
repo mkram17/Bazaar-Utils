@@ -36,11 +36,11 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
 
     @ConfigEntry(
             id = "item_id",
-            translation = "bazaarutils.config.buttons.button.container.item_id.label"
+            translation = "bazaarutils.config.schema.container_button.item_id.label"
     )
     @Comment(
             value = "The item that will be placed as the button.",
-            translation = "bazaarutils.config.buttons.button.container.item_id.hint"
+            translation = "bazaarutils.config.schema.container_button.item_id.hint"
     )
     @ConfigOption.Renderer("bazaarutils:item")
     @ShowIf(AdvancedConfigurationMode.class)
@@ -48,11 +48,11 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
 
     @ConfigEntry(
             id = "slot_index",
-            translation = "bazaarutils.config.buttons.button.container.slot_index.label"
+            translation = "bazaarutils.config.schema.container_button.slot_index.label"
     )
     @Comment(
             value = "The container slot where the button will be placed.",
-            translation = "bazaarutils.config.buttons.button.container.slot_index.hint"
+            translation = "bazaarutils.config.schema.container_button.slot_index.hint"
     )
     @ContainerSlot(rows = 4, cols = 9, provider = "bazaar:buy_order_amount")
     @ConfigOption.Range(min = 0, max = 35)
@@ -62,7 +62,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
 
     @ConfigEntry(
             id = "amount_strategy",
-            translation = "bazaarutils.config.buttons.button.container.amount_strategy.label"
+            translation = "bazaarutils.config.buttons.helpers.entry.amount_strategy.label"
     )
     @Comment(
             value = """
@@ -71,24 +71,26 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
                     MAX: Will order the maximum amount you may order considering the action (instant, order).
                     FIXED: Will order whatever amount you've configured below.
                     """,
-            translation = "bazaarutils.config.buttons.button.container.amount_strategy.hint"
+            translation = "bazaarutils.config.buttons.helpers.entry.amount_strategy.hint"
     )
+    @ConfigOption.SearchTerm({"amount", "strategy", "max", "fixed"})
     public AmountStrategy amountStrategy = AmountStrategy.MAX;
 
     @ConfigEntry(
             id = "fixed_amount",
-            translation = "bazaarutils.config.buttons.button.container.fixed_amount.label"
+            translation = "bazaarutils.config.buttons.helpers.entry.fixed_amount.label"
     )
     @Comment(
             value = "Amount used for FIXED input strategy.",
-            translation = "bazaarutils.config.buttons.button.container.fixed_amount.hint"
+            translation = "bazaarutils.config.buttons.helpers.entry.fixed_amount.hint"
     )
+    @ConfigOption.SearchTerm({"fixed", "amount"})
     @ShowIf(SignInputHelper.TransactionAmount.WhenFixedStrategy.class)
     public int fixedAmount = 1;
 
     @ConfigEntry(
             id = "empty_market_price",
-            translation = "bazaarutils.config.buttons.button.container.empty_market_price.label"
+            translation = "bazaarutils.config.buttons.helpers.entry.empty_market_price.label"
     )
     @Comment(
             value = """
@@ -96,7 +98,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
                     Set this to a value you'd be comfortable starting from — it gets treated
                     the same way a live market price would, with your position strategy applied on top.
                     """,
-            translation = "bazaarutils.config.buttons.button.container.empty_market_price.hint"
+            translation = "bazaarutils.config.buttons.helpers.entry.empty_market_price.hint"
     )
     @ConfigOption.Range(min = 0.1, max = 1_000_000_000.0)
     @ShowIf(AdvancedConfigurationMode.class)

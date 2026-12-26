@@ -39,11 +39,11 @@ public enum AudioSource implements Translatable, TooltipProvider {
 
     @Override
     public String getTranslationKey() {
-        return "bazaarutils.config.audio_source." + name().toLowerCase(Locale.ROOT) + ".label";
+        return "bazaarutils.sound.source." + name().toLowerCase(Locale.ROOT) + ".label";
     }
 
     @Override
     public MutableComponent getTooltip() {
-        return Component.translatable("bazaarutils.config.audio_source." + name().toLowerCase(Locale.ROOT) + ".hint");
+        return Component.translatable("bazaarutils.sound.source." + name().toLowerCase(Locale.ROOT) + ".hint");
     }
 }
