@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.data.SellableAPI;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
-import com.github.mkram17.bazaarutils.utils.bazaar.RestrictionHelper;
+import com.github.mkram17.bazaarutils.utils.bazaar.SingleRestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -14,20 +14,19 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 
 @ItemModifier
-public class SellSacksRestrictions extends RestrictionHelper<SellSacksRestrictions.SellSacksState> {
+public class SellSacksRestrictions extends SingleRestrictionHelper<SellSacksRestrictions.SellSacksState> {
     public record SellSacksState(
             @NotNull
             ItemInfo targetItem,
 
             @NotNull
             List<RestrictionControl<?>> triggeredRestrictors
-    ) implements RestrictionHelper.RestrictionState {}
+    ) implements SingleRestrictionHelper.RestrictionState {}
 
     @Override
     public boolean isEnabled() {
@@ -53,13 +52,6 @@ public class SellSacksRestrictions extends RestrictionHelper<SellSacksRestrictio
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
         return SCREENS;
-    }
-
-    public final EnumSet<AbstractItemModifier.ModifierSource> MODIFIER_SOURCES = EnumSet.of(ModifierSource.CONTAINER);
-
-    @Override
-    public EnumSet<AbstractItemModifier.ModifierSource> getModifierSources() {
-        return MODIFIER_SOURCES; // to prevent instantiating the LIST every single iteration
     }
 
     @Override
