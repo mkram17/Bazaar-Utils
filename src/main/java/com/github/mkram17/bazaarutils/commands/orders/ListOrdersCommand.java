@@ -14,6 +14,7 @@ import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.NotNull;
 
 @Command(parent = OrdersCommands.class)
@@ -55,6 +56,9 @@ public final class ListOrdersCommand implements BUCommand {
             output.append(component);
 
         }
+
+        PlayerActionUtil.notifyAll(output);
+
         return 1;
     }
 }

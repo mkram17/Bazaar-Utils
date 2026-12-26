@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.Restri
 import com.github.mkram17.bazaarutils.testsupport.MarketDataFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,7 +25,7 @@ class RestrictionControlTest {
     })
     void numericRulesUseTotalValueAndExcludeEquality(NumericRestrictBy rule, double threshold, boolean expected) {
         try (var market = new MarketDataFixture()) {
-            var item = new OrderInfo("Mithril", TransactionType.Side.BUY, null, 10, 10.0, null);
+            var item = OrderInfo.of("Mithril", "MITHRIL", TransactionType.Side.BUY, 10.0, 10, true);
             assertEquals(expected, new DoubleRestrictionControl(rule, threshold).shouldRestrict(item));
         }
     }
@@ -34,7 +34,7 @@ class RestrictionControlTest {
     @CsvSource({"enchanted mithril, true", "MITHRIL, false", "Enchanted, false", "Enchanted Mithril Ore, false"})
     void nameRulesRequireTheFullNameIgnoringCase(String ruleName, boolean expected) {
         try (var market = new MarketDataFixture()) {
-            var item = new OrderInfo("Enchanted Mithril", TransactionType.Side.BUY, null, 10, 10.0, null);
+            var item = OrderInfo.of("Enchanted Mithril", "ENCHANTED_MITHRIL", TransactionType.Side.BUY, 10.0, 10, true);
             assertEquals(expected, new StringRestrictionControl(ruleName).shouldRestrict(item));
         }
     }

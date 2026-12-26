@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.LevelReconciliation;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
@@ -18,6 +19,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 
@@ -106,42 +108,23 @@ public final class QueryRegistryCommand implements BUCommand {
         var reconciled = bookOpt.get().side(type).reconciled();
         List<LevelReconciliation> levels = reconciled.range(from, to);
 
-        StringBuilder plainCopy = new StringBuilder("```\n")
-                .append(productId).append(' ').append(type).append(" Book:");
-        MutableComponent body = Component.empty();
+        MutableComponent output = Component.literal(productId + " " + type + " Book")
+                .withStyle(ChatFormatting.GOLD);
 
-        reconciled.summary().ifPresent(summary -> {
-            Component summaryComp = formatSummary(summary);
-            plainCopy.append('\n').append(Util.stripFormatCodes(summaryComp.getString()));
-            body.append(Component.literal("\n")).append(summaryComp);
-        });
+        reconciled.summary().ifPresent(summary ->
+                output.append(Component.literal("\n")).append(formatSummary(summary)));
 
         if (levels.isEmpty()) {
-            plainCopy.append("\n(empty)");
-            body.append(Component.literal("\n(empty)").withStyle(ChatFormatting.GRAY));
+            output.append(Component.literal("\n(empty)").withStyle(ChatFormatting.GRAY));
         } else {
             int position = from;
 
             for (LevelReconciliation level : levels) {
-                Component levelComp = formatLevel(position++, level);
-
-                plainCopy.append('\n').append(Util.stripFormatCodes(levelComp.getString()));
-                body.append(Component.literal("\n")).append(levelComp);
+                output.append(Component.literal("\n")).append(formatLevel(position++, level));
             }
         }
-        plainCopy.append("\n```");
 
-        MutableComponent header = Component.literal(productId + " " + type + " Book ")
-                .withStyle(DebugDumpBuilder.colorStyle(DebugDumpBuilder.GREEN))
-                .append(Component.literal("<copy>")
-                        .withStyle(DebugDumpBuilder.colorStyle(DebugDumpBuilder.BLUE).withUnderlined(true))
-                        .withStyle(style -> style
-                                .withClickEvent(new ClickEvent.CopyToClipboard(plainCopy.toString()))
-                                .withHoverEvent(new HoverEvent.ShowText(
-                                        Component.literal("Click to copy book snapshot")
-                                                .withStyle(DebugDumpBuilder.colorStyle(DebugDumpBuilder.SUBTEXT0))))));
-
-        PlayerChat.info(header.append(body));
+        PlayerActionUtil.notifyAll(output);
 
         return 1;
     }
