@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
-import com.github.mkram17.bazaarutils.utils.GenerationKeyed;
 import com.github.mkram17.bazaarutils.utils.logging.RecordingBazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.gson.JsonArray;

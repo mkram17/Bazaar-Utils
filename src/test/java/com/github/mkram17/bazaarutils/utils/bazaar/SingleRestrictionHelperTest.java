@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
+import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
@@ -17,7 +18,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScre
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
-import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
@@ -376,7 +376,7 @@ class SingleRestrictionHelperTest {
                             BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE)));
             ordersOnlyDisabled.enabled = false;
 
-            eventBus.register(new ItemModifiers());
+            eventBus.register(new ItemModifiers(List.of()));
             modifierRegistry.setStaticModifiers(mainOnlyEnabled, ordersOnlyDisabled);
 
             loadContainer(scene);

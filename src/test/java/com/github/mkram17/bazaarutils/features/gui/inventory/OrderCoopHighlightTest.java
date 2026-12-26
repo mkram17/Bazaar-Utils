@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory;
 
+import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
@@ -15,7 +16,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
-import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -326,7 +326,7 @@ class OrderCoopHighlightTest {
         @Test
         @DisplayName("composes orthogonal BORDER and BACKGROUND channels alongside status lore by default")
         void composesOrthogonalChannelsAndStatusLore() {
-            eventBus.register(new ItemModifiers());
+            eventBus.register(new ItemModifiers(List.of()));
             OrderStatusHighlight statusHighlight = new OrderStatusHighlight();
             modifierRegistry.setStaticModifiers(statusHighlight);
             modifierRegistry.registerDynamic(modifier);
@@ -348,7 +348,7 @@ class OrderCoopHighlightTest {
         @Test
         @DisplayName("gives Priority.HIGH OrderCoopHighlight first-wins on shared channel while preserving status lore and SelfInCoop styling")
         void prioritizesCoopHighlightOnSharedChannelWithoutAffectingSelfOrLore() {
-            eventBus.register(new ItemModifiers());
+            eventBus.register(new ItemModifiers(List.of()));
             OrderStatusHighlight statusHighlight = new OrderStatusHighlight();
             // Register OrderStatusHighlight as static and OrderCoopHighlight dynamically to exercise priority sorting.
             modifierRegistry.setStaticModifiers(statusHighlight);

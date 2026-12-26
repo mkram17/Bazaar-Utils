@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
+import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -23,7 +25,6 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPositio
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import net.fabricmc.loader.api.FabricLoader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
@@ -571,12 +572,12 @@ class OrderSettlementTest {
             ProfileKey profile = new ProfileKey(UUID.randomUUID(), "TestProfile");
             BazaarDataOrigin.OrderPlaced origin = new BazaarDataOrigin.OrderPlaced(100L);
 
-            FabricLoader loader = Mockito.mock(FabricLoader.class);
-            Mockito.when(loader.getConfigDir()).thenReturn(tempConfigDir);
+            Path modConfigDir = tempConfigDir.resolve(BazaarUtils.MOD_ID);
 
             OrderResolutionAudit.runWith(audit, () -> {
-                try (MockedStatic<FabricLoader> fabricLoader = Mockito.mockStatic(FabricLoader.class)) {
-                    fabricLoader.when(FabricLoader::getInstance).thenReturn(loader);
+                try (MockedStatic<BazaarUtilsEnvironment> env = Mockito.mockStatic(BazaarUtilsEnvironment.class)) {
+                    env.when(BazaarUtilsEnvironment::modConfigDir).thenReturn(modConfigDir);
+                    env.when(BazaarUtilsEnvironment::modConfigDirOrTemp).thenReturn(modConfigDir);
                     OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
                     batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", sampleOrder(100L));
 
@@ -606,12 +607,12 @@ class OrderSettlementTest {
             Order order = sampleOrder(100L);
             BazaarDataOrigin.OrderPlaced origin = new BazaarDataOrigin.OrderPlaced(100L);
 
-            FabricLoader loader = Mockito.mock(FabricLoader.class);
-            Mockito.when(loader.getConfigDir()).thenReturn(tempConfigDir);
+            Path modConfigDir = tempConfigDir.resolve(BazaarUtils.MOD_ID);
 
             OrderResolutionAudit.runWith(audit, () -> {
-                try (MockedStatic<FabricLoader> fabricLoader = Mockito.mockStatic(FabricLoader.class)) {
-                    fabricLoader.when(FabricLoader::getInstance).thenReturn(loader);
+                try (MockedStatic<BazaarUtilsEnvironment> env = Mockito.mockStatic(BazaarUtilsEnvironment.class)) {
+                    env.when(BazaarUtilsEnvironment::modConfigDir).thenReturn(modConfigDir);
+                    env.when(BazaarUtilsEnvironment::modConfigDirOrTemp).thenReturn(modConfigDir);
                     OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
                     batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", order);
 

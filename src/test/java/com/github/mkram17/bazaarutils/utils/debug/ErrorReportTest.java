@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
+import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -53,18 +53,16 @@ class ErrorReportTest {
             Path insideUserHome = Path.of(System.getProperty("user.home"), "bazaarutils-test", "data.json");
             Path outsideBoth = Path.of("/var/tmp/bazaarutils-outside/report.md");
 
-            try (MockedStatic<FabricLoader> fabric = mockStatic(FabricLoader.class)) {
-                FabricLoader loader = mock(FabricLoader.class);
-                when(loader.getGameDir()).thenReturn(gameDir);
-                fabric.when(FabricLoader::getInstance).thenReturn(loader);
+            try (MockedStatic<BazaarUtilsEnvironment> env = mockStatic(BazaarUtilsEnvironment.class)) {
+                env.when(BazaarUtilsEnvironment::gameDirOrNull).thenReturn(gameDir);
 
                 assertEquals("<gameDir>/config/bazaarutils/orders.json", ErrorReport.sanitizePath(insideGameDir));
                 assertEquals("~/bazaarutils-test/data.json", ErrorReport.sanitizePath(insideUserHome));
                 assertEquals("report.md", ErrorReport.sanitizePath(outsideBoth));
             }
 
-            try (MockedStatic<FabricLoader> fabric = mockStatic(FabricLoader.class)) {
-                fabric.when(FabricLoader::getInstance).thenThrow(new IllegalStateException("uninitialized"));
+            try (MockedStatic<BazaarUtilsEnvironment> env = mockStatic(BazaarUtilsEnvironment.class)) {
+                env.when(BazaarUtilsEnvironment::gameDirOrNull).thenReturn(null);
                 assertEquals("orders.json", ErrorReport.sanitizePath(insideGameDir));
             }
         }

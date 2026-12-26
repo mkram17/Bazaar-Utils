@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.features;
 
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
@@ -16,8 +18,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScre
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
-import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.MultiRestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -123,7 +123,7 @@ class ItemModifiersTest {
         LocalPlayer player = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
         when(player.getInventory()).thenReturn(playerInventory);
         profileSession.setLocalPlayer(player);
-        eventBus.register(new ItemModifiers());
+        eventBus.register(new ItemModifiers(List.of()));
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
