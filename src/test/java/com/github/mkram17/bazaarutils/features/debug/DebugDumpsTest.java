@@ -2,9 +2,9 @@ package com.github.mkram17.bazaarutils.features.debug;
 
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDocument;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.ActionLink;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.Node;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDocument;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.DebugScreenSnapshot;
@@ -32,6 +32,8 @@ class DebugDumpsTest {
     void resetDefaultResolver() {
         ErrorReport.setDefaultResolver(null);
     }
+
+    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Test
     void ordersEntriesByCanonicalTopicOrdinalAndFiltersBundledTopics() {
@@ -141,9 +143,13 @@ class DebugDumpsTest {
         assertEquals("[inspect]", itemsNode.items().getFirst().action().label());
     }
 
+    // ── Helpers ───────────────────────────────────────────────────────────
+
     private static DebugDumpEntry stubEntry(@NotNull DebugDumpTopic topic) {
         return topic.live("Stub " + topic.key(), dump -> dump.field("Topic", topic.key()));
     }
+
+    // ── Nested Types ──────────────────────────────────────────────────────
 
     private record SampleSnapshot(
             @NotNull String screenId,

@@ -1,0 +1,602 @@
+package com.github.mkram17.bazaarutils.data.bazaar.book;
+
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+import com.google.common.collect.ImmutableSet;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@Tag("unit")
+@DisplayName("ProductData")
+class ProductDataTest {
+    @AfterEach
+    void restoreBases() {
+        PriceLevel.OWNERSHIP_BASIS.reset();
+        PriceLevel.EQUALITY_BASIS.reset();
+    }
+
+    // ── Tests ─────────────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("Overlay mutations")
+    class OverlayMutations {
+        private ProductData data;
+
+        @BeforeEach
+        void seedBaseLevel() {
+            data = new ProductData("TEST_OVERLAY");
+            var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 100L, 2, api1000)),
+                    api1000, BookCoverage.NONE);
+        }
+
+        @Test
+        @DisplayName("place seeds from existing base level")
+        void placeSeedsFromBaseLevel() {
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.place(50L),
+                            new BazaarDataOrigin.OrderPlaced(1_100L)));
+            assertEquals(150L, data.tradableLevels(PriceType.INSTABUY).get(10.0).totalVolume());
+            assertEquals(3, data.tradableLevels(PriceType.INSTABUY).get(10.0).orderCount());
+        }
+
+        @Test
+        @DisplayName("declines non-positive place, decrement, and empty floor operations")
+        void nonPositiveOverlayOpsDecline() {
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.place(0L),
+                            new BazaarDataOrigin.OrderPlaced(1_150L)));
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.decrement(0L, true),
+                            new BazaarDataOrigin.OrderCancelled(1_150L)));
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.floor(PriceLevel.Occupancy.EMPTY),
+                            new BazaarDataOrigin.OrdersScreen(1_150L, "s1")));
+        }
+
+        @Test
+        @DisplayName("partial decrement preserves orderCount while terminal decrement vacates to a tombstone")
+        void partialAndTerminalDecrementsManageCountAndTombstone() {
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.decrement(40L, false),
+                            new BazaarDataOrigin.OrderFilled(1_200L)));
+            assertEquals(2, data.tradableLevels(PriceType.INSTABUY).get(10.0).orderCount());
+            assertEquals(60L, data.tradableLevels(PriceType.INSTABUY).get(10.0).totalVolume());
+
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.decrement(60L, true),
+                            new BazaarDataOrigin.OrderFilled(1_210L)));
+            assertFalse(data.tradableLevels(PriceType.INSTABUY).containsKey(10.0));
+            assertTrue(data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
+
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.decrement(10L, true),
+                            new BazaarDataOrigin.OrderCancelled(1_220L)));
+        }
+
+        @Test
+        @DisplayName("place revives a vacated tombstone to a fresh single-order level")
+        void placeRevivesVacatedTombstone() {
+            data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.decrement(100L, true),
+                    new BazaarDataOrigin.OrderFilled(1_210L));
+
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.place(40L),
+                            new BazaarDataOrigin.OrderPlaced(1_230L)));
+            var revived = data.tradableLevels(PriceType.INSTABUY).get(10.0);
+            assertEquals(40L, revived.totalVolume());
+            assertEquals(1, revived.orderCount());
+        }
+
+        @Test
+        @DisplayName("floor merges via join without lowering and ignores stale timestamps")
+        void floorMergesWithoutLoweringAndRejectsStaleOrigin() {
+            data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.decrement(100L, true),
+                    new BazaarDataOrigin.OrderFilled(1_210L));
+            data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.place(40L),
+                    new BazaarDataOrigin.OrderPlaced(1_230L));
+
+            assertEquals(ProductData.OverlayOutcome.UNCHANGED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0,
+                            ProductData.OverlayOp.floor(PriceLevel.Occupancy.of(30L, 1)),
+                            new BazaarDataOrigin.OrdersScreen(1_240L, "s1")));
+
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0,
+                            ProductData.OverlayOp.floor(PriceLevel.Occupancy.of(35L, 80L, 90L, 2)),
+                            new BazaarDataOrigin.OrdersScreen(1_250L, "s2")));
+            var floored = data.tradableLevels(PriceType.INSTABUY).get(10.0);
+            assertEquals(80L, floored.totalVolume());
+            assertEquals(2, floored.orderCount());
+
+            assertEquals(ProductData.OverlayOutcome.UNCHANGED,
+                    data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.place(10L),
+                            new BazaarDataOrigin.OrderPlaced(1_249L)));
+        }
+
+        @Test
+        @DisplayName("batch updateOverlay returns true and advances lastUpdatedAt only when at least one entry changes")
+        void batchUpdateOverlayReturnsTrueOnlyWhenAnyEntryChanges() {
+            data.updateOverlay(PriceType.INSTABUY, 10.0,
+                    ProductData.OverlayOp.floor(PriceLevel.Occupancy.of(120L, 2)),
+                    new BazaarDataOrigin.OrdersScreen(1_250L, "s2"));
+
+            Map<Double, ProductData.OverlayOp> batchNoOp = new LinkedHashMap<>();
+            batchNoOp.put(10.0, ProductData.OverlayOp.floor(PriceLevel.Occupancy.of(50L, 1)));
+            batchNoOp.put(99.0, ProductData.OverlayOp.decrement(10L, true));
+            assertFalse(data.updateOverlay(PriceType.INSTABUY, batchNoOp,
+                    new BazaarDataOrigin.OrdersScreen(1_260L, "s3")));
+            assertEquals(1_250L, data.lastUpdatedAt(PriceType.INSTABUY));
+
+            Map<Double, ProductData.OverlayOp> batchChange = new LinkedHashMap<>();
+            batchChange.put(10.0, ProductData.OverlayOp.floor(PriceLevel.Occupancy.of(50L, 1)));
+            batchChange.put(12.0, ProductData.OverlayOp.place(25L));
+            assertTrue(data.updateOverlay(PriceType.INSTABUY, batchChange,
+                    new BazaarDataOrigin.OrderPlaced(1_270L)));
+            assertEquals(1_270L, data.lastUpdatedAt(PriceType.INSTABUY));
+            assertEquals(25L, data.tradableLevels(PriceType.INSTABUY).get(12.0).totalVolume());
+        }
+    }
+
+    @Nested
+    @DisplayName("Snapshot grace and stuck overlay retirement")
+    class SnapshotGraceAndStuckOverlay {
+        private ProductData data;
+
+        @BeforeEach
+        void setUpOverlay() {
+            data = new ProductData("TEST_STUCK_OVERLAY");
+            data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.place(200L),
+                    new BazaarDataOrigin.OrderPlaced(1_000L));
+        }
+
+        @Test
+        @DisplayName("overlay prevails inside 300ms API flight grace")
+        void overlayPrevailsInsideApiFlightGrace() {
+            var api1100 = new BazaarDataOrigin.ApiSnapshot(1_100L);
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, api1100)),
+                    api1100, BookCoverage.FULL);
+
+            assertEquals(LevelReconciliation.Layer.OVERLAY,
+                    data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().prevailingLayer());
+        }
+
+        @Test
+        @DisplayName("unchanged API snapshot retires stale overlay once grace elapses and advances base timestamp")
+        void unchangedApiSnapshotRetiresStaleOverlayAfterGrace() {
+            var api1100 = new BazaarDataOrigin.ApiSnapshot(1_100L);
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, api1100)),
+                    api1100, BookCoverage.FULL);
+
+            var api1300 = new BazaarDataOrigin.ApiSnapshot(1_300L);
+            boolean marketChanged = data.apply(
+                    PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, api1300)),
+                    api1300, BookCoverage.FULL);
+
+            assertTrue(marketChanged);
+            var rec = data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow();
+            assertNull(rec.overlay());
+            assertEquals(LevelReconciliation.Layer.BASE, rec.prevailingLayer());
+            assertEquals(150L, rec.prevailing().totalVolume());
+
+            var api1400 = new BazaarDataOrigin.ApiSnapshot(1_400L);
+            assertFalse(data.apply(
+                    PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, api1400)),
+                    api1400, BookCoverage.FULL));
+            assertEquals(1_400L, data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().base().origin().timestamp());
+        }
+    }
+
+    @Nested
+    @DisplayName("Timestamps and summary non-churn")
+    class TimestampsAndSummaryNonChurn {
+        private ProductData data;
+        private ProductData.Summary sum1500;
+
+        @BeforeEach
+        void seedInitialReadAndSummaryRefresh() {
+            data = new ProductData("TEST_TIMESTAMPS");
+        }
+
+        @Test
+        @DisplayName("initial read sets both timestamps and summary-only refresh updates lastUpdatedAt without churn")
+        void initialAndSummaryOnlyRefreshAdvanceTimestampsWithoutChurn() {
+            assertEquals(-1L, data.lastUpdatedAt(PriceType.INSTABUY));
+            assertEquals(-1L, data.lastSnapshotAt(PriceType.INSTABUY));
+
+            var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);
+            var sum1000 = BookFixtures.summary(api1000).weightedPrice(10.5).totalVolume(5_000L).movingWeek(70_000L).totalOrders(50L).build();
+            assertTrue(data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 100L, 1, api1000)),
+                    api1000, BookCoverage.NONE, sum1000));
+            assertEquals(1_000L, data.lastUpdatedAt(PriceType.INSTABUY));
+            assertEquals(1_000L, data.lastSnapshotAt(PriceType.INSTABUY));
+
+            var api1500 = new BazaarDataOrigin.ApiSnapshot(1_500L);
+            sum1500 = BookFixtures.summary(api1500).weightedPrice(10.6).totalVolume(5_100L).movingWeek(71_000L).totalOrders(51L).build();
+            assertFalse(data.apply(PriceType.INSTABUY, List.of(), api1500, BookCoverage.NONE, sum1500));
+            assertEquals(1_500L, data.lastUpdatedAt(PriceType.INSTABUY));
+            assertEquals(1_500L, data.lastSnapshotAt(PriceType.INSTABUY));
+            assertEquals(sum1500, data.summary(PriceType.INSTABUY));
+        }
+
+        @Test
+        @DisplayName("stale summary is ignored while no-op snapshot still advances lastSnapshotAt")
+        void staleSummaryIsIgnoredWhileSnapshotTimestampAdvances() {
+            var api1500 = new BazaarDataOrigin.ApiSnapshot(1_500L);
+            sum1500 = BookFixtures.summary(api1500).weightedPrice(10.6).totalVolume(5_100L).movingWeek(71_000L).totalOrders(51L).build();
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 100L, 1, api1500)),
+                    api1500, BookCoverage.NONE, sum1500);
+
+            var api2000 = new BazaarDataOrigin.ApiSnapshot(2_000L);
+            var staleSum900 = BookFixtures.summary(new BazaarDataOrigin.ApiSnapshot(900L)).weightedPrice(9.0).totalVolume(100L).movingWeek(100L).totalOrders(1L).build();
+            assertFalse(data.apply(PriceType.INSTABUY, List.of(), api2000, BookCoverage.NONE, staleSum900));
+            assertEquals(1_500L, data.lastUpdatedAt(PriceType.INSTABUY));
+            assertEquals(2_000L, data.lastSnapshotAt(PriceType.INSTABUY));
+            assertEquals(sum1500, data.summary(PriceType.INSTABUY));
+        }
+
+        @Test
+        @DisplayName("non-evicting and exhaustive empty snapshots preserve live overlay and build consistent side snapshot")
+        void nonEvictingAndEmptySnapshotsPreserveLiveOverlay() {
+            var api1500 = new BazaarDataOrigin.ApiSnapshot(1_500L);
+            sum1500 = BookFixtures.summary(api1500).weightedPrice(10.6).totalVolume(5_100L).movingWeek(71_000L).totalOrders(51L).build();
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 100L, 1, api1500)),
+                    api1500, BookCoverage.NONE, sum1500);
+
+            data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.place(50L),
+                    new BazaarDataOrigin.OrderPlaced(3_000L));
+            var api3100 = new BazaarDataOrigin.ApiSnapshot(3_100L);
+            assertFalse(data.apply(PriceType.INSTABUY, List.of(), api3100, BookCoverage.NONE, null));
+            assertEquals(3_000L, data.lastUpdatedAt(PriceType.INSTABUY));
+            assertEquals(3_100L, data.lastSnapshotAt(PriceType.INSTABUY));
+
+            data.updateOverlay(PriceType.INSTASELL, 8.0, ProductData.OverlayOp.place(25L),
+                    new BazaarDataOrigin.OrderPlaced(3_000L));
+            assertFalse(data.apply(PriceType.INSTASELL, List.of(), api3100, BookCoverage.FULL, null));
+            assertEquals(3_000L, data.lastUpdatedAt(PriceType.INSTASELL));
+            assertEquals(3_100L, data.lastSnapshotAt(PriceType.INSTASELL));
+
+            var snap = data.snapshot(PriceType.INSTABUY);
+            assertEquals(150L, snap.tradable().get(10.0).totalVolume());
+            assertEquals(sum1500, snap.summary());
+        }
+    }
+
+    @Nested
+    @DisplayName("Coverage eviction")
+    class CoverageEviction {
+        @Test
+        @DisplayName("fast-path and non-fast-path agree on Through boundary eviction")
+        void fastPathAndNonFastPathAgreeOnThroughEviction() {
+            var fastBook = new ProductData("TEST_FAST");
+            var slowBook = new ProductData("TEST_SLOW");
+            var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);
+            var page1000 = new BazaarDataOrigin.PageSummary(1_000L);
+
+            fastBook.apply(PriceType.INSTABUY, List.of(
+                    BookFixtures.level(10.0, 100L, 1, api1000),
+                    BookFixtures.level(11.0, 100L, 1, api1000),
+                    BookFixtures.level(12.0, 100L, 1, api1000),
+                    BookFixtures.level(13.0, 100L, 1, api1000)), api1000, BookCoverage.FULL);
+
+            slowBook.apply(PriceType.INSTABUY, List.of(
+                    BookFixtures.level(10.0, 100L, 1, page1000),
+                    BookFixtures.level(11.0, 100L, 1, page1000),
+                    BookFixtures.level(12.0, 100L, 1, page1000),
+                    BookFixtures.level(13.0, 100L, 1, page1000)), page1000, BookCoverage.FULL);
+
+            var fastUpdateOrigin = new BazaarDataOrigin.ApiSnapshot(2_000L);
+            var slowUpdateOrigin = new BazaarDataOrigin.ApiSnapshot(1_000L);
+            assertTrue(fastBook.apply(PriceType.INSTABUY, List.of(
+                    BookFixtures.level(10.0, 100L, 1, fastUpdateOrigin),
+                    BookFixtures.level(12.0, 100L, 1, fastUpdateOrigin)),
+                    fastUpdateOrigin, new BookCoverage.Through(12.0)));
+            assertTrue(slowBook.apply(PriceType.INSTABUY, List.of(
+                    BookFixtures.level(10.0, 100L, 1, slowUpdateOrigin),
+                    BookFixtures.level(12.0, 100L, 1, slowUpdateOrigin)),
+                    slowUpdateOrigin, new BookCoverage.Through(12.0)));
+
+            assertEquals(List.of(10.0, 12.0, 13.0),
+                    fastBook.tradableLevels(PriceType.INSTABUY).keySet().stream().toList());
+            assertEquals(List.of(10.0, 12.0, 13.0),
+                    slowBook.tradableLevels(PriceType.INSTABUY).keySet().stream().toList());
+        }
+
+        @Test
+        @DisplayName("AheadOf evicts strictly ahead levels while leaving boundary and beyond intact")
+        void aheadOfEvictsStrictlyAheadLevels() {
+            var book = new ProductData("TEST_AHEAD");
+            var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);
+            book.apply(PriceType.INSTABUY, List.of(
+                    BookFixtures.level(10.0, 100L, 1, api1000),
+                    BookFixtures.level(12.0, 100L, 1, api1000),
+                    BookFixtures.level(13.0, 100L, 1, api1000)), api1000, BookCoverage.FULL);
+
+            book.apply(PriceType.INSTABUY, List.of(), new BazaarDataOrigin.ApiSnapshot(3_000L),
+                    new BookCoverage.AheadOf(12.0));
+            assertEquals(List.of(12.0, 13.0), book.tradableLevels(PriceType.INSTABUY).keySet().stream().toList());
+        }
+
+        @Test
+        @DisplayName("overlay inside grace survives FULL snapshot eviction until grace expires")
+        void overlayInsideGraceSurvivesEvictionUntilGraceExpires() {
+            var book = new ProductData("TEST_GRACE_EVICT");
+            book.updateOverlay(PriceType.INSTABUY, 11.5, ProductData.OverlayOp.place(50L),
+                    new BazaarDataOrigin.OrderPlaced(3_500L));
+
+            book.apply(PriceType.INSTABUY, List.of(), new BazaarDataOrigin.ApiSnapshot(3_799L), BookCoverage.FULL);
+            assertTrue(book.tradableLevels(PriceType.INSTABUY).containsKey(11.5));
+
+            book.apply(PriceType.INSTABUY, List.of(), new BazaarDataOrigin.ApiSnapshot(3_800L), BookCoverage.FULL);
+            assertTrue(book.tradableLevels(PriceType.INSTABUY).isEmpty());
+        }
+    }
+
+    @Nested
+    @DisplayName("Walk operations")
+    class WalkOperations {
+        @Test
+        @DisplayName("WalkOp factories expose expected eviction coverages")
+        void walkOpFactoriesReturnExpectedEvictionCoverage() {
+            assertEquals(BookCoverage.NONE, ProductData.WalkOp.upTo(100L).evictionCoverage());
+            assertEquals(BookCoverage.NONE, ProductData.WalkOp.upTo(100L, 15.0).evictionCoverage());
+            assertEquals(new BookCoverage.AheadOf(15.0), ProductData.WalkOp.ahead(15.0).evictionCoverage());
+            assertEquals(BookCoverage.FULL, new ProductData.WalkOp(BookCoverage.FULL, Long.MAX_VALUE).evictionCoverage());
+        }
+
+        @Test
+        @DisplayName("walk drains leading levels to EMPTY tombstones and partially consumes within budget")
+        void walkDrainsBestBidsAndPartiallyConsumesWithinBudget() {
+            var data = new ProductData("TEST_WALK");
+            var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);
+            data.apply(PriceType.INSTASELL, List.of(
+                    BookFixtures.level(100.0, 40L, 2, api1000),
+                    BookFixtures.level(95.0, 80L, 3, api1000),
+                    BookFixtures.level(90.0, 100L, 4, api1000)), api1000, BookCoverage.FULL);
+
+            assertEquals(Set.of(100.0, 95.0), data.walk(PriceType.INSTASELL, ProductData.WalkOp.upTo(60L, 95.0),
+                    new BazaarDataOrigin.InstantDeal(1_100L)));
+            assertTrue(data.entryAt(PriceType.INSTASELL, 100.0).orElseThrow().isVacated());
+            assertEquals(0, data.entryAt(PriceType.INSTASELL, 100.0).orElseThrow().prevailing().orderCount());
+            assertEquals(60L, data.tradableLevels(PriceType.INSTASELL).get(95.0).totalVolume());
+            assertEquals(3, data.tradableLevels(PriceType.INSTASELL).get(95.0).orderCount());
+            assertEquals(100L, data.tradableLevels(PriceType.INSTASELL).get(90.0).totalVolume());
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("Reconcile overlay resolution")
+    class ReconcileOverlayResolution {
+        private final BookMutation.Reconcile.ResidualBounds residualBounds =
+                new BookMutation.Reconcile.ResidualBounds(-50L, 50L);
+
+        private final BazaarDataOrigin.OrderFilled origin1100 = new BazaarDataOrigin.OrderFilled(1_100L);
+
+        @Test
+        @DisplayName("ResidualBounds validates min <= max")
+        void residualBoundsRejectsInvertedInterval() {
+            assertThrows(IllegalArgumentException.class, () -> new BookMutation.Reconcile.ResidualBounds(10L, 9L));
+        }
+
+        @ParameterizedTest(name = "residual={0} -> contains={1}")
+        @CsvSource(delimiter = '|', value = {
+                "-150 | false",
+                "-149 | true",
+                "100  | true",
+                "101  | false"
+        })
+        @DisplayName("ResidualBounds widens by target occupancy slack")
+        void residualBoundsWidensByTargetSlack(long residual, boolean expected) {
+            var target = PriceLevel.Occupancy.of(8_501L, 8_600L, 8_650L, 1);
+            assertEquals(expected, residualBounds.contains(residual, target));
+        }
+
+        @Test
+        @DisplayName("phantom residual clears to vacated tombstone, survives grace, and declines EMPTY floor")
+        void phantomResidualClearsToTombstoneAndRespectsGraceAndEmptyFloor() {
+            var phantomData = seededProduct("TEST_RECON_PHANTOM", 50L, 1);
+            var phantomOp = reconcileOp(10.0, -100L, -1, PriceLevel.Occupancy.EMPTY,
+                    new BookMutation.Reconcile.ResidualBounds(-50L, 0L));
+
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    phantomData.updateOverlay(PriceType.INSTABUY, 10.0, phantomOp::resolve, origin1100));
+            assertTrue(phantomData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
+
+            phantomData.apply(PriceType.INSTABUY, List.of(BookFixtures.apiLevel(10.0, 50L, 1, 1_399L)),
+                    new BazaarDataOrigin.ApiSnapshot(1_399L), BookCoverage.FULL);
+            assertTrue(phantomData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
+
+            phantomData.apply(PriceType.INSTABUY, List.of(BookFixtures.apiLevel(10.0, 50L, 1, 1_400L)),
+                    new BazaarDataOrigin.ApiSnapshot(1_400L), BookCoverage.FULL);
+            assertFalse(phantomData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
+
+            phantomData.updateOverlay(PriceType.INSTABUY, 10.0, phantomOp::resolve,
+                    new BazaarDataOrigin.OrderFilled(1_500L));
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    phantomData.updateOverlay(PriceType.INSTABUY, 10.0,
+                            ProductData.OverlayOp.floor(PriceLevel.Occupancy.EMPTY),
+                            new BazaarDataOrigin.OrdersScreen(1_510L, "s1")));
+            assertTrue(phantomData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
+        }
+
+        @Test
+        @DisplayName("already-matching base level returns UNCHANGED with no overlay written")
+        void alreadyMatchingBaseReturnsUnchangedWithNullOverlay() {
+            var matchingData = seededProduct("TEST_RECON_MATCH", 500L, 1);
+            var matchingOp = reconcileOp(10.0, 0L, 0, PriceLevel.Occupancy.of(500L, 1), residualBounds);
+
+            assertEquals(ProductData.OverlayOutcome.UNCHANGED,
+                    matchingData.updateOverlay(PriceType.INSTABUY, 10.0, matchingOp::resolve, origin1100));
+            assertNull(matchingData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().overlay());
+        }
+
+        @Test
+        @DisplayName("tiny sibling clamps within residual bounds while wildly stale book declines")
+        void tinySiblingClampsOrDeclinesWhenWildlyStale() {
+            var tinySiblingOp = reconcileOp(10.0, -8_600L, -1,
+                    PriceLevel.Occupancy.of(20L, 1), residualBounds);
+
+            var tinySiblingData = seededProduct("TEST_RECON_TINY", 8_573L, 2);
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    tinySiblingData.updateOverlay(PriceType.INSTABUY, 10.0, tinySiblingOp::resolve, origin1100));
+            assertEquals(20L, tinySiblingData.tradableLevels(PriceType.INSTABUY).get(10.0).totalVolume());
+            assertEquals(1, tinySiblingData.tradableLevels(PriceType.INSTABUY).get(10.0).orderCount());
+
+            var wildlyStaleData = seededProduct("TEST_RECON_STALE", 100L, 2);
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    wildlyStaleData.updateOverlay(PriceType.INSTABUY, 10.0, tinySiblingOp::resolve, origin1100));
+            assertEquals(100L, wildlyStaleData.tradableLevels(PriceType.INSTABUY).get(10.0).totalVolume());
+        }
+
+        @Test
+        @DisplayName("truncated remaining sibling keeps exact precision inside span and clamps at lower or zero bound")
+        void truncatedRemainingSiblingPreservesExactOrClampsToBounds() {
+            var truncatedTarget = PriceLevel.Occupancy.of(8_501L, 8_600L, 8_650L, 1);
+            var truncOp = reconcileOp(10.0, -8_600L, -1, truncatedTarget, residualBounds);
+
+            var exactInsideData = seededProduct("TEST_RECON_EXACT_INSIDE", 17_153L, 2);
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    exactInsideData.updateOverlay(PriceType.INSTABUY, 10.0, truncOp::resolve, origin1100));
+            assertEquals(8_553L, exactInsideData.tradableLevels(PriceType.INSTABUY).get(10.0).totalVolume());
+
+            assertEquals(ProductData.OverlayOutcome.UNCHANGED,
+                    exactInsideData.updateOverlay(PriceType.INSTABUY, 10.0,
+                            ProductData.OverlayOp.floor(PriceLevel.Occupancy.of(8_500L, 1)),
+                            new BazaarDataOrigin.OrdersScreen(1_150L, "s1")));
+            assertEquals(8_553L, exactInsideData.tradableLevels(PriceType.INSTABUY).get(10.0).totalVolume());
+
+            var clampToMinData = seededProduct("TEST_RECON_CLAMP_MIN", 17_063L, 2);
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    clampToMinData.updateOverlay(PriceType.INSTABUY, 10.0, truncOp::resolve, origin1100));
+            assertEquals(8_501L, clampToMinData.tradableLevels(PriceType.INSTABUY).get(10.0).totalVolume());
+
+            var zeroClampTarget = PriceLevel.Occupancy.of(0L, 20L, 50L, 1);
+            var zeroClampOp = reconcileOp(10.0, -8_600L, -1, zeroClampTarget, residualBounds);
+            var clampZeroData = seededProduct("TEST_RECON_CLAMP_ZERO", 8_590L, 2);
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    clampZeroData.updateOverlay(PriceType.INSTABUY, 10.0, zeroClampOp::resolve, origin1100));
+            assertTrue(clampZeroData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
+        }
+
+        @ParameterizedTest(name = "seedVol={0} -> DECLINED")
+        @ValueSource(longs = {9_640L, 8_630L})
+        @DisplayName("external order guard declines unexpected remaining volume")
+        void externalOrderGuardsDeclineUnexpectedVolume(long seedVol) {
+            var emptyTargetOp = reconcileOp(10.0, -8_600L, -1, PriceLevel.Occupancy.EMPTY, residualBounds);
+            var extData = seededProduct("TEST_EXT_" + seedVol, seedVol, 2);
+
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    extData.updateOverlay(PriceType.INSTABUY, 10.0, emptyTargetOp::resolve, origin1100));
+        }
+
+        @Test
+        @DisplayName("external order guard declines extra order count alongside tiny sibling")
+        void externalOrderGuardDeclinesExtraOrderAlongsideTinySibling() {
+            var tinySiblingOp = reconcileOp(10.0, -8_600L, -1,
+                    PriceLevel.Occupancy.of(20L, 1), residualBounds);
+            var extWithSiblingData = seededProduct("TEST_EXT_SIB", 8_583L, 3);
+
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    extWithSiblingData.updateOverlay(PriceType.INSTABUY, 10.0, tinySiblingOp::resolve, origin1100));
+        }
+
+        @Test
+        @DisplayName("absent level and already-vacated tombstone decline while stale origin returns UNCHANGED")
+        void absentVacatedAndStaleOriginGuards() {
+            var emptyTargetOp = reconcileOp(10.0, -8_600L, -1, PriceLevel.Occupancy.EMPTY, residualBounds);
+            var seeded = seededProduct("TEST_GUARDS", 100L, 1);
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    seeded.updateOverlay(PriceType.INSTABUY, 99.0, emptyTargetOp::resolve, origin1100));
+
+            seeded.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.decrement(100L, true), origin1100);
+            assertEquals(ProductData.OverlayOutcome.DECLINED,
+                    seeded.updateOverlay(PriceType.INSTABUY, 10.0, emptyTargetOp::resolve,
+                            new BazaarDataOrigin.OrderFilled(1_600L)));
+
+            var staleCandidate = seededProduct("TEST_STALE_ORIGIN", 17_153L, 2);
+            var truncOp = reconcileOp(10.0, -8_600L, -1,
+                    PriceLevel.Occupancy.of(8_501L, 8_600L, 8_650L, 1), residualBounds);
+            assertEquals(ProductData.OverlayOutcome.CHANGED,
+                    staleCandidate.updateOverlay(PriceType.INSTABUY, 10.0, truncOp::resolve, origin1100));
+            assertEquals(ProductData.OverlayOutcome.UNCHANGED,
+                    staleCandidate.updateOverlay(PriceType.INSTABUY, 10.0, truncOp::resolve,
+                            new BazaarDataOrigin.OrderFilled(999L)));
+        }
+    }
+
+    @Nested
+    @DisplayName("Warm cache consistency")
+    class WarmCacheConsistency {
+        @Test
+        @DisplayName("asBook returns stable handle and Cold/Warm reads stay consistent across overlay mutations")
+        void asBookAndColdToWarmCacheStayConsistentAcrossMutations() {
+            var data = new ProductData("TEST_CACHE");
+            assertSame(data.asBook(), data.asBook());
+
+            var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);
+            data.apply(PriceType.INSTABUY, List.of(
+                    BookFixtures.level(10.0, 100L, 1, api1000),
+                    BookFixtures.level(12.0, 200L, 2, api1000)), api1000, BookCoverage.FULL);
+
+            assertEquals(100L, data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().prevailing().totalVolume());
+            assertEquals(2, data.book(PriceType.INSTABUY).size());
+            assertEquals(2, data.tradableLevels(PriceType.INSTABUY).size());
+
+            data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.decrement(100L, true),
+                    new BazaarDataOrigin.OrderFilled(1_100L));
+            assertTrue(data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
+            assertEquals(1, data.tradableLevels(PriceType.INSTABUY).size());
+            assertEquals(1, data.asBook().asks().levels().size());
+        }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+
+    private static ProductData seededProduct(String productId, long volume, int count) {
+        var data = new ProductData(productId);
+        data.apply(PriceType.INSTABUY, List.of(BookFixtures.apiLevel(10.0, volume, count, 1_000L)),
+                new BazaarDataOrigin.ApiSnapshot(1_000L), BookCoverage.FULL);
+        return data;
+    }
+
+    private static BookMutation.Reconcile<BazaarDataOrigin.OrderFilled> reconcileOp(
+            double price,
+            long netVolumeDelta,
+            int netCountDelta,
+            PriceLevel.Occupancy target,
+            BookMutation.Reconcile.ResidualBounds bounds
+    ) {
+        return new BookMutation.Reconcile<>(
+                PriceType.INSTABUY,
+                price,
+                netVolumeDelta,
+                netCountDelta,
+                target,
+                bounds,
+                BookMutation.none(),
+                ImmutableSet.of());
+    }
+}

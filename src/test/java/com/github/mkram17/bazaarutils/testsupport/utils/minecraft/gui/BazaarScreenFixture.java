@@ -1,0 +1,203 @@
+package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui;
+
+import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
+import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
+import net.minecraft.client.gui.screens.Screen;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.extension.AfterEachCallback;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.mockito.AdditionalAnswers;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+import org.mockito.invocation.InvocationOnMock;
+
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Per-test isolation for {@link ScreenManager} and {@link RenderedOrdersAPI} backed by fresh,
+ * real {@link ScreenManager} and {@link RenderedOrdersAPI.State} instances.
+ */
+public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
+    private final Map<Screen, ScreenType> screenTypes = new IdentityHashMap<>();
+    private final Map<Integer, Order> seededRenderedOrders = new LinkedHashMap<>();
+
+    private @Nullable ScreenManager screenManager;
+    private @Nullable RenderedOrdersAPI.State renderedOrders;
+
+    private @Nullable MockedStatic<ScreenManager> screenManagerMock;
+    private @Nullable MockedStatic<RenderedOrdersAPI> renderedOrdersMock;
+
+    public BazaarScreenFixture() {
+        this(true);
+    }
+
+    private BazaarScreenFixture(boolean startImmediately) {
+        if (startImmediately) {
+            start();
+        }
+    }
+
+    public static @NotNull BazaarScreenFixture extension() {
+        return new BazaarScreenFixture(false);
+    }
+
+    // ── Public API ────────────────────────────────────────────────────────
+
+    public void start() {
+        if (screenManagerMock != null) return;
+
+        try {
+            ScreenManager manager = new ScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
+            this.screenManager = manager;
+            this.screenManagerMock = routeScreenManager(manager);
+
+            RenderedOrdersAPI.State state = new RenderedOrdersAPI.State();
+            this.renderedOrders = state;
+            this.renderedOrdersMock = routeRenderedOrdersApi(state);
+        } catch (Throwable failure) {
+            close();
+            throw failure;
+        }
+    }
+
+    public @NotNull ScreenContext setCurrentScreen(@NotNull Screen screen, @NotNull BazaarScreenType screenType) {
+        screenTypes.put(screen, screenType);
+        screenManager().setCurrentScreen(screen);
+        return screenManager().current().orElseThrow();
+    }
+
+    public @NotNull ScreenContext registerScreen(@NotNull Screen screen, @NotNull BazaarScreenType screenType) {
+        return setCurrentScreen(screen, screenType);
+    }
+
+    public @NotNull String currentScreenId() {
+        return screenManager().currentScreenId().orElse(ScreenManager.UNKNOWN_SCREEN_ID);
+    }
+
+    public @NotNull BazaarScreenFixture bindRenderedOrder(int slotIndex, @NotNull Order order) {
+        ProfileKey activeProfile = ProfileKey.current().orElseThrow(() ->
+                new IllegalStateException("Active ProfileKey is required to bind a rendered order"));
+        seededRenderedOrders.put(slotIndex, order);
+        renderedOrders().update(
+                Map.copyOf(seededRenderedOrders),
+                List.copyOf(seededRenderedOrders.values()),
+                activeProfile,
+                List.of(),
+                List.of(),
+                currentScreenId(),
+                "Bazaar Orders");
+        return this;
+    }
+
+    public @NotNull ScreenManager screenManager() {
+        if (screenManager == null) {
+            throw new IllegalStateException("BazaarScreenFixture is not started");
+        }
+        return screenManager;
+    }
+
+    public @NotNull RenderedOrdersAPI.State renderedOrders() {
+        if (renderedOrders == null) {
+            throw new IllegalStateException("BazaarScreenFixture is not started");
+        }
+        return renderedOrders;
+    }
+
+    // ── JUnit Callbacks ───────────────────────────────────────────────────
+
+    @Override
+    public void beforeEach(ExtensionContext context) {
+        clearState();
+        start();
+    }
+
+    @Override
+    public void afterEach(ExtensionContext context) {
+        close();
+    }
+
+    @Override
+    public void close() {
+        try {
+            closeSafely(renderedOrdersMock);
+            renderedOrdersMock = null;
+            renderedOrders = null;
+            closeSafely(screenManagerMock);
+            screenManagerMock = null;
+            screenManager = null;
+        } finally {
+            clearState();
+        }
+    }
+
+    // ── Internal Helpers ──────────────────────────────────────────────────
+
+    private void clearState() {
+        screenTypes.clear();
+        seededRenderedOrders.clear();
+    }
+
+    private static MockedStatic<ScreenManager> routeScreenManager(@NotNull ScreenManager manager) {
+        MockedStatic<ScreenManager> mock = Mockito.mockStatic(ScreenManager.class);
+        mock.when(ScreenManager::getInstance).thenReturn(manager);
+        return mock;
+    }
+
+    private static MockedStatic<RenderedOrdersAPI> routeRenderedOrdersApi(@NotNull RenderedOrdersAPI.State state) {
+        MockedStatic<RenderedOrdersAPI> mock = Mockito.mockStatic(RenderedOrdersAPI.class);
+        mock.when(() -> RenderedOrdersAPI.get(Mockito.anyInt()))
+                .thenAnswer(invocation -> state.get(invocation.getArgument(0, Integer.class)));
+        mock.when(RenderedOrdersAPI::bySlot).thenAnswer(invocation -> state.bySlot());
+        mock.when(RenderedOrdersAPI::orders).thenAnswer(invocation -> state.orders());
+        mock.when(RenderedOrdersAPI::key).thenAnswer(invocation -> state.key());
+        mock.when(RenderedOrdersAPI::isOpen).thenAnswer(invocation -> state.isOpen());
+        mock.when(RenderedOrdersAPI::generation).thenAnswer(invocation -> state.generation());
+        mock.when(() -> RenderedOrdersAPI.update(
+                        Mockito.any(),
+                        Mockito.any(),
+                        Mockito.any(),
+                        Mockito.any(),
+                        Mockito.any(),
+                        Mockito.anyString(),
+                        Mockito.anyString()))
+                .thenAnswer(invocation -> forwardUpdate(state, invocation));
+        mock.when(() -> RenderedOrdersAPI.projectRemoval(Mockito.any(), Mockito.any()))
+                .thenAnswer(AdditionalAnswers.answerVoid(state::projectRemoval));
+        return mock;
+    }
+
+    private static @Nullable Void forwardUpdate(
+            @NotNull RenderedOrdersAPI.State state,
+            @NotNull InvocationOnMock invocation
+    ) {
+        state.update(
+                invocation.getArgument(0),
+                invocation.getArgument(1),
+                invocation.getArgument(2),
+                invocation.getArgument(3),
+                invocation.getArgument(4),
+                invocation.getArgument(5),
+                invocation.getArgument(6));
+        return null;
+    }
+
+    private static void closeSafely(@Nullable AutoCloseable closeable) {
+        if (closeable == null) return;
+        try {
+            closeable.close();
+        } catch (Exception ignored) {
+            // Ensure remaining static facade routes still tear down cleanly.
+        }
+    }
+}

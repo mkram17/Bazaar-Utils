@@ -88,6 +88,8 @@ class DebugRendererTest {
         assertEquals(expected, plain);
     }
 
+    // ── Nested Types ──────────────────────────────────────────────────────
+
     private enum SampleEnum {
         ACTIVE_ORDER
     }

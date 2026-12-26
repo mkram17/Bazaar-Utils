@@ -7,13 +7,14 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.contro
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.NumericRestrictBy;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,10 +32,14 @@ import static org.mockito.Mockito.*;
 class RestrictionHelperTest {
     private static final int TARGET_SLOT = 11;
 
+    // ── Lifecycle ─────────────────────────────────────────────────────────
+
     @BeforeAll
     static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
+
+    // ── Tests ─────────────────────────────────────────────────────────────
 
     @ParameterizedTest
     @ValueSource(ints = {0, 1, 3})
@@ -102,6 +107,8 @@ class RestrictionHelperTest {
         }
     }
 
+    // ── Helpers ───────────────────────────────────────────────────────────
+
     private static SlotInteractionEvent interaction(int slotIndex, boolean playerInventory) {
         var slot = mock(Slot.class);
         when(slot.getContainerSlot()).thenReturn(slotIndex);
@@ -111,21 +118,44 @@ class RestrictionHelperTest {
         return event;
     }
 
+    // ── Nested Types ──────────────────────────────────────────────────────
+
     /** Replaces only registration, screen refresh and notifications; the handlers are real. */
     private static final class ClientBoundaryMocks implements AutoCloseable {
-        private final MockedStatic<RegistrationScope> registration = Mockito.mockStatic(RegistrationScope.class);
-        private final MockedStatic<PlayerChat> notifications = Mockito.mockStatic(PlayerChat.class);
-        private final MockedStatic<ScreenManager> screens = Mockito.mockStatic(ScreenManager.class);
+        private @Nullable PlayerChatFixture playerChat;
+
+        private @Nullable MockedStatic<RegistrationScope> registration;
+        private @Nullable MockedStatic<ScreenManager> screens;
 
         private ClientBoundaryMocks() {
-            screens.when(ScreenManager::getInstance).thenReturn(mock(ScreenManager.class));
+            try {
+                this.registration = Mockito.mockStatic(RegistrationScope.class);
+                this.playerChat = new PlayerChatFixture();
+                this.screens = Mockito.mockStatic(ScreenManager.class);
+                this.screens.when(ScreenManager::getInstance).thenReturn(mock(ScreenManager.class));
+            } catch (Throwable failure) {
+                close();
+                throw failure;
+            }
         }
 
         @Override
         public void close() {
-            screens.close();
-            notifications.close();
-            registration.close();
+            closeSafely(screens);
+            screens = null;
+            closeSafely(playerChat);
+            playerChat = null;
+            closeSafely(registration);
+            registration = null;
+        }
+
+        private static void closeSafely(@Nullable AutoCloseable closeable) {
+            if (closeable == null) return;
+            try {
+                closeable.close();
+            } catch (Exception ignored) {
+                // Ensure remaining static mocks tear down cleanly.
+            }
         }
     }
 
