@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
 import com.github.mkram17.bazaarutils.events.RegistrationScope;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.NumericRestrictBy;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
@@ -20,7 +20,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -99,11 +100,11 @@ class RestrictionHelperTest {
     @DisplayName("Modifier metadata and debug toggle")
     class ModifierMetadata {
         @Test
-        @DisplayName("declares container-only ModifierSource, AT_MODIFICATION placement, and tracks DEBUG_TOOLTIP")
+        @DisplayName("declares top-container-only SlotZone, AT_MODIFICATION placement, and tracks DEBUG_TOOLTIP")
         void declaresMetadataAndTracksDebugToggle() {
             var helper = helper(3, List.of());
 
-            assertEquals(EnumSet.of(AbstractItemModifier.ModifierSource.CONTAINER), helper.getModifierSources());
+            assertEquals(EnumSet.of(SlotZone.TOP_CONTAINER), helper.getSlotZones());
             assertEquals(ModifyIndicator.IndicatorPlacement.AT_MODIFICATION, helper.indicatorPlacement());
 
             debugTooltip.setRestrictionDebugEnabled(false);
@@ -303,45 +304,43 @@ class RestrictionHelperTest {
     }
 
     @Nested
-    @DisplayName("Retriggering slot modifiers")
-    class RetriggerSlotModifier {
+    @DisplayName("onClick zone, burst, and action gating")
+    class OnClickRouting {
         @Test
-        @DisplayName("clears then retries modifier on non-empty container slots when a screen is active")
-        void clearsThenRetriesOnActiveContainerSlot() {
-            ItemStack stack = ItemInfoFixtures.itemStack("Target");
-            StubContainer container = StubContainer.chest(3).put(11, stack);
-            ContainerScreen screen = container.asContainerScreen();
-            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
-            Slot slot = container.slot(screen, 11);
-
-            helper(2, List.of()).retriggerSlotModifier(slot);
-
-            assertEquals(
-                    List.of(
-                            new ItemModifiersFixture.ClearCall(stack),
-                            new ItemModifiersFixture.TryModifyCall(
-                                    stack, AbstractItemModifier.ModifierSource.CONTAINER, context, slot)),
-                    itemModifiers.events());
-        }
-
-        @Test
-        @DisplayName("skips ItemModifiers for player inventory slots, empty stacks, and absent current screen")
-        void guardsPlayerInventoryEmptyStackAndNullContext() {
+        @DisplayName("routes only non-burst top-container STANDARD_BUTTON actions to handleSlotClicked")
+        void routesOnlyGatedTopContainerActions() {
             ItemStack stack = ItemInfoFixtures.itemStack("Target");
             Inventory playerInventory = StubContainer.stubPlayerInventory(11, stack);
             StubContainer container = StubContainer.chest(3).put(11, stack);
             ContainerScreen screen = container.asContainerScreen(playerInventory);
-            screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+            Slot topSlot = container.slot(screen, 11);
+            Slot playerSlot = container.playerSlot(screen, 11);
 
             var helper = helper(2, List.of());
 
-            helper.retriggerSlotModifier(container.playerSlot(screen, 11));
-            helper.retriggerSlotModifier(container.slot(screen, 12));
+            for (ContainerAction gated : List.of(
+                    ContainerAction.LEFT,
+                    ContainerAction.RIGHT,
+                    new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(0)),
+                    ContainerAction.DROP_ONE)) {
+                assertEquals(Result.CANCELLED, helper.onClick(stack, container.action(topSlot).screen(screen).context(context).click(gated).pre()));
+            }
+            assertEquals(4, helper.handledCalls);
 
-            screenFixture.clearCurrentScreen();
-            helper.retriggerSlotModifier(container.slot(screen, 11));
-
-            itemModifiers.assertNoInteractions();
+            // Ignored: player inventory, double-click burst, and actions excluded by STANDARD_BUTTON.
+            assertEquals(Result.UNMODIFIED, helper.onClick(stack, container.action(playerSlot).screen(screen).context(context).click(ContainerAction.LEFT).pre()));
+            assertEquals(Result.UNMODIFIED, helper.onClick(stack, container.action(topSlot).screen(screen).context(context).click(ContainerAction.LEFT).doubleClickBurst().pre()));
+            for (ContainerAction ignored : List.of(
+                    ContainerAction.SHIFT_LEFT,
+                    ContainerAction.SHIFT_RIGHT,
+                    ContainerAction.SWAP_OFFHAND,
+                    ContainerAction.DROP_STACK,
+                    ContainerAction.CLONE,
+                    ContainerAction.PICKUP_ALL)) {
+                assertEquals(Result.UNMODIFIED, helper.onClick(stack, container.action(topSlot).screen(screen).context(context).click(ignored).pre()));
+            }
+            assertEquals(4, helper.handledCalls);
         }
     }
 
@@ -357,6 +356,8 @@ class RestrictionHelperTest {
         private final int threshold;
         private final String messagePrefix;
         private final List<RestrictionControl<?>> rules;
+
+        private int handledCalls;
 
         private TestBaseRestrictionHelper(
                 String name,
@@ -394,7 +395,10 @@ class RestrictionHelperTest {
         protected void onStateLoaded(@NotNull Optional<String> loaded) {}
 
         @Override
-        protected void handleSlotClicked(@NotNull SlotInteractionEvent event) {}
+        protected Result handleSlotClicked(@NotNull ContainerActionEvent.Pre event) {
+            handledCalls++;
+            return Result.CANCELLED;
+        }
 
         @Override
         public boolean isEnabled() {

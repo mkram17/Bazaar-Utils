@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsT
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.bazaar.requests.OrderClaimCapture;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.gui.OrdersScreenDataSource;
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.gui.inventory.OrderCoopHighlight;
 import com.github.mkram17.bazaarutils.features.gui.inventory.OrderStatusHighlight;
@@ -40,13 +40,13 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -205,21 +205,19 @@ class OrderCoopRestrictionsTest {
                     .put(ALICE_SLOT, peerStack)
                     .put(SELF_IN_COOP_SLOT, selfStack);
             ContainerScreen screen = container.asContainerScreen();
-            screenFixture.setCurrentScreen(screen, BazaarScreenType.ORDERS_PAGE);
+            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.ORDERS_PAGE);
             screenFixture.bindRenderedOrders(Map.of(ALICE_SLOT, peer, SELF_IN_COOP_SLOT, selfInCoop));
 
             var restrictions = eventBus.register(new OrderCoopRestrictions());
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.ORDERS_PAGE, "Co-op Bazaar Orders"));
 
-            SlotInteractionEvent selfClick = container.clickSlot(screen, container.slot(screen, SELF_IN_COOP_SLOT));
-            eventBus.post(selfClick);
-            assertFalse(selfClick.isCancelled());
+            Slot selfSlot = container.slot(screen, SELF_IN_COOP_SLOT);
+            assertEquals(Result.UNMODIFIED, restrictions.onClick(selfStack, container.preClick(screen, context, selfSlot)));
 
             config.clearRules();
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.ORDERS_PAGE, "Co-op Bazaar Orders"));
-            SlotInteractionEvent peerClick = container.clickSlot(screen, container.slot(screen, ALICE_SLOT));
-            eventBus.post(peerClick);
-            assertTrue(peerClick.isCancelled());
+            Slot aliceSlot = container.slot(screen, ALICE_SLOT);
+            assertEquals(Result.CANCELLED, restrictions.onClick(peerStack, container.preClick(screen, context, aliceSlot)));
             assertEquals(1, restrictions.getClicks(ALICE_SLOT));
         }
     }
@@ -268,9 +266,9 @@ class OrderCoopRestrictionsTest {
             assertFalse(restrictions.appliesTo(selfStack, container.slot(screen, SELF_IN_COOP_SLOT), context));
             assertFalse(appliesToDebugFor(restrictions, nonOrderStack, container.slot(screen, UNTRACKED_SLOT), context));
 
-            SlotInteractionEvent click = container.clickSlot(screen, container.slot(screen, ALICE_SLOT));
-            eventBus.post(click);
-            assertEquals(testCase.expectAliceRestricted(), click.isCancelled());
+            Slot aliceSlot = container.slot(screen, ALICE_SLOT);
+            Result clickResult = restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot));
+            assertEquals(testCase.expectAliceRestricted() ? Result.CANCELLED : Result.UNMODIFIED, clickResult);
         }
 
         Stream<LoadGuardCase> loadGuardCases() {
@@ -377,14 +375,12 @@ class OrderCoopRestrictionsTest {
 
             // Self and SelfInCoop proceed uncanceled with zero chat messages and clear debug status.
             for (Slot s : new Slot[]{selfInCoopSlot, selfSlot, untrackedSlot, overlapPlayerSlot}) {
-                SlotInteractionEvent click = container.clickSlot(screen, s);
-                eventBus.post(click);
-                assertFalse(click.isCancelled());
+                assertEquals(Result.UNMODIFIED, restrictions.onClick(s.getItem(), container.preClick(screen, context, s)));
                 assertFalse(restrictions.appliesTo(s.getItem(), s, context));
                 RestrictionAssertions.assertNoPatch(restrictions.patchComponents(s.getItem(), s));
             }
             assertTrue(playerChat.infoMessages().isEmpty());
-            assertEquals(0, restrictions.getClicks(overlapPlayerSlot));
+            assertEquals(0, restrictions.getClicks(ALICE_SLOT));
             assertFalse(appliesToDebugFor(restrictions, aliceStack, overlapPlayerSlot, context));
             assertFalse(appliesToDebugFor(restrictions, untrackedStack, untrackedSlot, context));
 
@@ -393,27 +389,21 @@ class OrderCoopRestrictionsTest {
             RestrictionAssertions.assertDebugTooltip(selfDebug, 1, "Order Coop Restrictions: clear", true, List.of("Rules: none"));
 
             // Click Alice twice (cancelled) -> third click proceeds.
-            SlotInteractionEvent alice1 = container.clickSlot(screen, aliceSlot);
-            eventBus.post(alice1);
-            assertTrue(alice1.isCancelled());
+            assertEquals(Result.CANCELLED, restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot)));
             assertEquals("Co-op order protected: CO-OP PEER (Alice) (Safety Clicks Left: 1)", playerChat.infoMessages().getFirst().text());
             List<Component> aliceDebug1 = RestrictionFixtures.mutableLore("SELL Mithril");
             assertEquals(Result.HANDLED, appendDebugFor(restrictions, aliceStack, aliceDebug1, aliceSlot, context));
             RestrictionAssertions.assertDebugTooltip(aliceDebug1, 1, "Order Coop Restrictions: blocking (1/2)", true,
                     List.of("Rule: CO-OP PEER (Alice)"));
 
-            SlotInteractionEvent alice2 = container.clickSlot(screen, aliceSlot);
-            eventBus.post(alice2);
-            assertTrue(alice2.isCancelled());
+            assertEquals(Result.CANCELLED, restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot)));
             assertEquals("Co-op order protected: CO-OP PEER (Alice) (Safety Clicks Left: 0)", playerChat.infoMessages().get(1).text());
             List<Component> aliceDebug2 = RestrictionFixtures.mutableLore("SELL Mithril");
             assertEquals(Result.HANDLED, appendDebugFor(restrictions, aliceStack, aliceDebug2, aliceSlot, context));
             RestrictionAssertions.assertDebugTooltip(aliceDebug2, 1, "Order Coop Restrictions: overridden (2/2)", true,
                     List.of("Rule: CO-OP PEER (Alice)"));
 
-            SlotInteractionEvent alice3 = container.clickSlot(screen, aliceSlot);
-            eventBus.post(alice3);
-            assertFalse(alice3.isCancelled());
+            assertEquals(Result.UNMODIFIED, restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot)));
 
             // Unnamed peer slot remains untouched at 0 clicks with full safety lore & patch.
             assertEquals(0, restrictions.getClicks(UNKNOWN_PEER_SLOT));
@@ -422,19 +412,16 @@ class OrderCoopRestrictionsTest {
             assertEquals(Result.HANDLED, modifyLoreFor(restrictions, unknownStack, unknownLore, unknownSlot, context));
             RestrictionAssertions.assertSafetyClicksLore(unknownLore, "SELL Gold", 2, true, List.of("Body U"));
 
-            SlotInteractionEvent unknown1 = container.clickSlot(screen, unknownSlot);
-            eventBus.post(unknown1);
-            assertTrue(unknown1.isCancelled());
+            assertEquals(Result.CANCELLED, restrictions.onClick(unknownStack, container.preClick(screen, context, unknownSlot)));
             assertEquals("Co-op order protected: CO-OP PEER (Safety Clicks Left: 1)", playerChat.infoMessages().get(2).text());
         }
 
-        @ParameterizedTest(name = "actionType={0}")
-        @EnumSource(value = ContainerInput.class, names = {"PICKUP", "QUICK_MOVE", "SWAP", "THROW"})
-        @DisplayName("gates mouse and keyboard ContainerInput interactions on peer slots")
-        void gatesMouseAndKeyboardActions(ContainerInput actionType) {
-            SlotInteractionEvent action = container.clickSlot(screen, container.slot(screen, ALICE_SLOT), 0, actionType, false);
-            eventBus.post(action);
-            assertTrue(action.isCancelled());
+        @ParameterizedTest(name = "action={0}")
+        @MethodSource("gatedOrderActions")
+        @DisplayName("gates ORDER_SLOT mouse and keyboard ContainerActions on peer slots")
+        void gatesMouseAndKeyboardActions(ContainerAction gatedAction) {
+            Slot aliceSlot = container.slot(screen, ALICE_SLOT);
+            assertEquals(Result.CANCELLED, restrictions.onClick(aliceStack, container.action(aliceSlot).screen(screen).context(context).click(gatedAction).pre()));
             assertEquals(1, restrictions.getClicks(ALICE_SLOT));
         }
 
@@ -444,9 +431,7 @@ class OrderCoopRestrictionsTest {
             config.setClicksOverride(0);
             Slot aliceSlot = container.slot(screen, ALICE_SLOT);
 
-            SlotInteractionEvent click = container.clickSlot(screen, aliceSlot);
-            eventBus.post(click);
-            assertFalse(click.isCancelled());
+            assertEquals(Result.UNMODIFIED, restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot)));
             assertFalse(restrictions.appliesTo(aliceStack, aliceSlot, context));
 
             List<Component> debug = RestrictionFixtures.mutableLore("SELL Mithril");
@@ -455,28 +440,39 @@ class OrderCoopRestrictionsTest {
         }
 
         @Test
-        @DisplayName("allows clicks immediately when disabled mid-screen and resets counts on init and reload")
+        @DisplayName("reports disabled when COOP_ORDERS is cleared mid-screen and resets counts on init and reload")
         void respectsMidScreenDisableAndResetsOnInitAndReload() {
             Slot aliceSlot = container.slot(screen, ALICE_SLOT);
-            eventBus.post(container.clickSlot(screen, aliceSlot));
+            assertEquals(Result.CANCELLED, restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot)));
             assertEquals(1, restrictions.getClicks(ALICE_SLOT));
 
             config.enableFeatures();
-            SlotInteractionEvent allowed = container.clickSlot(screen, aliceSlot);
-            eventBus.post(allowed);
-            assertFalse(allowed.isCancelled());
+            assertFalse(restrictions.isEnabled());
 
             config.enableFeatures(RestrictionFeature.COOP_ORDERS);
+            assertTrue(restrictions.isEnabled());
             eventBus.post(new ScreenInitializedEvent(screen));
             assertEquals(0, restrictions.getClicks(ALICE_SLOT));
             assertTrue(restrictions.getState().isEmpty());
 
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.ORDERS_PAGE, "Co-op Bazaar Orders"));
-            eventBus.post(container.clickSlot(screen, aliceSlot));
+            assertEquals(Result.CANCELLED, restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot)));
             assertEquals(1, restrictions.getClicks(ALICE_SLOT));
 
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.ORDERS_PAGE, "Co-op Bazaar Orders"));
             assertEquals(0, restrictions.getClicks(ALICE_SLOT));
+        }
+
+        static Stream<ContainerAction> gatedOrderActions() {
+            return Stream.of(
+                    ContainerAction.LEFT,
+                    ContainerAction.RIGHT,
+                    ContainerAction.SHIFT_LEFT,
+                    ContainerAction.SHIFT_RIGHT,
+                    new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(0)),
+                    ContainerAction.SWAP_OFFHAND,
+                    ContainerAction.DROP_ONE,
+                    ContainerAction.DROP_STACK);
         }
     }
 
@@ -549,7 +545,7 @@ class OrderCoopRestrictionsTest {
                     .put(UNKNOWN_PEER_SLOT, selfStack)
                     .put(BOB_BUY_SLOT, bobStack);
             ContainerScreen screen = container.asContainerScreen(profileSession.minecraftClient().player.getInventory());
-            screenFixture.setCurrentScreen(screen, BazaarScreenType.ORDERS_PAGE);
+            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.ORDERS_PAGE);
 
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.ORDERS_PAGE, "Co-op Bazaar Orders"));
 
@@ -586,8 +582,7 @@ class OrderCoopRestrictionsTest {
             assertTrue(tooltipText.contains("₿ Safety clicks remaining: 2"), () -> "Tooltip missing safety line: " + tooltipText);
 
             // 4. Two blocked clicks on Alice decrement CUSTOM_SIZE 2 -> 1 -> absent without phantom claims.
-            SlotInteractionEvent aliceClick1 = container.clickSlot(screen, container.slot(screen, ALICE_SLOT));
-            eventBus.post(aliceClick1);
+            ContainerActionEvent.Pre aliceClick1 = dispatchClick(container, screen, context, ALICE_SLOT);
             assertTrue(aliceClick1.isCancelled());
             assertEquals("Co-op order protected: CO-OP PEER (Alice) (Safety Clicks Left: 1)", playerChat.infoMessages().getFirst().text());
             var aliceAfter1 = visualItems.replacement(aliceStack).orElseThrow();
@@ -596,8 +591,7 @@ class OrderCoopRestrictionsTest {
             assertEquals(SETTLED_COLOR, aliceAfter1.builder().getBackgroundColor());
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
 
-            SlotInteractionEvent aliceClick2 = container.clickSlot(screen, container.slot(screen, ALICE_SLOT));
-            eventBus.post(aliceClick2);
+            ContainerActionEvent.Pre aliceClick2 = dispatchClick(container, screen, context, ALICE_SLOT);
             assertTrue(aliceClick2.isCancelled());
             assertEquals("Co-op order protected: CO-OP PEER (Alice) (Safety Clicks Left: 0)", playerChat.infoMessages().get(1).text());
             var aliceAfter2 = visualItems.replacement(aliceStack).orElseThrow();
@@ -607,14 +601,12 @@ class OrderCoopRestrictionsTest {
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
 
             // 5. Blocked click on Bob's unfilled BUY order must never focus it in HandledOrderAPI.
-            SlotInteractionEvent bobClick = container.clickSlot(screen, container.slot(screen, BOB_BUY_SLOT));
-            eventBus.post(bobClick);
+            ContainerActionEvent.Pre bobClick = dispatchClick(container, screen, context, BOB_BUY_SLOT);
             assertTrue(bobClick.isCancelled());
             assertTrue(HandledOrderAPI.get().isEmpty());
 
             // 6. SelfInCoop filled SELL offer passes straight through to OrderClaimCapture.
-            SlotInteractionEvent selfClick = container.clickSlot(screen, container.slot(screen, UNKNOWN_PEER_SLOT));
-            eventBus.post(selfClick);
+            ContainerActionEvent.Pre selfClick = dispatchClick(container, screen, context, UNKNOWN_PEER_SLOT);
             assertFalse(selfClick.isCancelled());
             List<OrderRequest<?>> afterSelfClaim = outbox.pending(profileSession.requireActiveProfile());
             assertEquals(1, afterSelfClaim.size());
@@ -622,13 +614,27 @@ class OrderCoopRestrictionsTest {
                     afterSelfClaim.getFirst(), selfOrder, OptionalInt.of(100), OrderRequest.ClaimDestination.INVENTORY, null);
 
             // 7. Third click on Alice overrides the gate and submits the claim.
-            SlotInteractionEvent aliceClick3 = container.clickSlot(screen, container.slot(screen, ALICE_SLOT));
-            eventBus.post(aliceClick3);
+            ContainerActionEvent.Pre aliceClick3 = dispatchClick(container, screen, context, ALICE_SLOT);
             assertFalse(aliceClick3.isCancelled());
             List<OrderRequest<?>> afterAliceClaim = outbox.pending(profileSession.requireActiveProfile());
             assertEquals(2, afterAliceClaim.size());
             OrderAssertions.assertPendingClaim(
                     afterAliceClaim.get(1), aliceOrder, OptionalInt.of(100), OrderRequest.ClaimDestination.INVENTORY, null);
+        }
+
+        private ContainerActionEvent.Pre dispatchClick(
+                StubContainer container,
+                ContainerScreen screen,
+                ScreenContext context,
+                int slotIndex
+        ) {
+            Slot slot = container.slot(screen, slotIndex);
+            ContainerActionEvent.Pre pre = container.preClick(screen, context, slot);
+            eventBus.post(pre);
+            if (!pre.isCancelled()) {
+                eventBus.post(container.action(slot).context(context).click(pre.getAction()).doubleClickBurst(pre.isDoubleClickBurst()).post());
+            }
+            return pre;
         }
     }
 

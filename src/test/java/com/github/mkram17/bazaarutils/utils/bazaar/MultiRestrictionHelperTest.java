@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
@@ -20,10 +20,10 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
 
@@ -92,7 +91,7 @@ class MultiRestrictionHelperTest {
     @DisplayName("Per-slot click isolation and hooks")
     class MultiSlotClickIsolation {
         @Test
-        @DisplayName("tracks independent click counters per slot across all getClicks overloads")
+        @DisplayName("tracks independent click counters per slot")
         void tracksIndependentCountersPerSlot() {
             MultiScene scene = openScene();
             TestMultiRestrictionHelper helper = eventBus.register(new TestMultiRestrictionHelper("Multi sell", 2));
@@ -103,19 +102,13 @@ class MultiRestrictionHelperTest {
             loadContainer(scene);
 
             // Exhaust slot A (2 blocked clicks -> 3rd proceeds).
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(2, helper.getClicks(SLOT_A));
-            assertEquals(2, helper.getClicks(scene.infoA()));
-            assertEquals(2, helper.getClicks(scene.slotA()));
             assertEquals(0, helper.getClicks(SLOT_B));
-            assertEquals(0, helper.getClicks(scene.infoB()));
-            assertEquals(0, helper.getClicks(scene.slotB()));
             assertEquals(0, helper.getClicks(UNTRACKED_SLOT));
 
-            SlotInteractionEvent thirdA = scene.container().clickSlot(scene.screen(), scene.slotA());
-            eventBus.post(thirdA);
-            assertFalse(thirdA.isCancelled());
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.slotA()));
 
             // Slot B must still be completely untouched with full safety clicks remaining.
             assertTrue(helper.appliesTo(scene.infoB().itemStack(), scene.slotB(), scene.context()));
@@ -125,27 +118,20 @@ class MultiRestrictionHelperTest {
             RestrictionAssertions.assertSafetyClicksLore(loreB, "Slot B", 2, true, List.of("Body B"));
 
             // Tracked-but-clear and untracked slots proceed immediately.
-            SlotInteractionEvent clearClick = scene.container().clickSlot(scene.screen(), scene.clearSlot());
-            SlotInteractionEvent untrackedClick = scene.container().clickSlot(scene.screen(), scene.untrackedSlot());
-            eventBus.post(clearClick);
-            eventBus.post(untrackedClick);
-            assertFalse(clearClick.isCancelled());
-            assertFalse(untrackedClick.isCancelled());
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.clearSlot()));
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.untrackedSlot()));
         }
 
-        @ParameterizedTest(name = "actionType={0}")
-        @EnumSource(value = ContainerInput.class, names = {"PICKUP", "QUICK_MOVE", "SWAP", "THROW"})
-        @DisplayName("gates mouse and keyboard ContainerInput actions per restricted slot")
-        void gatesMouseAndKeyboardActions(ContainerInput actionType) {
+        @ParameterizedTest(name = "action={0}")
+        @MethodSource("gatedActions")
+        @DisplayName("gates STANDARD_BUTTON mouse and keyboard ContainerActions per restricted slot")
+        void gatesMouseAndKeyboardActions(ContainerAction gatedAction) {
             MultiScene scene = openScene();
             TestMultiRestrictionHelper helper = eventBus.register(new TestMultiRestrictionHelper("Multi sell", 2));
             helper.restrictionsToCompute = Map.of(scene.infoA(), List.of(PRICE_RULE));
             loadContainer(scene);
 
-            SlotInteractionEvent action = scene.container().clickSlot(scene.screen(), scene.slotA(), 0, actionType, false);
-            eventBus.post(action);
-
-            assertTrue(action.isCancelled());
+            assertEquals(Result.CANCELLED, action(helper, scene, scene.slotA(), gatedAction));
             assertEquals(1, helper.getClicks(SLOT_A));
             assertEquals(0, helper.getClicks(SLOT_B));
         }
@@ -158,9 +144,7 @@ class MultiRestrictionHelperTest {
             helper.restrictionsToCompute = Map.of(scene.infoA(), List.of(PRICE_RULE));
             loadContainer(scene);
 
-            SlotInteractionEvent click = scene.container().clickSlot(scene.screen(), scene.slotA());
-            eventBus.post(click);
-            assertFalse(click.isCancelled());
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.slotA()));
             assertEquals(0, helper.getClicks(SLOT_A));
             assertFalse(helper.appliesTo(scene.infoA().itemStack(), scene.slotA(), scene.context()));
 
@@ -170,7 +154,7 @@ class MultiRestrictionHelperTest {
         }
 
         @Test
-        @DisplayName("increments tracked clicks before retriggerSlotModifier and invokes custom getMessage hook")
+        @DisplayName("increments tracked clicks before ItemModifiers.retrigger and invokes custom getMessage hook")
         void incrementsBeforeRetriggerAndPassesHookArguments() {
             MultiScene scene = openScene();
             TestMultiRestrictionHelper helper = eventBus.register(new TestMultiRestrictionHelper("Multi sell", 2));
@@ -184,21 +168,30 @@ class MultiRestrictionHelperTest {
             };
 
             AtomicInteger hookCalls = new AtomicInteger();
-            itemModifiers.onTryModify(call -> {
+            itemModifiers.onRetrigger(call -> {
                 int callNumber = hookCalls.incrementAndGet();
                 assertEquals(callNumber, helper.getClicks(SLOT_A));
                 assertEquals(callNumber < 2, helper.appliesTo(scene.infoA().itemStack(), scene.slotA(), scene.context()));
+                assertSame(scene.slotA(), call.slot());
             });
 
             loadContainer(scene);
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(new MessageCapture("loaded-state", scene.infoA(), List.of(PRICE_RULE, VOLUME_RULE), 1), lastMessage.get());
             assertEquals("custom-10-1", playerChat.infoMessages().getFirst().text());
 
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(new MessageCapture("loaded-state", scene.infoA(), List.of(PRICE_RULE, VOLUME_RULE), 0), lastMessage.get());
             assertEquals("custom-10-0", playerChat.infoMessages().get(1).text());
             assertEquals(2, hookCalls.get());
+        }
+
+        static Stream<ContainerAction> gatedActions() {
+            return Stream.of(
+                    ContainerAction.LEFT,
+                    ContainerAction.RIGHT,
+                    new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(0)),
+                    ContainerAction.DROP_ONE);
         }
     }
 
@@ -249,9 +242,7 @@ class MultiRestrictionHelperTest {
             assertThrows(UnsupportedOperationException.class, () -> exposed.put(scene.infoB(), List.of()));
             assertThrows(UnsupportedOperationException.class, () -> exposed.get(scene.infoA()).add(VOLUME_RULE));
 
-            SlotInteractionEvent click = scene.container().clickSlot(scene.screen(), scene.slotA());
-            eventBus.post(click);
-            assertTrue(click.isCancelled());
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
         }
 
         @Test
@@ -262,7 +253,7 @@ class MultiRestrictionHelperTest {
             helper.restrictionsToCompute = Map.of(scene.infoA(), List.of(PRICE_RULE));
             loadContainer(scene);
 
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(1, helper.getClicks(SLOT_A));
             assertEquals(1, helper.getComputedRestrictions().size());
 
@@ -271,7 +262,7 @@ class MultiRestrictionHelperTest {
             assertTrue(helper.getComputedRestrictions().isEmpty());
 
             loadContainer(scene);
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(1, helper.getClicks(SLOT_A));
 
             helper.restrictionsToCompute = Map.of(scene.infoB(), List.of(VOLUME_RULE));
@@ -313,7 +304,7 @@ class MultiRestrictionHelperTest {
     @DisplayName("Player-inventory index overlap isolation (0-35)")
     class PlayerInventoryOverlapIsolation {
         @Test
-        @DisplayName("ignores player inventory slot sharing container slot index across all six boundaries")
+        @DisplayName("ignores player inventory slot sharing container slot index across all five boundaries")
         void ignoresOverlappingPlayerInventorySlotAcrossAllBoundaries() {
             MultiScene scene = openScene();
             // Place the exact same ItemStack reference into the overlapping player slot too.
@@ -323,20 +314,15 @@ class MultiRestrictionHelperTest {
             helper.restrictionsToCompute = Map.of(scene.infoA(), List.of(PRICE_RULE));
             loadContainer(scene);
 
-            // 1. onSlotClicked on player slot never cancels or increments.
-            SlotInteractionEvent playerClick = scene.container().clickSlot(scene.screen(), scene.playerOverlapSlotA());
-            eventBus.post(playerClick);
-            assertFalse(playerClick.isCancelled());
+            // 1. onClick on player slot never cancels or increments.
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.playerOverlapSlotA()));
             assertEquals(0, helper.getClicks(SLOT_A));
 
             // Advance container slot 10 to clicks == 1.
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(1, helper.getClicks(SLOT_A));
 
-            // 2. getClicks(playerSlot) remains 0 even though container slot 10 has clicks == 1.
-            assertEquals(0, helper.getClicks(scene.playerOverlapSlotA()));
-
-            // 3. appliesTo(stack, playerSlot, ctx) is false.
+            // 2. appliesTo(stack, playerSlot, ctx) is false.
             assertFalse(helper.appliesTo(scene.infoA().itemStack(), scene.playerOverlapSlotA(), scene.context()));
 
             // 4. patchComponents(stack, playerSlot) is empty.
@@ -355,11 +341,6 @@ class MultiRestrictionHelperTest {
             List<Component> playerDebug = RestrictionFixtures.mutableLore("Slot A");
             assertEquals(Result.UNMODIFIED, appendDebugFor(helper, scene.infoA().itemStack(), playerDebug, scene.playerOverlapSlotA(), scene.context()));
             assertEquals(1, playerDebug.size());
-
-            // 6. retriggerSlotModifier on player slot produces zero ItemModifiers calls.
-            itemModifiers.clear();
-            helper.retriggerSlotModifier(scene.playerOverlapSlotA());
-            itemModifiers.assertNoInteractions();
         }
     }
 
@@ -461,18 +442,18 @@ class MultiRestrictionHelperTest {
             assertNotSame(g0, g1);
 
             // Clear, untracked, and overlapping player clicks must NOT bump generation.
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.clearSlot()));
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.untrackedSlot()));
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.playerOverlapSlotA()));
+            click(helper, scene, scene.clearSlot());
+            click(helper, scene, scene.untrackedSlot());
+            click(helper, scene, scene.playerOverlapSlotA());
             assertSame(g1, helper.getGeneration());
 
             // Blocking click bumps generation.
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            click(helper, scene, scene.slotA());
             var g2 = helper.getGeneration();
             assertNotSame(g1, g2);
 
             // Override click (allowed) must NOT bump generation.
-            eventBus.post(scene.container().clickSlot(scene.screen(), scene.slotA()));
+            click(helper, scene, scene.slotA());
             assertSame(g2, helper.getGeneration());
 
             // ScreenInitializedEvent resets state and bumps generation.
@@ -547,6 +528,14 @@ class MultiRestrictionHelperTest {
             ScreenContext context
     ) {
         return helper.appendDebugTooltip(stack, tooltip, slot, context);
+    }
+
+    private Result click(TestMultiRestrictionHelper helper, MultiScene scene, Slot slot) {
+        return helper.onClick(slot.getItem(), scene.container().preClick(scene.screen(), scene.context(), slot));
+    }
+
+    private Result action(TestMultiRestrictionHelper helper, MultiScene scene, Slot slot, ContainerAction action) {
+        return helper.onClick(slot.getItem(), scene.container().action(slot).screen(scene.screen()).context(scene.context()).click(action).pre());
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────
