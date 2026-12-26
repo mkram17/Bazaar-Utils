@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
-import com.github.mkram17.bazaarutils.utils.codecs.EnumCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import lombok.Getter;
@@ -38,63 +38,6 @@ public final class TransactionType {
             TransactionType::codecName
     );
 
-    private @NotNull String codecName() {
-        return switch (method) {
-            case ORDER -> side == Side.BUY ? "BUY_ORDER" : "SELL_OFFER";
-            case INSTANT -> side == Side.BUY ? "INSTANT_BUY" : "INSTANT_SELL";
-        };
-    }
-
-    private static @NotNull DataResult<TransactionType> fromCodecName(@NotNull String raw) {
-        return switch (raw) {
-            case "BUY_ORDER" -> DataResult.success(BUY_ORDER);
-            case "SELL_OFFER" -> DataResult.success(SELL_OFFER);
-            case "INSTANT_BUY" -> DataResult.success(INSTANT_BUY);
-            case "INSTANT_SELL" -> DataResult.success(INSTANT_SELL);
-            default -> DataResult.error(() -> "Unknown TransactionType: " + raw);
-        };
-    }
-
-    /**
-     * Player intent side of the transaction.
-     */
-    public enum Side {
-        BUY,
-        SELL;
-
-        public static final Codec<Side> CODEC = EnumCodec.of(Side.class);
-
-        /**
-         * Returns the opposite player intent side.
-         */
-        public @NotNull Side opposite() {
-            return this == BUY ? SELL : BUY;
-        }
-
-        /**
-         * Maps this side to the matching instant market bucket.
-         */
-        public @NotNull PriceType asPriceType() {
-            return this == BUY ? PriceType.INSTABUY : PriceType.INSTASELL;
-        }
-
-        @Override
-        public @NotNull String toString() {
-            return this == BUY ? "Buy" : "Sell";
-        }
-    }
-
-    public enum Method {
-        INSTANT,
-        ORDER;
-
-        @Override
-        public @NotNull String toString() {
-            return this == INSTANT ? "Instant" : "Order";
-        }
-    }
-
-    //TransactionType
     @Getter
     private final @NotNull PriceType priceType;
 
@@ -105,7 +48,8 @@ public final class TransactionType {
     private final @NotNull Method method;
 
     private TransactionType(@NotNull Side side, @NotNull Method method) {
-        this.side = side; this.method = method;
+        this.side = side;
+        this.method = method;
         this.priceType = resolvePriceType(side, method);
     }
 
@@ -190,5 +134,60 @@ public final class TransactionType {
     @Override
     public @NotNull String toString() {
         return method + " " + side;
+    }
+
+    private @NotNull String codecName() {
+        return switch (method) {
+            case ORDER -> side == Side.BUY ? "BUY_ORDER" : "SELL_OFFER";
+            case INSTANT -> side == Side.BUY ? "INSTANT_BUY" : "INSTANT_SELL";
+        };
+    }
+
+    private static @NotNull DataResult<TransactionType> fromCodecName(@NotNull String raw) {
+        return switch (raw) {
+            case "BUY_ORDER" -> DataResult.success(BUY_ORDER);
+            case "SELL_OFFER" -> DataResult.success(SELL_OFFER);
+            case "INSTANT_BUY" -> DataResult.success(INSTANT_BUY);
+            case "INSTANT_SELL" -> DataResult.success(INSTANT_SELL);
+            default -> DataResult.error(() -> "Unknown TransactionType: " + raw);
+        };
+    }
+
+    /**
+     * Player intent side of the transaction.
+     */
+    @GenerateCodec
+    public enum Side {
+        BUY,
+        SELL;
+
+        /**
+         * Returns the opposite player intent side.
+         */
+        public @NotNull Side opposite() {
+            return this == BUY ? SELL : BUY;
+        }
+
+        /**
+         * Maps this side to the matching instant market bucket.
+         */
+        public @NotNull PriceType asPriceType() {
+            return this == BUY ? PriceType.INSTABUY : PriceType.INSTASELL;
+        }
+
+        @Override
+        public @NotNull String toString() {
+            return this == BUY ? "Buy" : "Sell";
+        }
+    }
+
+    public enum Method {
+        INSTANT,
+        ORDER;
+
+        @Override
+        public @NotNull String toString() {
+            return this == INSTANT ? "Instant" : "Order";
+        }
     }
 }

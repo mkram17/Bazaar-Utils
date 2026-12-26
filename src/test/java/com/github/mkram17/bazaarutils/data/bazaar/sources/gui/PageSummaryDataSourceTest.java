@@ -21,19 +21,21 @@ import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderReso
 import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.ProductPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.ProductLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.Container;
-import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -178,7 +180,7 @@ class PageSummaryDataSourceTest {
         @DisplayName("Zero-level exhaustive page evicts book and infers fill for session order")
         void zeroLevelPageEvictsBookAndInfersSessionFill() {
             if (TimeUtil.getModInitEpochMs() == 0L) {
-                TimeUtil.startTimer();
+                TimeUtil.ON_INIT.onModuleInit();
             }
             long sessionStart = TimeUtil.getModInitEpochMs();
             long now = sessionStart + 10_000L;
@@ -241,7 +243,7 @@ class PageSummaryDataSourceTest {
         @DisplayName("Pre-session resumed order requires ProvenAbsent before inferring fill")
         void preSessionOrderRequiresProvenAbsentToInferFill() {
             if (TimeUtil.getModInitEpochMs() == 0L) {
-                TimeUtil.startTimer();
+                TimeUtil.ON_INIT.onModuleInit();
             }
             long sessionStart = TimeUtil.getModInitEpochMs();
             long now = sessionStart + 10_000L;
@@ -291,27 +293,24 @@ class PageSummaryDataSourceTest {
 
     private void invokePageSummary(String productId, ItemInfo buyItem, ItemInfo sellItem) {
         ProductInfo productInfo = ProductInfo.fromProductId(productId).orElseThrow();
-        @SuppressWarnings("unchecked")
-        AbstractContainerScreen<ChestMenu> screen = Mockito.mock(AbstractContainerScreen.class);
-        Container container = Mockito.mock(Container.class);
-        ContainerLoadedEvent event = new ContainerLoadedEvent(
-                screen,
-                BazaarScreenType.PRODUCT_PAGE,
-                container,
-                Component.literal("Bazaar ➜ " + productInfo.getName()),
-                List.of(),
-                List.of());
+        StubContainer container = StubContainer.chest(4);
+        container.put(ProductLayouts.Page.ITEM_DISPLAY, ItemInfoFixtures.itemStack(productInfo.getName()));
+        container.put(ProductLayouts.Page.CREATE_BUY_ORDER, withItemType(buyItem.itemStack(), Items.FILLED_MAP));
+        container.put(ProductLayouts.Page.CREATE_SELL_OFFER, withItemType(sellItem.itemStack(), Items.MAP));
+        ContainerScreen screen = container.asContainerScreen();
+        ContainerLoadedEvent event = container.loadedEvent(
+                screen, BazaarScreenType.PRODUCT_PAGE, "Bazaar ➜ " + productInfo.getName());
 
-        try (var layout = Mockito.mockStatic(ProductPageLayout.class)) {
-            layout.when(() -> ProductPageLayout.getDisplayProductInfo(Mockito.any()))
-                    .thenReturn(Optional.of(productInfo));
-            layout.when(() -> ProductPageLayout.getCreateBuyOrderItem(Mockito.any()))
-                    .thenReturn(Optional.of(buyItem));
-            layout.when(() -> ProductPageLayout.getCreateSellOfferItem(Mockito.any()))
-                    .thenReturn(Optional.of(sellItem));
+        screenFixture.setCurrentScreen(screen, BazaarScreenType.PRODUCT_PAGE);
+        eventBus.post(event);
+    }
 
-            screenFixture.setCurrentScreen(screen, BazaarScreenType.PRODUCT_PAGE);
-            eventBus.post(event);
-        }
+    private static ItemStack withItemType(ItemStack source, Item itemType) {
+        ItemStack copy = new ItemStack(itemType, 1);
+        var customName = source.get(DataComponents.CUSTOM_NAME);
+        if (customName != null) copy.set(DataComponents.CUSTOM_NAME, customName);
+        var lore = source.get(DataComponents.LORE);
+        if (lore != null) copy.set(DataComponents.LORE, lore);
+        return copy;
     }
 }

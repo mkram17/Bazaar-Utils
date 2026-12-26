@@ -1,16 +1,15 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.tax;
 
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
-import com.github.mkram17.bazaarutils.utils.Priority;
+import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.NotNull;
@@ -21,48 +20,23 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 
 import java.time.Duration;
 
-@Module
-public class TaxContext extends BUListener {
+@BazaarUtilsModule
+public class TaxContext {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TaxContext.class);
     private static final double QUAD_TAXES_MULTIPLIER = 4.0;
     private static final double TIER_MATCH_TOLERANCE = 0.01;
     private static final String TAX_WARN_THROTTLE_KEY = "tax-misconfiguration";
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TaxContext.class);
-
-    @DeveloperTool
-    public static final DebugSelect<Boolean> QUAD_TAXES_OVERRIDE = DeveloperTools.nullableBoolean(
-            "tax/quad_taxes",
-            "Overrides Derpy 4x Bazaar tax detection."
-    );
 
     private static volatile Boolean cachedQuadTaxes = null;
 
-    @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.TAX.live(dump -> {
-        Boolean quadCached = cachedQuadTaxes;
-        boolean quadLive = MayorPerks.INSTANCE.getQUAD_TAXES().getActive();
-        Boolean quadOverride = QUAD_TAXES_OVERRIDE.get();
-        boolean quadEffective = quadOverride != null ? quadOverride : (quadCached != null ? quadCached : quadLive);
-
-        String effectiveTaxLabel = ProfileKey.current()
-                .map(key -> ProfileFlagsStorage.peekEffectiveBazaarFlipperTier(key)
-                        .map(tier -> {
-                            TaxRate base = tier.getBaseTax();
-                            return (quadEffective ? base.scaled(QUAD_TAXES_MULTIPLIER) : base).format();
-                        })
-                        .orElse("<flags unloaded>"))
-                .orElse("<profile unloaded>");
-
-        dump.field("Quad Taxes", "effective=%s (cached=%s, live=%s, override=%s)".formatted(
-                        quadEffective, quadCached, quadLive, quadOverride != null ? quadOverride : "none"))
-                .field("Effective Tax", effectiveTaxLabel)
-                .timestamp("Last Tax Warning", PlayerChat.lastThrottledAtMs(TAX_WARN_THROTTLE_KEY));
-    });
-
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
     @Subscription(priority = Priority.FIRST)
     public void onMayorChange(@NotNull MayorChangeEvent event) {
         var mayor = event.getMayor();
         cachedQuadTaxes = mayor != null && mayor.getActivePerks().contains(MayorPerks.INSTANCE.getQUAD_TAXES());
     }
+
+    // ── Public API ────────────────────────────────────────────────────────────
 
     public static boolean isQuadTaxes() {
         Boolean override = QUAD_TAXES_OVERRIDE.get();
@@ -82,7 +56,6 @@ public class TaxContext extends BUListener {
      */
     public static @NotNull TaxRate effectiveTax(@NotNull ProfileKey key) {
         TaxRate base = ProfileFlagsStorage.effectiveBazaarFlipperTier(key).getBaseTax();
-
         return isQuadTaxes() ? base.scaled(QUAD_TAXES_MULTIPLIER) : base;
     }
 
@@ -128,7 +101,36 @@ public class TaxContext extends BUListener {
 
     public static void warnTaxMisconfiguration(@NotNull String context) {
         String msg = context + " Open any Bazaar product page with sellable items in your inventory to auto-detect your Bazaar Flipper tier.";
-
         PlayerChat.warnThrottled(LOG, TAX_WARN_THROTTLE_KEY, Duration.ofMinutes(1), msg);
     }
+
+    // ── Debug ─────────────────────────────────────────────────────────────────
+
+    @DeveloperTool
+    public static final DebugSelect<Boolean> QUAD_TAXES_OVERRIDE = DeveloperTools.nullableBoolean(
+            "tax/quad_taxes",
+            "Overrides Derpy 4x Bazaar tax detection."
+    );
+
+    @DebugDump
+    public static final DebugDumpEntry DUMP = DebugDumpTopic.TAX.live(dump -> {
+        Boolean quadCached = cachedQuadTaxes;
+        boolean quadLive = MayorPerks.INSTANCE.getQUAD_TAXES().getActive();
+        Boolean quadOverride = QUAD_TAXES_OVERRIDE.get();
+        boolean quadEffective = quadOverride != null ? quadOverride : (quadCached != null ? quadCached : quadLive);
+
+        String effectiveTaxLabel = ProfileKey.current()
+                .map(key -> ProfileFlagsStorage.peekEffectiveBazaarFlipperTier(key)
+                        .map(tier -> {
+                            TaxRate base = tier.getBaseTax();
+                            return (quadEffective ? base.scaled(QUAD_TAXES_MULTIPLIER) : base).format();
+                        })
+                        .orElse("<flags unloaded>"))
+                .orElse("<profile unloaded>");
+
+        dump.field("Quad Taxes", "effective=%s (cached=%s, live=%s, override=%s)".formatted(
+                        quadEffective, quadCached, quadLive, quadOverride != null ? quadOverride : "none"))
+                .field("Effective Tax", effectiveTaxLabel)
+                .timestamp("Last Tax Warning", PlayerChat.lastThrottledAtMs(TAX_WARN_THROTTLE_KEY));
+    });
 }

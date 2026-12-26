@@ -1,8 +1,9 @@
 package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
+import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.BookmarkCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
-import com.mojang.serialization.Codec;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -13,7 +14,7 @@ public final class BookmarksStorage {
             0,
             ArrayList::new,
             "bookmarks",
-            ignoredVersion -> Codec.list(Bookmark.CODEC).xmap(ArrayList::new, ArrayList::new)
+            ignoredVersion -> CodecUtils.mutableList(BookmarkCodec.CODEC)
     );
 
     private BookmarksStorage() { }

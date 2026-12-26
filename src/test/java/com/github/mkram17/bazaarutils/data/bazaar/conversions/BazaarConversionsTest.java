@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.logging.RecordingBazaarUtilsLogger;
@@ -21,6 +22,8 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @Tag("unit")
 @DisplayName("BazaarConversions — product ID and display name cache")
@@ -173,6 +176,34 @@ class BazaarConversionsTest {
                     error.message());
             assertInstanceOf(IllegalStateException.class, error.cause());
             assertNotNull(error.report());
+        }
+    }
+
+    @Nested
+    @DisplayName("GenerationKeyed tracking")
+    class GenerationTracking {
+        @Test
+        @DisplayName("bumps generation on successful load and does not bump when load fails before cache replacement")
+        void bumpsOnlyOnSuccessfulLoad() {
+            GenerationKeyed.Token before = BazaarConversions.generation();
+            assertSame(before, BazaarConversions.INSTANCE.getGeneration());
+
+            JsonObject valid = new JsonObject();
+            valid.addProperty("MITHRIL", "Mithril");
+            BazaarConversions.load(valid);
+
+            GenerationKeyed.Token afterValid = BazaarConversions.generation();
+            assertNotSame(before, afterValid);
+            assertSame(afterValid, BazaarConversions.INSTANCE.getGeneration());
+            assertTrue(afterValid.id() > before.id());
+
+            JsonObject corrupt = mock(JsonObject.class);
+            when(corrupt.size()).thenReturn(1);
+            when(corrupt.keySet()).thenThrow(new IllegalStateException("corrupt json"));
+
+            BazaarConversions.load(corrupt);
+            assertSame(afterValid, BazaarConversions.generation());
+            playerChat.assertError("bazaar-conversions-load");
         }
     }
 }

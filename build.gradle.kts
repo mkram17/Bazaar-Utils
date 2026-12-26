@@ -114,6 +114,10 @@ dependencies {
     // Mojang Minecraft dependency (no mappings required for 26.1+)
     minecraft("com.mojang:minecraft:${mcVersion}")
 
+    implementation(project(":api"))
+    shadow(project(":api"))
+    annotationProcessor(project(":processor"))
+
     implementation("net.fabricmc:fabric-loader:${deps["fabricLoaderVersion"]}")
     implementation("net.fabricmc.fabric-api:fabric-api:${deps["fabric_api"]}")
 
@@ -141,7 +145,6 @@ dependencies {
     include("commons-codec:commons-codec:$commonsCodecVersion")
 
     implementation("com.teamresourceful.resourcefulconfig:resourcefulconfig-fabric-$resourcefulConfigVersion")
-    compileOnly("com.terraformersmc:modmenu:$modMenuVersion")
 
     // Project Lombok
     compileOnly("org.projectlombok:lombok:$lombokVersion")
@@ -162,9 +165,6 @@ dependencies {
     implementation("org.danilopianini:gson-extras:$gsonExtrasVersion")
     include("org.danilopianini:gson-extras:$gsonExtrasVersion")
 
-    // Skyblocker for compatibility
-    compileOnly("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
-
     // Owo Lib for lang features
     implementation("io.wispforest:owo-lib:$owoLibVersion")
 
@@ -173,25 +173,22 @@ dependencies {
     shadow("moe.nea:libautoupdate:$autoUpdateVersion")
 }
 
-val buildtimeInjectionTask = tasks.register<com.github.mkram17.bazaarutils.build.BuildtimeInjectionTask>("processInitAnnotations") {
-    group = "build"
-    description = "Scans for @RunOnInit @RegisterWidget annotations and injects method calls into their respective methods."
-    // This task should run after compileJava
-    dependsOn(tasks.compileJava)
-    // The input is the output directory of the compileJava task
-    classesDir.set(tasks.compileJava.get().destinationDirectory)
+val compatSkyblocker by sourceSets.creating {
+    java.srcDir(rootProject.file("src/compat/skyblocker/java"))
+    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+    runtimeClasspath += output + compileClasspath
 }
 
-val generateModuleRegistry = tasks.register<com.github.mkram17.bazaarutils.build.ModuleRegistryGeneratingTask>("generateModuleRegistry") {
-    group = "build"
-    sourcesDir.set(rootProject.file("src/main/java"))
-    outputDir.set(layout.buildDirectory.dir("generated/modules"))
+val compatModmenu by sourceSets.creating {
+    java.srcDir(rootProject.file("src/compat/modmenu/java"))
+    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+    runtimeClasspath += output + compileClasspath
 }
 
-sourceSets {
-    main {
-        java.srcDir(generateModuleRegistry.flatMap { it.outputDir })
-    }
+dependencies {
+    "compatSkyblockerCompileOnly"("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
+    "compatSkyblockerAnnotationProcessor"(project(":processor"))
+    "compatModmenuCompileOnly"("com.terraformersmc:modmenu:$modMenuVersion")
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -249,22 +246,28 @@ tasks.register<Test>("testUnit") {
     doFirst { workingDir.mkdirs() }
 }
 
-tasks.classes {
-    dependsOn(buildtimeInjectionTask)
-}
-
 tasks.jar {
-    enabled = false
+    archiveClassifier.set("plain")
 }
 
 tasks.shadowJar {
     archiveClassifier.set("")
 
     configurations = listOf(project.configurations.shadow.get())
+    from(compatSkyblocker.output, compatModmenu.output)
 
-    from("LICENSE") {
+    filesMatching("META-INF/services/**") {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+    mergeServiceFiles()
+
+    from(rootProject.file("LICENSE")) {
         rename { "${it}_${archiveBaseName.get()}" }
     }
+}
+
+tasks.check {
+    dependsOn(tasks.named("compatSkyblockerClasses"), tasks.named("compatModmenuClasses"))
 }
 
 tasks.assemble {
@@ -272,10 +275,21 @@ tasks.assemble {
 }
 
 loom {
+    mods {
+        maybeCreate("bazaarutils").apply {
+            sourceSet(sourceSets.main.get())
+            sourceSet(compatSkyblocker)
+            sourceSet(compatModmenu)
+        }
+    }
+    runs {
+        remove(getByName("server"))
+    }
     runConfigs.all {
         generateRunConfig.set(true)
         runDirectory.set(layout.projectDirectory.dir("../../run"))
     }
+    nestJars(tasks.shadowJar, configurations.named("include"))
 }
 
 publishMods {

@@ -137,7 +137,7 @@ class ApiSnapshotDataSourceTest {
         @DisplayName("Infers fills on open orders only and skips closed orders")
         void infersFillsOnOpenOrdersOnlyAndSkipsClosedOrders() {
             if (TimeUtil.getModInitEpochMs() == 0L) {
-                TimeUtil.startTimer();
+                TimeUtil.ON_INIT.onModuleInit();
             }
             long sessionStart = TimeUtil.getModInitEpochMs();
             long baseTs = Math.max(sessionStart + 10_000L, BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);
@@ -186,7 +186,7 @@ class ApiSnapshotDataSourceTest {
         @DisplayName("Summary-only updates remain non-churn and advance snapshot timestamp")
         void summaryOnlyUpdatesRemainNonChurnAndAdvanceSnapshotTimestamp() {
             if (TimeUtil.getModInitEpochMs() == 0L) {
-                TimeUtil.startTimer();
+                TimeUtil.ON_INIT.onModuleInit();
             }
             long sessionStart = TimeUtil.getModInitEpochMs();
             long baseTs = Math.max(sessionStart + 10_000L, BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);

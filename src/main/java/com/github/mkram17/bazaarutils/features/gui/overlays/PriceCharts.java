@@ -1,24 +1,30 @@
 package com.github.mkram17.bazaarutils.features.gui.overlays;
 
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
-import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
+import com.github.mkram17.bazaarutils.core.Result;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.StackStateCache;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.ChatFormatting;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.URI;
@@ -30,18 +36,16 @@ import java.util.Optional;
 @ItemModifier
 public class PriceCharts implements LoreModifier {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PriceCharts.class);
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.any();
+    private static final EnumSet<SlotZone> SLOT_ZONES = EnumSet.of(
+            SlotZone.TOP_CONTAINER, SlotZone.PLAYER_MAIN, SlotZone.PLAYER_HOTBAR, SlotZone.PLAYER_OFFHAND);
+
+    private final StackStateCache<ProductInfo> productCache = StackStateCache.of(BazaarConversions.INSTANCE);
 
     @Override
     public boolean isEnabled() {
         return OverlaysConfig.PRICE_CHARTS_TOGGLE;
     }
-
-    @Override
-    public ModifyIndicator.IndicatorPlacement indicatorPlacement() {
-        return ModifyIndicator.IndicatorPlacement.AT_MODIFICATION;
-    }
-
-    public final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.any();
 
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
@@ -53,23 +57,30 @@ public class PriceCharts implements LoreModifier {
         return OverlaysConfig.PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR || LoreModifier.super.appliesToScreen(context);
     }
 
-    public final EnumSet<ModifierSource> MODIFIER_SOURCES = EnumSet.of(ModifierSource.CONTAINER, ModifierSource.PLAYER_INVENTORY, ModifierSource.HOTBAR);
-
     @Override
-    public EnumSet<ModifierSource> getModifierSources() {
-        return MODIFIER_SOURCES; // to prevent instantiating the list very single iteration
-    }
-
-    public PriceCharts() {}
-
-    @Override
-    public boolean appliesTo(ItemStack stack) {
-        return ProductInfo.fromItemStack(stack).isPresent();
+    public ModifyIndicator.IndicatorPlacement indicatorPlacement() {
+        return ModifyIndicator.IndicatorPlacement.AT_MODIFICATION;
     }
 
     @Override
-    public Result modifyLore(ItemStack stack, List<Component> lore, @Nullable Result previous, @Nullable ScreenContext context) {
-        Optional<ProductInfo> product = ProductInfo.fromItemStack(stack);
+    public EnumSet<SlotZone> getSlotZones() {
+        return SLOT_ZONES;
+    }
+
+    @Override
+    public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+        return resolveProduct(stack).isPresent();
+    }
+
+    @Override
+    public Result modifyLore(
+            ItemStack stack,
+            List<Component> lore,
+            @Nullable Result previous,
+            @Nullable Slot slot,
+            @Nullable ScreenContext context
+    ) {
+        Optional<ProductInfo> product = resolveProduct(stack);
         if (product.isEmpty()) return Result.UNMODIFIED;
 
         return withMerger(lore, merger -> {
@@ -94,10 +105,13 @@ public class PriceCharts implements LoreModifier {
     }
 
     @Override
-    public Result onClick(ItemStack stack, int button, @Nullable Slot slot, @Nullable ScreenContext context) {
-        if (!Minecraft.getInstance().hasShiftDown() || !Minecraft.getInstance().hasControlDown()) return Result.UNMODIFIED;
+    public Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
+        if (!(event.getAction() instanceof ContainerAction.Click(var ignored, boolean shift) && shift)
+                || !Minecraft.getInstance().hasControlDown()) {
+            return Result.UNMODIFIED;
+        }
 
-        Optional<ProductInfo> productInfo = ProductInfo.fromItemStack(stack);
+        Optional<ProductInfo> productInfo = resolveProduct(stack);
         if (productInfo.isEmpty()) return Result.UNMODIFIED;
 
         String link = "https://skyblock.finance/items/" + productInfo.get().getProductId();
@@ -122,5 +136,9 @@ public class PriceCharts implements LoreModifier {
         }, link, true));
 
         return Result.CONSUMED;
+    }
+
+    private @NotNull Optional<ProductInfo> resolveProduct(@NotNull ItemStack stack) {
+        return productCache.get(stack, ProductInfo::fromItemStack);
     }
 }

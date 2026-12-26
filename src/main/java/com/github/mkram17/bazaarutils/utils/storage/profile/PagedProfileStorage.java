@@ -1,7 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -42,7 +44,7 @@ import java.util.stream.Stream;
  * deferred: {@link #set}/{@link #edit}/{@link #editIfChanged}/{@link #replaceIfChanged}
  * mark the identity dirty and leave the actual disk write to {@link #flushNow}, called
  * every 5 seconds by {@link Listener} across every live instance, on client shutdown via
- * {@link JsonStorageIO.ShutdownFlushListener}, or immediately if a dirty entry is evicted
+ * {@link #ON_STOPPING}, or immediately if a dirty entry is evicted
  * from the cache before that.
  *
  * <p>Every flush — periodic, shutdown, or eviction-triggered — runs SYNCHRONOUSLY while
@@ -57,15 +59,18 @@ public final class PagedProfileStorage<T> {
 
     private static final Set<PagedProfileStorage<?>> INSTANCES = ConcurrentHashMap.newKeySet();
 
-    /** Fires {@link #flushAll} on a 5-second tick for every live {@link PagedProfileStorage} instance. */
-    @PreInitModule
-    public static final class Listener extends BUListener {
+    @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
+    public static final class Listener {
         @Subscription
         @TimePassed(duration = "5s")
-        public void onTick(@NotNull TickEvent event) {
+        private void onTick(@NotNull TickEvent ignored) {
             flushAll();
         }
     }
+
+    @BazaarUtilsBinding
+    public static final OnClientStopping ON_STOPPING =
+            ignored -> JsonStorageIO.flushSafely(LOG, "PagedProfileStorage", PagedProfileStorage::flushAll, true);
 
     private final int version;
     private final String fileName;

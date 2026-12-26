@@ -1,11 +1,11 @@
 package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
-import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -235,7 +235,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             OrderProgress initialProgress = OrderProgress.predicted((int) crossed);
             OrderStatus initialStatus = OrderStatus.FillState.of((int) crossed, volume, origin.timestamp());
 
-            var slotPosition = OrdersPageLayout.computeScreenSlot(
+            var slotPosition = OrdersPageGrid.computeScreenSlot(
                     productId, transaction, price, origin.timestamp(),
                     initialStatus instanceof OrderStatus.Filled, storage);
             long expiresAt = origin.timestamp() + Order.ORDER_EXPIRY_MS;
@@ -469,7 +469,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
 
         /**
          * Screen-side off-screen composer: synthesizes a flipped sell offer already proven to
-         * sort past {@link OrdersPageLayout#MAX_SIDE_CAPACITY}, clamping its slot off-screen
+         * sort past {@link OrdersPageGrid#MAX_SIDE_CAPACITY}, clamping its slot off-screen
          * even if untracked co-op offers caused {@code activeOrders} to undercount visible sells.
          */
         public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull OrderDelta.Swap<O> composeOffScreen(
@@ -482,11 +482,11 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             int flipVolume = liveBuy.unclaimedFilled();
             OrderStatus initialStatus = OrderStatus.FillState.of((int) crossed, flipVolume, origin.timestamp());
 
-            var computed = OrdersPageLayout.computeScreenSlot(
+            var computed = OrdersPageGrid.computeScreenSlot(
                     liveBuy.productId(), TransactionType.SELL_OFFER, sellPrice, origin.timestamp(),
                     initialStatus instanceof OrderStatus.Filled, activeOrders);
             OrderSlotPosition slotPosition = computed instanceof OrderSlotPosition.OnScreen
-                    ? new OrderSlotPosition.OffScreen(OrdersPageLayout.MAX_SIDE_CAPACITY)
+                    ? new OrderSlotPosition.OffScreen(OrdersPageGrid.MAX_SIDE_CAPACITY)
                     : computed;
 
             return compose(liveBuy, buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution), origin);
@@ -508,7 +508,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             long crossed = simulateCrossed(book, sellPrice, flipVolume);
             OrderStatus initialStatus = OrderStatus.FillState.of((int) crossed, flipVolume, origin.timestamp());
 
-            var slotPosition = OrdersPageLayout.computeScreenSlot(
+            var slotPosition = OrdersPageGrid.computeScreenSlot(
                     liveBuy.productId(), TransactionType.SELL_OFFER, sellPrice, origin.timestamp(),
                     initialStatus instanceof OrderStatus.Filled, storage);
 

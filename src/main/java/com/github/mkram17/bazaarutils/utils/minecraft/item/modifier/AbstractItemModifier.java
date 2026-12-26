@@ -1,20 +1,22 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item.modifier;
 
-import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Result;
-import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.Result;
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
+import com.github.mkram17.bazaarutils.core.ToggleableFeature;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,15 +26,6 @@ import java.util.Optional;
  * @see Result
  */
 public interface AbstractItemModifier extends ToggleableFeature, ScreenConstrained {
-    enum ModifierSource {
-        CONTAINER,
-        PLAYER_INVENTORY,
-        EQUIPMENT,
-        HOTBAR;
-
-        public static final EnumSet<ModifierSource> ALL = EnumSet.allOf(ModifierSource.class);
-    }
-
     /**
      * @see Priority
      */
@@ -40,61 +33,64 @@ public interface AbstractItemModifier extends ToggleableFeature, ScreenConstrain
         return Priority.NORMAL;
     }
 
-    default Collection<ModifierSource> getModifierSources() {
-        return ModifierSource.ALL;
+    default @NotNull Collection<SlotZone> getSlotZones() {
+        return SlotZone.SLOTS;
     }
 
-    boolean appliesTo(ItemStack stack);
+    boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context);
 
-    default boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        return appliesTo(stack);
-    }
-
-    default Optional<Item> itemOverride(ItemStack stack, @Nullable Slot slot) {
+    default @NotNull Optional<Item> itemOverride(@NotNull ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default Optional<ItemStack> stackOverride(ItemStack stack, @Nullable Slot slot) {
+    default @NotNull Optional<ItemStack> stackOverride(@NotNull ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default Optional<ItemStack> backgroundItem(ItemStack stack, @Nullable Slot slot) {
+    default @NotNull Optional<ItemStack> backgroundItem(@NotNull ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default Optional<Component> nameOverride(ItemStack stack, @Nullable Slot slot) {
+    default @NotNull Optional<Component> nameOverride(@NotNull ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default Optional<Component> itemCountOverride(ItemStack stack, @Nullable Slot slot) {
+    default @NotNull Optional<Component> itemCountOverride(@NotNull ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default Optional<Integer> borderColor(ItemStack stack, @Nullable Slot slot) {
+    default @NotNull Optional<Integer> borderColor(@NotNull ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default Optional<Integer> backgroundColor(ItemStack stack, @Nullable Slot slot) {
+    default @NotNull Optional<Integer> backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default Optional<Integer> foregroundColor(ItemStack stack, @Nullable Slot slot) {
+    default @NotNull Optional<Integer> foregroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default Optional<DataComponentPatch> patchComponents(ItemStack stack, @Nullable Slot slot) {
+    default @NotNull Optional<DataComponentPatch> patchComponents(@NotNull ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default Result appendComponents(ItemStack stack, List<ClientTooltipComponent> components, @Nullable ScreenContext context) {
+    default @NotNull Result appendComponents(
+            @NotNull ItemStack stack,
+            @NotNull List<ClientTooltipComponent> components,
+            @Nullable Slot slot,
+            @Nullable ScreenContext context
+    ) {
         return Result.UNMODIFIED;
     }
 
-    default Result onClick(ItemStack stack, int button, @Nullable Slot slot, @Nullable ScreenContext context) {
-        return Result.UNMODIFIED;
-    }
-
-    default Result modifyLore(ItemStack stack, List<Component> lore, @Nullable Result previous, @Nullable ScreenContext context) {
+    default @NotNull Result modifyLore(
+            @NotNull ItemStack stack,
+            @NotNull List<Component> lore,
+            @Nullable Result previous,
+            @Nullable Slot slot,
+            @Nullable ScreenContext context
+    ) {
         return Result.UNMODIFIED;
     }
 
@@ -102,7 +98,11 @@ public interface AbstractItemModifier extends ToggleableFeature, ScreenConstrain
      * Declares where this modifier prefers the indicator to be stamped when the
      * global config is {@link ModifyIndicator#AT_MODIFICATION}.
      */
-    default ModifyIndicator.IndicatorPlacement indicatorPlacement() {
+    default @NotNull ModifyIndicator.IndicatorPlacement indicatorPlacement() {
         return ModifyIndicator.IndicatorPlacement.LORE_LINE;
+    }
+
+    default @NotNull Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
+        return Result.UNMODIFIED;
     }
 }

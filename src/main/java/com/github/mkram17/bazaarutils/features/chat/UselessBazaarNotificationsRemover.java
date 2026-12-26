@@ -1,11 +1,10 @@
 package com.github.mkram17.bazaarutils.features.chat;
 
 import com.github.mkram17.bazaarutils.config.features.chat.ChatConfig;
-import com.github.mkram17.bazaarutils.events.BUListener;
+import com.github.mkram17.bazaarutils.core.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.teamresourceful.resourcefulconfig.api.types.info.TooltipProvider;
 import lombok.Getter;
@@ -17,8 +16,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 
-@Module
-public class UselessBazaarNotificationsRemover extends BUListener implements ToggleableFeature {
+@BazaarUtilsModule
+public class UselessBazaarNotificationsRemover implements ToggleableFeature {
     public enum TransientBazaarMessages implements TooltipProvider {
         CANCELLING_ORDER("[Bazaar] Cancelling order..."),
         PUTTING_GOODS_IN_ESCROW("[Bazaar] Putting goods in escrow..."),
@@ -42,6 +41,9 @@ public class UselessBazaarNotificationsRemover extends BUListener implements Tog
         }
     }
 
+    // We need to consider whether we store this to a DataStorage interface or just keep it to a per-boot level
+    public transient boolean firstTimeRemoved = true;
+
     @Override
     public boolean isEnabled() {
         return ChatConfig.USELESS_BAZAAR_NOTIFICATIONS_REMOVER_TOGGLE;
@@ -50,10 +52,6 @@ public class UselessBazaarNotificationsRemover extends BUListener implements Tog
     public TransientBazaarMessages[] getExcludedNotifications() {
         return ChatConfig.USELESS_BAZAAR_NOTIFICATIONS_REMOVER_EXCLUDED_NOTIFICATIONS;
     }
-
-    public UselessBazaarNotificationsRemover() {}
-    //  We need to consider whether we store this to a DataStorage interface or just keep it to a per-boot level
-    public transient boolean firstTimeRemoved = true;
 
     @Subscription
     @OnlyWhenEnabled

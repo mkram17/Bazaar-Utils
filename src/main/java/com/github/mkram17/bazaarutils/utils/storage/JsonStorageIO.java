@@ -1,12 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
-import com.github.mkram17.bazaarutils.utils.storage.profile.ProfileStorage;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -14,7 +10,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -28,9 +23,9 @@ import java.util.function.Function;
 
 /**
  * Shared low-level JSON envelope I/O, forward schema migration, atomic temp-file
- * persistence, corruption quarantine, and client-shutdown flushing for
- * {@link DataStorage}, {@link ProfileStorage}, {@link PagedProfileStorage}, and
- * persistent {@link OffHeapFolderStorage} instances.
+ * persistence, and corruption quarantine for {@link DataStorage}, {@link ProfileStorage},
+ * {@link PagedProfileStorage}, and persistent {@link OffHeapFolderStorage} instances,
+ * plus safe shutdown flushing via {@link #flushSafely}.
  */
 public final class JsonStorageIO {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(JsonStorageIO.class);
@@ -44,41 +39,6 @@ public final class JsonStorageIO {
 
     /** Decoded value along with its persisted schema version and whether migration ran. */
     public record ReadResult<T>(@NotNull T value, int fileVersion, boolean migrated) {}
-
-    /** Flushes every dirty storage synchronously on client shutdown so recent writes are never lost. */
-    @PreInitModule
-    public static final class ShutdownFlushListener extends BUListener {
-        @Override
-        protected void registerFabricEvents() {
-            ClientLifecycleEvents.CLIENT_STOPPING.register(client -> flushAllStorages());
-        }
-
-        private static void flushAllStorages() {
-            flushSafely("DataStorage", DataStorage::flushAll, true);
-            flushSafely("ProfileStorage", ProfileStorage::flushAll, true);
-            flushSafely("PagedProfileStorage", PagedProfileStorage::flushAll, true);
-            // Drain OffHeapFolderStorage last so any ErrorReports logged above also flush to disk.
-            // Keep captureReport=false so flushing ErrorReportStorage cannot recursively store another report.
-            flushSafely("OffHeapFolderStorage", OffHeapFolderStorage::flushAllPersistent, false);
-        }
-
-        private static void flushSafely(@NotNull String name, @NotNull Runnable flusher, boolean captureReport) {
-            try {
-                flusher.run();
-            } catch (Exception e) {
-                if (captureReport) {
-                    PlayerChat.errorSilent(
-                            LOG,
-                            "storage-shutdown-flush-" + name.toLowerCase(Locale.ROOT),
-                            "Failed to flush " + name + " during client shutdown",
-                            e,
-                            ErrorReport.create().field("storage", name));
-                } else {
-                    LOG.error("Failed to flush {} during client shutdown", name, e);
-                }
-            }
-        }
-    }
 
     /**
      * Reads a versioned JSON envelope from {@code path}, migrating forward one version
@@ -195,6 +155,29 @@ public final class JsonStorageIO {
                     "Failed to back up unreadable data at " + path.getFileName(),
                     exception,
                     ErrorReport.create().field("path", ErrorReport.sanitizePath(path)));
+        }
+    }
+
+    /** Runs a shutdown storage flusher safely, optionally suppressing recursive error reports. */
+    public static void flushSafely(
+            @NotNull BazaarUtilsLogger log,
+            @NotNull String name,
+            @NotNull Runnable flusher,
+            boolean captureReport
+    ) {
+        try {
+            flusher.run();
+        } catch (Exception exception) {
+            if (captureReport) {
+                PlayerChat.errorSilent(
+                        log,
+                        "storage-shutdown-flush-" + name.toLowerCase(Locale.ROOT),
+                        "Failed to flush " + name + " during client shutdown",
+                        exception,
+                        ErrorReport.create().field("storage", name));
+            } else {
+                log.error("Failed to flush {} during client shutdown", name, exception);
+            }
         }
     }
 }

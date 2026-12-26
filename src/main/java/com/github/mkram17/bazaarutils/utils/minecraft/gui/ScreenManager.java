@@ -1,17 +1,16 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
-import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import lombok.Getter;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -29,22 +28,54 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /** Tracks screen history before assignment; recognised screen types do not guarantee loaded contents. */
-public class ScreenManager {
+@BazaarUtilsModule
+public class ScreenManager implements OnModuleInit {
     public static final String UNKNOWN_SCREEN_ID = "unknown";
 
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ScreenManager.class);
     private static final Set<ScreenType> types = ConcurrentHashMap.newKeySet();
 
-    @Getter
-    private static final ScreenManager instance = new ScreenManager();
+    private static volatile ScreenManager instance;
 
-    @RunOnInit
-    public static void initialize() {
-        BazaarScreenType.registerAll();
+    private final Function<Screen, Optional<ScreenType>> matcher;
+    private final ScreenHistory history = new ScreenHistory();
 
-        BazaarUtils.EVENT_BUS.register(instance);
+    /**
+     * Retains the context of the most recently closed screen across the synchronous
+     * {@link ScreenChangeEvent.Pre} → {@link ScreenChangeEvent.Post} pair so
+     * {@link #find(Screen)} (and {@code @OnlyBazaarScreen(previous = true)}) resolves
+     * reliably for every closing screen, not only {@link SignEditScreen}. Cleared at
+     * {@link Priority#LAST} in {@link #onScreenChangePost} so no screen reference leaks.
+     */
+    private @Nullable ScreenContext lastClosed = null;
 
-        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> instance.setCurrentScreen(screen));
+    /**
+     * True immediately after a screen closes that is known to cause the server to
+     * open a follow-up screen, leaving Minecraft momentarily with no current screen
+     * between the two (so the follow-up arrives with prev=null).
+     * <p>
+     * This distinguishes two structurally identical events:
+     *   (a) prev=null, next=Screen after a follow-up close → history is valid, keep it
+     *   (b) prev=null, next=Screen from the game world     → history is stale, clear it
+     * Reset as soon as the follow-up screen is pushed.
+     */
+    private boolean expectingServerFollowUp = false;
+
+    public ScreenManager() {
+        this(ScreenManager::matchType);
+        instance = this;
+    }
+
+    ScreenManager(@NotNull Function<Screen, Optional<ScreenType>> matcher) {
+        this.matcher = matcher;
+    }
+
+    public static @NotNull ScreenManager getInstance() {
+        ScreenManager current = instance;
+        if (current == null) {
+            current = new ScreenManager();
+        }
+        return current;
     }
 
     public static void register(@NotNull ScreenType type) {
@@ -89,37 +120,11 @@ public class ScreenManager {
         return String.format("%08x", System.identityHashCode(screen));
     }
 
-    private final Function<Screen, Optional<ScreenType>> matcher;
-    private final ScreenHistory history = new ScreenHistory();
-
-    public ScreenManager() {
-        this(ScreenManager::matchType);
+    @Override
+    public void onModuleInit() {
+        BazaarScreenType.registerAll();
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> setCurrentScreen(screen));
     }
-
-    public ScreenManager(@NotNull Function<Screen, Optional<ScreenType>> matcher) {
-        this.matcher = matcher;
-    }
-
-    /**
-     * Retains the context of the most recently closed screen across the synchronous
-     * {@link ScreenChangeEvent.Pre} → {@link ScreenChangeEvent.Post} pair so
-     * {@link #find(Screen)} (and {@code @OnlyBazaarScreen(previous = true)}) resolves
-     * reliably for every closing screen, not only {@link SignEditScreen}. Cleared at
-     * {@link Priority#LAST} in {@link #onScreenChangePost} so no screen reference leaks.
-     */
-    private @Nullable ScreenContext lastClosed = null;
-
-    /**
-     * True immediately after a screen closes that is known to cause the server to
-     * open a follow-up screen, leaving Minecraft momentarily with no current screen
-     * between the two (so the follow-up arrives with prev=null).
-     * <p>
-     * This distinguishes two structurally identical events:
-     *   (a) prev=null, next=Screen after a follow-up close → history is valid, keep it
-     *   (b) prev=null, next=Screen from the game world     → history is stale, clear it
-     * Reset as soon as the follow-up screen is pushed.
-     */
-    private boolean expectingServerFollowUp = false;
 
     @Subscription(priority = Priority.FIRST)
     private void onScreenChange(@NotNull ScreenChangeEvent.Pre event) {

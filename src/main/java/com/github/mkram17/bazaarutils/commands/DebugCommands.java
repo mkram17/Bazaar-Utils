@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.commands;
 
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDocument;
@@ -28,11 +27,19 @@ public final class DebugCommands implements BazaarUtilsCommand {
     public final String commandName = "debug";
 
     @Getter
-    public final Component description = Component.literal("Prints diagnostic snapshots for support triage.").withStyle(ChatFormatting.GRAY);
+    public final Component description = Component.literal("Prints diagnostic snapshots for support triage.")
+            .withStyle(ChatFormatting.GRAY);
+
+    private final @NotNull DebugDumps debugDumps;
+
+    public DebugCommands(@NotNull DebugDumps debugDumps) {
+        this.debugDumps = debugDumps;
+    }
 
     @Override
-    public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(LiteralArgumentBuilder<FabricClientCommandSource> base) {
-        DebugDumps debugDumps = DebugDumps.getInstance();
+    public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(
+            LiteralArgumentBuilder<FabricClientCommandSource> base
+    ) {
         base.executes(context -> {
             List<DebugDocument> bundled = debugDumps.bundled().stream()
                     .map(debugDumps::build)
@@ -47,7 +54,8 @@ public final class DebugCommands implements BazaarUtilsCommand {
             DebugDumpTopic topic = entry.topic();
 
             if (topic.isGrouped()) {
-                LiteralArgumentBuilder<FabricClientCommandSource> group = groups.computeIfAbsent(topic.group(), ClientCommands::literal);
+                LiteralArgumentBuilder<FabricClientCommandSource> group =
+                        groups.computeIfAbsent(topic.group(), ClientCommands::literal);
                 LiteralArgumentBuilder<FabricClientCommandSource> child = ClientCommands.literal(topic.leaf());
 
                 debugDumps.configureCommand(entry, child);
@@ -67,8 +75,13 @@ public final class DebugCommands implements BazaarUtilsCommand {
         }
 
         groups.values().forEach(base::then);
+        base.then(buildCopySubcommand());
 
-        base.then(ClientCommands.literal("copy")
+        return base;
+    }
+
+    private static @NotNull LiteralArgumentBuilder<FabricClientCommandSource> buildCopySubcommand() {
+        return ClientCommands.literal("copy")
                 .executes(context -> {
                     DebugDumps.latestCapturedDump().ifPresentOrElse(
                             DebugDumps::copyCapturedDump,
@@ -83,7 +96,6 @@ public final class DebugCommands implements BazaarUtilsCommand {
                                 entry -> entry.kind().label() + " " + entry.sourceKey() + " " + entry.summary(),
                                 entry -> {
                                     String age = TimeUtil.formatAge(System.currentTimeMillis(), entry.capturedAtMs());
-
                                     ChatFormatting color = entry.kind() == CapturedDump.Kind.ERROR
                                             ? ChatFormatting.RED
                                             : ChatFormatting.GRAY;
@@ -100,9 +112,6 @@ public final class DebugCommands implements BazaarUtilsCommand {
                                     () -> PlayerChat.warn("Captured dump '" + id + "' was not found.")
                             );
                             return 1;
-                        })));
-
-        return base;
+                        }));
     }
-
 }

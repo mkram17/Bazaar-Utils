@@ -6,16 +6,16 @@ import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionOptionParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.BuyOrderLayouts;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
@@ -32,6 +32,8 @@ import java.util.stream.IntStream;
 @ConfigObject
 public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount implements ListEntryInfoProvider {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BuyOrderAmountHelper.class);
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.BUY_ORDER_AMOUNT);
+
     @ConfigEntry(
             id = "item_id",
             translation = "bazaarutils.config.buttons.button.container.item_id.label"
@@ -65,7 +67,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
     @Comment(
             value = """
                     The strategy with which to calculate the amount value.
-                    
+
                     MAX: Will order the maximum amount you may order considering the action (instant, order).
                     FIXED: Will order whatever amount you've configured below.
                     """,
@@ -102,25 +104,23 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
 
     public TransactionType transactionType = TransactionType.BUY_ORDER;
 
-    @Override
-    public ItemRef getItemRef() {
-        return ItemRef.of(this::getItemId);
+    public BuyOrderAmountHelper(int slotIndex) {
+        super("Buy Order Amount Helper", BuyOrderLayouts.Amount.INSTANCE);
+        this.slotIndex = slotIndex;
     }
 
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.BUY_ORDER_AMOUNT);
+    public BuyOrderAmountHelper() {
+        this(getNextSlotIndex());
+    }
 
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
         return SCREENS;
     }
 
-    public BuyOrderAmountHelper(int slotIndex) {
-        super("Buy Order Amount Helper", BazaarSlots.BUY_ORDER.INPUT_CUSTOM_AMOUNT.slot);
-        this.slotIndex = slotIndex;
-    }
-
-    public BuyOrderAmountHelper() {
-        this(getNextSlotIndex());
+    @Override
+    public ItemRef getItemRef() {
+        return ItemRef.of(this::getItemId);
     }
 
     @Override
@@ -146,7 +146,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
 
         int amountCanAfford = (int) Math.min(state.purse() / competitive, 71680);
 
-        return OptionalInt.of(TransactionPageLayout.findBuyOrderAmountLimit(state.inputSign().itemStack())
+        return OptionalInt.of(TransactionOptionParser.findBuyOrderAmountLimit(state.inputSign().itemStack())
                 .map(limit -> Math.min(amountCanAfford, limit))
                 .orElse(amountCanAfford));
     }
