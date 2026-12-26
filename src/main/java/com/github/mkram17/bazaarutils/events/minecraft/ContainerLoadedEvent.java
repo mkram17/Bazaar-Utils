@@ -2,17 +2,18 @@ package com.github.mkram17.bazaarutils.events.minecraft;
 
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenScoped;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import lombok.Getter;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,7 +23,7 @@ import java.util.Optional;
  * Slot lists retain empty slots and separate container slots from player-inventory slots.
  */
 @Getter
-public final class ContainerLoadedEvent extends SkyBlockEvent {
+public final class ContainerLoadedEvent extends SkyBlockEvent implements ScreenScoped {
     /**
      * The container that is being displayed.
      */
@@ -33,7 +34,7 @@ public final class ContainerLoadedEvent extends SkyBlockEvent {
     /**
      * The resolved {@link ScreenType} for this container, or empty if unrecognised.
      */
-    public Optional<ScreenType> getType() {
+    public @NotNull Optional<ScreenType> getType() {
         return Optional.ofNullable(type);
     }
 
@@ -62,17 +63,22 @@ public final class ContainerLoadedEvent extends SkyBlockEvent {
      */
     private List<Slot> playerSlots;
 
-    public ScreenContext asContext() {
+    @Override
+    public @NotNull ScreenContext getScreenContext() {
+        return asContext();
+    }
+
+    public @NotNull ScreenContext asContext() {
         return new ScreenContext(screen, type);
     }
 
     public ContainerLoadedEvent(
-            AbstractContainerScreen<ChestMenu> screen,
+            @NotNull AbstractContainerScreen<ChestMenu> screen,
             @Nullable ScreenType type,
-            Container container,
-            Component titleComponent,
-            List<Slot> containerSlots,
-            List<Slot> playerSlots) {
+            @NotNull Container container,
+            @NotNull Component titleComponent,
+            @NotNull List<Slot> containerSlots,
+            @NotNull List<Slot> playerSlots) {
         this.screen = screen;
         this.type = type;
         this.container = container;

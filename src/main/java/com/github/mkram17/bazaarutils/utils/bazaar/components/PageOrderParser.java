@@ -9,7 +9,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOr
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryObservation;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryPrecision;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.FillBreakdown;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;

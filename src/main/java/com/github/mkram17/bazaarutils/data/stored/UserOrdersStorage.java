@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
@@ -141,7 +141,7 @@ public final class UserOrdersStorage {
 
         /** Full reindex — unconditional. */
         static @NotNull StorageOp reindex() {
-            return OrdersPageLayout::reindexActive;
+            return OrdersPageGrid::reindexActive;
         }
 
         /**
@@ -160,7 +160,7 @@ public final class UserOrdersStorage {
          */
         static @NotNull StorageOp reindexIfOffsets(@Nullable Order before, @Nullable Order after) {
             if (before == null || after == null) {
-                return OrdersPageLayout::reindexActive;
+                return OrdersPageGrid::reindexActive;
             }
 
             boolean actionableChanged = before.isActionable() != after.isActionable();
@@ -169,7 +169,7 @@ public final class UserOrdersStorage {
                     || (before.hasKnownPrice() && Double.compare(before.pricePerItem(), after.pricePerItem()) != 0);
 
             if (actionableChanged || filledChanged || priceChanged) {
-                return OrdersPageLayout::reindexActive;
+                return OrdersPageGrid::reindexActive;
             }
 
             return list -> list;

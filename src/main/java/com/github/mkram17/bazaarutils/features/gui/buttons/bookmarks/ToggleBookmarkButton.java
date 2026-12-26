@@ -1,31 +1,39 @@
 package com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks;
 
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
-import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.ItemGroups;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.ItemGroups;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
 @ItemModifier
-public class ToggleBookmarkButton extends BUListener implements ItemButton {
+public class ToggleBookmarkButton implements ItemButton {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ToggleBookmarkButton.class);
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.PRODUCT_PAGE);
+
+    public ToggleBookmarkButton() {}
+
+    @Override
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+        return SCREENS;
+    }
 
     @Override
     public int getSlotIndex() {
@@ -36,15 +44,6 @@ public class ToggleBookmarkButton extends BUListener implements ItemButton {
     public ItemRef getItemRef() {
         return ItemRef.of(() -> BookmarkUtil.currentPage().map(BookmarkUtil.PageContext::isBookmarked).orElse(false), ItemGroups.BOOKMARKED_STATE_GROUP);
     }
-
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.PRODUCT_PAGE);
-
-    @Override
-    public ScreenMatcher<BazaarScreenType> screenConstraints() {
-        return SCREENS;
-    }
-
-    public ToggleBookmarkButton() {}
 
     @Override
     public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
@@ -67,8 +66,8 @@ public class ToggleBookmarkButton extends BUListener implements ItemButton {
     }
 
     @Override
-    public Result onButtonClicked(int button) {
-        PlayerController.playSound(BUTTON_SOUND, BUTTON_VOLUME);
+    public Result onButtonClicked(@NotNull ContainerAction action) {
+        PlayerController.playSound(this);
 
         BookmarkUtil.currentPage().ifPresent(this::toggleBookmark);
 

@@ -1,37 +1,43 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
-import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.data.SellableAPI;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
-import com.github.mkram17.bazaarutils.utils.bazaar.RestrictionHelper;
+import com.github.mkram17.bazaarutils.utils.bazaar.SingleRestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.SellablePageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.SellableLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.*;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 @ItemModifier
-public class SellSacksRestrictions extends RestrictionHelper<SellSacksRestrictions.SellSacksState> {
-    public record SellSacksState(
-            @NotNull
-            ItemInfo targetItem,
+public class SellSacksRestrictions extends SingleRestrictionHelper<SellSacksRestrictions.SellSacksState> {
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(SellableLayout.class);
 
-            @NotNull
-            List<RestrictionControl<?>> triggeredRestrictors
-    ) implements RestrictionHelper.RestrictionState {}
+    public SellSacksRestrictions() {
+        super("Sell Sacks Restrictions");
+    }
 
     @Override
     public boolean isEnabled() {
-        return InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE && RestrictionTarget.isRestrictorFeatureEnabled(RestrictionTarget.SELL_SACKS);
+        return InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE
+                && RestrictionFeature.isEnabled(RestrictionFeature.SELL_SACKS);
+    }
+
+    @Override
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+        return SCREENS;
     }
 
     @Override
@@ -42,24 +48,6 @@ public class SellSacksRestrictions extends RestrictionHelper<SellSacksRestrictio
     @Override
     protected List<RestrictionControl<?>> getRestrictors() {
         return InventoryConfig.RestrictionRules.restrictors(RestrictionTarget.SELL_SACKS);
-    }
-
-    public SellSacksRestrictions() {
-        super("Sell Sacks Restrictions");
-    }
-
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.MAIN_PAGE, BazaarScreenType.SEARCH_PAGE, BazaarScreenType.PRODUCTS_CATALOG_PAGE, BazaarScreenType.PRODUCT_PAGE);
-
-    @Override
-    public ScreenMatcher<BazaarScreenType> screenConstraints() {
-        return SCREENS;
-    }
-
-    public final EnumSet<AbstractItemModifier.ModifierSource> MODIFIER_SOURCES = EnumSet.of(ModifierSource.CONTAINER);
-
-    @Override
-    public EnumSet<AbstractItemModifier.ModifierSource> getModifierSources() {
-        return MODIFIER_SOURCES; // to prevent instantiating the LIST every single iteration
     }
 
     @Override
@@ -73,7 +61,8 @@ public class SellSacksRestrictions extends RestrictionHelper<SellSacksRestrictio
 
         ScreenContext context = event.asContext();
 
-        Optional<ItemInfo> sellSacksItem = SellablePageLayout.getSellSacksItem(context);
+        Optional<ItemInfo> sellSacksItem = BazaarLayouts.as(context, SellableLayout.class)
+                .flatMap(layout -> layout.resolveSellSacks(context));
 
         if (sellSacksItem.isEmpty()) return Optional.empty();
 
@@ -88,4 +77,9 @@ public class SellSacksRestrictions extends RestrictionHelper<SellSacksRestrictio
 
         return Optional.of(new SellSacksState(sellSacksItem.get(), List.copyOf(triggered)));
     }
+
+    public record SellSacksState(
+            @NotNull ItemInfo targetItem,
+            @NotNull List<RestrictionControl<?>> triggeredRestrictors
+    ) implements SingleRestrictionHelper.RestrictionState {}
 }

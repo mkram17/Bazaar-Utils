@@ -13,7 +13,7 @@ import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.PageSummaryParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.ProductPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.ProductLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
@@ -37,13 +37,13 @@ public final class PageSummaryDataSource extends BUListener {
 
         ScreenContext context = event.asContext();
 
-        var productInfo = ProductPageLayout.getDisplayProductInfo(context).orElse(null);
+        var productInfo = ProductLayouts.Page.displayProduct(context).orElse(null);
         if (productInfo == null) return;
 
         String productId = productInfo.getProductId();
 
-        ItemInfo buyItem = ProductPageLayout.getCreateBuyOrderItem(context).orElse(null);
-        ItemInfo sellItem = ProductPageLayout.getCreateSellOfferItem(context).orElse(null);
+        ItemInfo buyItem = ProductLayouts.Page.INSTANCE.resolve(context, ProductLayouts.Page.CREATE_BUY_ORDER).orElse(null);
+        ItemInfo sellItem = ProductLayouts.Page.INSTANCE.resolve(context, ProductLayouts.Page.CREATE_SELL_OFFER).orElse(null);
         if (buyItem == null || sellItem == null) return;
 
         var parsed = PageSummaryParser.parseItemPage(buyItem, sellItem);

@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigu
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.NumericRestrictBy;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
+import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionFeature;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
@@ -144,6 +145,39 @@ public final class InventoryConfig {
     @ShowIf(AdvancedConfigurationMode.class)
     public static boolean ORDER_STATUS_SELF_OUTBID_TOGGLE = false;
 
+    @ConfigEntry(
+            id = "order_coop_highlight",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.label"
+    )
+    @Comment(
+            value = "Highlights Bazaar Orders placed by co-op members so they stand out from your own.",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.hint"
+    )
+    @ConfigOption.Separator(value = "bazaarutils.config.inventory.separator.order_coop_highlight.label")
+    public static boolean ORDER_COOP_HIGHLIGHT_TOGGLE = true;
+
+    @ConfigEntry(
+            id = "order_coop_highlight:style",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.style.label"
+    )
+    @Comment(
+            value = "Determines how the co-op highlight color is rendered on matching order slots.",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.style.hint"
+    )
+    @ShowIf(AdvancedConfigurationMode.class)
+    public static SlotHighlight.HighlightStyle ORDER_COOP_HIGHLIGHT_STYLE = SlotHighlight.HighlightStyle.BORDER;
+
+    @ConfigEntry(
+            id = "order_coop_highlight:color",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.color.label"
+    )
+    @Comment(
+            value = "The color used to highlight orders placed by co-op members.",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.color.hint"
+    )
+    @ConfigOption.Color(alpha = true)
+    public static int ORDER_COOP_HIGHLIGHT_COLOR = 0xFF55FFFF;
+
     @Category(value = "restrictions")
     @ConfigInfo(
             title = "Restrictions Rules",
@@ -169,7 +203,7 @@ public final class InventoryConfig {
                 value = "The inventory buttons for which restrictions are enabled.",
                 translation = "bazaarutils.config.inventory.restrictions.features.hint"
         )
-        public static RestrictionTarget[] RESTRICTIONS_ENABLED_FEATURES = new RestrictionTarget[]{};
+        public static RestrictionFeature[] RESTRICTIONS_ENABLED_FEATURES = new RestrictionFeature[]{};
 
         @ConfigEntry(
                 id = "clicks_required",
