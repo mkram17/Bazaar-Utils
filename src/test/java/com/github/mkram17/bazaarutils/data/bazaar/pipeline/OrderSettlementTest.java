@@ -39,10 +39,10 @@ class OrderSettlementTest {
                 64,
                 OrderProgress.exact(0, 0),
                 new OrderSlotPosition.OffScreen(0),
-                new OrderStatus.Active(),
+                OrderStatus.Set.INSTANCE,
                 timestampMs,
                 timestampMs,
-                OrderAttribution.SELF,
+                OrderAttribution.Self.INSTANCE,
                 Optional.empty());
     }
 
@@ -55,25 +55,26 @@ class OrderSettlementTest {
         FabricLoader loader = Mockito.mock(FabricLoader.class);
         Mockito.when(loader.getConfigDir()).thenReturn(tempConfigDir);
 
-        try (AutoCloseable ignoredAudit = OrderResolutionAudit.useForTest(audit);
-             MockedStatic<FabricLoader> fabricLoader = Mockito.mockStatic(FabricLoader.class)) {
-            fabricLoader.when(FabricLoader::getInstance).thenReturn(loader);
-            OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
-            batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", sampleOrder(100L));
+        OrderResolutionAudit.runWith(audit, () -> {
+            try (MockedStatic<FabricLoader> fabricLoader = Mockito.mockStatic(FabricLoader.class)) {
+                fabricLoader.when(FabricLoader::getInstance).thenReturn(loader);
+                OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
+                batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", sampleOrder(100L));
 
-            assertThrows(
-                    IllegalStateException.class,
-                    () -> {
-                        OrderSettlement.commit(
-                                profile,
-                                List.of(),
-                                origin,
-                                orders -> {
-                                    throw new IllegalStateException("disk failed");
-                                });
-                        batch.flush();
-                    });
-        }
+                assertThrows(
+                        IllegalStateException.class,
+                        () -> {
+                            OrderSettlement.commit(
+                                    profile,
+                                    List.of(),
+                                    origin,
+                                    orders -> {
+                                        throw new IllegalStateException("disk failed");
+                                    });
+                            batch.flush();
+                        });
+            }
+        });
 
         assertTrue(audit.recentEntries().isEmpty());
     }
@@ -88,17 +89,18 @@ class OrderSettlementTest {
         FabricLoader loader = Mockito.mock(FabricLoader.class);
         Mockito.when(loader.getConfigDir()).thenReturn(tempConfigDir);
 
-        try (AutoCloseable ignoredAudit = OrderResolutionAudit.useForTest(audit);
-             MockedStatic<FabricLoader> fabricLoader = Mockito.mockStatic(FabricLoader.class)) {
-            fabricLoader.when(FabricLoader::getInstance).thenReturn(loader);
-            OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
-            batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", order);
+        OrderResolutionAudit.runWith(audit, () -> {
+            try (MockedStatic<FabricLoader> fabricLoader = Mockito.mockStatic(FabricLoader.class)) {
+                fabricLoader.when(FabricLoader::getInstance).thenReturn(loader);
+                OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
+                batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", order);
 
-            OrderSettlement.commit(profile, List.of(), origin, orders -> orders);
-            batch.flush();
-            batch.flush();
-            assertEquals(List.of(), UserOrdersStorage.orders(profile));
-        }
+                OrderSettlement.commit(profile, List.of(), origin, orders -> orders);
+                batch.flush();
+                batch.flush();
+                assertEquals(List.of(), UserOrdersStorage.orders(profile));
+            }
+        });
 
         assertEquals(1, audit.recentEntries().size());
         OrderResolutionAudit.Entry recorded = audit.recentEntries().getFirst();
