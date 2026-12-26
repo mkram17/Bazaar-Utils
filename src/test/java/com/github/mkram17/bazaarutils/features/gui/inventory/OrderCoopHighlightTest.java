@@ -20,8 +20,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -331,7 +331,7 @@ class OrderCoopHighlightTest {
                     .status(new OrderStatus.Filled(2_000L)).placedAt(1_000L).lastUpdatedAt(2_000L).coopPeer("Mate").build();
             screenFixture.bindRenderedOrder(ORDER_SLOT, filledPeer);
 
-            ItemModifiers.tryModify(stack, AbstractItemModifier.ModifierSource.CONTAINER, context, slot);
+            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
             var recorded = visualItems.replacement(stack).orElseThrow();
             assertEquals(COOP_COLOR, recorded.builder().getBorderColor());
             assertEquals(SETTLED_COLOR, recorded.builder().getBackgroundColor());
@@ -369,8 +369,8 @@ class OrderCoopHighlightTest {
             secondSlot = container.slot(screen, SECOND_SLOT);
             screenFixture.bindRenderedOrders(Map.of(ORDER_SLOT, filledPeer, SECOND_SLOT, filledSelfInCoop));
 
-            ItemModifiers.tryModify(stack, AbstractItemModifier.ModifierSource.CONTAINER, context, slot);
-            ItemModifiers.tryModify(secondStack, AbstractItemModifier.ModifierSource.CONTAINER, context, secondSlot);
+            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
+            ItemModifiers.tryModify(secondStack, SlotZone.TOP_CONTAINER, context, secondSlot);
 
             var peerReplacement = visualItems.replacement(stack).orElseThrow();
             var selfReplacement = visualItems.replacement(secondStack).orElseThrow();
@@ -394,7 +394,7 @@ class OrderCoopHighlightTest {
             assertFalse(modifier.isEnabled());
 
             assertEquals(Priority.HIGH, modifier.getPriority());
-            assertEquals(EnumSet.of(AbstractItemModifier.ModifierSource.CONTAINER), modifier.getModifierSources());
+            assertEquals(EnumSet.of(SlotZone.TOP_CONTAINER), modifier.getSlotZones());
 
             Order peer = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).placedAt(1_000L).coopPeer("Mate").build();
             screenFixture.bindRenderedOrder(ORDER_SLOT, peer);

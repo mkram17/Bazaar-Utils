@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastBanner;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
@@ -30,6 +31,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -276,7 +278,7 @@ class PlayerControllerTest {
                 }
 
                 @Override
-                public Result onButtonClicked(int mouseButton) {
+                public Result onButtonClicked(@NotNull ContainerAction action) {
                     return Result.CANCELLED;
                 }
 

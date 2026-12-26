@@ -7,8 +7,8 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtur
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.BeforeAll;
@@ -61,10 +61,8 @@ class InstantSellHighlightTest {
         assertFalse(modifier.isEnabled());
 
         assertEquals(
-                EnumSet.of(
-                        AbstractItemModifier.ModifierSource.PLAYER_INVENTORY,
-                        AbstractItemModifier.ModifierSource.HOTBAR),
-                modifier.getModifierSources());
+                EnumSet.of(SlotZone.PLAYER_MAIN, SlotZone.PLAYER_HOTBAR),
+                modifier.getSlotZones());
 
         ItemStack instantSell = ItemInfoFixtures.itemStack("Instant Sell");
         ItemStack instantBuy = ItemInfoFixtures.itemStack("Instant Buy");
