@@ -125,7 +125,9 @@ class SellRestrictionsTest {
                 "true  | NONE                  | false | false",
                 "true  | INSTANT_SELL          | true  | false",
                 "true  | SELL_SACKS            | false | true",
-                "true  | BOTH                  | true  | true"
+                "true  | BOTH                  | true  | true",
+                "true  | COOP_ORDERS           | false | false",
+                "true  | ALL                   | true  | true"
         })
         @DisplayName("requires both master toggle and feature target selection")
         void requiresBothMasterToggleAndTarget(
@@ -134,14 +136,16 @@ class SellRestrictionsTest {
                 boolean expectedInstantSell,
                 boolean expectedSellSacks
         ) {
-            RestrictionTarget[] targets = switch (targetPreset) {
-                case "NONE" -> new RestrictionTarget[0];
-                case "INSTANT_SELL" -> new RestrictionTarget[]{RestrictionTarget.INSTANT_SELL};
-                case "SELL_SACKS" -> new RestrictionTarget[]{RestrictionTarget.SELL_SACKS};
-                case "BOTH" -> new RestrictionTarget[]{RestrictionTarget.INSTANT_SELL, RestrictionTarget.SELL_SACKS};
+            RestrictionFeature[] features = switch (targetPreset) {
+                case "NONE" -> new RestrictionFeature[0];
+                case "INSTANT_SELL" -> new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL};
+                case "SELL_SACKS" -> new RestrictionFeature[]{RestrictionFeature.SELL_SACKS};
+                case "BOTH" -> new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS};
+                case "COOP_ORDERS" -> new RestrictionFeature[]{RestrictionFeature.COOP_ORDERS};
+                case "ALL" -> RestrictionFeature.values();
                 default -> throw new IllegalArgumentException(targetPreset);
             };
-            config.setRestrictionsEnabled(toggle).enableTargets(targets);
+            config.setRestrictionsEnabled(toggle).enableFeatures(features);
 
             var instantSell = eventBus.register(new InstantSellRestrictions());
             var sellSacks = eventBus.register(new SellSacksRestrictions());
@@ -176,8 +180,11 @@ class SellRestrictionsTest {
         @MethodSource("layoutCases")
         @DisplayName("resolves target button slot across all sellable screens and chest sizes")
         void resolvesTargetSlotAcrossScreens(LayoutCase testCase) {
+            RestrictionFeature feature = testCase.target() == RestrictionTarget.INSTANT_SELL
+                    ? RestrictionFeature.INSTANT_SELL
+                    : RestrictionFeature.SELL_SACKS;
             config.setRestrictionsEnabled(true)
-                    .enableTargets(testCase.target())
+                    .enableFeatures(feature)
                     .setClicksOverride(2)
                     .clearRules()
                     .addRule(RestrictionFixtures.priceAbove(100).build());
@@ -209,7 +216,7 @@ class SellRestrictionsTest {
         @DisplayName("leaves state empty when SellableAPI has no result or button is absent")
         void leavesStateEmptyWhenApiOrButtonMissing() {
             config.setRestrictionsEnabled(true)
-                    .enableTargets(RestrictionTarget.INSTANT_SELL, RestrictionTarget.SELL_SACKS)
+                    .enableFeatures(RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS)
                     .clearRules()
                     .addRule(RestrictionFixtures.priceAbove(10).build());
 
@@ -290,7 +297,7 @@ class SellRestrictionsTest {
         @DisplayName("isolates rules per target so instant-sell rules never bleed into sell-sacks and vice versa")
         void isolatesRulesPerTarget() {
             config.setRestrictionsEnabled(true)
-                    .enableTargets(RestrictionTarget.INSTANT_SELL, RestrictionTarget.SELL_SACKS)
+                    .enableFeatures(RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS)
                     .setClicksOverride(2)
                     .setNumericRules(
                             RestrictionFixtures.priceAbove(100).targets(RestrictionTarget.INSTANT_SELL).build(),
@@ -326,7 +333,7 @@ class SellRestrictionsTest {
             StringRestrictionControl nameOnlyRule = RestrictionFixtures.named("Other items").build();
 
             config.setRestrictionsEnabled(true)
-                    .enableTargets(RestrictionTarget.INSTANT_SELL, RestrictionTarget.SELL_SACKS)
+                    .enableFeatures(RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS)
                     .setClicksOverride(4)
                     .setNumericRules(sharedPriceRule, otherVolumeRule)
                     .setStringRules(nameOnlyRule);
@@ -389,7 +396,7 @@ class SellRestrictionsTest {
         @DisplayName("parses real button lore via SellableAPI at HIGH priority before gating Instant Sell and Sell Sacks independently")
         void runsRealSellableApiPipelineBeforeRestrictions() {
             config.setRestrictionsEnabled(true)
-                    .enableTargets(RestrictionTarget.INSTANT_SELL, RestrictionTarget.SELL_SACKS)
+                    .enableFeatures(RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS)
                     .setClicksOverride(2)
                     .setNumericRules(
                             RestrictionFixtures.priceAbove(10_000).targets(RestrictionTarget.INSTANT_SELL).build(),
@@ -440,7 +447,7 @@ class SellRestrictionsTest {
                     playerChat.infoMessages().get(1).text());
 
             // Disabling SELL_SACKS lets Sell Sacks proceed while Instant Sell remains active.
-            config.enableTargets(RestrictionTarget.INSTANT_SELL);
+            config.enableFeatures(RestrictionFeature.INSTANT_SELL);
             SlotInteractionEvent sacksAllowed = container.clickSlot(screen, container.slot(screen, 48));
             SlotInteractionEvent instantStillBlocked = container.clickSlot(screen, container.slot(screen, 47));
             eventBus.post(sacksAllowed);
