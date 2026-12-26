@@ -1,13 +1,15 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.config.features.DeveloperConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -15,6 +17,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -36,6 +39,13 @@ import java.util.concurrent.CompletableFuture;
  */
 @PreInitModule
 public final class BazaarConversionsUpdater extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarConversionsUpdater.class);
+
+    @DeveloperTool
+    public static final DebugToggle DISABLE_AUTO_UPDATES = DeveloperTools.toggle(
+            "resources/disable_auto_updates",
+            "Disables automatic resource/conversions updates on startup."
+    );
 
     private static final Path MOD_CONFIG_DIR =
             FabricLoader.getInstance().getConfigDir().resolve(BazaarUtils.MOD_ID);
@@ -51,13 +61,17 @@ public final class BazaarConversionsUpdater extends BUListener {
 
     public BazaarConversionsUpdater() {}
 
+    public static boolean isAutoUpdatesDisabled() {
+        return DISABLE_AUTO_UPDATES.get();
+    }
+
     @Override
     protected void registerFabricEvents() {
         ClientLifecycleEvents.CLIENT_STARTED.register(BazaarConversionsUpdater::initialize);
     }
 
     private static void initialize(@NotNull Minecraft client) {
-        Util.logMessage("BazaarConversionsUpdater initialising — local path=%s".formatted(LOCAL_RESOURCES_PATH));
+        LOG.info("Initialising — local path={}", ErrorReport.sanitizePath(LOCAL_RESOURCES_PATH));
 
         // Read bundled resources on the client thread before going async so startup never blocks on the client executor.
         Optional<byte[]> prefetchedBundled = !Files.exists(LOCAL_RESOURCES_PATH)
@@ -71,11 +85,16 @@ public final class BazaarConversionsUpdater extends BUListener {
                 }
                 copyBundledIfMissing(prefetchedBundled);
             } catch (IOException exception) {
-                Util.notifyError("Failed to initialize resource manager", exception);
+                PlayerChat.error(
+                        LOG,
+                        "bazaar-conversions-init",
+                        "Failed to initialize resource manager",
+                        exception,
+                        ErrorReport.create().field("path", ErrorReport.sanitizePath(LOCAL_RESOURCES_PATH)));
             }
         });
 
-        if (!DeveloperConfig.DEVELOPER_MODE_DISABLE_AUTO_RESOURCE_UPDATES) {
+        if (!isAutoUpdatesDisabled()) {
             setup = setup.thenCompose(ignored -> checkForUpdates(false));
         }
 
@@ -99,9 +118,13 @@ public final class BazaarConversionsUpdater extends BUListener {
                 int statusCode = connection.getResponseCode();
                 if (statusCode != 200) {
                     if (manual) {
-                        Util.notifyError("Failed to check for resource updates (HTTP " + statusCode + ")", null);
+                        PlayerChat.error(
+                                LOG,
+                                "bazaar-conversions-update",
+                                "Failed to check for resource updates (HTTP " + statusCode + ")",
+                                ErrorReport.create().field("url", GITHUB_API_URL).field("statusCode", statusCode));
                     } else {
-                        Util.logError("GitHub API responded with code %d — skipping update check".formatted(statusCode), null);
+                        LOG.warn("GitHub API responded with code {} — skipping update check", statusCode);
                     }
 
                     return;
@@ -114,20 +137,25 @@ public final class BazaarConversionsUpdater extends BUListener {
                     String downloadUrl = json.get("download_url").getAsString();
 
                     if (!latestSha.equals(MetadataConfig.RESOURCES_SHA)) {
-                        Util.logMessage("Resource update available — downloading (sha=%s)".formatted(latestSha));
-                        if (manual) PlayerActionUtil.notifyAll("New resources found, downloading...");
+                        LOG.info("Resource update available — downloading (sha={})", latestSha);
+                        if (manual) PlayerChat.info("New resources found, downloading...");
 
-                        downloadAndReplace(downloadUrl, latestSha);
+                        downloadAndReplace(downloadUrl, latestSha, manual);
                     } else {
-                        Util.logMessage("Resources up to date (sha=%s)".formatted(latestSha));
-                        if (manual) PlayerActionUtil.notifyAll("Resources are already up-to-date.");
+                        LOG.debug("Resources up to date (sha={})", latestSha);
+                        if (manual) PlayerChat.info("Resources are already up-to-date.");
                     }
                 }
             } catch (Exception exception) {
                 if (manual) {
-                    Util.notifyError("Failed to check for resource updates", exception);
+                    PlayerChat.error(
+                            LOG,
+                            "bazaar-conversions-update",
+                            "Failed to check for resource updates",
+                            exception,
+                            ErrorReport.create().field("url", GITHUB_API_URL));
                 } else {
-                    Util.logError("Failed to check for resource updates", exception);
+                    LOG.warn("Failed to check for resource updates", exception);
                 }
             }
         });
@@ -135,18 +163,22 @@ public final class BazaarConversionsUpdater extends BUListener {
 
     private static void copyBundledIfMissing(@NotNull Optional<byte[]> bundled) throws IOException {
         if (Files.exists(LOCAL_RESOURCES_PATH)) return;
-        Util.logMessage("Local resources file not found — copying from bundled resources");
+        LOG.info("Local resources file not found — copying from bundled resources");
 
         if (bundled.isPresent()) {
             Files.write(LOCAL_RESOURCES_PATH, bundled.get());
             // SHA unknown for bundled file — force update check on next run
             scheduleMetadataSave("");
         } else {
-            Util.notifyError("Could not find bundled bazaar-resources.json — mod installation may be corrupted", null);
+            PlayerChat.error(
+                    LOG,
+                    "bazaar-conversions-bundled",
+                    "Could not find bundled bazaar-resources.json — mod installation may be corrupted",
+                    ErrorReport.create().field("path", ErrorReport.sanitizePath(LOCAL_RESOURCES_PATH)));
         }
     }
 
-    private static void downloadAndReplace(@NotNull String downloadUrl, @NotNull String latestSha) {
+    private static void downloadAndReplace(@NotNull String downloadUrl, @NotNull String latestSha, boolean manual) {
         Path tempPath = LOCAL_RESOURCES_PATH.resolveSibling("bazaar-resources.json.tmp");
 
         try (InputStream in = new URI(downloadUrl).toURL().openStream()) {
@@ -169,14 +201,23 @@ public final class BazaarConversionsUpdater extends BUListener {
 
             BazaarConversions.load(parsed);
 
-            Util.logMessage("Resources updated successfully — sha=%s".formatted(latestSha));
-            PlayerActionUtil.notifyAll("Successfully updated Bazaar resources!");
+            LOG.info("Resources updated successfully — sha={}", latestSha);
+            if (manual) PlayerChat.info("Successfully updated Bazaar resources!");
         } catch (Exception exception) {
-            Util.notifyError("Failed to download resource update", exception);
+            if (manual) {
+                PlayerChat.error(
+                        LOG,
+                        "bazaar-conversions-download",
+                        "Failed to download resource update",
+                        exception,
+                        ErrorReport.create().field("url", downloadUrl).field("sha", latestSha));
+            } else {
+                LOG.warn("Failed to download resource update", exception);
+            }
             try {
                 Files.deleteIfExists(tempPath);
             } catch (IOException ex) {
-                Util.logError("Failed to delete temporary resource file — path=%s".formatted(tempPath), ex);
+                LOG.warn("Failed to delete temporary resource file — path={}", ErrorReport.sanitizePath(tempPath), ex);
             }
         }
     }
@@ -190,7 +231,7 @@ public final class BazaarConversionsUpdater extends BUListener {
         try {
             return JsonParser.parseString(Files.readString(LOCAL_RESOURCES_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (Exception exception) {
-            Util.logError("Could not read local bazaar-resources.json — falling back to bundled", exception);
+            LOG.warn("Could not read local bazaar-resources.json — falling back to bundled", exception);
         }
 
         try {
@@ -203,7 +244,12 @@ public final class BazaarConversionsUpdater extends BUListener {
                 return JsonParser.parseString(new String(bundled.get(), StandardCharsets.UTF_8)).getAsJsonObject();
             }
         } catch (Exception ex) {
-            Util.notifyError("Failed to read resource file and bundled fallback also failed", ex);
+            PlayerChat.error(
+                    LOG,
+                    "bazaar-conversions-read",
+                    "Failed to read resource file and bundled fallback also failed",
+                    ex,
+                    ErrorReport.create().field("path", ErrorReport.sanitizePath(LOCAL_RESOURCES_PATH)));
         }
 
         return new JsonObject();
@@ -213,7 +259,7 @@ public final class BazaarConversionsUpdater extends BUListener {
         try {
             return readBundledBytesOnClientThread(client);
         } catch (IOException exception) {
-            Util.logError("Failed to read bundled bazaar-resources.json from resource manager", exception);
+            LOG.warn("Failed to read bundled bazaar-resources.json from resource manager", exception);
             return Optional.empty();
         }
     }

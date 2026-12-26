@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.data.bazaar;
 
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.generated.BazaarUtilsDataSources;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.LateInitModule;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,6 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @LateInitModule
 public final class BazaarDataRegistry {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarDataRegistry.class);
+
     public static List<BUListener> SOURCES = new ArrayList<>(List.of());
 
     private static final ConcurrentHashMap<String, ProductData> REGISTRY = new ConcurrentHashMap<>();
@@ -36,7 +38,7 @@ public final class BazaarDataRegistry {
                 .map(it -> (BUListener) it)
                 .toList();
 
-        Util.logMessage("BazaarDataRegistry initialised — %d sources registered".formatted(SOURCES.size()));
+        LOG.info("Initialised — {} sources registered", SOURCES.size());
     }
 
     /** Returns the data for {@code productId}, creating and registering an empty entry if none exists yet. */

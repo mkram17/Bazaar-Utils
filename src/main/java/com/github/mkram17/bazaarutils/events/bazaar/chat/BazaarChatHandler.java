@@ -8,6 +8,9 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEve
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
@@ -26,6 +29,8 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  */
 @Module
 public final class BazaarChatHandler extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarChatHandler.class);
+
     private static final BazaarChatDispatch DISPATCH = BazaarChatDispatch.builder()
             .include(OrderChatEvent::register)
             .include(OrderRejectionEvent::register)
@@ -47,7 +52,7 @@ public final class BazaarChatHandler extends BUListener {
         try {
             DISPATCH.parse(message, System.currentTimeMillis()).ifPresent(parsed -> {
                 parsed.attachComponent(event.getComponent());
-                Util.logMessage("Parsed %s — %s".formatted(parsed.getClass().getSimpleName(), message));
+                LOG.debug("Parsed {} — {}", parsed.getClass().getSimpleName(), message);
 
                 parsed.post(EVENT_BUS);
                 if (parsed.isChatSuppressed()) {
@@ -55,7 +60,12 @@ public final class BazaarChatHandler extends BUListener {
                 }
             });
         } catch (NumberFormatException exception) {
-            Util.logError("Failed to parse numeric capture in Bazaar chat message: %s".formatted(message), exception);
+            PlayerChat.error(
+                    LOG,
+                    "bazaar-chat-parse",
+                    "Failed to parse numeric values in Bazaar chat message",
+                    exception,
+                    ErrorReport.create().field("chat", message));
         }
     }
 }

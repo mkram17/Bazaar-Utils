@@ -550,10 +550,14 @@ public record Order(
 
     // ── Display ───────────────────────────────────────────────────────────────
 
+    public @NotNull String shortId() {
+        return id().toString().substring(0, 6);
+    }
+
     @Override
     public @NotNull String describe() {
         return "#%s %s %s %s/%dx@%s %s %s | %s".formatted(
-                id().toString().substring(0, 6),
+                shortId(),
                 productId(), side(), progress().describe(), originalAmount(),
                 price().describe(), slotPosition().describe(), attribution().describe(),
                 status().describe());

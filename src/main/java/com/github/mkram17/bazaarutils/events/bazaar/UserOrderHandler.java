@@ -5,12 +5,11 @@ import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataBatchUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import org.jetbrains.annotations.NotNull;
 
@@ -30,6 +29,8 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  */
 @Module
 public final class UserOrderHandler extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(UserOrderHandler.class);
+
     /** Last-known position per open order, per profile — the baseline every new reading is compared against. */
     private final Map<ProfileKey, Map<UUID, PricingPosition.PositionContext>> lastKnown = new HashMap<>();
 
@@ -58,7 +59,7 @@ public final class UserOrderHandler extends BUListener {
     private void checkPositions(@NotNull ProfileKey key, @NotNull List<Order> storage, @NotNull Set<String> changeset) {
         List<Order> affected = storage.stream()
                 .filter(Order::isOpen)
-                .filter(o -> changeset.contains(o.productId()))
+                .filter(order -> changeset.contains(order.productId()))
                 .toList();
 
         var known = lastKnown.get(key);
@@ -92,17 +93,29 @@ public final class UserOrderHandler extends BUListener {
     private void checkOrder(@NotNull ProfileKey key, @NotNull Order order, @NotNull List<Order> userOrders, @NotNull Map<UUID, PricingPosition.PositionContext> known) {
         var current = order.positionContext(userOrders).orElse(null);
         if (current == null) {
-            PlayerActionUtil.notifyAll("%s — no market data, position check skipped".formatted(order.describe()), NotificationType.ORDERDATA);
+            LOG.warnOnce("missing-market-data:" + order.productId(), "{} — no market data, position check skipped", order);
+
             return;
         }
 
         var previous = known.put(order.id(), current);
         if (Objects.equals(current, previous)) {
-            PlayerActionUtil.notifyAll("%s — position unchanged (%s)".formatted(order.describe(), current), NotificationType.ORDERDATA);
+            LOG.trace("[{}] {} — position unchanged ({})", key.profileName(), order, current);
+
             return;
         }
 
-        PlayerActionUtil.notifyAll("%s — transition: %s → %s".formatted(order.describe(), previous, current), NotificationType.ORDERDATA);
+        PricingPosition previousClass = previous != null ? previous.classify(false) : null;
+        PricingPosition currentClass = current.classify(false);
+        if (previous == null) {
+            LOG.info("[{}] {} — initial {} ({})", key.profileName(), order, currentClass, current);
+        } else if (previousClass != currentClass) {
+            LOG.info("[{}] {} — standing {} → {} ({} → {})",
+                    key.profileName(), order, previousClass, currentClass, previous, current);
+        } else {
+            LOG.debug("[{}] {} — context {} ({} → {})",
+                    key.profileName(), order, currentClass, previous, current);
+        }
 
         new UserOrderPositionEvent(key, order, current, previous).post(EVENT_BUS);
     }

@@ -2,9 +2,11 @@ package com.github.mkram17.bazaarutils.data.bazaar.sources.chat;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderDelta;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderMatcher;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderSettlement;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -13,16 +15,15 @@ import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
+import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
@@ -31,6 +32,8 @@ import java.util.UUID;
 
 @DataSource
 public final class OrderFilledDataSource extends BUListener {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderFilledDataSource.class);
+
     @Subscription(priority = Priority.FIRST)
     private void onBuyOrderFilled(@NotNull OrderChatEvent.BuyOrderFilled event) {
         applyFill(event.product, TransactionType.BUY_ORDER, event.amount, event.coopPeer, event.receivedAt);
@@ -58,7 +61,7 @@ public final class OrderFilledDataSource extends BUListener {
 
         var product = ProductInfo.fromDisplayName(productDisplayName).orElse(null);
         if (product == null) {
-            Util.logMessage("%s — Fill skipped (unknown product): %s".formatted(origin.describe(), productDisplayName));
+            BazaarConversions.reportUnresolvedProduct(LOG, productDisplayName);
 
             return;
         }
@@ -97,9 +100,15 @@ public final class OrderFilledDataSource extends BUListener {
                     var confirmed = Order.findById(committed, unconfirmed.id())
                             .orElseGet(() -> unconfirmed.confirmFill(origin));
 
-                    Util.logMessage("%s — Fill confirmed (previously estimated filled): %s".formatted(origin.describe(), confirmed.describe()));
+                    LOG.debug("Fill confirmed (previously estimated filled): {}", confirmed);
+                    OrderResolutionAudit.record(
+                            key,
+                            OrderFilledDataSource.class,
+                            "Confirmed fill %dx".formatted(volume),
+                            "confirm-estimated",
+                            confirmed);
                 } else {
-                    Util.logMessage("%s — Fill skipped (matching filled order already tracked): %s %s %dx".formatted(origin.describe(), productId, transaction.getSide(), volume));
+                    LOG.debug("Fill skipped (matching filled order already tracked): {} {} {}x", productId, transaction.getSide(), volume);
                 }
 
                 return;
@@ -119,17 +128,24 @@ public final class OrderFilledDataSource extends BUListener {
                     Optional.of(expiresAt));
 
             if (coopPeer) {
-                Util.logMessage("%s — Synthesized filled co-op peer order (untracked, price unknown): %s"
-                        .formatted(origin.describe(), synthesized.describe()));
+                LOG.debug("Synthesized filled co-op peer order (untracked, price unknown): {}", synthesized);
             } else {
-                PlayerActionUtil.notifyAll("%s — Synthesized filled order (untracked self fill, price unknown): %s"
-                        .formatted(origin.describe(), synthesized.describe()), NotificationType.ORDERDATA);
+                LOG.warn("Synthesized filled order (untracked self fill, price unknown): {}", synthesized);
             }
 
             var placement = new OrderDelta.Place<>(synthesized, BookMutation.none());
 
             // No book mutation happened; persist directly without running FillInference or BazaarDataUpdateEvent.
             var committed = UserOrdersStorage.apply(key, placement.toStorageOp());
+
+            OrderResolutionAudit.record(
+                    key,
+                    OrderFilledDataSource.class,
+                    coopPeer
+                            ? "Synthesized untracked co-op fill %dx".formatted(volume)
+                            : "Synthesized untracked self fill %dx".formatted(volume),
+                    coopPeer ? "untracked-coop-synthesis" : "untracked-self-synthesis",
+                    synthesized);
 
             var placed = Order.findById(committed, placement.order().id())
                     .orElse(placement.order());
@@ -145,8 +161,7 @@ public final class OrderFilledDataSource extends BUListener {
         var match = matchOpt.get();
         var target = match.order();
         if (match.isAmbiguous()) {
-            Util.logMessage("%s — Fill ambiguous among %d candidates, choice: %s"
-                    .formatted(origin.describe(), match.candidateCount(), target.describe()));
+            LOG.warn("Fill ambiguous among {} candidates, choice: {}", match.candidateCount(), target);
         }
 
         // Unfilled volume the book was never decremented for — reconciliation hadn't
@@ -154,16 +169,12 @@ public final class OrderFilledDataSource extends BUListener {
         int unaccounted = target.unfilledAmount();
         var filled = target.withConfirmedFill(unaccounted, origin);
 
-        PlayerActionUtil.notifyAll("%s — Filled (Δunaccounted=%d): %s".formatted(
-                origin.describe(), unaccounted, filled.describe()), NotificationType.ORDERDATA);
+        LOG.debug("Filled (Δunaccounted={}): {}", unaccounted, filled);
 
         if (unaccounted > 0 && target.hasKnownPrice()) {
-            PlayerActionUtil.notifyAll("%s — Book decrement: %s %s Δ%d @ %.4f (unaccounted close-out)".formatted(
-                    origin.describe(),
-                    type,
-                    target.productId(),
-                    unaccounted,
-                    target.pricePerItem()), NotificationType.ORDERDATA);
+            LOG.debug("Book decrement: {} {} Δ{} @ {} (unaccounted close-out)",
+                    type, target.productId(), unaccounted,
+                    Describable.price(target.pricePerItem()));
         }
 
         BookMutation<BazaarDataOrigin.OrderFilled> mutation = target.hasKnownPrice()
@@ -173,11 +184,17 @@ public final class OrderFilledDataSource extends BUListener {
         var update = OrderDelta.Update.fill(target, filled, mutation);
 
         var result = OrderSettlement.commit(key, update, origin);
+        OrderResolutionAudit.record(
+                key,
+                OrderFilledDataSource.class,
+                "Filled %dx".formatted(volume),
+                "match",
+                filled);
 
         var resolved = Order.findById(result.primaryOrders(), update.before().id())
                 .orElse(update.after());
 
-        update.events(resolved, key).forEach(e -> e.post(BazaarUtils.EVENT_BUS));
+        update.events(resolved, key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
         result.postInferredEvents();
 
         if (result.anyChanged()) {

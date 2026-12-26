@@ -1,13 +1,16 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
-import com.github.mkram17.bazaarutils.misc.NotificationType;
-import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
-import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -15,6 +18,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * In-memory lookup cache for Bazaar product conversions.
  */
 public final class BazaarConversions {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarConversions.class);
+
+    private static final String UNRESOLVED_HINT_KEY = "unresolved-product-hint";
 
     private BazaarConversions() {}
 
@@ -43,6 +49,18 @@ public final class BazaarConversions {
         return CACHE.get() != ConversionCache.EMPTY;
     }
 
+    public static void reportUnresolvedProduct(@NotNull BazaarUtilsLogger log, @NotNull String productName) {
+        log.warnThrottled("unresolved-product:" + productName,
+                Duration.ofMinutes(1),
+                "Unresolved product display name '{}' (conversions cache={})",
+                productName, CACHE.get().nameToId().size());
+
+        var component = Component.literal("Unknown Bazaar product '" + productName + "' — click here to run /bu updateresources.")
+                .withStyle(ChatFormatting.YELLOW);
+
+        PlayerChat.commandThrottled(UNRESOLVED_HINT_KEY, Duration.ofMinutes(5), component, "bu updateresources");
+    }
+
     /**
      * Parses {@code resourceJson} and atomically replaces the live cache.
      * Safe to call from any thread.
@@ -67,10 +85,16 @@ public final class BazaarConversions {
             ImmutableMap<String, String> idToName = idToNameBuilder.buildOrThrow();
 
             CACHE.set(new ConversionCache(nameToId, idToName));
+            PlayerChat.resetThrottle(UNRESOLVED_HINT_KEY);
 
-            PlayerActionUtil.notifyAll("Resource cache loaded — %d entries".formatted(nameToId.size()), NotificationType.BAZAARDATA);
+            LOG.info("Resource cache loaded — {} entries", nameToId.size());
         } catch (Exception exception) {
-            Util.notifyError("Failed to load resource cache — most features will not work. Try /bu updateresources or restart the game.", exception);
+            PlayerChat.error(
+                    LOG,
+                    "bazaar-conversions-load",
+                    "Failed to load resource cache — most features will not work. Try /bu updateresources or restart the game",
+                    exception,
+                    ErrorReport.create().field("entryCount", resourceJson.size()));
         }
     }
 }

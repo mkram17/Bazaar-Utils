@@ -11,13 +11,13 @@ import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -40,6 +40,8 @@ import java.util.UUID;
  */
 @Module
 public final class OrderClaimCapture extends BUListener implements ScreenConstrained {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderClaimCapture.class);
+
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
 
     @Override
@@ -94,7 +96,7 @@ public final class OrderClaimCapture extends BUListener implements ScreenConstra
                         event.getSlot().getItem(),
                         order.productId());
                 if (free <= 0) {
-                    Util.logMessage("OrderClaimCapture: claim click captured with full inventory (no-inventory-space): " + order.describe());
+                    LOG.debug("Claim click captured with full inventory (no-inventory-space): {}", order);
                     yield new OrderRequest.Claim(
                             UUID.randomUUID(), System.currentTimeMillis(),
                             order, OptionalInt.of(0), OrderRequest.ClaimDestination.INVENTORY,

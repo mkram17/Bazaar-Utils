@@ -6,8 +6,10 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
-import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigButton;
+import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigSeparatorElement;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigFieldBackedValueEntry;
@@ -15,53 +17,54 @@ import com.teamresourceful.resourcefulconfig.client.components.options.Options;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.jetbrains.annotations.NotNull;
 
 import java.lang.reflect.Field;
 import java.util.Optional;
 
 @Mixin(value = Options.class, remap = false)
 public class AdvancedOptionsMixin {
-    @Unique
-    private static final LoadingCache<Class<? extends ConfigCondition>, ConfigCondition> CONDITION_CACHE =
-            CacheBuilder.newBuilder().build(CacheLoader.from(cls -> {
-                try {
-                    return cls.getDeclaredConstructor().newInstance();
-                } catch (Exception e) {
-                    return owner -> true;
-                }
-            }));
 
-    @Redirect(
+    @Unique
+    private static final LoadingCache<Class<? extends ConfigCondition>, ConfigCondition> bazaarutils$conditionCache =
+            CacheBuilder.newBuilder().build(CacheLoader.from(ConfigCondition::of));
+
+    @WrapOperation(
             method = "populateOptions",
             at = @At(
                     value = "INVOKE",
                     target = "Lcom/teamresourceful/resourcefulconfig/api/types/ResourcefulConfigElement;isHidden()Z"
             )
     )
-    private static boolean checkHidden(ResourcefulConfigElement element) {
-        if (element.isHidden()) return true;
+    private static boolean bazaarutils$checkHidden(@NotNull ResourcefulConfigElement element, @NotNull Operation<Boolean> original) {
+        if (original.call(element)) return true;
 
         if (element instanceof ResourcefulConfigSeparatorElement || element instanceof ResourcefulConfigButton) {
-            return ConfigElementFieldStore.get(element)
-                    .filter(ctx -> ctx.field().isAnnotationPresent(ShowIf.class))
-                    .map(ctx -> hiddenByCondition(ctx.field(), ctx.owner()))
-                    .orElse(false);
+            return bazaarutils$hiddenFromStore(element);
         }
 
         if (!(element instanceof ResourcefulConfigEntryElement entry)) return false;
-        if (!(entry.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed)) return false;
+        if (entry.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed) {
+            return bazaarutils$hiddenByCondition(backed.field(), Optional.ofNullable(backed.instance()));
+        }
 
-        return hiddenByCondition(backed.field(), Optional.ofNullable(backed.instance()));
+        return bazaarutils$hiddenFromStore(entry.entry());
     }
 
     @Unique
-    private static boolean hiddenByCondition(Field field, Optional<Object> owner) {
-        ShowIf ann = field.getAnnotation(ShowIf.class);
-        if (ann == null) return false;
+    private static boolean bazaarutils$hiddenFromStore(@NotNull Object key) {
+        return ConfigElementFieldStore.get(key)
+                .map(context -> bazaarutils$hiddenByCondition(context.field(), context.owner()))
+                .orElse(false);
+    }
 
-        for (Class<? extends ConfigCondition> cls : ann.value()) {
-            if (!CONDITION_CACHE.getUnchecked(cls).shouldShow(owner)) return true;
+    @Unique
+    private static boolean bazaarutils$hiddenByCondition(@NotNull Field field, @NotNull Optional<Object> owner) {
+        ShowIf annotation = field.getAnnotation(ShowIf.class);
+        if (annotation == null) return false;
+
+        for (Class<? extends ConfigCondition> conditionClass : annotation.value()) {
+            if (!bazaarutils$conditionCache.getUnchecked(conditionClass).shouldShow(owner)) return true;
         }
 
         return false;

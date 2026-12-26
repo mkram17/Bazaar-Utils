@@ -1,11 +1,14 @@
 package com.github.mkram17.bazaarutils.data.bazaar.book;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 
 import java.util.function.Function;
 import java.util.stream.Collector;
@@ -22,6 +25,20 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         int orderCount,
         @NotNull O origin
 ) implements Describable {
+    @DeveloperTool
+    public static final DebugSelect<Basis> OWNERSHIP_BASIS = DeveloperTools.select(
+            "data/book/level_ownership_basis",
+            "How market price levels are compared against own order occupancy (PricingPosition, PriceInfo, FillInference).",
+            Basis.VOLUME_AND_COUNT
+    );
+
+    @DeveloperTool
+    public static final DebugSelect<Basis> EQUALITY_BASIS = DeveloperTools.select(
+            "data/book/level_equality_basis",
+            "How two market price levels are compared for substantive equality (agreesWith, sameTradableState, layersDisagree).",
+            Basis.VOLUME_AND_COUNT
+    );
+
     public PriceLevel {
         if (!Double.isFinite(pricePerUnit) || pricePerUnit < 0.0) {
             throw new IllegalArgumentException("PriceLevel pricePerUnit must be finite and non-negative: " + pricePerUnit);
@@ -102,7 +119,6 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             return maxVolume - totalVolume;
         }
 
-
         /** Commutative monoid sum under identity {@link #EMPTY}. */
         public @NotNull Occupancy plus(@NotNull Occupancy other) {
             if (this.equals(EMPTY)) return other;
@@ -153,7 +169,6 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         public boolean covers(@NotNull Occupancy floor) {
             return covers(floor, Basis.VOLUME_AND_COUNT);
         }
-
 
         /** Folds {@code items} into a single {@link Occupancy} using the additive monoid. */
         public static <T> @NotNull Occupancy foldMap(
@@ -206,17 +221,16 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         public @NotNull String describe() {
             return label;
         }
-
     }
 
     /** Active comparison basis for market-to-market level equality ({@link #agreesWith}, {@link #sameTradableState}). */
     public static @NotNull Basis equalityBasis() {
-        return Basis.VOLUME_AND_COUNT;
+        return EQUALITY_BASIS.get();
     }
 
     /** Active comparison basis for market-to-own ownership and exclusivity ({@link #isExclusivelyOccupiedBy}). */
     public static @NotNull Basis ownershipBasis() {
-        return Basis.VOLUME_AND_COUNT;
+        return OWNERSHIP_BASIS.get();
     }
 
     /** Aggregate {@code (totalVolume, orderCount)} carried by this level. */

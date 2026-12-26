@@ -3,13 +3,13 @@ package com.github.mkram17.bazaarutils.features.gui.buttons;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
 import lombok.Getter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.NotNull;
 
 @ConfigObject
 public class CancelOrderAndSearch extends BUListener {
@@ -20,7 +20,7 @@ public class CancelOrderAndSearch extends BUListener {
 
     private static final ItemStackTemplate ITEM_TEPLATE = new ItemStackTemplate(Items.DYED_TERRACOTTA.blue());
 
-    public ItemRef getItemRef() {
+    public @NotNull ItemRef getItemRef() {
         return ItemRef.of(ITEM_TEPLATE);
     }
 
@@ -57,7 +57,7 @@ public class CancelOrderAndSearch extends BUListener {
 //    private void onClick(SlotClickEvent event) {
 //        if(!isInCorrectScreen() || !wasButtonSlotClicked(event)) return;
 //        GUIUtils.closeHandledScreen();
-//        PlayerActionUtil.runCommand("bz " + orderInfo.getName());
+//        PlayerController.runCommand("bz " + orderInfo.getName());
 //    }
 
 }
