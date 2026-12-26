@@ -659,6 +659,108 @@ class BazaarUtilsModuleProcessorTest {
         assertThat(compilation).hadErrorContaining("Phase ordering violation: test.MainMod (MAIN) depends on test.LateMod (LATE_INIT)");
     }
 
+    @Test
+    void excludesConsumerFromOwnInjectedListAndOrdersByPriority() throws IOException {
+        Compilation compilation = compile(
+                JavaFileObjects.forSourceString(
+                        "test.Item",
+                        "package test; public interface Item {}"),
+                JavaFileObjects.forSourceString(
+                        "test.LowItem",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.core.module.*;
+                        @BazaarUtilsModule(priority = 10)
+                        public final class LowItem implements Item { public LowItem() {} }
+                        """),
+                JavaFileObjects.forSourceString(
+                        "test.HighItem",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.core.module.*;
+                        @BazaarUtilsModule(priority = -10)
+                        public final class HighItem implements Item { public HighItem() {} }
+                        """),
+                JavaFileObjects.forSourceString(
+                        "test.SelfListItem",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.core.module.*;
+                        import java.util.List;
+                        @BazaarUtilsModule(priority = 0)
+                        public final class SelfListItem implements Item {
+                            public SelfListItem(List<Item> items) {}
+                        }
+                        """)
+        );
+
+        assertThat(compilation).succeeded();
+        String plan = compilation
+                .generatedSourceFile("com.github.mkram17.bazaarutils.core.module.generated.BazaarUtilsBootstrapPlan")
+                .orElseThrow()
+                .getCharContent(false)
+                .toString();
+
+        assertTrue(plan.contains("new test.SelfListItem(List.<test.Item>of(module0, module1))"));
+        int highIdx = plan.indexOf("new test.HighItem()");
+        int lowIdx = plan.indexOf("new test.LowItem()");
+        assertTrue(highIdx > 0 && lowIdx > highIdx);
+    }
+
+    @Test
+    void rejectsInvalidConstructorCountsNonPublicModulesAndMissingDependencies() {
+        assertThat(compile(JavaFileObjects.forSourceString(
+                "test.NoPublicCtor",
+                """
+                package test;
+                import com.github.mkram17.bazaarutils.core.module.*;
+                @BazaarUtilsModule
+                public final class NoPublicCtor {
+                    private NoPublicCtor() {}
+                }
+                """)))
+                .hadErrorContaining("must declare exactly one public constructor (found 0)");
+
+        assertThat(compile(JavaFileObjects.forSourceString(
+                "test.TwoPublicCtors",
+                """
+                package test;
+                import com.github.mkram17.bazaarutils.core.module.*;
+                @BazaarUtilsModule
+                public final class TwoPublicCtors {
+                    public TwoPublicCtors() {}
+                    public TwoPublicCtors(String ignored) {}
+                }
+                """)))
+                .hadErrorContaining("must declare exactly one public constructor (found 2)");
+
+        assertThat(compile(JavaFileObjects.forSourceString(
+                "test.PackagePrivateMod",
+                """
+                package test;
+                import com.github.mkram17.bazaarutils.core.module.*;
+                @BazaarUtilsModule
+                final class PackagePrivateMod {
+                    public PackagePrivateMod() {}
+                }
+                """)))
+                .hadErrorContaining("must be public");
+
+        assertThat(compile(
+                JavaFileObjects.forSourceString("test.UnboundDep", "package test; public final class UnboundDep {}"),
+                JavaFileObjects.forSourceString(
+                        "test.MissingDepMod",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.core.module.*;
+                        @BazaarUtilsModule
+                        public final class MissingDepMod {
+                            public MissingDepMod(UnboundDep missing) {}
+                        }
+                        """)))
+                .hadErrorContaining("No @BazaarUtilsBinding matches parameter 'missing'");
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────
 
     private static List<JavaFileObject> coreStubs() {

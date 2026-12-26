@@ -214,6 +214,59 @@ class CompatProviderProcessorTest {
         assertTrue(services.contains("test.RoundOneCompatEntry"));
     }
 
+    @Test
+    void rejectsBlankModIdNonPublicServiceUnimplementedServiceAndMissingNoArgCtor() {
+        assertThat(compile(
+                JavaFileObjects.forSourceString("test.MyCompat", "package test; public interface MyCompat {}"),
+                JavaFileObjects.forSourceString(
+                        "test.BlankModId",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.core.compat.CompatProvider;
+                        @CompatProvider(modId = "   ", service = MyCompat.class)
+                        public final class BlankModId implements MyCompat {}
+                        """)))
+                .hadErrorContaining("@CompatProvider modId must not be blank");
+
+        assertThat(compile(
+                JavaFileObjects.forSourceString("test.HiddenCompat", "package test; interface HiddenCompat {}"),
+                JavaFileObjects.forSourceString(
+                        "test.UsesHidden",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.core.compat.CompatProvider;
+                        @CompatProvider(modId = "example", service = HiddenCompat.class)
+                        public final class UsesHidden implements HiddenCompat {}
+                        """)))
+                .hadErrorContaining("must be public");
+
+        assertThat(compile(
+                JavaFileObjects.forSourceString("test.MyCompat", "package test; public interface MyCompat {}"),
+                JavaFileObjects.forSourceString(
+                        "test.WrongImpl",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.core.compat.CompatProvider;
+                        @CompatProvider(modId = "example", service = MyCompat.class)
+                        public final class WrongImpl {}
+                        """)))
+                .hadErrorContaining("does not implement service test.MyCompat");
+
+        assertThat(compile(
+                JavaFileObjects.forSourceString("test.MyCompat", "package test; public interface MyCompat {}"),
+                JavaFileObjects.forSourceString(
+                        "test.ArgOnlyCompat",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.core.compat.CompatProvider;
+                        @CompatProvider(modId = "example", service = MyCompat.class)
+                        public final class ArgOnlyCompat implements MyCompat {
+                            public ArgOnlyCompat(String arg) {}
+                        }
+                        """)))
+                .hadErrorContaining("must have a public no-arg constructor");
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────
 
     private static List<JavaFileObject> coreStubs() {
