@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.notifications;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.features.notification.order.OrderNotificationTopic;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
@@ -20,8 +20,8 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
 
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -58,22 +58,17 @@ class OsBusIntegrationTest {
     @MethodSource("sanitizationCases")
     @DisplayName("sanitizes quotes, backticks, and title newlines and maps urgency to TinyFileDialogs icon type")
     void sanitizesAndMapsUrgency(SanitizationCase testCase) throws Exception {
-        NotificationBus.OsBus bus = new NotificationBus.OsBus();
-        CountDownLatch latch = new CountDownLatch(1);
+        NotificationBus.OsBus bus = newSynchronousOsBus();
         AtomicReference<String[]> capturedArgs = new AtomicReference<>();
 
-        withWorkerTinyFdMock(invocation -> {
+        withTinyFdMock(invocation -> {
             capturedArgs.set(new String[]{
                     invocation.getArgument(0, String.class),
                     invocation.getArgument(1, String.class),
                     invocation.getArgument(2, String.class)
             });
-            latch.countDown();
             return 0;
-        }, () -> {
-            bus.deliver(SUBJECT, new BusPayload.Os(testCase.rawTitle(), testCase.rawBody(), testCase.urgency()));
-            assertTrue(latch.await(5, TimeUnit.SECONDS), () -> "Expected OS notification dispatch for " + testCase.urgency());
-        });
+        }, () -> bus.deliver(SUBJECT, new BusPayload.Os(testCase.rawTitle(), testCase.rawBody(), testCase.urgency())));
 
         assertArrayEquals(
                 new String[]{testCase.expectedTitle(), testCase.expectedBody(), testCase.expectedIcon()},
@@ -84,16 +79,14 @@ class OsBusIntegrationTest {
     @Test
     @DisplayName("catches native TinyFileDialogs errors without propagating off the executor")
     void catchesNativeErrorsSafely() throws Exception {
-        NotificationBus.OsBus bus = new NotificationBus.OsBus();
-        CountDownLatch invoked = new CountDownLatch(1);
+        NotificationBus.OsBus bus = newSynchronousOsBus();
+        AtomicBoolean invoked = new AtomicBoolean();
 
-        withWorkerTinyFdMock(invocation -> {
-            invoked.countDown();
+        withTinyFdMock(invocation -> {
+            invoked.set(true);
             throw new UnsatisfiedLinkError("headless");
-        }, () -> {
-            assertDoesNotThrow(() -> bus.deliver(SUBJECT, new BusPayload.Os("Title", "Body", BusPayload.Os.Urgency.LOW)));
-            assertTrue(invoked.await(5, TimeUnit.SECONDS), "Expected OsBus task to run on executor");
-        });
+        }, () -> assertDoesNotThrow(() -> bus.deliver(SUBJECT, new BusPayload.Os("Title", "Body", BusPayload.Os.Urgency.LOW))));
+        assertTrue(invoked.get(), "Expected OsBus task to run on executor");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
@@ -130,25 +123,19 @@ class OsBusIntegrationTest {
         );
     }
 
-    private static void withWorkerTinyFdMock(Answer<Integer> answer, ThrowingRunnable action) throws Exception {
-        AtomicReference<MockedStatic<TinyFileDialogs>> mockRef = new AtomicReference<>();
-        BazaarUtils.BUExecutorService.submit(() -> {
-            MockedStatic<TinyFileDialogs> tinyfd = Mockito.mockStatic(TinyFileDialogs.class);
+    private static NotificationBus.OsBus newSynchronousOsBus() {
+        try (MockedStatic<BazaarUtilsWorkerExecutor> worker = Mockito.mockStatic(BazaarUtilsWorkerExecutor.class)) {
+            worker.when(BazaarUtilsWorkerExecutor::newSequentialIo).thenReturn((Executor) Runnable::run);
+            return new NotificationBus.OsBus();
+        }
+    }
+
+    private static void withTinyFdMock(Answer<Integer> answer, ThrowingRunnable action) throws Exception {
+        try (MockedStatic<TinyFileDialogs> tinyfd = Mockito.mockStatic(TinyFileDialogs.class)) {
             tinyfd.when(() -> TinyFileDialogs.tinyfd_notifyPopup(
                     Mockito.anyString(), Mockito.anyString(), Mockito.anyString()))
                     .thenAnswer(answer);
-            mockRef.set(tinyfd);
-        }).get(5, TimeUnit.SECONDS);
-
-        try {
             action.run();
-        } finally {
-            BazaarUtils.BUExecutorService.submit(() -> {
-                MockedStatic<TinyFileDialogs> tinyfd = mockRef.getAndSet(null);
-                if (tinyfd != null && !tinyfd.isClosed()) {
-                    tinyfd.close();
-                }
-            }).get(5, TimeUnit.SECONDS);
         }
     }
 

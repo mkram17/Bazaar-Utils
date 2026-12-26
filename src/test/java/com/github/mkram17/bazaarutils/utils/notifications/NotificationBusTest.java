@@ -46,9 +46,15 @@ class NotificationBusTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("builtIn() exposes all five canonical buses in enum order")
+    @DisplayName("built-in NotificationBus implementations cover all five canonical buses in enum order")
     void builtInReturnsAllFiveBuses() {
-        List<NotificationBus<?>> builtIn = NotificationBus.builtIn();
+        List<NotificationBus<?>> builtIn = List.of(
+                new NotificationBus.ToastBus(),
+                new NotificationBus.ChatBus(),
+                new NotificationBus.SoundBus(),
+                new NotificationBus.OsBus(),
+                new NotificationBus.AutoCommandBus()
+        );
         assertEquals(
                 List.of(
                         NotificationBusType.TOAST,

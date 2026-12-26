@@ -93,7 +93,12 @@ class NotificationEngineTest {
     @BeforeEach
     void setUpEngineState() {
         clock = MutableClock.utc(START_ISO);
-        state = new NotificationEngine.State(clock, NotificationBus.builtIn());
+        state = new NotificationEngine.State(clock, List.of(
+                new NotificationBus.ToastBus(),
+                new NotificationBus.ChatBus(),
+                new NotificationBus.SoundBus(),
+                new NotificationBus.OsBus(),
+                new NotificationBus.AutoCommandBus()));
         engineFixture.delegateTo(state);
         eventBus.register(new NotificationEngine(state));
     }
