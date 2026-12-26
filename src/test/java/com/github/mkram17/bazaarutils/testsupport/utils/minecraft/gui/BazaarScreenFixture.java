@@ -18,6 +18,7 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.invocation.InvocationOnMock;
 
+import java.lang.reflect.Constructor;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 
 /**
  * Per-test isolation for {@link ScreenManager} and {@link RenderedOrdersAPI} backed by fresh,
@@ -62,7 +64,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         if (screenManagerMock != null) return;
 
         try {
-            ScreenManager manager = new ScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
+            ScreenManager manager = newScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
             this.screenManager = manager;
             this.activeScreenManager.set(manager);
             this.screenManagerMock = routeScreenManager(this.activeScreenManager);
@@ -87,7 +89,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
     }
 
     public @NotNull BazaarScreenFixture clearCurrentScreen() {
-        ScreenManager manager = new ScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
+        ScreenManager manager = newScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
         this.screenManager = manager;
         this.activeScreenManager.set(manager);
         return this;
@@ -257,6 +259,18 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
                 invocation.getArgument(5),
                 invocation.getArgument(6));
         return null;
+    }
+
+    private static @NotNull ScreenManager newScreenManager(
+            @NotNull Function<Screen, Optional<ScreenType>> matcher
+    ) {
+        try {
+            Constructor<ScreenManager> ctor = ScreenManager.class.getDeclaredConstructor(Function.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(matcher);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Failed to construct isolated ScreenManager", exception);
+        }
     }
 
     private static void closeSafely(@Nullable AutoCloseable closeable) {
