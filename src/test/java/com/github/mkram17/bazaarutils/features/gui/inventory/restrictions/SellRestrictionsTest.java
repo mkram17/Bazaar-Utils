@@ -1,7 +1,8 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions;
 
 import com.github.mkram17.bazaarutils.data.SellableAPI;
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
+import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
@@ -13,6 +14,7 @@ import com.github.mkram17.bazaarutils.testsupport.data.SellableApiFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.MarketDataFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
+import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.gui.inventory.restrictions.RestrictionFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
@@ -85,9 +87,6 @@ class SellRestrictionsTest {
 
     @RegisterExtension
     final VisualItemFixture visualItems = VisualItemFixture.extension();
-
-    @RegisterExtension
-    final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
 
     @RegisterExtension
     final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
@@ -174,6 +173,9 @@ class SellRestrictionsTest {
     @DisplayName("Multi-screen SellablePageLayout resolution")
     class LayoutResolutionAcrossScreens {
         @RegisterExtension
+        final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
+
+        @RegisterExtension
         final SellableApiFixture sellableApi = SellableApiFixture.extension();
 
         @ParameterizedTest(name = "{0}")
@@ -203,13 +205,12 @@ class SellRestrictionsTest {
             StubContainer container = StubContainer.chest(testCase.rows())
                     .put(testCase.expectedSlot(), testCase.buttonStack());
             ContainerScreen screen = container.asContainerScreen();
-            screenFixture.setCurrentScreen(screen, testCase.screenType());
+            var context = screenFixture.setCurrentScreen(screen, testCase.screenType());
             eventBus.post(container.loadedEvent(screen, testCase.screenType(), "Bazaar ➜ Test"));
 
             assertEquals(testCase.expectedSlot(), helper.getState().orElseThrow().targetItem().slotIndex());
-            SlotInteractionEvent click = container.clickSlot(screen, container.slot(screen, testCase.expectedSlot()));
-            eventBus.post(click);
-            assertTrue(click.isCancelled());
+            Slot targetSlot = container.slot(screen, testCase.expectedSlot());
+            assertEquals(Result.CANCELLED, helper.onClick(targetSlot.getItem(), container.preClick(screen, context, targetSlot)));
         }
 
         @Test
@@ -291,6 +292,9 @@ class SellRestrictionsTest {
     @DisplayName("Rule evaluation, target isolation, and deduplication")
     class RuleEvaluationAndDeduplication {
         @RegisterExtension
+        final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
+
+        @RegisterExtension
         final SellableApiFixture sellableApi = SellableApiFixture.extension();
 
         @Test
@@ -361,7 +365,7 @@ class SellRestrictionsTest {
                             .map(control -> control.describeRule()).toList());
 
             Slot instantSlot = container.slot(screen, 47);
-            eventBus.post(container.clickSlot(screen, instantSlot));
+            assertEquals(Result.CANCELLED, instantSell.onClick(instantSlot.getItem(), container.preClick(screen, context, instantSlot)));
             assertEquals(
                     "Sell protected by rules: PRICE > 100.0 VOLUME > 200.0 (Safety Clicks Left: 3)",
                     playerChat.infoMessages().getFirst().text());
@@ -374,7 +378,7 @@ class SellRestrictionsTest {
 
             // SellSacks: OtherItems matches both numeric rules and ignores StringRestrictionControl("Other items").
             Slot sacksSlot = container.slot(screen, 48);
-            eventBus.post(container.clickSlot(screen, sacksSlot));
+            assertEquals(Result.CANCELLED, sellSacks.onClick(sacksSlot.getItem(), container.preClick(screen, context, sacksSlot)));
             assertEquals(
                     "Sell sacks protected by rules: PRICE > 100.0 VOLUME > 200.0 (Safety Clicks Left: 3)",
                     playerChat.infoMessages().get(1).text());
@@ -387,13 +391,16 @@ class SellRestrictionsTest {
         @RegisterExtension
         final ProfileSessionFixture profileSession = ProfileSessionFixture.extension();
 
+        @RegisterExtension
+        final ItemModifiersRegistryFixture modifierRegistry = ItemModifiersRegistryFixture.extension();
+
         @AfterEach
         void resetSellableApi() {
             eventBus.post(new ProfileChangeEvent("cleanup"));
         }
 
         @Test
-        @DisplayName("parses real button lore via SellableAPI at HIGH priority before gating Instant Sell and Sell Sacks independently")
+        @DisplayName("parses real button lore via SellableAPI and gates clicks through the real ItemModifiers pipeline")
         void runsRealSellableApiPipelineBeforeRestrictions() {
             config.setRestrictionsEnabled(true)
                     .enableFeatures(RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS)
@@ -404,8 +411,10 @@ class SellRestrictionsTest {
                     .setStringRules();
 
             eventBus.register(new SellableAPI());
+            eventBus.register(new ItemModifiers());
             var instantSell = eventBus.register(new InstantSellRestrictions());
             var sellSacks = eventBus.register(new SellSacksRestrictions());
+            modifierRegistry.setStaticModifiers(instantSell, sellSacks);
 
             StubContainer container = StubContainer.chest(6)
                     .put(47, RestrictionFixtures.instantSellChest(
@@ -419,42 +428,48 @@ class SellRestrictionsTest {
                             " 300x Other items for 20,000 coins",
                             "Click to sell!"));
             ContainerScreen screen = container.asContainerScreen();
-            screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+            var context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
 
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.MAIN_PAGE, "Bazaar ➜ Farming"));
 
             assertTrue(SellableAPI.InstantSell.hasResult());
             assertTrue(SellableAPI.SellSacks.hasResult());
 
-            // Clicking Instant Sell blocks on Enchanted Mithril (50,000 > 10,000) without touching Sell Sacks.
-            SlotInteractionEvent instantClick = container.clickSlot(screen, container.slot(screen, 47));
-            eventBus.post(instantClick);
-            assertTrue(instantClick.isCancelled());
+            // Clicking Instant Sell through ItemModifiers blocks on Enchanted Mithril without touching Sell Sacks.
+            Slot instantSlot = container.slot(screen, 47);
+            ContainerActionEvent.Pre instantPre1 = container.preClick(screen, context, instantSlot);
+            eventBus.post(instantPre1);
+            assertTrue(instantPre1.isCancelled());
             assertEquals(1, instantSell.getClicks());
             assertEquals(0, sellSacks.getClicks());
             assertEquals(
                     "Sell protected by rules: PRICE > 10000.0 (Safety Clicks Left: 1)",
                     playerChat.infoMessages().getFirst().text());
 
-            // Clicking Sell Sacks blocks on OtherItems (20,000 > 15,000) without touching Instant Sell.
-            SlotInteractionEvent sacksClick = container.clickSlot(screen, container.slot(screen, 48));
-            eventBus.post(sacksClick);
-            assertTrue(sacksClick.isCancelled());
+            // Clicking Sell Sacks through ItemModifiers blocks on OtherItems without touching Instant Sell.
+            Slot sacksSlot = container.slot(screen, 48);
+            ContainerActionEvent.Pre sacksPre1 = container.preClick(screen, context, sacksSlot);
+            eventBus.post(sacksPre1);
+            assertTrue(sacksPre1.isCancelled());
             assertEquals(1, instantSell.getClicks());
             assertEquals(1, sellSacks.getClicks());
             assertEquals(
                     "Sell sacks protected by rules: PRICE > 15000.0 (Safety Clicks Left: 1)",
                     playerChat.infoMessages().get(1).text());
 
-            // Disabling SELL_SACKS lets Sell Sacks proceed while Instant Sell remains active.
+            // Disabling SELL_SACKS lets Sell Sacks clicks through real ItemModifiers dispatch while Instant Sell still cancels.
             config.enableFeatures(RestrictionFeature.INSTANT_SELL);
-            SlotInteractionEvent sacksAllowed = container.clickSlot(screen, container.slot(screen, 48));
-            SlotInteractionEvent instantStillBlocked = container.clickSlot(screen, container.slot(screen, 47));
-            eventBus.post(sacksAllowed);
-            eventBus.post(instantStillBlocked);
+            assertFalse(sellSacks.isEnabled());
+            assertTrue(instantSell.isEnabled());
 
-            assertFalse(sacksAllowed.isCancelled());
-            assertTrue(instantStillBlocked.isCancelled());
+            ContainerActionEvent.Pre sacksPreDisabled = container.preClick(screen, context, sacksSlot);
+            eventBus.post(sacksPreDisabled);
+            assertFalse(sacksPreDisabled.isCancelled());
+            assertEquals(1, sellSacks.getClicks());
+
+            ContainerActionEvent.Pre instantPre2 = container.preClick(screen, context, instantSlot);
+            eventBus.post(instantPre2);
+            assertTrue(instantPre2.isCancelled());
             assertEquals(2, instantSell.getClicks());
         }
     }
