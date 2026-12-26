@@ -1,6 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.ConfirmableLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.OrderConfirmLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.OrderOptionsLayout;
@@ -8,34 +11,45 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.Sell
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.SignTriggerLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.BuyOrderLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.InstantLayouts;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrderOptionsLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OverviewLayouts;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.ProductLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.SellOfferLayouts;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.SettingsLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.ContainerLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.ScreenLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SignLayout;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotRegion;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemLore;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
-import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
 
+@Tag("unit")
+@DisplayName("BazaarLayouts & BazaarScreenType pairing")
 class BazaarScreenTypeLayoutPairingTest {
     @BeforeAll
     static void bootstrap() {
@@ -44,194 +58,260 @@ class BazaarScreenTypeLayoutPairingTest {
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
-    @Test
-    void everyConcreteScreenHasUniqueOneToOneLayoutAndNoEagerScreensAreRegistered() {
-        List<BazaarScreenType> concrete = Arrays.stream(BazaarScreenType.values())
-                .filter(type -> !type.isEager())
-                .toList();
-        assertEquals(28, concrete.size(), "Expected 21 container + 7 sign concrete BazaarScreenTypes");
-
-        Screen dummyScreen = mock(Screen.class);
-        for (BazaarScreenType type : concrete) {
-            ScreenLayout<BazaarScreenType> layout = type.layout().orElse(null);
-            assertNotNull(layout, "Missing ScreenLayout for " + type);
-            assertEquals(type, layout.getScreen(),
-                    "Layout " + layout.getClass().getSimpleName() + " does not pair 1:1 with " + type);
-            assertTrue(layout.matches(new ScreenContext(dummyScreen, type)),
-                    "Layout " + layout.getClass().getSimpleName() + " does not match " + type);
-        }
-
-        for (BazaarScreenType type : BazaarScreenType.values()) {
+    @Nested
+    @DisplayName("Registry and 1:1 pairing invariants")
+    class RegistryAndPairingInvariants {
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(BazaarScreenType.class)
+        @DisplayName("pairs every concrete screen 1:1 with a matching layout and keeps eager placeholders unregistered")
+        void pairsEveryScreenTypeProperly(BazaarScreenType type) {
+            Screen dummyScreen = mock(Screen.class);
             if (type.isEager()) {
-                assertTrue(type.layout().isEmpty(), "Eager placeholder " + type + " must not have a layout");
+                assertTrue(type.layout().isEmpty(), () -> "Eager placeholder " + type + " must not register a layout");
+                assertTrue(BazaarLayouts.forContext(new ScreenContext(dummyScreen, type)).isEmpty());
+                return;
             }
+
+            ScreenLayout<BazaarScreenType> layout = type.layout().orElseThrow(
+                    () -> new AssertionError("Missing ScreenLayout for " + type));
+            assertEquals(type, layout.getScreen());
+            assertTrue(layout.matches(new ScreenContext(dummyScreen, type)));
+            assertSame(layout, BazaarLayouts.forContext(new ScreenContext(dummyScreen, type)).orElseThrow());
         }
-    }
 
-    @Test
-    void containerAndSignLayoutsAreWellFormedWithUniqueSlotNames() {
-        List<ScreenLayout<BazaarScreenType>> layouts = BazaarLayouts.all();
-        assertEquals(28, layouts.size());
+        @Test
+        @DisplayName("registers unique slot/region names and valid capability spec references across all 28 layouts")
+        void validatesAllContainerSignAndCapabilityContracts() {
+            List<ScreenLayout<BazaarScreenType>> all = BazaarLayouts.all();
+            int containers = 0;
+            int signs = 0;
 
-        int containers = 0;
-        int signs = 0;
-        for (ScreenLayout<BazaarScreenType> layout : layouts) {
-            switch (layout) {
-                case ContainerLayout<BazaarScreenType> container -> {
-                    containers++;
-                    assertFalse(container.getSlots().isEmpty() && container.getRegions().isEmpty(),
-                            "ContainerLayout " + container.getClass().getSimpleName() + " is empty");
+            for (ScreenLayout<BazaarScreenType> layout : all) {
+                switch (layout) {
+                    case ContainerLayout<BazaarScreenType> container -> {
+                        containers++;
+                        assertFalse(container.getSlots().isEmpty() && container.getRegions().isEmpty());
 
-                    Set<String> names = new HashSet<>();
-                    for (SlotSpec spec : container.getSlots()) {
-                        assertTrue(names.add(spec.name()),
-                                "Duplicate SlotSpec name '" + spec.name() + "' in " + container.getClass().getSimpleName());
+                        Set<String> slotNames = new HashSet<>();
+                        for (SlotSpec spec : container.getSlots()) {
+                            assertTrue(slotNames.add(spec.name()),
+                                    () -> "Duplicate SlotSpec '" + spec.name() + "' in " + container.getClass().getSimpleName());
+                        }
+                        Set<String> regionNames = new HashSet<>();
+                        for (SlotRegion region : container.getRegions()) {
+                            assertTrue(regionNames.add(region.name()),
+                                    () -> "Duplicate SlotRegion '" + region.name() + "' in " + container.getClass().getSimpleName());
+                        }
+                        if (container instanceof ConfirmableLayout c) {
+                            assertTrue(container.getSlots().contains(c.getConfirmSpec()));
+                        }
+                        if (container instanceof OrderOptionsLayout o) {
+                            assertTrue(container.getSlots().contains(o.getCancelSpec()));
+                        }
+                        if (container instanceof SellableLayout s) {
+                            assertTrue(container.getSlots().contains(s.getInstantSellSpec()));
+                            s.getSellSacksSpec().ifPresent(spec -> assertTrue(container.getSlots().contains(spec)));
+                        }
+                        if (container instanceof SignTriggerLayout t) {
+                            assertTrue(container.getSlots().contains(t.getSignTriggerSpec()));
+                            assertTrue(all.contains(t.getSignLayout()));
+                        }
+                    }
+                    case SignLayout<BazaarScreenType> sign -> {
+                        signs++;
+                        assertFalse(sign.getPromptLines().isEmpty(),
+                                () -> "SignLayout " + sign.getClass().getSimpleName() + " should declare promptLines");
                     }
                 }
-                case SignLayout<BazaarScreenType> sign -> signs++;
+            }
+
+            assertEquals(21, containers);
+            assertEquals(7, signs);
+        }
+
+        @Test
+        @DisplayName("returns empty from forContext for null, non-Bazaar, and eager contexts")
+        void returnsEmptyForNonConcreteContexts() {
+            Screen dummy = mock(Screen.class);
+            ScreenType foreignType = ScreenType.named("FOREIGN", screen -> false);
+
+            assertTrue(BazaarLayouts.forContext(null).isEmpty());
+            assertTrue(BazaarLayouts.forContext(new ScreenContext(dummy, null)).isEmpty());
+            assertTrue(BazaarLayouts.forContext(new ScreenContext(dummy, foreignType)).isEmpty());
+            assertTrue(BazaarLayouts.forContext(new ScreenContext(dummy, BazaarScreenType.CATALOG)).isEmpty());
+            assertTrue(BazaarLayouts.as(null, SellableLayout.class).isEmpty());
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("Capability lookups")
+    class CapabilityLookups {
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("capabilityCases")
+        @DisplayName("matches exact screen sets for every capability interface")
+        void matchesExactCapabilitySets(CapabilityCase testCase) {
+            Screen dummy = mock(Screen.class);
+            var matcher = BazaarLayouts.screensOf(testCase.capability());
+
+            for (BazaarScreenType type : BazaarScreenType.values()) {
+                ScreenContext context = new ScreenContext(dummy, type);
+                boolean expected = testCase.expected().contains(type);
+                assertEquals(expected, matcher.matches(context), () -> testCase.capability().getSimpleName() + " for " + type);
+                assertEquals(expected, BazaarLayouts.as(context, testCase.capability()).isPresent(),
+                        () -> "BazaarLayouts.as(" + type + ", " + testCase.capability().getSimpleName() + ")");
             }
         }
 
-        assertEquals(21, containers);
-        assertEquals(7, signs);
-    }
-
-    @Test
-    void capabilityLookupsResolveSellableAndConfirmableLayouts() {
-        Screen dummyScreen = mock(Screen.class);
-
-        for (BazaarScreenType type : List.of(
-                BazaarScreenType.MAIN_PAGE,
-                BazaarScreenType.SEARCH_PAGE,
-                BazaarScreenType.PRODUCTS_CATALOG_PAGE,
-                BazaarScreenType.PRODUCT_PAGE)) {
-            assertTrue(BazaarLayouts.as(new ScreenContext(dummyScreen, type), SellableLayout.class).isPresent(),
-                    type + " should implement SellableLayout");
+        Stream<CapabilityCase> capabilityCases() {
+            return Stream.of(
+                    new CapabilityCase(SellableLayout.class, EnumSet.of(
+                            BazaarScreenType.MAIN_PAGE,
+                            BazaarScreenType.SEARCH_PAGE,
+                            BazaarScreenType.PRODUCTS_CATALOG_PAGE,
+                            BazaarScreenType.PRODUCT_PAGE)),
+                    new CapabilityCase(ConfirmableLayout.class, EnumSet.of(
+                            BazaarScreenType.BUY_ORDER_CONFIRMATION,
+                            BazaarScreenType.SELL_OFFER_CONFIRMATION,
+                            BazaarScreenType.INSTANT_SELL_PRODUCT_CONFIRMATION,
+                            BazaarScreenType.INSTANT_SELL_CATALOG_CONFIRMATION)),
+                    new CapabilityCase(OrderConfirmLayout.class, EnumSet.of(
+                            BazaarScreenType.BUY_ORDER_CONFIRMATION,
+                            BazaarScreenType.SELL_OFFER_CONFIRMATION)),
+                    new CapabilityCase(OrderOptionsLayout.class, EnumSet.of(
+                            BazaarScreenType.SELL_OFFER_OPTIONS,
+                            BazaarScreenType.PENDING_BUY_ORDER_OPTIONS,
+                            BazaarScreenType.COMPLETED_BUY_ORDER_OPTIONS)),
+                    new CapabilityCase(SignTriggerLayout.class, EnumSet.of(
+                            BazaarScreenType.MAIN_PAGE,
+                            BazaarScreenType.SEARCH_PAGE,
+                            BazaarScreenType.INSTANT_BUY,
+                            BazaarScreenType.BUY_ORDER_AMOUNT,
+                            BazaarScreenType.BUY_ORDER_PRICE,
+                            BazaarScreenType.SELL_OFFER_AMOUNT,
+                            BazaarScreenType.SELL_OFFER_PRICE,
+                            BazaarScreenType.COMPLETED_BUY_ORDER_OPTIONS)));
         }
 
-        for (BazaarScreenType type : List.of(
-                BazaarScreenType.BUY_ORDER_CONFIRMATION,
-                BazaarScreenType.SELL_OFFER_CONFIRMATION,
-                BazaarScreenType.INSTANT_SELL_PRODUCT_CONFIRMATION,
-                BazaarScreenType.INSTANT_SELL_CATALOG_CONFIRMATION)) {
-            assertTrue(BazaarLayouts.as(new ScreenContext(dummyScreen, type), ConfirmableLayout.class).isPresent(),
-                    type + " should implement ConfirmableLayout");
-        }
-
-        assertTrue(BazaarLayouts.as(new ScreenContext(dummyScreen, BazaarScreenType.ORDERS_PAGE), SellableLayout.class).isEmpty());
-
-        var sellableMatcher = BazaarLayouts.screensOf(SellableLayout.class);
-        assertTrue(sellableMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.MAIN_PAGE)));
-        assertTrue(sellableMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.PRODUCT_PAGE)));
-        assertFalse(sellableMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.ORDERS_PAGE)));
-
-        var orderConfirmMatcher = BazaarLayouts.screensOf(OrderConfirmLayout.class);
-        assertTrue(orderConfirmMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.BUY_ORDER_CONFIRMATION)));
-        assertTrue(orderConfirmMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.SELL_OFFER_CONFIRMATION)));
-        assertFalse(orderConfirmMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.INSTANT_SELL_PRODUCT_CONFIRMATION)));
-
-        var orderOptionsMatcher = BazaarLayouts.screensOf(OrderOptionsLayout.class);
-        assertTrue(orderOptionsMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.SELL_OFFER_OPTIONS)));
-        assertTrue(orderOptionsMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS)));
-        assertTrue(orderOptionsMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.COMPLETED_BUY_ORDER_OPTIONS)));
-
-        var signTriggerMatcher = BazaarLayouts.screensOf(SignTriggerLayout.class);
-        assertTrue(signTriggerMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.MAIN_PAGE)));
-        assertTrue(signTriggerMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.SEARCH_PAGE)));
-        assertTrue(signTriggerMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.INSTANT_BUY)));
-        assertTrue(signTriggerMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.BUY_ORDER_AMOUNT)));
-        assertTrue(signTriggerMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.BUY_ORDER_PRICE)));
-        assertTrue(signTriggerMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.SELL_OFFER_AMOUNT)));
-        assertTrue(signTriggerMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.SELL_OFFER_PRICE)));
-        assertTrue(signTriggerMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.COMPLETED_BUY_ORDER_OPTIONS)));
-        assertFalse(signTriggerMatcher.matches(new ScreenContext(dummyScreen, BazaarScreenType.ORDERS_PAGE)));
-    }
-
-    @Test
-    void everySignLayoutHasPromptLinesAndEverySignTriggerLinksToARegisteredSign() {
-        List<ScreenLayout<BazaarScreenType>> all = BazaarLayouts.all();
-        for (ScreenLayout<BazaarScreenType> layout : all) {
-            if (layout instanceof SignLayout<BazaarScreenType> sign) {
-                assertFalse(sign.getPromptLines().isEmpty(),
-                        "SignLayout " + sign.getClass().getSimpleName() + " should declare promptLines");
-            }
-            if (layout instanceof SignTriggerLayout trigger) {
-                assertTrue(all.contains(trigger.getSignLayout()),
-                        "SignTriggerLayout " + trigger.getClass().getSimpleName() + " links unregistered sign layout");
+        record CapabilityCase(Class<? extends ScreenLayout<BazaarScreenType>> capability, Set<BazaarScreenType> expected) {
+            @Override
+            public String toString() {
+                return capability.getSimpleName();
             }
         }
     }
 
-    @Test
-    void customAmountAndCustomPriceMatchBothSignAndRedstoneBlockFixupStates() {
-        SimpleContainer signContainer = new SimpleContainer(36);
-        signContainer.setItem(16, namedStack(Items.OAK_SIGN, "Custom Amount", List.of()));
-        SimpleContainer fixupContainer = new SimpleContainer(36);
-        fixupContainer.setItem(16, namedStack(Items.REDSTONE_BLOCK, "Custom Amount", List.of()));
+    @Nested
+    @DisplayName("Live Hypixel topology spot checks")
+    class LiveTopologySpotChecks {
+        @Test
+        @DisplayName("matches both OAK_SIGN and post-error REDSTONE_BLOCK fixup states for custom amount and price")
+        void matchesCustomAmountAndPriceFixupStates() {
+            StubContainer amountSign = StubContainer.chest(4)
+                    .put(16, ItemInfoFixtures.itemStack(Items.OAK_SIGN, "Custom Amount"));
+            StubContainer amountFixup = StubContainer.chest(4)
+                    .put(16, ItemInfoFixtures.itemStack(Items.REDSTONE_BLOCK, "Custom Amount"));
 
-        assertTrue(InstantLayouts.Buy.CUSTOM_AMOUNT.matches(signContainer, 16));
-        assertTrue(InstantLayouts.Buy.CUSTOM_AMOUNT.matches(fixupContainer, 16));
-        assertTrue(BuyOrderLayouts.Amount.CUSTOM_AMOUNT.matches(signContainer, 16));
-        assertTrue(BuyOrderLayouts.Amount.CUSTOM_AMOUNT.matches(fixupContainer, 16));
-        assertTrue(SellOfferLayouts.Amount.CUSTOM_AMOUNT.matches(signContainer, 16));
-        assertTrue(SellOfferLayouts.Amount.CUSTOM_AMOUNT.matches(fixupContainer, 16));
+            assertTrue(InstantLayouts.Buy.CUSTOM_AMOUNT.matches(amountSign, 16));
+            assertTrue(InstantLayouts.Buy.CUSTOM_AMOUNT.matches(amountFixup, 16));
+            assertTrue(BuyOrderLayouts.Amount.CUSTOM_AMOUNT.matches(amountSign, 16));
+            assertTrue(BuyOrderLayouts.Amount.CUSTOM_AMOUNT.matches(amountFixup, 16));
+            assertTrue(SellOfferLayouts.Amount.CUSTOM_AMOUNT.matches(amountSign, 16));
+            assertTrue(SellOfferLayouts.Amount.CUSTOM_AMOUNT.matches(amountFixup, 16));
 
-        SimpleContainer priceSign = new SimpleContainer(36);
-        priceSign.setItem(16, namedStack(Items.OAK_SIGN, "Custom Price", List.of("Buy Order Setup")));
-        SimpleContainer priceFixup = new SimpleContainer(36);
-        priceFixup.setItem(16, namedStack(Items.REDSTONE_BLOCK, "Custom Price", List.of("Buy Order Setup")));
+            StubContainer buyPrice15 = StubContainer.chest(4)
+                    .put(15, ItemInfoFixtures.itemStack(Items.OAK_SIGN, "Custom Price", "Buy Order Setup"));
+            StubContainer buyPriceFixup16 = StubContainer.chest(4)
+                    .put(16, ItemInfoFixtures.itemStack(Items.REDSTONE_BLOCK, "Custom Price", "Buy Order Setup"));
+            StubContainer sellPrice15 = StubContainer.chest(4)
+                    .put(15, ItemInfoFixtures.itemStack(Items.OAK_SIGN, "Custom Price", "Sell Offer Setup"));
+            StubContainer sellPriceFixup16 = StubContainer.chest(4)
+                    .put(16, ItemInfoFixtures.itemStack(Items.REDSTONE_BLOCK, "Custom Price", "Sell Offer Setup"));
 
-        assertTrue(BuyOrderLayouts.Price.CUSTOM_PRICE.matches(priceSign, 16));
-        assertTrue(BuyOrderLayouts.Price.CUSTOM_PRICE.matches(priceFixup, 16));
-    }
-
-    @Test
-    void essencePresetsAndEmptyBookPriceSlotsMatchLiveTopology() {
-        SimpleContainer essenceBuy = new SimpleContainer(36);
-        essenceBuy.setItem(10, namedStack(Items.PLAYER_HEAD, "Buy 50!", List.of()));
-        essenceBuy.setItem(12, namedStack(Items.CHEST, "Buy 100!", List.of()));
-        essenceBuy.setItem(14, namedStack(Items.CHEST, "Buy 500!", List.of()));
-
-        assertTrue(InstantLayouts.Buy.SMALL_PRESET.matches(essenceBuy, 10));
-        assertTrue(InstantLayouts.Buy.MEDIUM_PRESET.matches(essenceBuy, 12));
-        assertTrue(InstantLayouts.Buy.LARGE_PRESET.matches(essenceBuy, 14));
-
-        SimpleContainer emptyBookPrice = new SimpleContainer(36);
-        emptyBookPrice.setItem(11, namedStack(Items.GRAVEL, "50% below lowest offer", List.of("Buy Order Setup")));
-        emptyBookPrice.setItem(15, namedStack(Items.OAK_SIGN, "Custom Price", List.of("Buy Order Setup")));
-
-        assertTrue(BuyOrderLayouts.Price.BELOW_LOWEST_OFFER.matches(emptyBookPrice, 11));
-        assertTrue(BuyOrderLayouts.Price.CUSTOM_PRICE.matches(emptyBookPrice, 15));
-    }
-
-    @Test
-    void ordersPageGridProjectionMatchesOrderGridRegion() {
-        assertEquals(OrdersPageGrid.COLS, OrdersPageLayout.ORDER_GRID.cols());
-        for (int i = 0; i < OrdersPageGrid.SCREEN_CAPACITY; i++) {
-            assertEquals(OrdersPageLayout.ORDER_GRID.toScreenSlot(i), OrdersPageGrid.toScreenSlot(i),
-                    "Screen slot mismatch for logical position " + i);
+            assertTrue(BuyOrderLayouts.Price.CUSTOM_PRICE.matches(buyPrice15, 15));
+            assertTrue(BuyOrderLayouts.Price.CUSTOM_PRICE.matches(buyPriceFixup16, 16));
+            assertFalse(BuyOrderLayouts.Price.CUSTOM_PRICE.matches(sellPrice15, 15));
+            assertTrue(SellOfferLayouts.Price.CUSTOM_PRICE.matches(sellPrice15, 15));
+            assertTrue(SellOfferLayouts.Price.CUSTOM_PRICE.matches(sellPriceFixup16, 16));
+            assertFalse(SellOfferLayouts.Price.CUSTOM_PRICE.matches(buyPrice15, 15));
         }
-    }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
+        @Test
+        @DisplayName("distinguishes SellOffer, PendingBuyOrder, and CompletedBuyOrder options mutually exclusively")
+        void distinguishesOrderOptionsMutuallyExclusively() {
+            StubContainer sellOffer = StubContainer.chest(3)
+                    .put(13, ItemInfoFixtures.itemStack(Items.DYED_TERRACOTTA.green(), "Cancel Order", "Refunds 64x items."));
+            StubContainer pendingBuy = StubContainer.chest(3)
+                    .put(11, ItemInfoFixtures.itemStack(Items.DYED_TERRACOTTA.green(), "Cancel Order", "Refunds 64x missing items."))
+                    .put(15, ItemInfoFixtures.itemStack(Items.NAME_TAG, "Flip Order", "This order can't be flipped until it is filled!"));
+            StubContainer completedBuy = StubContainer.chest(3)
+                    .put(11, ItemInfoFixtures.itemStack(Items.DYED_TERRACOTTA.red(), "Cancel Order", "Cannot cancel order while there are goods to claim!"))
+                    .put(15, ItemInfoFixtures.itemStack(Items.NAME_TAG, "Flip Order", "Click to pick new price!"));
 
-    private static ItemStack namedStack(Item item, String name, List<String> loreLines) {
-        ItemStack stack = mock(ItemStack.class);
-        Component nameComp = Component.literal(name);
-        ItemLore lore = loreLines.isEmpty()
-                ? null
-                : new ItemLore(loreLines.stream().<Component>map(Component::literal).toList());
-        when(stack.isEmpty()).thenReturn(false);
-        when(stack.getItem()).thenReturn(item);
-        when(stack.is(any(Item.class))).thenAnswer(inv -> inv.getArgument(0) == item);
-        when(stack.get(DataComponents.CUSTOM_NAME)).thenReturn(nameComp);
-        when(stack.get(DataComponents.LORE)).thenReturn(lore);
-        when(stack.getComponents()).thenReturn(mock(DataComponentMap.class, inv -> {
-            if ("get".equals(inv.getMethod().getName()) && inv.getArgument(0) == DataComponents.LORE) {
-                return lore;
+            assertTrue(OrderOptionsLayouts.SellOffer.CANCEL.matches(sellOffer, 13));
+            assertFalse(OrderOptionsLayouts.PendingBuyOrder.CANCEL.matches(sellOffer, 13));
+
+            assertTrue(OrderOptionsLayouts.PendingBuyOrder.CANCEL.matches(pendingBuy, 11));
+            assertTrue(OrderOptionsLayouts.PendingBuyOrder.FLIP.matches(pendingBuy, 15));
+            assertFalse(OrderOptionsLayouts.CompletedBuyOrder.CANCEL.matches(pendingBuy, 11));
+            assertFalse(OrderOptionsLayouts.CompletedBuyOrder.FLIP.matches(pendingBuy, 15));
+
+            assertTrue(OrderOptionsLayouts.CompletedBuyOrder.CANCEL.matches(completedBuy, 11));
+            assertTrue(OrderOptionsLayouts.CompletedBuyOrder.FLIP.matches(completedBuy, 15));
+            assertFalse(OrderOptionsLayouts.PendingBuyOrder.CANCEL.matches(completedBuy, 11));
+            assertFalse(OrderOptionsLayouts.PendingBuyOrder.FLIP.matches(completedBuy, 15));
+        }
+
+        @Test
+        @DisplayName("matches Essence presets, empty-book price slot, Settings/Graphs/Overview specs, and ProductLayouts.displayProduct")
+        void matchesPresetsSettingsGraphsOverviewAndDisplayProduct() {
+            BazaarConversionsTestBridge.seedDefaults(Map.of("MITHRIL", "Mithril"));
+
+            StubContainer essenceBuy = StubContainer.chest(4)
+                    .put(10, ItemInfoFixtures.itemStack(Items.PLAYER_HEAD, "Buy 50!"))
+                    .put(12, ItemInfoFixtures.itemStack(Items.CHEST, "Buy 100!"))
+                    .put(14, ItemInfoFixtures.itemStack(Items.CHEST, "Buy 500!"));
+            assertTrue(InstantLayouts.Buy.SMALL_PRESET.matches(essenceBuy, 10));
+            assertTrue(InstantLayouts.Buy.MEDIUM_PRESET.matches(essenceBuy, 12));
+            assertTrue(InstantLayouts.Buy.LARGE_PRESET.matches(essenceBuy, 14));
+
+            StubContainer emptyBook = StubContainer.chest(4)
+                    .put(11, ItemInfoFixtures.itemStack(Items.GRAVEL, "50% below lowest offer", "Buy Order Setup"));
+            assertTrue(BuyOrderLayouts.Price.BELOW_LOWEST_OFFER.matches(emptyBook, 11));
+
+            StubContainer overview = StubContainer.chest(6)
+                    .put(45, ItemInfoFixtures.itemStack(Items.OAK_SIGN, "Search"))
+                    .put(52, ItemInfoFixtures.itemStack(Items.REDSTONE_TORCH, "Bazaar Settings"));
+            assertTrue(OverviewLayouts.SEARCH.matches(overview, 45));
+            assertTrue(OverviewLayouts.BAZAAR_SETTINGS.matches(overview, 52));
+
+            StubContainer settings = StubContainer.chest(4)
+                    .put(11, ItemInfoFixtures.itemStack(Items.DROPPER, "Instasell Ignore List"))
+                    .put(15, ItemInfoFixtures.itemStack(Items.GOLD_ORE, "Direct Mode"));
+            assertTrue(SettingsLayouts.Main.INSTASELL_IGNORE_LIST.matches(settings, 11));
+            assertTrue(SettingsLayouts.Main.SWITCH_VIEW_MODE.matches(settings, 15));
+
+            StubContainer graphs = StubContainer.chest(4)
+                    .put(16, ItemInfoFixtures.itemStack(Items.PAPER, "Instant Sell Moving Coins"));
+            assertTrue(ProductLayouts.Graphs.INSTANT_SELL_MOVING_COINS.matches(graphs, 16));
+
+            StubContainer productPage = StubContainer.chest(4)
+                    .put(13, ItemInfoFixtures.itemStack(Items.PRISMARINE_CRYSTALS, "§bMithril"));
+            ContainerScreen screen = productPage.asContainerScreen();
+            assertEquals(
+                    "MITHRIL",
+                    ProductLayouts.Page.displayProduct(new ScreenContext(screen, BazaarScreenType.PRODUCT_PAGE))
+                            .orElseThrow()
+                            .getProductId());
+        }
+
+        @Test
+        @DisplayName("keeps OrdersPageGrid projection aligned with OrdersPageLayout.ORDER_GRID")
+        void keepsOrdersPageGridAlignedWithRegion() {
+            assertEquals(OrdersPageGrid.COLS, OrdersPageLayout.ORDER_GRID.cols());
+            for (int i = 0; i < OrdersPageGrid.SCREEN_CAPACITY; i++) {
+                assertEquals(OrdersPageLayout.ORDER_GRID.toScreenSlot(i), OrdersPageGrid.toScreenSlot(i));
             }
-            return null;
-        }));
-        return stack;
+        }
     }
 }

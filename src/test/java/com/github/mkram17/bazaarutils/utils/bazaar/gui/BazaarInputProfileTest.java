@@ -2,81 +2,99 @@ package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import net.minecraft.world.inventory.ContainerInput;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
+@DisplayName("BazaarInputProfile")
 class BazaarInputProfileTest {
-    @Test
-    void enforcesAllHypixelInputProfiles() {
-        List<ContainerAction> hotbar = List.of(
-                new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(0)),
-                new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(5)),
-                new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(8)));
-        ContainerAction quickCraft = new ContainerAction.QuickCraft(
-                ContainerAction.DragPhase.CONTINUE, ContainerAction.DragMode.SPLIT_EVEN);
-        ContainerAction raw = new ContainerAction.Raw(ContainerInput.PICKUP, 3);
+    private static final List<ContainerAction> HOTBAR_SWAPS = IntStream.rangeClosed(0, 8)
+            .<ContainerAction>mapToObj(slot -> new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(slot)))
+            .toList();
 
-        // Profile A: Standard Bazaar chest controls
-        assertTrue(BazaarInputProfile.STANDARD_BUTTON.test(ContainerAction.LEFT));
-        assertTrue(BazaarInputProfile.STANDARD_BUTTON.test(ContainerAction.RIGHT));
-        assertTrue(BazaarInputProfile.STANDARD_BUTTON.test(ContainerAction.DROP_ONE));
-        hotbar.forEach(a -> assertTrue(BazaarInputProfile.STANDARD_BUTTON.test(a)));
-        assertFalse(BazaarInputProfile.STANDARD_BUTTON.test(ContainerAction.SHIFT_LEFT));
-        assertFalse(BazaarInputProfile.STANDARD_BUTTON.test(ContainerAction.SHIFT_RIGHT));
-        assertFalse(BazaarInputProfile.STANDARD_BUTTON.test(ContainerAction.SWAP_OFFHAND));
-        assertFalse(BazaarInputProfile.STANDARD_BUTTON.test(ContainerAction.DROP_STACK));
-        assertFalse(BazaarInputProfile.STANDARD_BUTTON.test(ContainerAction.CLONE));
-        assertFalse(BazaarInputProfile.STANDARD_BUTTON.test(ContainerAction.PICKUP_ALL));
-        assertFalse(BazaarInputProfile.STANDARD_BUTTON.test(quickCraft));
-        assertFalse(BazaarInputProfile.STANDARD_BUTTON.test(raw));
+    private static final List<ContainerAction> ALL_ACTIONS = Stream.concat(
+            Stream.of(
+                    ContainerAction.LEFT,
+                    ContainerAction.RIGHT,
+                    ContainerAction.SHIFT_LEFT,
+                    ContainerAction.SHIFT_RIGHT,
+                    ContainerAction.SWAP_OFFHAND,
+                    ContainerAction.DROP_ONE,
+                    ContainerAction.DROP_STACK,
+                    ContainerAction.CLONE,
+                    new ContainerAction.Clone(2),
+                    ContainerAction.PICKUP_ALL,
+                    new ContainerAction.PickupAll(true),
+                    new ContainerAction.QuickCraft(ContainerAction.DragPhase.CONTINUE, ContainerAction.DragMode.SPLIT_EVEN),
+                    new ContainerAction.Raw(ContainerInput.PICKUP, 3)),
+            HOTBAR_SWAPS.stream()
+    ).toList();
 
-        // Profile B: ORDERS_PAGE CLAIM_ALL_COINS hopper (Standard + Ctrl+Q)
-        assertTrue(BazaarInputProfile.CLAIM_ALL_COINS.test(ContainerAction.LEFT));
-        assertTrue(BazaarInputProfile.CLAIM_ALL_COINS.test(ContainerAction.RIGHT));
-        assertTrue(BazaarInputProfile.CLAIM_ALL_COINS.test(ContainerAction.DROP_ONE));
-        assertTrue(BazaarInputProfile.CLAIM_ALL_COINS.test(ContainerAction.DROP_STACK));
-        hotbar.forEach(a -> assertTrue(BazaarInputProfile.CLAIM_ALL_COINS.test(a)));
-        assertFalse(BazaarInputProfile.CLAIM_ALL_COINS.test(ContainerAction.SHIFT_LEFT));
-        assertFalse(BazaarInputProfile.CLAIM_ALL_COINS.test(ContainerAction.SHIFT_RIGHT));
-        assertFalse(BazaarInputProfile.CLAIM_ALL_COINS.test(ContainerAction.SWAP_OFFHAND));
-        assertFalse(BazaarInputProfile.CLAIM_ALL_COINS.test(ContainerAction.CLONE));
-        assertFalse(BazaarInputProfile.CLAIM_ALL_COINS.test(quickCraft));
-        assertFalse(BazaarInputProfile.CLAIM_ALL_COINS.test(raw));
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("Input acceptance matrix")
+    class InputAcceptanceMatrix {
+        @Test
+        @DisplayName("covers every BazaarInputProfile enum constant")
+        void coversAllEnumConstants() {
+            EnumSet<BazaarInputProfile> covered = EnumSet.noneOf(BazaarInputProfile.class);
+            profileCases().map(ProfileCase::profile).forEach(covered::add);
+            assertEquals(EnumSet.allOf(BazaarInputProfile.class), covered);
+        }
 
-        // Profile C: ORDERS_PAGE order slots (Click | Swap | Drop)
-        assertTrue(BazaarInputProfile.ORDER_SLOT.test(ContainerAction.LEFT));
-        assertTrue(BazaarInputProfile.ORDER_SLOT.test(ContainerAction.RIGHT));
-        assertTrue(BazaarInputProfile.ORDER_SLOT.test(ContainerAction.SHIFT_LEFT));
-        assertTrue(BazaarInputProfile.ORDER_SLOT.test(ContainerAction.SHIFT_RIGHT));
-        assertTrue(BazaarInputProfile.ORDER_SLOT.test(ContainerAction.SWAP_OFFHAND));
-        assertTrue(BazaarInputProfile.ORDER_SLOT.test(ContainerAction.DROP_ONE));
-        assertTrue(BazaarInputProfile.ORDER_SLOT.test(ContainerAction.DROP_STACK));
-        hotbar.forEach(a -> assertTrue(BazaarInputProfile.ORDER_SLOT.test(a)));
-        assertFalse(BazaarInputProfile.ORDER_SLOT.test(ContainerAction.CLONE));
-        assertFalse(BazaarInputProfile.ORDER_SLOT.test(ContainerAction.PICKUP_ALL));
-        assertFalse(BazaarInputProfile.ORDER_SLOT.test(quickCraft));
-        assertFalse(BazaarInputProfile.ORDER_SLOT.test(raw));
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("profileCases")
+        @DisplayName("accepts the exact Hypixel-verified action set across every ContainerAction family")
+        void acceptsExactActionSet(ProfileCase testCase) {
+            for (ContainerAction action : ALL_ACTIONS) {
+                boolean expected = testCase.expectedAccepted().contains(action);
+                assertEquals(expected, testCase.profile().test(action),
+                        () -> testCase.profile() + " mismatch for " + action);
+            }
+        }
 
-        // Profile D: Player-inventory jump to PRODUCT_PAGE (Click | Swap | Drop)
-        assertTrue(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(ContainerAction.LEFT));
-        assertTrue(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(ContainerAction.RIGHT));
-        assertTrue(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(ContainerAction.SHIFT_LEFT));
-        assertTrue(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(ContainerAction.SHIFT_RIGHT));
-        assertTrue(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(ContainerAction.SWAP_OFFHAND));
-        assertTrue(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(ContainerAction.DROP_ONE));
-        assertTrue(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(ContainerAction.DROP_STACK));
-        hotbar.forEach(a -> assertTrue(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(a)));
-        assertFalse(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(ContainerAction.CLONE));
-        assertFalse(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(quickCraft));
-        assertFalse(BazaarInputProfile.PLAYER_INVENTORY_JUMP.test(raw));
+        Stream<ProfileCase> profileCases() {
+            Set<ContainerAction> standard = new HashSet<>();
+            standard.add(ContainerAction.LEFT);
+            standard.add(ContainerAction.RIGHT);
+            standard.add(ContainerAction.DROP_ONE);
+            standard.addAll(HOTBAR_SWAPS);
 
-        // NONE: Non-interactive display slots
-        assertFalse(BazaarInputProfile.NONE.test(ContainerAction.LEFT));
-        assertFalse(BazaarInputProfile.NONE.test(ContainerAction.RIGHT));
-        assertFalse(BazaarInputProfile.NONE.test(ContainerAction.SHIFT_LEFT));
-        assertFalse(BazaarInputProfile.NONE.test(ContainerAction.DROP_ONE));
+            Set<ContainerAction> claimAll = new HashSet<>(standard);
+            claimAll.add(ContainerAction.DROP_STACK);
+
+            Set<ContainerAction> clickSwapDrop = new HashSet<>(claimAll);
+            clickSwapDrop.add(ContainerAction.SHIFT_LEFT);
+            clickSwapDrop.add(ContainerAction.SHIFT_RIGHT);
+            clickSwapDrop.add(ContainerAction.SWAP_OFFHAND);
+
+            return Stream.of(
+                    new ProfileCase(BazaarInputProfile.STANDARD_BUTTON, Set.copyOf(standard)),
+                    new ProfileCase(BazaarInputProfile.CLAIM_ALL_COINS, Set.copyOf(claimAll)),
+                    new ProfileCase(BazaarInputProfile.ORDER_SLOT, Set.copyOf(clickSwapDrop)),
+                    new ProfileCase(BazaarInputProfile.PLAYER_INVENTORY_JUMP, Set.copyOf(clickSwapDrop)),
+                    new ProfileCase(BazaarInputProfile.NONE, Set.of()));
+        }
+
+        record ProfileCase(BazaarInputProfile profile, Set<ContainerAction> expectedAccepted) {
+            @Override
+            public String toString() {
+                return profile.name();
+            }
+        }
     }
 }
