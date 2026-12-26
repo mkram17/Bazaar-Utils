@@ -43,7 +43,13 @@ public class BazaarUtils implements ClientModInitializer {
     public static final ResourcefulConfig CONFIG = ConfigUtil.register(CONFIGURATOR);
 
     public static EventBus EVENT_BUS = SkyBlockAPI.getEventBus();
-    public static ScheduledExecutorService BUExecutorService = Executors.newSingleThreadScheduledExecutor();
+    // Daemon thread: a non-daemon executor that is never shut down keeps the JVM alive after the
+    // client stops, so the client shutdown watchdog fires and reports a crash on quit.
+    public static ScheduledExecutorService BUExecutorService = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, MOD_NAME + " Executor");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     static {
         BazaarUtilsPreInitModules.init();
