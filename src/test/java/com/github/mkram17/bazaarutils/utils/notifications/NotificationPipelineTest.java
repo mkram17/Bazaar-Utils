@@ -3,43 +3,46 @@ package com.github.mkram17.bazaarutils.utils.notifications;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.features.notification.order.OrderNotificationTopic;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.assertions.NotificationAssertions;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.notifications.RecordingNotificationBus;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastCue;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastProgress;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastTheme;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
 @DisplayName("Notification pipeline")
 final class NotificationPipelineTest {
-    private static final ProfileKey TEST_PROFILE = new ProfileKey(new UUID(0L, 1L), "Pear");
+    private static final String START_ISO = "2026-12-13T10:00:00Z";
+    private static final ProfileKey TEST_PROFILE = RequestFixtures.profile("Pear");
 
-    private static final NotificationBatchBuffer.Renderer<StubSubject> STUB_RENDERER = (subjects, route) -> {
-        StubSubject lead = subjects.getLast();
+    private static final NotificationBatchBuffer.Renderer<NotificationSubject> STUB_RENDERER = (subjects, route) -> {
+        NotificationSubject lead = subjects.getLast();
         NotificationArtifact.Builder builder = NotificationArtifact.builder(lead, subjects.size());
         if (route.isBusEnabled(NotificationBusType.CHAT)) {
             builder.put(new BusPayload.Chat(Component.literal("batch=" + subjects.size())));
@@ -65,521 +68,562 @@ final class NotificationPipelineTest {
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
-    @Test
-    void conditionAlgebraComposesAndSimplifiesCleanly() {
-        StubSubject onProfile = new StubSubject(OrderNotificationTopic.OUTBID, "k1", "on", true);
-        StubSubject offProfile = new StubSubject(OrderNotificationTopic.OUTBID, "k2", "off", false);
-
-        NotificationCondition<BusPayload> currentProfile = NotificationCondition.currentProfileOnly();
-        NotificationCondition<BusPayload> combined = NotificationCondition.all(List.of(
-                NotificationCondition.always(),
-                currentProfile,
-                NotificationCondition.<BusPayload>never().negate()
-        ));
-
-        assertSame(currentProfile, combined);
-        assertSame(currentProfile, combined.and(combined));
-        assertSame(NotificationCondition.never(), combined.and(combined.negate()));
-        assertSame(NotificationCondition.always(), combined.or(combined.negate()));
-        assertSame(currentProfile, combined.negate().negate());
-        assertEquals("CurrentProfileOnly", combined.describe());
-        assertTrue(combined.testSubject(onProfile));
-        assertFalse(combined.testSubject(offProfile));
-    }
-
-    @Test
-    void immediateAndDegenerateBatchPoliciesFlushWithoutBuffering() {
-        MutableClock clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
-
-        assertFalse(NotificationRoute.BatchPolicy.windowed(Duration.ZERO, Duration.ZERO, 5).enabled());
-        assertFalse(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 1).enabled());
-        assertEquals(Duration.ofSeconds(3),
-                NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(3), Duration.ofSeconds(1), 5).maxWait());
-
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.FILLED)
-                .batchPolicy(NotificationRoute.BatchPolicy.immediate())
-                .enableBus(NotificationBusType.CHAT)
-                .build();
-
-        StubSubject subject = new StubSubject(OrderNotificationTopic.FILLED, "p1", "filled-1");
-        Optional<NotificationBatchBuffer.ReadyNotification> ready = buffer.submit(subject, route, STUB_RENDERER);
-
-        assertTrue(ready.isPresent());
-        assertEquals(NotificationBatchBuffer.FlushReason.IMMEDIATE, ready.get().reason());
-        assertEquals(1, ready.get().artifact().batchSize());
-        assertEquals(0, buffer.pendingWindowCount());
-    }
-
-    @Test
-    void windowedPolicyDistinguishesWindowElapsedAndMaxWaitElapsed() {
-        MutableClock clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
-
-        // Single event with window == maxWait reports WINDOW_ELAPSED (not MAX_WAIT_ELAPSED).
-        NotificationRoute equalRoute = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(2), 5))
-                .enableBus(NotificationBusType.CHAT)
-                .build();
-        assertTrue(buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "k-eq", "a"), equalRoute, STUB_RENDERER).isEmpty());
-        clock.advance(Duration.ofSeconds(2));
-        List<NotificationBatchBuffer.ReadyNotification> eqFlushed = buffer.drainExpired();
-        assertEquals(1, eqFlushed.size());
-        assertEquals(NotificationBatchBuffer.FlushReason.WINDOW_ELAPSED, eqFlushed.getFirst().reason());
-
-        // Continuous arrivals hit MAX_WAIT_ELAPSED.
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 10))
-                .enableBus(NotificationBusType.CHAT)
-                .build();
-
-        assertTrue(buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "k", "a"), route, STUB_RENDERER).isEmpty());
-        clock.advance(Duration.ofMillis(1500));
-        assertTrue(buffer.drainExpired().isEmpty());
-
-        assertTrue(buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "k", "b"), route, STUB_RENDERER).isEmpty());
-        clock.advance(Duration.ofMillis(1500));
-        assertTrue(buffer.drainExpired().isEmpty(), "debounce window should reset on second arrival");
-
-        clock.advance(Duration.ofMillis(2100));
-        List<NotificationBatchBuffer.ReadyNotification> flushed = buffer.drainExpired();
-        assertEquals(1, flushed.size());
-        assertEquals(2, flushed.getFirst().artifact().batchSize());
-        assertEquals(NotificationBatchBuffer.FlushReason.MAX_WAIT_ELAPSED, flushed.getFirst().reason());
-    }
-
-    @Test
-    void maxBatchSizeFlushAllAndClearBehaveCleanly() {
-        MutableClock clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(5), Duration.ofSeconds(10), 2))
-                .enableBus(NotificationBusType.CHAT)
-                .build();
-
-        assertTrue(buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "k", "a"), route, STUB_RENDERER).isEmpty());
-        Optional<NotificationBatchBuffer.ReadyNotification> second =
-                buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "k", "b"), route, STUB_RENDERER);
-
-        assertTrue(second.isPresent());
-        assertEquals(2, second.get().artifact().batchSize());
-        assertEquals(NotificationBatchBuffer.FlushReason.MAX_BATCH_SIZE, second.get().reason());
-        assertEquals(0, buffer.pendingWindowCount());
-
-        // flushAll forces pending windows out; clear drops without rendering.
-        buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "k2", "c"), route, STUB_RENDERER);
-        List<NotificationBatchBuffer.ReadyNotification> forced = buffer.flushAll();
-        assertEquals(1, forced.size());
-        assertEquals(NotificationBatchBuffer.FlushReason.FORCED, forced.getFirst().reason());
-
-        buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "k3", "d"), route, STUB_RENDERER);
-        assertEquals(1, buffer.pendingWindowCount());
-        buffer.clear();
-        assertEquals(0, buffer.pendingWindowCount());
-    }
-
-    @Test
-    void dispatcherEvaluatesConditionsAndIsolatesBusFailures() {
-        MutableClock clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        NotificationDispatcher dispatcher = new NotificationDispatcher(clock);
-        List<String> delivered = new ArrayList<>();
-        AtomicBoolean windowUnfocused = new AtomicBoolean(false);
-
-        dispatcher.register(new NotificationBus<BusPayload.Chat>() {
-            @Override public @NotNull BusPayload.Key<BusPayload.Chat> payloadKey() { return BusPayload.Key.CHAT; }
-            @Override public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Chat payload) {
-                throw new IllegalStateException("boom");
-            }
-        });
-        dispatcher.register(new NotificationBus<BusPayload.Os>() {
-            @Override public @NotNull BusPayload.Key<BusPayload.Os> payloadKey() { return BusPayload.Key.OS; }
-            @Override public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Os payload) {
-                delivered.add("os:" + payload.title());
-            }
-        });
-        dispatcher.register(new NotificationBus<BusPayload.Command>() {
-            @Override public @NotNull BusPayload.Key<BusPayload.Command> payloadKey() { return BusPayload.Key.COMMAND; }
-            @Override public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Command payload) {
-                delivered.add("cmd:" + payload.normalizedCommand());
-            }
-        });
-
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .enableBus(NotificationBusType.CHAT)
-                .enableBus(NotificationBusType.OS)
-                .enableBus(NotificationBusType.COMMAND)
-                .busCondition(BusPayload.Key.OS, NotificationCondition.of("WindowUnfocused", windowUnfocused::get))
-                .build();
-
-        StubSubject subject = new StubSubject(OrderNotificationTopic.OUTBID, "k", "outbid-1");
-        NotificationArtifact artifact = STUB_RENDERER.render(List.of(subject), route);
-
-        NotificationDispatcher.Trace trace = dispatcher.dispatch(artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
-        var error = playerChat.assertError(PlayerChatFixture.ErrorKind.ERROR, "notification-bus-deliver:chat");
-        assertTrue(error.message().contains("chat"));
-        assertInstanceOf(IllegalStateException.class, error.cause());
-        assertNotNull(error.report());
-
-        assertEquals(List.of("cmd:managebazaarorders"), delivered);
-        assertEquals(1, dispatcher.totalDelivered());
-        assertEquals(1, dispatcher.totalSkipped());
-        assertEquals(1, dispatcher.totalFailed());
-        assertTrue(trace.outcomes().stream().anyMatch(outcome ->
-                outcome.busType() == NotificationBusType.OS
-                        && outcome.status() == NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_CONDITION
-                        && outcome.detail() != null
-                        && outcome.detail().contains("WindowUnfocused")));
-    }
-
-    @Test
-    void routeBusConditionComposesInsteadOfOverwriting() {
-        NotificationCondition<BusPayload.Os> c1 = NotificationCondition.of("C1", () -> true);
-        NotificationCondition<BusPayload.Os> c2 = NotificationCondition.of("C2", () -> false);
-
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .enableBus(NotificationBusType.OS)
-                .busCondition(BusPayload.Key.OS, c1)
-                .busCondition(BusPayload.Key.OS, c2)
-                .build();
-
-        assertEquals("(C1 && C2)", route.busConditionFor(BusPayload.Key.OS).describe());
-    }
-
-    @Test
-    void payloadContractCanonicalizesAndSkipsUndeliverable() {
-        assertEquals("bz", new BusPayload.Command("  ///bz  ").normalizedCommand());
-        assertEquals("bz", new BusPayload.Command("/ / bz").normalizedCommand());
-        assertEquals("bz Hard Stone", new BusPayload.Command("/bz §fHard Stone\n").normalizedCommand());
-        assertFalse(new BusPayload.Command("   /  ").isDeliverable());
-        assertFalse(new BusPayload.Os("   ", "\t", BusPayload.Os.Urgency.LOW).isDeliverable());
-        assertEquals("Alert", new BusPayload.Os("  Alert ", " body ", BusPayload.Os.Urgency.NORMAL).title());
-
-        MutableClock clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        NotificationDispatcher dispatcher = new NotificationDispatcher(clock);
-        List<String> delivered = new ArrayList<>();
-        dispatcher.register(new NotificationBus<BusPayload.Chat>() {
-            @Override public @NotNull BusPayload.Key<BusPayload.Chat> payloadKey() { return BusPayload.Key.CHAT; }
-            @Override public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Chat payload) {
-                delivered.add(payload.message().getString());
-            }
-        });
-
-        StubSubject subject = new StubSubject(OrderNotificationTopic.OUTBID, "k1", "blank");
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .enableBus(NotificationBusType.CHAT)
-                .build();
-        NotificationArtifact artifact = NotificationArtifact.builder(subject, 1)
-                .put(BusPayload.Key.CHAT, new BusPayload.Chat(Component.literal("   ")))
-                .build();
-
-        NotificationDispatcher.Trace trace = dispatcher.dispatch(artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
-
-        assertTrue(delivered.isEmpty());
-        assertEquals(1, dispatcher.totalSkipped());
-        assertEquals("PayloadNotDeliverable", trace.outcomes().getFirst().detail());
-    }
-
-    @Test
-    void routeConditionGatesBothAdmissionAndDispatch() {
-        MutableClock clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
-        NotificationDispatcher dispatcher = new NotificationDispatcher(clock);
-        List<String> delivered = new ArrayList<>();
-        dispatcher.register(new NotificationBus<BusPayload.Chat>() {
-            @Override public @NotNull BusPayload.Key<BusPayload.Chat> payloadKey() { return BusPayload.Key.CHAT; }
-            @Override public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Chat payload) {
-                delivered.add(payload.message().getString());
-            }
-        });
-
-        AtomicBoolean allowed = new AtomicBoolean(false);
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 5))
-                .enableBus(NotificationBusType.CHAT)
-                .routeCondition(NotificationCondition.of("OrdersClosed", allowed::get))
-                .build();
-
-        // Blocked at admission: never opens a batch window.
-        assertTrue(buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "k", "a"), route, STUB_RENDERER).isEmpty());
-        assertEquals(0, buffer.pendingWindowCount());
-        assertEquals(1, buffer.totalAdmissionSkipped());
-
-        // Admitted while open, then blocked before dispatch.
-        allowed.set(true);
-        assertTrue(buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "k", "b"), route, STUB_RENDERER).isEmpty());
-        assertEquals(1, buffer.pendingWindowCount());
-
-        allowed.set(false);
-        clock.advance(Duration.ofSeconds(3));
-        List<NotificationBatchBuffer.ReadyNotification> flushed = buffer.drainExpired();
-        assertEquals(1, flushed.size());
-
-        NotificationDispatcher.Trace trace = dispatcher.dispatch(flushed.getFirst());
-        assertTrue(delivered.isEmpty());
-        assertEquals(NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_CONDITION, trace.outcomes().getFirst().status());
-        assertEquals("OrdersClosed", trace.outcomes().getFirst().detail());
-        assertEquals("skipped_condition(OrdersClosed)", trace.outcomes().getFirst().describe());
-        assertTrue(trace.describe().contains("chat=skipped_condition(OrdersClosed)"));
-    }
-
-    @Test
-    void orderTopicsDefaultToAlwaysCondition() {
-        for (OrderNotificationTopic topic : OrderNotificationTopic.values()) {
-            assertEquals("Always", topic.condition().describe());
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("Payloads, keys, and artifacts")
+    class PayloadsAndArtifacts {
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(NotificationBusType.class)
+        @DisplayName("maps every NotificationBusType to a unique BusPayload.Key in Key.all()")
+        void keyBijectionCoversAllBusTypes(NotificationBusType busType) {
+            BusPayload.Key<?> key = BusPayload.Key.forBusType(busType);
+            assertEquals(busType, key.busType());
+            assertTrue(BusPayload.Key.all().contains(key));
+            assertEquals(NotificationBusType.values().length, BusPayload.Key.all().size());
         }
 
-        NotificationRoute filledRoute = NotificationRoute.builder(OrderNotificationTopic.FILLED)
-                .enableBus(NotificationBusType.CHAT)
-                .build();
-        assertEquals("Always", filledRoute.routeCondition().describe());
-    }
-
-    @Test
-    void artifactEnforcesBatchSizeAndKeyConsistency() {
-        StubSubject subject = new StubSubject(OrderNotificationTopic.OUTBID, "k1", "outbid");
-        assertThrows(IllegalArgumentException.class,
-                () -> NotificationArtifact.builder(subject, 0).build());
-
-        NotificationArtifact artifact = NotificationArtifact.builder(subject, 2)
-                .put(BusPayload.Key.CHAT, new BusPayload.Chat(Component.literal("hello")))
-                .build();
-        assertTrue(artifact.isBatched());
-        assertFalse(artifact.isEmpty());
-        assertEquals(Set.of(BusPayload.Key.CHAT), artifact.presentKeys());
-        assertTrue(artifact.payload(BusPayload.Key.OS).isEmpty());
-    }
-
-    @Test
-    void dispatcherHandlesDuplicateRegistrationMissingBusMissingPayloadAndTraceEviction() {
-        MutableClock clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        NotificationDispatcher dispatcher = new NotificationDispatcher(clock);
-        List<String> delivered = new ArrayList<>();
-
-        NotificationBus<BusPayload.Chat> first = new NotificationBus<>() {
-            @Override public @NotNull BusPayload.Key<BusPayload.Chat> payloadKey() { return BusPayload.Key.CHAT; }
-            @Override public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Chat payload) {
-                delivered.add("first:" + payload.message().getString());
-            }
-        };
-        NotificationBus<BusPayload.Chat> duplicate = new NotificationBus<>() {
-            @Override public @NotNull BusPayload.Key<BusPayload.Chat> payloadKey() { return BusPayload.Key.CHAT; }
-            @Override public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Chat payload) {
-                delivered.add("dup:" + payload.message().getString());
-            }
-        };
-
-        NotificationBus<BusPayload.Toast> toastBus = new NotificationBus<>() {
-            @Override public @NotNull BusPayload.Key<BusPayload.Toast> payloadKey() { return BusPayload.Key.TOAST; }
-            @Override public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Toast payload) {
-                delivered.add("toast");
-            }
-        };
-
-        dispatcher.register(first);
-        dispatcher.register(duplicate);
-        dispatcher.register(toastBus);
-
-        var duplicateError = playerChat.assertError(
-                PlayerChatFixture.ErrorKind.SILENT, "notification-bus-duplicate:chat");
-        assertTrue(duplicateError.message().contains("Duplicate NotificationBus"));
-        assertNull(duplicateError.cause());
-        assertNotNull(duplicateError.report());
-
-        StubSubject subject = new StubSubject(OrderNotificationTopic.OUTBID, "k1", "outbid");
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .enableBus(NotificationBusType.CHAT)
-                .enableBus(NotificationBusType.OS)
-                .enableBus(NotificationBusType.TOAST)
-                .build();
-        NotificationArtifact artifact = NotificationArtifact.builder(subject, 1)
-                .put(new BusPayload.Chat(Component.literal("ok")))
-                .build();
-
-        NotificationDispatcher.Trace trace = dispatcher.dispatch(artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
-        assertEquals(List.of("first:ok"), delivered);
-        assertTrue(trace.outcomes().stream().anyMatch(outcome ->
-                outcome.busType() == NotificationBusType.TOAST
-                        && outcome.status() == NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_NO_PAYLOAD));
-        assertTrue(trace.outcomes().stream().anyMatch(outcome ->
-                outcome.busType() == NotificationBusType.OS
-                        && outcome.status() == NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_NO_BUS));
-
-        for (int index = 0; index < NotificationDispatcher.TRACE_HISTORY_CAPACITY + 5; index++) {
-            dispatcher.dispatch(artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
+        @ParameterizedTest(name = "\"{0}\" -> \"{1}\" (deliverable={2})")
+        @CsvSource(delimiter = '|', nullValues = {"<empty>"}, value = {
+                "///bz                      | bz            | true",
+                "/ / bz                     | bz            | true",
+                "/bz §fHard Stone           | bz Hard Stone | true",
+                "   /                       | <empty>       | false"
+        })
+        @DisplayName("canonicalizes BusPayload.Command and rejects blank commands")
+        void canonicalizesCommandPayload(String raw, String expected, boolean deliverable) {
+            String expectedValue = expected == null ? "" : expected;
+            BusPayload.Command payload = new BusPayload.Command(raw);
+            assertEquals(expectedValue, payload.normalizedCommand());
+            assertEquals(deliverable, payload.isDeliverable());
         }
-        assertEquals(NotificationDispatcher.TRACE_HISTORY_CAPACITY, dispatcher.recentTraces().size());
+
+        @Test
+        @DisplayName("strips formatting codes and illegal control characters from BusPayload.Command")
+        void stripsControlCharsFromCommand() {
+            BusPayload.Command newline = new BusPayload.Command("/bz §fHard Stone\n");
+            assertEquals("bz Hard Stone", newline.normalizedCommand());
+
+            BusPayload.Command crlf = new BusPayload.Command("/bz\r\nfoo");
+            assertEquals("bzfoo", crlf.normalizedCommand());
+
+            BusPayload.Command nullChar = new BusPayload.Command("/bz\0bar");
+            assertEquals("bzbar", nullChar.normalizedCommand());
+
+            BusPayload.Command spacedSlashes = new BusPayload.Command("  ///bz   ");
+            assertEquals("bz", spacedSlashes.normalizedCommand());
+        }
+
+        @ParameterizedTest(name = "title=\"{0}\", body=\"{1}\" -> deliverable={2}")
+        @CsvSource(delimiter = '|', value = {
+                "  Alert  |  body  | true",
+                "   ''    |  body  | true",
+                "  Alert  |  ''    | true",
+                "   ''    |  ''    | false"
+        })
+        @DisplayName("strips whitespace from BusPayload.Os fields and checks deliverability")
+        void normalizesOsPayload(String rawTitle, String rawBody, boolean expectedDeliverable) {
+            BusPayload.Os payload = new BusPayload.Os(rawTitle, rawBody, BusPayload.Os.Urgency.NORMAL);
+            assertEquals(rawTitle.strip(), payload.title());
+            assertEquals(rawBody.strip(), payload.body());
+            assertEquals(expectedDeliverable, payload.isDeliverable());
+        }
+
+        @Test
+        @DisplayName("enforces artifact batchSize >= 1, tracks presentKeys, and rejects key mismatch")
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        void artifactEnforcesBatchSizeAndKeyConsistency() {
+            NotificationSubject sub = subject(OrderNotificationTopic.OUTBID, "k1", "outbid");
+            assertThrows(IllegalArgumentException.class,
+                    () -> NotificationArtifact.builder(sub, 0).build());
+
+            assertThrows(IllegalArgumentException.class, () -> {
+                BusPayload.Key rawKey = BusPayload.Key.OS;
+                NotificationArtifact.builder(sub, 1)
+                        .put(rawKey, new BusPayload.Chat(Component.literal("wrong")));
+            });
+
+            NotificationArtifact artifact = NotificationArtifact.builder(sub, 2)
+                    .put(BusPayload.Key.CHAT, new BusPayload.Chat(Component.literal("hello")))
+                    .build();
+            assertTrue(artifact.isBatched());
+            assertFalse(artifact.isEmpty());
+            assertEquals(Set.of(BusPayload.Key.CHAT), artifact.presentKeys());
+            assertTrue(artifact.payload(BusPayload.Key.OS).isEmpty());
+        }
+
+        @Test
+        @DisplayName("order topics default to Always condition")
+        void orderTopicsDefaultToAlwaysCondition() {
+            for (OrderNotificationTopic topic : OrderNotificationTopic.values()) {
+                assertEquals("Always", topic.condition().describe());
+            }
+            NotificationRoute filledRoute = NotificationRoute.builder(OrderNotificationTopic.FILLED)
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
+            assertEquals("Always", filledRoute.routeCondition().describe());
+        }
     }
 
-    @Test
-    void batchBufferIsolatesRendererFailureOnFlushAndReportsActiveWindows() {
-        MutableClock clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 5))
-                .enableBus(NotificationBusType.CHAT)
-                .build();
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("BatchPolicy and NotificationBatchBuffer")
+    class BatchPolicyAndBuffer {
+        @ParameterizedTest(name = "window={0}ms, maxWait={1}ms, maxBatch={2} -> enabled={3}, maxWait={4}ms")
+        @CsvSource(delimiter = '|', value = {
+                "0    | 0    | 5 | false | 0",
+                "2000 | 5000 | 1 | false | 0",
+                "3000 | 1000 | 5 | true  | 3000",
+                "2000 | 6000 | 8 | true  | 6000"
+        })
+        @DisplayName("normalizes degenerate and inverted BatchPolicy bounds")
+        void normalizesBatchPolicy(
+                long windowMs,
+                long maxWaitMs,
+                int maxBatchSize,
+                boolean expectedEnabled,
+                long expectedMaxWaitMs
+        ) {
+            NotificationRoute.BatchPolicy policy = NotificationRoute.BatchPolicy.windowed(
+                    Duration.ofMillis(windowMs), Duration.ofMillis(maxWaitMs), maxBatchSize);
+            assertEquals(expectedEnabled, policy.enabled());
+            assertEquals(Duration.ofMillis(expectedMaxWaitMs), policy.maxWait());
+        }
 
-        NotificationBatchBuffer.Renderer<StubSubject> failingRenderer = (subjects, targetRoute) -> {
-            throw new IllegalStateException("render boom");
-        };
+        @Test
+        @DisplayName("rejects negative durations and non-positive maxBatchSize in BatchPolicy")
+        void rejectsInvalidBatchPolicyBounds() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> NotificationRoute.BatchPolicy.windowed(Duration.ofMillis(-1), Duration.ofSeconds(1), 2));
+            assertThrows(IllegalArgumentException.class,
+                    () -> NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(1), Duration.ofMillis(-1), 2));
+            assertThrows(IllegalArgumentException.class,
+                    () -> NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(1), Duration.ofSeconds(2), 0));
+        }
 
-        assertTrue(buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "bad", "a"), route, failingRenderer).isEmpty());
-        assertTrue(buffer.submit(new StubSubject(OrderNotificationTopic.OUTBID, "good", "b"), route, STUB_RENDERER).isEmpty());
-        assertEquals(2, buffer.activeWindows().size());
+        @Test
+        @DisplayName("flushes immediate policies without buffering")
+        void immediatePolicyFlushesWithoutBuffering() {
+            MutableClock clock = MutableClock.utc(START_ISO);
+            NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.FILLED)
+                    .batchPolicy(NotificationRoute.BatchPolicy.immediate())
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
 
-        List<NotificationBatchBuffer.ReadyNotification> flushed = buffer.flushAll();
+            Optional<NotificationBatchBuffer.ReadyNotification> ready = buffer.submit(
+                    subject(OrderNotificationTopic.FILLED, "p1", "filled-1"), route, STUB_RENDERER);
 
-        var renderError = playerChat.assertError(
-                PlayerChatFixture.ErrorKind.ERROR, "notification-render:order.outbid");
-        assertTrue(renderError.message().contains("order.outbid"));
-        assertInstanceOf(IllegalStateException.class, renderError.cause());
-        assertNotNull(renderError.report());
+            assertTrue(ready.isPresent());
+            assertEquals(NotificationBatchBuffer.FlushReason.IMMEDIATE, ready.get().reason());
+            assertEquals(1, ready.get().artifact().batchSize());
+            assertEquals(0, buffer.pendingWindowCount());
+        }
 
-        assertEquals(1, flushed.size());
-        assertEquals("good", flushed.getFirst().artifact().subject().batchKey());
-        assertTrue(buffer.activeWindows().isEmpty());
+        @Test
+        @DisplayName("distinguishes WINDOW_ELAPSED (including equal tie) and MAX_WAIT_ELAPSED under bursts")
+        void distinguishesWindowAndMaxWaitElapsed() {
+            MutableClock clock = MutableClock.utc(START_ISO);
+            NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
+
+            NotificationRoute equalRoute = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(2), 5))
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
+            assertTrue(buffer.submit(subject(OrderNotificationTopic.OUTBID, "k-eq", "a"), equalRoute, STUB_RENDERER).isEmpty());
+            clock.advance(Duration.ofSeconds(2));
+            List<NotificationBatchBuffer.ReadyNotification> eqFlushed = buffer.drainExpired();
+            assertEquals(1, eqFlushed.size());
+            assertEquals(NotificationBatchBuffer.FlushReason.WINDOW_ELAPSED, eqFlushed.getFirst().reason());
+
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 10))
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
+
+            assertTrue(buffer.submit(subject(OrderNotificationTopic.OUTBID, "k", "a"), route, STUB_RENDERER).isEmpty());
+            clock.advanceMillis(1500);
+            assertTrue(buffer.drainExpired().isEmpty());
+
+            assertTrue(buffer.submit(subject(OrderNotificationTopic.OUTBID, "k", "b"), route, STUB_RENDERER).isEmpty());
+            clock.advanceMillis(1500);
+            assertTrue(buffer.drainExpired().isEmpty(), "debounce window should reset on second arrival");
+
+            clock.advanceMillis(2100);
+            List<NotificationBatchBuffer.ReadyNotification> flushed = buffer.drainExpired();
+            assertEquals(1, flushed.size());
+            assertEquals(2, flushed.getFirst().artifact().batchSize());
+            assertEquals(NotificationBatchBuffer.FlushReason.MAX_WAIT_ELAPSED, flushed.getFirst().reason());
+        }
+
+        @Test
+        @DisplayName("handles MAX_BATCH_SIZE, flushAll (FORCED), and clear cleanly")
+        void maxBatchSizeFlushAllAndClear() {
+            MutableClock clock = MutableClock.utc(START_ISO);
+            NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(5), Duration.ofSeconds(10), 2))
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
+
+            assertTrue(buffer.submit(subject(OrderNotificationTopic.OUTBID, "k", "a"), route, STUB_RENDERER).isEmpty());
+            Optional<NotificationBatchBuffer.ReadyNotification> second =
+                    buffer.submit(subject(OrderNotificationTopic.OUTBID, "k", "b"), route, STUB_RENDERER);
+
+            assertTrue(second.isPresent());
+            assertEquals(2, second.get().artifact().batchSize());
+            assertEquals(NotificationBatchBuffer.FlushReason.MAX_BATCH_SIZE, second.get().reason());
+            assertEquals(0, buffer.pendingWindowCount());
+
+            buffer.submit(subject(OrderNotificationTopic.OUTBID, "k2", "c"), route, STUB_RENDERER);
+            List<NotificationBatchBuffer.ReadyNotification> forced = buffer.flushAll();
+            assertEquals(1, forced.size());
+            assertEquals(NotificationBatchBuffer.FlushReason.FORCED, forced.getFirst().reason());
+
+            buffer.submit(subject(OrderNotificationTopic.OUTBID, "k3", "d"), route, STUB_RENDERER);
+            assertEquals(1, buffer.pendingWindowCount());
+            buffer.clear();
+            assertEquals(0, buffer.pendingWindowCount());
+        }
+
+        @Test
+        @DisplayName("isolates batch slots by topic, subject class, and batchKey with independent deadlines")
+        void isolatesBatchSlotsByTopicSubjectClassAndKey() {
+            MutableClock clock = MutableClock.utc(START_ISO);
+            NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
+            NotificationRoute outbidRoute = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(10), 5))
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
+            NotificationRoute filledRoute = NotificationRoute.builder(OrderNotificationTopic.FILLED)
+                    .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(5), Duration.ofSeconds(10), 5))
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
+
+            buffer.submit(subject(OrderNotificationTopic.OUTBID, "same-key", "a"), outbidRoute, STUB_RENDERER);
+            buffer.submit(subject(OrderNotificationTopic.FILLED, "same-key", "b"), filledRoute, STUB_RENDERER);
+            buffer.submit(new AlternateSubject(OrderNotificationTopic.OUTBID, "same-key"), outbidRoute,
+                    (submissions, reason) -> NotificationArtifact.builder(submissions.getLast(), submissions.size())
+                            .put(new BusPayload.Chat(Component.literal("alt=" + submissions.size()))).build());
+
+            assertEquals(3, buffer.pendingWindowCount());
+
+            clock.advance(Duration.ofSeconds(2));
+            List<NotificationBatchBuffer.ReadyNotification> expired = buffer.drainExpired();
+            assertEquals(2, expired.size(), "Only the two OUTBID 2s windows should expire");
+            assertEquals(1, buffer.pendingWindowCount(), "FILLED 5s window must remain open");
+        }
+
+        @Test
+        @DisplayName("preserves opening route snapshot across mid-window arrivals")
+        void preservesOpeningRouteSnapshotMidWindow() {
+            MutableClock clock = MutableClock.utc(START_ISO);
+            NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
+            NotificationRoute openingRoute = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(10), 5))
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
+            NotificationRoute laterRoute = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(30), Duration.ofSeconds(60), 2))
+                    .enableBus(NotificationBusType.OS)
+                    .build();
+
+            buffer.submit(subject(OrderNotificationTopic.OUTBID, "k", "first"), openingRoute, STUB_RENDERER);
+            // Second arrival carries a different route, but the open window keeps openingRoute.
+            assertTrue(buffer.submit(subject(OrderNotificationTopic.OUTBID, "k", "second"), laterRoute, STUB_RENDERER).isEmpty());
+
+            clock.advance(Duration.ofSeconds(2));
+            List<NotificationBatchBuffer.ReadyNotification> flushed = buffer.drainExpired();
+            assertEquals(1, flushed.size());
+            assertSame(openingRoute, flushed.getFirst().route());
+            assertEquals(2, flushed.getFirst().artifact().batchSize());
+            assertEquals(Set.of(NotificationBusType.CHAT), flushed.getFirst().route().enabledBuses());
+        }
+
+        @Test
+        @DisplayName("isolates renderer failures on flushAll and reports structured error")
+        void isolatesRendererFailureOnFlush() {
+            MutableClock clock = MutableClock.utc(START_ISO);
+            NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 5))
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
+
+            NotificationBatchBuffer.Renderer<NotificationSubject> failingRenderer = (subjects, targetRoute) -> {
+                throw new IllegalStateException("render boom");
+            };
+
+            buffer.submit(subject(OrderNotificationTopic.OUTBID, "bad", "a"), route, failingRenderer);
+            buffer.submit(subject(OrderNotificationTopic.OUTBID, "good", "b"), route, STUB_RENDERER);
+            assertEquals(2, buffer.activeWindows().size());
+
+            List<NotificationBatchBuffer.ReadyNotification> flushed = buffer.flushAll();
+            var renderError = playerChat.assertError(
+                    PlayerChatFixture.ErrorKind.ERROR, "notification-render:order.outbid");
+            assertTrue(renderError.message().contains("order.outbid"));
+            assertInstanceOf(IllegalStateException.class, renderError.cause());
+            assertNotNull(renderError.report());
+
+            assertEquals(1, flushed.size());
+            assertEquals("good", flushed.getFirst().artifact().subject().batchKey());
+            assertTrue(buffer.activeWindows().isEmpty());
+        }
     }
 
-    @Test
-    void toastHolderCueProgressAndCoalescingBehaveCleanly() {
-        ToastProgress countdown = ToastProgress.countdown(0xFF5555);
-        assertEquals(0xFFFF5555, countdown.barColor());
-        assertEquals(1.0f, countdown.sample(0L, 5000.0), 1e-4f);
-        assertEquals(0.5f, countdown.sample(2500L, 5000.0), 1e-4f);
-        assertEquals(0.0f, countdown.sample(6000L, 5000.0), 1e-4f);
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("NotificationDispatcher routing and isolation")
+    class DispatcherRoutingAndIsolation {
+        @Test
+        @DisplayName("evaluates bus conditions and isolates throwing buses without blocking siblings")
+        void evaluatesConditionsAndIsolatesBusFailures() {
+            MutableClock clock = MutableClock.utc(START_ISO);
+            NotificationDispatcher dispatcher = new NotificationDispatcher(clock);
+            AtomicBoolean windowUnfocused = new AtomicBoolean(false);
 
-        ToastProgress elapsed = ToastProgress.elapsed(0x55FF55);
-        assertEquals(0.25f, elapsed.sample(1000L, 4000.0), 1e-4f);
+            var chatBus = RecordingNotificationBus.of(BusPayload.Key.CHAT)
+                    .failingWith(() -> new IllegalStateException("boom"));
+            var osBus = RecordingNotificationBus.of(BusPayload.Key.OS);
+            var cmdBus = RecordingNotificationBus.of(BusPayload.Key.COMMAND);
+            dispatcher.registerAll(List.of(chatBus, osBus, cmdBus));
 
-        ToastProgress determinate = ToastProgress.determinate(1.5f, 0xFFFFAA00);
-        assertEquals(1.0f, determinate.sample(0L, 1000.0), 1e-4f);
-        assertEquals("100%", determinate.describe());
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .enableBus(NotificationBusType.CHAT)
+                    .enableBus(NotificationBusType.OS)
+                    .enableBus(NotificationBusType.COMMAND)
+                    .busCondition(BusPayload.Key.OS, NotificationCondition.of("WindowUnfocused", windowUnfocused::get))
+                    .build();
 
-        assertEquals(0xFFFF5555, ToastTheme.argbOf(ChatFormatting.RED, 0));
+            NotificationArtifact artifact = STUB_RENDERER.render(
+                    List.of(subject(OrderNotificationTopic.OUTBID, "k", "outbid-1")), route);
 
-        ToastCue first = ToastCue.builder(Component.literal("Outbid"))
-                .body(Component.literal("Rough Amber Gemstone"))
-                .duration(Duration.ofSeconds(4))
-                .progress(countdown)
-                .coalesce("tok-1", (prev, next) -> ToastCue.builder(Component.literal("Merged")).token("tok-1").build())
-                .build();
-        ToastCue second = ToastCue.builder(Component.literal("Outbid 2")).token("tok-1").build();
-        ToastHolder merged = first.merge(second).orElseThrow();
-        assertEquals("Merged", merged.getTitle().getString());
+            NotificationDispatcher.Trace trace = dispatcher.dispatch(
+                    artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
 
-        BusPayload.Toast payload = new BusPayload.Toast(first);
-        assertTrue(payload.isDeliverable());
-        assertEquals("toast(\"Outbid\", 4000ms)", payload.describe());
-        assertFalse(new BusPayload.Toast(ToastCue.of(Component.literal("   "), null)).isDeliverable());
+            var error = playerChat.assertError(PlayerChatFixture.ErrorKind.ERROR, "notification-bus-deliver:chat");
+            assertTrue(error.message().contains("chat"));
+            assertInstanceOf(IllegalStateException.class, error.cause());
+            assertNotNull(error.report());
+
+            osBus.assertEmpty();
+            cmdBus.assertDeliveredCount(1);
+            assertEquals("managebazaarorders", cmdBus.payloads().getFirst().normalizedCommand());
+            assertEquals(1, dispatcher.totalDelivered());
+            assertEquals(1, dispatcher.totalSkipped());
+            assertEquals(1, dispatcher.totalFailed());
+            NotificationAssertions.assertOutcome(trace, NotificationBusType.CHAT, NotificationDispatcher.Trace.OutcomeStatus.FAILED, "boom");
+            NotificationAssertions.assertSkippedCondition(trace, NotificationBusType.OS, "WindowUnfocused");
+            NotificationAssertions.assertDelivered(trace, NotificationBusType.COMMAND);
+        }
+
+        @Test
+        @DisplayName("composes repeated route busCondition calls instead of overwriting")
+        void routeBusConditionComposesInsteadOfOverwriting() {
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .enableBus(NotificationBusType.OS)
+                    .busCondition(BusPayload.Key.OS, NotificationCondition.of("C1", () -> true))
+                    .busCondition(BusPayload.Key.OS, NotificationCondition.of("C2", () -> false))
+                    .build();
+
+            assertEquals("(C1 && C2)", route.busConditionFor(BusPayload.Key.OS).describe());
+        }
+
+        @Test
+        @DisplayName("skips undeliverable payloads with PayloadNotDeliverable detail")
+        void skipsUndeliverablePayload() {
+            NotificationDispatcher dispatcher = new NotificationDispatcher(MutableClock.utc(START_ISO));
+            var chatBus = RecordingNotificationBus.of(BusPayload.Key.CHAT);
+            dispatcher.register(chatBus);
+
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .enableBus(NotificationBusType.CHAT)
+                    .build();
+            NotificationArtifact artifact = NotificationArtifact.builder(subject(OrderNotificationTopic.OUTBID, "k1", "blank"), 1)
+                    .put(BusPayload.Key.CHAT, new BusPayload.Chat(Component.literal("   ")))
+                    .build();
+
+            NotificationDispatcher.Trace trace = dispatcher.dispatch(
+                    artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
+
+            chatBus.assertEmpty();
+            assertEquals(1, dispatcher.totalSkipped());
+            NotificationAssertions.assertSkippedCondition(trace, NotificationBusType.CHAT, "PayloadNotDeliverable");
+        }
+
+        @Test
+        @DisplayName("handles duplicate registration, missing bus, missing payload, and trace history eviction")
+        void handlesDuplicateMissingAndEviction() {
+            NotificationDispatcher dispatcher = new NotificationDispatcher(MutableClock.utc(START_ISO));
+            var first = RecordingNotificationBus.of(BusPayload.Key.CHAT);
+            var duplicate = RecordingNotificationBus.of(BusPayload.Key.CHAT);
+            var toastBus = RecordingNotificationBus.of(BusPayload.Key.TOAST);
+
+            dispatcher.register(first);
+            dispatcher.register(duplicate);
+            dispatcher.register(toastBus);
+
+            var duplicateError = playerChat.assertError(
+                    PlayerChatFixture.ErrorKind.SILENT, "notification-bus-duplicate:chat");
+            assertTrue(duplicateError.message().contains("Duplicate NotificationBus"));
+            assertNull(duplicateError.cause());
+            assertNotNull(duplicateError.report());
+
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .enableBus(NotificationBusType.CHAT)
+                    .enableBus(NotificationBusType.OS)
+                    .enableBus(NotificationBusType.TOAST)
+                    .build();
+            NotificationArtifact artifact = NotificationArtifact.builder(subject(OrderNotificationTopic.OUTBID, "k1", "outbid"), 1)
+                    .put(new BusPayload.Chat(Component.literal("ok")))
+                    .build();
+
+            NotificationDispatcher.Trace trace = dispatcher.dispatch(
+                    artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
+            first.assertDeliveredCount(1);
+            duplicate.assertEmpty();
+            NotificationAssertions.assertOutcome(trace, NotificationBusType.TOAST, NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_NO_PAYLOAD);
+            NotificationAssertions.assertOutcome(trace, NotificationBusType.OS, NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_NO_BUS);
+
+            for (int i = 0; i < NotificationDispatcher.TRACE_HISTORY_CAPACITY + 5; i++) {
+                dispatcher.dispatch(artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
+            }
+            assertEquals(NotificationDispatcher.TRACE_HISTORY_CAPACITY, dispatcher.recentTraces().size());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("soundSuppressionCases")
+        @DisplayName("suppresses vanilla toast sound only when SOUND is DELIVERED and keeps enum trace order")
+        void soundDeliverySuppressesToastVanillaSoundOnlyOnDelivered(SoundSuppressionCase testCase) {
+            NotificationDispatcher dispatcher = new NotificationDispatcher(MutableClock.utc(START_ISO));
+            var toastBus = RecordingNotificationBus.of(BusPayload.Key.TOAST);
+            dispatcher.register(toastBus);
+
+            if (testCase.registerSoundBus()) {
+                var soundBus = RecordingNotificationBus.of(BusPayload.Key.SOUND)
+                        .withCondition(NotificationCondition.of("SoundAllowed", () -> testCase.allowSoundCondition()));
+                if (testCase.failSoundDelivery()) {
+                    soundBus.failingWith(() -> new IllegalStateException("audio boom"));
+                }
+                dispatcher.register(soundBus);
+            }
+
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .enableBus(NotificationBusType.TOAST)
+                    .enableBus(NotificationBusType.SOUND)
+                    .build();
+            NotificationArtifact.Builder artifactBuilder = NotificationArtifact.builder(
+                    subject(OrderNotificationTopic.OUTBID, "k1", "outbid"), 1)
+                    .put(new BusPayload.Toast(ToastCue.of(Component.literal("Outbid"), null)));
+            if (testCase.includeSoundPayload()) {
+                artifactBuilder.put(new BusPayload.Sound(
+                        SoundCue.ui(Identifier.withDefaultNamespace("ui.button.click"), 1.0f, 1.0f)));
+            }
+
+            NotificationDispatcher.Trace trace = dispatcher.dispatch(
+                    artifactBuilder.build(), route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
+
+            assertEquals(NotificationBusType.TOAST, trace.outcomes().get(0).busType());
+            assertEquals(NotificationBusType.SOUND, trace.outcomes().get(1).busType());
+            NotificationAssertions.assertOutcome(trace, NotificationBusType.SOUND, testCase.expectedSoundStatus());
+            toastBus.assertDeliveredCount(1);
+            assertEquals(testCase.expectedToastVanillaSound(), toastBus.payloads().getFirst().toast().playVanillaSound());
+        }
+
+        Stream<SoundSuppressionCase> soundSuppressionCases() {
+            return Stream.of(
+                    new SoundSuppressionCase("DELIVERED suppresses vanilla toast sound",
+                            true, true, true, false, NotificationDispatcher.Trace.OutcomeStatus.DELIVERED, false),
+                    new SoundSuppressionCase("SKIPPED_CONDITION preserves vanilla toast sound",
+                            true, true, false, false, NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_CONDITION, true),
+                    new SoundSuppressionCase("SKIPPED_NO_PAYLOAD preserves vanilla toast sound",
+                            true, false, true, false, NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_NO_PAYLOAD, true),
+                    new SoundSuppressionCase("SKIPPED_NO_BUS preserves vanilla toast sound",
+                            false, true, true, false, NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_NO_BUS, true),
+                    new SoundSuppressionCase("FAILED preserves vanilla toast sound",
+                            true, true, true, true, NotificationDispatcher.Trace.OutcomeStatus.FAILED, true)
+            );
+        }
+
+        record SoundSuppressionCase(
+                String label,
+                boolean registerSoundBus,
+                boolean includeSoundPayload,
+                boolean allowSoundCondition,
+                boolean failSoundDelivery,
+                NotificationDispatcher.Trace.OutcomeStatus expectedSoundStatus,
+                boolean expectedToastVanillaSound
+        ) {
+            @Override
+            public String toString() {
+                return label;
+            }
+        }
     }
 
-    @Test
-    void soundDeliverySuppressesVanillaToastSoundWhileSkippedSoundKeepsIt() {
-        MutableClock clock = new MutableClock(Instant.parse("2026-04-01T12:00:00Z"));
-        NotificationDispatcher dispatcher = new NotificationDispatcher(clock);
-        List<ToastHolder> deliveredToasts = new ArrayList<>();
-        AtomicBoolean soundAllowed = new AtomicBoolean(true);
+    @Nested
+    @DisplayName("End-to-end buffer and dispatcher")
+    class EndToEndPipeline {
+        @Test
+        @DisplayName("route condition gates both admission and deferred dispatch")
+        void routeConditionGatesAdmissionAndDispatch() {
+            MutableClock clock = MutableClock.utc(START_ISO);
+            NotificationBatchBuffer buffer = new NotificationBatchBuffer(clock);
+            NotificationDispatcher dispatcher = new NotificationDispatcher(clock);
+            var chatBus = RecordingNotificationBus.of(BusPayload.Key.CHAT);
+            dispatcher.register(chatBus);
 
-        dispatcher.register(new NotificationBus<BusPayload.Toast>() {
-            @Override
-            public @NotNull BusPayload.Key<BusPayload.Toast> payloadKey() {
-                return BusPayload.Key.TOAST;
-            }
+            AtomicBoolean allowed = new AtomicBoolean(false);
+            NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                    .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 5))
+                    .enableBus(NotificationBusType.CHAT)
+                    .routeCondition(NotificationCondition.of("OrdersClosed", allowed::get))
+                    .build();
 
-            @Override
-            public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Toast payload) {
-                deliveredToasts.add(payload.toast());
-            }
-        });
-        dispatcher.register(new NotificationBus<BusPayload.Sound>() {
-            @Override
-            public @NotNull BusPayload.Key<BusPayload.Sound> payloadKey() {
-                return BusPayload.Key.SOUND;
-            }
+            assertTrue(buffer.submit(subject(OrderNotificationTopic.OUTBID, "k", "a"), route, STUB_RENDERER).isEmpty());
+            assertEquals(0, buffer.pendingWindowCount());
+            assertEquals(1, buffer.totalAdmissionSkipped());
 
-            @Override
-            public @NotNull NotificationCondition<BusPayload.Sound> condition() {
-                return NotificationCondition.of("SoundAllowed", (subject, payload) -> soundAllowed.get());
-            }
+            allowed.set(true);
+            assertTrue(buffer.submit(subject(OrderNotificationTopic.OUTBID, "k", "b"), route, STUB_RENDERER).isEmpty());
+            assertEquals(1, buffer.pendingWindowCount());
 
-            @Override
-            public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Sound payload) {}
-        });
+            allowed.set(false);
+            clock.advance(Duration.ofSeconds(3));
+            List<NotificationBatchBuffer.ReadyNotification> flushed = buffer.drainExpired();
+            assertEquals(1, flushed.size());
 
-        StubSubject subject = new StubSubject(OrderNotificationTopic.OUTBID, "k1", "outbid", true);
-        NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
-                .enableBus(NotificationBusType.TOAST)
-                .enableBus(NotificationBusType.SOUND)
+            NotificationDispatcher.Trace trace = dispatcher.dispatch(flushed.getFirst());
+            chatBus.assertEmpty();
+            var outcome = NotificationAssertions.assertSkippedCondition(trace, NotificationBusType.CHAT, "OrdersClosed");
+            assertEquals("skipped_condition(OrdersClosed)", outcome.describe());
+            assertTrue(trace.describe().contains("chat=skipped_condition(OrdersClosed)"));
+        }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+
+    private static NotificationSubject subject(OrderNotificationTopic topic, String batchKey, String label) {
+        return NotificationFixtures.subject(topic)
+                .batchKey(batchKey)
+                .profile(TEST_PROFILE)
+                .label(label)
                 .build();
-        NotificationArtifact artifact = NotificationArtifact.builder(subject, 1)
-                .put(new BusPayload.Toast(ToastCue.of(Component.literal("Outbid"), null)))
-                .put(new BusPayload.Sound(SoundCue.ui(Identifier.withDefaultNamespace("ui.button.click"), 1.0f, 1.0f)))
-                .build();
-
-        NotificationDispatcher.Trace withSound = dispatcher.dispatch(artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
-        assertEquals(NotificationBusType.TOAST, withSound.outcomes().get(0).busType());
-        assertEquals(NotificationBusType.SOUND, withSound.outcomes().get(1).busType());
-        assertEquals(NotificationDispatcher.Trace.OutcomeStatus.DELIVERED, withSound.outcomes().get(1).status());
-        assertFalse(deliveredToasts.getLast().playVanillaSound());
-
-        soundAllowed.set(false);
-        NotificationDispatcher.Trace withoutSound = dispatcher.dispatch(artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
-        assertEquals(NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_CONDITION, withoutSound.outcomes().get(1).status());
-        assertTrue(deliveredToasts.getLast().playVanillaSound());
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────
 
-    private static final class MutableClock extends Clock {
-        private @NotNull Instant current;
-
-        MutableClock(@NotNull Instant start) {
-            this.current = start;
-        }
-
-        void advance(@NotNull Duration delta) {
-            current = current.plus(delta);
-        }
-
-        @Override
-        public @NotNull ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public @NotNull Clock withZone(@NotNull ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public @NotNull Instant instant() {
-            return current;
-        }
-    }
-
-    private record StubSubject(
+    private record AlternateSubject(
             @NotNull OrderNotificationTopic topic,
-            @NotNull Object batchKey,
-            @NotNull String label,
-            boolean current
+            @NotNull Object batchKey
     ) implements NotificationSubject {
-        StubSubject(@NotNull OrderNotificationTopic topic, @NotNull Object batchKey, @NotNull String label) {
-            this(topic, batchKey, label, true);
-        }
-
         @Override
         public @NotNull ProfileKey getProfileKey() {
             return TEST_PROFILE;
         }
 
         @Override
-        public boolean isCurrentProfile() {
-            return current;
-        }
-
-        @Override
         public @NotNull String describe() {
-            return label;
+            return "alt(" + batchKey + ")";
         }
     }
 }
