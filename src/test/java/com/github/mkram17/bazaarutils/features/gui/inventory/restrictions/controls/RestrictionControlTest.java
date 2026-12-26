@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.testsupport.config.features.gui.InventoryC
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.MarketDataFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.gui.inventory.restrictions.RestrictionFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.List;
 
@@ -202,6 +204,64 @@ class RestrictionControlTest {
                 assertEquals(
                         List.of(sacksRule, sharedNameRule),
                         InventoryConfig.RestrictionRules.restrictors(RestrictionTarget.SELL_SACKS));
+            }
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("Co-op peer restriction controls")
+    class CoopRules {
+        private @Nullable MarketDataFixture market;
+
+        @BeforeAll
+        void setUpMarket() {
+            market = new MarketDataFixture();
+        }
+
+        @AfterAll
+        void tearDownMarket() {
+            if (market != null) {
+                market.close();
+            }
+        }
+
+        @Test
+        @DisplayName("formats named and unnamed peer descriptions, reports no targets, and restricts unconditionally")
+        void formatsDescriptionsAndRestrictsUnconditionally() {
+            var named = CoopRestrictionControl.of(OrderAttribution.CoopPeer.of("Alice"));
+            var unknown = CoopRestrictionControl.of(OrderAttribution.CoopPeer.UNKNOWN);
+            var item = RestrictionFixtures.order("Mithril", "MITHRIL", 10.0, 10);
+
+            assertEquals(CoopRestrictionControl.Rule.COOP_PEER, named.getRule());
+            assertEquals(CoopRestrictionControl.Rule.COOP_PEER, unknown.getRule());
+            assertEquals("CO-OP PEER (Alice)", named.describeRule());
+            assertEquals("CO-OP PEER", unknown.describeRule());
+
+            for (CoopRestrictionControl control : new CoopRestrictionControl[]{named, unknown}) {
+                assertEquals(0, control.getTargets().length);
+                assertEquals("None", control.formatTargets());
+                assertTrue(control.shouldRestrict(item));
+                assertFalse(control.anyMatch(List.of()));
+                assertTrue(control.anyMatch(List.of(item)));
+            }
+        }
+
+        @ParameterizedTest(name = "appliesTo({0}) == false")
+        @EnumSource(RestrictionTarget.class)
+        @DisplayName("never applies to user-configured restriction targets or leaks into restrictors()")
+        void neverAppliesToConfiguredTargets(RestrictionTarget target) {
+            var named = CoopRestrictionControl.of(OrderAttribution.CoopPeer.of("Alice"));
+            var unknown = CoopRestrictionControl.of(OrderAttribution.CoopPeer.UNKNOWN);
+            assertFalse(named.appliesTo(target));
+            assertFalse(unknown.appliesTo(target));
+
+            var priceRule = RestrictionFixtures.priceAbove(100).targets(target).build();
+            try (var config = new InventoryConfigFixture()) {
+                config.setNumericRules(priceRule).setStringRules();
+                var resolved = InventoryConfig.RestrictionRules.restrictors(target);
+                assertEquals(List.of(priceRule), resolved);
+                assertTrue(resolved.stream().noneMatch(CoopRestrictionControl.class::isInstance));
             }
         }
     }
