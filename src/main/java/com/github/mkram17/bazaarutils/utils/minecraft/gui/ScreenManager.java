@@ -20,6 +20,7 @@ import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.*;
@@ -41,13 +42,13 @@ public class ScreenManager {
 
     private static final Set<ScreenType> types = ConcurrentHashMap.newKeySet();
 
-    public static void register(ScreenType type) {
+    public static void register(@NotNull ScreenType type) {
         if (!types.add(type)) {
             Util.notifyError("ScreenType registered twice: " + type, new Throwable());
         }
     }
 
-    public static Optional<ScreenType> matchType(Screen screen) {
+    public static @NotNull Optional<ScreenType> matchType(@NotNull Screen screen) {
         ScreenType fallback = null;
 
         for (ScreenType type : types) {
@@ -67,6 +68,15 @@ public class ScreenManager {
     private final ScreenHistory history = new ScreenHistory();
 
     /**
+     * Retains the context of the most recently closed screen across the synchronous
+     * {@link ScreenChangeEvent.Pre} → {@link ScreenChangeEvent.Post} pair so
+     * {@link #find(Screen)} (and {@code @OnlyBazaarScreen(previous = true)}) resolves
+     * reliably for every closing screen, not only {@link SignEditScreen}. Cleared at
+     * {@link Priority#LAST} in {@link #onScreenChangePost} so no screen reference leaks.
+     */
+    private @Nullable ScreenContext lastClosed = null;
+
+    /**
      * True immediately after a screen closes that is known to cause the server to
      * open a follow-up screen, leaving Minecraft momentarily with no current screen
      * between the two (so the follow-up arrives with prev=null).
@@ -79,7 +89,7 @@ public class ScreenManager {
     private boolean expectingServerFollowUp = false;
 
     @Subscription(priority = Priority.FIRST)
-    private void onScreenChange(ScreenChangeEvent.Pre event) {
+    private void onScreenChange(@NotNull ScreenChangeEvent.Pre event) {
         Screen next = event.getNewScreen();
         Screen prev = event.getOldScreen();
 
@@ -89,6 +99,7 @@ public class ScreenManager {
             // A screen closed. We check whether it is a known overlay which double nulls currentScreen
             instance.expectingServerFollowUp = isFollowUpScreen(prev);
             if (!instance.expectingServerFollowUp) {
+                instance.lastClosed = instance.find(prev).orElse(null);
                 instance.history.clear(); // context is gone, currentOrNull() now returns null
             }
             instance.logHistory("CLOSE");
@@ -103,20 +114,28 @@ public class ScreenManager {
             instance.logHistory("CLEAR");
         }
         instance.expectingServerFollowUp = false;
+        instance.lastClosed = null;
 
         instance.setCurrentScreen(next);
+    }
+
+    @Subscription(priority = Priority.LAST)
+    private void onScreenChangePost(@NotNull ScreenChangeEvent.Post event) {
+        if (event.getNewScreen() == null) {
+            instance.lastClosed = null;
+        }
     }
 
     /**
      * Returns true for screens that are known to cause the server to immediately open
      * a follow-up screen after they close, resulting in a prev=null arrival.
      */
-    private static boolean isFollowUpScreen(Screen screen) {
+    private static boolean isFollowUpScreen(@NotNull Screen screen) {
         return screen instanceof SignEditScreen;
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onContainerLoaded(ContainerLoadedEvent event) {
+    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         ContainerManager.onContainerLoaded(event);
 
         AbstractContainerScreen<ChestMenu> screen = event.getScreen();
@@ -124,18 +143,14 @@ public class ScreenManager {
 
         if (resolved instanceof BazaarScreenType bst && bst.isEager()) resolved = null;
 
-        for (int i = 0; i < instance.history.size(); i++) {
-            ScreenContext ctx = instance.history.get(i);
+        int index = instance.indexOf(screen);
+        if (index < 0) return;
 
-            if (ctx != null && ctx.screen() == screen) {
-                instance.history.set(i, new ScreenContext(screen, resolved));
-                instance.logHistory("LOADED");
-                return;
-            }
-        }
+        instance.history.set(index, new ScreenContext(screen, resolved));
+        instance.logHistory("LOADED");
     }
 
-    public void setCurrentScreen(Screen screen) {
+    public void setCurrentScreen(@Nullable Screen screen) {
         if (screen == null) return;
 
         ScreenContext context = new ScreenContext(screen, matchType(screen).orElse(null));
@@ -149,13 +164,13 @@ public class ScreenManager {
         logHistory("PUSH");
     }
 
-    private void logHistory(String trigger) {
+    private void logHistory(@NotNull String trigger) {
         if (!NotificationType.GUI.isEnabled()) return;
 
         PlayerActionUtil.notifyAll("[" + trigger.strip() + "] " + history.toBreadcrumb(), NotificationType.GUI);
     }
 
-    public Optional<ScreenContext> current() {
+    public @NotNull Optional<ScreenContext> current() {
         return Optional.ofNullable(history.peek());
     }
 
@@ -163,17 +178,42 @@ public class ScreenManager {
         return current().orElse(null);
     }
 
-    public Optional<ScreenContext> getAtDepth(int depth) {
+    public @NotNull Optional<ScreenContext> getAtDepth(int depth) {
         if (depth < 0 || depth >= history.size()) return Optional.empty();
 
         return Optional.ofNullable(history.get(depth));
     }
 
-    public Optional<ScreenContext> previous() {
+    public @NotNull Optional<ScreenContext> previous() {
         return getAtDepth(1);
     }
 
-    public Optional<ScreenContext> findBack(ScreenType... wanted) {
+    public @NotNull Optional<ScreenContext> find(@Nullable Screen screen) {
+        if (screen == null) return Optional.empty();
+
+        Optional<ScreenContext> inHistory = getAtDepth(indexOf(screen));
+        if (inHistory.isPresent()) return inHistory;
+
+        if (lastClosed != null && lastClosed.screen() == screen) {
+            return Optional.of(lastClosed);
+        }
+
+        return Optional.empty();
+    }
+
+    private int indexOf(@Nullable Screen screen) {
+        if (screen == null) return -1;
+
+        for (int i = 0; i < history.size(); i++) {
+            ScreenContext ctx = history.get(i);
+
+            if (ctx != null && ctx.screen() == screen) return i;
+        }
+
+        return -1;
+    }
+
+    public @NotNull Optional<ScreenContext> findBack(@NotNull ScreenType... wanted) {
         for (int i = 1; i < history.size(); i++) {
             ScreenContext ctx = history.get(i);
             if (ctx == null) continue;
@@ -186,7 +226,7 @@ public class ScreenManager {
         return Optional.empty();
     }
 
-    public List<ScreenContext> getHistorySnapshot() {
+    public @NotNull List<ScreenContext> getHistorySnapshot() {
         List<ScreenContext> list = new ArrayList<>(history.size());
 
         for (int i = 0; i < history.size(); i++) list.add(history.get(i));
@@ -194,11 +234,11 @@ public class ScreenManager {
         return list;
     }
 
-    public boolean isCurrent(ScreenType... wanted) {
+    public boolean isCurrent(@NotNull ScreenType... wanted) {
         return current().map(ctx -> ctx.isAnyOf(wanted)).orElse(false);
     }
 
-    public static <T extends AbstractContainerMenu> Optional<T> getMenu(Class<T> type) {
+    public static <T extends AbstractContainerMenu> @NotNull Optional<T> getMenu(@NotNull Class<T> type) {
         Minecraft client = Minecraft.getInstance();
 
         if (client == null || client.player == null) {
@@ -210,7 +250,7 @@ public class ScreenManager {
                 : Optional.empty();
     }
 
-    public static <T extends Screen> Optional<T> getScreen(Class<T> type) {
+    public static <T extends Screen> @NotNull Optional<T> getScreen(@NotNull Class<T> type) {
         Minecraft client = Minecraft.getInstance();
 
         return type.isInstance(client.gui.screen())

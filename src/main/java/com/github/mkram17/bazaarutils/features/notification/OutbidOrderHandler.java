@@ -4,14 +4,10 @@ import com.github.mkram17.bazaarutils.config.features.notification.Notifications
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderUtil;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
-
-import java.util.List;
+import org.jetbrains.annotations.NotNull;
 
 @Module
 public class OutbidOrderHandler implements ToggleableFeature {
@@ -22,32 +18,25 @@ public class OutbidOrderHandler implements ToggleableFeature {
 
     public OutbidOrderHandler() {}
 
-    public static MutableComponent getOutbidMessage(Order order) {
+    public static @NotNull MutableComponent getOutbidMessage(@NotNull Order order) {
         return createYourOrderForText(order)
                 .append(Component.literal(" is now outdated.").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" Click to open bazaar orders").withStyle(ChatFormatting.GOLD));
     }
 
-    public static MutableComponent getCompetitiveMessage(Order order) {
+    public static @NotNull MutableComponent getCompetitiveMessage(@NotNull Order order) {
         return createYourOrderForText(order)
                 .append(Component.literal(" is no longer outdated.").withStyle(ChatFormatting.DARK_PURPLE));
     }
 
-    public static MutableComponent getMatchedMessage(Order order) {
+    public static @NotNull MutableComponent getMatchedMessage(@NotNull Order order) {
         return createYourOrderForText(order)
                 .append(Component.literal(" has been matched.").withStyle(ChatFormatting.YELLOW));
     }
 
-    private static MutableComponent createYourOrderForText(Order order) {
-        return Component.literal("Your " + order.getTransactionType().getSide().toString().toLowerCase() + " order for ").withStyle(ChatFormatting.WHITE)
-                .append(Component.literal(order.getVolume().toString() + " ").withStyle(ChatFormatting.DARK_PURPLE))
-                .append(Component.literal(order.getName()).withStyle(ChatFormatting.GOLD));
-    }
-
-    public static List<Order> getOutbidOrders() {
-        return OrderUtil.getUserOrders()
-                .stream()
-                .filter(order -> order.getPricingPosition() == PricingPosition.OUTBID && order.getStatus() != OrderStatus.FILLED)
-                .toList();
+    private static @NotNull MutableComponent createYourOrderForText(@NotNull Order order) {
+        return Component.literal("Your " + order.side().toString().toLowerCase() + " order for ").withStyle(ChatFormatting.WHITE)
+                .append(Component.literal(order.originalAmount() + " ").withStyle(ChatFormatting.DARK_PURPLE))
+                .append(Component.literal(order.productId()).withStyle(ChatFormatting.GOLD));
     }
 }

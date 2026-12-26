@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.commands.orders;
 
 import com.github.mkram17.bazaarutils.commands.BUCommand;
 import com.github.mkram17.bazaarutils.commands.OrdersCommands;
+import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.utils.PlayerActionUtil;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -13,6 +14,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
@@ -29,13 +31,15 @@ public final class QueryOrderCommand implements BUCommand {
         return base.then(ClientCommands.argument("index", IntegerArgumentType.integer(0)).executes(this::queryByIndex));
     }
 
-    private int queryByIndex(CommandContext<FabricClientCommandSource> context) {
+    private int queryByIndex(@NotNull CommandContext<FabricClientCommandSource> context) {
         int index = IntegerArgumentType.getInteger(context, "index");
 
-        Optional<Order> order = OrdersCommands.orderAt(index);
+        ProfileKey key = ProfileKey.requireProfile("QueryOrderCommand"); if (key == null) return 0;
+
+        Optional<Order> order = OrdersCommands.orderAt(index, key);
         if (order.isEmpty()) return 0;
 
-        PlayerActionUtil.notifyAll(order.get().toString());
+        PlayerActionUtil.notifyAll(order.get().describe());
 
         return 1;
     }

@@ -5,6 +5,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,27 +17,42 @@ public final class LoreParser {
 
     private LoreParser() {}
 
-    public static List<Component> lines(ItemStack stack) {
+    public static @NotNull List<Component> lines(@NotNull ItemStack stack) {
         ItemLore lore = stack.getComponents().get(DataComponents.LORE);
         return lore != null ? lore.lines() : List.of();
     }
 
-    public static String joined(ItemStack stack) {
+    public static @NotNull String joined(@NotNull ItemStack stack) {
         return lines(stack).stream()
                 .map(t -> Util.stripFormatCodes(t.getString()))
                 .collect(Collectors.joining(" "));
     }
 
-    public static Optional<String> matchGroup(ItemStack stack, Pattern pattern, String group) {
+    public static @NotNull Optional<String> matchGroup(@NotNull ItemStack stack, @NotNull Pattern pattern, @NotNull String group) {
         Matcher matcher = pattern.matcher(joined(stack));
         if (!matcher.find()) return Optional.empty();
         return Optional.ofNullable(matcher.group(group));
     }
 
-    public static Optional<Double> matchDouble(ItemStack stack, Pattern pattern, String group, String errorContext) {
+    /** Parses a double from a lore token after stripping format codes, commas, and surrounding whitespace. */
+    public static double parseDouble(@NotNull String raw) {
+        return Double.parseDouble(Util.removeFormatting(raw));
+    }
+
+    /** Parses an int from a lore token after stripping format codes, commas, and surrounding whitespace. */
+    public static int parseInt(@NotNull String raw) {
+        return Integer.parseInt(Util.removeFormatting(raw));
+    }
+
+    /** Parses a long from a lore token after stripping format codes, commas, and surrounding whitespace. */
+    public static long parseLong(@NotNull String raw) {
+        return Long.parseLong(Util.removeFormatting(raw));
+    }
+
+    public static @NotNull Optional<Double> matchDouble(@NotNull ItemStack stack, @NotNull Pattern pattern, @NotNull String group, @NotNull String errorContext) {
         return matchGroup(stack, pattern, group).flatMap(raw -> {
             try {
-                return Optional.of(Double.parseDouble(raw.replace(",", "")));
+                return Optional.of(parseDouble(raw));
             } catch (NumberFormatException e) {
                 Util.notifyError("Failed to parse double from lore (" + errorContext + "): " + raw, e);
                 return Optional.empty();
@@ -44,10 +60,10 @@ public final class LoreParser {
         });
     }
 
-    public static Optional<Integer> matchInt(ItemStack stack, Pattern pattern, String group, String errorContext) {
+    public static @NotNull Optional<Integer> matchInt(@NotNull ItemStack stack, @NotNull Pattern pattern, @NotNull String group, @NotNull String errorContext) {
         return matchGroup(stack, pattern, group).flatMap(raw -> {
             try {
-                return Optional.of(Integer.parseInt(raw.replace(",", "")));
+                return Optional.of(parseInt(raw));
             } catch (NumberFormatException e) {
                 Util.notifyError("Failed to parse int from lore (" + errorContext + "): " + raw, e);
                 return Optional.empty();

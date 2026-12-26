@@ -21,6 +21,7 @@ import tech.thatgravyboat.skyblockapi.api.SkyBlockAPI;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.misc.RepoStatusEvent;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -61,10 +62,8 @@ public class BazaarUtils implements ClientModInitializer {
 
         BazaarUtilsModules.init();
 
+        BazaarUtilsDataSources.init();
         BazaarUtilsItemModifiers.init();
-
-        // Persisted orders are decoded through Order.CODEC, which runs the Order constructor and
-        // therefore subscribes them to the event bus already — no explicit subscription pass needed.
 
         if (RepoAPI.isInitialized()) {
             lateInitialize();
@@ -78,7 +77,7 @@ public class BazaarUtils implements ClientModInitializer {
     }
 
     @Subscription(event = RepoStatusEvent.class)
-    public void onRepoStatus(RepoStatusEvent event) {
+    public void onRepoStatus(@NotNull RepoStatusEvent event) {
         if (event.getStatus() != RepoStatus.SUCCESS) {
             LOGGER.warn("SkyblockAPI repo did not load successfully (status: {}); continuing with late init anyway.", event.getStatus());
         }
