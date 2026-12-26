@@ -1,7 +1,8 @@
 package com.github.mkram17.bazaarutils.testsupport.config.features.gui;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
-import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
+import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionFeature;
+import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.CoopRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
@@ -31,8 +32,11 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
     private int orderStatusMatchedColor;
     private int orderStatusOutbidColor;
     private boolean orderStatusSelfOutbid;
+    private boolean orderCoopHighlightToggle;
+    private @Nullable SlotHighlight.HighlightStyle orderCoopHighlightStyle;
+    private int orderCoopHighlightColor;
     private boolean restrictionsToggle;
-    private @Nullable RestrictionTarget[] enabledFeatures;
+    private @Nullable RestrictionFeature[] enabledFeatures;
     private int clicksOverride;
     private @NotNull List<DoubleRestrictionControl> numericRules = List.of();
     private @NotNull List<StringRestrictionControl> stringRules = List.of();
@@ -65,6 +69,9 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
         orderStatusMatchedColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR;
         orderStatusOutbidColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR;
         orderStatusSelfOutbid = InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE;
+        orderCoopHighlightToggle = InventoryConfig.ORDER_COOP_HIGHLIGHT_TOGGLE;
+        orderCoopHighlightStyle = InventoryConfig.ORDER_COOP_HIGHLIGHT_STYLE;
+        orderCoopHighlightColor = InventoryConfig.ORDER_COOP_HIGHLIGHT_COLOR;
         restrictionsToggle = InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE;
         enabledFeatures = InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES != null
                 ? InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES.clone()
@@ -118,13 +125,33 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
         return this;
     }
 
+    public @NotNull InventoryConfigFixture setOrderCoopHighlightEnabled(boolean enabled) {
+        InventoryConfig.ORDER_COOP_HIGHLIGHT_TOGGLE = enabled;
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setOrderCoopHighlightStyle(@NotNull SlotHighlight.HighlightStyle style) {
+        InventoryConfig.ORDER_COOP_HIGHLIGHT_STYLE = style;
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setOrderCoopHighlightColor(int color) {
+        InventoryConfig.ORDER_COOP_HIGHLIGHT_COLOR = color;
+        return this;
+    }
+
     public @NotNull InventoryConfigFixture setRestrictionsEnabled(boolean enabled) {
         InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE = enabled;
         return this;
     }
 
-    public @NotNull InventoryConfigFixture enableTargets(@NotNull RestrictionTarget... targets) {
-        InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES = targets.clone();
+    public @NotNull InventoryConfigFixture enableFeatures(@NotNull RestrictionFeature... features) {
+        InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES = features.clone();
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setEnabledFeatures(@Nullable RestrictionFeature[] features) {
+        InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES = features != null ? features.clone() : null;
         return this;
     }
 
@@ -155,6 +182,8 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
         switch (rule) {
             case DoubleRestrictionControl numeric -> InventoryConfig.RestrictionRules.RESTRICTIONS_NUMERIC_RULES.add(numeric);
             case StringRestrictionControl string -> InventoryConfig.RestrictionRules.RESTRICTIONS_STRING_RULES.add(string);
+            case CoopRestrictionControl _ -> throw new IllegalArgumentException(
+                    "CoopRestrictionControl is runtime-synthesized and not stored in InventoryConfig");
         }
         return this;
     }
@@ -185,6 +214,9 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
         InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR = orderStatusMatchedColor;
         InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR = orderStatusOutbidColor;
         InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE = orderStatusSelfOutbid;
+        InventoryConfig.ORDER_COOP_HIGHLIGHT_TOGGLE = orderCoopHighlightToggle;
+        InventoryConfig.ORDER_COOP_HIGHLIGHT_STYLE = orderCoopHighlightStyle;
+        InventoryConfig.ORDER_COOP_HIGHLIGHT_COLOR = orderCoopHighlightColor;
         InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE = restrictionsToggle;
         InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES = enabledFeatures != null
                 ? enabledFeatures.clone()

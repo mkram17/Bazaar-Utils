@@ -112,6 +112,43 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         return this;
     }
 
+    public @NotNull BazaarScreenFixture bindRenderedOrders(@NotNull Map<Integer, Order> ordersBySlot) {
+        ProfileKey activeProfile = ProfileKey.current().orElseThrow(() ->
+                new IllegalStateException("Active ProfileKey is required to bind rendered orders"));
+        seededRenderedOrders.clear();
+        seededRenderedOrders.putAll(ordersBySlot);
+        renderedOrders().update(
+                Map.copyOf(seededRenderedOrders),
+                List.copyOf(seededRenderedOrders.values()),
+                activeProfile,
+                List.of(),
+                List.of(),
+                currentScreenId(),
+                "Bazaar Orders");
+        return this;
+    }
+
+    public @NotNull BazaarScreenFixture openEmptyOrdersPage() {
+        ProfileKey activeProfile = ProfileKey.current().orElseThrow(() ->
+                new IllegalStateException("Active ProfileKey is required to open an empty orders page"));
+        seededRenderedOrders.clear();
+        renderedOrders().update(
+                Map.of(),
+                List.of(),
+                activeProfile,
+                List.of(),
+                List.of(),
+                currentScreenId(),
+                "Bazaar Orders");
+        return this;
+    }
+
+    public @NotNull BazaarScreenFixture clearFrozenOrders() {
+        seededRenderedOrders.clear();
+        renderedOrders().clearFrozen();
+        return this;
+    }
+
     public @NotNull ScreenManager screenManager() {
         if (screenManager == null) {
             throw new IllegalStateException("BazaarScreenFixture is not started");
