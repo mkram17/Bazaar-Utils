@@ -7,7 +7,9 @@ import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -15,6 +17,8 @@ import java.util.List;
  * map, dynamic modifier set, and pipeline debug toggle.
  */
 public final class ItemModifiersRegistryFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
+    private static final Field MODIFIERS_FIELD = modifiersField();
+
     private final List<AbstractItemModifier> registeredDynamic = new ArrayList<>();
 
     private boolean saved;
@@ -39,16 +43,18 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
 
     public void start() {
         if (saved) return;
-        previousModifiers = List.copyOf(ItemModifiers.MODIFIERS);
+        previousModifiers = List.copyOf(readModifiers());
         previousPipelineDebug = ItemModifiers.DEBUG_TOOLTIP.get();
-        ItemModifiers.MODIFIERS = List.of();
+        writeModifiers(List.of());
         ItemModifiers.MODIFIED_ITEMS.clear();
         registeredDynamic.clear();
         saved = true;
     }
 
     public @NotNull ItemModifiersRegistryFixture setStaticModifiers(@NotNull AbstractItemModifier... modifiers) {
-        ItemModifiers.MODIFIERS = List.of(modifiers);
+        List<AbstractItemModifier> sorted = new ArrayList<>(List.of(modifiers));
+        sorted.sort(Comparator.comparingInt(AbstractItemModifier::getPriority));
+        writeModifiers(List.copyOf(sorted));
         return this;
     }
 
@@ -91,9 +97,38 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
         }
         registeredDynamic.clear();
         ItemModifiers.MODIFIED_ITEMS.clear();
-        ItemModifiers.MODIFIERS = previousModifiers;
+        writeModifiers(previousModifiers);
         if (ItemModifiers.DEBUG_TOOLTIP.get() != previousPipelineDebug) {
             ItemModifiers.DEBUG_TOOLTIP.toggle();
+        }
+    }
+
+    // ── Internal Helpers ──────────────────────────────────────────────────
+
+    private static Field modifiersField() {
+        try {
+            Field field = ItemModifiers.class.getDeclaredField("MODIFIERS");
+            field.setAccessible(true);
+            return field;
+        } catch (NoSuchFieldException exception) {
+            throw new IllegalStateException("Missing ItemModifiers.MODIFIERS field", exception);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<AbstractItemModifier> readModifiers() {
+        try {
+            return (List<AbstractItemModifier>) MODIFIERS_FIELD.get(null);
+        } catch (IllegalAccessException exception) {
+            throw new IllegalStateException("Failed to read ItemModifiers.MODIFIERS", exception);
+        }
+    }
+
+    private static void writeModifiers(@NotNull List<AbstractItemModifier> modifiers) {
+        try {
+            MODIFIERS_FIELD.set(null, modifiers);
+        } catch (IllegalAccessException exception) {
+            throw new IllegalStateException("Failed to write ItemModifiers.MODIFIERS", exception);
         }
     }
 }
