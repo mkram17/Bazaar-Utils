@@ -28,6 +28,9 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItem
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBus;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
+import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
+import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
+import com.github.mkram17.bazaarutils.utils.update.UpdateReleaseSource;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -80,17 +83,18 @@ class BootstrapPlanContractTest {
             try (FabricRuntimeFixture fabric = new FabricRuntimeFixture();
                  TestEventBusFixture eventBus = new TestEventBusFixture()) {
                 BootstrapSummary summary = realPlan.summary();
-                assertEquals(33, summary.bindingsByPhase().get(InitPhase.PRE_INIT));
-                assertEquals(99, summary.bindingsByPhase().get(InitPhase.MAIN));
+                assertEquals(38, summary.bindingsByPhase().get(InitPhase.PRE_INIT));
+                assertEquals(104, summary.bindingsByPhase().get(InitPhase.MAIN));
                 assertEquals(6, summary.bindingsByPhase().get(InitPhase.LATE_INIT));
-                assertEquals(138, summary.totalBindings());
+                assertEquals(148, summary.totalBindings());
 
-                assertEquals(20, summary.stereotypeCounts().get("Command"));
+                assertEquals(21, summary.stereotypeCounts().get("Command"));
                 assertEquals(10, summary.stereotypeCounts().get("DataSource"));
-                assertEquals(10, summary.stereotypeCounts().get("DebugDump"));
-                assertEquals(21, summary.stereotypeCounts().get("DeveloperTool"));
+                assertEquals(11, summary.stereotypeCounts().get("DebugDump"));
+                assertEquals(26, summary.stereotypeCounts().get("DeveloperTool"));
                 assertEquals(8, summary.stereotypeCounts().get("ItemModifier"));
                 assertEquals(5, summary.stereotypeCounts().get("NotificationChannel"));
+                assertEquals(2, summary.stereotypeCounts().get("UpdateSource"));
 
                 // Do NOT call onModuleInit() on PRE_INIT entries (CustomDataComponents registers against frozen registries).
                 List<ModuleEntry> preInit = realPlan.createPhase(InitPhase.PRE_INIT);
@@ -127,13 +131,20 @@ class BootstrapPlanContractTest {
                 List<AbstractItemModifier> modifiers = (List<AbstractItemModifier>) modifiersField.get(itemModifiers);
                 assertEquals(8, modifiers.size());
 
-                // RootCommand receives all 20 commands; HelpCommand receives 19 (self-excluded) with acyclic parents.
+                // UpdateManager receives Modrinth first and GitHub as failover.
+                UpdateManager updateManager = findInstance(main, UpdateManager.class);
+                assertEquals(
+                        List.of(UpdateRelease.SourceId.MODRINTH, UpdateRelease.SourceId.GITHUB),
+                        updateManager.sources().stream().map(UpdateReleaseSource::id).toList()
+                );
+
+                // RootCommand receives all 21 commands; HelpCommand receives 20 (self-excluded) with acyclic parents.
                 RootCommand rootCommand = findInstance(main, RootCommand.class);
                 HelpCommand helpCommand = findInstance(main, HelpCommand.class);
                 List<BazaarUtilsCommand> rootCommands = flattenCommands(rootCommand);
                 List<BazaarUtilsCommand> helpCommands = flattenCommands(helpCommand);
-                assertEquals(20, rootCommands.size());
-                assertEquals(19, helpCommands.size());
+                assertEquals(21, rootCommands.size());
+                assertEquals(20, helpCommands.size());
                 assertFalse(helpCommands.contains(helpCommand));
                 assertAcyclicCommandParents(rootCommands);
 

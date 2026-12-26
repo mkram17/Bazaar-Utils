@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
 import com.teamresourceful.resourcefulconfig.api.annotations.*;
 import com.teamresourceful.resourcefulconfig.api.types.entries.Observable;
 import org.jetbrains.annotations.NotNull;
@@ -86,6 +87,16 @@ public final class BUConfig {
             translation = "bazaarutils.config.automatic_updates.hint"
     )
     public static boolean AUTOMATIC_UPDATES_TOGGLE = true;
+
+    @ConfigEntry(
+            id = "update_channel",
+            translation = "bazaarutils.config.update_channel.label"
+    )
+    @Comment(
+            value = "Release channel to check for updates. Auto matches your currently installed version.",
+            translation = "bazaarutils.config.update_channel.hint"
+    )
+    public static UpdateChannel UPDATE_CHANNEL = UpdateChannel.AUTO;
 
     @ConfigEntry(
             id = "modify_indicator",
