@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions;
 
+import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.SellableAPI;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
@@ -22,7 +23,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScre
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
-import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.SingleRestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
@@ -411,7 +411,7 @@ class SellRestrictionsTest {
                     .setStringRules();
 
             eventBus.register(new SellableAPI());
-            eventBus.register(new ItemModifiers());
+            eventBus.register(new ItemModifiers(List.of()));
             var instantSell = eventBus.register(new InstantSellRestrictions());
             var sellSacks = eventBus.register(new SellSacksRestrictions());
             modifierRegistry.setStaticModifiers(instantSell, sellSacks);

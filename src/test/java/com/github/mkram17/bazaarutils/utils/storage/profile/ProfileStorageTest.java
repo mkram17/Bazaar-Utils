@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
-import com.github.mkram17.bazaarutils.events.RegistrationScope;
+import com.github.mkram17.bazaarutils.core.module.RegistrationScope;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
@@ -360,7 +360,13 @@ class ProfileStorageTest {
     private void switchProfile(@Nullable String profileName) {
         ProfileChangeEvent event = mock(ProfileChangeEvent.class);
         when(event.getName()).thenReturn(profileName);
-        profileListener.onProfileSwitch(event);
+        try {
+            var method = ProfileStorage.Listener.class.getDeclaredMethod("onProfileSwitch", ProfileChangeEvent.class);
+            method.setAccessible(true);
+            method.invoke(profileListener, event);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Failed to invoke ProfileStorage.Listener#onProfileSwitch", exception);
+        }
     }
 
     private static Path storagePath(UUID playerUuid, String profileName, String fileName) {

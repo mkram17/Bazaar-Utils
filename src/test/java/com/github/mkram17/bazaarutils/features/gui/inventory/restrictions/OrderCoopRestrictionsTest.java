@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions;
 
+import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
@@ -32,7 +33,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScre
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
-import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -512,7 +512,7 @@ class OrderCoopRestrictionsTest {
 
             eventBus.register(new OrdersScreenDataSource());
             OrderCoopRestrictions restrictions = eventBus.register(new OrderCoopRestrictions());
-            eventBus.register(new ItemModifiers());
+            eventBus.register(new ItemModifiers(List.of()));
             eventBus.register(new OrderClaimCapture());
             eventBus.register(new HandledOrderAPI());
 
