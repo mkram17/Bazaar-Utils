@@ -6,6 +6,9 @@ import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastBanner;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastCue;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
@@ -13,6 +16,9 @@ import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundRef;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
@@ -20,6 +26,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -71,8 +78,17 @@ class PlayerControllerTest {
     @Mock
     private ClientPacketListener connection;
 
+    @Mock
+    private Gui gui;
+
+    @Mock
+    private ToastManager toastManager;
+
     @Captor
     private ArgumentCaptor<SoundInstance> soundCaptor;
+
+    @Captor
+    private ArgumentCaptor<Toast> toastCaptor;
 
     private MockedStatic<Minecraft> minecraft;
     private MockedStatic<TickScheduler> tickScheduler;
@@ -92,6 +108,7 @@ class PlayerControllerTest {
         }).when(client).execute(any(Runnable.class));
         lenient().when(client.getSoundManager()).thenReturn(soundManager);
         lenient().when(soundManager.play(any(SoundInstance.class))).thenReturn(SoundEngine.PlayResult.STARTED);
+        lenient().when(gui.toastManager()).thenReturn(toastManager);
 
         try {
             minecraft = mockStatic(Minecraft.class, Mockito.withSettings().strictness(Strictness.LENIENT));
@@ -334,6 +351,166 @@ class PlayerControllerTest {
             assertFalse(PlayerController.isSoundActive(null));
             assertDoesNotThrow(() -> PlayerController.stopSound(null));
             verify(soundManager, never()).stop(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("Toast delivery and lifecycle")
+    class ToastDelivery {
+        @Test
+        @DisplayName("runs synchronously on the client thread and queues via client.execute off-thread")
+        void dispatchesOnClientThreadOrExecutor() {
+            attachGui(true);
+            ToastCue first = ToastCue.of(Component.literal("Immediate"), null);
+
+            PlayerController.showToast(first);
+            verify(toastManager).addToast(toastCaptor.capture());
+            ToastBanner added = assertInstanceOf(ToastBanner.class, toastCaptor.getValue());
+            assertEquals("Immediate", added.holder().getTitle().getString());
+            assertTrue(clientTasks.isEmpty());
+
+            attachGui(false);
+            ToastCue second = ToastCue.of(Component.literal("Queued"), null);
+            PlayerController.showToast(second);
+            verify(toastManager, times(1)).addToast(any());
+            assertEquals(1, clientTasks.size());
+
+            drainClientTasks();
+            verify(toastManager, times(2)).addToast(any());
+        }
+
+        @Test
+        @DisplayName("skips undeliverable toasts and missing client, gui, or toast manager")
+        void skipsUndeliverableAndUnavailable() {
+            attachGui(true);
+            PlayerController.showToast(ToastCue.of(Component.literal("   "), null));
+
+            when(gui.toastManager()).thenReturn(null);
+            PlayerController.showToast(ToastCue.of(Component.literal("No manager"), null));
+
+            MinecraftClientReflection.setClientGui(client, null);
+            PlayerController.showToast(ToastCue.of(Component.literal("No gui"), null));
+
+            minecraft.when(Minecraft::getInstance).thenReturn(null);
+            PlayerController.showToast(ToastCue.of(Component.literal("No client"), null));
+
+            verify(toastManager, never()).addToast(any());
+        }
+
+        @Test
+        @DisplayName("treats Toast.NO_TOKEN as untokened and stacks fresh banners without lookup")
+        void treatsNoTokenAsUntokened() {
+            attachGui(true);
+            ToastCue cue = ToastCue.builder(Component.literal("Stacked"))
+                    .token(Toast.NO_TOKEN)
+                    .build();
+
+            PlayerController.showToast(cue);
+
+            verify(toastManager, never()).getToast(any(), any());
+            verify(toastManager).addToast(any(ToastBanner.class));
+        }
+
+        @Test
+        @DisplayName("replaces or merges active tokened banners in place and dismisses when merge becomes undeliverable")
+        void updatesOrDismissesActiveTokenedBanner() {
+            attachGui(true);
+            ToastCue initial = ToastCue.builder(Component.literal("Outbid 1"))
+                    .coalesce("order-key", (previous, incoming) -> ToastCue.builder(
+                                    Component.literal(previous.getTitle().getString() + " + " + incoming.getTitle().getString()))
+                            .token("order-key")
+                            .build())
+                    .build();
+            ToastBanner existing = new ToastBanner(initial);
+            when(toastManager.getToast(ToastBanner.class, "order-key")).thenReturn(existing);
+
+            PlayerController.showToast(ToastCue.builder(Component.literal("Outbid 2")).token("order-key").build());
+            verify(toastManager, never()).addToast(any());
+            assertEquals("Outbid 1 + Outbid 2", existing.holder().getTitle().getString());
+            assertTrue(existing.isActive());
+
+            // A merge that produces an undeliverable toast dismisses the active banner instead of replacing it.
+            ToastCue dismissOnMerge = ToastCue.builder(Component.literal("Active"))
+                    .coalesce("dismiss-key", (previous, incoming) -> ToastCue.of(Component.literal("   "), null))
+                    .build();
+            ToastBanner dismissible = new ToastBanner(dismissOnMerge);
+            when(toastManager.getToast(ToastBanner.class, "dismiss-key")).thenReturn(dismissible);
+
+            PlayerController.showToast(ToastCue.builder(Component.literal("Incoming")).token("dismiss-key").build());
+            assertFalse(dismissible.isActive());
+            verify(toastManager, never()).addToast(any());
+        }
+
+        @Test
+        @DisplayName("adds a fresh banner when an existing tokened banner is already closing")
+        void addsFreshBannerWhenExistingIsInactive() {
+            attachGui(true);
+            ToastBanner closing = new ToastBanner(ToastCue.builder(Component.literal("Old")).token("tok").build());
+            closing.dismiss();
+            when(toastManager.getToast(ToastBanner.class, "tok")).thenReturn(closing);
+
+            PlayerController.showToast(ToastCue.builder(Component.literal("Fresh")).token("tok").build());
+
+            verify(toastManager).addToast(toastCaptor.capture());
+            ToastBanner added = assertInstanceOf(ToastBanner.class, toastCaptor.getValue());
+            assertEquals("Fresh", added.holder().getTitle().getString());
+        }
+
+        @Test
+        @DisplayName("forwards resetTimerOnUpdate=false during in-place tokened updates")
+        void respectsResetTimerOnUpdateFalse() {
+            attachGui(true);
+            when(toastManager.getNotificationDisplayTimeMultiplier()).thenReturn(1.0);
+
+            ToastBanner existing = new ToastBanner(ToastCue.builder(Component.literal("Initial"))
+                    .duration(java.time.Duration.ofSeconds(2))
+                    .token("keep-clock")
+                    .build());
+            when(toastManager.getToast(ToastBanner.class, "keep-clock")).thenReturn(existing);
+
+            existing.update(toastManager, 0L);
+            existing.update(toastManager, 1_500L);
+            assertTrue(existing.isActive());
+
+            PlayerController.showToast(ToastCue.builder(Component.literal("Updated"))
+                    .duration(java.time.Duration.ofSeconds(2))
+                    .token("keep-clock")
+                    .resetTimerOnUpdate(false)
+                    .build());
+
+            assertEquals("Updated", existing.holder().getTitle().getString());
+            existing.update(toastManager, 2_100L);
+            assertFalse(existing.isActive(), "Expected banner to expire at original 2000ms deadline");
+        }
+
+        @Test
+        @DisplayName("dismissToast and isToastActive enforce thread, token, and lifecycle guards")
+        void dismissAndActiveQueryRespectGuards() {
+            attachGui(true);
+            ToastBanner banner = new ToastBanner(ToastCue.builder(Component.literal("Live")).token("live-tok").build());
+            when(toastManager.getToast(ToastBanner.class, "live-tok")).thenReturn(banner);
+
+            assertFalse(PlayerController.isToastActive(Toast.NO_TOKEN));
+            assertTrue(PlayerController.isToastActive("live-tok"));
+
+            // Off-thread isToastActive always returns false; dismissToast queues on client.execute.
+            attachGui(false);
+            assertFalse(PlayerController.isToastActive("live-tok"));
+            PlayerController.dismissToast(Toast.NO_TOKEN);
+            assertTrue(clientTasks.isEmpty());
+
+            PlayerController.dismissToast("live-tok");
+            assertTrue(banner.isActive());
+            drainClientTasks();
+            assertFalse(banner.isActive());
+
+            attachGui(true);
+            assertFalse(PlayerController.isToastActive("live-tok"));
+        }
+
+        private void attachGui(boolean sameThread) {
+            MinecraftClientReflection.setClientGui(client, gui);
+            lenient().when(client.isSameThread()).thenReturn(sameThread);
         }
     }
 
