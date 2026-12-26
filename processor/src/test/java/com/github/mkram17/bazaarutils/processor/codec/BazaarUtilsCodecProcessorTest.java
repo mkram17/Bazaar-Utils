@@ -356,6 +356,113 @@ class BazaarUtilsCodecProcessorTest {
         assertTrue(code.contains("Codec.STRING.listOf().fieldOf(\"items\")"));
     }
 
+    @Test
+    void emitsAllDefaultAnnotationsAndFieldNameRenaming() throws IOException {
+        Compilation compilation = compile(
+                JavaFileObjects.forSourceString(
+                        "test.DefaultPrimitives",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.utils.codecs.annotations.*;
+                        @GenerateCodec
+                        public record DefaultPrimitives(
+                                @DefaultBoolean(true) boolean flag,
+                                @DefaultInt(42) int count,
+                                @DefaultLong(99L) long elapsed,
+                                @DefaultDouble(1.5) double ratio
+                        ) {}
+                        """),
+                JavaFileObjects.forSourceString(
+                        "test.DefaultObjects",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.utils.codecs.annotations.*;
+                        import java.util.List;
+                        import java.util.Map;
+                        import java.util.Set;
+                        @GenerateCodec
+                        public record DefaultObjects(
+                                @FieldName("display_label") @DefaultString("untitled") String label,
+                                @DefaultEmpty List<String> items,
+                                @DefaultEmpty Set<String> tags,
+                                @DefaultEmpty Map<String, Integer> scores
+                        ) {}
+                        """)
+        );
+
+        assertThat(compilation).succeededWithoutWarnings();
+        String prims = generatedSource(compilation, "test.DefaultPrimitivesCodec");
+        assertTrue(prims.contains("Codec.BOOL.optionalFieldOf(\"flag\", true)"));
+        assertTrue(prims.contains("Codec.INT.optionalFieldOf(\"count\", 42)"));
+        assertTrue(prims.contains("Codec.LONG.optionalFieldOf(\"elapsed\", 99L)"));
+        assertTrue(prims.contains("Codec.DOUBLE.optionalFieldOf(\"ratio\", 1.5d)"));
+
+        String objs = generatedSource(compilation, "test.DefaultObjectsCodec");
+        assertTrue(objs.contains("Codec.STRING.optionalFieldOf(\"display_label\", \"untitled\")"));
+        assertTrue(objs.contains("Codec.STRING.listOf().optionalFieldOf(\"items\", java.util.List.of())"));
+        assertTrue(objs.contains("optionalFieldOf(\"tags\", java.util.Set.of())"));
+        assertTrue(objs.contains("optionalFieldOf(\"scores\", java.util.Map.of())"));
+    }
+
+    @Test
+    void rejectsUnknownNamedCodecTypeMismatchAndCrossPackagePrivateCodec() {
+        assertThat(compile(JavaFileObjects.forSourceString(
+                "test.MissingNamed",
+                """
+                package test;
+                import com.github.mkram17.bazaarutils.utils.codecs.annotations.*;
+                @GenerateCodec
+                public record MissingNamed(@NamedCodec("missing") String value) {}
+                """)))
+                .hadErrorContaining("Unknown @NamedCodec(\"missing\")");
+
+        assertThat(compile(
+                JavaFileObjects.forSourceString(
+                        "test.Codecs",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
+                        import com.mojang.serialization.Codec;
+                        public final class Codecs {
+                            @IncludedCodec(named = "text")
+                            public static final Codec<String> TEXT = null;
+                        }
+                        """),
+                JavaFileObjects.forSourceString(
+                        "test.WrongType",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.utils.codecs.annotations.*;
+                        @GenerateCodec
+                        public record WrongType(@NamedCodec("text") int count) {}
+                        """)))
+                .hadErrorContaining("@NamedCodec(\"text\") provides java.lang.String but test.WrongType.count requires int");
+
+        assertThat(compile(
+                JavaFileObjects.forSourceString(
+                        "pkg_a.Outer",
+                        """
+                        package pkg_a;
+                        import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+                        public class Outer {
+                            @GenerateCodec
+                            protected record ProtectedEntry(String token) {}
+                        }
+                        """),
+                JavaFileObjects.forSourceString(
+                        "pkg_b.Sub",
+                        """
+                        package pkg_b;
+                        import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+                        import pkg_a.Outer;
+                        public class Sub extends Outer {
+                            @GenerateCodec
+                            public record Consumer(ProtectedEntry entry) {}
+                        }
+                        """)))
+                .hadErrorContaining("Cannot reference package-private @GenerateCodec type pkg_a.Outer.ProtectedEntry from pkg_b.Sub.Consumer");
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────
 
     private static List<JavaFileObject> coreStubs() {
