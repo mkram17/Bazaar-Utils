@@ -7,6 +7,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -22,7 +23,7 @@ public interface SlotHighlight extends AbstractItemModifier {
 
         @Override
         public String getTranslationKey() {
-            return "bazaarutils.config.highlight.style." + name().toLowerCase() + ".label";
+            return "bazaarutils.highlight.style." + name().toLowerCase(Locale.ROOT) + ".label";
         }
     }
 

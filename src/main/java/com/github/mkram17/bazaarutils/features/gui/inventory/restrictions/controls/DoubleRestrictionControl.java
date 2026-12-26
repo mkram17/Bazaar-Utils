@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvider;
 import lombok.Getter;
 import lombok.Setter;
@@ -19,32 +20,33 @@ import java.util.Locale;
 public final class DoubleRestrictionControl implements RestrictionControl<NumericRestrictBy>, ListEntryInfoProvider {
     @ConfigEntry(
             id = "rule",
-            translation = "bazaarutils.config.inventory.restrictions.control.numeric.type.label"
+            translation = "bazaarutils.config.inventory.restrictions.rule.numeric.type.label"
     )
     @Comment(
             value = "Whether the restriction triggers on total coin value or item quantity",
-            translation = "bazaarutils.config.inventory.restrictions.control.numeric.type.hint"
+            translation = "bazaarutils.config.inventory.restrictions.rule.numeric.type.hint"
     )
     public NumericRestrictBy rule;
 
     @ConfigEntry(
             id = "amount",
-            translation = "bazaarutils.config.inventory.restrictions.control.numeric.threshold.label"
+            translation = "bazaarutils.config.inventory.restrictions.rule.numeric.threshold.label"
     )
     @Comment(
             value = "The threshold value above which the restriction will trigger",
-            translation = "bazaarutils.config.inventory.restrictions.control.numeric.threshold.hint"
+            translation = "bazaarutils.config.inventory.restrictions.rule.numeric.threshold.hint"
     )
     public double amount;
 
     @ConfigEntry(
             id = "targets",
-            translation = "bazaarutils.config.inventory.restrictions.control.targets.label"
+            translation = "bazaarutils.config.inventory.restrictions.rule.targets.label"
     )
     @Comment(
             value = "The features for which this rule is enabled",
-            translation = "bazaarutils.config.inventory.restrictions.control.targets.hint"
+            translation = "bazaarutils.config.inventory.restrictions.rule.targets.hint"
     )
+    @ConfigOption.Select("bazaarutils.ui.selector.select")
     public RestrictionTarget[] targets = new RestrictionTarget[] {
             RestrictionTarget.INSTANT_SELL,
             RestrictionTarget.SELL_SACKS

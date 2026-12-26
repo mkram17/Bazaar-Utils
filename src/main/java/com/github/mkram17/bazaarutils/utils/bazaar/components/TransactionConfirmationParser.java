@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
-import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;

@@ -1,7 +1,20 @@
 # How to Contribute
 
-In the pull request description, label what you did in the pr with feature, change, bug fix, etc. Proposed changes should be made in their own branch.
+Proposed changes should be made in their own branch.
 All new classes should be written in Java if possible; there are no plans to use Kotlin in the near future. Follow coding conventions described [here](https://github.com/hannibal002/SkyHanni/blob/beta/CONTRIBUTING.md#coding-styles-and-conventions). Make sure to describe your changes in the UPDATES.md file if they are relevant to the user.
+
+### Pull Requests & Semantic Versioning
+
+Bazaar Utils follows [Semantic Versioning 2.0.0](https://semver.org/) and [Conventional Commits](https://www.conventionalcommits.org/). Every pull request title **must** follow the format `type(optional-scope)!: summary` (enforced by CI):
+
+| PR Title Prefix | SemVer Impact | When to Use |
+| --- | --- | --- |
+| `fix:` | **Patch** (`x.y.Z`) | Bug fixes and backwards-compatible corrections |
+| `feat:` | **Minor** (`x.Y.0`) | Backwards-compatible new features |
+| `feat!:`, `fix!:`, or `BREAKING CHANGE:` footer | **Major** (`X.0.0`) | Breaking changes to config, API, commands, or compatibility |
+| `perf:`, `refactor:`, `docs:`, `test:`, `build:`, `ci:`, `chore:`, `revert:` | Non-bumping / maintenance | Internal refactors, performance work, docs, tests, build, CI |
+
+Keep pull requests as **minimal and single-concern** as possible so that each merged PR cleanly maps to a single semantic version component (avoid bundling unrelated fixes and features together).
 
 If you are working with the event system — subscribing to events, adding a module, or defining a new event — read [EVENTS_AND_HANDLERS.md](EVENTS_AND_HANDLERS.md) first for an overview of the SkyblockAPI event bus, the module annotation pipeline, and event predicates.
 

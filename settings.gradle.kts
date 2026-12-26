@@ -20,3 +20,5 @@ stonecutter {
 }
 
 rootProject.name = "Bazaar-Utils-Modern"
+
+include(":processor", ":api")

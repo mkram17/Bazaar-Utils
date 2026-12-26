@@ -1,33 +1,23 @@
 package com.github.mkram17.bazaarutils.data.bazaar.requests;
 
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.OrderOptionsLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.Container;
-import net.minecraft.world.inventory.ChestMenu;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
 
@@ -36,32 +26,24 @@ import java.util.UUID;
  * {@link HandledOrderAPI} into the {@link OrderRequestAPI} outbox when the player clicks Cancel
  * inside an Options menu, and aborts the in-flight request on venue rejection.
  */
-@Module
-public final class OrderCancelCapture extends BUListener implements ScreenConstrained {
+@BazaarUtilsModule
+public final class OrderCancelCapture implements ScreenConstrained {
+
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderCancelCapture.class);
 
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDER_OPTIONS);
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(OrderOptionsLayout.class);
 
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
         return SCREENS;
     }
 
-    @Subscription(priority = Priority.LOW)
+    @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onCancelClick(@NotNull SlotInteractionEvent event) {
-        if (!event.isContainerClick()) return;
-
-        ScreenContext context = ScreenManager.getInstance().current().orElse(null);
-        if (context == null) return;
-
-        @SuppressWarnings("unchecked")
-        Container container = ((AbstractContainerScreen<ChestMenu>) context.screen()).getMenu().getContainer();
-        int clickedSlot = event.getSlot().getContainerSlot();
-
-        CancelClickMatch match = findCancelSlotMatch(container, clickedSlot);
-        if (match == null) return;
+    private void onCancelClick(@NotNull ContainerActionEvent.Post event) {
+        OrderOptionsLayout layout = BazaarLayouts.as(event.getScreenContext(), OrderOptionsLayout.class).orElse(null);
+        if (layout == null || !layout.getCancelSpec().accepts(event.getInteraction())) return;
 
         Order focused = HandledOrderAPI.get().orElse(null);
         if (focused == null) {
@@ -70,7 +52,9 @@ public final class OrderCancelCapture extends BUListener implements ScreenConstr
             return;
         }
 
-        OrderRequest.CancelHint rejectionHint = match.rejectionHint();
+        OrderRequest.CancelHint rejectionHint = layout.isCancelBlockedByUnclaimedGoods()
+                ? OrderRequest.CancelHint.UNCLAIMED_GOODS
+                : null;
         if (rejectionHint == null && !focused.isCancellable()) {
             LOG.debug("Cancel click captured despite non-cancellable order state: {}", focused);
             rejectionHint = OrderRequest.CancelHint.UNCLAIMED_GOODS;
@@ -87,26 +71,6 @@ public final class OrderCancelCapture extends BUListener implements ScreenConstr
 
         OrderRequestAPI.submit(key, new OrderRequest.Cancel(
                 UUID.randomUUID(), System.currentTimeMillis(), focused, rejectionHint));
-    }
-
-    private record CancelClickMatch(OrderRequest.@Nullable CancelHint rejectionHint) {}
-
-    private static @Nullable CancelClickMatch findCancelSlotMatch(@NotNull Container container, int clickedSlot) {
-        if (matchesSlot(container, BazaarSlots.ORDER_OPTIONS.CANCEL_FILLED_BUY_ORDER.slot, clickedSlot)) {
-            return new CancelClickMatch(OrderRequest.CancelHint.UNCLAIMED_GOODS);
-        }
-
-        if (matchesSlot(container, BazaarSlots.ORDER_OPTIONS.CANCEL_UNFILLED_BUY_ORDER.slot, clickedSlot)
-                || matchesSlot(container, BazaarSlots.ORDER_OPTIONS.CANCEL_SELL_OFFER.slot, clickedSlot)) {
-            return new CancelClickMatch(null);
-        }
-
-        return null;
-    }
-
-    private static boolean matchesSlot(@NotNull Container container, @NotNull BazaarSlots.BazaarSlot slot, int clickedSlot) {
-        ItemInfo item = SlotLookup.getInventoryItem(container, slot).orElse(null);
-        return item != null && item.slotIndex() == clickedSlot;
     }
 
     @Subscription

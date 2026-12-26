@@ -8,10 +8,11 @@ import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElement
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public record SlotRenderer(SlotElement element) implements ResourcefulConfigElementRenderer {
+public record SlotRenderer(@NotNull SlotElement element) implements ResourcefulConfigElementRenderer {
     @Override
     public Component title() {
         return element.title();
@@ -34,11 +35,11 @@ public record SlotRenderer(SlotElement element) implements ResourcefulConfigElem
 
         SlotNumberOptionWidget numberWidget = new SlotNumberOptionWidget(element);
 
-        AbstractWidget resetWidget = ResetOptionWidget.of(() -> {
-            entry.reset();
-            numberWidget.reset();
-        });
-
-        return List.of(slotWidget, numberWidget, resetWidget);
+        List<AbstractWidget> rowWidgets = List.of(slotWidget, numberWidget);
+        return List.of(
+                slotWidget,
+                numberWidget,
+                ResetOptionWidget.forEntry(entry, rowWidgets)
+        );
     }
 }

@@ -13,13 +13,13 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtur
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,12 +27,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -75,7 +79,7 @@ class OrderClaimCaptureTest {
 
     @BeforeEach
     void setUp() {
-        playerInventory = mock(Inventory.class);
+        playerInventory = StubContainer.stubPlayerInventory();
         LocalPlayer localPlayer = mock(LocalPlayer.class);
         Mockito.lenient().when(localPlayer.getInventory()).thenReturn(playerInventory);
         profileSession.setLocalPlayer(localPlayer);
@@ -101,10 +105,10 @@ class OrderClaimCaptureTest {
             StubContainer container = StubContainer.chest(4)
                     .put(ORDER_SLOT, ItemInfoFixtures.itemStack("SELL Mithril"))
                     .put(11, ItemInfoFixtures.itemStack("BUY Wither Essence"));
-            ContainerScreen screen = openOrdersPage(container);
+            ScreenContext context = openOrdersPage(container);
 
-            eventBus.post(container.click(screen, ORDER_SLOT));
-            eventBus.post(container.click(screen, 11));
+            eventBus.post(container.postClick(context, ORDER_SLOT));
+            eventBus.post(container.postClick(context, 11));
 
             List<OrderRequest<?>> pending = outbox.pending(profileSession.requireActiveProfile());
             assertEquals(2, pending.size());
@@ -125,9 +129,9 @@ class OrderClaimCaptureTest {
             setFreeInventorySlots(1);
 
             StubContainer container = StubContainer.chest(4).put(ORDER_SLOT, slotStack);
-            ContainerScreen screen = openOrdersPage(container);
+            ScreenContext context = openOrdersPage(container);
 
-            eventBus.post(container.click(screen, ORDER_SLOT));
+            eventBus.post(container.postClick(context, ORDER_SLOT));
 
             OrderRequest.Claim claim = OrderAssertions.assertSinglePending(
                     outbox.pending(profileSession.requireActiveProfile()),
@@ -148,9 +152,9 @@ class OrderClaimCaptureTest {
             setFreeInventorySlots(0);
 
             StubContainer container = StubContainer.chest(4).put(ORDER_SLOT, slotStack);
-            ContainerScreen screen = openOrdersPage(container);
+            ScreenContext context = openOrdersPage(container);
 
-            eventBus.post(container.click(screen, ORDER_SLOT));
+            eventBus.post(container.postClick(context, ORDER_SLOT));
 
             OrderRequest.Claim claim = OrderAssertions.assertSinglePending(
                     outbox.pending(profileSession.requireActiveProfile()),
@@ -172,9 +176,9 @@ class OrderClaimCaptureTest {
                     "BUY Mithril",
                     "§eShift Left-click to claim into Sacks!");
             StubContainer container = StubContainer.chest(4).put(ORDER_SLOT, sackStack);
-            ContainerScreen screen = openOrdersPage(container);
+            ScreenContext context = openOrdersPage(container);
 
-            eventBus.post(container.click(screen, ORDER_SLOT, 0, ContainerInput.QUICK_MOVE, false));
+            eventBus.post(container.postClick(context, ORDER_SLOT, ContainerAction.SHIFT_LEFT, false));
 
             OrderRequest.Claim claim = OrderAssertions.assertSinglePending(
                     outbox.pending(profileSession.requireActiveProfile()),
@@ -191,17 +195,49 @@ class OrderClaimCaptureTest {
             screenFixture.bindRenderedOrder(ORDER_SLOT, filledBuy);
 
             StubContainer container = StubContainer.chest(4);
-            ContainerScreen screen = openOrdersPage(container);
+            ScreenContext context = openOrdersPage(container);
 
-            eventBus.post(container.click(screen, ORDER_SLOT, 1, ContainerInput.PICKUP, false));
-            eventBus.post(StubContainer.clickOn(
-                    screen, playerInventory, ORDER_SLOT, 0, ContainerInput.PICKUP, false));
+            eventBus.post(container.postClick(context, ORDER_SLOT, ContainerAction.RIGHT, false));
+            eventBus.post(StubContainer.actionOn(playerInventory, ORDER_SLOT).context(context).click(ContainerAction.LEFT).post());
 
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
+        }
+
+        @Nested
+        @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+        @DisplayName("ORDER_GRID input profile boundaries")
+        class OrderGridInputBoundaries {
+            @ParameterizedTest(name = "{0}")
+            @MethodSource("cases")
+            @DisplayName("honors ORDER_SLOT profile and burst suppression on order claims")
+            void honorsOrderSlotProfile(GridInputCase testCase) {
+                Order sellOffer = OrderFixtures.sell("MITHRIL").price(12.0).amount(100).placedAt(1_000L).filledAt(2_000L).build();
+                orderStore.seed(profileSession.requireActiveProfile(), sellOffer);
+                screenFixture.bindRenderedOrder(ORDER_SLOT, sellOffer);
+
+                StubContainer container = StubContainer.chest(4).put(ORDER_SLOT, ItemInfoFixtures.itemStack("SELL Mithril"));
+                ScreenContext context = openOrdersPage(container);
+
+                eventBus.post(container.postClick(context, ORDER_SLOT, testCase.action(), testCase.burst()));
+                assertEquals(testCase.expectedSubmitted() ? 1 : 0, outbox.pending(profileSession.requireActiveProfile()).size());
+            }
+
+            Stream<GridInputCase> cases() {
+                return Stream.of(
+                        new GridInputCase("hotbar swap accepted", new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(0)), false, true),
+                        new GridInputCase("DROP_ONE accepted", ContainerAction.DROP_ONE, false, true),
+                        new GridInputCase("CLONE rejected", ContainerAction.CLONE, false, false),
+                        new GridInputCase("doubleClickBurst rejected", ContainerAction.LEFT, true, false));
+            }
+        }
+
+        record GridInputCase(String label, ContainerAction action, boolean burst, boolean expectedSubmitted) {
+            @Override public String toString() { return label; }
         }
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Claim All Coins hopper")
     class ClaimAllCoins {
         @Test
@@ -216,10 +252,10 @@ class OrderClaimCaptureTest {
             ItemStack hopperStack = ItemInfoFixtures.itemStack(Items.HOPPER, "Claim All Coins", "Click to claim!");
 
             StubContainer container = StubContainer.chest(4);
-            int hopperSlot = container.put(BazaarSlots.ORDERS_PAGE.CLAIM_ALL_COINS.slot, hopperStack);
-            ContainerScreen screen = openOrdersPage(container);
+            int hopperSlot = container.put(OrdersPageLayout.CLAIM_ALL_COINS, hopperStack);
+            ScreenContext context = openOrdersPage(container);
 
-            eventBus.post(container.click(screen, hopperSlot));
+            eventBus.post(container.postClick(context, hopperSlot));
 
             List<OrderRequest<?>> pending = outbox.pending(profileSession.requireActiveProfile());
             assertEquals(2, pending.size());
@@ -227,6 +263,38 @@ class OrderClaimCaptureTest {
                     pending.get(0), sellAlpha, OptionalInt.of(75), OrderRequest.ClaimDestination.INVENTORY, null);
             OrderAssertions.assertPendingClaim(
                     pending.get(1), sellZebra, OptionalInt.of(40), OrderRequest.ClaimDestination.INVENTORY, null);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("hopperInputs")
+        @DisplayName("honors CLAIM_ALL_COINS input profile including Ctrl+Q DROP_STACK")
+        void honorsClaimAllCoinsProfile(HopperInputCase testCase) {
+            Order sellAlpha = OrderFixtures.sell("ALPHA_ITEM").price(15.0).amount(100).placedAt(1_000L).filledAt(2_000L).build();
+            orderStore.seed(profileSession.requireActiveProfile(), sellAlpha);
+            ItemStack hopperStack = ItemInfoFixtures.itemStack(Items.HOPPER, "Claim All Coins", "Click to claim!");
+            StubContainer container = StubContainer.chest(4);
+            int hopperSlot = container.put(OrdersPageLayout.CLAIM_ALL_COINS, hopperStack);
+            ScreenContext context = openOrdersPage(container);
+
+            eventBus.post(container.postClick(context, hopperSlot, testCase.action(), testCase.burst()));
+            assertEquals(testCase.expectedSubmitted() ? 1 : 0, outbox.pending(profileSession.requireActiveProfile()).size());
+        }
+
+        Stream<HopperInputCase> hopperInputs() {
+            return Stream.of(
+                    new HopperInputCase("LEFT accepted", ContainerAction.LEFT, false, true),
+                    new HopperInputCase("RIGHT accepted", ContainerAction.RIGHT, false, true),
+                    new HopperInputCase("hotbar swap accepted", new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(0)), false, true),
+                    new HopperInputCase("DROP_ONE accepted", ContainerAction.DROP_ONE, false, true),
+                    new HopperInputCase("DROP_STACK (Ctrl+Q) accepted", ContainerAction.DROP_STACK, false, true),
+                    new HopperInputCase("SHIFT_LEFT rejected", ContainerAction.SHIFT_LEFT, false, false),
+                    new HopperInputCase("SWAP_OFFHAND rejected", ContainerAction.SWAP_OFFHAND, false, false),
+                    new HopperInputCase("CLONE rejected", ContainerAction.CLONE, false, false),
+                    new HopperInputCase("doubleClickBurst rejected", ContainerAction.LEFT, true, false));
+        }
+
+        record HopperInputCase(String label, ContainerAction action, boolean burst, boolean expectedSubmitted) {
+            @Override public String toString() { return label; }
         }
     }
 
@@ -244,9 +312,9 @@ class OrderClaimCaptureTest {
             setFreeInventorySlots(1);
 
             StubContainer container = StubContainer.chest(4).put(ORDER_SLOT, slotStack);
-            ContainerScreen screen = openOrdersPage(container);
+            ScreenContext context = openOrdersPage(container);
 
-            eventBus.post(container.click(screen, ORDER_SLOT));
+            eventBus.post(container.postClick(context, ORDER_SLOT));
             assertEquals(1, outbox.pending(profileSession.requireActiveProfile()).size());
 
             eventBus.post(new OrderRejectionEvent.Claim.NotEnoughSpace(
@@ -256,7 +324,7 @@ class OrderClaimCaptureTest {
             ItemStack sackStack = ItemInfoFixtures.itemStack(
                     "BUY Mithril", "Shift Left-click to claim into Sacks!");
             container.put(ORDER_SLOT, sackStack);
-            eventBus.post(container.click(screen, ORDER_SLOT, 0, ContainerInput.QUICK_MOVE, false));
+            eventBus.post(container.postClick(context, ORDER_SLOT, ContainerAction.SHIFT_LEFT, false));
             assertEquals(1, outbox.pending(profileSession.requireActiveProfile()).size());
 
             eventBus.post(new OrderRejectionEvent.Claim.SacksFull(
@@ -268,12 +336,14 @@ class OrderClaimCaptureTest {
     // ── Helpers ───────────────────────────────────────────────────────────
 
     private void setFreeInventorySlots(int emptySlots) {
-        Mockito.when(playerInventory.getNonEquipmentItems()).thenReturn(NonNullList.withSize(emptySlots, ItemStack.EMPTY));
+        ItemStack filler = new ItemStack(Items.STONE, 64);
+        for (int i = 0; i < StubContainer.PLAYER_INVENTORY_SIZE; i++) {
+            playerInventory.setItem(i, i < emptySlots ? ItemStack.EMPTY : filler.copy());
+        }
     }
 
-    private ContainerScreen openOrdersPage(StubContainer container) {
+    private ScreenContext openOrdersPage(StubContainer container) {
         ContainerScreen screen = container.asContainerScreen();
-        screenFixture.setCurrentScreen(screen, BazaarScreenType.ORDERS_PAGE);
-        return screen;
+        return screenFixture.setCurrentScreen(screen, BazaarScreenType.ORDERS_PAGE);
     }
 }

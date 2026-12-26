@@ -1,21 +1,25 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls;
 
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
+import org.jetbrains.annotations.NotNull;
 
-public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor permits DoubleRestrictionControl, StringRestrictionControl {
+public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor permits DoubleRestrictionControl, StringRestrictionControl, CoopRestrictionControl {
     RestrictionTarget[] getTargets();
     T getRule();
     String describeRule();
 
-    default boolean appliesTo(RestrictionTarget target) {
-        for (RestrictionTarget scoped : getTargets()) {
+    default boolean appliesTo(@NotNull RestrictionTarget target) {
+        RestrictionTarget[] targets = getTargets();
+        if (targets == null) return false;
+
+        for (RestrictionTarget scoped : targets) {
             if (scoped == target) return true;
         }
 
         return false;
     }
 
-    default String formatTargets() {
+    default @NotNull String formatTargets() {
         RestrictionTarget[] targets = getTargets();
 
         if (targets == null || targets.length == 0) return "None";

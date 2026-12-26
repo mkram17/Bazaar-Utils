@@ -1,12 +1,11 @@
 package com.github.mkram17.bazaarutils.events.bazaar;
 
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataBatchUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.utils.Priority;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -27,14 +26,12 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  * notion of which profile is "active," every check runs across every known profile's own
  * orders, not just whichever one happens to be played.
  */
-@Module
-public final class UserOrderHandler extends BUListener {
+@BazaarUtilsModule
+public final class UserOrderHandler {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(UserOrderHandler.class);
 
     /** Last-known position per open order, per profile — the baseline every new reading is compared against. */
     private final Map<ProfileKey, Map<UUID, PricingPosition.PositionContext>> lastKnown = new HashMap<>();
-
-    public UserOrderHandler() {}
 
     @Subscription(priority = Priority.HIGHEST)
     public void onDataUpdate(@NotNull BazaarDataUpdateEvent event) {

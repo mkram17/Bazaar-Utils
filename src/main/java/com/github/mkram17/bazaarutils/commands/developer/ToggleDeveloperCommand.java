@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.commands.developer;
 
 import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
+import com.github.mkram17.bazaarutils.commands.Command;
 import com.github.mkram17.bazaarutils.commands.DeveloperCommands;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -16,6 +16,7 @@ import org.jetbrains.annotations.NotNull;
 
 @Command(parent = DeveloperCommands.class)
 public final class ToggleDeveloperCommand implements BazaarUtilsCommand {
+
     @Getter
     public final String commandName = "toggle";
 

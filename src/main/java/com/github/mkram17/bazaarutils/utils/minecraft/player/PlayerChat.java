@@ -1,12 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
-import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
-import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.google.common.base.Ticker;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -59,6 +61,12 @@ public final class PlayerChat {
     );
 
     private static final Dispatcher DEFAULT = new Dispatcher(Ticker.systemTicker());
+
+    @BazaarUtilsBinding
+    public static final OnClientStopping ON_STOPPING = ignored -> {
+        DEFAULT.pendingErrors.clear();
+        DEFAULT.errorRetryScheduled = false;
+    };
 
     private PlayerChat() {}
 

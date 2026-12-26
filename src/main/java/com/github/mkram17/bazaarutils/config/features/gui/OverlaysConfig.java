@@ -40,7 +40,7 @@ public class OverlaysConfig {
 
     @ConfigEntry(
             id = "bazaar_limits_visualizer",
-            translation = "bazaarutils.config.overlays.bazaar_limits_visualizer.label"
+            translation = "bazaarutils.config.overlays.bazaar_limits.label"
     )
     @Comment(
             value = """
@@ -48,46 +48,48 @@ public class OverlaysConfig {
 
             The Bazaar limits each profile to order/offer tradeables for up to 15,000,000,000.00 coins each day.
             """,
-            translation = "bazaarutils.config.overlays.bazaar_limits_visualizer.hint"
+            translation = "bazaarutils.config.overlays.bazaar_limits.hint"
     )
-    @ConfigOption.Separator(value = "bazaarutils.config.overlays.separator.bazaar_limits_visualizer.label")
+    @ConfigOption.Separator(value = "bazaarutils.config.overlays.separator.bazaar_limits.label")
+    @ConfigOption.SearchTerm({"limit", "daily limit", "15b", "15,000,000,000", "coins"})
     public static boolean BAZAAR_LIMITS_VISUALIZER_TOGGLE = true;
 
     @ConfigButton(
-            text = "bazaarutils.config.overlays.bazaar_limits_visualizer.reset_limits.runnable",
-            title = "bazaarutils.config.overlays.bazaar_limits_visualizer.reset_limits.label"
+            text = "bazaarutils.config.overlays.bazaar_limits.reset.action",
+            title = "bazaarutils.config.overlays.bazaar_limits.reset.label"
     )
+    @Comment("bazaarutils.config.overlays.bazaar_limits.reset.hint")
     @ShowIf(AdvancedConfigurationMode.class)
     public static final Runnable RESET_LIMITS_BUTTON = BazaarLimitsVisualizer::resetLimits;
 
     @ConfigEntry(
             id = "user_orders_overlay",
-            translation = "bazaarutils.config.overlays.user_orders_overlay.label"
+            translation = "bazaarutils.config.overlays.user_orders.label"
     )
     @Comment(
             value = "Lists your own orders next to the main Bazaar screen, so you can read their status without opening the orders menu.",
-            translation = "bazaarutils.config.overlays.user_orders_overlay.hint"
+            translation = "bazaarutils.config.overlays.user_orders.hint"
     )
-    @ConfigOption.Separator(value = "bazaarutils.config.overlays.separator.user_orders_overlay.label")
+    @ConfigOption.Separator(value = "bazaarutils.config.overlays.separator.user_orders.label")
     public static boolean USER_ORDERS_OVERLAY_TOGGLE = true;
 
     @ConfigEntry(
             id = "user_orders_overlay:side",
-            translation = "bazaarutils.config.overlays.user_orders_overlay.side.label"
+            translation = "bazaarutils.config.overlays.user_orders.side.label"
     )
     @Comment(
             value = "Which side of the Bazaar screen the list is anchored to. It is placed clear of the mod buttons and bookmarks already on that side.",
-            translation = "bazaarutils.config.overlays.user_orders_overlay.side.hint"
+            translation = "bazaarutils.config.overlays.user_orders.side.hint"
     )
     public static UserOrdersOverlay.Side USER_ORDERS_OVERLAY_SIDE = UserOrdersOverlay.Side.RIGHT;
 
     @ConfigEntry(
             id = "user_orders_overlay:max_rows",
-            translation = "bazaarutils.config.overlays.user_orders_overlay.max_rows.label"
+            translation = "bazaarutils.config.overlays.user_orders.max_rows.label"
     )
     @Comment(
             value = "How many orders to list. Orders that do not fit are summarised on a final line.",
-            translation = "bazaarutils.config.overlays.user_orders_overlay.max_rows.hint"
+            translation = "bazaarutils.config.overlays.user_orders.max_rows.hint"
     )
     @ConfigOption.Range(min = 1, max = 20)
     public static int USER_ORDERS_OVERLAY_MAX_ROWS = 8;

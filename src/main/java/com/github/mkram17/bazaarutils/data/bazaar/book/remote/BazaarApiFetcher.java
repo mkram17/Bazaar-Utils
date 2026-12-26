@@ -1,14 +1,16 @@
 package com.github.mkram17.bazaarutils.data.bazaar.book.remote;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStarted;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.APIUtil;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
-import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -30,8 +32,7 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
 
 /**
  * Polls the Hypixel Bazaar HTTP endpoint at a fixed interval and posts
- * {@link com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent} on the game thread
- * whenever a newer snapshot is received.
+ * {@link ApiSnapshotEvent} on the game thread whenever a newer snapshot is received.
  *
  * <p>The next fetch is scheduled relative to the snapshot's own {@code lastUpdated} timestamp
  * ({@code lastUpdated + baseIntervalMs + postOffsetMs}) rather than wall-clock time, so
@@ -42,23 +43,21 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  * error to the player after {@code failureErrorThreshold} consecutive failures.
  * Consecutive identical snapshots are tracked; a warning fires at {@code staleWarningThreshold}.
  */
-public final class BazaarApiFetcher {
+@BazaarUtilsModule(priority = Priority.LOW)
+public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarApiFetcher.class);
-
     private static final Duration THROTTLE_INTERVAL = Duration.ofSeconds(30);
-
-    private BazaarApiFetcher() {}
 
     // Serializes schedule/cancel so only one pending fetch task exists at a time.
     private static final Object SCHED_LOCK = new Object();
-    private static volatile ScheduledFuture<?> scheduledTask;
-    private static volatile long nextPollAtMs = -1L;
 
     private static final AtomicInteger consecutiveFailures = new AtomicInteger(0);
     private static final AtomicBoolean failureBannerEmitted = new AtomicBoolean(false);
     private static final AtomicInteger consecutiveIdenticalSnapshots = new AtomicInteger(0);
     private static final AtomicLong deliveryGeneration = new AtomicLong(0L);
 
+    private static volatile ScheduledFuture<?> scheduledTask;
+    private static volatile long nextPollAtMs = -1L;
     private static volatile @Nullable FailureRecord lastFailure = null;
 
     /** Timestamp of the most recently processed snapshot, or {@code -1} if none has been received this session. */
@@ -67,6 +66,31 @@ public final class BazaarApiFetcher {
 
     @Getter
     private static volatile long lastAppliedSnapshotTs = -1L;
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    @Override
+    public void onClientStarted(@NotNull Minecraft client) {
+        init();
+    }
+
+    @Override
+    public void onClientStopping(@NotNull Minecraft client) {
+        synchronized (SCHED_LOCK) {
+            if (scheduledTask != null && !scheduledTask.isDone()) {
+                scheduledTask.cancel(false);
+            }
+        }
+    }
+
+    public static void init() {
+        scheduleFetch(0);
+
+        LOG.info("Initialized — base interval {}ms, post-offset {}ms",
+                BazaarApiFetcherSettings.getBaseIntervalMs(), BazaarApiFetcherSettings.getPostOffsetMs());
+    }
+
+    // ── Public API ────────────────────────────────────────────────────────────
 
     public static boolean hasAppliedSnapshot() {
         return lastAppliedSnapshotTs >= 0L;
@@ -86,16 +110,50 @@ public final class BazaarApiFetcher {
 
     public static long getNextPollDelayMs() {
         long deadline = nextPollAtMs;
-
         return deadline <= 0L ? -1L : Math.max(0L, deadline - System.currentTimeMillis());
     }
-    @RunOnInit
-    public static void init() {
-        scheduleFetch(0);
 
-        LOG.info("Initialized — base interval {}ms, post-offset {}ms",
-                BazaarApiFetcherSettings.getBaseIntervalMs(), BazaarApiFetcherSettings.getPostOffsetMs());
-    }
+    // ── Debug ─────────────────────────────────────────────────────────────────
+
+    @DebugDump
+    public static final DebugDumpEntry DUMP = DebugDumpTopic.API.live(dump -> {
+        boolean paused = BazaarApiFetcherSettings.isPollingPaused();
+        long baseIntervalMs = BazaarApiFetcherSettings.getBaseIntervalMs();
+        long postOffsetMs = BazaarApiFetcherSettings.getPostOffsetMs();
+        long staleBackoffMs = BazaarApiFetcherSettings.getStaleBackoffMs();
+        long failureRetryMs = BazaarApiFetcherSettings.getFailureRetryMs();
+        long failureErrorThreshold = BazaarApiFetcherSettings.getFailureErrorThreshold();
+        int staleWarningThreshold = BazaarApiFetcherSettings.getStaleWarningThreshold();
+
+        long snapshotTs = getLastSnapshotTs();
+        long nextDelayMs = getNextPollDelayMs();
+        String nextPollText;
+        if (paused) {
+            nextPollText = nextDelayMs > 0L
+                    ? String.format(Locale.US, "paused (next check in %.1fs)", nextDelayMs / 1000.0)
+                    : "paused";
+        } else if (nextDelayMs < 0L) {
+            nextPollText = "unscheduled";
+        } else if (nextDelayMs == 0L) {
+            nextPollText = "in-flight";
+        } else {
+            nextPollText = String.format(Locale.US, "in %.1fs", nextDelayMs / 1000.0);
+        }
+
+        FailureRecord failure = lastFailure;
+        dump.field("Last Snapshot", snapshotTs <= 0L ? "none" : TimeUtil.formatTimestampWithAge(snapshotTs))
+                .field("Next Poll", nextPollText)
+                .field("Consecutive Failures", getConsecutiveFailures() + " / " + failureErrorThreshold);
+        if (failure != null) {
+            dump.field("Last Failure", failure.reason() + " — " + TimeUtil.formatTimestampWithAge(failure.atMs()));
+        }
+        dump.field("Identical Snapshots", getConsecutiveIdenticalSnapshots() + " / " + staleWarningThreshold)
+                .field("Settings", "base=%dms, postOffset=%dms, staleBackoff=%dms, failureRetry=%dms, failureErrorThreshold=%d, staleWarningThreshold=%d"
+                        .formatted(baseIntervalMs, postOffsetMs, staleBackoffMs, failureRetryMs, failureErrorThreshold, staleWarningThreshold))
+                .field("Loaded Products", BazaarDataRegistry.productIds().size());
+    });
+
+    // ── Fetch Pipeline ────────────────────────────────────────────────────────
 
     private static void scheduleFetch(long delayMs) {
         long boundedDelayMs = Math.max(0L, delayMs);
@@ -106,7 +164,11 @@ public final class BazaarApiFetcher {
             }
 
             nextPollAtMs = System.currentTimeMillis() + boundedDelayMs;
-            scheduledTask = BazaarUtils.BUExecutorService.schedule(BazaarApiFetcher::fetchOnceSafely, boundedDelayMs, TimeUnit.MILLISECONDS);
+            scheduledTask = BazaarUtilsWorkerExecutor.shared().schedule(
+                    BazaarApiFetcher::fetchOnceSafely,
+                    boundedDelayMs,
+                    TimeUnit.MILLISECONDS
+            );
         }
     }
 
@@ -131,44 +193,40 @@ public final class BazaarApiFetcher {
 
             LOG.debug("API polling paused via dev override — rescheduling in {}ms", baseIntervalMs);
             scheduleFetch(baseIntervalMs);
-
             return;
         }
 
         APIUtil.API.getSkyBlockBazaar()
                 .orTimeout(BazaarApiFetcherSettings.getRequestTimeoutMs(), TimeUnit.MILLISECONDS)
                 .whenComplete((reply, throwable) -> {
-            try {
-                if (throwable != null) {
-                    handleFetchFailure(throwable.getClass().getSimpleName(), throwable, true);
+                    try {
+                        if (throwable != null) {
+                            handleFetchFailure(throwable.getClass().getSimpleName(), throwable, true);
+                            return;
+                        }
 
-                    return;
-                }
+                        if (reply == null || !reply.isSuccess()) {
+                            handleFetchFailure("unsuccessful reply", new RuntimeException("API reply was null or not successful"), true);
+                            return;
+                        }
 
-                if (reply == null || !reply.isSuccess()) {
-                    handleFetchFailure("unsuccessful reply", new RuntimeException("API reply was null or not successful"), true);
+                        ApiSnapshotEvent event = BazaarApiConverter.convert(reply);
+                        long snapshotTs = event.getTimestamp();
 
-                    return;
-                }
+                        if (snapshotTs <= 0) {
+                            handleFetchFailure("lastUpdated <= 0", new RuntimeException("lastUpdated <= 0"), false);
+                            return;
+                        }
 
-                ApiSnapshotEvent event = BazaarApiConverter.convert(reply);
-                long snapshotTs = event.getTimestamp();
+                        consecutiveFailures.set(0);
+                        failureBannerEmitted.set(false);
 
-                if (snapshotTs <= 0) {
-                    handleFetchFailure("lastUpdated <= 0", new RuntimeException("lastUpdated <= 0"), false);
-
-                    return;
-                }
-
-                consecutiveFailures.set(0);
-                failureBannerEmitted.set(false);
-
-                handleSnapshotResult(event, snapshotTs);
-                scheduleNextFromSnapshot(Math.max(snapshotTs, lastSnapshotTs));
-            } catch (Throwable completionError) {
-                handleFetchFailure("Unexpected error in fetch completion", completionError, true);
-            }
-        });
+                        handleSnapshotResult(event, snapshotTs);
+                        scheduleNextFromSnapshot(Math.max(snapshotTs, lastSnapshotTs));
+                    } catch (Throwable completionError) {
+                        handleFetchFailure("Unexpected error in fetch completion", completionError, true);
+                    }
+                });
     }
 
     private static void handleFetchFailure(@NotNull String reason, @NotNull Throwable cause, boolean countFailures) {
@@ -202,7 +260,6 @@ public final class BazaarApiFetcher {
     private static void handleSnapshotResult(@NotNull ApiSnapshotEvent event, long snapshotTs) {
         if (snapshotTs > lastSnapshotTs) {
             handleNewSnapshot(event, snapshotTs);
-
             return;
         }
 
@@ -233,7 +290,6 @@ public final class BazaarApiFetcher {
 
         if (previousSnapshotTs == -1) {
             LOG.info("First API snapshot received — ts={}", TimeUtil.localTime(snapshotTs));
-
             return;
         }
 
@@ -275,43 +331,7 @@ public final class BazaarApiFetcher {
         scheduleFetch(nextDelayMs);
     }
 
-    @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.API.live(dump -> {
-        boolean paused = BazaarApiFetcherSettings.isPollingPaused();
-        long baseIntervalMs = BazaarApiFetcherSettings.getBaseIntervalMs();
-        long postOffsetMs = BazaarApiFetcherSettings.getPostOffsetMs();
-        long staleBackoffMs = BazaarApiFetcherSettings.getStaleBackoffMs();
-        long failureRetryMs = BazaarApiFetcherSettings.getFailureRetryMs();
-        long failureErrorThreshold = BazaarApiFetcherSettings.getFailureErrorThreshold();
-        int staleWarningThreshold = BazaarApiFetcherSettings.getStaleWarningThreshold();
-
-        long snapshotTs = getLastSnapshotTs();
-        long nextDelayMs = getNextPollDelayMs();
-        String nextPollText;
-        if (paused) {
-            nextPollText = nextDelayMs > 0L
-                    ? String.format(Locale.US, "paused (next check in %.1fs)", nextDelayMs / 1000.0)
-                    : "paused";
-        } else if (nextDelayMs < 0L) {
-            nextPollText = "unscheduled";
-        } else if (nextDelayMs == 0L) {
-            nextPollText = "in-flight";
-        } else {
-            nextPollText = String.format(Locale.US, "in %.1fs", nextDelayMs / 1000.0);
-        }
-
-        FailureRecord failure = lastFailure;
-        dump.field("Last Snapshot", snapshotTs <= 0L ? "none" : TimeUtil.formatTimestampWithAge(snapshotTs))
-                .field("Next Poll", nextPollText)
-                .field("Consecutive Failures", getConsecutiveFailures() + " / " + failureErrorThreshold);
-        if (failure != null) {
-            dump.field("Last Failure", failure.reason() + " — " + TimeUtil.formatTimestampWithAge(failure.atMs()));
-        }
-        dump.field("Identical Snapshots", getConsecutiveIdenticalSnapshots() + " / " + staleWarningThreshold)
-                .field("Settings", "base=%dms, postOffset=%dms, staleBackoff=%dms, failureRetry=%dms, failureErrorThreshold=%d, staleWarningThreshold=%d"
-                        .formatted(baseIntervalMs, postOffsetMs, staleBackoffMs, failureRetryMs, failureErrorThreshold, staleWarningThreshold))
-                .field("Loaded Products", BazaarDataRegistry.productIds().size());
-    });
+    // ── Internal Types ────────────────────────────────────────────────────────
 
     private record FailureRecord(@NotNull String reason, long atMs) {}
 }

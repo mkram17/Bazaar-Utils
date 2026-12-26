@@ -5,14 +5,13 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,6 +24,7 @@ import java.util.regex.Pattern;
 /**
  * Shared parsed output for sellable item-line lists (Instant Sell overview and Sell Sacks).
  */
+@GenerateCodec
 public record SellableItemList(
         @NotNull List<OrderInfo> items,
         @NotNull Optional<OtherItems> otherItems
@@ -38,17 +38,8 @@ public record SellableItemList(
     }
 
     /** Volume folded under the "Other items" aggregation line — volume and total value actionable only, no per-product breakdown. */
-    public record OtherItems(int volume, double totalValue) {
-        public static final Codec<OtherItems> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.INT.fieldOf("volume").forGetter(OtherItems::volume),
-                Codec.DOUBLE.fieldOf("totalValue").forGetter(OtherItems::totalValue)
-        ).apply(instance, OtherItems::new));
-    }
-
-    public static final Codec<SellableItemList> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            OrderInfo.CODEC.listOf().fieldOf("items").forGetter(SellableItemList::items),
-            OtherItems.CODEC.optionalFieldOf("otherItems").forGetter(SellableItemList::otherItems)
-    ).apply(instance, SellableItemList::new));
+    @GenerateCodec
+    public record OtherItems(int volume, double totalValue) {}
 
     /**
      * Each sellable-item entry in instant-sell / sell-sacks lore:

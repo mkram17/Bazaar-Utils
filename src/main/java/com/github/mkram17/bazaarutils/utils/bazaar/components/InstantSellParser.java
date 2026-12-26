@@ -28,34 +28,6 @@ import java.util.regex.Pattern;
 public final class InstantSellParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(InstantSellParser.class);
 
-    /** Parsed result from a product page's Instant Sell button. */
-    public record ProductSellResult(@NotNull OrderInfo item, @NotNull Optional<TaxRate> observedTax) {
-        public @NotNull SellableItemList toSellableList() {
-            return new SellableItemList(List.of(item), Optional.empty());
-        }
-    }
-
-    private InstantSellParser() {}
-
-    /**
-     * Parses the instant-sell button present on catalog/overview pages
-     * for data of what's currently sellable under the current screen context.
-     *
-     * <p>Targets</p>
-     * <ul>
-     *  <li>{@code MAIN_PAGE | SEARCH_PAGE}: {@code BazaarSlots.OVERVIEW_PAGE.SELL_INVENTORY},</li>
-     *  <li>{@code PRODUCTS_CATALOG_PAGE}: {@code BazaarSlots.PRODUCTS_CATALOG_PAGE.SELL_INVENTORY}</li>
-     * </ul>
-     */
-    public static @NotNull SellableItemList parseInstantSellOrders(@NotNull ItemInfo instantSellItem) {
-        var parsed = SellableItemList.parse(instantSellItem, "parseInstantSellOrders");
-
-        LOG.debug("InstantSell (overview page) parsed: {} known items | {} folded to \"Other Items\"",
-                parsed.items().size(), parsed.otherItems().map(SellableItemList.OtherItems::volume).orElse(0));
-
-        return parsed;
-    }
-
     /** "Amount: 896x" — the "x" is a separate sibling but getString() concatenates */
     private static final Pattern AMOUNT_PATTERN = Pattern.compile("Amount: (?<amount>[\\d,]+)x");
 
@@ -71,13 +43,36 @@ public final class InstantSellParser {
     /** "Current tax: 1%" */
     private static final Pattern TAX_PATTERN = Pattern.compile("Current tax: (?<tax>[\\d.]+)%");
 
+    private InstantSellParser() {}
+
+    /**
+     * Parses the instant-sell button present on catalog/overview pages
+     * for data of what's currently sellable under the current screen context.
+     *
+     * <p>Targets</p>
+     * <ul>
+     *  <li>{@code MAIN_PAGE}: {@code OverviewLayouts.Main.SELL_INVENTORY},</li>
+     *  <li>{@code SEARCH_PAGE}: {@code OverviewLayouts.Search.SELL_INVENTORY},</li>
+     *  <li>{@code PRODUCTS_CATALOG_PAGE}: {@code ProductLayouts.Catalog.SELL_INVENTORY},</li>
+     *  <li>{@code PRODUCT_PAGE}: {@code ProductLayouts.Page.SELL_INSTANTLY}</li>
+     * </ul>
+     */
+    public static @NotNull SellableItemList parseInstantSellOrders(@NotNull ItemInfo instantSellItem) {
+        var parsed = SellableItemList.parse(instantSellItem, "parseInstantSellOrders");
+
+        LOG.debug("InstantSell (overview page) parsed: {} known items | {} folded to \"Other Items\"",
+                parsed.items().size(), parsed.otherItems().map(SellableItemList.OtherItems::volume).orElse(0));
+
+        return parsed;
+    }
+
     /**
      * Parses the instant-sell button present on product pages for how much of the
      * player-held volume is sellable instantly, along with any observed tax rate.
      *
      * <p>Targets</p>
      * <ul>
-     *  <li>{@code PRODUCT_PAGE}: {@code BazaarSlots.PRODUCT_PAGE.SELL_INSTANTLY}</li>
+     *  <li>{@code PRODUCT_PAGE}: {@code ProductLayouts.Page.SELL_INSTANTLY}</li>
      * </ul>
      */
     public static @NotNull Optional<ProductSellResult> parseProductPageOrder(@NotNull ItemInfo sellInstantlyItem) {
@@ -198,6 +193,13 @@ public final class InstantSellParser {
                             .attach(DebugDumpTopic.SCREEN_HISTORY));
 
             return Optional.empty();
+        }
+    }
+
+    /** Parsed result from a product page's Instant Sell button. */
+    public record ProductSellResult(@NotNull OrderInfo item, @NotNull Optional<TaxRate> observedTax) {
+        public @NotNull SellableItemList toSellableList() {
+            return new SellableItemList(List.of(item), Optional.empty());
         }
     }
 }

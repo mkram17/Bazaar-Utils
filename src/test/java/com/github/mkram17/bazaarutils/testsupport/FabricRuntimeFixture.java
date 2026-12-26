@@ -2,7 +2,8 @@ package com.github.mkram17.bazaarutils.testsupport;
 
 import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsPreInitModules;
+import com.github.mkram17.bazaarutils.core.module.BootstrapSummary;
+import com.github.mkram17.bazaarutils.core.module.generated.BazaarUtilsBootstrapPlan;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -14,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
@@ -24,6 +26,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -43,12 +46,12 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
     private @Nullable Path tempConfigDir;
     private @Nullable String previousSbapiPropertyPath;
     private boolean sbapiPropertyPathOverridden;
+    private @Nullable MockedConstruction<BazaarUtilsBootstrapPlan> bootstrapPlanMock;
     private boolean active;
 
     private @Nullable MockedStatic<FabricLoader> fabricLoaderMock;
     private @Nullable MockedStatic<ConfigPatches> configPatchesMock;
     private @Nullable MockedStatic<ConfigUtil> configUtilMock;
-    private @Nullable MockedStatic<BazaarUtilsPreInitModules> preInitModulesMock;
 
     public FabricRuntimeFixture() {
         this(true);
@@ -104,8 +107,13 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
             this.configUtilMock = Mockito.mockStatic(ConfigUtil.class, Mockito.withSettings().strictness(Strictness.LENIENT));
             this.configUtilMock.when(() -> ConfigUtil.register(Mockito.any())).thenReturn(mockConfig);
 
-            this.preInitModulesMock = Mockito.mockStatic(BazaarUtilsPreInitModules.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            this.preInitModulesMock.when(BazaarUtilsPreInitModules::init).thenAnswer(invocation -> null);
+            this.bootstrapPlanMock = Mockito.mockConstruction(
+                    BazaarUtilsBootstrapPlan.class,
+                    Mockito.withSettings().strictness(Strictness.LENIENT),
+                    (mock, context) -> {
+                        Mockito.when(mock.createPhase(Mockito.any())).thenReturn(List.of());
+                        Mockito.when(mock.summary()).thenReturn(BootstrapSummary.EMPTY);
+                    });
 
             bootstrapMcClientOnce();
             this.active = true;
@@ -140,8 +148,8 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
         active = false;
 
         try {
-            closeSafely(preInitModulesMock);
-            preInitModulesMock = null;
+            closeSafely(bootstrapPlanMock);
+            bootstrapPlanMock = null;
             closeSafely(configUtilMock);
             configUtilMock = null;
             closeSafely(configPatchesMock);

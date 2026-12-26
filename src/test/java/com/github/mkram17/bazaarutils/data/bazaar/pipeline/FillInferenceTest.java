@@ -244,7 +244,7 @@ class FillInferenceTest {
         @Test
         @DisplayName("SESSION eligibility gates pre-session Present orders while allowing ProvenAbsent and in-session orders")
         void sessionEligibilityGatesPreSessionPresentOrders() {
-            TimeUtil.startTimer();
+            TimeUtil.ON_INIT.onModuleInit();
             try {
                 long sessionStart = TimeUtil.getModInitEpochMs();
 

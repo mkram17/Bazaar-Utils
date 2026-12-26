@@ -22,7 +22,7 @@
 			"com.github.mkram17.bazaarutils.BazaarUtils"
 		],
 		"modmenu": [
-			"com.github.mkram17.bazaarutils.config.BUModMenu"
+			"com.github.mkram17.bazaarutils.compat.modmenu.BazaarUtilsModMenuCompat"
 		]
 	},
 	"mixins": [
@@ -44,9 +44,6 @@
 		"modmenu": {
 			"links": {
 				"modmenu.discord": "https://discord.gg/xDKjvm5hQd"
-			},
-			"entrypoints": {
-				"bazaarutils_widgets": "com.github.mkram17.bazaarutils.init.WidgetRegistrar"
 			}
 		}
 	}

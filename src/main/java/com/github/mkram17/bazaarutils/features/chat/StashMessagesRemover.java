@@ -1,34 +1,31 @@
 package com.github.mkram17.bazaarutils.features.chat;
 
 import com.github.mkram17.bazaarutils.config.features.chat.ChatConfig;
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.core.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.minecraft.SequenceChatFilter;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.chat.ChatReceivedEvent;
-import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
 import org.jetbrains.annotations.NotNull;
 
-@Module
-public class StashMessagesRemover extends BUListener implements ToggleableFeature {
+@BazaarUtilsModule
+public class StashMessagesRemover implements ToggleableFeature {
     private static final SequenceChatFilter STASH_FILTER = new SequenceChatFilter(
             "materials stashed away",
             "types of materials stashed",
             "to pick them up"
     );
 
+    // We need to consider whether we store this to a DataStorage interface or just keep it to a per-boot level
+    public transient boolean stashPreviouslyClaimed = false;
+
     @Override
     public boolean isEnabled() {
         return ChatConfig.STASH_MESSAGES_REMOVER_TOGGLE;
     }
-
-    public StashMessagesRemover() {}
-
-    // We need to consider whether we store this to a DataStorage interface or just keep it to a per-boot level
-    public transient boolean stashPreviouslyClaimed = false;
 
     @Subscription
     @OnlyOnSkyBlock

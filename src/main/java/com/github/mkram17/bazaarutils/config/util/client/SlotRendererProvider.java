@@ -3,15 +3,18 @@ package com.github.mkram17.bazaarutils.config.util.client;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.config.util.api.SlotElement;
 import com.github.mkram17.bazaarutils.config.util.api.SlotProviders;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigUI;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.resources.Identifier;
 
-@PreInitModule
-public final class SlotRendererProvider {
-    public SlotRendererProvider() {
+@BazaarUtilsModule(phase = InitPhase.PRE_INIT)
+public final class SlotRendererProvider implements OnModuleInit {
+    @Override
+    public void onModuleInit() {
         register();
     }
 
@@ -19,8 +22,8 @@ public final class SlotRendererProvider {
         ResourcefulConfigUI.registerElementRenderer(
                 Identifier.fromNamespaceAndPath("bazaarutils", "slot"),
                 element -> {
-                    SlotElement se = SlotElement.wrap(element);
-                    return se != null ? new SlotRenderer(se) : null;
+                    SlotElement slotElement = SlotElement.wrap(element);
+                    return slotElement != null ? new SlotRenderer(slotElement) : null;
                 }
         );
 

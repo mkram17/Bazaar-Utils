@@ -1,9 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.price;
 
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
-import com.github.mkram17.bazaarutils.utils.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Locale;
 
 /**
  * Competitive standing of an order relative to the current top of book on its side.
@@ -15,10 +18,15 @@ import org.jetbrains.annotations.NotNull;
  *   <li>{@link #OUTBID} — at least one order is strictly ahead in the queue.</li>
  * </ul>
  */
-public enum PricingPosition {
+public enum PricingPosition implements Translatable {
     COMPETITIVE,
     MATCHED,
     OUTBID;
+
+    @Override
+    public @NotNull String getTranslationKey() {
+        return "bazaarutils.bazaar.pricing_position." + name().toLowerCase(Locale.ROOT) + ".label";
+    }
 
     /**
      * Returns the price that places an order at this standing relative to {@code market},

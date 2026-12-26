@@ -17,9 +17,10 @@ import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirm
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,11 +28,15 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -90,9 +95,9 @@ class OrderPlaceCaptureTest {
 
             ItemStack confirmStack = confirmationStack("Confirm Buy Order", "Unrelated lore");
             StubContainer container = StubContainer.chest(3).put(CONFIRM_SLOT, confirmStack);
-            ContainerScreen screen = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
+            ScreenContext context = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
 
-            eventBus.post(container.click(screen, CONFIRM_SLOT, false));
+            eventBus.post(container.postClick(context, CONFIRM_SLOT));
 
             OrderRequest.Place place = OrderAssertions.assertSinglePending(
                     outbox.pending(profileSession.requireActiveProfile()),
@@ -109,9 +114,9 @@ class OrderPlaceCaptureTest {
                     "§7Price per unit: §63.8 coins",
                     "§7Order: §a1,000x §fFig Log");
             StubContainer container = StubContainer.chest(3).put(CONFIRM_SLOT, confirmStack);
-            ContainerScreen screen = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
+            ScreenContext context = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
 
-            eventBus.post(container.click(screen, CONFIRM_SLOT, false));
+            eventBus.post(container.postClick(context, CONFIRM_SLOT));
 
             OrderRequest.Place place = OrderAssertions.assertSinglePending(
                     outbox.pending(profileSession.requireActiveProfile()),
@@ -131,9 +136,9 @@ class OrderPlaceCaptureTest {
                     "§7Selling: §a250x §fFig Log",
                     "§cToo many orders!");
             StubContainer container = StubContainer.chest(3).put(CONFIRM_SLOT, confirmStack);
-            ContainerScreen screen = openConfirmationScreen(BazaarScreenType.SELL_OFFER_CONFIRMATION, container);
+            ScreenContext context = openConfirmationScreen(BazaarScreenType.SELL_OFFER_CONFIRMATION, container);
 
-            eventBus.post(container.click(screen, CONFIRM_SLOT, false));
+            eventBus.post(container.postClick(context, CONFIRM_SLOT));
 
             OrderRequest.Place place = OrderAssertions.assertSinglePending(
                     outbox.pending(profileSession.requireActiveProfile()),
@@ -145,8 +150,24 @@ class OrderPlaceCaptureTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Non-actionable clicks, predicates, and missing context guards")
     class GuardsAndNonActionableClicks {
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("confirmInputs")
+        @DisplayName("honors STANDARD_BUTTON profile on ConfirmSpec")
+        void honorsStandardButtonProfile(ConfirmInputCase testCase) {
+            ItemStack confirmStack = confirmationStack(
+                    "Confirm Buy Order",
+                    "Price per unit: 3.8 coins",
+                    "Order: 100x Fig Log");
+            StubContainer container = StubContainer.chest(3).put(CONFIRM_SLOT, confirmStack);
+            ScreenContext context = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
+
+            eventBus.post(container.postClick(context, CONFIRM_SLOT, testCase.action(), false));
+            assertEquals(testCase.expectedSubmitted() ? 1 : 0, outbox.pending(profileSession.requireActiveProfile()).size());
+        }
+
         @Test
         @DisplayName("Ignores player-inventory clicks, wrong slots, and double-click bursts")
         void ignoresNonConfirmClicks() {
@@ -155,12 +176,11 @@ class OrderPlaceCaptureTest {
                     "Price per unit: 3.8 coins",
                     "Order: 100x Fig Log");
             StubContainer container = StubContainer.chest(3).put(CONFIRM_SLOT, confirmStack);
-            ContainerScreen screen = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
+            ScreenContext context = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
 
-            eventBus.post(container.click(screen, 10, false));
-            eventBus.post(container.click(screen, CONFIRM_SLOT, true));
-            eventBus.post(StubContainer.clickOn(
-                    screen, mock(Inventory.class), CONFIRM_SLOT, 0, ContainerInput.PICKUP, false));
+            eventBus.post(container.postClick(context, 10));
+            eventBus.post(container.postClick(context, CONFIRM_SLOT, ContainerAction.LEFT, true));
+            eventBus.post(StubContainer.actionOn(mock(Inventory.class), CONFIRM_SLOT).context(context).click(ContainerAction.LEFT).post());
 
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
         }
@@ -170,10 +190,10 @@ class OrderPlaceCaptureTest {
         void dropsUnparseableLoreAndMissingProfile() {
             ItemStack malformed = confirmationStack("Confirm Buy Order", "Missing price and quantity");
             StubContainer malformedContainer = StubContainer.chest(3).put(CONFIRM_SLOT, malformed);
-            ContainerScreen malformedScreen = openConfirmationScreen(
+            ScreenContext malformedCtx = openConfirmationScreen(
                     BazaarScreenType.BUY_ORDER_CONFIRMATION, malformedContainer);
 
-            eventBus.post(malformedContainer.click(malformedScreen, CONFIRM_SLOT, false));
+            eventBus.post(malformedContainer.postClick(malformedCtx, CONFIRM_SLOT));
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
 
             ItemStack valid = confirmationStack(
@@ -181,12 +201,12 @@ class OrderPlaceCaptureTest {
                     "Price per unit: 4.0 coins",
                     "Order: 64x Fig Log");
             StubContainer validContainer = StubContainer.chest(3).put(CONFIRM_SLOT, valid);
-            ContainerScreen validScreen = openConfirmationScreen(
+            ScreenContext validCtx = openConfirmationScreen(
                     BazaarScreenType.BUY_ORDER_CONFIRMATION, validContainer);
             var originalProfile = profileSession.requireActiveProfile();
             profileSession.setActiveProfile(null);
 
-            eventBus.post(validContainer.click(validScreen, CONFIRM_SLOT, false));
+            eventBus.post(validContainer.postClick(validCtx, CONFIRM_SLOT));
             assertTrue(outbox.pending(originalProfile).isEmpty());
         }
 
@@ -199,14 +219,29 @@ class OrderPlaceCaptureTest {
                     "Order: 100x Fig Log");
             StubContainer container = StubContainer.chest(3).put(CONFIRM_SLOT, confirmStack);
 
-            ContainerScreen wrongScreen = openConfirmationScreen(BazaarScreenType.ORDERS_PAGE, container);
-            eventBus.post(container.click(wrongScreen, CONFIRM_SLOT, false));
+            ScreenContext wrongCtx = openConfirmationScreen(BazaarScreenType.ORDERS_PAGE, container);
+            eventBus.post(container.postClick(wrongCtx, CONFIRM_SLOT));
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
 
-            ContainerScreen confirmScreen = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
+            ScreenContext confirmCtx = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
             eventBus.setOnSkyBlock(false);
-            eventBus.post(container.click(confirmScreen, CONFIRM_SLOT, false));
+            eventBus.post(container.postClick(confirmCtx, CONFIRM_SLOT));
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
+        }
+
+        Stream<ConfirmInputCase> confirmInputs() {
+            return Stream.of(
+                    new ConfirmInputCase("RIGHT accepted", ContainerAction.RIGHT, true),
+                    new ConfirmInputCase("hotbar swap accepted", new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(0)), true),
+                    new ConfirmInputCase("DROP_ONE accepted", ContainerAction.DROP_ONE, true),
+                    new ConfirmInputCase("SHIFT_LEFT rejected", ContainerAction.SHIFT_LEFT, false),
+                    new ConfirmInputCase("SWAP_OFFHAND rejected", ContainerAction.SWAP_OFFHAND, false),
+                    new ConfirmInputCase("DROP_STACK rejected", ContainerAction.DROP_STACK, false),
+                    new ConfirmInputCase("CLONE rejected", ContainerAction.CLONE, false));
+        }
+
+        record ConfirmInputCase(String label, ContainerAction action, boolean expectedSubmitted) {
+            @Override public String toString() { return label; }
         }
     }
 
@@ -221,9 +256,9 @@ class OrderPlaceCaptureTest {
                     "Price per unit: 3.8 coins",
                     "Order: 100x Fig Log");
             StubContainer container = StubContainer.chest(3).put(CONFIRM_SLOT, confirmStack);
-            ContainerScreen screen = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
+            ScreenContext context = openConfirmationScreen(BazaarScreenType.BUY_ORDER_CONFIRMATION, container);
 
-            eventBus.post(container.click(screen, CONFIRM_SLOT, false));
+            eventBus.post(container.postClick(context, CONFIRM_SLOT));
             assertEquals(1, outbox.pending(profileSession.requireActiveProfile()).size());
 
             eventBus.post(new OrderRejectionEvent.Placement.NotEnoughCoins(
@@ -235,10 +270,9 @@ class OrderPlaceCaptureTest {
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
-    private ContainerScreen openConfirmationScreen(BazaarScreenType screenType, StubContainer container) {
+    private ScreenContext openConfirmationScreen(BazaarScreenType screenType, StubContainer container) {
         ContainerScreen screen = container.asContainerScreen();
-        screenFixture.setCurrentScreen(screen, screenType);
-        return screen;
+        return screenFixture.setCurrentScreen(screen, screenType);
     }
 
     private static ItemStack confirmationStack(String customName, String... loreLines) {

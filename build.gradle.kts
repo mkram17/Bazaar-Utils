@@ -93,8 +93,8 @@ group = property("maven_group")!!
 val versionNumber = property("mod_version").toString().trim()
 val releaseChannel = property("mod_release_channel").toString().trim().ifEmpty { "stable" }.lowercase()
 
-require(releaseChannel in setOf("stable", "beta", "alpha")) {
-    "mod_release_channel must be one of: stable, beta, alpha"
+require(releaseChannel in setOf("stable", "rc", "beta", "alpha")) {
+    "mod_release_channel must be one of: stable, rc, beta, alpha"
 }
 val preReleaseNumber = property("mod_prerelease_number").toString().trim().toIntOrNull()
     ?: error("mod_prerelease_number must be a valid integer")
@@ -102,17 +102,30 @@ val preReleaseNumber = property("mod_prerelease_number").toString().trim().toInt
 require(preReleaseNumber >= 0) {
     "mod_prerelease_number must be >= 0, got $preReleaseNumber"
 }
+require(releaseChannel != "stable" || preReleaseNumber == 0) {
+    "mod_prerelease_number must be 0 when mod_release_channel is stable, got $preReleaseNumber"
+}
 
 val prereleaseSuffix = if (preReleaseNumber == 0) "" else ".$preReleaseNumber"
-val releaseLabel = "$versionNumber-$releaseChannel$prereleaseSuffix"
+val semverVersion = if (releaseChannel == "stable") {
+    versionNumber
+} else {
+    "$versionNumber-$releaseChannel$prereleaseSuffix"
+}
+val jarVersion = "$semverVersion-mc$mcVersion"
 
-version = "$releaseLabel+mc$mcVersion"
+// Valid SemVer 2.0.0 with MC build metadata (ignored in Fabric SemanticVersion precedence)
+version = "$semverVersion+mc$mcVersion"
 
 val mockitoAgent by configurations.creating
 
 dependencies {
     // Mojang Minecraft dependency (no mappings required for 26.1+)
     minecraft("com.mojang:minecraft:${mcVersion}")
+
+    implementation(project(":api"))
+    shadow(project(":api"))
+    annotationProcessor(project(":processor"))
 
     implementation("net.fabricmc:fabric-loader:${deps["fabricLoaderVersion"]}")
     implementation("net.fabricmc.fabric-api:fabric-api:${deps["fabric_api"]}")
@@ -141,7 +154,6 @@ dependencies {
     include("commons-codec:commons-codec:$commonsCodecVersion")
 
     implementation("com.teamresourceful.resourcefulconfig:resourcefulconfig-fabric-$resourcefulConfigVersion")
-    compileOnly("com.terraformersmc:modmenu:$modMenuVersion")
 
     // Project Lombok
     compileOnly("org.projectlombok:lombok:$lombokVersion")
@@ -162,36 +174,34 @@ dependencies {
     implementation("org.danilopianini:gson-extras:$gsonExtrasVersion")
     include("org.danilopianini:gson-extras:$gsonExtrasVersion")
 
-    // Skyblocker for compatibility
-    compileOnly("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
-
     // Owo Lib for lang features
     implementation("io.wispforest:owo-lib:$owoLibVersion")
 
     // Auto Update Library
-    implementation("moe.nea:libautoupdate:$autoUpdateVersion")
-    shadow("moe.nea:libautoupdate:$autoUpdateVersion")
-}
-
-val buildtimeInjectionTask = tasks.register<com.github.mkram17.bazaarutils.build.BuildtimeInjectionTask>("processInitAnnotations") {
-    group = "build"
-    description = "Scans for @RunOnInit @RegisterWidget annotations and injects method calls into their respective methods."
-    // This task should run after compileJava
-    dependsOn(tasks.compileJava)
-    // The input is the output directory of the compileJava task
-    classesDir.set(tasks.compileJava.get().destinationDirectory)
-}
-
-val generateModuleRegistry = tasks.register<com.github.mkram17.bazaarutils.build.ModuleRegistryGeneratingTask>("generateModuleRegistry") {
-    group = "build"
-    sourcesDir.set(rootProject.file("src/main/java"))
-    outputDir.set(layout.buildDirectory.dir("generated/modules"))
-}
-
-sourceSets {
-    main {
-        java.srcDir(generateModuleRegistry.flatMap { it.outputDir })
+    implementation("moe.nea:libautoupdate:$autoUpdateVersion") {
+        exclude(group = "com.google.code.gson")
     }
+    shadow("moe.nea:libautoupdate:$autoUpdateVersion") {
+        exclude(group = "com.google.code.gson")
+    }
+}
+
+val compatSkyblocker by sourceSets.creating {
+    java.srcDir(rootProject.file("src/compat/skyblocker/java"))
+    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+    runtimeClasspath += output + compileClasspath
+}
+
+val compatModmenu by sourceSets.creating {
+    java.srcDir(rootProject.file("src/compat/modmenu/java"))
+    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+    runtimeClasspath += output + compileClasspath
+}
+
+dependencies {
+    "compatSkyblockerCompileOnly"("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
+    "compatSkyblockerAnnotationProcessor"(project(":processor"))
+    "compatModmenuCompileOnly"("com.terraformersmc:modmenu:$modMenuVersion")
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -249,22 +259,36 @@ tasks.register<Test>("testUnit") {
     doFirst { workingDir.mkdirs() }
 }
 
-tasks.classes {
-    dependsOn(buildtimeInjectionTask)
+tasks.jar {
+    archiveVersion.set(jarVersion)
+    archiveClassifier.set("plain")
 }
 
-tasks.jar {
-    enabled = false
+tasks.named<Jar>("sourcesJar") {
+    archiveVersion.set(jarVersion)
 }
 
 tasks.shadowJar {
+    archiveVersion.set(jarVersion)
     archiveClassifier.set("")
 
     configurations = listOf(project.configurations.shadow.get())
+    from(compatSkyblocker.output, compatModmenu.output)
 
-    from("LICENSE") {
+    relocate("moe.nea.libautoupdate", "com.github.mkram17.bazaarutils.deps.libautoupdate")
+
+    filesMatching("META-INF/services/**") {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+    mergeServiceFiles()
+
+    from(rootProject.file("LICENSE")) {
         rename { "${it}_${archiveBaseName.get()}" }
     }
+}
+
+tasks.check {
+    dependsOn(tasks.named("compatSkyblockerClasses"), tasks.named("compatModmenuClasses"))
 }
 
 tasks.assemble {
@@ -272,10 +296,21 @@ tasks.assemble {
 }
 
 loom {
+    mods {
+        maybeCreate("bazaarutils").apply {
+            sourceSet(sourceSets.main.get())
+            sourceSet(compatSkyblocker)
+            sourceSet(compatModmenu)
+        }
+    }
+    runs {
+        remove(getByName("server"))
+    }
     runConfigs.all {
         generateRunConfig.set(true)
         runDirectory.set(layout.projectDirectory.dir("../../run"))
     }
+    nestJars(tasks.shadowJar, configurations.named("include"))
 }
 
 publishMods {
@@ -284,13 +319,13 @@ publishMods {
 
     type = when (releaseChannel) {
         "alpha" -> ALPHA
-        "beta" -> BETA
+        "beta", "rc" -> BETA
         else -> STABLE
     }
     modLoaders.add("fabric")
     changelog = rootProject.file("UPDATES.MD").readText()
-    displayName = "Bazaar Utils v$releaseLabel for $mcVersion"
-    dryRun = true
+    displayName = "Bazaar Utils v$semverVersion for $mcVersion"
+    dryRun.set(providers.gradleProperty("publishDryRun").map(String::toBoolean).orElse(true))
 
     modrinth {
         accessToken = providers.environmentVariable("MODRINTH_TOKEN")
@@ -307,7 +342,7 @@ publishMods {
         tagName = "v" + project.version.toString()
         type = when (releaseChannel) {
             "alpha" -> ALPHA
-            "beta" -> BETA
+            "beta", "rc" -> BETA
             else -> STABLE
         }
     }

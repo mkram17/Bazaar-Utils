@@ -1,13 +1,12 @@
 package com.github.mkram17.bazaarutils.events.bazaar.chat;
 
-import com.github.mkram17.bazaarutils.events.BUListener;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.market.InstantDealChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.FlipAllowedUnitPriceEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
-import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -27,8 +26,8 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  * {@link BazaarChatDispatch}, and posts the resulting {@link BazaarChatEvent}
  * with no further interpretation.
  */
-@Module
-public final class BazaarChatHandler extends BUListener {
+@BazaarUtilsModule
+public final class BazaarChatHandler {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarChatHandler.class);
 
     private static final BazaarChatDispatch DISPATCH = BazaarChatDispatch.builder()

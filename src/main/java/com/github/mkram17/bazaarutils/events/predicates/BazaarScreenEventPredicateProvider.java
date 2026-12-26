@@ -1,14 +1,14 @@
 package com.github.mkram17.bazaarutils.events.predicates;
 
-import com.github.mkram17.bazaarutils.events.RegistrationScope;
-import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
+import com.github.mkram17.bazaarutils.core.module.RegistrationScope;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
-import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenScoped;
 import kotlin.jvm.functions.Function2;
 import net.minecraft.client.gui.screens.Screen;
 import org.jetbrains.annotations.Nullable;
@@ -19,7 +19,6 @@ import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 import java.lang.reflect.Method;
 
 public class BazaarScreenEventPredicateProvider implements EventPredicateProvider {
-
     @Override
     public Function2<SkyBlockEvent, Object, Boolean> getPredicate(Method method) {
         if (!method.isAnnotationPresent(OnlyBazaarScreen.class)) return null;
@@ -75,7 +74,9 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
             return ScreenManager.getInstance().find(sce.getOldScreen()).orElse(null);
         }
 
-        if (event instanceof ContainerLoadedEvent cle) return cle.asContext();
+        if (event instanceof ScreenScoped scoped && scoped.getScreenContext() != null) {
+            return scoped.getScreenContext();
+        }
 
         return ScreenManager.getInstance().currentOrNull();
     }

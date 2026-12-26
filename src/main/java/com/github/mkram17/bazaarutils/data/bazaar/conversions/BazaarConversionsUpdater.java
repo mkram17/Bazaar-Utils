@@ -3,16 +3,16 @@ package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -37,8 +37,8 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Manages the lifecycle of the locally-cached bazaar-resources.json file.
  */
-@PreInitModule
-public final class BazaarConversionsUpdater extends BUListener {
+@BazaarUtilsModule(phase = InitPhase.PRE_INIT)
+public final class BazaarConversionsUpdater implements OnModuleInit {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarConversionsUpdater.class);
 
     @DeveloperTool
@@ -46,6 +46,10 @@ public final class BazaarConversionsUpdater extends BUListener {
             "resources/disable_auto_updates",
             "Disables automatic resource/conversions updates on startup."
     );
+
+    public static boolean isAutoUpdatesDisabled() {
+        return DISABLE_AUTO_UPDATES.get();
+    }
 
     private static final Path MOD_CONFIG_DIR =
             FabricLoader.getInstance().getConfigDir().resolve(BazaarUtils.MOD_ID);
@@ -59,31 +63,19 @@ public final class BazaarConversionsUpdater extends BUListener {
     private static final String GITHUB_API_URL =
             "https://api.github.com/repos/mkram17/Skyblock-Bazaar-Conversions/contents/conversionupdating/bazaar-conversions.json?ref=main";
 
-    public BazaarConversionsUpdater() {}
-
-    public static boolean isAutoUpdatesDisabled() {
-        return DISABLE_AUTO_UPDATES.get();
-    }
-
     @Override
-    protected void registerFabricEvents() {
-        ClientLifecycleEvents.CLIENT_STARTED.register(BazaarConversionsUpdater::initialize);
-    }
-
-    private static void initialize(@NotNull Minecraft client) {
+    public void onModuleInit() {
         LOG.info("Initialising — local path={}", ErrorReport.sanitizePath(LOCAL_RESOURCES_PATH));
-
-        // Read bundled resources on the client thread before going async so startup never blocks on the client executor.
-        Optional<byte[]> prefetchedBundled = !Files.exists(LOCAL_RESOURCES_PATH)
-                ? readBundledBytesSafely(client)
-                : Optional.empty();
 
         CompletableFuture<Void> setup = CompletableFuture.runAsync(() -> {
             try {
                 if (!Files.exists(MOD_CONFIG_DIR)) {
                     Files.createDirectories(MOD_CONFIG_DIR);
                 }
-                copyBundledIfMissing(prefetchedBundled);
+
+                if (!Files.exists(LOCAL_RESOURCES_PATH)) {
+                    copyBundledIfMissing(readBundledClasspathBytes());
+                }
             } catch (IOException exception) {
                 PlayerChat.error(
                         LOG,
@@ -167,6 +159,7 @@ public final class BazaarConversionsUpdater extends BUListener {
 
         if (bundled.isPresent()) {
             Files.write(LOCAL_RESOURCES_PATH, bundled.get());
+
             // SHA unknown for bundled file — force update check on next run
             scheduleMetadataSave("");
         } else {
@@ -214,6 +207,7 @@ public final class BazaarConversionsUpdater extends BUListener {
             } else {
                 LOG.warn("Failed to download resource update", exception);
             }
+
             try {
                 Files.deleteIfExists(tempPath);
             } catch (IOException ex) {
@@ -236,7 +230,7 @@ public final class BazaarConversionsUpdater extends BUListener {
 
         try {
             Minecraft client = Minecraft.getInstance();
-            Optional<byte[]> bundled = client.isSameThread()
+            Optional<byte[]> bundled = (client != null && client.isSameThread())
                     ? readBundledBytesOnClientThread(client)
                     : readBundledClasspathBytes();
 
@@ -253,15 +247,6 @@ public final class BazaarConversionsUpdater extends BUListener {
         }
 
         return new JsonObject();
-    }
-
-    private static @NotNull Optional<byte[]> readBundledBytesSafely(@NotNull Minecraft client) {
-        try {
-            return readBundledBytesOnClientThread(client);
-        } catch (IOException exception) {
-            LOG.warn("Failed to read bundled bazaar-resources.json from resource manager", exception);
-            return Optional.empty();
-        }
     }
 
     private static @NotNull Optional<byte[]> readBundledBytesOnClientThread(@NotNull Minecraft client) throws IOException {
@@ -281,7 +266,7 @@ public final class BazaarConversionsUpdater extends BUListener {
 
     private static void scheduleMetadataSave(@NotNull String resourcesSha) {
         Minecraft client = Minecraft.getInstance();
-        if (client.isSameThread()) {
+        if (client == null || client.isSameThread()) {
             MetadataConfig.RESOURCES_SHA = resourcesSha;
             ConfigUtil.scheduleConfigSave();
         } else {

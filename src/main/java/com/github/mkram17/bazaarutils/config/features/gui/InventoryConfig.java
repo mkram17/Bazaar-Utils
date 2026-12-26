@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigu
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.NumericRestrictBy;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
+import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionFeature;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
@@ -39,6 +40,7 @@ public final class InventoryConfig {
             translation = "bazaarutils.config.inventory.instant_sell_highlight.hint"
     )
     @ConfigOption.Separator(value = "bazaarutils.config.inventory.separator.instant_sell_highlight.label")
+    @ConfigOption.SearchTerm({"instant sell", "insta sell", "highlight"})
     public static boolean INSTANT_SELL_HIGHLIGHT_TOGGLE = true;
 
     @ConfigEntry(
@@ -88,44 +90,44 @@ public final class InventoryConfig {
 
     @ConfigEntry(
             id = "order_status_highlight:settled_color",
-            translation = "bazaarutils.config.inventory.order_status_highlight.settled_color.label"
+            translation = "bazaarutils.config.inventory.order_status_highlight.color.settled.label"
     )
     @Comment(
             value = "The color to highlight orders which have been fully filled or have expired and are awaiting flip or claim.",
-            translation = "bazaarutils.config.inventory.order_status_highlight.settled_color.hint"
+            translation = "bazaarutils.config.inventory.order_status_highlight.color.settled.hint"
     )
     @ConfigOption.Color(alpha = true)
     public static int ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR = 0xFFEEEEEE;
 
     @ConfigEntry(
             id = "order_status_highlight:competitive_color",
-            translation = "bazaarutils.config.inventory.order_status_highlight.competitive_color.label"
+            translation = "bazaarutils.config.inventory.order_status_highlight.color.competitive.label"
     )
     @Comment(
             value = "The color to highlight orders which are the best offer to the market.",
-            translation = "bazaarutils.config.inventory.order_status_highlight.competitive_color.hint"
+            translation = "bazaarutils.config.inventory.order_status_highlight.color.competitive.hint"
     )
     @ConfigOption.Color(alpha = true)
     public static int ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR = 0xFF55FF55;
 
     @ConfigEntry(
             id = "order_status_highlight:matched_color",
-            translation = "bazaarutils.config.inventory.order_status_highlight.matched_color.label"
+            translation = "bazaarutils.config.inventory.order_status_highlight.color.matched.label"
     )
     @Comment(
             value = "The color to highlight orders which match the market price.",
-            translation = "bazaarutils.config.inventory.order_status_highlight.matched_color.hint"
+            translation = "bazaarutils.config.inventory.order_status_highlight.color.matched.hint"
     )
     @ConfigOption.Color(alpha = true)
     public static int ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR = 0xFFFFFF55;
 
     @ConfigEntry(
             id = "order_status_highlight:outbid_color",
-            translation = "bazaarutils.config.inventory.order_status_highlight.outbid_color.label"
+            translation = "bazaarutils.config.inventory.order_status_highlight.color.outbid.label"
     )
     @Comment(
             value = "The color to highlight orders which are below the market price.",
-            translation = "bazaarutils.config.inventory.order_status_highlight.outbid_color.hint"
+            translation = "bazaarutils.config.inventory.order_status_highlight.color.outbid.hint"
     )
     @ConfigOption.Color(alpha = true)
     public static int ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR = 0xFFFF5555;
@@ -141,8 +143,42 @@ public final class InventoryConfig {
                 """,
             translation = "bazaarutils.config.inventory.order_status_highlight.self_outbid.hint"
     )
+    @ConfigOption.SearchTerm({"self outbid", "competitive", "matched"})
     @ShowIf(AdvancedConfigurationMode.class)
     public static boolean ORDER_STATUS_SELF_OUTBID_TOGGLE = false;
+
+    @ConfigEntry(
+            id = "order_coop_highlight",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.label"
+    )
+    @Comment(
+            value = "Highlights Bazaar Orders placed by co-op members so they stand out from your own.",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.hint"
+    )
+    @ConfigOption.Separator(value = "bazaarutils.config.inventory.separator.order_coop_highlight.label")
+    public static boolean ORDER_COOP_HIGHLIGHT_TOGGLE = true;
+
+    @ConfigEntry(
+            id = "order_coop_highlight:style",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.style.label"
+    )
+    @Comment(
+            value = "Determines how the co-op highlight color is rendered on matching order slots.",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.style.hint"
+    )
+    @ShowIf(AdvancedConfigurationMode.class)
+    public static SlotHighlight.HighlightStyle ORDER_COOP_HIGHLIGHT_STYLE = SlotHighlight.HighlightStyle.BORDER;
+
+    @ConfigEntry(
+            id = "order_coop_highlight:color",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.color.label"
+    )
+    @Comment(
+            value = "The color used to highlight orders placed by co-op members.",
+            translation = "bazaarutils.config.inventory.order_coop_highlight.color.hint"
+    )
+    @ConfigOption.Color(alpha = true)
+    public static int ORDER_COOP_HIGHLIGHT_COLOR = 0xFF55FFFF;
 
     @Category(value = "restrictions")
     @ConfigInfo(
@@ -169,7 +205,8 @@ public final class InventoryConfig {
                 value = "The inventory buttons for which restrictions are enabled.",
                 translation = "bazaarutils.config.inventory.restrictions.features.hint"
         )
-        public static RestrictionTarget[] RESTRICTIONS_ENABLED_FEATURES = new RestrictionTarget[]{};
+        @ConfigOption.Select("bazaarutils.ui.selector.select")
+        public static RestrictionFeature[] RESTRICTIONS_ENABLED_FEATURES = new RestrictionFeature[]{};
 
         @ConfigEntry(
                 id = "clicks_required",
@@ -191,21 +228,21 @@ public final class InventoryConfig {
 
         @ConfigEntry(
                 id = "numeric_restrictions",
-                translation = "bazaarutils.config.inventory.restrictions.numeric_restrictions.label"
+                translation = "bazaarutils.config.inventory.restrictions.numeric_rules.label"
         )
         @Comment(
                 value = "Rules checking numeric conditions (e.g., total items or coins) to restrict targeted actions.",
-                translation = "bazaarutils.config.inventory.restrictions.numeric_restrictions.hint"
+                translation = "bazaarutils.config.inventory.restrictions.numeric_rules.hint"
         )
         public static final List<DoubleRestrictionControl> RESTRICTIONS_NUMERIC_RULES = new ArrayList<>(List.of((new DoubleRestrictionControl(NumericRestrictBy.PRICE, 0))));
 
         @ConfigEntry(
                 id = "string_restrictions",
-                translation = "bazaarutils.config.inventory.restrictions.string_restrictions.label"
+                translation = "bazaarutils.config.inventory.restrictions.string_rules.label"
         )
         @Comment(
                 value = "Rules checking specific item names or types to restrict targeted actions.",
-                translation = "bazaarutils.config.inventory.restrictions.string_restrictions.hint"
+                translation = "bazaarutils.config.inventory.restrictions.string_rules.hint"
         )
         public static final List<StringRestrictionControl> RESTRICTIONS_STRING_RULES = new ArrayList<>();
 

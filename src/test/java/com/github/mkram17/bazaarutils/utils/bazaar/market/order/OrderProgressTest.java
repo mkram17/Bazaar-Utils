@@ -289,8 +289,8 @@ class OrderProgressTest {
                     OrderProgress.predicted(40),
                     new OrderProgress(UnitCount.fromItemWire(1_400, "1.4k"), UnitCount.of(500, 450, 550), 1_500)
             }) {
-                JsonElement encoded = OrderProgress.CODEC.encodeStart(JsonOps.INSTANCE, sample).getOrThrow();
-                OrderProgress decoded = OrderProgress.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+                JsonElement encoded = OrderProgressCodec.CODEC.encodeStart(JsonOps.INSTANCE, sample).getOrThrow();
+                OrderProgress decoded = OrderProgressCodec.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
                 assertEquals(sample, decoded);
             }
         }

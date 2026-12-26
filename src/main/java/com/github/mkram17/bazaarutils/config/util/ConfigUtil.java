@@ -3,11 +3,13 @@ package com.github.mkram17.bazaarutils.config.util;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
-import com.github.mkram17.bazaarutils.events.BUListener;
-import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.PreInitModule;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.gson.JsonObject;
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigScreen;
@@ -16,15 +18,13 @@ import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
 import com.teamresourceful.resourcefulconfig.client.ConfigScreen;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -39,12 +39,16 @@ public final class ConfigUtil {
 
     public static final Map<Integer, UnaryOperator<JsonObject>> PATCHES = ConfigPatches.loadPatches();
 
-    private static final AtomicBoolean CONFIG_SAVE_SCHEDULED = new AtomicBoolean(false);
-
-    private ConfigUtil() {}
-
     /** {@code MetadataConfig}'s category id — internal bookkeeping that a reset must leave alone. */
     private static final String METADATA_CATEGORY = "metadata_config";
+
+    private static final AtomicBoolean CONFIG_SAVE_SCHEDULED = new AtomicBoolean(false);
+
+    /** Ensures scheduled config edits are written to disk before client shutdown. */
+    @BazaarUtilsBinding(priority = Priority.HIGH)
+    public static final OnClientStopping ON_STOPPING = ignored -> flushPendingSaveSafely();
+
+    private ConfigUtil() {}
 
     public static @NotNull Screen createGUI(@NotNull Screen parent) {
         return ResourcefulConfigScreen.make(BazaarUtils.CONFIG)
@@ -105,8 +109,8 @@ public final class ConfigUtil {
 
                     if (confirmed && parent instanceof ConfigScreen screen) screen.updateOptions();
                 },
-                Component.translatable("bazaarutils.config.reset_config.confirm.title"),
-                Component.translatable("bazaarutils.config.reset_config.confirm.message")
+                Component.translatable("bazaarutils.config.general.reset.confirm.title"),
+                Component.translatable("bazaarutils.config.general.reset.confirm.message")
         ));
     }
 
@@ -127,31 +131,9 @@ public final class ConfigUtil {
         }
     }
 
-    /** Ensures scheduled config edits are written to disk before client shutdown. */
-    @PreInitModule
-    public static final class ShutdownFlushListener extends BUListener {
-        @Override
-        protected void registerFabricEvents() {
-            ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
-                try {
-                    flushPendingSave();
-                } catch (Exception e) {
-                    PlayerChat.errorSilent(
-                            LOG,
-                            "config-shutdown-flush",
-                            "Failed to flush pending config save during client shutdown",
-                            e,
-                            ErrorReport.create());
-                }
-            });
-        }
-    }
-
-    /** Returns widgets appended by build-injected RegisterWidget factories. */
-    public static @NotNull List<AbstractWidget> getWidgets(){
-        List<AbstractWidget> widgets = new ArrayList<>();
-        //automatically added using @RegisterWidget annotation
-        return widgets;
+    /** Returns fresh widgets materialized by every registered {@code OnRegisterHudWidgets} module. */
+    public static @NotNull List<AbstractWidget> getWidgets() {
+        return OnRegisterHudWidgets.materializeWidgets();
     }
 
     public static @NotNull ResourcefulConfig register(@NotNull Configurator configurator) {
@@ -175,5 +157,18 @@ public final class ConfigUtil {
         );
 
         return configurator.getConfig(BUConfig.class);
+    }
+
+    private static void flushPendingSaveSafely() {
+        try {
+            flushPendingSave();
+        } catch (Exception exception) {
+            PlayerChat.errorSilent(
+                    LOG,
+                    "config-shutdown-flush",
+                    "Failed to flush pending config save during client shutdown",
+                    exception,
+                    ErrorReport.create());
+        }
     }
 }
