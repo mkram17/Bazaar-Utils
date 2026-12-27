@@ -330,7 +330,8 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             SlotIndexResult indexed = indexVisible(orders);
             LiveView next = new LiveView(generation.incrementAndGet(), storageVersion, key, indexed.bySlot(), orders);
             if (liveCache.compareAndSet(cached, next)) {
-                reportCollisions(indexed.collisions(), key, orders);
+                String latestScreenId = snapshots.latest().map(OrdersSnapshot::screenId).orElse(null);
+                reportCollisions(indexed.collisions(), key, orders, latestScreenId);
             }
             return next;
         }
@@ -355,7 +356,11 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
                     collisions == null ? List.of() : List.copyOf(collisions));
         }
 
-        private static void reportCollisions(@NotNull List<SlotCollision> collisions, @Nullable ProfileKey key, @NotNull List<Order> orders) {
+        private static void reportCollisions(
+                @NotNull List<SlotCollision> collisions,
+                @Nullable ProfileKey key,
+                @NotNull List<Order> orders,
+                @Nullable String latestScreenId) {
             if (collisions.isEmpty()) return;
 
             long visibleActionableCount = orders.stream()
@@ -364,18 +369,20 @@ public final class RenderedOrdersAPI extends BUListener implements ScreenConstra
             String profileName = key != null ? key.profileName() : "<none>";
 
             for (SlotCollision collision : collisions) {
+                ErrorReport report = ErrorReport.create()
+                        .field("slot", collision.slot())
+                        .field("profile", profileName)
+                        .field("existing", collision.existing())
+                        .field("replacement", collision.replacement())
+                        .field("visibleActionableCount", visibleActionableCount)
+                        .field("totalOrdersCount", orders.size())
+                        .field("latestScreenId", latestScreenId != null ? latestScreenId : "none")
+                        .attach(DebugDumpTopic.RESOLUTION, DebugDumpTopic.REQUESTS);
                 PlayerChat.error(
                         LOG,
                         "rendered-orders-slot-collision",
                         "Duplicate Orders screen slot collision detected at slot #" + collision.slot(),
-                        ErrorReport.create()
-                                .field("slot", collision.slot())
-                                .field("profile", profileName)
-                                .field("existing", collision.existing())
-                                .field("replacement", collision.replacement())
-                                .field("visibleActionableCount", visibleActionableCount)
-                                .field("totalOrdersCount", orders.size())
-                                .attach(DebugDumpTopic.RESOLUTION));
+                        report);
             }
         }
 

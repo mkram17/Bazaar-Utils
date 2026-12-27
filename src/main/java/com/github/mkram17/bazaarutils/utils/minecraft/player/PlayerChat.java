@@ -24,9 +24,12 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 public final class PlayerChat {
     public static final URI DISCORD_URI = URI.create(BazaarUtils.DISCORD_LINK);
@@ -48,6 +51,8 @@ public final class PlayerChat {
 
     private static final int RETRY_DELAY_TICKS = 100;
     private static final Duration ERROR_BANNER_COOLDOWN = Duration.ofSeconds(10);
+    private static final Duration ERROR_REPORT_WINDOW = Duration.ofSeconds(30);
+    private static final int MAX_REPORTS_PER_KEY_PER_WINDOW = 4;
     private static final int MAX_TRACKED_COOLDOWNS = 256;
     private static final int MAX_PENDING_ERRORS = 64;
     private static final int MAX_MESSAGE_RETRY_ATTEMPTS = 6;
@@ -176,6 +181,9 @@ public final class PlayerChat {
         private final LoadingCache<String, ThrottleState> throttledMessages = CacheBuilder.newBuilder()
                 .maximumSize(MAX_TRACKED_COOLDOWNS)
                 .build(CacheLoader.from(ignored -> new ThrottleState()));
+        private final LoadingCache<String, ReportCaptureWindow> reportCaptureWindows = CacheBuilder.newBuilder()
+                .maximumSize(MAX_TRACKED_COOLDOWNS)
+                .build(CacheLoader.from(ignored -> new ReportCaptureWindow()));
 
         // Accessed strictly inside client.execute(...) / tick callbacks on the client thread.
         private final Cache<String, Boolean> errorCooldowns;
@@ -347,14 +355,26 @@ public final class PlayerChat {
 
             Minecraft client = Minecraft.getInstance();
             Runnable handle = () -> {
-                if (!tryAcquireErrorCooldown(sourceKey)) return;
+                boolean canNotifyChat = notifyChat
+                        && !areErrorNotificationsDisabled()
+                        && tryAcquireErrorCooldown(sourceKey);
 
-                String dumpId = captureErrorReport(log, sourceKey, bannerMessage, cause, report);
-                if (dumpId != null) {
-                    log.info("Saved error report {} (source={})", dumpId, sourceKey);
+                String dumpId = null;
+                if (report != null) {
+                    ReportCaptureWindow window = reportCaptureWindows.getUnchecked(sourceKey);
+                    String signature = reportSignature(bannerMessage, cause);
+                    if (window.tryAcquire(ticker.read(), ERROR_REPORT_WINDOW.toNanos(), signature)) {
+                        dumpId = captureErrorReport(log, sourceKey, bannerMessage, cause, report);
+                        if (dumpId != null) {
+                            window.recordDumpId(dumpId);
+                            log.info("Saved error report {} (source={})", dumpId, sourceKey);
+                        }
+                    } else if (canNotifyChat) {
+                        dumpId = window.lastDumpId();
+                    }
                 }
 
-                if (notifyChat && !areErrorNotificationsDisabled()) {
+                if (canNotifyChat) {
                     sendErrorMessage(sourceKey, buildErrorBanner(bannerMessage, dumpId));
                 }
             };
@@ -485,6 +505,45 @@ public final class PlayerChat {
                 .expireAfterWrite(ERROR_BANNER_COOLDOWN)
                 .ticker(ticker)
                 .build();
+    }
+
+    private static @NotNull String reportSignature(@NotNull String message, @Nullable Throwable cause) {
+        if (cause == null) return message;
+        return message + "\0" + cause.getClass().getName() + ":" + Objects.toString(cause.getMessage(), "");
+    }
+
+    private static final class ReportCaptureWindow {
+        private long windowStartNanos;
+        private boolean initialized;
+        private int capturedCount;
+        private final Set<String> seenSignatures = new HashSet<>();
+        private @Nullable String lastDumpId;
+
+        synchronized boolean tryAcquire(long nowNanos, long windowNanos, @NotNull String signature) {
+            if (!initialized || (nowNanos - windowStartNanos) >= windowNanos) {
+                initialized = true;
+                windowStartNanos = nowNanos;
+                capturedCount = 0;
+                seenSignatures.clear();
+                lastDumpId = null;
+            }
+            if (capturedCount >= MAX_REPORTS_PER_KEY_PER_WINDOW) {
+                return false;
+            }
+            if (!seenSignatures.add(signature)) {
+                return false;
+            }
+            capturedCount++;
+            return true;
+        }
+
+        synchronized void recordDumpId(@NotNull String dumpId) {
+            this.lastDumpId = dumpId;
+        }
+
+        synchronized @Nullable String lastDumpId() {
+            return lastDumpId;
+        }
     }
 
     private static final class ThrottleState {

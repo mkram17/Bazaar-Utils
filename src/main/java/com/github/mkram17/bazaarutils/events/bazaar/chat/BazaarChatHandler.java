@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEve
 import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -65,7 +66,9 @@ public final class BazaarChatHandler extends BUListener {
                     "bazaar-chat-parse",
                     "Failed to parse numeric values in Bazaar chat message",
                     exception,
-                    ErrorReport.create().field("chat", message));
+                    ErrorReport.create()
+                            .field("chat", message)
+                            .attach(DebugDumpTopic.REQUESTS));
         }
     }
 }

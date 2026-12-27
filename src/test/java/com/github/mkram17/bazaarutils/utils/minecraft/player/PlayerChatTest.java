@@ -29,10 +29,12 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.quality.Strictness;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 
@@ -311,8 +313,19 @@ class PlayerChatTest {
         }
 
         @Test
-        @DisplayName("logs all errors within cooldown while sending chat banner and storing report once per 10s")
+        @DisplayName("decouples bounded distinct disk captures from the 10s chat banner cooldown")
         void logsAllErrorsWithinCooldownAndNotifiesOncePerInterval() {
+            AtomicInteger dumpSeq = new AtomicInteger();
+            errorReports.when(() -> ErrorReportStorage.store(anyString(), anyString(), anyString()))
+                    .thenAnswer(invocation -> new CapturedDump(
+                            "dump-" + dumpSeq.incrementAndGet(),
+                            CapturedDump.Kind.ERROR,
+                            invocation.getArgument(0),
+                            invocation.getArgument(1),
+                            0L,
+                            0,
+                            Path.of("dump.md")));
+
             var messages = IntStream.rangeClosed(1, 20)
                     .mapToObj(attempt -> "Fetch failure (failures=" + attempt + ")")
                     .toList();
@@ -327,27 +340,68 @@ class PlayerChatTest {
 
             verify(logger, times(20)).error(messageCaptor.capture(), eq(cause));
             assertEquals(messages, messageCaptor.getAllValues());
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(1));
+            // Up to 4 distinct reports saved inside the 30s window while only 1 chat banner fires inside 10s.
+            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
             verify(player, times(1)).sendSystemMessage(any(Component.class));
 
             clearInvocations(logger, player);
 
-            // Different source key has an independent cooldown window.
+            // Different source key has an independent banner cooldown and report window.
             chat.error(logger, "OtherSource", "Separate failure", cause);
             errorReports.verify(() -> ErrorReportStorage.store(eq("OtherSource"), eq("Separate failure"), anyString()), times(1));
             verify(player).sendSystemMessage(argThat(component -> component.getString().contains("Separate failure")));
 
             clearInvocations(logger, player);
 
-            // Advance 10 seconds -> SOURCE_KEY cooldown expires.
+            // Advance 10s -> banner cooldown expires, but 30s report window is still capped at 4 (reuses last dump id).
             nanos.addAndGet(Duration.ofSeconds(10).toNanos());
+            chat.error(logger, SOURCE_KEY, "Still failing after 10s", cause);
+
+            verify(logger).error("Still failing after 10s", cause);
+            verify(player).sendSystemMessage(argThat(component ->
+                    component.getString().contains("Still failing after 10s")
+                            && component.getString().contains("[Copy report]")));
+            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
+
+            clearInvocations(logger, player);
+
+            // Advance another 20s (30s total) -> report window resets and captures again.
+            nanos.addAndGet(Duration.ofSeconds(20).toNanos());
             chat.error(logger, SOURCE_KEY, "Recovered then failed", cause);
 
             InOrder postCooldownOrder = Mockito.inOrder(logger, player);
             postCooldownOrder.verify(logger).error("Recovered then failed", cause);
             postCooldownOrder.verify(player).sendSystemMessage(
                     argThat(component -> component.getString().contains("Recovered then failed")));
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(2));
+            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(5));
+        }
+
+        @Test
+        @DisplayName("deduplicates identical error message and cause within the 30s report window")
+        void deduplicatesIdenticalErrorsWithinReportWindow() {
+            for (int i = 0; i < 20; i++) {
+                chat.error(logger, SOURCE_KEY, "Repeated boom", cause);
+            }
+
+            verify(logger, times(20)).error("Repeated boom", cause);
+            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Repeated boom"), anyString()), times(1));
+            verify(player, times(1)).sendSystemMessage(any(Component.class));
+        }
+
+        @Test
+        @DisplayName("errorSilent bursts capture up to 4 distinct reports without consuming banner cooldown")
+        void errorSilentBurstDoesNotConsumeBannerCooldown() {
+            for (int i = 1; i <= 6; i++) {
+                chat.errorSilent(logger, SOURCE_KEY, "Silent failure " + i, cause);
+            }
+
+            verify(logger, times(6)).error(anyString(), eq(cause));
+            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
+            verifyNoInteractions(player);
+
+            // A subsequent visible error under the same key still gets its immediate chat banner.
+            chat.error(logger, SOURCE_KEY, "Visible failure", cause);
+            verify(player, times(1)).sendSystemMessage(argThat(c -> c.getString().contains("Visible failure")));
         }
 
         @Test
