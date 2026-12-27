@@ -337,7 +337,8 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             int fillGap = Math.max(0, targetClaimed - liveTarget.filledAmount());
 
             if (fillGap > 0) {
-                var filled = liveTarget.withConfirmedFill(fillGap, origin);
+                int confirmedGap = Math.max(0, targetClaimed - liveTarget.progress().confirmedFilledAmount());
+                var filled = liveTarget.withConfirmedFill(confirmedGap, origin);
                 var claimed = filled.withClaim(claimedVolume, origin);
                 var transaction = TransactionType.of(liveTarget.side(), TransactionType.Method.ORDER);
 
