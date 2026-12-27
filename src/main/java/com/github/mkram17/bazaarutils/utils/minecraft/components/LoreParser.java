@@ -56,7 +56,7 @@ public final class LoreParser {
             try {
                 return Optional.of(parseDouble(raw));
             } catch (NumberFormatException e) {
-                LOG.warn("Failed to parse double from lore ({}): {}", errorContext, raw, e);
+                LOG.warn("Failed to parse double from lore ({}): '{}' | lore=\"{}\"", errorContext, raw, joined(stack), e);
 
                 return Optional.empty();
             }
@@ -68,7 +68,7 @@ public final class LoreParser {
             try {
                 return Optional.of(parseInt(raw));
             } catch (NumberFormatException e) {
-                LOG.warn("Failed to parse int from lore ({}): {}", errorContext, raw, e);
+                LOG.warn("Failed to parse int from lore ({}): '{}' | lore=\"{}\"", errorContext, raw, joined(stack), e);
 
                 return Optional.empty();
             }
