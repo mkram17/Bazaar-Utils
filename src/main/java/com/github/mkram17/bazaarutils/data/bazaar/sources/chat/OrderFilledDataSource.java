@@ -167,7 +167,8 @@ public final class OrderFilledDataSource extends BUListener {
         // Unfilled volume the book was never decremented for — reconciliation hadn't
         // caught up, or this message beat the player's next Orders screen open.
         int unaccounted = target.unfilledAmount();
-        var filled = target.withConfirmedFill(unaccounted, origin);
+        int confirmedUnfilled = target.originalAmount() - target.progress().confirmedFilledAmount();
+        var filled = target.withConfirmedFill(confirmedUnfilled, origin);
 
         LOG.debug("Filled (Δunaccounted={}): {}", unaccounted, filled);
 
