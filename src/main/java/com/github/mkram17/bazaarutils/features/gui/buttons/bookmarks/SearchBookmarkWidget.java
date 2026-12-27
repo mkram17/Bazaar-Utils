@@ -95,7 +95,7 @@ public class SearchBookmarkWidget {
     }
 
     public static void onWidgetLeftClick(@NotNull Bookmark bookmark) {
-        PlayerController.playSound(ItemButton.BUTTON_SOUND, ItemButton.BUTTON_VOLUME);
+        PlayerController.playSound(ItemButton.DEFAULT_CLICK_SOUND);
 
         Optional<Integer> inventorySlot = SlotLookup.findScreenSlotByProductId(bookmark.productId());
 

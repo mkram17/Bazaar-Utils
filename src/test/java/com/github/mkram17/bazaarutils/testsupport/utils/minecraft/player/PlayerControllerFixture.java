@@ -1,7 +1,11 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -19,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 
 /**
  * Typed recording fixture isolating static {@link PlayerController} calls so unit tests
@@ -27,6 +32,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 public final class PlayerControllerFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final List<String> commands = new CopyOnWriteArrayList<>();
     private final List<SoundEventCall> playedSoundEvents = new CopyOnWriteArrayList<>();
+    private final List<SoundHolder> playedSoundHolders = new CopyOnWriteArrayList<>();
+    private final List<SoundCall> playedSounds = new CopyOnWriteArrayList<>();
+    private final List<SoundCall> playedPreviews = new CopyOnWriteArrayList<>();
+    private final List<SoundInstance> stoppedSounds = new CopyOnWriteArrayList<>();
 
     private @Nullable MockedStatic<PlayerController> controllerMock;
 
@@ -57,6 +66,10 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
             commands.add(invocation.getArgument(0, String.class));
             return null;
         });
+        mock.when(() -> PlayerController.playSound(any(SoundHolder.class))).thenAnswer(invocation -> {
+            playedSoundHolders.add(invocation.getArgument(0, SoundHolder.class));
+            return null;
+        });
         mock.when(() -> PlayerController.playSound(any(SoundEvent.class), anyFloat())).thenAnswer(invocation -> {
             playedSoundEvents.add(new SoundEventCall(
                     invocation.getArgument(0, SoundEvent.class),
@@ -70,6 +83,55 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
                     invocation.getArgument(1, Float.class)));
             return null;
         });
+        mock.when(() -> PlayerController.playSound(
+                any(SoundEvent.class), anyFloat(), anyFloat(), any(AudioSource.class)))
+                .thenAnswer(invocation -> {
+                    SoundEvent event = invocation.getArgument(0, SoundEvent.class);
+                    playedSounds.add(new SoundCall(
+                            event.location(),
+                            invocation.getArgument(1, Float.class),
+                            invocation.getArgument(2, Float.class),
+                            invocation.getArgument(3, AudioSource.class)));
+                    return null;
+                });
+        mock.when(() -> PlayerController.playSound(
+                any(Holder.class), anyFloat(), anyFloat(), any(AudioSource.class)))
+                .thenAnswer(invocation -> {
+                    Holder<SoundEvent> holder = invocation.getArgument(0, Holder.class);
+                    playedSounds.add(new SoundCall(
+                            holder.value().location(),
+                            invocation.getArgument(1, Float.class),
+                            invocation.getArgument(2, Float.class),
+                            invocation.getArgument(3, AudioSource.class)));
+                    return null;
+                });
+        mock.when(() -> PlayerController.playSound(
+                any(Identifier.class), anyFloat(), anyFloat(), any(AudioSource.class)))
+                .thenAnswer(invocation -> {
+                    playedSounds.add(new SoundCall(
+                            invocation.getArgument(0, Identifier.class),
+                            invocation.getArgument(1, Float.class),
+                            invocation.getArgument(2, Float.class),
+                            invocation.getArgument(3, AudioSource.class)));
+                    return null;
+                });
+        mock.when(() -> PlayerController.playSoundPreview(
+                any(Identifier.class), anyFloat(), anyFloat(), any(AudioSource.class)))
+                .thenAnswer(invocation -> {
+                    playedPreviews.add(new SoundCall(
+                            invocation.getArgument(0, Identifier.class),
+                            invocation.getArgument(1, Float.class),
+                            invocation.getArgument(2, Float.class),
+                            invocation.getArgument(3, AudioSource.class)));
+                    return null;
+                });
+        mock.when(() -> PlayerController.stopSound(nullable(SoundInstance.class))).thenAnswer(invocation -> {
+            SoundInstance instance = invocation.getArgument(0, SoundInstance.class);
+            if (instance != null) {
+                stoppedSounds.add(instance);
+            }
+            return null;
+        });
         this.controllerMock = mock;
     }
 
@@ -81,9 +143,29 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
         return List.copyOf(playedSoundEvents);
     }
 
+    public @NotNull List<SoundHolder> playedSoundHolders() {
+        return List.copyOf(playedSoundHolders);
+    }
+
+    public @NotNull List<SoundCall> playedSounds() {
+        return List.copyOf(playedSounds);
+    }
+
+    public @NotNull List<SoundCall> playedPreviews() {
+        return List.copyOf(playedPreviews);
+    }
+
+    public @NotNull List<SoundInstance> stoppedSounds() {
+        return List.copyOf(stoppedSounds);
+    }
+
     public void clear() {
         commands.clear();
         playedSoundEvents.clear();
+        playedSoundHolders.clear();
+        playedSounds.clear();
+        playedPreviews.clear();
+        stoppedSounds.clear();
     }
 
     public void assertNoCommands() {
@@ -92,8 +174,9 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
 
     public void assertNoSounds() {
         assertTrue(
-                playedSoundEvents.isEmpty(),
-                () -> "Expected no PlayerController.playSound calls but recorded: " + playedSoundEvents);
+                playedSoundEvents.isEmpty() && playedSoundHolders.isEmpty() && playedSounds.isEmpty(),
+                () -> "Expected no PlayerController.playSound calls but recorded: holders="
+                        + playedSoundHolders + ", sounds=" + playedSounds + ", events=" + playedSoundEvents);
     }
 
     public @NotNull MockedStatic<PlayerController> mock() {
@@ -128,4 +211,6 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
     // ── Nested Types ──────────────────────────────────────────────────────
 
     public record SoundEventCall(@NotNull SoundEvent sound, float volume) {}
+
+    public record SoundCall(@NotNull Identifier soundId, float volume, float pitch, @NotNull AudioSource source) {}
 }
