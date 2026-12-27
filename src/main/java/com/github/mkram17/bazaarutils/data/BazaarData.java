@@ -14,6 +14,7 @@ import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -34,8 +35,9 @@ public final class BazaarData {
     private static volatile long lastSnapshotTs = -1;
     private static volatile long lastFetchWallClock = -1;
 
-    private static volatile ScheduledFuture<?> scheduledTask;
+    private static ScheduledFuture<?> scheduledTask;
     private static final Object SCHED_LOCK = new Object();
+    private static volatile boolean stopping;
 
     private static final AtomicInteger consecutiveIdenticalSnapshots = new AtomicInteger(0);
     private static final AtomicInteger consecutiveFailures = new AtomicInteger(0);
@@ -53,9 +55,20 @@ public final class BazaarData {
         PlayerActionUtil.notifyAll("BazaarData initialized (simple fixed-interval poller). Base=" + BASE_INTERVAL_MS + "ms", Util.notificationTypes.BAZAARDATA);
     }
 
+    public static void stopPolling() {
+        synchronized (SCHED_LOCK) {
+            stopping = true;
+            if (scheduledTask != null) {
+                scheduledTask.cancel(false);
+            }
+        }
+    }
 
     private static void scheduleFetch(long delayMs) {
         synchronized (SCHED_LOCK) {
+            if (stopping) {
+                return;
+            }
             if (scheduledTask != null && !scheduledTask.isDone()) {
                 scheduledTask.cancel(false);
             }
@@ -73,8 +86,18 @@ public final class BazaarData {
     }
 
     private static void fetchOnce() {
-        lastFetchWallClock = System.currentTimeMillis();
-        APIUtils.API.getSkyBlockBazaar().whenComplete((reply, throwable) -> {
+        CompletableFuture<SkyBlockBazaarReply> request;
+        synchronized (SCHED_LOCK) {
+            if (stopping) {
+                return;
+            }
+            lastFetchWallClock = System.currentTimeMillis();
+            request = APIUtils.API.getSkyBlockBazaar();
+        }
+        request.whenComplete((reply, throwable) -> {
+            if (stopping) {
+                return;
+            }
             if (throwable != null) {
                 consecutiveFailures.incrementAndGet();
                 PlayerActionUtil.notifyAll("Fetch failure (" + throwable.getClass().getSimpleName() + "). Retry in " + FAILURE_RETRY_MS + "ms (failures=" + consecutiveFailures.get() + ")", Util.notificationTypes.BAZAARDATA);

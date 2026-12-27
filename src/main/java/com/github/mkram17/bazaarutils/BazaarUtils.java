@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.data.APIUtils;
+import com.github.mkram17.bazaarutils.data.BazaarData;
 import com.github.mkram17.bazaarutils.events.handlers.BUListener;
 import com.github.mkram17.bazaarutils.features.Bookmark;
 import com.github.mkram17.bazaarutils.misc.BUCompatibilityHelper;
@@ -12,6 +14,7 @@ import meteordevelopment.orbit.EventBus;
 import meteordevelopment.orbit.IEventBus;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModMetadata;
@@ -53,6 +56,12 @@ public class BazaarUtils implements ClientModInitializer {
         subscribeEvents();
         registerCommands();
         setDefaultValues();
+
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            BazaarData.stopPolling();
+            BUExecutorService.shutdownNow();
+            APIUtils.API.shutdown();
+        });
     }
 
     private static void registerDataComponents() {
