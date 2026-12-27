@@ -102,7 +102,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             return PADDING * 2 + SEARCH_HEIGHT + SPACING + LIST_HEIGHT;
         }
 
-        private void togglePreview(@Nullable Identifier soundId) {
+        private void togglePreview(@NotNull Identifier soundId) {
             boolean samePlaying = Objects.equals(activePreviewId, soundId) && isPreviewPlaying(soundId);
             stopActivePreview();
             if (samePlaying) return;
@@ -111,7 +111,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             activePreviewId = activePreview != null ? soundId : null;
         }
 
-        private boolean isPreviewPlaying(@Nullable Identifier soundId) {
+        private boolean isPreviewPlaying(@NotNull Identifier soundId) {
             if (!Objects.equals(activePreviewId, soundId) || activePreview == null) return false;
             if (!PlayerController.isSoundActive(activePreview)) {
                 activePreview = null;
@@ -205,6 +205,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
                 }
             }
 
+            soundList.contentHeight = cursorY;
             if (targetRowY >= 0) {
                 int centeredY = Math.max(0, targetRowY - (LIST_HEIGHT - SoundCell.HEIGHT) / 2);
                 soundList.scrollToPixel(centeredY);
@@ -334,6 +335,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         private final Consumer<String> onStickyHeaderClick;
 
         private @Nullable SoundCategoryHeader activeStickyHeader;
+        private int contentHeight;
         private int stickyY;
         private int stickyContentWidth;
 
@@ -360,14 +362,6 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             double delta = current - Math.max(0, targetY);
             super.mouseScrolled(0, 0, 0, delta / 10.0);
             updateLastHeight();
-        }
-
-        private int computeTotalContentHeight() {
-            int total = 0;
-            for (Item item : this.items) {
-                total += item.getHeight();
-            }
-            return total;
         }
 
         private void resolveStickyHeader() {
@@ -426,8 +420,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
 
         @Override
         public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
-            int totalHeight = computeTotalContentHeight();
-            boolean showsScrollBar = totalHeight > getHeight();
+            boolean showsScrollBar = contentHeight > getHeight();
             this.stickyContentWidth = getWidth() - (showsScrollBar ? SCROLLBAR_RESERVE : 0);
 
             updateLastHeight();
@@ -435,7 +428,6 @@ public class SoundOptionWidget extends SelectorOptionWidget {
 
             super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTicks);
 
-            resolveStickyHeader();
             if (activeStickyHeader != null) {
                 boolean hovered = isOverStickyHeader(mouseX, mouseY);
                 graphics.enableScissor(getX(), getY(), getX() + stickyContentWidth, getY() + getHeight());

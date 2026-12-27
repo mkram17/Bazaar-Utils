@@ -43,9 +43,12 @@ public final class PlayerController {
     }
 
     public static void playSound(@NotNull SoundHolder holder) {
-        holder.resolveSound().ifPresent(soundId ->
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
+
+        client.execute(() -> holder.resolveSound().ifPresent(soundId ->
                 playSound(soundId, holder.getSoundVolume(), holder.getSoundPitch(), holder.getAudioSource())
-        );
+        ));
     }
 
     public static void playSound(@NotNull SoundEvent sound, float volume) {

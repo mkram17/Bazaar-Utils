@@ -224,7 +224,7 @@ public final class SoundsRepo {
         return event != null ? event.location().toString() : "";
     }
 
-    private static @Nullable Snapshot snapshot() {
+    private static @NotNull Snapshot snapshot() {
         Minecraft client = Minecraft.getInstance();
         SoundManager soundManager = client != null ? client.getSoundManager() : null;
         Collection<Identifier> available = soundManager != null ? soundManager.getAvailableSounds() : null;
@@ -254,7 +254,7 @@ public final class SoundsRepo {
         return fallback;
     }
 
-    private static @Nullable Snapshot buildFromSoundManager(@NotNull SoundManager soundManager, @NotNull Collection<Identifier> available, @NotNull Language language) {
+    private static @NotNull Snapshot buildFromSoundManager(@NotNull SoundManager soundManager, @NotNull Collection<Identifier> available, @NotNull Language language) {
         List<SoundEntry> entries = available.stream()
                 .filter(id -> !SoundManager.EMPTY_SOUND_LOCATION.equals(id)
                         && !SoundManager.INTENTIONALLY_EMPTY_SOUND_LOCATION.equals(id))

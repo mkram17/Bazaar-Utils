@@ -22,7 +22,7 @@ public record SoundEntry(
         @Nullable Component subtitle,
         @NotNull String searchText
 ) {
-    public static @Nullable SoundEntry of(@NotNull Identifier id, @Nullable Component subtitle) {
+    public static @NotNull SoundEntry of(@NotNull Identifier id, @Nullable Component subtitle) {
         String canonicalId = id.toString();
         boolean isVanilla = Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace());
         String path = id.getPath();

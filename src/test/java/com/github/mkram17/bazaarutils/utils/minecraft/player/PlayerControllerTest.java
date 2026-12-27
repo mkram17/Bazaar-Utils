@@ -171,6 +171,17 @@ class PlayerControllerTest {
     @DisplayName("Sound playback and retries")
     class SoundPlaybackAndRetries {
         @Test
+        @DisplayName("resolves the sound holder only on the client queue")
+        void defersSoundResolutionToClient() {
+            SoundHolder holder = mock(SoundHolder.class);
+            PlayerController.playSound(holder);
+
+            verifyNoInteractions(holder);
+            drainClientTasks();
+            verify(holder).resolveSound();
+        }
+
+        @Test
         @DisplayName("does nothing for a silent SoundHolder")
         void ignoresSilentHolder() {
             PlayerController.playSound(SoundCue.silent());
