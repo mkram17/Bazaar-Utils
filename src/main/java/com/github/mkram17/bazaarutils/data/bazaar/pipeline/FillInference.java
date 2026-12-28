@@ -296,11 +296,13 @@ public final class FillInference {
      * A price group whose level still exists. Requires {@code expected} to cover
      * {@code level}'s occupancy under {@link PriceLevel#ownershipBasis()} — since
      * extra external volume or orders mean we cannot tell whose volume moved.
-     * Because storage already reflects any direct fill attribution committed earlier
-     * in this batch, {@code expected.minVolume() - level.totalVolume()} is the
-     * guaranteed lower-bound shortfall to distribute via {@link #allocateFifo} —
-     * symmetric with {@link PriceLevel.Occupancy#covers} ({@code expected.maxVolume() >= level.totalVolume()}),
-     * preventing phantom fill inference while an exact book level sits inside a truncated order's rounding band.
+     * Uses {@code expected.minVolume() > level.totalVolume()} as the trust-band gate
+     * — symmetric with {@link PriceLevel.Occupancy#covers} ({@code expected.maxVolume() >= level.totalVolume()}) —
+     * so an exact book level sitting inside a truncated order's rounding band never triggers
+     * phantom inference. Once strictly below {@code expected.minVolume()}, distributes the
+     * full nominal shortfall {@code expected.totalVolume() - level.totalVolume()} via
+     * {@link #allocateFifo} so predicted fills reconcile directly to {@code level.totalVolume()}
+     * without leaving a truncation-slack overhang.
      */
     private static @NotNull List<InferredFill> inferVolumeDelta(
             @NotNull PriceGroup group, @NotNull List<Order> sorted, @NotNull PriceLevel<?> level,
@@ -316,8 +318,7 @@ public final class FillInference {
             return List.of();
         }
 
-        long totalDelta = expected.minVolume() - level.totalVolume();
-        if (totalDelta <= 0) {
+        if (expected.minVolume() <= level.totalVolume()) {
             LOG.trace("{} {} no shortfall @ {} ({} order(s), expectedMin={} level={})",
                     sample.productId(), sample.side(),
                     Describable.price(group.price()),
@@ -326,6 +327,7 @@ public final class FillInference {
             return List.of();
         }
 
+        long totalDelta = expected.totalVolume() - level.totalVolume();
         LOG.debug("Inferred fill: {} {} level delta @ {}, {} order(s), Δ{}",
                 sample.productId(), sample.side(),
                 Describable.price(group.price()), sorted.size(), totalDelta);
