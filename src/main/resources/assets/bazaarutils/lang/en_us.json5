@@ -292,6 +292,16 @@
             ") to signal modification.",
           ],
         },
+        "data_policy.{}": {
+          "separator.{}": {
+            "label": "Data Policy",
+            "hint": "Controls how long recorded Bazaar activity history is retained locally per profile.",
+          },
+          "activity_retention_days.{}": {
+            "label": "Activity Retention (Days)",
+            "hint": "How many days recorded Bazaar activity is kept before being pruned (minimum 2 days / 48 hours, maximum 365 days).",
+          },
+        },
         "reset.{}": {
           "label": "Reset All Settings",
           "hint": "Restores every setting to its default value without clearing bookmarks, tracked orders, or daily limits.",
@@ -608,10 +618,6 @@
               { "translate": "bazaarutils.ref.daily_bazaar_limit" },
               " in tradeable orders/offers per day.",
             ],
-          },
-          "reset.{}": {
-            "label": "Daily Order Limits",
-            "hint": "Clears locally tracked daily order volume for the current profile.",
           },
         },
         "user_orders.{}": {

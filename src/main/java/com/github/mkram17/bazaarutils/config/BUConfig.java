@@ -116,6 +116,26 @@ public final class BUConfig {
     @ConfigOption.SearchTerm({"indicator", "mark", "lore", "modified"})
     public static ModifyIndicator MODIFY_INDICATOR = ModifyIndicator.AT_MODIFICATION;
 
+    @ConfigEntry(
+            id = "activity_retention_days",
+            translation = "bazaarutils.config.general.data_policy.activity_retention_days.label"
+    )
+    @Comment(
+            value = "How many days recorded Bazaar activity is kept before being pruned (minimum 2 days / 48 hours, maximum 365 days).",
+            translation = "bazaarutils.config.general.data_policy.activity_retention_days.hint"
+    )
+    @ConfigOption.Separator(
+            value = "bazaarutils.config.general.data_policy.separator.label",
+            description = "bazaarutils.config.general.data_policy.separator.hint"
+    )
+    @ConfigOption.Range(min = 2, max = 365)
+    @ConfigOption.SearchTerm({"activity", "retention", "history", "prune", "data", "policy", "days"})
+    public static int ACTIVITY_RETENTION_DAYS = 14;
+
+    public static long activityRetentionMs() {
+        return Math.clamp(ACTIVITY_RETENTION_DAYS, 2, 365) * 86_400_000L;
+    }
+
     @ConfigButton(
             text = "bazaarutils.ui.action.reset",
             title = "bazaarutils.config.general.reset.label"

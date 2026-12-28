@@ -1,13 +1,9 @@
 package com.github.mkram17.bazaarutils.config.features.gui;
 
-import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
-import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
-import com.github.mkram17.bazaarutils.features.gui.overlays.BazaarLimitsVisualizer;
 import com.github.mkram17.bazaarutils.features.gui.overlays.UserOrdersOverlay;
 
 import com.teamresourceful.resourcefulconfig.api.annotations.Category;
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
-import com.teamresourceful.resourcefulconfig.api.annotations.ConfigButton;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigInfo;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
@@ -38,14 +34,6 @@ public class OverlaysConfig {
     @ConfigOption.Separator(value = "bazaarutils.config.overlays.bazaar_limits.separator.label")
     @ConfigOption.SearchTerm({"limit", "daily limit", "15b", "15,000,000,000", "coins"})
     public static boolean BAZAAR_LIMITS_VISUALIZER_TOGGLE = true;
-
-    @ConfigButton(
-            text = "bazaarutils.ui.action.reset",
-            title = "bazaarutils.config.overlays.bazaar_limits.reset.label"
-    )
-    @Comment("bazaarutils.config.overlays.bazaar_limits.reset.hint")
-    @ShowIf(AdvancedConfigurationMode.class)
-    public static final Runnable RESET_LIMITS_BUTTON = BazaarLimitsVisualizer::resetLimits;
 
     @ConfigEntry(
             id = "user_orders_overlay",
