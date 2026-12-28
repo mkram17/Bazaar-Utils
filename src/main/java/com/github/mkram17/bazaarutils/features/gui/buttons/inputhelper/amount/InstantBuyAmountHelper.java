@@ -1,17 +1,17 @@
 package com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.amount;
 
-import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.config.util.api.SlotProviders;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ContainerSlot;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
+import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionOptionParser;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInventoryLookup;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.InstantLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
@@ -29,6 +29,8 @@ import java.util.stream.IntStream;
 @Getter
 @ConfigObject
 public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount implements ListEntryInfoProvider {
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.INSTANT_BUY);
+
     @ConfigEntry(
             id = "item_id",
             translation = "bazaarutils.config.buttons.button.container.item_id.label"
@@ -62,7 +64,7 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
     @Comment(
             value = """
                     The strategy with which to calculate the amount value.
-                    
+
                     MAX: Will order the maximum amount you may order considering the action (instant, order).
                     FIXED: Will order whatever amount you've configured below.
                     """,
@@ -83,25 +85,23 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
 
     public TransactionType transactionType = TransactionType.INSTANT_BUY;
 
-    @Override
-    public ItemRef getItemRef() {
-        return ItemRef.of(this::getItemId);
+    public InstantBuyAmountHelper(int slotIndex) {
+        super("Instant Buy Amount Helper", InstantLayouts.Buy.INSTANCE);
+        this.slotIndex = slotIndex;
     }
 
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.INSTANT_BUY);
+    public InstantBuyAmountHelper() {
+        this(getNextSlotIndex());
+    }
 
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
         return SCREENS;
     }
 
-    public InstantBuyAmountHelper(int slotIndex) {
-        super("Instant Buy Amount Helper", BazaarSlots.INSTANT_BUY.INPUT_CUSTOM_AMOUNT.slot);
-        this.slotIndex = slotIndex;
-    }
-
-    public InstantBuyAmountHelper() {
-        this(getNextSlotIndex());
+    @Override
+    public ItemRef getItemRef() {
+        return ItemRef.of(this::getItemId);
     }
 
     @Override
@@ -111,11 +111,11 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
 
     @Override
     protected OptionalInt computeMaxValue(TransactionAmount.TransactionState state) {
-        return OptionalInt.of(SlotLookup.getInventoryItem(state.container(), BazaarSlots.INSTANT_BUY.INPUT_FILLING_AMOUNT.slot)
+        return OptionalInt.of(InstantLayouts.Buy.INSTANCE.resolve(state.context(), InstantLayouts.Buy.FILL_INVENTORY_SIGN)
                 .map(ItemInfo::itemStack)
-                .flatMap(TransactionPageLayout::findOptionAmount)
+                .flatMap(TransactionOptionParser::findOptionAmount)
                 .map(value -> (int) Math.floor(value))
-                .orElseGet(() -> SlotLookup.remainingInventoryCapacity(
+                .orElseGet(() -> BazaarInventoryLookup.remainingInventoryCapacity(
                         state.playerInventory(),
                         state.productItem().itemStack(),
                         state.productInfo().getProductId())));

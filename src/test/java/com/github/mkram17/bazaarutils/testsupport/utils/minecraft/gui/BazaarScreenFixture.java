@@ -211,6 +211,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
     private static MockedStatic<ScreenManager> routeScreenManager(@NotNull AtomicReference<ScreenManager> managerRef) {
         MockedStatic<ScreenManager> mock = Mockito.mockStatic(ScreenManager.class);
         mock.when(ScreenManager::getInstance).thenAnswer(invocation -> managerRef.get());
+        mock.when(() -> ScreenManager.screenId(Mockito.any())).thenCallRealMethod();
         return mock;
     }
 

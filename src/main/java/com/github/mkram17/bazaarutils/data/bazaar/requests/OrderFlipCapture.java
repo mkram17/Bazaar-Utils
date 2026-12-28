@@ -17,7 +17,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirm
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedFlipPrice;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.TransactionPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrderOptionsLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -56,7 +56,7 @@ public final class OrderFlipCapture extends BUListener implements ScreenConstrai
         ScreenContext context = ScreenManager.getInstance().find(event.getOldScreen()).orElse(null);
 
         ParsedFlipPrice parsedPrice = Optional.ofNullable(context)
-                .flatMap(TransactionPageLayout::getFlipSignLines)
+                .flatMap(OrderOptionsLayouts.FlipPriceSign.INSTANCE::readLines)
                 .map(TransactionConfirmationParser::parseFlipPrice)
                 .orElse(ParsedFlipPrice.Empty.INSTANCE);
 

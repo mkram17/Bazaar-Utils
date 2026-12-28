@@ -30,6 +30,10 @@ public final class MinecraftClientReflection {
         setPublicField(AbstractContainerMenu.class, "slots", target, slots);
     }
 
+    public static void setMenuContainerId(@NotNull AbstractContainerMenu target, int containerId) {
+        setPublicField(AbstractContainerMenu.class, "containerId", target, containerId);
+    }
+
     // ── Internal Helpers ──────────────────────────────────────────────────
 
     private static void setPublicField(

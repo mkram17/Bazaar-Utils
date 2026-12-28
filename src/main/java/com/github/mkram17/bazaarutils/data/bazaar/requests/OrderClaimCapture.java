@@ -7,21 +7,17 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
-import com.github.mkram17.bazaarutils.events.minecraft.SlotInteractionEvent;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInventoryLookup;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.SlotLookup;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
@@ -49,18 +45,19 @@ public final class OrderClaimCapture extends BUListener implements ScreenConstra
         return SCREENS;
     }
 
-    @Subscription(priority = Priority.LOW)
+    @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onOrderClick(@NotNull SlotInteractionEvent event) {
-        if (!event.isContainerClick() || event.getSlot().getItem().isEmpty()) return;
+    private void onOrderClick(@NotNull ContainerActionEvent.Post event) {
+        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) {
+            return;
+        }
 
-        Order order = RenderedOrdersAPI.get(event.getSlot().getContainerSlot()).orElse(null);
+        int slotIndex = event.getContainerSlot().orElse(-1);
+        Order order = RenderedOrdersAPI.get(slotIndex).orElse(null);
         if (order == null) return;
 
-        boolean sackClaimable = event.isShiftLeftClick()
-                && PageOrderParser.isSackClaimable(event.getSlot().getItem());
-        OrdersPageLayout.ClickAction action = OrdersPageLayout.classifyClick(order, event, sackClaimable);
+        OrdersPageLayout.ClickAction action = OrdersPageLayout.classifyClick(order, event.getInteraction());
         if (action == null) return;
 
         OrderRequest.Claim claim = buildClaim(order, action, event);
@@ -72,10 +69,38 @@ public final class OrderClaimCapture extends BUListener implements ScreenConstra
         OrderRequestAPI.submit(key, claim);
     }
 
+    @Subscription
+    @OnlyOnSkyBlock
+    @OnlyBazaarScreen(useConstraintsInterface = true)
+    private void onClaimAllCoinsClick(@NotNull ContainerActionEvent.Post event) {
+        if (!OrdersPageLayout.CLAIM_ALL_COINS.accepts(event.getInteraction())) {
+            return;
+        }
+
+        ProfileKey key = ProfileKey.current().orElse(null);
+        if (key == null) return;
+
+        long now = System.currentTimeMillis();
+        UserOrdersStorage.active(key).stream()
+                .filter(Order::isSellOffer)
+                .filter(Order::hasUnclaimedFill)
+                .sorted(OrdersPageGrid.BY_DISPLAY_ORDER)
+                .forEach(order -> OrderRequestAPI.submit(
+                        key,
+                        new OrderRequest.Claim(UUID.randomUUID(), now, order, OptionalInt.of(order.unclaimedFilled()))));
+    }
+
+    @Subscription
+    @OnlyOnSkyBlock
+    private void onClaimRejected(@NotNull OrderRejectionEvent.Claim event) {
+        ProfileKey.current()
+                .ifPresent(key -> OrderRequestAPI.abort(key, OrderRequest.Claim.class, event.message));
+    }
+
     private static @Nullable OrderRequest.Claim buildClaim(
             @NotNull Order order,
             @NotNull OrdersPageLayout.ClickAction action,
-            @NotNull SlotInteractionEvent event) {
+            @NotNull ContainerActionEvent.Post event) {
         return switch (action) {
             case OPTIONS -> null;
             case CLAIM_TO_SACKS -> new OrderRequest.Claim(
@@ -91,9 +116,9 @@ public final class OrderClaimCapture extends BUListener implements ScreenConstra
                 var player = Minecraft.getInstance().player;
                 if (player == null) yield null;
 
-                int free = SlotLookup.remainingInventoryCapacity(
+                int free = BazaarInventoryLookup.remainingInventoryCapacity(
                         player.getInventory(),
-                        event.getSlot().getItem(),
+                        event.getItem(),
                         order.productId());
                 if (free <= 0) {
                     LOG.debug("Claim click captured with full inventory (no-inventory-space): {}", order);
@@ -108,37 +133,5 @@ public final class OrderClaimCapture extends BUListener implements ScreenConstra
                         order, OptionalInt.of(Math.min(order.unclaimedFilled(), free)));
             }
         };
-    }
-
-    @Subscription(priority = Priority.LOW)
-    @OnlyOnSkyBlock
-    @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onClaimAllCoinsClick(@NotNull SlotInteractionEvent event) {
-        if (!event.isContainerClick()) return;
-
-        ScreenContext context = ScreenManager.getInstance().current().orElse(null);
-        if (context == null) return;
-
-        ItemInfo hopper = OrdersPageLayout.getClaimAllCoinsItem(context).orElse(null);
-        if (hopper == null || hopper.slotIndex() != event.getSlot().getContainerSlot()) return;
-
-        ProfileKey key = ProfileKey.current().orElse(null);
-        if (key == null) return;
-
-        long now = System.currentTimeMillis();
-        UserOrdersStorage.active(key).stream()
-                .filter(Order::isSellOffer)
-                .filter(Order::hasUnclaimedFill)
-                .sorted(OrdersPageLayout.BY_DISPLAY_ORDER)
-                .forEach(order -> OrderRequestAPI.submit(
-                        key,
-                        new OrderRequest.Claim(UUID.randomUUID(), now, order, OptionalInt.of(order.unclaimedFilled()))));
-    }
-
-    @Subscription
-    @OnlyOnSkyBlock
-    private void onClaimRejected(@NotNull OrderRejectionEvent.Claim event) {
-        ProfileKey.current()
-                .ifPresent(key -> OrderRequestAPI.abort(key, OrderRequest.Claim.class, event.message));
     }
 }

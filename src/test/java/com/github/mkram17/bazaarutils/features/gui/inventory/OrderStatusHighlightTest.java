@@ -18,8 +18,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -305,7 +305,7 @@ class OrderStatusHighlightTest {
             config.setOrderStatusHighlightEnabled(false);
             assertFalse(modifier.isEnabled());
 
-            assertEquals(EnumSet.of(AbstractItemModifier.ModifierSource.CONTAINER), modifier.getModifierSources());
+            assertEquals(EnumSet.of(SlotZone.TOP_CONTAINER), modifier.getSlotZones());
             Screen dummy = Mockito.mock(Screen.class, Mockito.withSettings().stubOnly());
             assertTrue(modifier.screenConstraints().matches(new ScreenContext(dummy, BazaarScreenType.ORDERS_PAGE)));
             assertFalse(modifier.screenConstraints().matches(new ScreenContext(dummy, BazaarScreenType.MAIN_PAGE)));

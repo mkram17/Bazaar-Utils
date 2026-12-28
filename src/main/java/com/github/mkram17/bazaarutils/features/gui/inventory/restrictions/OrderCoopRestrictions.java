@@ -9,10 +9,12 @@ import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.MultiRestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,8 +25,6 @@ import java.util.Optional;
 
 @ItemModifier
 public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestrictions.OrderCoopState> {
-    public record OrderCoopState(@NotNull Map<ItemInfo, Order> ordersByItem) {}
-
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
 
     public OrderCoopRestrictions() {
@@ -38,6 +38,11 @@ public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestr
     }
 
     @Override
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+        return SCREENS;
+    }
+
+    @Override
     protected int getClicksOverride() {
         return InventoryConfig.RestrictionRules.RESTRICTIONS_CLICKS_OVERRIDE;
     }
@@ -48,13 +53,13 @@ public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestr
     }
 
     @Override
-    public ScreenMatcher<BazaarScreenType> screenConstraints() {
-        return SCREENS;
+    protected String getMessagePrefix() {
+        return "Co-op order protected:";
     }
 
     @Override
-    protected String getMessagePrefix() {
-        return "Co-op order protected:";
+    protected boolean isActionGated(@NotNull ContainerAction action) {
+        return OrdersPageLayout.ORDER_GRID.acceptsAction(action);
     }
 
     @Override
@@ -92,4 +97,6 @@ public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestr
 
         return restrictions;
     }
+
+    public record OrderCoopState(@NotNull Map<ItemInfo, Order> ordersByItem) {}
 }

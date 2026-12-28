@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigu
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrderOptionsLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
@@ -28,6 +28,8 @@ import java.util.stream.IntStream;
 @Getter
 @ConfigObject
 public class FlipOrderPriceHelper extends SignInputHelper.TransactionFlip implements ListEntryInfoProvider {
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.COMPLETED_BUY_ORDER_OPTIONS);
+
     @ConfigEntry(
             id = "item_id",
             translation = "bazaarutils.config.buttons.button.container.item_id.label"
@@ -102,26 +104,24 @@ public class FlipOrderPriceHelper extends SignInputHelper.TransactionFlip implem
 
     public TransactionType transactionType = TransactionType.SELL_OFFER;
 
-    @Override
-    public ItemRef getItemRef() {
-        return ItemRef.of(this::getItemId);
-    }
-
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.COMPLETED_BUY_ORDER_OPTIONS);
-
-    @Override
-    public ScreenMatcher<BazaarScreenType> screenConstraints() {
-        return SCREENS;
-    }
-
     public FlipOrderPriceHelper(int slotIndex, @NotNull PricingPosition pricingPosition) {
-        super("Flip Order Price Helper", BazaarSlots.ORDER_OPTIONS.FLIP_FILLED_BUY_ORDER.slot);
+        super("Flip Order Price Helper", OrderOptionsLayouts.CompletedBuyOrder.INSTANCE);
         this.slotIndex = slotIndex;
         this.pricingPosition = pricingPosition;
     }
 
     public FlipOrderPriceHelper() {
         this(getNextSlotIndex(), PricingPosition.COMPETITIVE);
+    }
+
+    @Override
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+        return SCREENS;
+    }
+
+    @Override
+    public ItemRef getItemRef() {
+        return ItemRef.of(this::getItemId);
     }
 
     @Override

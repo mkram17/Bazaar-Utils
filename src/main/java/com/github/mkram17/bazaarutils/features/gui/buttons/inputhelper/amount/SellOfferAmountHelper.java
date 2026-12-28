@@ -1,16 +1,16 @@
 package com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.amount;
 
-import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.config.util.api.SlotProviders;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ContainerSlot;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
+import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.SellOfferLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
-import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
@@ -22,13 +22,14 @@ import lombok.Getter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
 @Getter
 @ConfigObject
 public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount implements ListEntryInfoProvider {
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.SELL_OFFER_AMOUNT);
+
     @ConfigEntry(
             id = "item_id",
             translation = "bazaarutils.config.buttons.button.container.item_id.label"
@@ -62,7 +63,7 @@ public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount imp
     @Comment(
             value = """
                     The strategy with which to calculate the amount value.
-                    
+
                     MAX: Will order the maximum amount you may order considering the action (instant, order).
                     FIXED: Will order whatever amount you've configured below.
                     """,
@@ -83,25 +84,23 @@ public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount imp
 
     public TransactionType transactionType = TransactionType.SELL_OFFER;
 
-    @Override
-    public ItemRef getItemRef() {
-        return ItemRef.of(this::getItemId);
+    public SellOfferAmountHelper(int slotIndex) {
+        super("Sell Offer Amount Helper", SellOfferLayouts.Amount.INSTANCE);
+        this.slotIndex = slotIndex;
     }
 
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.SELL_OFFER_AMOUNT);
+    public SellOfferAmountHelper() {
+        this(getNextSlotIndex());
+    }
 
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
         return SCREENS;
     }
 
-    public SellOfferAmountHelper(int slotIndex) {
-        super("Sell Offer Amount Helper", BazaarSlots.SELL_OFFER.INPUT_CUSTOM_AMOUNT.slot);
-        this.slotIndex = slotIndex;
-    }
-
-    public SellOfferAmountHelper() {
-        this(getNextSlotIndex());
+    @Override
+    public ItemRef getItemRef() {
+        return ItemRef.of(this::getItemId);
     }
 
     @Override

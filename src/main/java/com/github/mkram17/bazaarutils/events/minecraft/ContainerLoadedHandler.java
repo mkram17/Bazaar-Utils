@@ -8,12 +8,12 @@ import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -62,7 +62,7 @@ public final class ContainerLoadedHandler extends BUListener {
                     List<Slot> playerSlots = new ArrayList<>();
 
                     for (Slot slot : chest.slots) {
-                        if (slot.container instanceof Inventory) {
+                        if (SlotZone.of(slot, slot.index).isPlayerInventory()) {
                             playerSlots.add(slot);
                         } else {
                             containerSlots.add(slot);

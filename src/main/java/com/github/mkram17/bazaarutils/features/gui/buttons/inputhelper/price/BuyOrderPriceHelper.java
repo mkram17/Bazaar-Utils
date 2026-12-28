@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigu
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarSlots;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.BuyOrderLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
@@ -28,6 +28,8 @@ import java.util.stream.IntStream;
 @Getter
 @ConfigObject
 public class BuyOrderPriceHelper extends SignInputHelper.TransactionCost implements ListEntryInfoProvider {
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.BUY_ORDER_PRICE);
+
     @ConfigEntry(
             id = "item_id",
             translation = "bazaarutils.config.buttons.button.container.item_id.label"
@@ -61,7 +63,7 @@ public class BuyOrderPriceHelper extends SignInputHelper.TransactionCost impleme
     @Comment(
             value = """
                     The strategy with which to calculate the price to bid per item
-                    
+
                     COMPETITIVE: The bid will be +0.1 the current best offer on the market
                     MATCHED: The bid will be equal to that of the current best offer on the market
                     OUTBID: The bid will be -0.1 the current best offer on the market
@@ -102,26 +104,24 @@ public class BuyOrderPriceHelper extends SignInputHelper.TransactionCost impleme
 
     public TransactionType transactionType = TransactionType.BUY_ORDER;
 
-    @Override
-    public ItemRef getItemRef() {
-        return ItemRef.of(this::getItemId);
-    }
-
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.BUY_ORDER_PRICE);
-
-    @Override
-    public ScreenMatcher<BazaarScreenType> screenConstraints() {
-        return SCREENS;
-    }
-
     public BuyOrderPriceHelper(int slotIndex, @NotNull PricingPosition pricingPosition) {
-        super("Buy Order Price Helper", BazaarSlots.BUY_ORDER.INPUT_CUSTOM_PRICE.slot);
+        super("Buy Order Price Helper", BuyOrderLayouts.Price.INSTANCE);
         this.slotIndex = slotIndex;
         this.pricingPosition = pricingPosition;
     }
 
     public BuyOrderPriceHelper() {
         this(getNextSlotIndex(), PricingPosition.COMPETITIVE);
+    }
+
+    @Override
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+        return SCREENS;
+    }
+
+    @Override
+    public ItemRef getItemRef() {
+        return ItemRef.of(this::getItemId);
     }
 
     @Override

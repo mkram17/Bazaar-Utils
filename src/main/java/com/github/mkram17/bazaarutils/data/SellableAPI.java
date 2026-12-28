@@ -12,28 +12,26 @@ import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.InstantSellParser;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.SellSacksParser;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarLayouts;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.SellableLayout;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import com.github.mkram17.bazaarutils.utils.BoundedHistory;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.DebugScreenSnapshot;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
-import com.mojang.blaze3d.platform.InputConstants;
-import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.InstantSellParser;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.SellSacksParser;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.SellablePageLayout;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
-import com.github.mkram17.bazaarutils.utils.BoundedHistory;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
@@ -53,9 +51,19 @@ import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 import tech.thatgravyboat.skyblockapi.api.events.screen.PlayerInventoryChangeEvent;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenKeyPressedEvent;
+import com.mojang.blaze3d.platform.InputConstants;
 import tech.thatgravyboat.skyblockapi.api.profile.items.sacks.SacksAPI;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -78,6 +86,178 @@ import java.util.stream.Collectors;
  */
 @Module
 public final class SellableAPI extends BUListener implements ScreenConstrained {
+    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(SellableLayout.class);
+    private static final AtomicReference<SellDataState> STATE = new AtomicReference<>(SellDataState.empty());
+    private static final int SNAPSHOT_CAPACITY = 16;
+    private static final BoundedHistory.Keyed<String, SellableSnapshot> SNAPSHOTS = BoundedHistory.keyed(SNAPSHOT_CAPACITY, SellableSnapshot::screenId);
+
+    @DeveloperTool
+    public static final DebugToggle SELLABLE_SCREEN_DUMP = DeveloperTools.toggle(
+            "dumps/sellable_screen",
+            "Enables pressing F9 on Sellable screens to copy a JSON snapshot to the clipboard."
+    );
+
+    @DebugDump
+    public static final DebugDumpEntry DUMP = DebugDumpTopic.SCREEN_SELLABLE.keyedScreen(
+            SNAPSHOTS.readOnly(),
+            SellableAPI::captureActiveSnapshot
+    );
+
+    @Override
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+        return SCREENS;
+    }
+
+    @Subscription(priority = Priority.HIGH)
+    @OnlyOnSkyBlock
+    @OnlyBazaarScreen(useConstraintsInterface = true)
+    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+        clearAll();
+
+        var keyOpt = ProfileKey.current();
+        var context = event.asContext();
+
+        BazaarLayouts.as(context, SellableLayout.class).ifPresent(layout -> {
+            layout.resolveInstantSell(context).ifPresent(info -> {
+                InstantSell.parse(info, context, keyOpt);
+                Targets.parse(event, InstantSell.orders(), TransactionType.INSTANT_SELL);
+
+                if (context.is(BazaarScreenType.MAIN_PAGE) || context.is(BazaarScreenType.SEARCH_PAGE)) {
+                    InstantSell.otherItems().ifPresent(other -> Targets.parseOtherItems(event, other.volume(), TransactionType.INSTANT_SELL));
+                }
+            });
+
+            layout.resolveSellSacks(context).ifPresent(SellSacks::parse);
+        });
+
+        SNAPSHOTS.record(snapshotOf(
+                STATE.get(),
+                ScreenManager.getInstance().currentScreenId().orElse(ScreenManager.UNKNOWN_SCREEN_ID),
+                context.type().map(ScreenType::name).orElse(null),
+                event.getTitle()));
+    }
+
+    @Subscription(priority = Priority.HIGH)
+    @OnlyOnSkyBlock
+    private void onInventoryChange(@NotNull PlayerInventoryChangeEvent event) {
+        if (!InstantSell.hasResult()) return;
+
+        ItemStack item = event.getItem();
+        if (Targets.containsKey(item)) return;
+
+        ProductInfo product = ProductInfo.fromItemStack(item).orElse(null);
+        if (product == null) return;
+
+        if (InstantSell.orders().stream().anyMatch(order -> order.getProductId().equals(product.getProductId()))) {
+            Targets.stamp(item, TransactionType.INSTANT_SELL);
+            return;
+        }
+
+        if (InstantSell.otherItems().isPresent()) {
+            var current = ScreenManager.getInstance().currentOrNull();
+            if (current != null && (current.is(BazaarScreenType.MAIN_PAGE) || current.is(BazaarScreenType.SEARCH_PAGE))) {
+                if (Targets.hasActiveBuyOrders(product)) {
+                    Targets.stamp(item, TransactionType.INSTANT_SELL);
+                }
+            }
+        }
+    }
+
+    @Subscription
+    private void onScreenChange(@NotNull ScreenChangeEvent.Post ignored) {
+        clearAll();
+    }
+
+    @Subscription(priority = Priority.HIGH)
+    private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+        clearAll();
+        SNAPSHOTS.clear();
+    }
+
+    @Subscription
+    @OnlyOnSkyBlock
+    @OnlyBazaarScreen(useConstraintsInterface = true)
+    private void onDumpHotkey(@NotNull ScreenKeyPressedEvent.Pre event) {
+        if (event.getKey() != InputConstants.KEY_F9 || !SELLABLE_SCREEN_DUMP.get()) return;
+
+        event.cancel();
+        SessionDumpStorage.copySnapshot(
+                DebugDumpTopic.SCREEN_SELLABLE,
+                SellableSnapshot.CODEC,
+                captureActiveSnapshot()
+        );
+    }
+
+    private static @NotNull Optional<SellableSnapshot> captureActiveSnapshot() {
+        ScreenContext context = ScreenManager.getInstance().current()
+                .filter(SCREENS::matches)
+                .orElse(null);
+        if (context == null) return Optional.empty();
+
+        String screenId = ScreenManager.screenId(context.screen());
+        if (SNAPSHOTS.find(screenId).isEmpty()) return Optional.empty();
+
+        String screenType = context.type().map(ScreenType::name).orElse(null);
+        String title = Util.stripFormatCodes(ContainerManager.getTitle().orElse(""));
+        return Optional.of(snapshotOf(STATE.get(), screenId, screenType, title));
+    }
+
+    private void clearAll() {
+        STATE.set(SellDataState.empty());
+    }
+
+    private static @NotNull List<TargetEntry> captureTargets(@NotNull Map<ItemStack, TransactionType> targets) {
+        if (targets.isEmpty()) return List.of();
+
+        IdentityHashMap<ItemStack, Integer> slotByStack = new IdentityHashMap<>();
+        var player = Minecraft.getInstance().player;
+        if (player != null) {
+            var inventory = player.getInventory();
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                ItemStack stack = inventory.getItem(i);
+                if (!stack.isEmpty()) {
+                    slotByStack.putIfAbsent(stack, i);
+                }
+            }
+        }
+
+        List<TargetEntry> captured = new ArrayList<>(targets.size());
+        for (Map.Entry<ItemStack, TransactionType> entry : targets.entrySet()) {
+            ItemStack stack = entry.getKey();
+            TransactionType txType = entry.getValue();
+            if (stack == null || txType == null) continue;
+
+            int slot = slotByStack.getOrDefault(stack, -1);
+            String productId = ProductInfo.fromItemStack(stack).map(ProductInfo::getProductId).orElse("UNKNOWN");
+            String displayName = Util.stripFormatCodes(stack.getHoverName().getString());
+            captured.add(new TargetEntry(slot, productId, displayName, stack.getCount(), txType));
+        }
+
+        captured.sort(Comparator
+                .comparingInt((TargetEntry target) -> target.slot() >= 0 ? target.slot() : Integer.MAX_VALUE)
+                .thenComparing(TargetEntry::productId)
+                .thenComparing(Comparator.comparingInt(TargetEntry::count).reversed()));
+        return List.copyOf(captured);
+    }
+
+    private static @NotNull SellableSnapshot snapshotOf(
+            @NotNull SellDataState state,
+            @NotNull String screenId,
+            @Nullable String screenType,
+            @NotNull String title) {
+        return new SellableSnapshot(
+                screenId,
+                screenType,
+                title,
+                System.currentTimeMillis(),
+                state.instantSell(),
+                state.sellSacks(),
+                state.observedTax(),
+                captureTargets(state.targets()));
+    }
+
+
+
     private record SellDataState(
             @Nullable SellableItemList instantSell,
             @Nullable SellableItemList sellSacks,
@@ -127,6 +307,26 @@ public final class SellableAPI extends BUListener implements ScreenConstrained {
             @Nullable TaxRate observedTax,
             @NotNull List<TargetEntry> targets
     ) implements DebugScreenSnapshot {
+        public static final Codec<SellableSnapshot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.STRING.fieldOf("screenId").forGetter(SellableSnapshot::screenId),
+                Codec.STRING.optionalFieldOf("screenType").forGetter(snapshot -> Optional.ofNullable(snapshot.screenType())),
+                Codec.STRING.fieldOf("title").forGetter(SellableSnapshot::title),
+                Codec.LONG.fieldOf("capturedAtMs").forGetter(SellableSnapshot::capturedAtMs),
+                SellableItemList.CODEC.optionalFieldOf("instantSell").forGetter(snapshot -> Optional.ofNullable(snapshot.instantSell())),
+                SellableItemList.CODEC.optionalFieldOf("sellSacks").forGetter(snapshot -> Optional.ofNullable(snapshot.sellSacks())),
+                TaxRate.CODEC.optionalFieldOf("observedTax").forGetter(snapshot -> Optional.ofNullable(snapshot.observedTax())),
+                TargetEntry.CODEC.listOf().fieldOf("targets").forGetter(SellableSnapshot::targets)
+        ).apply(instance, (screenId, screenType, title, capturedAtMs, instantSell, sellSacks, observedTax, targets) ->
+                new SellableSnapshot(
+                        screenId,
+                        screenType.orElse(null),
+                        title,
+                        capturedAtMs,
+                        instantSell.orElse(null),
+                        sellSacks.orElse(null),
+                        observedTax.orElse(null),
+                        targets)));
+
         public SellableSnapshot {
             targets = List.copyOf(targets);
         }
@@ -189,109 +389,7 @@ public final class SellableAPI extends BUListener implements ScreenConstrained {
                         otherItems.volume(), Describable.formatPrice(otherItems.totalValue()))));
             });
         }
-
-        public static final Codec<SellableSnapshot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.STRING.fieldOf("screenId").forGetter(SellableSnapshot::screenId),
-                Codec.STRING.optionalFieldOf("screenType").forGetter(snapshot -> Optional.ofNullable(snapshot.screenType())),
-                Codec.STRING.fieldOf("title").forGetter(SellableSnapshot::title),
-                Codec.LONG.fieldOf("capturedAtMs").forGetter(SellableSnapshot::capturedAtMs),
-                SellableItemList.CODEC.optionalFieldOf("instantSell").forGetter(snapshot -> Optional.ofNullable(snapshot.instantSell())),
-                SellableItemList.CODEC.optionalFieldOf("sellSacks").forGetter(snapshot -> Optional.ofNullable(snapshot.sellSacks())),
-                TaxRate.CODEC.optionalFieldOf("observedTax").forGetter(snapshot -> Optional.ofNullable(snapshot.observedTax())),
-                TargetEntry.CODEC.listOf().fieldOf("targets").forGetter(SellableSnapshot::targets)
-        ).apply(instance, (screenId, screenType, title, capturedAtMs, instantSell, sellSacks, observedTax, targets) ->
-                new SellableSnapshot(
-                        screenId,
-                        screenType.orElse(null),
-                        title,
-                        capturedAtMs,
-                        instantSell.orElse(null),
-                        sellSacks.orElse(null),
-                        observedTax.orElse(null),
-                        targets)));
     }
-
-    private static final AtomicReference<SellDataState> STATE = new AtomicReference<>(SellDataState.empty());
-    private static final int SNAPSHOT_CAPACITY = 16;
-    private static final BoundedHistory.Keyed<String, SellableSnapshot> SNAPSHOTS = BoundedHistory.keyed(SNAPSHOT_CAPACITY, SellableSnapshot::screenId);
-
-    private static @NotNull List<TargetEntry> captureTargets(@NotNull Map<ItemStack, TransactionType> targets) {
-        if (targets.isEmpty()) return List.of();
-
-        IdentityHashMap<ItemStack, Integer> slotByStack = new IdentityHashMap<>();
-        var player = Minecraft.getInstance().player;
-        if (player != null) {
-            var inventory = player.getInventory();
-            for (int i = 0; i < inventory.getContainerSize(); i++) {
-                ItemStack stack = inventory.getItem(i);
-                if (!stack.isEmpty()) {
-                    slotByStack.putIfAbsent(stack, i);
-                }
-            }
-        }
-
-        List<TargetEntry> captured = new ArrayList<>(targets.size());
-        for (Map.Entry<ItemStack, TransactionType> entry : targets.entrySet()) {
-            ItemStack stack = entry.getKey();
-            TransactionType txType = entry.getValue();
-            if (stack == null || txType == null) continue;
-
-            int slot = slotByStack.getOrDefault(stack, -1);
-            String productId = ProductInfo.fromItemStack(stack).map(ProductInfo::getProductId).orElse("UNKNOWN");
-            String displayName = Util.stripFormatCodes(stack.getHoverName().getString());
-            captured.add(new TargetEntry(slot, productId, displayName, stack.getCount(), txType));
-        }
-
-        captured.sort(Comparator
-                .comparingInt((TargetEntry target) -> target.slot() >= 0 ? target.slot() : Integer.MAX_VALUE)
-                .thenComparing(TargetEntry::productId)
-                .thenComparing(Comparator.comparingInt(TargetEntry::count).reversed()));
-        return List.copyOf(captured);
-    }
-
-    private static @NotNull SellableSnapshot snapshotOf(
-            @NotNull SellDataState state,
-            @NotNull String screenId,
-            @Nullable String screenType,
-            @NotNull String title) {
-        return new SellableSnapshot(
-                screenId,
-                screenType,
-                title,
-                System.currentTimeMillis(),
-                state.instantSell(),
-                state.sellSacks(),
-                state.observedTax(),
-                captureTargets(state.targets()));
-    }
-
-    private static @NotNull Optional<SellableSnapshot> captureActiveSnapshot() {
-        ScreenContext context = ScreenManager.getInstance().current()
-                .filter(SCREENS::matches)
-                .orElse(null);
-        if (context == null) return Optional.empty();
-
-        String screenId = ScreenManager.screenId(context.screen());
-        if (SNAPSHOTS.find(screenId).isEmpty()) return Optional.empty();
-
-        String screenType = context.type().map(ScreenType::name).orElse(null);
-        String title = Util.stripFormatCodes(ContainerManager.getTitle().orElse(""));
-        return Optional.of(snapshotOf(STATE.get(), screenId, screenType, title));
-    }
-
-    @DeveloperTool
-    public static final DebugToggle SELLABLE_SCREEN_DUMP = DeveloperTools.toggle(
-            "dumps/sellable_screen",
-            "Enables pressing F9 on Sellable screens to copy a JSON snapshot to the clipboard."
-    );
-
-    @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.SCREEN_SELLABLE.keyedScreen(
-            SNAPSHOTS.readOnly(),
-            SellableAPI::captureActiveSnapshot
-    );
-
-
 
     public static final class InstantSell {
         private InstantSell() {}
@@ -433,98 +531,5 @@ public final class SellableAPI extends BUListener implements ScreenConstrained {
             OptionalInt orderCount = PriceInfo.orderCount(productInfo.getProductId(), TransactionType.BUY_ORDER, topPrice.getAsDouble());
             return orderCount.isPresent() && orderCount.getAsInt() > 0;
         }
-    }
-
-    private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(
-            BazaarScreenType.MAIN_PAGE,
-            BazaarScreenType.SEARCH_PAGE,
-            BazaarScreenType.PRODUCTS_CATALOG_PAGE,
-            BazaarScreenType.PRODUCT_PAGE);
-
-    @Override
-    public ScreenMatcher<BazaarScreenType> screenConstraints() {
-        return SCREENS;
-    }
-
-    @Subscription(priority = Priority.HIGH)
-    @OnlyOnSkyBlock
-    @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
-        clearAll();
-
-        var keyOpt = ProfileKey.current();
-        var context = event.asContext();
-
-        SellablePageLayout.getInstantSellItem(context).ifPresent(info -> {
-            InstantSell.parse(info, context, keyOpt);
-            Targets.parse(event, InstantSell.orders(), TransactionType.INSTANT_SELL);
-
-            if (context.is(BazaarScreenType.MAIN_PAGE) || context.is(BazaarScreenType.SEARCH_PAGE)) {
-                InstantSell.otherItems().ifPresent(other -> Targets.parseOtherItems(event, other.volume(), TransactionType.INSTANT_SELL));
-            }
-        });
-
-        SellablePageLayout.getSellSacksItem(context).ifPresent(SellSacks::parse);
-
-        SNAPSHOTS.record(snapshotOf(
-                STATE.get(),
-                ScreenManager.getInstance().currentScreenId().orElse(ScreenManager.UNKNOWN_SCREEN_ID),
-                context.type().map(ScreenType::name).orElse(null),
-                event.getTitle()));
-    }
-
-    @Subscription(priority = Priority.HIGH)
-    @OnlyOnSkyBlock
-    private void onInventoryChange(@NotNull PlayerInventoryChangeEvent event) {
-        if (!InstantSell.hasResult()) return;
-
-        ItemStack item = event.getItem();
-        if (Targets.containsKey(item)) return;
-
-        ProductInfo product = ProductInfo.fromItemStack(item).orElse(null);
-        if (product == null) return;
-
-        if (InstantSell.orders().stream().anyMatch(order -> order.getProductId().equals(product.getProductId()))) {
-            Targets.stamp(item, TransactionType.INSTANT_SELL);
-            return;
-        }
-
-        if (InstantSell.otherItems().isPresent()) {
-            var current = ScreenManager.getInstance().currentOrNull();
-            if (current != null && (current.is(BazaarScreenType.MAIN_PAGE) || current.is(BazaarScreenType.SEARCH_PAGE))) {
-                if (Targets.hasActiveBuyOrders(product)) {
-                    Targets.stamp(item, TransactionType.INSTANT_SELL);
-                }
-            }
-        }
-    }
-
-    @Subscription
-    private void onScreenChange(@NotNull ScreenChangeEvent.Post ignored) {
-        clearAll();
-    }
-
-    @Subscription(priority = Priority.HIGH)
-    private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
-        clearAll();
-        SNAPSHOTS.clear();
-    }
-
-    @Subscription
-    @OnlyOnSkyBlock
-    @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onDumpHotkey(@NotNull ScreenKeyPressedEvent.Pre event) {
-        if (event.getKey() != InputConstants.KEY_F9 || !SELLABLE_SCREEN_DUMP.get()) return;
-
-        event.cancel();
-        SessionDumpStorage.copySnapshot(
-                DebugDumpTopic.SCREEN_SELLABLE,
-                SellableSnapshot.CODEC,
-                captureActiveSnapshot()
-        );
-    }
-
-    private void clearAll() {
-        STATE.set(SellDataState.empty());
     }
 }

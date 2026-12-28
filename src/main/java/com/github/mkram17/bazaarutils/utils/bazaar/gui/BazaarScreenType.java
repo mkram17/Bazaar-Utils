@@ -1,13 +1,19 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.InstantLayouts;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrderOptionsLayouts;
+import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.ProductLayouts;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.ScreenLayout;
 import lombok.Getter;
 import net.minecraft.client.gui.screens.Screen;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 
+import java.util.Optional;
 import java.util.function.Predicate;
 
 public enum BazaarScreenType implements ScreenType {
@@ -96,20 +102,25 @@ public enum BazaarScreenType implements ScreenType {
                     .and(ScreenType.hasTitle("Bazaar ➜ Settings"))
     ),
 
+    INSTASELL_IGNORE_LIST(
+            ScreenType.named("INSTASELL_IGNORE_LIST", ScreenType.isContainer())
+                    .and(ScreenType.hasTitle("Instasell Ignore List"))
+    ),
+
     // ── Instant transactions confirmations ──────────────────────────────────────────────────────
 
     INSTANT_SELL_PRODUCT_CONFIRMATION(
             BazaarScreenType.INSTANT_SELL_PRODUCT_CONFIRMATION_PAGE,
             ScreenType.named("INSTANT_SELL_PRODUCT_CONFIRMATION", ScreenType.isContainer())
                     .and(ScreenType.hasTitle("Confirm"))
-                    .and(ScreenType.hasSlot(BazaarSlots.INSTANT_SELL_PRODUCT.CONFIRM_SELL::query))
+                    .and(ScreenType.hasSlot(InstantLayouts.SellProductConfirm.CONFIRM))
     ),
 
     INSTANT_SELL_CATALOG_CONFIRMATION(
             BazaarScreenType.INSTANT_SELL_CATALOG_CONFIRMATION_PAGE,
             ScreenType.named("INSTANT_SELL_CATALOG_CONFIRMATION", ScreenType.isContainer())
                     .and(ScreenType.hasTitle("Are you sure?"))
-                    .and(ScreenType.hasSlot(BazaarSlots.INSTANT_SELL_CATALOG.CONFIRM_SELL::query))
+                    .and(ScreenType.hasSlot(InstantLayouts.SellCatalogConfirm.CONFIRM))
     ),
 
     // ── Catalog & product navigation ─────────────────────────────────────────────
@@ -118,28 +129,28 @@ public enum BazaarScreenType implements ScreenType {
             BazaarScreenType.CATALOG,
             ScreenType.named("PRODUCTS_CATALOG_PAGE", ScreenType.isContainer())
                     .and(ScreenType.hasTitle(" ➜ "))
-                    .and(ScreenType.hasSlot(BazaarSlots.PRODUCTS_CATALOG_PAGE.SWITCH_VIEW_MODE::query))
+                    .and(ScreenType.hasSlot(ProductLayouts.Catalog.SWITCH_VIEW_MODE))
     ),
 
     PRODUCT_PAGE(
             BazaarScreenType.CATALOG,
             ScreenType.named("PRODUCT_PAGE", ScreenType.isContainer())
                     .and(ScreenType.hasTitle(" ➜ ").or(ScreenType.isTruncatedTitle()))
-                    .and(ScreenType.hasSlot(BazaarSlots.PRODUCT_PAGE.VIEW_GRAPHS::query))
+                    .and(ScreenType.hasSlot(ProductLayouts.Page.VIEW_GRAPHS))
     ),
 
     PRODUCT_GRAPHS_PAGE(
             BazaarScreenType.CATALOG,
             ScreenType.named("PRODUCT_GRAPHS_PAGE", ScreenType.isContainer())
                     .and(ScreenType.hasTitle(" ➜ Grap").or(ScreenType.isTruncatedTitle()))
-                    .and(ScreenType.hasSlot(BazaarSlots.GRAPHS_PAGE.INSTANT_SELL_MOVING_COINS_REPORT::query))
+                    .and(ScreenType.hasSlot(ProductLayouts.Graphs.INSTANT_SELL_MOVING_COINS))
     ),
 
     INSTANT_BUY(
             BazaarScreenType.INSTANT_TRANSACTION,
             ScreenType.named("INSTANT_BUY", ScreenType.isContainer())
                     .and(ScreenType.hasTitle("➜ Inst").or(ScreenType.isTruncatedTitle()))
-                    .and(ScreenType.hasSlot(BazaarSlots.INSTANT_BUY.INPUT_CUSTOM_AMOUNT::query))
+                    .and(ScreenType.hasSlot(InstantLayouts.Buy.CUSTOM_AMOUNT))
     ),
     INSTANT_BUY_CUSTOM_AMOUNT_INPUT(
             ScreenType.named("INSTANT_BUY_CUSTOM_AMOUNT_INPUT", ScreenType.isSign())
@@ -152,7 +163,7 @@ public enum BazaarScreenType implements ScreenType {
             BazaarScreenType.INSTANT_TRANSACTION,
             ScreenType.named("INSTANT_SELL", ScreenType.isContainer())
                     .and(ScreenType.hasTitle("➜ Inst").or(ScreenType.isTruncatedTitle()))
-                    .and(ScreenType.hasSlot(BazaarSlots.INSTANT_SELL_PRODUCT.SELL_INVENTORY::query))
+                    .and(ScreenType.hasSlot(InstantLayouts.Sell.SELL_WHOLE_INVENTORY))
     ),
 
     // ── Buy order flow ────────────────────────────────────────────────────────────
@@ -221,23 +232,23 @@ public enum BazaarScreenType implements ScreenType {
             BazaarScreenType.ORDER_OPTIONS,
             ScreenType.named("SELL_OFFER_OPTIONS", ScreenType.isContainer())
                     .and(ScreenType.hasTitle("Order options"))
-                    .and(ScreenType.hasSlot(BazaarSlots.ORDER_OPTIONS.CANCEL_SELL_OFFER::query))
+                    .and(ScreenType.hasSlot(OrderOptionsLayouts.SellOffer.CANCEL))
     ),
 
     PENDING_BUY_ORDER_OPTIONS(
             BazaarScreenType.ORDER_OPTIONS,
             ScreenType.named("PENDING_BUY_ORDER_OPTIONS", ScreenType.isContainer())
                     .and(ScreenType.hasTitle("Order options"))
-                    .and(ScreenType.hasSlot(BazaarSlots.ORDER_OPTIONS.FLIP_UNFILLED_BUY_ORDER::query))
-                    .and(ScreenType.hasSlot(BazaarSlots.ORDER_OPTIONS.CANCEL_UNFILLED_BUY_ORDER::query))
+                    .and(ScreenType.hasSlot(OrderOptionsLayouts.PendingBuyOrder.FLIP))
+                    .and(ScreenType.hasSlot(OrderOptionsLayouts.PendingBuyOrder.CANCEL))
     ),
 
     COMPLETED_BUY_ORDER_OPTIONS(
             BazaarScreenType.ORDER_OPTIONS,
             ScreenType.named("COMPLETED_BUY_ORDER_OPTIONS", ScreenType.isContainer())
                     .and(ScreenType.hasTitle("Order options"))
-                    .and(ScreenType.hasSlot(BazaarSlots.ORDER_OPTIONS.FLIP_FILLED_BUY_ORDER::query))
-                    .and(ScreenType.hasSlot(BazaarSlots.ORDER_OPTIONS.CANCEL_FILLED_BUY_ORDER::query))
+                    .and(ScreenType.hasSlot(OrderOptionsLayouts.CompletedBuyOrder.FLIP))
+                    .and(ScreenType.hasSlot(OrderOptionsLayouts.CompletedBuyOrder.CANCEL))
     ),
     COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT(
             ScreenType.named("COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT", ScreenType.isSign())
@@ -249,19 +260,19 @@ public enum BazaarScreenType implements ScreenType {
     @Nullable @Getter private final BazaarScreenType page;
     private final ScreenType delegate;
 
-    BazaarScreenType(boolean eager, ScreenType delegate) {
+    BazaarScreenType(boolean eager, @NotNull ScreenType delegate) {
         this.eager = eager;
         this.page = null;
         this.delegate = delegate;
     }
 
-    BazaarScreenType(ScreenType delegate) {
+    BazaarScreenType(@NotNull ScreenType delegate) {
         this.eager = false;
         this.page = null;
         this.delegate = delegate;
     }
 
-    BazaarScreenType(BazaarScreenType page, ScreenType delegate) {
+    BazaarScreenType(@NotNull BazaarScreenType page, @NotNull ScreenType delegate) {
         this.eager = false;
         this.page = page;
         this.delegate = delegate;
@@ -285,13 +296,17 @@ public enum BazaarScreenType implements ScreenType {
         return other instanceof BazaarScreenType bst && bst.getPage() == this;
     }
 
+    public @NotNull Optional<ScreenLayout<BazaarScreenType>> layout() {
+        return BazaarLayouts.forScreen(this);
+    }
+
     public static void registerAll() {
         for (BazaarScreenType type : values()) {
             ScreenManager.register(type);
         }
     }
 
-    private static Predicate<Screen> inBazaarFlow() {
+    private static @NotNull Predicate<Screen> inBazaarFlow() {
         return screen -> ScreenManager.getInstance().current()
                 .flatMap(ScreenContext::type)
                 .map(it -> it instanceof BazaarScreenType)
