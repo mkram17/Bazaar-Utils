@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.features.gui.inventory;
+package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;

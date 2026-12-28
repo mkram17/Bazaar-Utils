@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.features.gui.inventory;
+package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.core.Priority;
@@ -39,12 +39,12 @@ public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier
 
     @Override
     public boolean isEnabled() {
-        return InventoryConfig.ORDER_COOP_HIGHLIGHT_TOGGLE;
+        return InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_TOGGLE;
     }
 
     @Override
     public HighlightStyle getHighlightStyle() {
-        return InventoryConfig.ORDER_COOP_HIGHLIGHT_STYLE;
+        return InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_STYLE;
     }
 
     @Override
@@ -65,7 +65,7 @@ public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier
     @Override
     public Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot) {
         return isCoopPeerOrder(stack, slot)
-                ? Optional.of(InventoryConfig.ORDER_COOP_HIGHLIGHT_COLOR)
+                ? Optional.of(InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_COLOR)
                 : Optional.empty();
     }
 

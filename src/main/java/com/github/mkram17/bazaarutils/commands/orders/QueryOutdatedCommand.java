@@ -55,7 +55,7 @@ public final class QueryOutdatedCommand implements BazaarUtilsCommand {
         for (Order order : storage) {
             if (!order.isOpen()) continue;
 
-            Optional<PricingPosition> position = order.position(storage, InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE);
+            Optional<PricingPosition> position = order.position(storage, InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE);
             if (position.isEmpty() || position.get() != PricingPosition.OUTBID) continue;
 
             OptionalDouble price = PriceInfo.marketPrice(order.productId(), TransactionType.of(order.side(), TransactionType.Method.ORDER));

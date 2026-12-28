@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.features.gui.overlays;
 
-import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
+import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
@@ -44,7 +44,7 @@ public class PriceCharts implements LoreModifier {
 
     @Override
     public boolean isEnabled() {
-        return OverlaysConfig.PRICE_CHARTS_TOGGLE;
+        return InventoryConfig.PRICE_CHARTS_TOGGLE;
     }
 
     @Override
@@ -54,7 +54,7 @@ public class PriceCharts implements LoreModifier {
 
     @Override
     public boolean appliesToScreen(@Nullable ScreenContext context) {
-        return OverlaysConfig.PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR || LoreModifier.super.appliesToScreen(context);
+        return InventoryConfig.PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR || LoreModifier.super.appliesToScreen(context);
     }
 
     @Override
