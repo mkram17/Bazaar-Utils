@@ -38,7 +38,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     @DeveloperTool
     public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
             "tooltips/order_status",
-            "Shows debug order matching details on order item tooltips."
+            "Shows debug order matching and co-op highlight details on order item tooltips."
     );
 
     private sealed interface HighlightState permits
