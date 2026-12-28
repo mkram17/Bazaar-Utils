@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.Restri
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -20,6 +21,16 @@ import java.util.List;
  */
 public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private boolean saved;
+    private boolean instantSellHighlightToggle;
+    private @Nullable SlotHighlight.HighlightStyle instantSellHighlightStyle;
+    private int instantSellHighlightColor;
+    private boolean orderStatusHighlightToggle;
+    private @Nullable SlotHighlight.HighlightStyle orderStatusHighlightStyle;
+    private int orderStatusSettledColor;
+    private int orderStatusCompetitiveColor;
+    private int orderStatusMatchedColor;
+    private int orderStatusOutbidColor;
+    private boolean orderStatusSelfOutbid;
     private boolean restrictionsToggle;
     private @Nullable RestrictionTarget[] enabledFeatures;
     private int clicksOverride;
@@ -44,6 +55,16 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
 
     public void start() {
         if (saved) return;
+        instantSellHighlightToggle = InventoryConfig.INSTANT_SELL_HIGHLIGHT_TOGGLE;
+        instantSellHighlightStyle = InventoryConfig.INSTANT_SELL_HIGHLIGHT_STYLE;
+        instantSellHighlightColor = InventoryConfig.INSTANT_SELL_HIGHLIGHT_COLOR;
+        orderStatusHighlightToggle = InventoryConfig.ORDER_STATUS_HIGHLIGHT_TOGGLE;
+        orderStatusHighlightStyle = InventoryConfig.ORDER_STATUS_HIGHLIGHT_STYLE;
+        orderStatusSettledColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR;
+        orderStatusCompetitiveColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR;
+        orderStatusMatchedColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR;
+        orderStatusOutbidColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR;
+        orderStatusSelfOutbid = InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE;
         restrictionsToggle = InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE;
         enabledFeatures = InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES != null
                 ? InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES.clone()
@@ -52,6 +73,49 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
         numericRules = List.copyOf(InventoryConfig.RestrictionRules.RESTRICTIONS_NUMERIC_RULES);
         stringRules = List.copyOf(InventoryConfig.RestrictionRules.RESTRICTIONS_STRING_RULES);
         saved = true;
+    }
+
+    public @NotNull InventoryConfigFixture setInstantSellHighlightEnabled(boolean enabled) {
+        InventoryConfig.INSTANT_SELL_HIGHLIGHT_TOGGLE = enabled;
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setInstantSellHighlightStyle(@NotNull SlotHighlight.HighlightStyle style) {
+        InventoryConfig.INSTANT_SELL_HIGHLIGHT_STYLE = style;
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setInstantSellHighlightColor(int color) {
+        InventoryConfig.INSTANT_SELL_HIGHLIGHT_COLOR = color;
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setOrderStatusHighlightEnabled(boolean enabled) {
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_TOGGLE = enabled;
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setOrderStatusHighlightStyle(@NotNull SlotHighlight.HighlightStyle style) {
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_STYLE = style;
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setOrderStatusSelfOutbid(boolean selfOutbid) {
+        InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE = selfOutbid;
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setOrderStatusColors(
+            int settled,
+            int competitive,
+            int matched,
+            int outbid
+    ) {
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR = settled;
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR = competitive;
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR = matched;
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR = outbid;
+        return this;
     }
 
     public @NotNull InventoryConfigFixture setRestrictionsEnabled(boolean enabled) {
@@ -111,6 +175,16 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
     public void close() {
         if (!saved) return;
         saved = false;
+        InventoryConfig.INSTANT_SELL_HIGHLIGHT_TOGGLE = instantSellHighlightToggle;
+        InventoryConfig.INSTANT_SELL_HIGHLIGHT_STYLE = instantSellHighlightStyle;
+        InventoryConfig.INSTANT_SELL_HIGHLIGHT_COLOR = instantSellHighlightColor;
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_TOGGLE = orderStatusHighlightToggle;
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_STYLE = orderStatusHighlightStyle;
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR = orderStatusSettledColor;
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR = orderStatusCompetitiveColor;
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR = orderStatusMatchedColor;
+        InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR = orderStatusOutbidColor;
+        InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE = orderStatusSelfOutbid;
         InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE = restrictionsToggle;
         InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES = enabledFeatures != null
                 ? enabledFeatures.clone()

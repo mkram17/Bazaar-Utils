@@ -1,12 +1,18 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
+import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.data.SellableAPI;
+import com.github.mkram17.bazaarutils.utils.bazaar.RestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -14,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 @ItemModifier
-public class InstantSellHighlight implements SlotHighlight {
+public class InstantSellHighlight implements SlotHighlight, DebuggableItemModifier {
     @Override
     public boolean isEnabled() {
         return InventoryConfig.INSTANT_SELL_HIGHLIGHT_TOGGLE;
@@ -44,7 +50,7 @@ public class InstantSellHighlight implements SlotHighlight {
     }
 
     @Override
-    public boolean appliesTo(ItemStack stack) {
+    public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
         return SellableAPI.Targets.get(stack)
                 .map(target -> target.isInstant() && target.isSell())
                 .orElse(false);
@@ -53,5 +59,37 @@ public class InstantSellHighlight implements SlotHighlight {
     @Override
     public Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot) {
         return Optional.of(InventoryConfig.INSTANT_SELL_HIGHLIGHT_COLOR);
+    }
+
+    @Override
+    public boolean isDebugEnabled() {
+        return RestrictionHelper.isDebugTooltipEnabled();
+    }
+
+    @Override
+    public boolean appliesToDebug(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+        return SellableAPI.Targets.get(stack).isPresent();
+    }
+
+    @Override
+    public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context) {
+        TransactionType target = SellableAPI.Targets.get(stack).orElse(null);
+        if (target == null) return Result.UNMODIFIED;
+
+        boolean expanded = DebuggableItemModifier.isAltDown();
+        boolean matched = target.isInstant() && target.isSell();
+        String status = matched
+                ? "Instant Sell Highlight: matched"
+                : "Instant Sell Highlight: clear";
+
+        tooltip.add(Component.empty());
+        tooltip.add(DebuggableItemModifier.debugHeader(status, expanded));
+
+        if (expanded) {
+            tooltip.add(DebuggableItemModifier.debugLine("Target", target.toString()));
+            tooltip.add(DebuggableItemModifier.debugLine("Style", getHighlightStyle().name()));
+        }
+
+        return Result.HANDLED;
     }
 }

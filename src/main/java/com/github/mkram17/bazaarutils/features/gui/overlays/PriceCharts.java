@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.features.gui.overlays;
 
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
+import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
@@ -10,6 +11,7 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.StackStateCache;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -20,6 +22,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -60,16 +63,28 @@ public class PriceCharts implements LoreModifier {
         return MODIFIER_SOURCES; // to prevent instantiating the list very single iteration
     }
 
+    private final StackStateCache<ProductInfo> productCache = StackStateCache.of(BazaarConversions.INSTANCE);
+
     public PriceCharts() {}
 
-    @Override
-    public boolean appliesTo(ItemStack stack) {
-        return ProductInfo.fromItemStack(stack).isPresent();
+    private @NotNull Optional<ProductInfo> resolveProduct(@NotNull ItemStack stack) {
+        return productCache.get(stack, ProductInfo::fromItemStack);
     }
 
     @Override
-    public Result modifyLore(ItemStack stack, List<Component> lore, @Nullable Result previous, @Nullable ScreenContext context) {
-        Optional<ProductInfo> product = ProductInfo.fromItemStack(stack);
+    public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+        return resolveProduct(stack).isPresent();
+    }
+
+    @Override
+    public Result modifyLore(
+            ItemStack stack,
+            List<Component> lore,
+            @Nullable Result previous,
+            @Nullable Slot slot,
+            @Nullable ScreenContext context
+    ) {
+        Optional<ProductInfo> product = resolveProduct(stack);
         if (product.isEmpty()) return Result.UNMODIFIED;
 
         return withMerger(lore, merger -> {
@@ -97,7 +112,7 @@ public class PriceCharts implements LoreModifier {
     public Result onClick(ItemStack stack, int button, @Nullable Slot slot, @Nullable ScreenContext context) {
         if (!Minecraft.getInstance().hasShiftDown() || !Minecraft.getInstance().hasControlDown()) return Result.UNMODIFIED;
 
-        Optional<ProductInfo> productInfo = ProductInfo.fromItemStack(stack);
+        Optional<ProductInfo> productInfo = resolveProduct(stack);
         if (productInfo.isEmpty()) return Result.UNMODIFIED;
 
         String link = "https://skyblock.finance/items/" + productInfo.get().getProductId();

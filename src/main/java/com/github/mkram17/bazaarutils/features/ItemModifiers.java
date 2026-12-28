@@ -18,6 +18,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.MapMaker;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
@@ -65,24 +66,25 @@ public class ItemModifiers extends BUListener {
         return DEBUG_TOOLTIP.get();
     }
 
-    public static List<AbstractItemModifier> MODIFIERS = new ArrayList<>(List.of());
-    public static final ConcurrentMap<ItemStack, List<AbstractItemModifier>> MODIFIED_ITEMS = new MapMaker().weakKeys().makeMap();
+    public static List<AbstractItemModifier> MODIFIERS = List.of();
+    public static final ConcurrentMap<ItemStack, List<AbstractItemModifier>> MODIFIED_ITEMS = new MapMaker().weakKeys().concurrencyLevel(1).makeMap();
 
     public ItemModifiers() {
-        MODIFIERS = Stream.of(
-                        BazaarUtilsPreInitModules.collected,
-                        BazaarUtilsModules.collected,
-                        BazaarUtilsItemModifiers.collected
-                ).flatMap(List::stream)
-                .filter(it -> it instanceof AbstractItemModifier)
-                .map(it -> (AbstractItemModifier) it)
-                .sorted(Comparator.comparingInt(AbstractItemModifier::getPriority))
-                .toList();
+        MODIFIERS = ImmutableList.sortedCopyOf(
+                Comparator.comparingInt(AbstractItemModifier::getPriority),
+                Stream.of(
+                                BazaarUtilsPreInitModules.collected,
+                                BazaarUtilsModules.collected,
+                                BazaarUtilsItemModifiers.collected
+                        ).flatMap(List::stream)
+                        .filter(AbstractItemModifier.class::isInstance)
+                        .map(AbstractItemModifier.class::cast)
+                        .toList());
 
         LOG.info("ItemModifiers initialized — {} modifiers registered", MODIFIERS.size());
     }
 
-    private static final Set<AbstractItemModifier> DYNAMIC_MODIFIERS = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
+    private static final Set<AbstractItemModifier> DYNAMIC_MODIFIERS = Collections.newSetFromMap(new MapMaker().weakKeys().concurrencyLevel(1).makeMap());
 
     public static void registerDynamic(@NotNull AbstractItemModifier modifier) {
         DYNAMIC_MODIFIERS.add(modifier);
@@ -92,9 +94,14 @@ public class ItemModifiers extends BUListener {
         DYNAMIC_MODIFIERS.remove(modifier);
     }
 
-    private static @NotNull Stream<AbstractItemModifier> allModifiers() {
-        return Stream.concat(MODIFIERS.stream(), DYNAMIC_MODIFIERS.stream())
-                .sorted(Comparator.comparingInt(AbstractItemModifier::getPriority));
+    private static @NotNull List<AbstractItemModifier> allModifiers() {
+        if (DYNAMIC_MODIFIERS.isEmpty()) return MODIFIERS;
+
+        List<AbstractItemModifier> combined = new ArrayList<>(MODIFIERS.size() + DYNAMIC_MODIFIERS.size());
+        combined.addAll(MODIFIERS);
+        combined.addAll(DYNAMIC_MODIFIERS);
+        combined.sort(Comparator.comparingInt(AbstractItemModifier::getPriority));
+        return combined;
     }
 
 
@@ -286,7 +293,7 @@ public class ItemModifiers extends BUListener {
     public static void tryModify(@NotNull ItemStack stack, @NotNull AbstractItemModifier.ModifierSource source, @Nullable ScreenContext context, @Nullable Slot slot) {
         if (stack.isEmpty() || isModified(stack)) return;
 
-        List<AbstractItemModifier> matching = allModifiers()
+        List<AbstractItemModifier> matching = allModifiers().stream()
                 .filter(ToggleableFeature::isEnabled)
                 .filter(modifier -> modifier.getModifierSources().contains(source))
                 .filter(modifier -> modifier.appliesToScreen(context))
@@ -370,17 +377,17 @@ public class ItemModifiers extends BUListener {
         if (lines.isEmpty()) return;
 
         var context = ScreenManager.getInstance().currentOrNull();
-        AbstractItemModifier.ModifierSource source = resolveTooltipSource(stack, context);
+        TooltipTarget target = resolveTooltipTarget(stack, context);
 
         List<AbstractItemModifier> applied = new ArrayList<>();
         Result result = Result.UNMODIFIED;
 
-        for (AbstractItemModifier modifier : allModifiers().toList()) {
-            if (!modifier.isEnabled() || !modifier.getModifierSources().contains(source)) continue;
+        for (AbstractItemModifier modifier : allModifiers()) {
+            if (!modifier.isEnabled() || !modifier.getModifierSources().contains(target.source())) continue;
             if (!modifier.appliesToScreen(context)) continue;
-            if (!modifier.appliesTo(stack)) continue;
+            if (!modifier.appliesTo(target.canonicalStack(), target.slot(), context)) continue;
 
-            result = modifier.modifyLore(stack, lines, result, context);
+            result = modifier.modifyLore(target.canonicalStack(), lines, result, target.slot(), context);
             if (result.acted()) applied.add(modifier);
             if (!result.propagate()) break;
         }
@@ -404,48 +411,46 @@ public class ItemModifiers extends BUListener {
         if (lines.isEmpty()) return;
 
         ScreenContext context = ScreenManager.getInstance().currentOrNull();
-        AbstractItemModifier.ModifierSource source = resolveTooltipSource(stack, context);
-        List<AbstractItemModifier> modifiers = allModifiers().toList();
+        TooltipTarget target = resolveTooltipTarget(stack, context);
+        List<AbstractItemModifier> modifiers = allModifiers();
 
-        if (isDebugTooltipEnabled()) {
-            Set<AbstractItemModifier> active = new LinkedHashSet<>(modifiersFor(stack));
+        boolean showPipeline = isDebugTooltipEnabled();
+        Set<AbstractItemModifier> active = showPipeline ? new LinkedHashSet<>(modifiersFor(stack)) : null;
+        List<DebuggableItemModifier> matchingDebuggables = new ArrayList<>();
 
-            for (AbstractItemModifier modifier : modifiers) {
-                if (!modifier.isEnabled()) continue;
-                if (!modifier.getModifierSources().contains(source)) continue;
-                if (!modifier.appliesToScreen(context)) continue;
+        for (AbstractItemModifier modifier : modifiers) {
+            if (!modifier.isEnabled()) continue;
+            if (!modifier.getModifierSources().contains(target.source())) continue;
+            if (!modifier.appliesToScreen(context)) continue;
 
-                boolean matches = modifier instanceof DebuggableItemModifier debuggable
-                        ? debuggable.appliesToDebug(stack, context)
-                        : modifier.appliesTo(stack);
-
-                if (matches) active.add(modifier);
+            if (modifier instanceof DebuggableItemModifier debuggable) {
+                boolean wantDebug = debuggable.isDebugEnabled();
+                if ((showPipeline || wantDebug) && debuggable.appliesToDebug(target.canonicalStack(), target.slot(), context)) {
+                    if (showPipeline) active.add(modifier);
+                    if (wantDebug) matchingDebuggables.add(debuggable);
+                }
+            } else if (showPipeline && modifier.appliesTo(target.canonicalStack(), target.slot(), context)) {
+                active.add(modifier);
             }
+        }
 
-            if (!active.isEmpty()) {
-                boolean expanded = DebuggableItemModifier.isAltDown();
+        if (showPipeline && !active.isEmpty()) {
+            boolean expanded = DebuggableItemModifier.isAltDown();
 
-                lines.add(Component.empty());
-                lines.add(DebuggableItemModifier.debugHeader(active.size() + " Item Modifier(s)", expanded));
+            lines.add(Component.empty());
+            lines.add(DebuggableItemModifier.debugHeader(active.size() + " Item Modifier(s)", expanded));
 
-                if (expanded) {
-                    for (AbstractItemModifier modifier : active) {
-                        lines.add(DebuggableItemModifier.debugLine(
-                                modifier.getClass().getSimpleName(),
-                                "priority=" + modifier.getPriority()));
-                    }
+            if (expanded) {
+                for (AbstractItemModifier modifier : active) {
+                    lines.add(DebuggableItemModifier.debugLine(
+                            modifier.getClass().getSimpleName(),
+                            "priority=" + modifier.getPriority()));
                 }
             }
         }
 
-        for (AbstractItemModifier modifier : modifiers) {
-            if (!(modifier instanceof DebuggableItemModifier debuggable)) continue;
-            if (!modifier.isEnabled() || !debuggable.isDebugEnabled()) continue;
-            if (!debuggable.getModifierSources().contains(source)) continue;
-            if (!debuggable.appliesToScreen(context)) continue;
-            if (!debuggable.appliesToDebug(stack, context)) continue;
-
-            Result result = debuggable.appendDebugTooltip(stack, lines, context);
+        for (DebuggableItemModifier debuggable : matchingDebuggables) {
+            Result result = debuggable.appendDebugTooltip(target.canonicalStack(), lines, target.slot(), context);
             if (!result.propagate()) break;
         }
     }
@@ -456,19 +461,25 @@ public class ItemModifiers extends BUListener {
         ItemStack stack = event.getItem();
 
         var context = ScreenManager.getInstance().currentOrNull();
-        AbstractItemModifier.ModifierSource source = resolveTooltipSource(stack, context);
+        TooltipTarget target = resolveTooltipTarget(stack, context);
 
-        for (AbstractItemModifier modifier : allModifiers().toList()) {
-            if (!modifier.isEnabled() || !modifier.getModifierSources().contains(source)) continue;
+        for (AbstractItemModifier modifier : allModifiers()) {
+            if (!modifier.isEnabled() || !modifier.getModifierSources().contains(target.source())) continue;
             if (!modifier.appliesToScreen(context)) continue;
-            if (!modifier.appliesTo(stack)) continue;
+            if (!modifier.appliesTo(target.canonicalStack(), target.slot(), context)) continue;
 
-            Result result = modifier.appendComponents(stack, event.getComponents(), context);
+            Result result = modifier.appendComponents(target.canonicalStack(), event.getComponents(), target.slot(), context);
             if (!result.propagate()) break;
         }
     }
 
-    private static @NotNull AbstractItemModifier.ModifierSource resolveTooltipSource(@NotNull ItemStack stack, @Nullable ScreenContext context) {
+    private record TooltipTarget(
+            @NotNull AbstractItemModifier.ModifierSource source,
+            @Nullable Slot slot,
+            @NotNull ItemStack canonicalStack
+    ) {}
+
+    private static @NotNull TooltipTarget resolveTooltipTarget(@NotNull ItemStack stack, @Nullable ScreenContext context) {
         if (context != null) {
             Optional<ContainerScreen> containerScreen = context.as(ContainerScreen.class);
             if (containerScreen.isPresent()) {
@@ -478,11 +489,22 @@ public class ItemModifiers extends BUListener {
                     ItemStack item = slot.getItem();
                     if (item != stack && VisualItemAccessorKt.getVisualItem(item) != stack) continue;
 
-                    if (!(slot.container instanceof Inventory)) {
-                        return AbstractItemModifier.ModifierSource.CONTAINER;
-                    }
+                    AbstractItemModifier.ModifierSource source = slot.container instanceof Inventory
+                            ? playerSlotToSource(slot.getContainerSlot(), context)
+                            : AbstractItemModifier.ModifierSource.CONTAINER;
+                    return new TooltipTarget(source, slot, item);
+                }
+            } else {
+                Optional<InventoryScreen> inventoryScreen = context.as(InventoryScreen.class);
+                if (inventoryScreen.isPresent()) {
+                    for (Slot slot : inventoryScreen.get().getMenu().slots) {
+                        if (!(slot.container instanceof Inventory) || !slot.hasItem()) continue;
 
-                    break;
+                        ItemStack item = slot.getItem();
+                        if (item != stack && VisualItemAccessorKt.getVisualItem(item) != stack) continue;
+
+                        return new TooltipTarget(playerSlotToSource(slot.getContainerSlot(), context), slot, item);
+                    }
                 }
             }
         }
@@ -494,12 +516,12 @@ public class ItemModifiers extends BUListener {
                 ItemStack item = inventory.getItem(i);
 
                 if (item == stack || VisualItemAccessorKt.getVisualItem(item) == stack) {
-                    return playerSlotToSource(i, context);
+                    return new TooltipTarget(playerSlotToSource(i, context), null, item);
                 }
             }
         }
 
-        return AbstractItemModifier.ModifierSource.PLAYER_INVENTORY;
+        return new TooltipTarget(AbstractItemModifier.ModifierSource.PLAYER_INVENTORY, null, stack);
     }
 
     private static @NotNull AbstractItemModifier.ModifierSource playerSlotToSource(int slot, @Nullable ScreenContext context) {

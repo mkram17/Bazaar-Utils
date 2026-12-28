@@ -63,11 +63,6 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
     }
 
     @Override
-    default boolean appliesTo(ItemStack stack) {
-        return false;
-    }
-
-    @Override
     default Optional<ItemStack> stackOverride(ItemStack stack, @Nullable Slot slot) {
         return Optional.of(resolveStack());
     }

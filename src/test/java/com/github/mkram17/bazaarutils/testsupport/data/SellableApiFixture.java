@@ -2,7 +2,9 @@ package com.github.mkram17.bazaarutils.testsupport.data;
 
 import com.github.mkram17.bazaarutils.data.SellableAPI;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -13,19 +15,26 @@ import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
 
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
 
 /**
  * Per-test static router for {@link SellableAPI.InstantSell} and {@link SellableAPI.SellSacks}
  * so restriction rule tests run without mutating global {@link SellableAPI} state.
  */
 public final class SellableApiFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
+    private final Map<ItemStack, TransactionType> targets = new IdentityHashMap<>();
+
     private @Nullable SellableItemList instantSell;
     private @Nullable SellableItemList sellSacks;
 
     private @Nullable MockedStatic<SellableAPI.InstantSell> instantSellMock;
     private @Nullable MockedStatic<SellableAPI.SellSacks> sellSacksMock;
+    private @Nullable MockedStatic<SellableAPI.Targets> targetsMock;
 
     public SellableApiFixture() {
         this(true);
@@ -66,6 +75,17 @@ public final class SellableApiFixture implements AutoCloseable, BeforeEachCallba
             sacksMock.when(SellableAPI.SellSacks::otherItems)
                     .thenAnswer(invocation -> sellSacks != null ? sellSacks.otherItems() : Optional.empty());
             this.sellSacksMock = sacksMock;
+
+            MockedStatic<SellableAPI.Targets> targetMock = Mockito.mockStatic(
+                    SellableAPI.Targets.class,
+                    Mockito.withSettings().strictness(Strictness.LENIENT));
+            targetMock.when(() -> SellableAPI.Targets.get(any(ItemStack.class)))
+                    .thenAnswer(invocation -> Optional.ofNullable(targets.get(invocation.getArgument(0, ItemStack.class))));
+            targetMock.when(() -> SellableAPI.Targets.containsKey(any(ItemStack.class)))
+                    .thenAnswer(invocation -> targets.containsKey(invocation.getArgument(0, ItemStack.class)));
+            targetMock.when(SellableAPI.Targets::count)
+                    .thenAnswer(invocation -> targets.size());
+            this.targetsMock = targetMock;
         } catch (Throwable failure) {
             close();
             throw failure;
@@ -106,9 +126,20 @@ public final class SellableApiFixture implements AutoCloseable, BeforeEachCallba
         return this;
     }
 
+    public @NotNull SellableApiFixture stampTarget(@NotNull ItemStack stack, @NotNull TransactionType type) {
+        targets.put(stack, type);
+        return this;
+    }
+
+    public @NotNull SellableApiFixture clearTargets() {
+        targets.clear();
+        return this;
+    }
+
     public @NotNull SellableApiFixture clearAll() {
         this.instantSell = null;
         this.sellSacks = null;
+        this.targets.clear();
         return this;
     }
 
@@ -127,6 +158,8 @@ public final class SellableApiFixture implements AutoCloseable, BeforeEachCallba
     @Override
     public void close() {
         try {
+            closeSafely(targetsMock);
+            targetsMock = null;
             closeSafely(sellSacksMock);
             sellSacksMock = null;
             closeSafely(instantSellMock);
