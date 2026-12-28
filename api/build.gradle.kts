@@ -8,7 +8,7 @@ base {
 }
 
 group = rootProject.property("maven_group")!!
-version = rootProject.property("mod_version").toString().trim()
+version = rootProject.extra["modSemverVersion"] as String
 
 repositories {
     mavenCentral()

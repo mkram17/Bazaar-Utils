@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a bug, crash, or unexpected behavior in Bazaar Utils.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please check existing [issues](https://github.com/mkram17/Bazaar-Utils/issues) first to avoid duplicates.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description & Reproduction Steps
+      description: Explain what happened, what you expected to happen, and how to reproduce it.
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. Observed ...
+        Expected: ...
+    validations:
+      required: true
+
+  - type: input
+    id: minecraft-version
+    attributes:
+      label: Minecraft Version
+      description: Which Minecraft version are you running?
+      placeholder: 26.2
+    validations:
+      required: true
+
+  - type: input
+    id: mod-version
+    attributes:
+      label: Bazaar Utils Version
+      description: Run `/bu update status` or `/bu debug`, or copy the exact JAR filename from your `mods` folder.
+      placeholder: bazaarutils-1.0.0-alpha-mc26.2.jar
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / `/bu debug` Output
+      description: Upload full log files to [mclo.gs](https://mclo.gs/) and paste the link here (or paste relevant `/bu debug` output).
+      placeholder: https://mclo.gs/...
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context
+      description: Add screenshots, related mods, or any other helpful details.
+    validations:
+      required: false
