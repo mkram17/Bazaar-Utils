@@ -4,6 +4,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.NonNullList;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,6 +24,10 @@ public final class MinecraftClientReflection {
 
     public static void setPlayerConnection(@NotNull LocalPlayer target, @Nullable ClientPacketListener listener) {
         setPublicField(LocalPlayer.class, "connection", target, listener);
+    }
+
+    public static void setMenuSlots(@NotNull AbstractContainerMenu target, @NotNull NonNullList<Slot> slots) {
+        setPublicField(AbstractContainerMenu.class, "slots", target, slots);
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────

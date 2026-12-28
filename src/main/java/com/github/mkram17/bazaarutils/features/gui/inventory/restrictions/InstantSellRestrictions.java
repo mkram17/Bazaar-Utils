@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.data.SellableAPI;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.utils.annotations.modules.ItemModifier;
-import com.github.mkram17.bazaarutils.utils.bazaar.RestrictionHelper;
+import com.github.mkram17.bazaarutils.utils.bazaar.SingleRestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
@@ -20,14 +20,14 @@ import java.util.*;
 
 //TODO maybe color chest if it is locked
 @ItemModifier
-public class InstantSellRestrictions extends RestrictionHelper<InstantSellRestrictions.InstantSellState> {
+public class InstantSellRestrictions extends SingleRestrictionHelper<InstantSellRestrictions.InstantSellState> {
     public record InstantSellState(
             @NotNull
             ItemInfo targetItem,
 
             @NotNull
             List<RestrictionControl<?>> triggeredRestrictors
-    ) implements RestrictionHelper.RestrictionState {}
+    ) implements SingleRestrictionHelper.RestrictionState {}
 
     @Override
     public boolean isEnabled() {
@@ -53,13 +53,6 @@ public class InstantSellRestrictions extends RestrictionHelper<InstantSellRestri
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
         return SCREENS;
-    }
-
-    public final EnumSet<ModifierSource> MODIFIER_SOURCES = EnumSet.of(ModifierSource.CONTAINER);
-
-    @Override
-    public EnumSet<ModifierSource> getModifierSources() {
-        return MODIFIER_SOURCES; // to prevent instantiating the LIST every single iteration
     }
 
     @Override

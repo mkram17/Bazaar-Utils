@@ -1,8 +1,12 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls;
 
+import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.assertions.LangAssertions;
+import com.github.mkram17.bazaarutils.testsupport.config.features.gui.InventoryConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.MarketDataFixture;
+import com.github.mkram17.bazaarutils.testsupport.features.gui.inventory.restrictions.RestrictionFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import org.jetbrains.annotations.Nullable;
@@ -15,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -104,6 +110,115 @@ class RestrictionControlTest {
             assertFalse(numeric.appliesTo(RestrictionTarget.SELL_SACKS));
             assertTrue(named.appliesTo(RestrictionTarget.SELL_SACKS));
             assertFalse(named.appliesTo(RestrictionTarget.INSTANT_SELL));
+        }
+
+        @Test
+        @DisplayName("returns false when targets array is null")
+        void returnsFalseWhenTargetsArrayIsNull() {
+            var numeric = new DoubleRestrictionControl(NumericRestrictBy.PRICE, 100);
+            var named = new StringRestrictionControl("Mithril");
+            numeric.setTargets(null);
+            named.setTargets(null);
+
+            for (RestrictionControl<?> control : new RestrictionControl<?>[]{numeric, named}) {
+                assertFalse(control.appliesTo(RestrictionTarget.INSTANT_SELL));
+                assertFalse(control.appliesTo(RestrictionTarget.SELL_SACKS));
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("Presentation and target formatting")
+    class PresentationAndFormatting {
+        @Test
+        @DisplayName("formats rule descriptions, config entry titles, descriptions, and target lists")
+        void formatsDescriptionsTitlesAndTargets() {
+            var priceRule = new DoubleRestrictionControl(NumericRestrictBy.PRICE, 250.5);
+            var volumeRule = new DoubleRestrictionControl(NumericRestrictBy.VOLUME, 64);
+            var nameRule = new StringRestrictionControl("Booster Cookie");
+
+            assertEquals("PRICE > 250.5", priceRule.describeRule());
+            assertEquals("Blocks if total price > 250.5", priceRule.getTitle(0).getString());
+            assertEquals("Applies to: Instant Sell, Sell Sacks", priceRule.getDescription(0).getString());
+
+            assertEquals("VOLUME > 64.0", volumeRule.describeRule());
+            assertEquals("Blocks if volume held > 64.0", volumeRule.getTitle(0).getString());
+
+            assertEquals("NAME: Booster Cookie", nameRule.describeRule());
+            assertEquals("Blocks items matching \"Booster Cookie\"", nameRule.getTitle(0).getString());
+
+            priceRule.setTargets(new RestrictionTarget[]{RestrictionTarget.INSTANT_SELL});
+            assertEquals("Instant Sell", priceRule.formatTargets());
+
+            priceRule.setTargets(new RestrictionTarget[]{RestrictionTarget.SELL_SACKS});
+            assertEquals("Sell Sacks", priceRule.formatTargets());
+
+            priceRule.setTargets(new RestrictionTarget[0]);
+            assertEquals("None", priceRule.formatTargets());
+
+            priceRule.setTargets(null);
+            assertEquals("None", priceRule.formatTargets());
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("anyMatch and InventoryConfig rule filtering")
+    class AnyMatchAndConfigFiltering {
+        private @Nullable MarketDataFixture market;
+
+        @BeforeAll
+        void setUpMarket() {
+            market = new MarketDataFixture();
+        }
+
+        @AfterAll
+        void tearDownMarket() {
+            if (market != null) {
+                market.close();
+            }
+        }
+
+        @Test
+        @DisplayName("matches any eligible item in a list and filters config rules in numeric-then-string order")
+        void matchesAnyItemAndFiltersConfigRules() {
+            var cheap = RestrictionFixtures.order("Coal", "COAL", 1.0, 10);
+            var pricey = RestrictionFixtures.order("Diamond", "DIAMOND", 50.0, 10);
+            var priceRule = RestrictionFixtures.priceAbove(100).targets(RestrictionTarget.INSTANT_SELL).build();
+            var sacksRule = RestrictionFixtures.volumeAbove(5).targets(RestrictionTarget.SELL_SACKS).build();
+            var sharedNameRule = RestrictionFixtures.named("Diamond").build();
+
+            assertFalse(priceRule.anyMatch(List.of()));
+            assertFalse(priceRule.anyMatch(List.of(cheap)));
+            assertTrue(priceRule.anyMatch(List.of(cheap, pricey)));
+
+            try (var config = new InventoryConfigFixture()) {
+                config.setNumericRules(priceRule, sacksRule)
+                        .setStringRules(sharedNameRule);
+
+                assertEquals(
+                        List.of(priceRule, sharedNameRule),
+                        InventoryConfig.RestrictionRules.restrictors(RestrictionTarget.INSTANT_SELL));
+                assertEquals(
+                        List.of(sacksRule, sharedNameRule),
+                        InventoryConfig.RestrictionRules.restrictors(RestrictionTarget.SELL_SACKS));
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("Translation keys")
+    class TranslationKeys {
+        @Test
+        @DisplayName("defines en_us entries for RestrictionTarget labels and tooltips")
+        void definesLangEntriesForTargets() {
+            for (RestrictionTarget target : RestrictionTarget.values()) {
+                String key = target.getTranslationKey();
+                assertTrue(target.getTooltip().getString().equals(key),
+                        () -> "Expected translatable tooltip key " + key);
+                String leafKey = key.substring(key.indexOf("target.") + "target.".length());
+                LangAssertions.assertContainsKey(leafKey);
+            }
         }
     }
 }

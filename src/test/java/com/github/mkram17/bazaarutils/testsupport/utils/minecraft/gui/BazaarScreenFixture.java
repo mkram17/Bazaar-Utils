@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Per-test isolation for {@link ScreenManager} and {@link RenderedOrdersAPI} backed by fresh,
@@ -31,6 +32,7 @@ import java.util.Optional;
 public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final Map<Screen, ScreenType> screenTypes = new IdentityHashMap<>();
     private final Map<Integer, Order> seededRenderedOrders = new LinkedHashMap<>();
+    private final AtomicReference<ScreenManager> activeScreenManager = new AtomicReference<>();
 
     private @Nullable ScreenManager screenManager;
     private @Nullable RenderedOrdersAPI.State renderedOrders;
@@ -60,7 +62,8 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         try {
             ScreenManager manager = new ScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
             this.screenManager = manager;
-            this.screenManagerMock = routeScreenManager(manager);
+            this.activeScreenManager.set(manager);
+            this.screenManagerMock = routeScreenManager(this.activeScreenManager);
 
             RenderedOrdersAPI.State state = new RenderedOrdersAPI.State();
             this.renderedOrders = state;
@@ -79,6 +82,13 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
 
     public @NotNull ScreenContext registerScreen(@NotNull Screen screen, @NotNull BazaarScreenType screenType) {
         return setCurrentScreen(screen, screenType);
+    }
+
+    public @NotNull BazaarScreenFixture clearCurrentScreen() {
+        ScreenManager manager = new ScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
+        this.screenManager = manager;
+        this.activeScreenManager.set(manager);
+        return this;
     }
 
     public @NotNull String currentScreenId() {
@@ -135,6 +145,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
             renderedOrders = null;
             closeSafely(screenManagerMock);
             screenManagerMock = null;
+            activeScreenManager.set(null);
             screenManager = null;
         } finally {
             clearState();
@@ -148,9 +159,9 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         seededRenderedOrders.clear();
     }
 
-    private static MockedStatic<ScreenManager> routeScreenManager(@NotNull ScreenManager manager) {
+    private static MockedStatic<ScreenManager> routeScreenManager(@NotNull AtomicReference<ScreenManager> managerRef) {
         MockedStatic<ScreenManager> mock = Mockito.mockStatic(ScreenManager.class);
-        mock.when(ScreenManager::getInstance).thenReturn(manager);
+        mock.when(ScreenManager::getInstance).thenAnswer(invocation -> managerRef.get());
         return mock;
     }
 
