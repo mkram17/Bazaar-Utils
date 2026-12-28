@@ -113,14 +113,14 @@ class FillInferenceTest {
             assertTrue(FillInference.settle(List.of(insideOutcome), apiOrigin, FillInference.Eligibility.forSession(0L))
                     .changedProducts().isEmpty());
 
-            // Below minVolume (8_401 < 8_501) -> infers lower-bound shortfall 100
+            // Below minVolume (8_401 < 8_501) -> reconciles nominal shortfall to exact book level (10_000 - 8_401 = 1_599)
             var apiOrigin2 = new BazaarDataOrigin.ApiSnapshot(8_000L);
             var belowOutcome = BookMutation.splice(PriceType.INSTASELL, List.of(BookFixtures.apiLevel(PRICE, 8_401L, 1, 8_000L)))
                     .apply(PRODUCT_ID, apiOrigin2);
             var settled = FillInference.settle(List.of(belowOutcome), apiOrigin2, FillInference.Eligibility.forSession(0L));
             assertEquals(Set.of(PRODUCT_ID), settled.changedProducts());
             var updated = UserOrdersStorage.orders(PROFILE).getFirst();
-            assertEquals(1_500, updated.filledAmount());
+            assertEquals(1_599, updated.filledAmount());
             assertTrue(updated.progress().isPredicted());
         }
 
