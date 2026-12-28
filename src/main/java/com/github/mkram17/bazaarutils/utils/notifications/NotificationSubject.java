@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.notifications;
 
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.stored.ProfileScoped;
-import com.github.mkram17.bazaarutils.utils.Describable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;

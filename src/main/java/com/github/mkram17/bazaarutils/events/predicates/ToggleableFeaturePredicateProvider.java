@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.events.predicates;
 
-import com.github.mkram17.bazaarutils.events.RegistrationScope;
-import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.module.RegistrationScope;
 import kotlin.jvm.functions.Function2;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventPredicateProvider;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;

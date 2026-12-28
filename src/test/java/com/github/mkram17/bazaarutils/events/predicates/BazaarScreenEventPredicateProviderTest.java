@@ -1,12 +1,12 @@
 package com.github.mkram17.bazaarutils.events.predicates;
 
+import com.github.mkram17.bazaarutils.core.ScreenConstrained;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
-import com.github.mkram17.bazaarutils.utils.ScreenConstrained;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;

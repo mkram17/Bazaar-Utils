@@ -1,8 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.codecs.EnumCodec;
-import com.mojang.serialization.Codec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,12 +13,11 @@ import java.util.regex.Pattern;
 /**
  * Hypixel 1-decimal {@code k/M/B} magnitude scales, strict shorthand parsing, and formatting.
  */
+@GenerateCodec
 public enum AbbreviationScale {
     THOUSAND('k', 1_000L, 100L),
     MILLION('M', 1_000_000L, 100_000L),
     BILLION('B', 1_000_000_000L, 100_000_000L);
-
-    public static final Codec<AbbreviationScale> CODEC = EnumCodec.of(AbbreviationScale.class);
 
     private static final Pattern NUMBER_PATTERN = Pattern.compile("^(?<number>\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)(?<suffix>[kKmMbB])?$");
 

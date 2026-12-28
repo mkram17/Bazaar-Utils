@@ -20,9 +20,6 @@
 	"entrypoints": {
 		"client": [
 			"com.github.mkram17.bazaarutils.BazaarUtils"
-		],
-		"modmenu": [
-			"com.github.mkram17.bazaarutils.config.BUModMenu"
 		]
 	},
 	"mixins": [
@@ -44,9 +41,6 @@
 		"modmenu": {
 			"links": {
 				"modmenu.discord": "https://discord.gg/xDKjvm5hQd"
-			},
-			"entrypoints": {
-				"bazaarutils_widgets": "com.github.mkram17.bazaarutils.init.WidgetRegistrar"
 			}
 		}
 	}

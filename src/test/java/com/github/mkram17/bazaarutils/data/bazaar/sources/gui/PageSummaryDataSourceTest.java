@@ -180,7 +180,7 @@ class PageSummaryDataSourceTest {
         @DisplayName("Zero-level exhaustive page evicts book and infers fill for session order")
         void zeroLevelPageEvictsBookAndInfersSessionFill() {
             if (TimeUtil.getModInitEpochMs() == 0L) {
-                TimeUtil.startTimer();
+                TimeUtil.ON_INIT.onModuleInit();
             }
             long sessionStart = TimeUtil.getModInitEpochMs();
             long now = sessionStart + 10_000L;
@@ -243,7 +243,7 @@ class PageSummaryDataSourceTest {
         @DisplayName("Pre-session resumed order requires ProvenAbsent before inferring fill")
         void preSessionOrderRequiresProvenAbsentToInferFill() {
             if (TimeUtil.getModInitEpochMs() == 0L) {
-                TimeUtil.startTimer();
+                TimeUtil.ON_INIT.onModuleInit();
             }
             long sessionStart = TimeUtil.getModInitEpochMs();
             long now = sessionStart + 10_000L;

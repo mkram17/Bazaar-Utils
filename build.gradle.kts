@@ -26,9 +26,6 @@ repositories {
     maven("https://maven.teamresourceful.com/repository/maven-public/"){
         name = "Resourceful Config"
     }
-    maven("https://maven.terraformersmc.com/") {
-        name = "Terraformers (for gui)"
-    }
     maven("https://maven.wispforest.io") {
         name = "Owo Lib"
     }
@@ -73,7 +70,6 @@ val deps = ModDependencies()
 val mcVersion = stonecutter.current.version
 val maxMcVersion = deps["core.maxMcVersion"]
 val fabricKotlinVersion = property("fabric_kotlin_version").toString().trim()
-val modMenuVersion = deps["modmenu_version"]
 val devAuthVersion = deps["devauth_version"]
 val hypixelApiVersion = deps["hypixel_api_version"]
 val apacheHttpClientVersion = deps["apache_httpclient_version"]
@@ -114,6 +110,11 @@ dependencies {
     // Mojang Minecraft dependency (no mappings required for 26.1+)
     minecraft("com.mojang:minecraft:${mcVersion}")
 
+    implementation(project(":api"))
+    include(project(":api"))
+    annotationProcessor(project(":processor"))
+    compileOnly("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
+
     implementation("net.fabricmc:fabric-loader:${deps["fabricLoaderVersion"]}")
     implementation("net.fabricmc.fabric-api:fabric-api:${deps["fabric_api"]}")
 
@@ -141,7 +142,6 @@ dependencies {
     include("commons-codec:commons-codec:$commonsCodecVersion")
 
     implementation("com.teamresourceful.resourcefulconfig:resourcefulconfig-fabric-$resourcefulConfigVersion")
-    compileOnly("com.terraformersmc:modmenu:$modMenuVersion")
 
     // Project Lombok
     compileOnly("org.projectlombok:lombok:$lombokVersion")
@@ -162,36 +162,12 @@ dependencies {
     implementation("org.danilopianini:gson-extras:$gsonExtrasVersion")
     include("org.danilopianini:gson-extras:$gsonExtrasVersion")
 
-    // Skyblocker for compatibility
-    compileOnly("maven.modrinth:skyblocker-liap:v$skyblockerVersion")
-
     // Owo Lib for lang features
     implementation("io.wispforest:owo-lib:$owoLibVersion")
 
     // Auto Update Library
     implementation("moe.nea:libautoupdate:$autoUpdateVersion")
     shadow("moe.nea:libautoupdate:$autoUpdateVersion")
-}
-
-val buildtimeInjectionTask = tasks.register<com.github.mkram17.bazaarutils.build.BuildtimeInjectionTask>("processInitAnnotations") {
-    group = "build"
-    description = "Scans for @RunOnInit @RegisterWidget annotations and injects method calls into their respective methods."
-    // This task should run after compileJava
-    dependsOn(tasks.compileJava)
-    // The input is the output directory of the compileJava task
-    classesDir.set(tasks.compileJava.get().destinationDirectory)
-}
-
-val generateModuleRegistry = tasks.register<com.github.mkram17.bazaarutils.build.ModuleRegistryGeneratingTask>("generateModuleRegistry") {
-    group = "build"
-    sourcesDir.set(rootProject.file("src/main/java"))
-    outputDir.set(layout.buildDirectory.dir("generated/modules"))
-}
-
-sourceSets {
-    main {
-        java.srcDir(generateModuleRegistry.flatMap { it.outputDir })
-    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -249,12 +225,8 @@ tasks.register<Test>("testUnit") {
     doFirst { workingDir.mkdirs() }
 }
 
-tasks.classes {
-    dependsOn(buildtimeInjectionTask)
-}
-
 tasks.jar {
-    enabled = false
+    archiveClassifier.set("plain")
 }
 
 tasks.shadowJar {
@@ -262,7 +234,12 @@ tasks.shadowJar {
 
     configurations = listOf(project.configurations.shadow.get())
 
-    from("LICENSE") {
+    filesMatching("META-INF/services/**") {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+    mergeServiceFiles()
+
+    from(rootProject.file("LICENSE")) {
         rename { "${it}_${archiveBaseName.get()}" }
     }
 }
@@ -272,10 +249,14 @@ tasks.assemble {
 }
 
 loom {
+    runs {
+        remove(getByName("server"))
+    }
     runConfigs.all {
         generateRunConfig.set(true)
         runDirectory.set(layout.projectDirectory.dir("../../run"))
     }
+    nestJars(tasks.shadowJar, configurations.named("include"))
 }
 
 publishMods {

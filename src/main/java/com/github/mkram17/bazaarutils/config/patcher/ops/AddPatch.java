@@ -2,19 +2,19 @@ package com.github.mkram17.bazaarutils.config.patcher.ops;
 
 import com.github.mkram17.bazaarutils.config.patcher.Patch;
 import com.github.mkram17.bazaarutils.utils.JsonUtils;
-import com.google.gson.*;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecKey;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.NotNull;
 
-public record AddPatch(String path, JsonElement insert) implements Patch {
+@GenerateCodec
+@CodecKey("bazaarutils:add")
+public record AddPatch(@NotNull String path, @NotNull JsonElement insert) implements Patch {
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath("bazaarutils", "add");
-    public static final MapCodec<AddPatch> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-            Codec.STRING.fieldOf("path").forGetter(AddPatch::path),
-            JsonUtils.JSON_ELEMENT_CODEC.fieldOf("insert").forGetter(AddPatch::insert)
-    ).apply(i, AddPatch::new));
 
     @Override
     public Identifier id() { return ID; }

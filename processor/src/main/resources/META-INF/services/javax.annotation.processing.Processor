@@ -1,0 +1,3 @@
+com.github.mkram17.bazaarutils.processor.module.BazaarUtilsModuleProcessor
+com.github.mkram17.bazaarutils.processor.compat.CompatProviderProcessor
+com.github.mkram17.bazaarutils.processor.codec.BazaarUtilsCodecProcessor

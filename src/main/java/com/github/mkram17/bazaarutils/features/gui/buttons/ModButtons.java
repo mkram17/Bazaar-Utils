@@ -3,26 +3,26 @@ package com.github.mkram17.bazaarutils.features.gui.buttons;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.generated.BazaarUtilsModules;
-import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RegisterWidget;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.ItemSlotButtonWidget;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.core.ToggleableFeature;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.ToggleableFeature;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.ItemSlotButtonWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.WidgetSprites;
-import net.minecraft.world.item.Items;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-@Module
-public class ModButtons implements ToggleableFeature {
+@BazaarUtilsModule
+public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
     private static final Identifier DEFAULT_ORDERS = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/generic_widget_base");
     private static final Identifier HOVERED_ORDERS = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/generic_widget_hover");
 
@@ -44,11 +44,9 @@ public class ModButtons implements ToggleableFeature {
         return ButtonsConfig.OPEN_ORDERS_BUTTON.enabled || ButtonsConfig.OPEN_SETTINGS_BUTTON.enabled;
     }
 
-    public ModButtons() {}
-
-    @RegisterWidget
-    public static @NotNull List<ItemSlotButtonWidget> getWidget() {
-        if (!BazaarUtilsModules.ModButtons.isEnabled()) {
+    @Override
+    public @NotNull List<? extends AbstractWidget> createWidgets() {
+        if (!this.isEnabled()) {
             return Collections.emptyList();
         }
 

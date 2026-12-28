@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.events.RegistrationScope;
+import com.github.mkram17.bazaarutils.core.module.RegistrationScope;
 import net.hypixel.data.type.GameType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

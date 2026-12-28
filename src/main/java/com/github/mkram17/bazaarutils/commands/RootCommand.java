@@ -2,35 +2,55 @@ package com.github.mkram17.bazaarutils.commands;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.google.common.collect.ImmutableListMultimap;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-@Module
-public final class RootCommand implements BazaarUtilsCommand {
-    @Getter
-    public final String commandName = "bazaarutils";
+/** Root {@code /bazaarutils} ({@code /bu}) command mounting every injected {@link BazaarUtilsCommand}. */
+@BazaarUtilsModule
+public final class RootCommand implements OnModuleInit {
+    private static final String COMMAND_NAME = "bazaarutils";
+    private static final List<String> ALIASES = List.of("bu");
 
-    @Getter
-    public final List<String> aliases = List.of("bu");
+    private final List<BazaarUtilsCommand> topLevelCommands;
+    private final ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> childrenByParent;
 
-    @Override
-    public List<BazaarUtilsCommand> getSubcommands() {
-        return BazaarUtilsCommand.childrenOf(BazaarUtilsCommand.class);
+    public RootCommand(@NotNull List<BazaarUtilsCommand> commands) {
+        this.topLevelCommands = BazaarUtilsCommand.topLevel(commands);
+        this.childrenByParent = BazaarUtilsCommand.indexChildren(commands);
     }
 
-    public RootCommand() {
+    @Override
+    public void onModuleInit() {
         BUConfig.DEVELOPER_MODE_TOGGLE.addListener((previous, next) -> refreshCommands());
 
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                getCommandBuilders().forEach(dispatcher::register)
-        );
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            dispatcher.register(buildRootLiteral(COMMAND_NAME));
+            for (String alias : ALIASES) {
+                dispatcher.register(buildRootLiteral(alias));
+            }
+        });
+    }
+
+    private @NotNull LiteralArgumentBuilder<FabricClientCommandSource> buildRootLiteral(@NotNull String name) {
+        LiteralArgumentBuilder<FabricClientCommandSource> literal = ClientCommands.literal(name);
+
+        for (BazaarUtilsCommand command : topLevelCommands) {
+            command.getCommandBuilders(childrenByParent).forEach(literal::then);
+        }
+
+        return literal.executes(context -> {
+            ConfigUtil.openGUI();
+            return 1;
+        });
     }
 
     public static void refreshCommands() {
@@ -45,15 +65,6 @@ public final class RootCommand implements BazaarUtilsCommand {
             } catch (IllegalStateException ignored) {
                 // Commands packet has not arrived yet; completions will update once it does.
             }
-        });
-    }
-
-    @Override
-    public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(LiteralArgumentBuilder<FabricClientCommandSource> base) {
-        return base.executes(context -> {
-            ConfigUtil.openGUI();
-
-            return 1;
         });
     }
 }

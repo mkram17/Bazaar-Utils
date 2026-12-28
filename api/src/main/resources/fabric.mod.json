@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "bazaarutils-api",
+	"version": "${version}",
+	"name": "Bazaar Utils API",
+	"description": "Public extension API for Bazaar Utils.",
+	"authors": [
+		"mkram17"
+	],
+	"license": "CC-BY-NC-4.0",
+	"environment": "client",
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"java": ">=25"
+	},
+	"custom": {
+		"modmenu": {
+			"badges": [
+				"library"
+			]
+		}
+	}
+}

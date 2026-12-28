@@ -1,9 +1,9 @@
 package com.github.mkram17.bazaarutils.commands.orders;
 
 import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
+import com.github.mkram17.bazaarutils.commands.Command;
 import com.github.mkram17.bazaarutils.commands.OrdersCommands;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -20,6 +20,7 @@ import java.util.Optional;
 
 @Command(parent = OrdersCommands.class)
 public final class QueryOrderCommand implements BazaarUtilsCommand {
+
     @Getter
     public final String commandName = "info";
 

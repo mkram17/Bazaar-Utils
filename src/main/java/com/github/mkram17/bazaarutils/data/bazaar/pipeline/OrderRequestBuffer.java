@@ -37,61 +37,6 @@ public final class OrderRequestBuffer {
     public static final int MAX_ENTRIES = 64;
     public static final int OUTCOME_HISTORY_CAPACITY = 20;
 
-    /** Result of resolving an observed event against pending and reconciled requests. */
-    public sealed interface Lookup<R extends OrderRequest<?>>
-            permits Lookup.Pending, Lookup.Reconciled, Lookup.None {
-        record Pending<R extends OrderRequest<?>>(@NotNull R request) implements Lookup<R> {}
-
-        record Reconciled<R extends OrderRequest<?>>(
-                @NotNull R request,
-                @NotNull BazaarDataOrigin.UserPositionEvent by,
-                @NotNull Class<?> source
-        ) implements Lookup<R> {}
-
-        record None<R extends OrderRequest<?>>() implements Lookup<R> {
-            @SuppressWarnings("rawtypes")
-            public static final None INSTANCE = new None<>();
-        }
-
-        @SuppressWarnings("unchecked")
-        static <R extends OrderRequest<?>> @NotNull Lookup<R> none() {
-            return (Lookup<R>) None.INSTANCE;
-        }
-    }
-
-    public record Tombstone(
-            @NotNull OrderRequest<?> request,
-            @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source,
-            long reconciledAtMs
-    ) {}
-
-    public record Outcome(
-            @NotNull OrderRequest<?> request,
-            long submittedAtMs,
-            long finishedAtMs,
-            @NotNull OutcomeKind kind
-    ) {}
-
-    public sealed interface OutcomeKind
-            permits OutcomeKind.Reconciled, OutcomeKind.Aborted, OutcomeKind.Discarded, OutcomeKind.Expired {
-
-        record Reconciled(
-                @NotNull String winnerSource,
-                long elapsedMs,
-                @Nullable String siblingSource,
-                @Nullable Long siblingDeltaMs
-        ) implements OutcomeKind {}
-
-        record Aborted(@Nullable String reason, long elapsedMs) implements OutcomeKind {}
-
-        record Discarded(long elapsedMs) implements OutcomeKind {}
-
-        record Expired(long ttlMs) implements OutcomeKind {}
-    }
-
-    private record PendingEntry(@NotNull OrderRequest<?> request, long submittedAt) {}
-
     private final LongSupplier clock;
     private final Map<ProfileKey, Deque<PendingEntry>> pending = new HashMap<>();
     private final Map<ProfileKey, Deque<Tombstone>> reconciled = new HashMap<>();
@@ -104,6 +49,8 @@ public final class OrderRequestBuffer {
     public OrderRequestBuffer() {
         this(System::currentTimeMillis);
     }
+
+    // ── Public API ────────────────────────────────────────────────────────────
 
     /**
      * Records a newly initiated request for {@code key} if no live pending entry already covers
@@ -170,12 +117,12 @@ public final class OrderRequestBuffer {
             @NotNull Class<R> type,
             @NotNull Predicate<R> match,
             @NotNull BazaarDataOrigin.UserPositionEvent caller,
-            @NotNull Class<?> callerSource) {
+            @NotNull Class<?> callerSource
+    ) {
         long now = clock.getAsLong();
         prune(now);
 
         var recDeque = reconciled.get(key);
-
         if (recDeque != null) {
             var it = recDeque.iterator();
             while (it.hasNext()) {
@@ -234,7 +181,8 @@ public final class OrderRequestBuffer {
             @NotNull ProfileKey key,
             @NotNull UUID requestId,
             @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source) {
+            @NotNull Class<?> source
+    ) {
         reconcileAll(key, List.of(requestId), by, source);
     }
 
@@ -246,7 +194,8 @@ public final class OrderRequestBuffer {
             @NotNull ProfileKey key,
             @NotNull Collection<UUID> requestIds,
             @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source) {
+            @NotNull Class<?> source
+    ) {
         if (requestIds.isEmpty()) return;
 
         long now = clock.getAsLong();
@@ -297,7 +246,8 @@ public final class OrderRequestBuffer {
             @NotNull ProfileKey key,
             @NotNull Collection<? extends OrderRequest<?>> requests,
             @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source) {
+            @NotNull Class<?> source
+    ) {
         if (requests.isEmpty()) return;
 
         long now = clock.getAsLong();
@@ -326,7 +276,8 @@ public final class OrderRequestBuffer {
      */
     public synchronized @NotNull Optional<OrderRequest<?>> discard(
             @NotNull ProfileKey key,
-            @NotNull UUID requestId) {
+            @NotNull UUID requestId
+    ) {
         long now = clock.getAsLong();
         prune(now);
 
@@ -364,7 +315,8 @@ public final class OrderRequestBuffer {
     /** Removes and returns the newest live pending request of {@code type} for {@code key}, if any. */
     public synchronized <R extends OrderRequest<?>> @NotNull Optional<R> abort(
             @NotNull ProfileKey key,
-            @NotNull Class<R> type) {
+            @NotNull Class<R> type
+    ) {
         return abort(key, type, null);
     }
 
@@ -372,7 +324,8 @@ public final class OrderRequestBuffer {
     public synchronized <R extends OrderRequest<?>> @NotNull Optional<R> abort(
             @NotNull ProfileKey key,
             @NotNull Class<R> type,
-            @Nullable String reason) {
+            @Nullable String reason
+    ) {
         return abortFirst(key, type::isInstance, reason).map(type::cast);
     }
 
@@ -380,53 +333,25 @@ public final class OrderRequestBuffer {
     public synchronized @NotNull Optional<OrderRequest<?>> abort(
             @NotNull ProfileKey key,
             @NotNull Predicate<OrderRequest<?>> match,
-            @Nullable String reason) {
+            @Nullable String reason
+    ) {
         return abortFirst(key, match, reason);
     }
 
-    private @NotNull Optional<OrderRequest<?>> abortFirst(
-            @NotNull ProfileKey key,
-            @NotNull Predicate<OrderRequest<?>> match,
-            @Nullable String reason) {
-        long now = clock.getAsLong();
-        prune(now);
+    /** Prunes, counts, and clears all pending, reconciled, and outcome history entries across all profiles. */
+    public synchronized @NotNull ClearCounts clear() {
+        prune(clock.getAsLong());
+        int pendingCount = pending.values().stream().mapToInt(Deque::size).sum();
+        int tombstoneCount = reconciled.values().stream().mapToInt(Deque::size).sum();
 
-        var pendDeque = pending.get(key);
-        if (pendDeque == null || pendDeque.isEmpty()) return Optional.empty();
+        pending.clear();
+        reconciled.clear();
+        outcomes.clear();
 
-        // Prefer entries that already expect rejection so an in-flight chat error consumes
-        // a doomed click rather than a valid retry submitted right after it.
-        Optional<OrderRequest<?>> rejected = removeNewestMatching(key, pendDeque, req -> req.expectsRejection() && match.test(req), reason, now);
-        if (rejected.isPresent()) return rejected;
-
-        return removeNewestMatching(key, pendDeque, match, reason, now);
+        return new ClearCounts(pendingCount, tombstoneCount);
     }
 
-    private @NotNull Optional<OrderRequest<?>> removeNewestMatching(
-            @NotNull ProfileKey key,
-            @NotNull Deque<PendingEntry> pendDeque,
-            @NotNull Predicate<OrderRequest<?>> match,
-            @Nullable String reason,
-            long now) {
-        var it = pendDeque.descendingIterator();
-        while (it.hasNext()) {
-            var entry = it.next();
-            if (match.test(entry.request())) {
-                it.remove();
-                if (pendDeque.isEmpty()) pending.remove(key);
-                outcomes.record(new Outcome(
-                        entry.request(),
-                        entry.submittedAt(),
-                        now,
-                        new OutcomeKind.Aborted(reason, Math.max(0L, now - entry.submittedAt()))));
-                return Optional.of(entry.request());
-            }
-        }
-
-        return Optional.empty();
-    }
-
-    public record ClearCounts(int pending, int tombstones) {}
+    // ── Debug ─────────────────────────────────────────────────────────────────
 
     /** Prunes expired entries and returns an immutable newest-first snapshot of recent request outcomes. */
     public synchronized @NotNull List<Outcome> outcomes() {
@@ -518,17 +443,51 @@ public final class OrderRequestBuffer {
         });
     }
 
-    /** Prunes, counts, and clears all pending, reconciled, and outcome history entries across all profiles. */
-    public synchronized @NotNull ClearCounts clear() {
-        prune(clock.getAsLong());
-        int pendingCount = pending.values().stream().mapToInt(Deque::size).sum();
-        int tombstoneCount = reconciled.values().stream().mapToInt(Deque::size).sum();
+    // ── Internal Helpers ──────────────────────────────────────────────────────
 
-        pending.clear();
-        reconciled.clear();
-        outcomes.clear();
+    private @NotNull Optional<OrderRequest<?>> abortFirst(
+            @NotNull ProfileKey key,
+            @NotNull Predicate<OrderRequest<?>> match,
+            @Nullable String reason
+    ) {
+        long now = clock.getAsLong();
+        prune(now);
 
-        return new ClearCounts(pendingCount, tombstoneCount);
+        var pendDeque = pending.get(key);
+        if (pendDeque == null || pendDeque.isEmpty()) return Optional.empty();
+
+        // Prefer entries that already expect rejection so an in-flight chat error consumes
+        // a doomed click rather than a valid retry submitted right after it.
+        Optional<OrderRequest<?>> rejected = removeNewestMatching(
+                key, pendDeque, req -> req.expectsRejection() && match.test(req), reason, now);
+        if (rejected.isPresent()) return rejected;
+
+        return removeNewestMatching(key, pendDeque, match, reason, now);
+    }
+
+    private @NotNull Optional<OrderRequest<?>> removeNewestMatching(
+            @NotNull ProfileKey key,
+            @NotNull Deque<PendingEntry> pendDeque,
+            @NotNull Predicate<OrderRequest<?>> match,
+            @Nullable String reason,
+            long now
+    ) {
+        var it = pendDeque.descendingIterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            if (match.test(entry.request())) {
+                it.remove();
+                if (pendDeque.isEmpty()) pending.remove(key);
+                outcomes.record(new Outcome(
+                        entry.request(),
+                        entry.submittedAt(),
+                        now,
+                        new OutcomeKind.Aborted(reason, Math.max(0L, now - entry.submittedAt()))));
+                return Optional.of(entry.request());
+            }
+        }
+
+        return Optional.empty();
     }
 
     private void prune(long now) {
@@ -557,4 +516,62 @@ public final class OrderRequestBuffer {
             if (deque.isEmpty()) recIt.remove();
         }
     }
+
+    // ── Nested Types ──────────────────────────────────────────────────────────
+
+    /** Result of resolving an observed event against pending and reconciled requests. */
+    public sealed interface Lookup<R extends OrderRequest<?>>
+            permits Lookup.Pending, Lookup.Reconciled, Lookup.None {
+        record Pending<R extends OrderRequest<?>>(@NotNull R request) implements Lookup<R> {}
+
+        record Reconciled<R extends OrderRequest<?>>(
+                @NotNull R request,
+                @NotNull BazaarDataOrigin.UserPositionEvent by,
+                @NotNull Class<?> source
+        ) implements Lookup<R> {}
+
+        record None<R extends OrderRequest<?>>() implements Lookup<R> {
+            @SuppressWarnings("rawtypes")
+            public static final None INSTANCE = new None<>();
+        }
+
+        @SuppressWarnings("unchecked")
+        static <R extends OrderRequest<?>> @NotNull Lookup<R> none() {
+            return (Lookup<R>) None.INSTANCE;
+        }
+    }
+
+    public record Tombstone(
+            @NotNull OrderRequest<?> request,
+            @NotNull BazaarDataOrigin.UserPositionEvent by,
+            @NotNull Class<?> source,
+            long reconciledAtMs
+    ) {}
+
+    public record Outcome(
+            @NotNull OrderRequest<?> request,
+            long submittedAtMs,
+            long finishedAtMs,
+            @NotNull OutcomeKind kind
+    ) {}
+
+    public sealed interface OutcomeKind
+            permits OutcomeKind.Reconciled, OutcomeKind.Aborted, OutcomeKind.Discarded, OutcomeKind.Expired {
+        record Reconciled(
+                @NotNull String winnerSource,
+                long elapsedMs,
+                @Nullable String siblingSource,
+                @Nullable Long siblingDeltaMs
+        ) implements OutcomeKind {}
+
+        record Aborted(@Nullable String reason, long elapsedMs) implements OutcomeKind {}
+
+        record Discarded(long elapsedMs) implements OutcomeKind {}
+
+        record Expired(long ttlMs) implements OutcomeKind {}
+    }
+
+    public record ClearCounts(int pending, int tombstones) {}
+
+    private record PendingEntry(@NotNull OrderRequest<?> request, long submittedAt) {}
 }

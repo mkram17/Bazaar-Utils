@@ -1,11 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
-import com.github.mkram17.bazaarutils.utils.Describable;
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,30 +19,10 @@ import java.util.Optional;
  * resting in the live book — and {@link Settled}, which has left the book but may still
  * need a claim or, for {@link Expired}, a cancellation.
  */
+@GenerateDispatchCodec
 public sealed interface OrderStatus extends Describable permits
         OrderStatus.Actionable,
         OrderStatus.Terminal {
-
-    Codec<OrderStatus> CODEC = Codec.STRING.partialDispatch(
-            "type",
-            status -> DataResult.success(switch (status) {
-                case Set ignored -> "set";
-                case Partial ignored -> "partial";
-                case Filled ignored -> "filled";
-                case Expired ignored -> "expired";
-                case Cancelled ignored -> "cancelled";
-                case Claimed ignored -> "claimed";
-            }),
-            type -> switch (type) {
-                case "set" -> DataResult.success(Set.CODEC);
-                case "partial" -> DataResult.success(Partial.CODEC);
-                case "filled" -> DataResult.success(Filled.CODEC);
-                case "expired" -> DataResult.success(Expired.CODEC);
-                case "cancelled" -> DataResult.success(Cancelled.CODEC);
-                case "claimed" -> DataResult.success(Claimed.CODEC);
-                default -> DataResult.error(() -> "Unknown OrderStatus: " + type);
-            }
-    );
 
     /**
      * Not yet {@link Terminal} — cancellation and claiming both remain possible actions,
@@ -63,23 +41,8 @@ public sealed interface OrderStatus extends Describable permits
      * {@code Expired} wrapping another {@code Expired} at the type level — {@code Expired}
      * itself is not a {@code FillState}.
      */
+    @GenerateDispatchCodec
     sealed interface FillState extends Actionable permits Set, Partial, Filled {
-        Codec<FillState> CODEC = Codec.STRING.partialDispatch(
-                "type",
-                status -> DataResult.success(switch (status) {
-                    case Set ignored -> "set";
-                    case Partial ignored -> "partial";
-                    case Filled ignored -> "filled";
-                }),
-                type -> switch (type) {
-                    case "set" -> DataResult.success(Set.CODEC);
-                    case "partial" -> DataResult.success(Partial.CODEC);
-                    case "filled" -> DataResult.success(Filled.CODEC);
-                    default -> DataResult.error(() -> "Unknown FillState OrderStatus: " + type);
-                }
-        );
-
-
 
         /**
          * The shape {@code nextFill} represents, given this shape currently reflects
@@ -138,10 +101,9 @@ public sealed interface OrderStatus extends Describable permits
     sealed interface BookState extends Actionable permits Set, Partial {}
 
     /** Placed; no fill has been processed yet. */
+    @GenerateCodec
     record Set() implements BookState, FillState {
         public static final Set INSTANCE = new Set();
-        static final MapCodec<Set> CODEC = MapCodec.unit(INSTANCE);
-
     }
 
     /**
@@ -150,20 +112,14 @@ public sealed interface OrderStatus extends Describable permits
      * partial fill, so it always answers "how long has this been filling?"
      * regardless of how many fills have landed since.
      */
+    @GenerateCodec
     record Partial(long firstFilledAt, long lastFilledAt) implements BookState, FillState {
-        static final MapCodec<Partial> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(
-                        Codec.LONG.fieldOf("firstFilledAt").forGetter(Partial::firstFilledAt),
-                        Codec.LONG.fieldOf("lastFilledAt").forGetter(Partial::lastFilledAt)
-                ).apply(instance, Partial::new));
-
         public Partial {
             if (firstFilledAt > lastFilledAt) {
                 throw new IllegalArgumentException(
                         "Partial.firstFilledAt (%d) must not exceed lastFilledAt (%d)".formatted(firstFilledAt, lastFilledAt));
             }
         }
-
     }
 
     /**
@@ -174,12 +130,8 @@ public sealed interface OrderStatus extends Describable permits
     sealed interface Settled extends Actionable permits Filled, Expired {}
 
     /** Every unit filled. */
-    record Filled(long filledAt) implements Settled, FillState {
-        static final MapCodec<Filled> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(Codec.LONG.fieldOf("filledAt").forGetter(Filled::filledAt))
-                        .apply(instance, Filled::new));
-
-    }
+    @GenerateCodec
+    record Filled(long filledAt) implements Settled, FillState {}
 
     /**
      * The order lapsed its Hypixel lifetime and lost its live book position.
@@ -188,30 +140,19 @@ public sealed interface OrderStatus extends Describable permits
      * after 7 days regardless of fill state. The player must claim any filled volume,
      * then cancel via Options, to recover the escrow held for whatever never filled.
      */
-    record Expired(long expiredAt, @NotNull FillState interrupted) implements Settled {
-        static final MapCodec<Expired> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(
-                        Codec.LONG.fieldOf("expiredAt").forGetter(Expired::expiredAt),
-                        FillState.CODEC.fieldOf("interrupted").forGetter(Expired::interrupted)
-                ).apply(instance, Expired::new));
-    }
+    @GenerateCodec
+    record Expired(long expiredAt, @NotNull FillState interrupted) implements Settled {}
 
     /** Terminal — {@link Cancelled} or {@link Claimed}. Nothing further ever happens to the order. */
     sealed interface Terminal extends OrderStatus permits Cancelled, Claimed {}
 
     /** The order was cancelled, its unfilled remainder returned. */
-    record Cancelled(long cancelledAt) implements Terminal {
-        static final MapCodec<Cancelled> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(Codec.LONG.fieldOf("cancelledAt").forGetter(Cancelled::cancelledAt))
-                        .apply(instance, Cancelled::new));
-    }
+    @GenerateCodec
+    record Cancelled(long cancelledAt) implements Terminal {}
 
     /** Every filled unit was claimed. */
-    record Claimed(long claimedAt) implements Terminal {
-        static final MapCodec<Claimed> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(Codec.LONG.fieldOf("claimedAt").forGetter(Claimed::claimedAt))
-                        .apply(instance, Claimed::new));
-    }
+    @GenerateCodec
+    record Claimed(long claimedAt) implements Terminal {}
 
     /**
      * The {@link FillState} this status is actually in, or was in before expiring —

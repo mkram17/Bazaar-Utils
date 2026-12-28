@@ -1,30 +1,27 @@
 package com.github.mkram17.bazaarutils.data.bazaar.sources.remote;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
+import com.github.mkram17.bazaarutils.data.bazaar.DataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.FillInference;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataBatchUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
-import com.github.mkram17.bazaarutils.utils.Priority;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.DataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import org.jetbrains.annotations.NotNull;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.*;
 
 @DataSource
-public final class ApiSnapshotDataSource extends BUListener {
+public final class ApiSnapshotDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ApiSnapshotDataSource.class);
-
-    public ApiSnapshotDataSource() {}
 
     @Subscription(priority = Priority.FIRST)
     private void onApiSnapshot(@NotNull ApiSnapshotEvent event) {

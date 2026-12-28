@@ -1,12 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
-import com.github.mkram17.bazaarutils.utils.codecs.EnumCodec;
-import com.mojang.serialization.Codec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Bazaar API price buckets used to quote the current market side.
  */
+@GenerateCodec
 public enum PriceType {
     INSTABUY,
     INSTASELL;
@@ -38,6 +38,4 @@ public enum PriceType {
     public boolean is(@NotNull TransactionType transactionType) {
         return this == transactionType.getPriceType();
     }
-
-    public static final Codec<PriceType> CODEC = EnumCodec.of(PriceType.class);
 }

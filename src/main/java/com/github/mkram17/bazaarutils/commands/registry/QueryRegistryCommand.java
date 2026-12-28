@@ -1,14 +1,14 @@
 package com.github.mkram17.bazaarutils.commands.registry;
 
 import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
+import com.github.mkram17.bazaarutils.commands.Command;
 import com.github.mkram17.bazaarutils.commands.RegistryCommands;
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.book.LevelReconciliation;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
-import com.github.mkram17.bazaarutils.utils.Describable;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Command;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IterableSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -31,6 +31,7 @@ import java.util.Optional;
 
 @Command(parent = RegistryCommands.class)
 public final class QueryRegistryCommand implements BazaarUtilsCommand {
+
     @Getter
     public final String commandName = "query";
 

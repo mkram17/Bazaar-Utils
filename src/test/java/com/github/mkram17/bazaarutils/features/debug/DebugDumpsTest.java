@@ -11,6 +11,8 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugScreenSnapshot;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -27,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("unit")
+@DisplayName("DebugDumps")
 class DebugDumpsTest {
     @AfterEach
     void resetDefaultResolver() {
@@ -77,6 +81,21 @@ class DebugDumpsTest {
                 () -> dumps.validate(true)
         );
         assertTrue(thrown.getMessage().contains("DebugDumps validation failed"));
+
+        // validate(false) logs validation errors without throwing.
+        dumps.validate(false);
+    }
+
+    @Test
+    void constructorInstallsDefaultErrorReportResolver() {
+        DebugDumps dumps = new DebugDumps(List.of(stubEntry(DebugDumpTopic.GENERAL)));
+
+        String rendered = ErrorReport.create()
+                .attach(DebugDumpTopic.GENERAL)
+                .render("test-source", "sample failure", null);
+
+        assertTrue(rendered.contains("Topic: general"));
+        assertTrue(dumps.byTopic(DebugDumpTopic.GENERAL).isPresent());
     }
 
     @Test

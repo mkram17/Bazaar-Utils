@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
-import net.fabricmc.loader.api.FabricLoader;
+import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -133,7 +133,7 @@ public final class ErrorReport {
         if (path == null) return "<null>";
 
         Path normalized = path.toAbsolutePath().normalize();
-        Path gameDir = resolveGameDir();
+        Path gameDir = BazaarUtilsEnvironment.gameDirOrNull();
         if (gameDir != null && normalized.startsWith(gameDir)) {
             return "<gameDir>/" + gameDir.relativize(normalized).toString().replace('\\', '/');
         }
@@ -150,14 +150,6 @@ public final class ErrorReport {
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
-
-    private static @Nullable Path resolveGameDir() {
-        try {
-            return FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize();
-        } catch (IllegalStateException | LinkageError ignored) {
-            return null;
-        }
-    }
 
     private static void appendException(@NotNull DebugBuilder report, @NotNull Throwable cause) {
         Throwable unwrapped = unwrapAsyncWrapper(cause);

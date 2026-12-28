@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft;
 
-import com.github.mkram17.bazaarutils.utils.annotations.autoregistration.RunOnInit;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -20,12 +21,10 @@ public final class TickScheduler {
 
     private static final LinkedList<ScheduledTask> tasks = new LinkedList<>();
 
-    private TickScheduler() {}
+    @BazaarUtilsBinding
+    public static final OnModuleInit ON_INIT = () -> ClientTickEvents.END_CLIENT_TICK.register(TickScheduler::onClientTick);
 
-    @RunOnInit
-    public static void subscribeTicks() {
-        ClientTickEvents.END_CLIENT_TICK.register(TickScheduler::onClientTick);
-    }
+    private TickScheduler() {}
 
     private static void onClientTick(@NotNull Minecraft client) {
         List<Runnable> actionsToRun = null;

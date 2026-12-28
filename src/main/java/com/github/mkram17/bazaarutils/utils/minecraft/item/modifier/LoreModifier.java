@@ -1,12 +1,13 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item.modifier;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.utils.ListMerger;
-import com.github.mkram17.bazaarutils.utils.Result;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.TextSearch;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;
 import tech.thatgravyboat.skyblockapi.api.data.SkyBlockRarity;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.function.Function;
@@ -18,7 +19,7 @@ public interface LoreModifier extends AbstractItemModifier {
      * Entry point for all lore mutations. Wraps {@code lore} in a {@link ListMerger},
      * runs {@code init}, flushes remaining lines, and writes the result back.
      */
-    default Result withMerger(List<Component> lore, Function<ListMerger<Component>, Result> init) {
+    default @NotNull Result withMerger(@NotNull List<Component> lore, @NotNull Function<ListMerger<Component>, Result> init) {
         var merger = new ListMerger<>(lore);
 
         var result = init.apply(merger);
@@ -33,7 +34,7 @@ public interface LoreModifier extends AbstractItemModifier {
      * Entry point for all tooltip component mutations. Wraps {@code components} in a {@link ListMerger},
      * runs {@code init}, flushes remaining components, and writes the result back.
      */
-    default Result withComponentMerger(List<ClientTooltipComponent> components, Function<ListMerger<ClientTooltipComponent>, Result> init) {
+    default @NotNull Result withComponentMerger(@NotNull List<ClientTooltipComponent> components, @NotNull Function<ListMerger<ClientTooltipComponent>, Result> init) {
         var merger = new ListMerger<>(components);
 
         var result = init.apply(merger);
@@ -51,7 +52,7 @@ public interface LoreModifier extends AbstractItemModifier {
      * Safe to call unconditionally — degrades to a pass-through for every other
      * config value, so feature code never needs to branch on global config state.
      */
-    default Component withAtModificationIndicator(Component line) {
+    default @NotNull Component withAtModificationIndicator(@NotNull Component line) {
         if (BUConfig.MODIFY_INDICATOR.resolve(this) instanceof ModifyIndicator.IndicatorPlacement.AtModification(
                 boolean prefix
         )) {
@@ -66,21 +67,21 @@ public interface LoreModifier extends AbstractItemModifier {
     /**
      * Copies all remaining source lines to the destination.
      */
-    default void copyAll(ListMerger<Component> merger) {
+    default void copyAll(@NotNull ListMerger<Component> merger) {
         while (merger.canRead()) merger.copy();
     }
 
     /**
      * Adds an empty separator line.
      */
-    default void space(ListMerger<Component> merger) {
+    default void space(@NotNull ListMerger<Component> merger) {
         merger.add(Component.empty());
     }
 
     /**
      * Copies lines until the predicate matches, then skips past the matching line without copying it.
      */
-    default void addUntilAfter(ListMerger<Component> merger, Predicate<Component> predicate) {
+    default void addUntilAfter(@NotNull ListMerger<Component> merger, @NotNull Predicate<Component> predicate) {
         merger.addUntil(predicate);
 
         if (merger.canRead()) merger.read();
@@ -90,7 +91,7 @@ public interface LoreModifier extends AbstractItemModifier {
      * Skips past all non-blank lines, then skips the blank separator line that follows.
      * Used to jump over a block of lore content to the space after it.
      */
-    default void skipUntilAfterSpace(ListMerger<Component> merger) {
+    default void skipUntilAfterSpace(@NotNull ListMerger<Component> merger) {
         while (merger.cursor() + 1 < merger.source().size() && !merger.peek().getString().isBlank()) {
             merger.read();
         }
@@ -102,7 +103,7 @@ public interface LoreModifier extends AbstractItemModifier {
      * Copies through the last line containing the rarity's display name.
      * Returns {@code true} if the rarity line was found.
      */
-    default boolean addUntilRarityLine(ListMerger<Component> merger, SkyBlockRarity rarity) {
+    default boolean addUntilRarityLine(@NotNull ListMerger<Component> merger, @NotNull SkyBlockRarity rarity) {
         List<Component> source = merger.source();
 
         String name = rarity.getDisplayName().toUpperCase();
@@ -126,7 +127,7 @@ public interface LoreModifier extends AbstractItemModifier {
      * Copy lines up to and including the first line containing {@code marker}.
      * Returns {@code true} if the marker was found.
      */
-    default boolean copyThrough(ListMerger<Component> merger, String marker) {
+    default boolean copyThrough(@NotNull ListMerger<Component> merger, @NotNull String marker) {
         int index = TextSearch.indexOf(merger.source(), marker);
 
         if (index == -1) return false;
@@ -140,7 +141,7 @@ public interface LoreModifier extends AbstractItemModifier {
      * Copy lines up to and including the last line containing {@code marker}.
      * Returns {@code true} if the marker was found.
      */
-    default boolean copyThroughLast(ListMerger<Component> merger, String marker) {
+    default boolean copyThroughLast(@NotNull ListMerger<Component> merger, @NotNull String marker) {
         int index = TextSearch.lastIndexOf(merger.source(), marker);
 
         if (index == -1) return false;
@@ -154,7 +155,7 @@ public interface LoreModifier extends AbstractItemModifier {
      * Copy through the marker, then immediately add {@code lines} after it.
      * Returns {@code true} if the marker was found and lines were inserted.
      */
-    default boolean insertAfter(ListMerger<Component> merger, String marker, List<Component> lines) {
+    default boolean insertAfter(@NotNull ListMerger<Component> merger, @NotNull String marker, @NotNull List<Component> lines) {
         if (!copyThrough(merger, marker)) return false;
 
         lines.forEach(merger::add);
@@ -165,7 +166,7 @@ public interface LoreModifier extends AbstractItemModifier {
     /**
      * Convenience overload for a single inserted line.
      */
-    default boolean insertAfter(ListMerger<Component> merger, String marker, Component line) {
+    default boolean insertAfter(@NotNull ListMerger<Component> merger, @NotNull String marker, @NotNull Component line) {
         return insertAfter(merger, marker, List.of(line));
     }
 }

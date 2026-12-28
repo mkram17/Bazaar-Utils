@@ -1,11 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnRepoReady;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
-import com.github.mkram17.bazaarutils.events.BUListener;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.annotations.modules.Module;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -13,9 +14,10 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.repolib.api.RepoAPI;
+import tech.thatgravyboat.repolib.api.RepoStatus;
 import tech.thatgravyboat.skyblockapi.api.data.SkyBlockCategory;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypeItemStackKt;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypes;
@@ -27,8 +29,8 @@ import tech.thatgravyboat.skyblockapi.api.repo.apis.SkyBlockItemsRepo;
 import java.util.*;
 import java.util.stream.Stream;
 
-@Module
-public final class ItemsRepo extends BUListener {
+@BazaarUtilsModule
+public final class ItemsRepo implements OnRepoReady {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ItemsRepo.class);
 
     private static final Map<String, ItemStackTemplate> RESOLVED_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
@@ -36,17 +38,20 @@ public final class ItemsRepo extends BUListener {
     private static volatile boolean SKYBLOCK_REPO_READY = false;
     private static volatile boolean IN_HYPIXEL_SESSION = false;
 
-    public ItemsRepo() {}
-
     @Subscription
     private void onHypixelJoin(@NotNull HypixelJoinEvent event) {
         IN_HYPIXEL_SESSION = true;
         buildSkyBlockItemsCache();
     }
 
-    @Subscription
+    @Subscription(priority = Priority.HIGH)
     private void onServerDisconnect(@NotNull ServerDisconnectEvent event) {
         IN_HYPIXEL_SESSION = false;
+    }
+
+    @Override
+    public void onRepoReady(@NotNull RepoStatus status) {
+        TickScheduler.schedule(1, ItemsRepo::buildSkyBlockItemsCache);
     }
 
     /**
@@ -109,7 +114,7 @@ public final class ItemsRepo extends BUListener {
     // constructing an ItemStack off repo data before that throws "Components not bound yet"
     // out of Holder.Reference#components
     public static void buildSkyBlockItemsCache() {
-        if (!IN_HYPIXEL_SESSION || !BazaarUtils.isLateInitDone()) return;
+        if (!IN_HYPIXEL_SESSION || !OnRepoReady.isReady()) return;
 
         SKYBLOCK_ITEMS_CACHE = buildSkyBlockItems();
         SKYBLOCK_REPO_READY = true;
@@ -235,6 +240,7 @@ public final class ItemsRepo extends BUListener {
         return skyBlockItems().stream()
                 .filter(stack -> {
                     SkyBlockCategory stackCategory = DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getCATEGORY());
+
                     return stackCategory != null && target.equals(stackCategory, false);
                 })
                 .map(ItemStack::copy)
