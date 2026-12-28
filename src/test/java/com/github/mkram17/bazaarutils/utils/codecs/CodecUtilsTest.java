@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.codecs;
 
+import com.github.mkram17.bazaarutils.data.bazaar.activity.BazaarActivityRecord;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.notifications.NotificationBatchBuffer;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -74,12 +74,12 @@ class CodecUtilsTest {
         assertEquals(TransactionType.Side.BUY, sideCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("BUY")).getOrThrow());
         assertTrue(sideCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("UNKNOWN")).isError());
 
-        var reasonCodec = CodecUtils.stringRepresentableCodec(NotificationBatchBuffer.FlushReason::values);
-        assertEquals(NotificationBatchBuffer.FlushReason.MAX_WAIT_ELAPSED,
-                reasonCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("max_wait_elapsed")).getOrThrow());
-        assertEquals(NotificationBatchBuffer.FlushReason.MAX_WAIT_ELAPSED,
-                reasonCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("MAX_WAIT_ELAPSED")).getOrThrow());
-        assertTrue(reasonCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("nope")).isError());
+        var kindCodec = CodecUtils.stringRepresentableCodec(BazaarActivityRecord.Kind::values);
+        assertEquals(BazaarActivityRecord.Kind.BUY_ORDER,
+                kindCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("buy_order")).getOrThrow());
+        assertEquals(BazaarActivityRecord.Kind.BUY_ORDER,
+                kindCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("BUY_ORDER")).getOrThrow());
+        assertTrue(kindCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("nope")).isError());
 
         assertThrows(IllegalStateException.class,
                 () -> CodecUtils.stringRepresentableCodec(CollidingEnum::values));

@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.codecs;
 
+import com.github.mkram17.bazaarutils.data.bazaar.activity.BazaarActivityRecord;
+import com.github.mkram17.bazaarutils.data.bazaar.activity.BazaarActivityRecordCodec;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorageCodec;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
@@ -203,6 +205,79 @@ class BazaarUtilsCodecsTest {
         }
 
         @Test
+        void roundTripsAllBazaarActivityRecordVariants() {
+            UUID buyId = UUID.fromString("11111111-1111-1111-1111-111111111111");
+            UUID sellId = UUID.fromString("22222222-2222-2222-2222-222222222222");
+            UUID flipId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+            UUID instantBuyId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+            UUID instantSellId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+
+            List<BazaarActivityRecord> records = List.of(
+                    new BazaarActivityRecord.InstantBuy(instantBuyId, "DIAMOND", 1_050.5, 100, 1_000L),
+                    new BazaarActivityRecord.InstantSell(instantSellId, "GOLD_INGOT", 987.5, TaxRate.ofPercent(1.25), 50, 2_000L),
+                    new BazaarActivityRecord.BuyOrderActivity(
+                            buyId,
+                            "ENCHANTED_DIAMOND",
+                            new BazaarActivityRecord.OrderExecution(
+                                    new PriceInfo.Exact(12.5),
+                                    100,
+                                    80,
+                                    60,
+                                    3_000L,
+                                    3_500L,
+                                    new OrderStatus.Partial(3_100L, 3_500L),
+                                    OrderAttribution.SelfInCoop.INSTANCE
+                            ),
+                            20
+                    ),
+                    new BazaarActivityRecord.SellOfferActivity(
+                            sellId,
+                            "WHEAT",
+                            new BazaarActivityRecord.OrderExecution(
+                                    new PriceInfo.Exact(4.2),
+                                    64,
+                                    32,
+                                    0,
+                                    4_000L,
+                                    5_000L,
+                                    new OrderStatus.Expired(5_000L, new OrderStatus.Partial(4_200L, 4_500L)),
+                                    OrderAttribution.CoopPeer.of("PeerName")
+                            )
+                    ),
+                    new BazaarActivityRecord.FlipSellActivity(
+                            flipId,
+                            "ENCHANTED_DIAMOND",
+                            new BazaarActivityRecord.OrderExecution(
+                                    new PriceInfo.Exact(15.0),
+                                    20,
+                                    10,
+                                    0,
+                                    6_000L,
+                                    6_500L,
+                                    new OrderStatus.Cancelled(6_500L),
+                                    OrderAttribution.Self.INSTANCE
+                            ),
+                            new BazaarActivityRecord.FlipOrigin(buyId, PriceInfo.Unknown.INSTANCE)
+                    )
+            );
+
+            for (BazaarActivityRecord record : records) {
+                JsonObject encoded = BazaarActivityRecord.CODEC.encodeStart(JsonOps.INSTANCE, record)
+                        .getOrThrow()
+                        .getAsJsonObject();
+                if (record instanceof BazaarActivityRecord.OrderActivity) {
+                    assertTrue(encoded.has("execution"));
+                }
+
+                if (record instanceof BazaarActivityRecord.FlipSellActivity) {
+                    assertTrue(encoded.has("origin"));
+                }
+
+                assertEquals(record, BazaarActivityRecord.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
+            }
+        }
+
+        @Test
         void roundTripsSellableItemListWithAndWithoutOtherItems() {
             OrderInfo info = new OrderInfo("Diamond", "DIAMOND", TransactionType.Side.BUY, new PriceInfo.Exact(10.5), 64);
 
@@ -282,6 +357,15 @@ class BazaarUtilsCodecsTest {
                     PriceInfoCodec.MAP_CODEC.codec().parse(
                             JsonOps.INSTANCE,
                             PriceInfoCodec.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, PriceInfo.Unknown.INSTANCE).getOrThrow()
+                    ).getOrThrow()
+            );
+            BazaarActivityRecord instantBuy = new BazaarActivityRecord.InstantBuy(
+                    UUID.fromString("11111111-1111-1111-1111-111111111111"), "DIAMOND", 100.0, 10, 50L);
+            assertEquals(
+                    instantBuy,
+                    BazaarActivityRecordCodec.MAP_CODEC.codec().parse(
+                            JsonOps.INSTANCE,
+                            BazaarActivityRecordCodec.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, instantBuy).getOrThrow()
                     ).getOrThrow()
             );
         }
