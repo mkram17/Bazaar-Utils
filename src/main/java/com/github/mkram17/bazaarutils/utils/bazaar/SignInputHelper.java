@@ -31,8 +31,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.profile.currency.CurrencyAPI;
 
+import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -218,9 +220,14 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
 
         protected abstract OptionalInt computeMaxValue(@NotNull TransactionState state);
 
-        public enum AmountStrategy {
+        public enum AmountStrategy implements Translatable {
             FIXED,
-            MAX,
+            MAX;
+
+            @Override
+            public @NotNull String getTranslationKey() {
+                return "bazaarutils.bazaar.amount_strategy." + name().toLowerCase(Locale.ROOT) + ".label";
+            }
         }
 
         public record TransactionState(

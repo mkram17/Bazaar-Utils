@@ -9,6 +9,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
+
 /**
  * Pure value enum representing Hypixel SkyBlock Bazaar chat commands reusable across
  * clickable chat notifications and the auto-command bus.
@@ -20,12 +22,12 @@ public enum BazaarChatCommand implements Translatable, TooltipProvider {
 
     @Override
     public @NotNull String getTranslationKey() {
-        return "bazaarutils.hypixel.commands.bazaar." + name().toLowerCase() + ".label";
+        return "bazaarutils.hypixel.commands.bazaar." + name().toLowerCase(Locale.ROOT) + ".label";
     }
 
     @Override
     public @NotNull MutableComponent getTooltip() {
-        return Component.translatable("bazaarutils.hypixel.commands.bazaar." + name().toLowerCase() + ".hint");
+        return Component.translatable("bazaarutils.hypixel.commands.bazaar." + name().toLowerCase(Locale.ROOT) + ".hint");
     }
 
     /** Bare command string without a leading slash (e.g. {@code "managebazaarorders"} or {@code "bz Enchanted Diamond"}). */

@@ -47,7 +47,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
 
         @Override
         public String getTranslationKey() {
-            return "bazaarutils.config.overlays.user_orders_overlay.side." + name().toLowerCase(Locale.ROOT) + ".label";
+            return "bazaarutils.overlays.user_orders.side." + name().toLowerCase(Locale.ROOT) + ".label";
         }
     }
 

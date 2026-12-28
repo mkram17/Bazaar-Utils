@@ -18,13 +18,13 @@ public final class ChatConfig {
 
     @ConfigEntry(
             id = "useless_bazaar_notifications_remover",
-            translation = "bazaarutils.config.chat.useless_bazaar_notifications_remover.label"
+            translation = "bazaarutils.config.chat.useless_bazaar_notifications_remover.enabled.label"
     )
     @Comment(
             value = "Enables to remove the transient messages sent to the chat by the Bazaar when interacting with it.",
-            translation = "bazaarutils.config.chat.useless_bazaar_notifications_remover.hint"
+            translation = "bazaarutils.config.chat.useless_bazaar_notifications_remover.enabled.hint"
     )
-    @ConfigOption.Separator(value = "bazaarutils.config.chat.separator.useless_bazaar_notifications_remover.label")
+    @ConfigOption.Separator(value = "bazaarutils.config.chat.useless_bazaar_notifications_remover.separator.label")
     public static boolean USELESS_BAZAAR_NOTIFICATIONS_REMOVER_TOGGLE = false;
 
     @ConfigEntry(
@@ -50,12 +50,12 @@ public final class ChatConfig {
 
     @ConfigEntry(
             id = "stash_messages_remover",
-            translation = "bazaarutils.config.chat.stash_messages_remover.label"
+            translation = "bazaarutils.config.chat.stash_messages_remover.enabled.label"
     )
     @Comment(
             value = "Enables to remove the messages sent to the chat remembering to pick up your stash.",
-            translation = "bazaarutils.config.chat.stash_messages_remover.hint"
+            translation = "bazaarutils.config.chat.stash_messages_remover.enabled.hint"
     )
-    @ConfigOption.Separator(value = "bazaarutils.config.chat.separator.stash_messages_remover.label")
+    @ConfigOption.Separator(value = "bazaarutils.config.chat.stash_messages_remover.separator.label")
     public static boolean STASH_MESSAGES_REMOVER_TOGGLE = false;
 }

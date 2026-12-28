@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvider;
 import lombok.Getter;
 import lombok.Setter;
@@ -16,22 +17,23 @@ import net.minecraft.network.chat.Component;
 public final class StringRestrictionControl implements RestrictionControl<StringRestrictBy>, ListEntryInfoProvider {
     @ConfigEntry(
             id = "name",
-            translation = "bazaarutils.config.inventory.restrictions.control.name.value.label"
+            translation = "bazaarutils.config.inventory.restrictions.rule.name.label"
     )
     @Comment(
             value = "The item name that, if present, will trigger the restriction",
-            translation = "bazaarutils.config.inventory.restrictions.control.name.value.hint"
+            translation = "bazaarutils.config.inventory.restrictions.rule.name.hint"
     )
     public String name;
 
     @ConfigEntry(
             id = "targets",
-            translation = "bazaarutils.config.inventory.restrictions.control.targets.label"
+            translation = "bazaarutils.config.inventory.restrictions.rule.targets.label"
     )
     @Comment(
             value = "The features for which this rule is active",
-            translation = "bazaarutils.config.inventory.restrictions.control.targets.hint"
+            translation = "bazaarutils.config.inventory.restrictions.rule.targets.hint"
     )
+    @ConfigOption.Select("bazaarutils.ui.selector.select")
     public RestrictionTarget[] targets = new RestrictionTarget[] {
             RestrictionTarget.INSTANT_SELL,
             RestrictionTarget.SELL_SACKS

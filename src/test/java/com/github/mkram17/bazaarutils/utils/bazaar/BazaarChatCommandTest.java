@@ -84,29 +84,31 @@ class BazaarChatCommandTest {
     @DisplayName("Notification en_us.json5 translations")
     class NotificationTranslations {
         @Test
-        @DisplayName("defines BazaarChatCommand, channel, topic, and core config blocks")
+        @DisplayName("defines BazaarChatCommand, channel, topic, and core config keys")
         void definesAllNotificationTranslationBlocks() {
-            LangAssertions.assertContainsBlock("commands.bazaar");
-            LangAssertions.assertContainsEnumBlocks(
-                    BazaarChatCommand.class, cmd -> cmd.name().toLowerCase(Locale.ROOT));
+            LangAssertions.assertResolvesEnum(BazaarChatCommand.class);
+            LangAssertions.assertResolvesEnum(NotificationBusType.class);
+            LangAssertions.assertResolvesEnum(OrderNotificationTopic.class);
 
-            LangAssertions.assertContainsBlock("notifications");
-            LangAssertions.assertContainsBlock("channel");
-            LangAssertions.assertContainsEnumBlocks(NotificationBusType.class, NotificationBusType::id);
-
-            LangAssertions.assertContainsBlock("topic");
-            LangAssertions.assertContainsEnumBlocks(
-                    OrderNotificationTopic.class, topic -> topic.name().toLowerCase(Locale.ROOT));
-
-            LangAssertions.assertContainsAll(
-                    "\"muted_channels.{}\"",
-                    "\"master_sound_volume.{}\"",
-                    "\"toast_duration_ms.{}\"",
-                    "\"os_only_when_unfocused.{}\"",
-                    "\"order_notifications.{}\"",
-                    "\"self_outbid.{}\"",
-                    "\"ignore_coop_peers.{}\"",
-                    "\"only_current_profile.{}\""
+            LangAssertions.assertHasAllKeys(
+                    "bazaarutils.config.notifications.muted_channels.label",
+                    "bazaarutils.config.notifications.muted_channels.hint",
+                    "bazaarutils.config.notifications.channels.sound.master_volume.label",
+                    "bazaarutils.config.notifications.channels.sound.master_volume.hint",
+                    "bazaarutils.config.notifications.channels.toast.duration_ms.label",
+                    "bazaarutils.config.notifications.channels.toast.duration_ms.hint",
+                    "bazaarutils.config.notifications.channels.os.only_when_unfocused.label",
+                    "bazaarutils.config.notifications.channels.os.only_when_unfocused.hint",
+                    "bazaarutils.config.notifications.order.separator.label",
+                    "bazaarutils.config.notifications.order.separator.hint",
+                    "bazaarutils.config.notifications.order.enabled.label",
+                    "bazaarutils.config.notifications.order.enabled.hint",
+                    "bazaarutils.config.notifications.rule.self_outbid.label",
+                    "bazaarutils.config.notifications.rule.self_outbid.hint",
+                    "bazaarutils.config.notifications.order.ignore_coop_peers.label",
+                    "bazaarutils.config.notifications.order.ignore_coop_peers.hint",
+                    "bazaarutils.config.notifications.order.only_current_profile.label",
+                    "bazaarutils.config.notifications.order.only_current_profile.hint"
             );
         }
     }

@@ -180,12 +180,16 @@ class UpdateDomainTest {
 
         @Test
         void enUsContainsAllUpdateChannelTranslationKeys() {
-            LangAssertions.assertContainsBlock("update_channel");
-            LangAssertions.assertContainsAll(
-                    "\"auto.label\"",
-                    "\"stable.label\"",
-                    "\"beta.label\"",
-                    "\"alpha.label\""
+            LangAssertions.assertResolvesEnum(UpdateChannel.class);
+            for (UpdateChannel channel : UpdateChannel.values()) {
+                assertEquals(
+                        "bazaarutils.update.channel." + channel.name().toLowerCase(java.util.Locale.ROOT) + ".label",
+                        channel.getTranslationKey()
+                );
+            }
+            LangAssertions.assertHasAllKeys(
+                    "bazaarutils.config.general.update_channel.label",
+                    "bazaarutils.config.general.update_channel.hint"
             );
         }
     }

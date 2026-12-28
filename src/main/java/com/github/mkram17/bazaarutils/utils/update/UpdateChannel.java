@@ -28,7 +28,7 @@ public enum UpdateChannel implements Translatable {
 
     @Override
     public String getTranslationKey() {
-        return "bazaarutils.config.update_channel." + name().toLowerCase(Locale.ROOT) + ".label";
+        return "bazaarutils.update.channel." + name().toLowerCase(Locale.ROOT) + ".label";
     }
 
     /** Resolves {@link #AUTO} against {@code installedVersion}; explicit channels return themselves. */
