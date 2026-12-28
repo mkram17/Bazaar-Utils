@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
-import com.github.mkram17.bazaarutils.features.gui.inventory.OrderStatusHighlight;
+import com.github.mkram17.bazaarutils.features.gui.inventory.highlights.OrderStatusHighlight;
 import com.github.mkram17.bazaarutils.utils.bazaar.RestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;

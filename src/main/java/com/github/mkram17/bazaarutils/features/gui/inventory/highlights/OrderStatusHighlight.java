@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.features.gui.inventory;
+package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.core.Describable;
@@ -51,16 +51,16 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
 
     private final StackStateCache<ResolvedOrder> cache = StackStateCache.of(
             StackStateCache.Generation.of(RenderedOrdersAPI::generation)
-                    .and(() -> InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE));
+                    .and(() -> InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE));
 
     @Override
     public boolean isEnabled() {
-        return InventoryConfig.ORDER_STATUS_HIGHLIGHT_TOGGLE;
+        return InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_TOGGLE;
     }
 
     @Override
     public HighlightStyle getHighlightStyle() {
-        return InventoryConfig.ORDER_STATUS_HIGHLIGHT_STYLE;
+        return InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_STYLE;
     }
 
     @Override
@@ -178,7 +178,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         Order order = RenderedOrdersAPI.get(slot.getContainerSlot()).orElse(null);
         if (order == null) return Optional.empty();
 
-        boolean selfOutbid = InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE;
+        boolean selfOutbid = InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE;
         if (previous.isPresent()
                 && previous.get().selfOutbid() == selfOutbid
                 && previous.get().order().id().equals(order.id())
@@ -210,7 +210,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
             HighlightState.Settled {
         static @NotNull Optional<HighlightState> create(@NotNull Order order) {
             return switch (order.status()) {
-                case OrderStatus.Set _, OrderStatus.Partial _ -> order.position(RenderedOrdersAPI.orders(), InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE).map(Unsettled::new);
+                case OrderStatus.Set _, OrderStatus.Partial _ -> order.position(RenderedOrdersAPI.orders(), InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE).map(Unsettled::new);
                 case OrderStatus.Settled settled -> Optional.of(new Settled(settled));
                 case OrderStatus.Cancelled _, OrderStatus.Claimed _ -> Optional.empty();
             };
@@ -227,9 +227,9 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
             @Override
             public int color() {
                 return switch (position) {
-                    case COMPETITIVE -> InventoryConfig.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR;
-                    case MATCHED -> InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR;
-                    case OUTBID -> InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR;
+                    case COMPETITIVE -> InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR;
+                    case MATCHED -> InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR;
+                    case OUTBID -> InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR;
                 };
             }
 
@@ -247,7 +247,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         record Settled(@NotNull OrderStatus.Settled status) implements HighlightState {
             @Override
             public int color() {
-                return InventoryConfig.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR;
+                return InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR;
             }
 
             @Override

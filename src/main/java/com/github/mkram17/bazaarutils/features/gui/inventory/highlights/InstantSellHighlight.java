@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.features.gui.inventory;
+package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.core.Result;
@@ -30,12 +30,12 @@ public class InstantSellHighlight implements SlotHighlight, DebuggableItemModifi
 
     @Override
     public boolean isEnabled() {
-        return InventoryConfig.INSTANT_SELL_HIGHLIGHT_TOGGLE;
+        return InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_TOGGLE;
     }
 
     @Override
     public HighlightStyle getHighlightStyle() {
-        return InventoryConfig.INSTANT_SELL_HIGHLIGHT_STYLE;
+        return InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_STYLE;
     }
 
     @Override
@@ -57,7 +57,7 @@ public class InstantSellHighlight implements SlotHighlight, DebuggableItemModifi
 
     @Override
     public Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot) {
-        return Optional.of(InventoryConfig.INSTANT_SELL_HIGHLIGHT_COLOR);
+        return Optional.of(InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_COLOR);
     }
 
     @Override

@@ -18,10 +18,12 @@ import java.util.List;
 
 /**
  * Per-test snapshot/restore fixture isolating mutable static fields on
- * {@link InventoryConfig.RestrictionRules}.
+ * {@link InventoryConfig}, {@link InventoryConfig.Highlights}, and {@link InventoryConfig.RestrictionRules}.
  */
 public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private boolean saved;
+    private boolean priceChartsToggle;
+    private boolean priceChartsShowOutsideBazaar;
     private boolean instantSellHighlightToggle;
     private @Nullable SlotHighlight.HighlightStyle instantSellHighlightStyle;
     private int instantSellHighlightColor;
@@ -59,19 +61,21 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
 
     public void start() {
         if (saved) return;
-        instantSellHighlightToggle = InventoryConfig.INSTANT_SELL_HIGHLIGHT_TOGGLE;
-        instantSellHighlightStyle = InventoryConfig.INSTANT_SELL_HIGHLIGHT_STYLE;
-        instantSellHighlightColor = InventoryConfig.INSTANT_SELL_HIGHLIGHT_COLOR;
-        orderStatusHighlightToggle = InventoryConfig.ORDER_STATUS_HIGHLIGHT_TOGGLE;
-        orderStatusHighlightStyle = InventoryConfig.ORDER_STATUS_HIGHLIGHT_STYLE;
-        orderStatusSettledColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR;
-        orderStatusCompetitiveColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR;
-        orderStatusMatchedColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR;
-        orderStatusOutbidColor = InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR;
-        orderStatusSelfOutbid = InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE;
-        orderCoopHighlightToggle = InventoryConfig.ORDER_COOP_HIGHLIGHT_TOGGLE;
-        orderCoopHighlightStyle = InventoryConfig.ORDER_COOP_HIGHLIGHT_STYLE;
-        orderCoopHighlightColor = InventoryConfig.ORDER_COOP_HIGHLIGHT_COLOR;
+        priceChartsToggle = InventoryConfig.PRICE_CHARTS_TOGGLE;
+        priceChartsShowOutsideBazaar = InventoryConfig.PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR;
+        instantSellHighlightToggle = InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_TOGGLE;
+        instantSellHighlightStyle = InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_STYLE;
+        instantSellHighlightColor = InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_COLOR;
+        orderStatusHighlightToggle = InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_TOGGLE;
+        orderStatusHighlightStyle = InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_STYLE;
+        orderStatusSettledColor = InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR;
+        orderStatusCompetitiveColor = InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR;
+        orderStatusMatchedColor = InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR;
+        orderStatusOutbidColor = InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR;
+        orderStatusSelfOutbid = InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE;
+        orderCoopHighlightToggle = InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_TOGGLE;
+        orderCoopHighlightStyle = InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_STYLE;
+        orderCoopHighlightColor = InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_COLOR;
         restrictionsToggle = InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE;
         enabledFeatures = InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES != null
                 ? InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES.clone()
@@ -82,33 +86,43 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
         saved = true;
     }
 
+    public @NotNull InventoryConfigFixture setPriceChartsEnabled(boolean enabled) {
+        InventoryConfig.PRICE_CHARTS_TOGGLE = enabled;
+        return this;
+    }
+
+    public @NotNull InventoryConfigFixture setPriceChartsShowOutsideBazaar(boolean showOutsideBazaar) {
+        InventoryConfig.PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR = showOutsideBazaar;
+        return this;
+    }
+
     public @NotNull InventoryConfigFixture setInstantSellHighlightEnabled(boolean enabled) {
-        InventoryConfig.INSTANT_SELL_HIGHLIGHT_TOGGLE = enabled;
+        InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_TOGGLE = enabled;
         return this;
     }
 
     public @NotNull InventoryConfigFixture setInstantSellHighlightStyle(@NotNull SlotHighlight.HighlightStyle style) {
-        InventoryConfig.INSTANT_SELL_HIGHLIGHT_STYLE = style;
+        InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_STYLE = style;
         return this;
     }
 
     public @NotNull InventoryConfigFixture setInstantSellHighlightColor(int color) {
-        InventoryConfig.INSTANT_SELL_HIGHLIGHT_COLOR = color;
+        InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_COLOR = color;
         return this;
     }
 
     public @NotNull InventoryConfigFixture setOrderStatusHighlightEnabled(boolean enabled) {
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_TOGGLE = enabled;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_TOGGLE = enabled;
         return this;
     }
 
     public @NotNull InventoryConfigFixture setOrderStatusHighlightStyle(@NotNull SlotHighlight.HighlightStyle style) {
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_STYLE = style;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_STYLE = style;
         return this;
     }
 
     public @NotNull InventoryConfigFixture setOrderStatusSelfOutbid(boolean selfOutbid) {
-        InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE = selfOutbid;
+        InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE = selfOutbid;
         return this;
     }
 
@@ -118,25 +132,25 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
             int matched,
             int outbid
     ) {
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR = settled;
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR = competitive;
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR = matched;
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR = outbid;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR = settled;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR = competitive;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR = matched;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR = outbid;
         return this;
     }
 
     public @NotNull InventoryConfigFixture setOrderCoopHighlightEnabled(boolean enabled) {
-        InventoryConfig.ORDER_COOP_HIGHLIGHT_TOGGLE = enabled;
+        InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_TOGGLE = enabled;
         return this;
     }
 
     public @NotNull InventoryConfigFixture setOrderCoopHighlightStyle(@NotNull SlotHighlight.HighlightStyle style) {
-        InventoryConfig.ORDER_COOP_HIGHLIGHT_STYLE = style;
+        InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_STYLE = style;
         return this;
     }
 
     public @NotNull InventoryConfigFixture setOrderCoopHighlightColor(int color) {
-        InventoryConfig.ORDER_COOP_HIGHLIGHT_COLOR = color;
+        InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_COLOR = color;
         return this;
     }
 
@@ -204,19 +218,21 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
     public void close() {
         if (!saved) return;
         saved = false;
-        InventoryConfig.INSTANT_SELL_HIGHLIGHT_TOGGLE = instantSellHighlightToggle;
-        InventoryConfig.INSTANT_SELL_HIGHLIGHT_STYLE = instantSellHighlightStyle;
-        InventoryConfig.INSTANT_SELL_HIGHLIGHT_COLOR = instantSellHighlightColor;
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_TOGGLE = orderStatusHighlightToggle;
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_STYLE = orderStatusHighlightStyle;
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR = orderStatusSettledColor;
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR = orderStatusCompetitiveColor;
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR = orderStatusMatchedColor;
-        InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR = orderStatusOutbidColor;
-        InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE = orderStatusSelfOutbid;
-        InventoryConfig.ORDER_COOP_HIGHLIGHT_TOGGLE = orderCoopHighlightToggle;
-        InventoryConfig.ORDER_COOP_HIGHLIGHT_STYLE = orderCoopHighlightStyle;
-        InventoryConfig.ORDER_COOP_HIGHLIGHT_COLOR = orderCoopHighlightColor;
+        InventoryConfig.PRICE_CHARTS_TOGGLE = priceChartsToggle;
+        InventoryConfig.PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR = priceChartsShowOutsideBazaar;
+        InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_TOGGLE = instantSellHighlightToggle;
+        InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_STYLE = instantSellHighlightStyle;
+        InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_COLOR = instantSellHighlightColor;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_TOGGLE = orderStatusHighlightToggle;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_STYLE = orderStatusHighlightStyle;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR = orderStatusSettledColor;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR = orderStatusCompetitiveColor;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR = orderStatusMatchedColor;
+        InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR = orderStatusOutbidColor;
+        InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE = orderStatusSelfOutbid;
+        InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_TOGGLE = orderCoopHighlightToggle;
+        InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_STYLE = orderCoopHighlightStyle;
+        InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_COLOR = orderCoopHighlightColor;
         InventoryConfig.RestrictionRules.RESTRICTIONS_TOGGLE = restrictionsToggle;
         InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES = enabledFeatures != null
                 ? enabledFeatures.clone()

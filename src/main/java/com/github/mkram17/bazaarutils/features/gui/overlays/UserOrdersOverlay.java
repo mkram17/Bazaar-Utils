@@ -61,7 +61,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         /** {@code position} is only meaningful while the order still rests in the book; {@code null} otherwise. */
         static @Nullable Tracked of(@NotNull Order order, @NotNull List<Order> userOrders) {
             PricingPosition position = order.isOpen()
-                    ? order.position(userOrders, InventoryConfig.ORDER_STATUS_SELF_OUTBID_TOGGLE).orElse(null)
+                    ? order.position(userOrders, InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE).orElse(null)
                     : null;
 
             return new Tracked(order, position);
@@ -191,16 +191,16 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
      */
     private static @NotNull Style styleOf(@NotNull Tracked tracked) {
         if (tracked.order().isFilled() || tracked.order().hasExpired()) {
-            return Style.EMPTY.withColor(TextColor.fromRgb(InventoryConfig.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR & 0xFFFFFF));
+            return Style.EMPTY.withColor(TextColor.fromRgb(InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR & 0xFFFFFF));
         }
 
         PricingPosition position = tracked.position();
         if (position == null) return Style.EMPTY.withColor(ChatFormatting.WHITE);
 
         int argb = switch (position) {
-            case COMPETITIVE -> InventoryConfig.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR;
-            case MATCHED -> InventoryConfig.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR;
-            case OUTBID -> InventoryConfig.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR;
+            case COMPETITIVE -> InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR;
+            case MATCHED -> InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR;
+            case OUTBID -> InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR;
         };
 
         return Style.EMPTY.withColor(TextColor.fromRgb(argb & 0xFFFFFF));

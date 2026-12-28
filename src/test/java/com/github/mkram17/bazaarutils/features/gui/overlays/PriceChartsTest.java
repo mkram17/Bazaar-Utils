@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.testsupport.config.features.gui.OverlaysConfigFixture;
+import com.github.mkram17.bazaarutils.testsupport.config.features.gui.InventoryConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientReflection;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
@@ -59,7 +59,7 @@ import static org.mockito.Mockito.when;
 @DisplayName("PriceCharts")
 class PriceChartsTest {
     @RegisterExtension
-    final OverlaysConfigFixture config = OverlaysConfigFixture.extension();
+    final InventoryConfigFixture config = InventoryConfigFixture.extension();
 
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
@@ -153,7 +153,7 @@ class PriceChartsTest {
     @DisplayName("Toggle, screen, and source constraints")
     class ToggleScreenAndSourceConstraints {
         @Test
-        @DisplayName("follows OverlaysConfig toggles and excludes PLAYER_ARMOR, OUTSIDE, and BORDER zones")
+        @DisplayName("follows InventoryConfig toggles and excludes PLAYER_ARMOR, OUTSIDE, and BORDER zones")
         void respectsConfigTogglesAndSources() {
             assertTrue(priceCharts.isEnabled());
             config.setPriceChartsEnabled(false);

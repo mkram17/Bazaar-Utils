@@ -103,15 +103,15 @@ class RestrictionFeatureTest {
         @Test
         @DisplayName("defines expected co-op highlight defaults and en_us lang entries")
         void definesCoopHighlightDefaultsAndLangEntries() {
-            assertTrue(InventoryConfig.ORDER_COOP_HIGHLIGHT_TOGGLE);
-            assertEquals(SlotHighlight.HighlightStyle.BORDER, InventoryConfig.ORDER_COOP_HIGHLIGHT_STYLE);
-            assertEquals(0xFF55FFFF, InventoryConfig.ORDER_COOP_HIGHLIGHT_COLOR);
+            assertTrue(InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_TOGGLE);
+            assertEquals(SlotHighlight.HighlightStyle.BORDER, InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_STYLE);
+            assertEquals(0xFF55FFFF, InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_COLOR);
             assertEquals(0, InventoryConfig.RestrictionRules.RESTRICTIONS_ENABLED_FEATURES.length);
 
             LangAssertions.assertHasAllKeys(
-                    "bazaarutils.config.inventory.order_coop_highlight.separator.label",
-                    "bazaarutils.config.inventory.order_coop_highlight.enabled.label",
-                    "bazaarutils.config.inventory.order_coop_highlight.enabled.hint",
+                    "bazaarutils.config.inventory.highlights.order_coop_highlight.separator.label",
+                    "bazaarutils.config.inventory.highlights.order_coop_highlight.enabled.label",
+                    "bazaarutils.config.inventory.highlights.order_coop_highlight.enabled.hint",
                     "bazaarutils.restrictions.target.coop_orders.label"
             );
         }

@@ -3,7 +3,6 @@ package com.github.mkram17.bazaarutils.config.features.gui;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.features.gui.overlays.BazaarLimitsVisualizer;
-import com.github.mkram17.bazaarutils.features.gui.overlays.PriceCharts;
 import com.github.mkram17.bazaarutils.features.gui.overlays.UserOrdersOverlay;
 import com.teamresourceful.resourcefulconfig.api.annotations.*;
 
@@ -16,28 +15,6 @@ import com.teamresourceful.resourcefulconfig.api.annotations.*;
         icon = "sidebar"
 )
 public class OverlaysConfig {
-
-    @ConfigEntry(
-            id = "price_charts",
-            translation = "bazaarutils.config.overlays.price_charts.enabled.label"
-    )
-    @Comment(
-            value = "Injects a link to every Bazaar Items' tooltip to quick access relevant market charts.",
-            translation = "bazaarutils.config.overlays.price_charts.enabled.hint"
-    )
-    @ConfigOption.Separator(value = "bazaarutils.config.overlays.price_charts.separator.label")
-    public static boolean PRICE_CHARTS_TOGGLE = false;
-
-    @ConfigEntry(
-            id = "price_charts:show_outside_bazaar",
-            translation = "bazaarutils.config.overlays.price_charts.show_outside_bazaar.label"
-    )
-    @Comment(
-            value = "Whether to render the charts on items when outside of a Bazaar screen.",
-            translation = "bazaarutils.config.overlays.price_charts.show_outside_bazaar.hint"
-    )
-    public static boolean PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR = true;
-
     @ConfigEntry(
             id = "bazaar_limits_visualizer",
             translation = "bazaarutils.config.overlays.bazaar_limits.enabled.label"

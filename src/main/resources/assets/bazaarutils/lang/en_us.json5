@@ -448,74 +448,89 @@
           "label": "Inventory",
           "hint": "Configurations for the inventory features of the mod",
         },
-        "instant_sell_highlight.{}": {
-          "separator.label": "Instant Sell Highlight",
+        "price_charts.{}": {
+          "separator.label": "Price Charts",
           "enabled.{}": {
-            "label": "Instant Sell Highlight",
-            "hint": [
-              "Highlights items in your inventory that would be sold by the ",
-              { "translate": "bazaarutils.ref.instant_sell" },
-              " button.",
-            ],
+            "label": "Price Charts",
+            "hint": "Adds a link to Bazaar item tooltips for quick access to market price charts.",
           },
-          "style.{}": {
-            "label": "Highlight Style",
-            "hint": "Determines how the highlight color is rendered on matching inventory slots.",
-          },
-          "color.label": "Highlight Color",
-        },
-        "order_status_highlight.{}": {
-          "separator.label": "Order Status Highlight",
-          "enabled.{}": {
-            "label": "Order Status Highlight",
-            "hint": "Highlights the status of your Bazaar Orders by coloring the items with representative colors.",
-          },
-          "style.{}": {
-            "label": "Highlight Style",
-            "hint": "Determines how the status colors are rendered on your order slots.",
-          },
-          "self_outbid.{}": {
-            "label": "Self Outbid",
-            "hint": [
-              "By default, your own volume at a price level doesn't count against you — so a spot you hold alone still shows as ",
-              { "translate": "bazaarutils.notifications.order.topic.competitive.label", "color": "green" },
-              ". Enable this if you'd rather any shared price level report ",
-              { "translate": "bazaarutils.notifications.order.topic.matched.label", "color": "yellow" },
-              " regardless of who owns the volume.",
-            ],
-          },
-          "color.{}": {
-            "settled.{}": {
-              "label": "Settled Color",
-              "hint": "The color to highlight orders which have been fully filled or have expired and are awaiting flip or claim.",
-            },
-            "competitive.{}": {
-              "label": "Competitive Color",
-              "hint": "The highlight color for orders that are currently the best market offer.",
-            },
-            "matched.{}": {
-              "label": "Matched Color",
-              "hint": "The highlight color for orders that match the current market price.",
-            },
-            "outbid.{}": {
-              "label": "Outbid Color",
-              "hint": "The highlight color for orders that have been outbid.",
-            },
+          "show_outside_bazaar.{}": {
+            "label": "Show Outside of Bazaar",
+            "hint": "Whether to show price charts in tooltips when outside of a Bazaar menu.",
           },
         },
-        "order_coop_highlight.{}": {
-          "separator.label": "Order Co-op Highlight",
-          "enabled.{}": {
-            "label": "Order Co-op Highlight",
-            "hint": "Highlights Bazaar Orders placed by co-op members so they stand out from your own.",
+
+        "highlights.{}": {
+          "category.label": "Inventory Highlights",
+          "instant_sell_highlight.{}": {
+            "separator.label": "Instant Sell Highlight",
+            "enabled.{}": {
+              "label": "Instant Sell Highlight",
+              "hint": [
+                "Highlights items in your inventory that would be sold by the ",
+                { "translate": "bazaarutils.ref.instant_sell" },
+                " button.",
+              ],
+            },
+            "style.{}": {
+              "label": "Highlight Style",
+              "hint": "Determines how the highlight color is rendered on matching inventory slots.",
+            },
+            "color.label": "Highlight Color",
           },
-          "style.{}": {
-            "label": "Highlight Style",
-            "hint": "Determines how the co-op highlight color is rendered on matching order slots.",
+          "order_status_highlight.{}": {
+            "separator.label": "Order Status Highlight",
+            "enabled.{}": {
+              "label": "Order Status Highlight",
+              "hint": "Highlights the status of your Bazaar Orders by coloring the items with representative colors.",
+            },
+            "style.{}": {
+              "label": "Highlight Style",
+              "hint": "Determines how the status colors are rendered on your order slots.",
+            },
+            "self_outbid.{}": {
+              "label": "Self Outbid",
+              "hint": [
+                "By default, your own volume at a price level doesn't count against you — so a spot you hold alone still shows as ",
+                { "translate": "bazaarutils.notifications.order.topic.competitive.label", "color": "green" },
+                ". Enable this if you'd rather any shared price level report ",
+                { "translate": "bazaarutils.notifications.order.topic.matched.label", "color": "yellow" },
+                " regardless of who owns the volume.",
+              ],
+            },
+            "color.{}": {
+              "settled.{}": {
+                "label": "Settled Color",
+                "hint": "The color to highlight orders which have been fully filled or have expired and are awaiting flip or claim.",
+              },
+              "competitive.{}": {
+                "label": "Competitive Color",
+                "hint": "The highlight color for orders that are currently the best market offer.",
+              },
+              "matched.{}": {
+                "label": "Matched Color",
+                "hint": "The highlight color for orders that match the current market price.",
+              },
+              "outbid.{}": {
+                "label": "Outbid Color",
+                "hint": "The highlight color for orders that have been outbid.",
+              },
+            },
           },
-          "color.{}": {
-            "label": "Highlight Color",
-            "hint": "The color used to highlight orders placed by co-op members.",
+          "order_coop_highlight.{}": {
+            "separator.label": "Order Co-op Highlight",
+            "enabled.{}": {
+              "label": "Order Co-op Highlight",
+              "hint": "Highlights Bazaar Orders placed by co-op members so they stand out from your own.",
+            },
+            "style.{}": {
+              "label": "Highlight Style",
+              "hint": "Determines how the co-op highlight color is rendered on matching order slots.",
+            },
+            "color.{}": {
+              "label": "Highlight Color",
+              "hint": "The color used to highlight orders placed by co-op members.",
+            },
           },
         },
 
@@ -583,17 +598,6 @@
         "category.{}": {
           "label": "Overlays",
           "hint": "Configurations for the overlays created by the mod",
-        },
-        "price_charts.{}": {
-          "separator.label": "Price Charts",
-          "enabled.{}": {
-            "label": "Price Charts",
-            "hint": "Adds a link to Bazaar item tooltips for quick access to market price charts.",
-          },
-          "show_outside_bazaar.{}": {
-            "label": "Show Outside of Bazaar",
-            "hint": "Whether to show price charts in tooltips when outside of a Bazaar menu.",
-          },
         },
         "bazaar_limits.{}": {
           "separator.label": "Bazaar Limits",
