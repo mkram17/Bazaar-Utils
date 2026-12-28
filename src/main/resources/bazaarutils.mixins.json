@@ -11,10 +11,12 @@
     "AccessorAbstractContainerScreen",
     "AccessorScreen",
     "AccessorSignEditScreen",
+    "AccessorToastInstance",
     "DrawContentMixin",
     "MixinAbstractContainerScreen",
     "MixinSignEditScreen",
-    "AccessorSkyBlockBazaarReply"
+    "AccessorSkyBlockBazaarReply",
+    "ToastManagerMixin"
   ],
   "mixins": [
     "AdvancedOptionsMixin",
