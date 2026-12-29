@@ -1,15 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
-import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ErrorReportStorageFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
+import com.github.mkram17.bazaarutils.testsupport.utils.logging.RecordingBazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.TickSchedulerFixture;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
-import com.github.mkram17.bazaarutils.utils.logging.DefaultBazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
-import com.google.common.base.Ticker;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -20,36 +19,25 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.InOrder;
-import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.quality.Strictness;
 
 import java.time.Duration;
-import java.util.ArrayDeque;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @Tag("integration")
 @Tag("headless-runtime")
 @DisplayName("PlayerChat")
-@ExtendWith(MockitoExtension.class)
 class PlayerChatTest {
     private static final DiagnosticKey.Of<DiagnosticKey.Role.Error> SOURCE_KEY =
             ErrorSource.of("data/book/remote/fetcher/fetch");
@@ -64,77 +52,41 @@ class PlayerChatTest {
     @RegisterExtension
     final ErrorReportStorageFixture errorReports = ErrorReportStorageFixture.extension();
 
-    private final ArrayDeque<Runnable> clientTasks = new ArrayDeque<>();
-    private final ArrayDeque<Runnable> retryTasks = new ArrayDeque<>();
+    @Order(3)
+    @RegisterExtension
+    final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
 
-    @Mock
-    private Minecraft client;
+    @Order(4)
+    @RegisterExtension
+    final TickSchedulerFixture tickScheduler = TickSchedulerFixture.extension();
 
-    @Mock
     private LocalPlayer player;
-
-    @Mock
-    private DefaultBazaarUtilsLogger logger;
-
-    @Captor
-    private ArgumentCaptor<Component> componentCaptor;
-
-    @Captor
-    private ArgumentCaptor<String> messageCaptor;
-
-    private AtomicLong nanos;
+    private RecordingBazaarUtilsLogger recordingLogger;
+    private MutableClock clock;
     private PlayerChat.Dispatcher chat;
-
-    private MockedStatic<Minecraft> minecraft;
-    private MockedStatic<TickScheduler> tickScheduler;
 
     @BeforeEach
     void setUp() {
-        nanos = new AtomicLong(1_000_000_000L);
+        player = mock(LocalPlayer.class);
+        recordingLogger = new RecordingBazaarUtilsLogger();
+        clock = MutableClock.at(Instant.ofEpochSecond(1));
         errorReports.setDirectory(fabricRuntime.tempConfigDir());
-        chat = new PlayerChat.Dispatcher(new Ticker() {
-            @Override
-            public long read() {
-                return nanos.get();
-            }
-        });
+        chat = new PlayerChat.Dispatcher(clock.asTicker());
         resetNotificationsToggle();
-
-        lenient().doAnswer(invocation -> {
-            clientTasks.add(invocation.getArgument(0));
-            return null;
-        }).when(client).execute(any(Runnable.class));
-
-        try {
-            minecraft = mockStatic(Minecraft.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            minecraft.when(Minecraft::getInstance).thenReturn(client);
-
-            tickScheduler = mockStatic(TickScheduler.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            tickScheduler.when(() -> TickScheduler.schedule(anyInt(), any(Runnable.class)))
-                    .thenAnswer(invocation -> {
-                        retryTasks.add(invocation.getArgument(1));
-                        return null;
-                    });
-        } catch (Throwable failure) {
-            closeStatics();
-            throw failure;
-        }
+        minecraft.runTasksImmediately(false);
     }
 
     @AfterEach
     void tearDown() {
         try {
-            if (client != null && player != null) {
-                client.player = player;
-                runClientTasks();
-                while (!retryTasks.isEmpty()) {
-                    retryTasks.removeFirst().run();
-                    runClientTasks();
-                }
+            minecraft.withLocalPlayer(player);
+            minecraft.drainTasks();
+            while (tickScheduler.pendingCount() > 0) {
+                tickScheduler.runNext();
+                minecraft.drainTasks();
             }
         } finally {
             resetNotificationsToggle();
-            closeStatics();
         }
     }
 
@@ -149,15 +101,15 @@ class PlayerChatTest {
                 latest = Component.literal("Fetch failure (failures=" + attempt + ")").withStyle(ChatFormatting.RED);
                 chat.sendErrorMessage(SOURCE_KEY, latest);
             }
-            runClientTasks();
-            assertEquals(1, retryTasks.size());
+            minecraft.drainTasks();
+            assertEquals(1, tickScheduler.pendingCount());
             verifyNoInteractions(player);
 
-            client.player = player;
-            retryTasks.removeFirst().run();
+            minecraft.withLocalPlayer(player);
+            tickScheduler.runNext();
             verify(player).sendSystemMessage(latest);
             verifyNoMoreInteractions(player);
-            assertTrue(retryTasks.isEmpty());
+            assertEquals(0, tickScheduler.pendingCount());
         }
 
         @Test
@@ -167,11 +119,11 @@ class PlayerChatTest {
             var configError = Component.literal("Config could not be saved");
             chat.sendErrorMessage(SOURCE_KEY, marketError);
             chat.sendErrorMessage(OTHER_SOURCE_KEY, configError);
-            runClientTasks();
-            assertEquals(1, retryTasks.size());
+            minecraft.drainTasks();
+            assertEquals(1, tickScheduler.pendingCount());
 
-            client.player = player;
-            retryTasks.removeFirst().run();
+            minecraft.withLocalPlayer(player);
+            tickScheduler.runNext();
 
             InOrder inOrder = Mockito.inOrder(player);
             inOrder.verify(player).sendSystemMessage(marketError);
@@ -184,18 +136,19 @@ class PlayerChatTest {
         void waitingForPlayerKeepsSingleScheduledRetry() {
             var message = Component.literal("Fetch failure");
             chat.sendErrorMessage(SOURCE_KEY, message);
-            runClientTasks();
+            minecraft.drainTasks();
+            assertEquals(100, tickScheduler.pending().getFirst().remainingTicks());
             for (int retry = 0; retry < 3; retry++) {
-                retryTasks.removeFirst().run();
+                tickScheduler.runNext();
                 chat.sendErrorMessage(SOURCE_KEY, message);
-                runClientTasks();
-                assertEquals(1, retryTasks.size());
+                minecraft.drainTasks();
+                assertEquals(1, tickScheduler.pendingCount());
+                assertEquals(100, tickScheduler.pending().getFirst().remainingTicks());
             }
             verifyNoInteractions(player);
-            tickScheduler.verify(() -> TickScheduler.schedule(eq(100), any(Runnable.class)), times(4));
 
-            client.player = player;
-            retryTasks.removeFirst().run();
+            minecraft.withLocalPlayer(player);
+            tickScheduler.runNext();
             verify(player).sendSystemMessage(message);
             verifyNoMoreInteractions(player);
         }
@@ -205,17 +158,17 @@ class PlayerChatTest {
         void deliveredErrorsDoNotSuppressLaterDisconnect() {
             var first = Component.literal("First failure");
             chat.sendErrorMessage(SOURCE_KEY, first);
-            runClientTasks();
-            client.player = player;
-            retryTasks.removeFirst().run();
+            minecraft.drainTasks();
+            minecraft.withLocalPlayer(player);
+            tickScheduler.runNext();
 
-            client.player = null;
+            minecraft.withLocalPlayer(null);
             var second = Component.literal("Later failure");
             chat.sendErrorMessage(SOURCE_KEY, second);
-            runClientTasks();
-            assertEquals(1, retryTasks.size());
-            client.player = player;
-            retryTasks.removeFirst().run();
+            minecraft.drainTasks();
+            assertEquals(1, tickScheduler.pendingCount());
+            minecraft.withLocalPlayer(player);
+            tickScheduler.runNext();
 
             InOrder inOrder = Mockito.inOrder(player);
             inOrder.verify(player).sendSystemMessage(first);
@@ -227,35 +180,35 @@ class PlayerChatTest {
         @DisplayName("replaces older pending message when a newer error arrives after joining")
         void errorDeliveredAfterJoiningReplacesOlderPending() {
             chat.sendErrorMessage(SOURCE_KEY, Component.literal("Old failure"));
-            runClientTasks();
-            client.player = player;
+            minecraft.drainTasks();
+            minecraft.withLocalPlayer(player);
             var latest = Component.literal("Latest failure");
             chat.sendErrorMessage(SOURCE_KEY, latest);
-            runClientTasks();
-            retryTasks.removeFirst().run();
+            minecraft.drainTasks();
+            tickScheduler.runNext();
 
             verify(player).sendSystemMessage(latest);
             verifyNoMoreInteractions(player);
-            assertTrue(retryTasks.isEmpty());
+            assertEquals(0, tickScheduler.pendingCount());
         }
 
         @Test
         @DisplayName("delivers each error directly on the client thread when player is available")
         void availablePlayerReceivesEachErrorOnClientThread() {
-            client.player = player;
+            minecraft.setSameThread(false).withLocalPlayer(player);
             var first = Component.literal("First failure");
             var second = Component.literal("Second failure");
             chat.sendErrorMessage(SOURCE_KEY, first);
             chat.sendErrorMessage(SOURCE_KEY, second);
             verifyNoInteractions(player);
 
-            runClientTasks();
+            minecraft.drainTasks();
 
             InOrder inOrder = Mockito.inOrder(player);
             inOrder.verify(player).sendSystemMessage(first);
             inOrder.verify(player).sendSystemMessage(second);
             verifyNoMoreInteractions(player);
-            assertTrue(retryTasks.isEmpty());
+            assertEquals(0, tickScheduler.pendingCount());
         }
 
         @Test
@@ -264,14 +217,15 @@ class PlayerChatTest {
             for (int index = 1; index <= 65; index++) {
                 chat.sendErrorMessage(ErrorSource.of("runtime/tick_scheduler").with("source-" + index), Component.literal("err-" + index));
             }
-            runClientTasks();
-            assertEquals(1, retryTasks.size());
+            minecraft.drainTasks();
+            assertEquals(1, tickScheduler.pendingCount());
 
-            client.player = player;
-            retryTasks.removeFirst().run();
+            minecraft.withLocalPlayer(player);
+            tickScheduler.runNext();
 
-            verify(player, times(64)).sendSystemMessage(componentCaptor.capture());
-            List<String> texts = componentCaptor.getAllValues().stream().map(Component::getString).toList();
+            ArgumentCaptor<Component> captor = ArgumentCaptor.forClass(Component.class);
+            verify(player, times(64)).sendSystemMessage(captor.capture());
+            List<String> texts = captor.getAllValues().stream().map(Component::getString).toList();
             assertFalse(texts.contains("err-1"), "Eldest pending error should be evicted");
             assertEquals("err-2", texts.getFirst());
             assertEquals("err-65", texts.getLast());
@@ -281,14 +235,17 @@ class PlayerChatTest {
         @DisplayName("stops retrying chat messages after six total attempts when player remains absent")
         void chatRetryStopsAfterSixTotalAttempts() {
             chat.info("Waiting for player");
-            runClientTasks();
+            minecraft.drainTasks();
 
-            while (!retryTasks.isEmpty()) {
-                retryTasks.removeFirst().run();
-                runClientTasks();
+            int scheduledRetries = 0;
+            while (tickScheduler.pendingCount() > 0) {
+                assertEquals(100, tickScheduler.pending().getFirst().remainingTicks());
+                scheduledRetries++;
+                tickScheduler.runNext();
+                minecraft.drainTasks();
             }
 
-            tickScheduler.verify(() -> TickScheduler.schedule(eq(100), any(Runnable.class)), times(5));
+            assertEquals(5, scheduledRetries);
             verifyNoInteractions(player);
         }
     }
@@ -300,8 +257,7 @@ class PlayerChatTest {
 
         @BeforeEach
         void attachClientThreadPlayer() {
-            when(client.isSameThread()).thenReturn(true);
-            client.player = player;
+            minecraft.setSameThread(true).withLocalPlayer(player);
         }
 
         @Test
@@ -311,57 +267,58 @@ class PlayerChatTest {
                     .mapToObj(attempt -> "Fetch failure (failures=" + attempt + ")")
                     .toList();
             for (String msg : messages) {
-                chat.error(logger, SOURCE_KEY, msg, cause);
+                chat.error(recordingLogger.logger(), SOURCE_KEY, msg, cause);
             }
 
-            InOrder firstWindowOrder = Mockito.inOrder(logger, player);
-            firstWindowOrder.verify(logger).error(eq("Fetch failure (failures=1)"), eq(cause));
-            firstWindowOrder.verify(player).sendSystemMessage(
+            assertEquals(20, recordingLogger.errors().size());
+            for (int i = 0; i < messages.size(); i++) {
+                assertTrue(recordingLogger.errors().get(i).message().contains(messages.get(i)));
+                assertSame(cause, recordingLogger.errors().get(i).throwable());
+            }
+            assertEquals(4, storedCount(SOURCE_KEY));
+            verify(player, times(1)).sendSystemMessage(
                     argThat(component -> component.getString().contains("Fetch failure (failures=1)")));
 
-            verify(logger, times(20)).error(messageCaptor.capture(), eq(cause));
-            assertEquals(messages, messageCaptor.getAllValues());
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
-            verify(player, times(1)).sendSystemMessage(any(Component.class));
+            recordingLogger.clear();
+            clearInvocations(player);
 
-            clearInvocations(logger, player);
-
-            chat.error(logger, OTHER_SOURCE_KEY, "Separate failure", cause);
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(OTHER_SOURCE_KEY), eq("Separate failure"), anyString()), times(1));
+            chat.error(recordingLogger.logger(), OTHER_SOURCE_KEY, "Separate failure", cause);
+            assertEquals(1, storedCount(OTHER_SOURCE_KEY));
             verify(player).sendSystemMessage(argThat(component -> component.getString().contains("Separate failure")));
 
-            clearInvocations(logger, player);
+            recordingLogger.clear();
+            clearInvocations(player);
 
-            nanos.addAndGet(Duration.ofSeconds(10).toNanos());
-            chat.error(logger, SOURCE_KEY, "Still failing after 10s", cause);
+            clock.advance(Duration.ofSeconds(10));
+            chat.error(recordingLogger.logger(), SOURCE_KEY, "Still failing after 10s", cause);
 
-            verify(logger).error("Still failing after 10s", cause);
+            recordingLogger.assertErrorContaining("Still failing after 10s");
             verify(player).sendSystemMessage(argThat(component ->
                     component.getString().contains("Still failing after 10s")
                             && component.getString().contains("[Copy report]")));
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
+            assertEquals(4, storedCount(SOURCE_KEY));
 
-            clearInvocations(logger, player);
+            recordingLogger.clear();
+            clearInvocations(player);
 
-            nanos.addAndGet(Duration.ofSeconds(20).toNanos());
-            chat.error(logger, SOURCE_KEY, "Recovered then failed", cause);
+            clock.advance(Duration.ofSeconds(20));
+            chat.error(recordingLogger.logger(), SOURCE_KEY, "Recovered then failed", cause);
 
-            InOrder postCooldownOrder = Mockito.inOrder(logger, player);
-            postCooldownOrder.verify(logger).error("Recovered then failed", cause);
-            postCooldownOrder.verify(player).sendSystemMessage(
+            recordingLogger.assertErrorContaining("Recovered then failed");
+            verify(player).sendSystemMessage(
                     argThat(component -> component.getString().contains("Recovered then failed")));
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(5));
+            assertEquals(5, storedCount(SOURCE_KEY));
         }
 
         @Test
         @DisplayName("deduplicates identical error message and cause within the 30s report window")
         void deduplicatesIdenticalErrorsWithinReportWindow() {
             for (int i = 0; i < 20; i++) {
-                chat.error(logger, SOURCE_KEY, "Repeated boom", cause);
+                chat.error(recordingLogger.logger(), SOURCE_KEY, "Repeated boom", cause);
             }
 
-            verify(logger, times(20)).error("Repeated boom", cause);
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Repeated boom"), anyString()), times(1));
+            assertEquals(20, recordingLogger.errors().size());
+            assertEquals(1, storedCount(SOURCE_KEY));
             verify(player, times(1)).sendSystemMessage(any(Component.class));
         }
 
@@ -369,25 +326,15 @@ class PlayerChatTest {
         @DisplayName("errorSilent bursts capture up to 4 distinct reports without consuming banner cooldown")
         void errorSilentBurstDoesNotConsumeBannerCooldown() {
             for (int i = 1; i <= 6; i++) {
-                chat.errorSilent(logger, SOURCE_KEY, "Silent failure " + i, cause);
+                chat.errorSilent(recordingLogger.logger(), SOURCE_KEY, "Silent failure " + i, cause);
             }
 
-            verify(logger, times(6)).error(anyString(), eq(cause));
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
+            assertEquals(6, recordingLogger.errors().size());
+            assertEquals(4, storedCount(SOURCE_KEY));
             verifyNoInteractions(player);
 
-            chat.error(logger, SOURCE_KEY, "Visible failure", cause);
+            chat.error(recordingLogger.logger(), SOURCE_KEY, "Visible failure", cause);
             verify(player, times(1)).sendSystemMessage(argThat(c -> c.getString().contains("Visible failure")));
-        }
-
-        @Test
-        @DisplayName("errorSilent logs and stores report without sending a chat banner")
-        void errorSilentLogsAndStoresReportWithoutChat() {
-            chat.errorSilent(logger, SOURCE_KEY, "Silent failure", cause);
-
-            verify(logger).error("Silent failure", cause);
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Silent failure"), anyString()), times(1));
-            verifyNoInteractions(player);
         }
 
         @Test
@@ -395,28 +342,28 @@ class PlayerChatTest {
         void errorThrottledSuppressesAndReportsCountAfterInterval() {
             Duration interval = Duration.ofSeconds(30);
 
-            chat.errorThrottled(logger, SOURCE_KEY, interval, "Throttle hit", cause);
-            nanos.addAndGet(Duration.ofSeconds(10).toNanos());
-            chat.errorThrottled(logger, SOURCE_KEY, interval, "Throttle hit", cause);
-            nanos.addAndGet(Duration.ofSeconds(10).toNanos());
-            chat.errorThrottled(logger, SOURCE_KEY, interval, "Throttle hit", cause);
+            chat.errorThrottled(recordingLogger.logger(), SOURCE_KEY, interval, "Throttle hit", cause);
+            clock.advance(Duration.ofSeconds(10));
+            chat.errorThrottled(recordingLogger.logger(), SOURCE_KEY, interval, "Throttle hit", cause);
+            clock.advance(Duration.ofSeconds(10));
+            chat.errorThrottled(recordingLogger.logger(), SOURCE_KEY, interval, "Throttle hit", cause);
 
-            InOrder initialOrder = Mockito.inOrder(logger, player);
-            initialOrder.verify(logger, times(1)).error("Throttle hit", cause);
-            initialOrder.verify(player, times(1)).sendSystemMessage(
+            assertEquals(1, recordingLogger.errors().size());
+            recordingLogger.assertErrorContaining("Throttle hit");
+            verify(player, times(1)).sendSystemMessage(
                     argThat(component -> component.getString().contains("Throttle hit")));
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(1));
+            assertEquals(1, storedCount(SOURCE_KEY));
 
-            clearInvocations(logger, player);
+            recordingLogger.clear();
+            clearInvocations(player);
 
-            nanos.addAndGet(Duration.ofSeconds(10).toNanos());
-            chat.errorThrottled(logger, SOURCE_KEY, interval, "Throttle hit", cause);
+            clock.advance(Duration.ofSeconds(10));
+            chat.errorThrottled(recordingLogger.logger(), SOURCE_KEY, interval, "Throttle hit", cause);
 
-            InOrder resumedOrder = Mockito.inOrder(logger, player);
-            resumedOrder.verify(logger).error("Throttle hit (+2 suppressed)", cause);
-            resumedOrder.verify(player, times(1)).sendSystemMessage(
+            recordingLogger.assertErrorContaining("Throttle hit (+2 suppressed)");
+            verify(player, times(1)).sendSystemMessage(
                     argThat(component -> component.getString().contains("Throttle hit")));
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Throttle hit"), anyString()), times(2));
+            assertEquals(2, storedCount(SOURCE_KEY));
         }
 
         @Test
@@ -425,14 +372,14 @@ class PlayerChatTest {
             PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.toggle();
             assertTrue(PlayerChat.areErrorNotificationsDisabled());
 
-            chat.error(logger, SOURCE_KEY, "First failure", cause);
-            nanos.addAndGet(Duration.ofSeconds(10).toNanos());
-            chat.error(logger, SOURCE_KEY, "Second failure", cause);
+            chat.error(recordingLogger.logger(), SOURCE_KEY, "First failure", cause);
+            clock.advance(Duration.ofSeconds(10));
+            chat.error(recordingLogger.logger(), SOURCE_KEY, "Second failure", cause);
 
-            InOrder inOrder = Mockito.inOrder(logger);
-            inOrder.verify(logger).error("First failure", cause);
-            inOrder.verify(logger).error("Second failure", cause);
-            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(2));
+            assertEquals(2, recordingLogger.errors().size());
+            assertTrue(recordingLogger.errors().get(0).message().contains("First failure"));
+            assertTrue(recordingLogger.errors().get(1).message().contains("Second failure"));
+            assertEquals(2, storedCount(SOURCE_KEY));
             verifyNoInteractions(player);
         }
 
@@ -443,11 +390,16 @@ class PlayerChatTest {
                     .when(player).sendSystemMessage(any(Component.class));
 
             assertThrows(IllegalStateException.class,
-                    () -> chat.error(logger, SOURCE_KEY, "Fetch failure", cause));
+                    () -> chat.error(recordingLogger.logger(), SOURCE_KEY, "Fetch failure", cause));
 
-            InOrder inOrder = Mockito.inOrder(logger, player);
-            inOrder.verify(logger).error("Fetch failure", cause);
-            inOrder.verify(player).sendSystemMessage(any(Component.class));
+            recordingLogger.assertErrorContaining("Fetch failure");
+            verify(player).sendSystemMessage(any(Component.class));
+        }
+
+        private long storedCount(DiagnosticKey key) {
+            return errorReports.captured().stream()
+                    .filter(call -> call.sourceKey().equals(key))
+                    .count();
         }
     }
 
@@ -456,7 +408,7 @@ class PlayerChatTest {
     class WarnAndCommandThrottling {
         @BeforeEach
         void attachPlayer() {
-            client.player = player;
+            minecraft.withLocalPlayer(player);
         }
 
         @Test
@@ -467,37 +419,37 @@ class PlayerChatTest {
 
             assertEquals(0L, chat.lastThrottledAtMs(key));
 
-            chat.warnThrottled(logger, key, interval, "Check tax tier");
-            runClientTasks();
+            chat.warnThrottled(recordingLogger.logger(), key, interval, "Check tax tier");
+            minecraft.drainTasks();
             assertTrue(chat.lastThrottledAtMs(key) > 0L);
 
-            nanos.addAndGet(Duration.ofSeconds(5).toNanos());
-            chat.warnThrottled(logger, key, interval, "Check tax tier");
-            nanos.addAndGet(Duration.ofSeconds(5).toNanos());
-            chat.warnThrottled(logger, key, interval, "Check tax tier");
-            runClientTasks();
+            clock.advance(Duration.ofSeconds(5));
+            chat.warnThrottled(recordingLogger.logger(), key, interval, "Check tax tier");
+            clock.advance(Duration.ofSeconds(5));
+            chat.warnThrottled(recordingLogger.logger(), key, interval, "Check tax tier");
+            minecraft.drainTasks();
 
-            nanos.addAndGet(Duration.ofSeconds(5).toNanos());
-            chat.warnThrottled(logger, key, interval, "Check tax tier");
-            runClientTasks();
+            clock.advance(Duration.ofSeconds(5));
+            chat.warnThrottled(recordingLogger.logger(), key, interval, "Check tax tier");
+            minecraft.drainTasks();
 
-            InOrder inOrder = Mockito.inOrder(logger, player);
-            inOrder.verify(logger).warn("Check tax tier");
-            inOrder.verify(player).sendSystemMessage(argThat(component -> component.getString().contains("Check tax tier")));
-            inOrder.verify(logger).warn("Check tax tier (+2 suppressed)");
-            inOrder.verify(player).sendSystemMessage(argThat(component -> component.getString().contains("Check tax tier")));
+            assertEquals(2, recordingLogger.warnings().size());
+            assertTrue(recordingLogger.warnings().get(0).message().contains("Check tax tier"));
+            assertTrue(recordingLogger.warnings().get(1).message().contains("Check tax tier (+2 suppressed)"));
+            verify(player, times(2)).sendSystemMessage(
+                    argThat(component -> component.getString().contains("Check tax tier")));
 
-            clearInvocations(logger, player);
+            recordingLogger.clear();
+            clearInvocations(player);
 
             chat.resetThrottle(key);
             assertEquals(0L, chat.lastThrottledAtMs(key));
 
-            chat.warnThrottled(logger, key, interval, "Check tax tier");
-            runClientTasks();
+            chat.warnThrottled(recordingLogger.logger(), key, interval, "Check tax tier");
+            minecraft.drainTasks();
 
-            InOrder resetOrder = Mockito.inOrder(logger, player);
-            resetOrder.verify(logger).warn("Check tax tier");
-            resetOrder.verify(player).sendSystemMessage(argThat(component -> component.getString().contains("Check tax tier")));
+            recordingLogger.assertWarningContaining("Check tax tier");
+            verify(player).sendSystemMessage(argThat(component -> component.getString().contains("Check tax tier")));
         }
 
         @Test
@@ -506,16 +458,17 @@ class PlayerChatTest {
             Duration interval = Duration.ofSeconds(20);
             chat.commandThrottled("update-cmd", interval, Component.literal("Update now"), "bu updateresources");
             chat.commandThrottled("update-cmd", interval, Component.literal("Update now"), "bu updateresources");
-            runClientTasks();
+            minecraft.drainTasks();
 
-            nanos.addAndGet(Duration.ofSeconds(20).toNanos());
+            clock.advance(Duration.ofSeconds(20));
             chat.commandThrottled("update-cmd", interval, Component.literal("Update again"), "/bu updateresources");
-            runClientTasks();
+            minecraft.drainTasks();
 
-            verify(player, times(2)).sendSystemMessage(componentCaptor.capture());
+            ArgumentCaptor<Component> captor = ArgumentCaptor.forClass(Component.class);
+            verify(player, times(2)).sendSystemMessage(captor.capture());
 
             List<ClickEvent> events = new ArrayList<>();
-            for (Component root : componentCaptor.getAllValues()) {
+            for (Component root : captor.getAllValues()) {
                 collectClickEvents(root, events);
             }
             assertEquals(List.of(
@@ -531,25 +484,6 @@ class PlayerChatTest {
             for (Component sibling : component.getSiblings()) {
                 collectClickEvents(sibling, out);
             }
-        }
-    }
-
-    private void closeStatics() {
-        closeSafely(tickScheduler);
-        tickScheduler = null;
-        closeSafely(minecraft);
-        minecraft = null;
-    }
-
-    private void runClientTasks() {
-        while (!clientTasks.isEmpty()) {
-            clientTasks.removeFirst().run();
-        }
-    }
-
-    private static void closeSafely(MockedStatic<?> mock) {
-        if (mock != null && !mock.isClosed()) {
-            mock.close();
         }
     }
 

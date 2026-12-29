@@ -16,6 +16,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundRef;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -28,7 +30,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -79,6 +80,10 @@ class ItemButtonTest {
             assertEquals(EnumSet.of(SlotZone.TOP_CONTAINER), fixed.getSlotZones());
             assertEquals(ModifyIndicator.IndicatorPlacement.NAME_PREFIX, fixed.indicatorPlacement());
             assertEquals(AudioSource.UI, fixed.getAudioSource());
+            assertEquals(SoundHolder.DEFAULT_VOLUME, fixed.getSoundVolume());
+            assertEquals(SoundHolder.DEFAULT_PITCH, fixed.getSoundPitch());
+            assertEquals(SoundRef.of(ItemButton.BUTTON_SOUND), fixed.getSoundRef());
+            assertEquals(AudioSource.UI, ItemButton.DEFAULT_CLICK_SOUND.getAudioSource());
 
             assertTrue(fixed.appliesTo(item, container.slot(screen, 10), null));
             assertFalse(fixed.appliesTo(item, container.slot(screen, 11), null));
@@ -92,7 +97,6 @@ class ItemButtonTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Click gating and anti-theft cancellation")
     class ClickGatingAndAntiTheft {
         @ParameterizedTest(name = "{0}")
@@ -147,7 +151,7 @@ class ItemButtonTest {
             assertEquals(List.of(ContainerAction.DROP_ONE), dropOnly.clicks);
         }
 
-        Stream<ContainerAction> clickActions() {
+        static Stream<ContainerAction> clickActions() {
             return Stream.of(
                     ContainerAction.LEFT,
                     ContainerAction.RIGHT,
@@ -155,7 +159,7 @@ class ItemButtonTest {
                     ContainerAction.SHIFT_RIGHT);
         }
 
-        Stream<ContainerAction> nonClickActions() {
+        static Stream<ContainerAction> nonClickActions() {
             return Stream.of(
                     new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(2)),
                     ContainerAction.SWAP_OFFHAND,

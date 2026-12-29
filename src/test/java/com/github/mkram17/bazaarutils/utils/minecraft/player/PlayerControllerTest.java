@@ -1,22 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
-import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientReflection;
-import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.TickSchedulerFixture;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastBanner;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastCue;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
-import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundRef;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
@@ -31,71 +23,41 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
-import org.mockito.Mock;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.quality.Strictness;
 
-import java.util.ArrayDeque;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 @Tag("unit")
 @DisplayName("PlayerController")
-@ExtendWith(MockitoExtension.class)
 class PlayerControllerTest {
-    private final ArrayDeque<Runnable> clientTasks = new ArrayDeque<>();
-    private final ArrayDeque<Runnable> scheduledRetries = new ArrayDeque<>();
-    private final List<Integer> scheduledDelays = new ArrayList<>();
+    @Order(1)
+    @RegisterExtension
+    final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
 
-    @Mock
-    private Minecraft client;
+    @Order(2)
+    @RegisterExtension
+    final TickSchedulerFixture tickScheduler = TickSchedulerFixture.extension();
 
-    @Mock
     private SoundManager soundManager;
-
-    @Mock
     private LocalPlayer player;
-
-    @Mock
     private ClientLevel level;
-
-    @Mock
     private ClientPacketListener connection;
-
-    @Mock
     private Gui gui;
-
-    @Mock
     private ToastManager toastManager;
-
-    @Captor
-    private ArgumentCaptor<SoundInstance> soundCaptor;
-
-    @Captor
-    private ArgumentCaptor<Toast> toastCaptor;
-
-    private MockedStatic<Minecraft> minecraft;
-    private MockedStatic<TickScheduler> tickScheduler;
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeAll
     static void bootstrap() {
@@ -104,40 +66,18 @@ class PlayerControllerTest {
 
     @BeforeEach
     void setUp() {
-        lenient().doAnswer(invocation -> {
-            clientTasks.add(invocation.getArgument(0));
-            return null;
-        }).when(client).execute(any(Runnable.class));
-        lenient().when(client.getSoundManager()).thenReturn(soundManager);
-        lenient().when(soundManager.play(any(SoundInstance.class))).thenReturn(SoundEngine.PlayResult.STARTED);
-        lenient().when(gui.toastManager()).thenReturn(toastManager);
+        soundManager = mock(SoundManager.class);
+        player = mock(LocalPlayer.class);
+        level = mock(ClientLevel.class);
+        connection = mock(ClientPacketListener.class);
+        gui = mock(Gui.class);
+        toastManager = mock(ToastManager.class);
 
-        try {
-            minecraft = mockStatic(Minecraft.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            minecraft.when(Minecraft::getInstance).thenReturn(client);
+        when(soundManager.play(any(SoundInstance.class))).thenReturn(SoundEngine.PlayResult.STARTED);
+        when(gui.toastManager()).thenReturn(toastManager);
 
-            tickScheduler = mockStatic(TickScheduler.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            tickScheduler.when(() -> TickScheduler.schedule(anyInt(), any(Runnable.class)))
-                    .thenAnswer(invocation -> {
-                        scheduledDelays.add(invocation.getArgument(0));
-                        scheduledRetries.add(invocation.getArgument(1));
-                        return null;
-                    });
-        } catch (Throwable failure) {
-            closeStatics();
-            throw failure;
-        }
+        minecraft.runTasksImmediately(false).withSoundManager(soundManager);
     }
-
-    @AfterEach
-    void tearDown() {
-        clientTasks.clear();
-        scheduledRetries.clear();
-        scheduledDelays.clear();
-        closeStatics();
-    }
-
-    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Command dispatch")
@@ -146,12 +86,12 @@ class PlayerControllerTest {
         @DisplayName("strips a leading slash and dispatches on the client executor")
         void stripsLeadingSlashAndSendsCommand() {
             MinecraftClientReflection.setPlayerConnection(player, connection);
-            client.player = player;
+            minecraft.withLocalPlayer(player);
 
             PlayerController.runCommand("/bz wheat");
             verify(connection, never()).sendCommand(any());
 
-            drainClientTasks();
+            minecraft.drainTasks();
             verify(connection).sendCommand("bz wheat");
         }
 
@@ -159,10 +99,10 @@ class PlayerControllerTest {
         @DisplayName("sends commands without a leading slash unchanged")
         void sendsUnslashedCommandUnchanged() {
             MinecraftClientReflection.setPlayerConnection(player, connection);
-            client.player = player;
+            minecraft.withLocalPlayer(player);
 
             PlayerController.runCommand("bz enchanted_diamond");
-            drainClientTasks();
+            minecraft.drainTasks();
 
             verify(connection).sendCommand("bz enchanted_diamond");
         }
@@ -170,16 +110,16 @@ class PlayerControllerTest {
         @Test
         @DisplayName("ignores commands when client, player, or connection is unavailable")
         void ignoresWhenUnavailable() {
-            client.player = null;
+            minecraft.withLocalPlayer(null);
             PlayerController.runCommand("/bz");
-            drainClientTasks();
+            minecraft.drainTasks();
 
             MinecraftClientReflection.setPlayerConnection(player, null);
-            client.player = player;
+            minecraft.withLocalPlayer(player);
             PlayerController.runCommand("/bz");
-            drainClientTasks();
+            minecraft.drainTasks();
 
-            minecraft.when(Minecraft::getInstance).thenReturn(null);
+            minecraft.detachClient();
             PlayerController.runCommand("/bz");
 
             verify(connection, never()).sendCommand(any());
@@ -196,7 +136,7 @@ class PlayerControllerTest {
             PlayerController.playSound(holder);
 
             verifyNoInteractions(holder);
-            drainClientTasks();
+            minecraft.drainTasks();
             verify(holder).resolveSound();
         }
 
@@ -204,113 +144,71 @@ class PlayerControllerTest {
         @DisplayName("does nothing for a silent SoundHolder")
         void ignoresSilentHolder() {
             PlayerController.playSound(SoundCue.silent());
-            drainClientTasks();
+            minecraft.drainTasks();
 
             verify(soundManager, never()).play(any());
-            assertTrue(scheduledRetries.isEmpty());
+            assertEquals(0, tickScheduler.pendingCount());
         }
 
         @Test
         @DisplayName("plays UI sounds immediately without requiring a loaded level or player")
         void playsUiSoundWithoutWorld() {
-            client.level = null;
-            client.player = null;
+            minecraft.withLevel(null).withLocalPlayer(null);
 
             Identifier clickId = SoundEvents.UI_BUTTON_CLICK.value().location();
             PlayerController.playSound(SoundCue.ui(clickId, 0.5f, 1.25f));
-            drainClientTasks();
+            minecraft.drainTasks();
 
+            ArgumentCaptor<SoundInstance> soundCaptor = ArgumentCaptor.forClass(SoundInstance.class);
             verify(soundManager).play(soundCaptor.capture());
             SoundInstance played = soundCaptor.getValue();
             assertEquals(clickId, played.getIdentifier());
             assertEquals(SoundSource.UI, played.getSource());
             assertEquals(SoundInstance.Attenuation.NONE, played.getAttenuation());
             assertTrue(played.isRelative());
-            assertTrue(scheduledRetries.isEmpty());
+            assertEquals(0, tickScheduler.pendingCount());
         }
 
         @Test
         @DisplayName("retries non-UI sounds at 20-tick intervals and plays once world becomes ready")
         void retriesNonUiSoundUntilWorldReady() {
-            client.level = null;
-            client.player = null;
+            minecraft.withLevel(null).withLocalPlayer(null);
 
             PlayerController.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.4f);
-            drainClientTasks();
+            minecraft.drainTasks();
 
             verify(soundManager, never()).play(any());
-            assertEquals(List.of(20), scheduledDelays);
+            assertEquals(1, tickScheduler.pendingCount());
+            assertEquals(20, tickScheduler.pending().getFirst().remainingTicks());
 
-            client.level = level;
-            client.player = player;
-            scheduledRetries.removeFirst().run();
-            drainClientTasks();
+            minecraft.withLevel(level).withLocalPlayer(player);
+            tickScheduler.runNext();
+            minecraft.drainTasks();
 
+            ArgumentCaptor<SoundInstance> soundCaptor = ArgumentCaptor.forClass(SoundInstance.class);
             verify(soundManager).play(soundCaptor.capture());
             assertEquals(SoundEvents.EXPERIENCE_ORB_PICKUP.location(), soundCaptor.getValue().getIdentifier());
             assertEquals(SoundSource.AMBIENT, soundCaptor.getValue().getSource());
-            assertTrue(scheduledRetries.isEmpty());
+            assertEquals(0, tickScheduler.pendingCount());
         }
 
         @Test
         @DisplayName("drops sound after five total attempts when world never becomes ready")
         void dropsAfterMaxRetryAttempts() {
-            client.level = null;
-            client.player = null;
+            minecraft.withLevel(null).withLocalPlayer(null);
 
             PlayerController.playSound(SoundEvents.UI_BUTTON_CLICK, 0.25f);
-            drainClientTasks();
+            minecraft.drainTasks();
 
-            while (!scheduledRetries.isEmpty()) {
-                scheduledRetries.removeFirst().run();
-                drainClientTasks();
+            List<Integer> delays = new ArrayList<>();
+            while (tickScheduler.pendingCount() > 0) {
+                delays.add(tickScheduler.pending().getFirst().remainingTicks());
+                tickScheduler.runNext();
+                minecraft.drainTasks();
             }
 
-            // Attempts 1..4 schedule 20-tick retries; attempt 5 drops without rescheduling.
-            assertEquals(List.of(20, 20, 20, 20), scheduledDelays);
+            assertEquals(List.of(20, 20, 20, 20), delays);
             verify(soundManager, never()).play(any());
-        }
-
-        @Test
-        @DisplayName("plays ItemButton default UI click sound without a world")
-        void itemButtonDefaultSoundHolderPlaysUiClick() {
-            client.level = null;
-            client.player = null;
-
-            ItemButton button = new ItemButton() {
-                @Override
-                public int getSlotIndex() {
-                    return 0;
-                }
-
-                @Override
-                public ItemRef getItemRef() {
-                    return ItemRef.of(ItemButton.DEFAULT_TEMPLATE);
-                }
-
-                @Override
-                public Result onButtonClicked(@NotNull ContainerAction action) {
-                    return Result.CANCELLED;
-                }
-
-                @Override
-                public ScreenMatcher<BazaarScreenType> screenConstraints() {
-                    return ScreenMatcher.any(BazaarScreenType.class);
-                }
-            };
-
-            assertEquals(AudioSource.UI, button.getAudioSource());
-            assertEquals(SoundHolder.DEFAULT_VOLUME, button.getSoundVolume());
-            assertEquals(SoundHolder.DEFAULT_PITCH, button.getSoundPitch());
-            assertEquals(SoundRef.of(ItemButton.BUTTON_SOUND), button.getSoundRef());
-            assertEquals(AudioSource.UI, ItemButton.DEFAULT_CLICK_SOUND.getAudioSource());
-
-            PlayerController.playSound(button);
-            drainClientTasks();
-
-            verify(soundManager).play(soundCaptor.capture());
-            assertEquals(SoundEvents.UI_BUTTON_CLICK.value().location(), soundCaptor.getValue().getIdentifier());
-            assertEquals(SoundSource.UI, soundCaptor.getValue().getSource());
         }
     }
 
@@ -325,10 +223,10 @@ class PlayerControllerTest {
             when(soundManager.play(any(SoundInstance.class))).thenReturn(SoundEngine.PlayResult.NOT_STARTED);
             assertNull(PlayerController.playSoundPreview(id, 1.0f, 1.0f, AudioSource.UI));
 
-            when(client.getSoundManager()).thenReturn(null);
+            minecraft.withSoundManager(null);
             assertNull(PlayerController.playSoundPreview(id, 1.0f, 1.0f, AudioSource.UI));
 
-            minecraft.when(Minecraft::getInstance).thenReturn(null);
+            minecraft.detachClient();
             assertNull(PlayerController.playSoundPreview(id, 1.0f, 1.0f, AudioSource.UI));
         }
 
@@ -354,7 +252,6 @@ class PlayerControllerTest {
             assertFalse(tickable.canPlaySound());
             verify(soundManager).stop(handle);
 
-            // Preview reports inactive immediately even if SoundManager still reports active until next audio tick.
             assertFalse(PlayerController.isSoundActive(handle));
         }
 
@@ -377,18 +274,19 @@ class PlayerControllerTest {
             ToastCue first = ToastCue.of(Component.literal("Immediate"), null);
 
             PlayerController.showToast(first);
+            ArgumentCaptor<Toast> toastCaptor = ArgumentCaptor.forClass(Toast.class);
             verify(toastManager).addToast(toastCaptor.capture());
             ToastBanner added = assertInstanceOf(ToastBanner.class, toastCaptor.getValue());
             assertEquals("Immediate", added.holder().getTitle().getString());
-            assertTrue(clientTasks.isEmpty());
+            assertTrue(minecraft.queuedTasks().isEmpty());
 
             attachGui(false);
             ToastCue second = ToastCue.of(Component.literal("Queued"), null);
             PlayerController.showToast(second);
             verify(toastManager, times(1)).addToast(any());
-            assertEquals(1, clientTasks.size());
+            assertEquals(1, minecraft.queuedTasks().size());
 
-            drainClientTasks();
+            minecraft.drainTasks();
             verify(toastManager, times(2)).addToast(any());
         }
 
@@ -401,10 +299,10 @@ class PlayerControllerTest {
             when(gui.toastManager()).thenReturn(null);
             PlayerController.showToast(ToastCue.of(Component.literal("No manager"), null));
 
-            MinecraftClientReflection.setClientGui(client, null);
+            minecraft.withGui(null);
             PlayerController.showToast(ToastCue.of(Component.literal("No gui"), null));
 
-            minecraft.when(Minecraft::getInstance).thenReturn(null);
+            minecraft.detachClient();
             PlayerController.showToast(ToastCue.of(Component.literal("No client"), null));
 
             verify(toastManager, never()).addToast(any());
@@ -442,7 +340,6 @@ class PlayerControllerTest {
             assertEquals("Outbid 1 + Outbid 2", existing.holder().getTitle().getString());
             assertTrue(existing.isActive());
 
-            // A merge that produces an undeliverable toast dismisses the active banner instead of replacing it.
             ToastCue dismissOnMerge = ToastCue.builder(Component.literal("Active"))
                     .coalesce("dismiss-key", (previous, incoming) -> ToastCue.of(Component.literal("   "), null))
                     .build();
@@ -464,6 +361,7 @@ class PlayerControllerTest {
 
             PlayerController.showToast(ToastCue.builder(Component.literal("Fresh")).token("tok").build());
 
+            ArgumentCaptor<Toast> toastCaptor = ArgumentCaptor.forClass(Toast.class);
             verify(toastManager).addToast(toastCaptor.capture());
             ToastBanner added = assertInstanceOf(ToastBanner.class, toastCaptor.getValue());
             assertEquals("Fresh", added.holder().getTitle().getString());
@@ -476,7 +374,7 @@ class PlayerControllerTest {
             when(toastManager.getNotificationDisplayTimeMultiplier()).thenReturn(1.0);
 
             ToastBanner existing = new ToastBanner(ToastCue.builder(Component.literal("Initial"))
-                    .duration(java.time.Duration.ofSeconds(2))
+                    .duration(Duration.ofSeconds(2))
                     .token("keep-clock")
                     .build());
             when(toastManager.getToast(ToastBanner.class, "keep-clock")).thenReturn(existing);
@@ -486,7 +384,7 @@ class PlayerControllerTest {
             assertTrue(existing.isActive());
 
             PlayerController.showToast(ToastCue.builder(Component.literal("Updated"))
-                    .duration(java.time.Duration.ofSeconds(2))
+                    .duration(Duration.ofSeconds(2))
                     .token("keep-clock")
                     .resetTimerOnUpdate(false)
                     .build());
@@ -506,15 +404,14 @@ class PlayerControllerTest {
             assertFalse(PlayerController.isToastActive(Toast.NO_TOKEN));
             assertTrue(PlayerController.isToastActive("live-tok"));
 
-            // Off-thread isToastActive always returns false; dismissToast queues on client.execute.
             attachGui(false);
             assertFalse(PlayerController.isToastActive("live-tok"));
             PlayerController.dismissToast(Toast.NO_TOKEN);
-            assertTrue(clientTasks.isEmpty());
+            assertTrue(minecraft.queuedTasks().isEmpty());
 
             PlayerController.dismissToast("live-tok");
             assertTrue(banner.isActive());
-            drainClientTasks();
+            minecraft.drainTasks();
             assertFalse(banner.isActive());
 
             attachGui(true);
@@ -522,29 +419,7 @@ class PlayerControllerTest {
         }
 
         private void attachGui(boolean sameThread) {
-            MinecraftClientReflection.setClientGui(client, gui);
-            lenient().when(client.isSameThread()).thenReturn(sameThread);
-        }
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────
-
-    private void closeStatics() {
-        closeSafely(tickScheduler);
-        tickScheduler = null;
-        closeSafely(minecraft);
-        minecraft = null;
-    }
-
-    private void drainClientTasks() {
-        while (!clientTasks.isEmpty()) {
-            clientTasks.removeFirst().run();
-        }
-    }
-
-    private static void closeSafely(MockedStatic<?> mock) {
-        if (mock != null && !mock.isClosed()) {
-            mock.close();
+            minecraft.withGui(gui).setSameThread(sameThread);
         }
     }
 }

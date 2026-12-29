@@ -1,12 +1,5 @@
 package com.github.mkram17.bazaarutils.utils.codecs;
 
-import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
-import com.github.mkram17.bazaarutils.config.patcher.Patch;
-import com.github.mkram17.bazaarutils.config.patcher.ops.AddListPatch;
-import com.github.mkram17.bazaarutils.config.patcher.ops.AddPatch;
-import com.github.mkram17.bazaarutils.config.patcher.ops.CompoundPatch;
-import com.github.mkram17.bazaarutils.config.patcher.ops.MovePatch;
-import com.github.mkram17.bazaarutils.config.patcher.ops.RemovePatch;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPICodec;
 import com.github.mkram17.bazaarutils.data.SellableAPI;
@@ -15,9 +8,8 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorageCodec;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.BookmarkCodec;
-import com.github.mkram17.bazaarutils.features.gui.overlays.BazaarLimitsVisualizer;
-import com.github.mkram17.bazaarutils.features.gui.overlays.BazaarLimitsVisualizerCodec;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgradesCodec;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
@@ -48,9 +40,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.InclusiveRange;
-import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -58,38 +47,26 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@DisplayName("Generated codecs & CodecUtils")
+@DisplayName("Generated domain and storage codecs")
 class BazaarUtilsCodecsTest {
     @BeforeAll
     static void bootstrapRegistries() {
         MinecraftTestSupport.bootstrap();
     }
 
-    // ── Tests ─────────────────────────────────────────────────────────────
-
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Domain dispatch codecs")
     class DomainDispatchCodecs {
         @ParameterizedTest(name = "{0}")
@@ -104,20 +81,18 @@ class BazaarUtilsCodecsTest {
 
         @Test
         void roundTripsOrderAndNestedDispatchHierarchiesWithExactWireKeys() {
-            Order expiredOrder = new Order(
-                    UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
-                    "ENCHANTED_DIAMOND",
-                    TransactionType.Side.BUY,
-                    new PriceInfo.Exact(1234.5),
-                    64,
-                    OrderProgress.exact(64, 32),
-                    new OrderSlotPosition.OnScreen(10),
-                    new OrderStatus.Expired(999L, new OrderStatus.Filled(500L)),
-                    100L,
-                    999L,
-                    OrderAttribution.CoopPeer.of("PeerName"),
-                    Optional.of(7777L)
-            );
+            Order expiredOrder = OrderFixtures.buy("ENCHANTED_DIAMOND")
+                    .id(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"))
+                    .price(1234.5)
+                    .amount(64)
+                    .progress(OrderProgress.exact(64, 32))
+                    .slot(10)
+                    .status(new OrderStatus.Expired(999L, new OrderStatus.Filled(500L)))
+                    .placedAt(100L)
+                    .lastUpdatedAt(999L)
+                    .coopPeer("PeerName")
+                    .expiresAt(7777L)
+                    .build();
 
             JsonObject encoded = Order.CODEC.encodeStart(JsonOps.INSTANCE, expiredOrder).getOrThrow().getAsJsonObject();
             assertEquals("exact", encoded.getAsJsonObject("price").get("type").getAsString());
@@ -172,28 +147,24 @@ class BazaarUtilsCodecsTest {
             assertEquals(0, decodedProgress.predictedFill());
         }
 
-        @ParameterizedTest(name = "unknown discriminator '{0}'")
-        @CsvSource(delimiter = '|', value = {
-                "order_status | nonexistent",
-                "price_info   | bogus",
-                "attribution  | stranger",
-                "slot_pos     | limbo"
-        })
-        void rejectsUnknownDispatchDiscriminators(String hierarchy, String discriminator) {
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("unknownDiscriminatorCases")
+        void rejectsUnknownDispatchDiscriminators(UnknownDiscriminatorCase testCase) {
             JsonObject json = new JsonObject();
-            json.addProperty("type", discriminator);
-            Codec<?> codec = switch (hierarchy) {
-                case "order_status" -> OrderStatusCodec.CODEC;
-                case "price_info" -> PriceInfoCodec.CODEC;
-                case "attribution" -> OrderAttributionCodec.CODEC;
-                case "slot_pos" -> OrderSlotPositionCodec.CODEC;
-                default -> throw new AssertionError("Unexpected hierarchy: " + hierarchy);
-            };
-
-            assertTrue(codec.parse(JsonOps.INSTANCE, json).isError());
+            json.addProperty("type", testCase.discriminator());
+            assertTrue(testCase.codec().parse(JsonOps.INSTANCE, json).isError());
         }
 
-        Stream<OrderStatusCase> allOrderStatuses() {
+        static Stream<UnknownDiscriminatorCase> unknownDiscriminatorCases() {
+            return Stream.of(
+                    new UnknownDiscriminatorCase("order_status", OrderStatusCodec.CODEC, "nonexistent"),
+                    new UnknownDiscriminatorCase("price_info", PriceInfoCodec.CODEC, "bogus"),
+                    new UnknownDiscriminatorCase("attribution", OrderAttributionCodec.CODEC, "stranger"),
+                    new UnknownDiscriminatorCase("slot_pos", OrderSlotPositionCodec.CODEC, "limbo")
+            );
+        }
+
+        static Stream<OrderStatusCase> allOrderStatuses() {
             return Stream.of(
                     new OrderStatusCase("set", OrderStatus.Set.INSTANCE, "set"),
                     new OrderStatusCase("partial", new OrderStatus.Partial(100L, 200L), "partial"),
@@ -212,6 +183,13 @@ class BazaarUtilsCodecsTest {
                 return label;
             }
         }
+
+        record UnknownDiscriminatorCase(String label, Codec<?> codec, String discriminator) {
+            @Override
+            public String toString() {
+                return label + " -> " + discriminator;
+            }
+        }
     }
 
     @Nested
@@ -228,15 +206,6 @@ class BazaarUtilsCodecsTest {
             assertEquals(3, decoded.itemStack().getCount());
         }
 
-        @Test
-        void roundTripsOrderLimitEntryWithZonedDateTime() {
-            ZonedDateTime timestamp = ZonedDateTime.of(2026, 12, 26, 9, 30, 0, 0, ZoneOffset.UTC);
-            BazaarLimitsVisualizer.OrderLimitEntry entry = new BazaarLimitsVisualizer.OrderLimitEntry(123_456.75, timestamp);
-
-            BazaarLimitsVisualizer.OrderLimitEntry decoded = roundTrip(BazaarLimitsVisualizerCodec.OrderLimitEntry.CODEC, entry);
-            assertEquals(entry.price(), decoded.price());
-            assertTrue(entry.time().isEqual(decoded.time()));
-        }
 
         @Test
         void roundTripsSellableItemListWithAndWithoutOtherItems() {
@@ -246,7 +215,7 @@ class BazaarUtilsCodecsTest {
             JsonObject encodedWithout = SellableItemListCodec.CODEC.encodeStart(JsonOps.INSTANCE, withoutOther)
                     .getOrThrow()
                     .getAsJsonObject();
-            assertTrue(!encodedWithout.has("otherItems"));
+            assertFalse(encodedWithout.has("otherItems"));
             assertEquals(withoutOther, SellableItemListCodec.CODEC.parse(JsonOps.INSTANCE, encodedWithout).getOrThrow());
 
             SellableItemList withOther = new SellableItemList(
@@ -271,20 +240,16 @@ class BazaarUtilsCodecsTest {
 
         @Test
         void roundTripsOrdersSnapshotWithIntegerMapKeysAndDefaultEmpty() {
-            Order order = new Order(
-                    UUID.fromString("123e4567-e89b-12d3-a456-426614174001"),
-                    "DIAMOND",
-                    TransactionType.Side.SELL,
-                    PriceInfo.Unknown.INSTANCE,
-                    32,
-                    OrderProgress.EMPTY,
-                    new OrderSlotPosition.OffScreen(2),
-                    OrderStatus.Set.INSTANCE,
-                    10L,
-                    20L,
-                    OrderAttribution.Self.INSTANCE,
-                    Optional.empty()
-            );
+            Order order = OrderFixtures.sell("DIAMOND")
+                    .id(UUID.fromString("123e4567-e89b-12d3-a456-426614174001"))
+                    .unknownPrice()
+                    .amount(32)
+                    .progress(OrderProgress.EMPTY)
+                    .slot(new OrderSlotPosition.OffScreen(2))
+                    .status(OrderStatus.Set.INSTANCE)
+                    .placedAt(10L)
+                    .lastUpdatedAt(20L)
+                    .build();
             RenderedOrdersAPI.OrdersSnapshot snapshot = new RenderedOrdersAPI.OrdersSnapshot(
                     "orders-1", "Orders", 500L, null, Map.of(10, order), List.of(), List.of(
                             new RenderedOrdersAPI.ParsedEntrySnapshot(
@@ -394,126 +359,8 @@ class BazaarUtilsCodecsTest {
         }
     }
 
-    @Nested
-    @DisplayName("Config patch codecs")
-    class ConfigPatchCodecs {
-        @Test
-        void roundTripsCompoundConfigPatchHierarchy() {
-            Patch compound = new CompoundPatch(List.of(
-                    new MovePatch("a.b", "c.d"),
-                    new RemovePatch("old.key"),
-                    new AddPatch("list", new JsonPrimitive("item")),
-                    new AddListPatch("items", List.of(new JsonPrimitive(1), new JsonPrimitive(2)))
-            ));
-
-            JsonElement json = ConfigPatches.CODEC.encodeStart(JsonOps.INSTANCE, compound).getOrThrow();
-            JsonObject encodedObj = json.getAsJsonObject();
-            assertEquals("bazaarutils:compound", encodedObj.get("type").getAsString());
-            assertEquals("bazaarutils:move", encodedObj.getAsJsonArray("patches").get(0).getAsJsonObject().get("type").getAsString());
-            Patch decoded = ConfigPatches.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
-            assertEquals(compound, decoded);
-            assertEquals(decoded, Patch.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
-        }
-
-        @Test
-        void rejectsUnknownPatchType() {
-            JsonObject unknown = new JsonObject();
-            unknown.addProperty("type", "bazaarutils:unknown_patch");
-            assertTrue(Patch.CODEC.parse(JsonOps.INSTANCE, unknown).isError());
-        }
-    }
-
-    @Nested
-    @DisplayName("CodecUtils combinators")
-    class CodecUtilsCombinators {
-        @Test
-        void roundTripsBuiltInUuidIdentifierIntRangeAndZonedDateTimeCodecs() {
-            UUID uuid = UUID.fromString("123e4567-e89b-12d3-a456-426614174009");
-            assertEquals(uuid, roundTrip(CodecUtils.UUID, uuid));
-
-            Identifier id = Identifier.fromNamespaceAndPath("bazaarutils", "sample_entry");
-            assertEquals(id, roundTrip(CodecUtils.IDENTIFIER, id));
-
-            InclusiveRange<Integer> range = new InclusiveRange<>(2, 10);
-            assertEquals(range, roundTrip(CodecUtils.INT_RANGE, range));
-
-            ZonedDateTime timestamp = ZonedDateTime.of(2026, 6, 15, 12, 0, 30, 0, ZoneOffset.UTC);
-            assertTrue(timestamp.isEqual(roundTrip(CodecUtils.ZONED_DATE_TIME, timestamp)));
-        }
-
-        @ParameterizedTest(name = "{0} '{1}' -> valid={2}")
-        @CsvSource(delimiter = '|', value = {
-                "int  | 0                   | true",
-                "int  | -42                 | true",
-                "int  | abc                 | false",
-                "int  | 9999999999999999999 | false",
-                "long | 9223372036854775807 | true",
-                "long | -1                  | true",
-                "long | not-a-long          | false"
-        })
-        void parsesAndRejectsNumericMapKeys(String kind, String raw, boolean expectValid) {
-            Codec<?> codec = "int".equals(kind) ? CodecUtils.INT_KEY : CodecUtils.LONG_KEY;
-            var result = codec.parse(JsonOps.INSTANCE, new JsonPrimitive(raw));
-            assertEquals(expectValid, result.isSuccess());
-        }
-
-        @Test
-        void returnsDataResultErrorForMalformedZonedDateTimeAndUnknownEnum() {
-            assertTrue(CodecUtils.ZONED_DATE_TIME.parse(JsonOps.INSTANCE, new JsonPrimitive("not-a-timestamp")).isError());
-
-            Codec<TransactionType.Side> sideCodec = CodecUtils.enumCodec(TransactionType.Side.class);
-            assertEquals(TransactionType.Side.BUY, sideCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("BUY")).getOrThrow());
-            assertTrue(sideCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("UNKNOWN")).isError());
-
-            assertThrows(IllegalStateException.class,
-                    () -> CodecUtils.stringRepresentableCodec(CollidingEnum::values));
-
-            Codec<String> nonBlank = CodecUtils.validated(Codec.STRING, value -> {
-                if (value.isBlank()) {
-                    throw new IllegalArgumentException("must not be blank");
-                }
-            });
-            assertEquals("ok", nonBlank.parse(JsonOps.INSTANCE, new JsonPrimitive("ok")).getOrThrow());
-            assertTrue(nonBlank.parse(JsonOps.INSTANCE, new JsonPrimitive("   ")).isError());
-        }
-
-        private enum CollidingEnum implements StringRepresentable {
-            LOWER("same"),
-            UPPER("SAME");
-
-            private final String name;
-
-            CollidingEnum(String name) {
-                this.name = name;
-            }
-
-            @Override
-            public String getSerializedName() {
-                return name;
-            }
-        }
-
-        @Test
-        void mutableListReturnsMutableCopyAndImmutableSetDeduplicatesAndLocks() {
-            Codec<List<String>> mutableListCodec = CodecUtils.mutableList(Codec.STRING);
-            JsonElement listJson = mutableListCodec.encodeStart(JsonOps.INSTANCE, List.of("a", "b")).getOrThrow();
-            List<String> decodedList = mutableListCodec.parse(JsonOps.INSTANCE, listJson).getOrThrow();
-            decodedList.add("c");
-            assertEquals(List.of("a", "b", "c"), decodedList);
-
-            Codec<Set<String>> immutableSetCodec = CodecUtils.immutableSet(Codec.STRING);
-            JsonElement dupJson = Codec.STRING.listOf().encodeStart(JsonOps.INSTANCE, List.of("x", "y", "x")).getOrThrow();
-            Set<String> decodedSet = immutableSetCodec.parse(JsonOps.INSTANCE, dupJson).getOrThrow();
-            assertEquals(Set.of("x", "y"), decodedSet);
-            assertThrows(UnsupportedOperationException.class, () -> decodedSet.add("z"));
-        }
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────
-
     private static <T> T roundTrip(Codec<T> codec, T value) {
         JsonElement encoded = codec.encodeStart(JsonOps.INSTANCE, value).getOrThrow();
-
         return codec.parse(JsonOps.INSTANCE, encoded).getOrThrow();
     }
 }
