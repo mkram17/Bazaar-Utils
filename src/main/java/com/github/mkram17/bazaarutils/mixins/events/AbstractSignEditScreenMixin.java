@@ -1,25 +1,27 @@
-package com.github.mkram17.bazaarutils.mixin;
+package com.github.mkram17.bazaarutils.mixins.events;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
+import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// used for SignOpenEvent.
-// 26.1 had SignEditScreen override init(); 26.2 dropped that override, so init() is only
-// declared on AbstractSignEditScreen. Mixin resolves @Inject targets against the methods the
-// target class itself declares, not inherited ones, so this has to sit on the parent.
+/**
+ * Fires {@link SignOpenEvent} when a {@link SignEditScreen} finishes {@code init()}.
+ *
+ * <p>MC 26.2 dropped {@code SignEditScreen}'s {@code init()} override, leaving {@code init()}
+ * declared only on {@link AbstractSignEditScreen}. Scoped to {@link SignEditScreen} so
+ * {@code HangingSignEditScreen} does not trigger the event.
+ */
 @Mixin(AbstractSignEditScreen.class)
-public class MixinSignEditScreen {
+public abstract class AbstractSignEditScreenMixin {
 
     @Inject(method = "init()V", at = @At("TAIL"))
-    private void onScreenInit(CallbackInfo ci) {
-        // The other subclass is HangingSignEditScreen, which never fired this event before;
-        // keep it scoped to SignEditScreen so behaviour is unchanged.
+    private void bazaarutils$onScreenInit(@NotNull CallbackInfo ci) {
         if ((Object) this instanceof SignEditScreen sign) {
             new SignOpenEvent(sign).post(BazaarUtils.EVENT_BUS);
         }

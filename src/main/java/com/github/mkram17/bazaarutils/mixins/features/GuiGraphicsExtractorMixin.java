@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.mixin;
+package com.github.mkram17.bazaarutils.mixins.features;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import net.minecraft.client.gui.Font;
@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * @see CustomSize
  */
 @Mixin(GuiGraphicsExtractor.class)
-public abstract class DrawContentMixin {
+public abstract class GuiGraphicsExtractorMixin {
 
     @ModifyVariable(
             method = "itemCount",

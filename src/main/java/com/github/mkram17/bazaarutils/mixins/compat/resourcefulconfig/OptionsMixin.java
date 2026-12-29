@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.mixin;
+package com.github.mkram17.bazaarutils.mixins.compat.resourcefulconfig;
 
 import com.github.mkram17.bazaarutils.config.util.ConfigElementFieldStore;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
@@ -22,8 +22,14 @@ import org.jetbrains.annotations.NotNull;
 import java.lang.reflect.Field;
 import java.util.Optional;
 
+/**
+ * Extends ResourcefulConfig's {@link ResourcefulConfigElement#isHidden()} check during
+ * {@link Options#populateOptions} with Bazaar-Utils's {@code @ShowIf} condition evaluation.
+ *
+ * @see JavaConfigParserMixin
+ */
 @Mixin(value = Options.class, remap = false)
-public class AdvancedOptionsMixin {
+public abstract class OptionsMixin {
 
     @Unique
     private static final LoadingCache<Class<? extends ConfigCondition>, ConfigCondition> bazaarutils$conditionCache =

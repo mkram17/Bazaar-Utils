@@ -1,11 +1,15 @@
-package com.github.mkram17.bazaarutils.mixin;
+package com.github.mkram17.bazaarutils.mixins.accessors;
 
 import net.minecraft.client.gui.components.toasts.Toast;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
+/**
+ * Exposes the backing {@link Toast} on package-private {@code ToastManager$ToastInstance}
+ * so {@code ToastManagerMixin} can inspect {@code ToastBanner} sound preferences.
+ */
 @Mixin(targets = "net.minecraft.client.gui.components.toasts.ToastManager$ToastInstance")
-public interface AccessorToastInstance {
+public interface ToastInstanceAccessor {
     @Accessor("toast")
     Toast bazaarutils$getToast();
 }

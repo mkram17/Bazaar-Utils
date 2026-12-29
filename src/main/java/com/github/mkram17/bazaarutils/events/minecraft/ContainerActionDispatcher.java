@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.events.minecraft;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.mixin.AccessorAbstractContainerScreen;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractContainerScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
@@ -158,7 +158,7 @@ public final class ContainerActionDispatcher {
                 && acs.getMenu().containerId == expectedContainerId) {
             Slot target = inBounds ? acs.getMenu().getSlot(slotIndex) : null;
             withScope(InteractionSource.PROGRAMMATIC, false, () ->
-                    ((AccessorAbstractContainerScreen) acs).bazaarutils$invokeSlotClicked(
+                    ((AbstractContainerScreenAccessor) acs).bazaarutils$invokeSlotClicked(
                             target, slotIndex, action.buttonNum(), action.containerInput()));
         } else {
             withScope(InteractionSource.PROGRAMMATIC, false, () ->

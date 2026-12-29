@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
-import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
@@ -130,16 +130,16 @@ public class SignManager {
             }
 
             try {
-                AccessorSignEditScreen signScreen = (AccessorSignEditScreen) context.get().screen();
+                AbstractSignEditScreenAccessor signScreen = (AbstractSignEditScreenAccessor) context.get().screen();
                 String[] lines = text.split("\n", 4);
-                int originalRow = signScreen.getLine();
+                int originalRow = signScreen.bazaarutils$getLine();
 
                 for (int i = 0; i < 4; i++) {
-                    signScreen.setLine(i);
-                    signScreen.callSetMessage(i < lines.length ? lines[i] : "");
+                    signScreen.bazaarutils$setLine(i);
+                    signScreen.bazaarutils$setMessage(i < lines.length ? lines[i] : "");
                 }
 
-                signScreen.setLine(originalRow);
+                signScreen.bazaarutils$setLine(originalRow);
 
                 if (closeAfter) closeSign();
             } catch (Exception exception) {

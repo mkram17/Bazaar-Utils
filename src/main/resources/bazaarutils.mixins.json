@@ -1,27 +1,27 @@
 {
   "required": true,
-  "package": "com.github.mkram17.bazaarutils.mixin",
+  "package": "com.github.mkram17.bazaarutils.mixins",
   "compatibilityLevel": "JAVA_25",
   "plugin": "com.moulberry.mixinconstraints.ConstraintsMixinPlugin",
   "injectors": {
     "defaultRequire": 1
   },
   "client": [
-    "AccessorAbstractContainerScreen",
-    "AccessorScreen",
-    "AccessorSignEditScreen",
-    "AccessorSkyBlockBazaarReply",
-    "AccessorToastInstance",
-    "DrawContentMixin",
-    "GuiMixin",
-    "MixinAbstractContainerScreen",
-    "MixinMultiPlayerGameMode",
-    "MixinSignEditScreen",
-    "ToastManagerMixin"
+    "accessors.AbstractContainerScreenAccessor",
+    "accessors.AbstractSignEditScreenAccessor",
+    "accessors.ScreenAccessor",
+    "accessors.ToastInstanceAccessor",
+    "compat.resourcefulconfig.OptionsMixin",
+    "events.AbstractContainerScreenMixin",
+    "events.AbstractSignEditScreenMixin",
+    "events.GuiMixin",
+    "events.MultiPlayerGameModeMixin",
+    "features.GuiGraphicsExtractorMixin",
+    "features.ToastManagerMixin"
   ],
   "mixins": [
-    "AdvancedOptionsMixin",
-    "JavaConfigParserMixin",
-    "ObservableConfigRefreshMixin"
+    "accessors.SkyBlockBazaarReplyAccessor",
+    "compat.resourcefulconfig.JavaConfigParserMixin",
+    "compat.resourcefulconfig.ObservableConfigRefreshMixin"
   ]
 }

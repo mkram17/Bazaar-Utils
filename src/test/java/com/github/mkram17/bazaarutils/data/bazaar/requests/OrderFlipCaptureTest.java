@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.FlipAllowedUnitPriceEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
-import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAccessor;
 import com.github.mkram17.bazaarutils.testsupport.assertions.OrderAssertions;
 import com.github.mkram17.bazaarutils.testsupport.data.HandledOrderApiFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
@@ -169,8 +169,8 @@ class OrderFlipCaptureTest extends OrderCaptureTestBase {
     private AbstractSignEditScreen registerFlipSignScreen(String... lines) {
         AbstractSignEditScreen signScreen = mock(
                 AbstractSignEditScreen.class,
-                Mockito.withSettings().extraInterfaces(AccessorSignEditScreen.class));
-        when(((AccessorSignEditScreen) signScreen).getMessages()).thenReturn(lines);
+                Mockito.withSettings().extraInterfaces(AbstractSignEditScreenAccessor.class));
+        when(((AbstractSignEditScreenAccessor) signScreen).bazaarutils$getMessages()).thenReturn(lines);
         screenFixture.registerScreen(signScreen, BazaarScreenType.COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT);
         return signScreen;
     }

@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.sign;
 
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
-import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAccessor;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.BuyOrderLayouts;
@@ -168,9 +168,9 @@ class SignManagerLayoutMatchingTest {
         void readsLinesWithGuards() {
             AbstractSignEditScreen sign = mock(
                     AbstractSignEditScreen.class,
-                    Mockito.withSettings().extraInterfaces(AccessorSignEditScreen.class));
+                    Mockito.withSettings().extraInterfaces(AbstractSignEditScreenAccessor.class));
             String[] lines = {"42", "^^^^^^^^^^^^^^^", "Enter amount", "to order"};
-            when(((AccessorSignEditScreen) sign).getMessages()).thenReturn(lines);
+            when(((AbstractSignEditScreenAccessor) sign).bazaarutils$getMessages()).thenReturn(lines);
 
             var layout = BuyOrderLayouts.CustomAmountSign.INSTANCE;
             assertArrayEquals(lines, layout.readLines(new ScreenContext(sign, BazaarScreenType.BUY_ORDER_CUSTOM_AMOUNT_INPUT)).orElseThrow());
@@ -178,7 +178,7 @@ class SignManagerLayoutMatchingTest {
             assertTrue(layout.readLines(new ScreenContext(sign, BazaarScreenType.SEARCH_ITEM_INPUT)).isEmpty());
             assertTrue(layout.readLines(new ScreenContext(mock(Screen.class), BazaarScreenType.BUY_ORDER_CUSTOM_AMOUNT_INPUT)).isEmpty());
 
-            when(((AccessorSignEditScreen) sign).getMessages()).thenReturn(null);
+            when(((AbstractSignEditScreenAccessor) sign).bazaarutils$getMessages()).thenReturn(null);
             assertTrue(layout.readLines(new ScreenContext(sign, BazaarScreenType.BUY_ORDER_CUSTOM_AMOUNT_INPUT)).isEmpty());
         }
     }
