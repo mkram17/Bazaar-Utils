@@ -4,27 +4,18 @@ import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.OrderDataSourceTestBase;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.gui.OrdersScreenDataSource;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.AuditAssertions;
 import com.github.mkram17.bazaarutils.testsupport.assertions.BookAssertions;
 import com.github.mkram17.bazaarutils.testsupport.assertions.OrderAssertions;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderRequestBufferFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderResolutionAuditFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedFlipPrice;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
@@ -32,57 +23,18 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
 @DisplayName("OrderFlippedDataSource — chat order flip resolution")
-class OrderFlippedDataSourceTest {
-    private static final long BASE_TIME_MS = 1_000_000_000L;
-
-    @org.junit.jupiter.api.Order(1)
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
-
-    @RegisterExtension
-    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(() -> BASE_TIME_MS);
-
-    @RegisterExtension
-    final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
-
-    @RegisterExtension
-    final ProfileSessionFixture profile = ProfileSessionFixture.extension();
-
-    @RegisterExtension
-    final OrderRequestBufferFixture outbox = OrderRequestBufferFixture.extension(() -> BASE_TIME_MS, orderStore);
-
-    private final Map<String, String> products = new LinkedHashMap<>();
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
+class OrderFlippedDataSourceTest extends OrderDataSourceTestBase {
 
     @BeforeEach
     void registerSource() {
-        products.clear();
-        BazaarConversionsTestBridge.seedDefaults();
+        conversions.seedDefaults();
         eventBus.register(new OrderFlippedDataSource());
     }
-
-    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Request-backed flips")
@@ -93,13 +45,13 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "BOOSTER_COOKIE";
             String productName = "Booster Cookie";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             Order buyOrder = OrderFixtures.buy(productId).price(10.0).amount(100).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(buyOrder);
             var flipReq = RequestFixtures.flip(buyOrder).price(14.5).at(t0).build();
             assertEquals(14.5, flipReq.validSellPrice().orElseThrow());
-            assertTrue(submitRequest(flipReq));
+            assertTrue(outbox.submit(activeProfile(), flipReq));
 
             eventBus.post(new OrderChatEvent.BuyOrderFlipped(t0 + 10L, productName, 100, 450.0));
 
@@ -110,8 +62,8 @@ class OrderFlippedDataSourceTest {
                     .orElseThrow();
             OrderAssertions.assertSellOrder(newSell, productId, 14.5, 100);
             BookAssertions.assertBestAsk(BazaarDataRegistry.get(productId), 14.5, 100L);
-            assertTrue(outbox.buffer().pending(profile.requireActiveProfile()).isEmpty());
-            var tombstones = outbox.buffer().tombstones(profile.requireActiveProfile());
+            assertTrue(outbox.buffer().pending(activeProfile()).isEmpty());
+            var tombstones = outbox.buffer().tombstones(activeProfile());
             assertEquals(1, tombstones.size());
             assertEquals(OrderFlippedDataSource.class, tombstones.getFirst().source());
 
@@ -134,13 +86,13 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String malId = "ENCHANTED_SUGAR";
             String malName = "Enchanted Sugar";
-            registerProduct(malId, malName);
+            conversions.seed(malId, malName);
 
             Order malBuy = OrderFixtures.buy(malId).price(10.0).amount(50).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(malBuy);
             var malReq = RequestFixtures.flip(malBuy).price(new ParsedFlipPrice.Malformed("bad-price")).at(t0 + 20L).build();
             assertTrue(malReq.expectsRejection());
-            assertTrue(submitRequest(malReq));
+            assertTrue(outbox.submit(activeProfile(), malReq));
 
             eventBus.post(new OrderChatEvent.BuyOrderFlipped(t0 + 30L, malName, 50, 125.0));
 
@@ -149,8 +101,8 @@ class OrderFlippedDataSourceTest {
                     .findFirst()
                     .orElseThrow();
             OrderAssertions.assertSellOrder(fallbackSell, malId, 12.5, 50);
-            assertEquals(1, outbox.buffer().pending(profile.requireActiveProfile()).size());
-            assertEquals(malReq.id(), outbox.buffer().pending(profile.requireActiveProfile()).getFirst().id());
+            assertEquals(1, outbox.buffer().pending(activeProfile()).size());
+            assertEquals(malReq.id(), outbox.buffer().pending(activeProfile()).getFirst().id());
 
             var entry = AuditAssertions.assertSingleEntry(audit.entries(), "fallback", "Flipped 50x");
             assertEquals("OrderFlippedDataSource", entry.source());
@@ -164,18 +116,18 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "MITHRIL";
             String productName = "Mithril";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             Order buyOrder = OrderFixtures.buy(productId).price(10.0).amount(100).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(buyOrder);
             var request = RequestFixtures.flip(buyOrder).price(13.0).at(t0).build();
-            assertTrue(submitRequest(request));
+            assertTrue(outbox.submit(activeProfile(), request));
 
             // Phase 0 on OrdersScreen already swapped buy -> sell and reconciled the request.
             Order screenSell = OrderFixtures.sellOrder(productId, 13.0, 100, t0 + 10L);
             seedOrders(screenSell);
             OrderRequestAPI.reconcile(
-                    profile.requireActiveProfile(),
+                    activeProfile(),
                     request.id(),
                     new BazaarDataOrigin.OrdersScreen(t0 + 10L, "scr-flip"),
                     OrdersScreenDataSource.class);
@@ -186,7 +138,7 @@ class OrderFlippedDataSourceTest {
             assertEquals(screenSell.id(), orders().getFirst().id());
             assertTrue(BazaarDataQuery.product(productId).isEmpty());
             assertTrue(eventBus.allEvents().isEmpty());
-            assertTrue(outbox.buffer().tombstones(profile.requireActiveProfile()).isEmpty());
+            assertTrue(outbox.buffer().tombstones(activeProfile()).isEmpty());
             AuditAssertions.assertNoEntries(audit.entries());
         }
     }
@@ -200,7 +152,7 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String posId = "ENCHANTED_DIAMOND";
             String posName = "Enchanted Diamond";
-            registerProduct(posId, posName);
+            conversions.seed(posId, posName);
             Order buyOrder = OrderFixtures.buy(posId).price(10.0).amount(100).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(buyOrder);
 
@@ -216,10 +168,8 @@ class OrderFlippedDataSourceTest {
             AuditAssertions.assertSingleEntry(
                     audit.entries(), "OrderFlippedDataSource", "fallback", "Flipped 100x", null);
             assertEquals(posSell.id(), audit.entries().getFirst().secondaryOrder().id());
-
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderFlippedDataSource -> Flipped 100x"));
-            assertTrue(dump.contains("newSell"));
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(), "OrderFlippedDataSource -> Flipped 100x", "newSell");
         }
 
         @Test
@@ -228,7 +178,7 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String negId = "ENCHANTED_GOLD";
             String negName = "Enchanted Gold";
-            registerProduct(negId, negName);
+            conversions.seed(negId, negName);
             seedOrders(OrderFixtures.buy(negId).price(15.0).amount(100).placedAt(t0 - 200L).filledAt(t0 - 100L).build());
 
             eventBus.post(new OrderChatEvent.BuyOrderFlipped(t0 + 10L, negName, 100, -250.0));
@@ -250,7 +200,7 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String partId = "ENCHANTED_REDSTONE";
             String partName = "Enchanted Redstone";
-            registerProduct(partId, partName);
+            conversions.seed(partId, partName);
             Order partialClaimedBuy = OrderFixtures.buy(partId).price(10.0).amount(100).claimed(40).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(partialClaimedBuy);
 
@@ -278,7 +228,7 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String unkId = "JACOBS_TICKET";
             String unkName = "Jacob's Ticket";
-            registerProduct(unkId, unkName);
+            conversions.seed(unkId, unkName);
             Order unkBuy = OrderFixtures.buy(unkId).unknownPrice().unknownSlot().amount(100).placedAt(t0 - 100L).filledAt(t0 - 100L).build();
             seedOrders(unkBuy);
 
@@ -297,7 +247,7 @@ class OrderFlippedDataSourceTest {
                     audit.entries(), "OrderFlippedDataSource", "fallback", "Flipped 100x", null);
             assertNotNull(entry.secondaryOrder());
             assertEquals(unkSell.id(), entry.secondaryOrder().id());
-            assertTrue(audit.plainBody().contains("newSell"));
+            AuditAssertions.assertDumpContains(audit.plainBody(), "newSell");
         }
 
         @Test
@@ -306,7 +256,7 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String nonPosId = "ENCHANTED_QUARTZ";
             String nonPosName = "Enchanted Quartz";
-            registerProduct(nonPosId, nonPosName);
+            conversions.seed(nonPosId, nonPosName);
             Order buy = OrderFixtures.buy(nonPosId).price(10.0).amount(100).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(buy);
 
@@ -333,16 +283,18 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String partialId = "ENCHANTED_EMERALD";
             String partialName = "Enchanted Emerald";
-            registerProduct(partialId, partialName);
+            conversions.seed(partialId, partialName);
 
             var snap = new BazaarDataOrigin.ApiSnapshot(t0 - 100L);
-            BookFixtures.product(partialId).origin(snap).bid(16.0, 60L, 1).seed();
-            BookFixtures.product(partialId).origin(snap).bid(12.0, 40L, 1).seed();
+            BookFixtures.product(partialId).origin(snap)
+                    .bid(16.0, 60L, 1)
+                    .bid(12.0, 40L, 1)
+                    .seed();
 
             Order filledBuy = OrderFixtures.buy(partialId).price(10.0).amount(100).placedAt(t0 - 200L).filledAt(t0 - 50L).build();
             seedOrders(filledBuy);
             var flipReq = RequestFixtures.flip(filledBuy).price(15.0).at(t0).build();
-            assertTrue(submitRequest(flipReq));
+            assertTrue(outbox.submit(activeProfile(), flipReq));
 
             eventBus.post(new OrderChatEvent.BuyOrderFlipped(t0 + 20L, partialName, 100, 500.0));
 
@@ -378,7 +330,7 @@ class OrderFlippedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String makerId = "ENCHANTED_LAPIS_LAZULI";
             String makerName = "Enchanted Lapis Lazuli";
-            registerProduct(makerId, makerName);
+            conversions.seed(makerId, makerName);
 
             BookFixtures.product(makerId).apiAt(t0 - 100L).bid(16.0, 100L, 1).seed();
             Order makerBuy = OrderFixtures.buyOrder(makerId, 16.0, 100, t0 - 300L);
@@ -386,7 +338,7 @@ class OrderFlippedDataSourceTest {
             seedOrders(makerBuy, buyToFlip);
 
             var makerFlipReq = RequestFixtures.flip(buyToFlip).price(15.0).at(t0 + 30L).build();
-            assertTrue(submitRequest(makerFlipReq));
+            assertTrue(outbox.submit(activeProfile(), makerFlipReq));
 
             eventBus.post(new OrderChatEvent.BuyOrderFlipped(t0 + 40L, makerName, 60, 300.0));
 
@@ -412,35 +364,11 @@ class OrderFlippedDataSourceTest {
             assertEquals(makerBuy.id(), inferredAudit.order().id());
 
             var flipAudit = audit.entries().get(1);
-            assertEquals("OrderFlippedDataSource", flipAudit.source());
-            assertEquals("Flipped 60x", flipAudit.summary());
-            assertEquals("request", flipAudit.path());
-            assertNotNull(flipAudit.order());
-            assertEquals(buyToFlip.id(), flipAudit.order().id());
+            AuditAssertions.assertEntry(
+                    flipAudit, "OrderFlippedDataSource", "request", "Flipped 60x", buyToFlip.id());
             assertNotNull(flipAudit.secondaryOrder());
-
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderFlippedDataSource -> Flipped 60x"));
-            assertTrue(dump.contains("newSell"));
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(), "OrderFlippedDataSource -> Flipped 60x", "newSell");
         }
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────
-
-    private void registerProduct(String productId, String displayName) {
-        products.put(productId, displayName);
-        BazaarConversionsTestBridge.seedDefaults(products);
-    }
-
-    private List<Order> orders() {
-        return orderStore.orders(profile.requireActiveProfile());
-    }
-
-    private void seedOrders(Order... orders) {
-        orderStore.seed(profile.requireActiveProfile(), orders);
-    }
-
-    private boolean submitRequest(OrderRequest<?> request) {
-        return outbox.submit(profile.requireActiveProfile(), request);
     }
 }

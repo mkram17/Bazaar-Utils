@@ -3,27 +3,16 @@ package com.github.mkram17.bazaarutils.data.bazaar.sources.chat;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequestBuffer;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.OrderDataSourceTestBase;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.gui.OrdersScreenDataSource;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.AuditAssertions;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderRequestBufferFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderResolutionAuditFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
@@ -31,61 +20,18 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
 @DisplayName("OrderClaimedDataSource — chat claim resolution")
-class OrderClaimedDataSourceTest {
-    private static final long BASE_TIME_MS = 1_000_000_000L;
-
-    @org.junit.jupiter.api.Order(1)
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
-
-    @RegisterExtension
-    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(() -> BASE_TIME_MS);
-
-    @RegisterExtension
-    final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
-
-    @RegisterExtension
-    final ProfileSessionFixture profile = ProfileSessionFixture.extension();
-
-    @RegisterExtension
-    final OrderRequestBufferFixture outbox = OrderRequestBufferFixture.extension(() -> BASE_TIME_MS, orderStore);
-
-    @RegisterExtension
-    final BazaarScreenFixture screen = BazaarScreenFixture.extension();
-
-    private final Map<String, String> products = new LinkedHashMap<>();
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
+class OrderClaimedDataSourceTest extends OrderDataSourceTestBase {
 
     @BeforeEach
     void registerSource() {
-        products.clear();
-        BazaarConversionsTestBridge.seedDefaults();
+        conversions.seedDefaults();
         eventBus.register(new OrderClaimedDataSource());
     }
-
-    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Rendered snapshot claim cap and screen tombstones")
@@ -96,14 +42,14 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "ENCHANTED_SUGAR";
             String productName = "Enchanted Sugar";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             // 1,024x order had 96 filled when Manage Orders opened, then finished filling to 1,024 via chat.
             Order order = OrderFixtures.buy(productId).price(10.0).amount(1_024).placedAt(t0 - 200L).filledAt(t0 - 50L).build();
             seedOrders(order);
             screen.bindRenderedOrder(10, order);
             var claimReq = RequestFixtures.claim(order).projected(96).at(t0).build();
-            assertTrue(submitRequest(claimReq));
+            assertTrue(outbox.submit(activeProfile(), claimReq));
 
             eventBus.post(new OrderChatEvent.BuyOrderClaimed(t0 + 20L, productName, 96, 960.0, 10.0));
 
@@ -124,10 +70,8 @@ class OrderClaimedDataSourceTest {
 
             AuditAssertions.assertSingleEntry(
                     audit.entries(), "OrderClaimedDataSource", "request", "Claimed +96x", order.id());
-
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderClaimedDataSource -> Claimed +96x"));
-            assertTrue(dump.contains("path: request"));
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(), "OrderClaimedDataSource -> Claimed +96x", "path: request");
         }
 
         @Test
@@ -136,16 +80,16 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "ENCHANTED_MITHRIL";
             String productName = "Enchanted Mithril";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             Order order = OrderFixtures.buy(productId).price(10.0).amount(64).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(order);
             screen.bindRenderedOrder(10, order);
             var request = RequestFixtures.claim(order).projected(64).at(t0).build();
-            assertTrue(submitRequest(request));
+            assertTrue(outbox.submit(activeProfile(), request));
 
             OrderRequestAPI.reconcile(
-                    profile.requireActiveProfile(),
+                    activeProfile(),
                     request.id(),
                     new BazaarDataOrigin.OrdersScreen(t0 + 10L, "scr-claim"),
                     OrdersScreenDataSource.class);
@@ -156,7 +100,7 @@ class OrderClaimedDataSourceTest {
             assertEquals(0, orders().getFirst().claimedAmount());
             assertTrue(Order.findById(screen.renderedOrders().orders(), order.id()).isPresent());
             assertTrue(eventBus.allEvents().isEmpty());
-            assertTrue(outbox.buffer().tombstones(profile.requireActiveProfile()).isEmpty());
+            assertTrue(outbox.buffer().tombstones(activeProfile()).isEmpty());
             AuditAssertions.assertNoEntries(audit.entries());
         }
     }
@@ -170,20 +114,20 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String sellId = "BOOSTER_COOKIE";
             String sellName = "Booster Cookie";
-            registerProduct(sellId, sellName);
+            conversions.seed(sellId, sellName);
 
             Order sellOrder = OrderFixtures.sell(sellId).price(20.0).amount(64).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(sellOrder);
             screen.bindRenderedOrder(10, sellOrder);
             var sellReq = RequestFixtures.claim(sellOrder).projected(64).at(t0).build();
-            assertTrue(submitRequest(sellReq));
+            assertTrue(outbox.submit(activeProfile(), sellReq));
 
             eventBus.post(new OrderChatEvent.SellOfferClaimed(t0 + 10L, sellName, 64, 1_264.0, 20.0));
 
             assertTrue(Order.findById(orders(), sellOrder.id()).isEmpty());
             assertTrue(Order.findById(screen.renderedOrders().orders(), sellOrder.id()).isEmpty());
-            assertTrue(outbox.buffer().pending(profile.requireActiveProfile()).isEmpty());
-            var sellTombstones = outbox.buffer().tombstones(profile.requireActiveProfile());
+            assertTrue(outbox.buffer().pending(activeProfile()).isEmpty());
+            var sellTombstones = outbox.buffer().tombstones(activeProfile());
             assertEquals(1, sellTombstones.size());
             assertEquals(OrderClaimedDataSource.class, sellTombstones.getFirst().source());
             assertTrue(BazaarDataQuery.product(sellId).isEmpty());
@@ -202,7 +146,7 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String expId = "SUMMONING_EYE";
             String expName = "Summoning Eye";
-            registerProduct(expId, expName);
+            conversions.seed(expId, expName);
 
             Order expiredFilled = OrderFixtures.buy(expId).price(10.0).amount(64).fill(64).placedAt(t0 - 500L).expiredAt(t0 - 100L).build();
             seedOrders(expiredFilled);
@@ -218,10 +162,8 @@ class OrderClaimedDataSourceTest {
 
             AuditAssertions.assertSingleEntry(
                     audit.entries(), "OrderClaimedDataSource", "fallback", "Claimed +64x", expiredFilled.id());
-
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderClaimedDataSource -> Claimed +64x"));
-            assertTrue(dump.contains("path: fallback"));
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(), "OrderClaimedDataSource -> Claimed +64x", "path: fallback");
         }
 
         @Test
@@ -230,7 +172,7 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "ENCHANTED_DIAMOND";
             String productName = "Enchanted Diamond";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             Order partialBuy = OrderFixtures.buy(productId).price(10.0).amount(100).partiallyFilled(64, t0 - 100L).placedAt(t0 - 200L).build();
             seedOrders(partialBuy);
@@ -263,7 +205,7 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String gapId = "ENCHANTED_COBBLESTONE";
             String gapName = "Enchanted Cobblestone";
-            registerProduct(gapId, gapName);
+            conversions.seed(gapId, gapName);
             BookFixtures.product(gapId).apiAt(t0 - 100L).bid(10.0, 600L, 1).seed();
 
             // Truncated(1_400, "1.4k") + exact claim 1_472 -> fillGap = 72, book decremented by 72
@@ -294,7 +236,7 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String noRegId = "ENCHANTED_REDSTONE";
             String noRegName = "Enchanted Redstone";
-            registerProduct(noRegId, noRegName);
+            conversions.seed(noRegId, noRegName);
 
             // Truncated(1_400, "1.4k") + exact claim 1_380 (inside [1_350..1_449]) -> no fill regression, zero book mod
             Order noRegOrder = OrderFixtures.withFill(
@@ -322,7 +264,7 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String promoId = "ENCHANTED_LAPIS_LAZULI";
             String promoName = "Enchanted Lapis Lazuli";
-            registerProduct(promoId, promoName);
+            conversions.seed(promoId, promoName);
             BookFixtures.product(promoId).apiAt(t0 - 100L).bid(10.0, 570L, 1).seed();
 
             // Predicted(1_447) over truncated(1_400) + exact claim 1_447 -> promotes to exact(1_447, 1_447).
@@ -351,7 +293,7 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String baseId = "ENCHANTED_QUARTZ";
             String baseName = "Enchanted Quartz";
-            registerProduct(baseId, baseName);
+            conversions.seed(baseId, baseName);
 
             // Estimated(1_500, Truncated(1_400)) + exact claim 1_447 -> upgrades baseline to Exact(1_447), keeps estimate 1_500
             Order baseOrder = OrderFixtures.withProgress(
@@ -381,7 +323,7 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String evenId = "RECOMBOBULATOR_3000";
             String evenName = "Recombobulator 3000";
-            registerProduct(evenId, evenName);
+            conversions.seed(evenId, evenName);
 
             // Even displayed 10,000.0 (±0.5): matches 10,000.4, rejects 10,000.6
             Order matchEven = OrderFixtures.buy(evenId).price(10_000.4).amount(10).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
@@ -403,7 +345,7 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String oddId = "FIRST_MASTER_STAR";
             String oddName = "First Master Star";
-            registerProduct(oddId, oddName);
+            conversions.seed(oddId, oddName);
 
             // Odd displayed 10,001.0 (±0.4): matches 10,000.6, rejects 10,000.5
             Order matchOdd = OrderFixtures.buy(oddId).price(10_000.6).amount(10).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
@@ -425,13 +367,13 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String fbId = "ENCHANTED_HAY_BALE";
             String fbName = "Enchanted Hay Bale";
-            registerProduct(fbId, fbName);
+            conversions.seed(fbId, fbName);
 
             Order staleTarget = OrderFixtures.buy(fbId).price(10.0).amount(64).placedAt(t0 - 300L).filledAt(t0 - 200L).build();
             Order liveFallback = OrderFixtures.buy(fbId).price(10.0).amount(64).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(staleTarget);
             var reqFb = RequestFixtures.claim(staleTarget).projected(64).at(t0).build();
-            assertTrue(submitRequest(reqFb));
+            assertTrue(outbox.submit(activeProfile(), reqFb));
             seedOrders(liveFallback);
             screen.bindRenderedOrder(10, liveFallback);
 
@@ -439,14 +381,12 @@ class OrderClaimedDataSourceTest {
 
             assertTrue(Order.findById(orders(), liveFallback.id()).isEmpty());
             assertTrue(Order.findById(screen.renderedOrders().orders(), liveFallback.id()).isEmpty());
-            assertTrue(outbox.buffer().pending(profile.requireActiveProfile()).isEmpty());
+            assertTrue(outbox.buffer().pending(activeProfile()).isEmpty());
 
             AuditAssertions.assertSingleEntry(
                     audit.entries(), "OrderClaimedDataSource", "stale-request-fallback", "Claimed +64x", liveFallback.id());
-
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderClaimedDataSource -> Claimed +64x"));
-            assertTrue(dump.contains("path: stale-request-fallback"));
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(), "OrderClaimedDataSource -> Claimed +64x", "path: stale-request-fallback");
         }
 
         @Test
@@ -455,18 +395,18 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String discId = "ENCHANTED_GOLD";
             String discName = "Enchanted Gold";
-            registerProduct(discId, discName);
+            conversions.seed(discId, discName);
 
             Order orphanTarget = OrderFixtures.buy(discId).price(15.0).amount(32).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(orphanTarget);
             var reqDisc = RequestFixtures.claim(orphanTarget).projected(32).at(t0 + 20L).build();
-            assertTrue(submitRequest(reqDisc));
+            assertTrue(outbox.submit(activeProfile(), reqDisc));
             seedOrders();
 
             eventBus.post(new OrderChatEvent.BuyOrderClaimed(t0 + 30L, discName, 32, 480.0, 15.0));
 
             assertTrue(orders().isEmpty());
-            assertTrue(outbox.buffer().pending(profile.requireActiveProfile()).isEmpty());
+            assertTrue(outbox.buffer().pending(activeProfile()).isEmpty());
             var outcomes = outbox.buffer().outcomes();
             assertTrue(outcomes.stream().anyMatch(outcome -> outcome.request().id().equals(reqDisc.id())
                     && outcome.kind() instanceof OrderRequestBuffer.OutcomeKind.Discarded));
@@ -480,7 +420,7 @@ class OrderClaimedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "ENCHANTED_IRON";
             String productName = "Enchanted Iron";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             Order order = OrderFixtures.buy(productId).price(10.0).amount(1_024).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(order);
@@ -488,7 +428,7 @@ class OrderClaimedDataSourceTest {
 
             // First +64 claim via request (leaves same-source tombstone in OrderClaimedDataSource)
             var req1 = RequestFixtures.claim(order).projected(64).at(t0).build();
-            assertTrue(submitRequest(req1));
+            assertTrue(outbox.submit(activeProfile(), req1));
             eventBus.post(new OrderChatEvent.BuyOrderClaimed(t0 + 10L, productName, 64, 640.0, 10.0));
 
             Order after1 = Order.findById(orders(), order.id()).orElseThrow();
@@ -504,36 +444,10 @@ class OrderClaimedDataSourceTest {
 
             var entries = audit.entries();
             assertEquals(2, entries.size());
-            assertEquals("OrderClaimedDataSource", entries.getFirst().source());
-            assertEquals("Claimed +64x", entries.getFirst().summary());
-            assertEquals("fallback", entries.getFirst().path());
-            assertNotNull(entries.getFirst().order());
-            assertEquals(order.id(), entries.getFirst().order().id());
-
-            assertEquals("OrderClaimedDataSource", entries.get(1).source());
-            assertEquals("Claimed +64x", entries.get(1).summary());
-            assertEquals("request", entries.get(1).path());
-            assertNotNull(entries.get(1).order());
-            assertEquals(order.id(), entries.get(1).order().id());
+            AuditAssertions.assertEntry(
+                    entries.getFirst(), "OrderClaimedDataSource", "fallback", "Claimed +64x", order.id());
+            AuditAssertions.assertEntry(
+                    entries.get(1), "OrderClaimedDataSource", "request", "Claimed +64x", order.id());
         }
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────
-
-    private void registerProduct(String productId, String displayName) {
-        products.put(productId, displayName);
-        BazaarConversionsTestBridge.seedDefaults(products);
-    }
-
-    private List<Order> orders() {
-        return orderStore.orders(profile.requireActiveProfile());
-    }
-
-    private void seedOrders(Order... orders) {
-        orderStore.seed(profile.requireActiveProfile(), orders);
-    }
-
-    private boolean submitRequest(OrderRequest<?> request) {
-        return outbox.submit(profile.requireActiveProfile(), request);
     }
 }
