@@ -45,6 +45,7 @@ import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
 
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -79,6 +80,16 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
      */
     private static final long EVICTION_GRACE_MS = 600L;
 
+    private final @NotNull LongSupplier clock;
+
+    public OrdersScreenDataSource() {
+        this(System::currentTimeMillis);
+    }
+
+    OrdersScreenDataSource(@NotNull LongSupplier clock) {
+        this.clock = clock;
+    }
+
     /**
      * Reconciles every product's tracked orders against this tick's Orders page render.
      */
@@ -87,7 +98,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
     private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
         String screenId = ScreenManager.getInstance().currentScreenId().orElse(ScreenManager.UNKNOWN_SCREEN_ID);
-        var origin = new BazaarDataOrigin.OrdersScreen(System.currentTimeMillis(), screenId);
+        var origin = new BazaarDataOrigin.OrdersScreen(clock.getAsLong(), screenId);
 
         var key = ProfileKey.requireProfile(origin.describe());
         if (key == null) return;
