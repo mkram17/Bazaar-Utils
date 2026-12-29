@@ -57,7 +57,7 @@ class BootstrapPlanContractTest {
                     summary.totalBindings()
             );
 
-            // Do NOT call onModuleInit() on PRE_INIT entries (CustomDataComponents registers against frozen registries).
+            // Do NOT call onModuleInit() on PRE_INIT entries (renderer providers and storage touch live runtime state).
             List<ModuleEntry> preInit = realPlan.createPhase(InitPhase.PRE_INIT);
             List<ModuleEntry> main = realPlan.createPhase(InitPhase.MAIN);
             List<ModuleEntry> lateInit = realPlan.createPhase(InitPhase.LATE_INIT);

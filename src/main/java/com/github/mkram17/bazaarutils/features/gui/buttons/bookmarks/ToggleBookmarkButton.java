@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
@@ -59,7 +60,7 @@ public class ToggleBookmarkButton implements ItemButton {
     @Override
     public Optional<DataComponentPatch> patchComponents(ItemStack stack, @Nullable Slot slot) {
         return BookmarkUtil.currentPage().map(page -> DataComponentPatch.builder()
-                .set(CustomDataComponents.CUSTOM_SIZE, page.isBookmarked() ? "⃠ " : "★")
+                .set(CustomDataComponents.CUSTOM_SIZE, CustomSize.literal(page.isBookmarked() ? "⃠ " : "★"))
                 .build());
     }
 

@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.contro
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInputProfile;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
@@ -163,7 +164,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
         if (remaining <= 0) return Optional.empty();
 
         return Optional.of(DataComponentPatch.builder()
-                .set(CustomDataComponents.CUSTOM_SIZE, String.valueOf(remaining))
+                .set(CustomDataComponents.CUSTOM_SIZE, CustomSize.of(remaining))
                 .build());
     }
 

@@ -176,7 +176,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
     private static int getNextSlotIndex() {
         return IntStream.rangeClosed(0, 35)
                 .filter(slotIndex -> !SlotProviders.get("bazaar:buy_order_amount").getStack(slotIndex)
-                        .getOrDefault(CustomDataComponents.SLOT_SELECTOR_LOCKED, false))
+                        .has(CustomDataComponents.SLOT_SELECTOR_LOCKED))
                 .findFirst()
                 .orElse(35);
     }

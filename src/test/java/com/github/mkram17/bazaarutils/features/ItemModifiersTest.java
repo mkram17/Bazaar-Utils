@@ -13,7 +13,6 @@ import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixt
 import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
@@ -25,6 +24,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
@@ -103,8 +103,6 @@ class ItemModifiersTest {
     @RegisterExtension
     final ItemModifiersRegistryFixture registry = ItemModifiersRegistryFixture.extension();
 
-    @RegisterExtension
-    final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
 
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
@@ -353,7 +351,7 @@ class ItemModifiersTest {
             var recorded = visualItems.replacement(stack).orElseThrow();
             assertNotSame(stack, recorded.visual());
             assertEquals(0xFF00FF00, recorded.builder().getBackgroundColor());
-            assertEquals(Optional.of("3"), customSizeOf(recorded));
+            assertEquals(Optional.of(CustomSize.literal("3")), customSizeOf(recorded));
         }
 
         @Test
@@ -849,7 +847,7 @@ class ItemModifiersTest {
     // ── Helpers ───────────────────────────────────────────────────────────
 
     private static DataComponentPatch customSizePatch(String value) {
-        return DataComponentPatch.builder().set(CustomDataComponents.CUSTOM_SIZE, value).build();
+        return DataComponentPatch.builder().set(CustomDataComponents.CUSTOM_SIZE, CustomSize.literal(value)).build();
     }
 
     private static Optional<?> customSizeOf(VisualItemFixture.RecordedReplacement replacement) {
