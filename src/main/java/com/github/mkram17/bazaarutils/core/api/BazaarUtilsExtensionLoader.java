@@ -38,11 +38,20 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
             .thenComparing(LoadedExtension::modId)
             .thenComparing(loaded -> loaded.extension().getClass().getName());
 
+    private final @NotNull BazaarUtilsApiProvider.State apiState;
     private final Object callbackLock = new Object();
     private final List<Runnable> clientReadyCallbacks = new ArrayList<>();
     private final List<Runnable> clientStoppingCallbacks = new ArrayList<>();
     private volatile boolean clientStarted;
     private volatile boolean clientStopping;
+
+    public BazaarUtilsExtensionLoader() {
+        this(BazaarUtilsApiProvider.GLOBAL);
+    }
+
+    BazaarUtilsExtensionLoader(@NotNull BazaarUtilsApiProvider.State apiState) {
+        this.apiState = apiState;
+    }
 
     @Override
     public void onModuleInit() {
@@ -122,8 +131,8 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
             }
         }
 
-        BazaarUtilsApiProvider.recordExtensions(statuses);
-        BazaarUtilsApiProvider.markInitialized();
+        apiState.recordExtensions(statuses);
+        apiState.markInitialized();
     }
 
     @Override
