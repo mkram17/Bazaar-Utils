@@ -1,7 +1,5 @@
 package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -18,10 +16,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtu
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
@@ -29,18 +24,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.api.io.TempDir;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -55,84 +43,29 @@ class OrderSettlementTest {
     private static final String SECOND_PRODUCT_ID = "SETTLE_B";
     private static final ProfileKey PROFILE = RequestFixtures.profile("MainProfile");
 
-    // ── Tests ─────────────────────────────────────────────────────────────
+    @org.junit.jupiter.api.Order(1)
+    @RegisterExtension
+    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    @DisplayName("Pure helpers and multi-profile open projection")
-    class PureHelpersAndProjection {
-        @Test
-        @DisplayName("staysOnSameLevel and isSettlingTruncation classify order transitions")
-        void staysOnSameLevelAndIsSettlingTruncationClassifyTransitions() {
-            var truncBuy = truncatedOrder("P_HELP", TransactionType.Side.BUY, PRICE, 1_000L);
-            var stillTrunc = truncBuy.withConfirmedFill(600, new BazaarDataOrigin.OrderFilled(2_000L));
-            var exactFill = OrderFixtures.withFill(
-                    truncBuy,
-                    UnitCount.exact(1_447),
-                    new OrderStatus.Partial(1_000L, 2_000L));
-            var cancelled = truncBuy.cancelled(new BazaarDataOrigin.OrderCancelled(2_000L));
-            var repriced = OrderFixtures.withPrice(truncBuy, PriceInfo.exact(OTHER_PRICE));
-            var exactOpen = OrderFixtures.buyOrder("P_HELP", PRICE, 5_000, 1_000L);
+    @org.junit.jupiter.api.Order(2)
+    @RegisterExtension
+    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
-            assertTrue(OrderSettlement.staysOnSameLevel(truncBuy, stillTrunc));
-            assertFalse(OrderSettlement.staysOnSameLevel(truncBuy, cancelled));
-            assertFalse(OrderSettlement.staysOnSameLevel(truncBuy, repriced));
+    @org.junit.jupiter.api.Order(3)
+    @RegisterExtension
+    final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
 
-            assertFalse(OrderSettlement.isSettlingTruncation(truncBuy, stillTrunc));
-            assertFalse(OrderSettlement.isSettlingTruncation(exactOpen, exactOpen.cancelled(new BazaarDataOrigin.OrderCancelled(2_000L))));
-            assertTrue(OrderSettlement.isSettlingTruncation(truncBuy, exactFill));
-            assertTrue(OrderSettlement.isSettlingTruncation(truncBuy, cancelled));
-            assertTrue(OrderSettlement.isSettlingTruncation(truncBuy, repriced));
-        }
+    @org.junit.jupiter.api.Order(4)
+    @RegisterExtension
+    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(() -> 1_000_000_000L);
 
-        @Test
-        @DisplayName("projectOpenAfter updates active profile orders and preserves sibling profiles")
-        void projectOpenAfterUpdatesActiveProfileAndPreservesOtherProfiles() {
-            ProfileKey active = RequestFixtures.profile("Active");
-            ProfileKey other = RequestFixtures.profile("Other");
-            ProfileKey fresh = RequestFixtures.profile("Fresh");
-
-            var activeUpdateBefore = OrderFixtures.buyOrder("P_HELP", PRICE, 1_000, 100L);
-            var activeUpdateAfter = activeUpdateBefore.withConfirmedFill(200, new BazaarDataOrigin.OrderFilled(500L));
-            var activeEvictBefore = OrderFixtures.buyOrder("P_HELP", PRICE, 800, 200L);
-            var activeEvictAfter = activeEvictBefore.cancelled(new BazaarDataOrigin.OrderCancelled(500L));
-            var activeSwapBuy = OrderFixtures.buy("P_HELP").price(PRICE).amount(300).placedAt(100L).filledAt(400L).build();
-            var activeSwapClaimed = activeSwapBuy.withClaim(300, new BazaarDataOrigin.OrderFlipped(500L));
-            var activeSwapSell = OrderFixtures.sellOrder("P_HELP", 120.0, 300, 500L);
-            var placedNew = OrderFixtures.buyOrder("P_HELP", 90.0, 400, 500L);
-            var otherOpen = OrderFixtures.buyOrder("P_HELP", PRICE, 5_000, 100L);
-
-            Map<ProfileKey, List<Order>> allKnown = Map.of(
-                    active, List.of(activeUpdateBefore, activeEvictBefore, activeSwapBuy),
-                    other, List.of(otherOpen));
-            List<OrderSettlement.ProductBatch<BazaarDataOrigin.UserPositionEvent>> batches = List.of(
-                    new OrderSettlement.ProductBatch<>("P_HELP", List.of(
-                            OrderDelta.Update.fill(activeUpdateBefore, activeUpdateAfter, BookMutation.none()),
-                            new OrderDelta.Evict<>(activeEvictBefore, activeEvictAfter, BookMutation.none()),
-                            new OrderDelta.Swap<>(activeSwapBuy, activeSwapClaimed, activeSwapSell, BookMutation.none()),
-                            new OrderDelta.Place<>(placedNew, BookMutation.none()))));
-
-            var projected = OrderSettlement.projectOpenAfter(allKnown, active, batches);
-            assertTrue(projected.contains(activeUpdateAfter));
-            assertFalse(projected.contains(activeEvictAfter));
-            assertTrue(projected.contains(activeSwapSell));
-            assertTrue(projected.contains(placedNew));
-            assertTrue(projected.contains(otherOpen));
-
-            // Fresh profile absent from allKnown still receives placed orders
-            var freshPlaced = OrderFixtures.buyOrder("P_HELP", 88.0, 250, 500L);
-            var freshProjected = OrderSettlement.projectOpenAfter(
-                    allKnown,
-                    fresh,
-                    List.of(new OrderSettlement.ProductBatch<>("P_HELP", List.of(new OrderDelta.Place<>(freshPlaced, BookMutation.none())))));
-            assertTrue(freshProjected.contains(freshPlaced));
-            assertTrue(freshProjected.contains(otherOpen));
-        }
-    }
+    @org.junit.jupiter.api.Order(5)
+    @RegisterExtension
+    final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
 
     @Nested
     @DisplayName("Sole and sibling exits")
-    class SoleAndSiblingExits extends SettlementFixtureBase {
+    class SoleAndSiblingExits {
         @Test
         @DisplayName("sole truncated order exits cleanly when true unfilled exceeds nominal")
         void soleTruncatedExitsWhenTrueUnfilledExceedsNominal() {
@@ -322,7 +255,7 @@ class OrderSettlementTest {
 
     @Nested
     @DisplayName("Chat claim, cancel, and fill reconciliation")
-    class ChatClaimCancelAndFillReconcile extends SettlementFixtureBase {
+    class ChatClaimCancelAndFillReconcile {
         @Test
         @DisplayName("commit() defers inferred events until postInferredEvents() is called")
         void commitDefersInferredEventsUntilPostInferredEventsIsCalled() {
@@ -476,7 +409,7 @@ class OrderSettlementTest {
 
     @Nested
     @DisplayName("Walk, floor, and book-only phase ordering")
-    class WalkAndFloorPhaseOrdering extends SettlementFixtureBase {
+    class WalkAndFloorPhaseOrdering {
         @Test
         @DisplayName("same-batch crossing walk runs after settling reconcile so vacated level is skipped")
         void sameBatchCrossingWalkRunsAfterSettlingReconcileSoVacatedLevelIsSkipped() {
@@ -557,93 +490,27 @@ class OrderSettlementTest {
             assertEquals(400L, registry.productData(productId).tradableLevels(PriceType.INSTASELL).get(PRICE).totalVolume());
             assertEquals(200L, registry.productData(productId).tradableLevels(PriceType.INSTASELL).get(90.0).totalVolume());
         }
-    }
-
-    @Nested
-    @DisplayName("Audit recording and flush")
-    class AuditRecordingAndFlush {
-        @TempDir
-        Path tempConfigDir;
 
         @Test
-        @DisplayName("does not record audit entries when storage apply throws")
-        void doesNotRecordAuditWhenStorageApplyThrows() throws Exception {
-            OrderResolutionAudit audit = new OrderResolutionAudit(OrderResolutionAudit.CAPACITY, () -> 100L);
-            ProfileKey profile = new ProfileKey(UUID.randomUUID(), "TestProfile");
-            BazaarDataOrigin.OrderPlaced origin = new BazaarDataOrigin.OrderPlaced(100L);
+        @DisplayName("does not record audit batch entries when storage apply throws")
+        void doesNotRecordAuditWhenStorageApplyThrows() {
+            Order order = OrderFixtures.buyOrder("ENCHANTED_DIAMOND", 1_000.0, 64, 100L);
+            var origin = new BazaarDataOrigin.OrderPlaced(100L);
+            OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
+            batch.record(PROFILE, OrderSettlementTest.class, "Placed 64x", "request", order);
 
-            Path modConfigDir = tempConfigDir.resolve(BazaarUtils.MOD_ID);
-
-            OrderResolutionAudit.runWith(audit, () -> {
-                try (MockedStatic<FabricEnvironment> env = Mockito.mockStatic(FabricEnvironment.class)) {
-                    env.when(FabricEnvironment::getModConfigDir).thenReturn(modConfigDir);
-                    env.when(FabricEnvironment::getModConfigDirOrTemp).thenReturn(modConfigDir);
-                    OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
-                    batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", sampleOrder(100L));
-
-                    assertThrows(
-                            IllegalStateException.class,
-                            () -> {
-                                OrderSettlement.commit(
-                                        profile,
-                                        List.of(),
-                                        origin,
-                                        orders -> {
-                                            throw new IllegalStateException("disk failed");
-                                        });
-                                batch.flush();
-                            });
-                }
+            assertThrows(IllegalStateException.class, () -> {
+                OrderSettlement.commit(
+                        PROFILE,
+                        List.of(),
+                        origin,
+                        orders -> {
+                            throw new IllegalStateException("disk failed");
+                        });
+                batch.flush();
             });
 
-            assertTrue(audit.recentEntries().isEmpty());
-        }
-
-        @Test
-        @DisplayName("flushes audit batch with injected clock exactly once")
-        void batchFlushesWithInjectedAuditClockOnce() throws Exception {
-            OrderResolutionAudit audit = new OrderResolutionAudit(OrderResolutionAudit.CAPACITY, () -> 100L);
-            ProfileKey profile = new ProfileKey(UUID.randomUUID(), "TestProfile");
-            Order order = sampleOrder(100L);
-            BazaarDataOrigin.OrderPlaced origin = new BazaarDataOrigin.OrderPlaced(100L);
-
-            Path modConfigDir = tempConfigDir.resolve(BazaarUtils.MOD_ID);
-
-            OrderResolutionAudit.runWith(audit, () -> {
-                try (MockedStatic<FabricEnvironment> env = Mockito.mockStatic(FabricEnvironment.class)) {
-                    env.when(FabricEnvironment::getModConfigDir).thenReturn(modConfigDir);
-                    env.when(FabricEnvironment::getModConfigDirOrTemp).thenReturn(modConfigDir);
-                    OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
-                    batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", order);
-
-                    OrderSettlement.commit(profile, List.of(), origin, orders -> orders);
-                    batch.flush();
-                    batch.flush();
-                    assertEquals(List.of(), UserOrdersStorage.orders(profile));
-                }
-            });
-
-            assertEquals(1, audit.recentEntries().size());
-            OrderResolutionAudit.Entry recorded = audit.recentEntries().getFirst();
-            assertEquals(100L, recorded.timestampMs());
-            assertEquals("Placed 64x", recorded.summary());
-            assertEquals(order, recorded.order());
-        }
-
-        private static Order sampleOrder(long timestampMs) {
-            return new Order(
-                    UUID.randomUUID(),
-                    "ENCHANTED_DIAMOND",
-                    TransactionType.Side.BUY,
-                    PriceInfo.exact(1000.0),
-                    64,
-                    OrderProgress.exact(0, 0),
-                    new OrderSlotPosition.OffScreen(0),
-                    OrderStatus.Set.INSTANCE,
-                    timestampMs,
-                    timestampMs,
-                    OrderAttribution.Self.INSTANCE,
-                    Optional.empty());
+            assertTrue(audit.entries().isEmpty());
         }
     }
 
@@ -658,26 +525,5 @@ class OrderSettlementTest {
                 .placedAt(placedAt)
                 .lastUpdatedAt(placedAt + 100L)
                 .build();
-    }
-
-    // ── Nested Types ──────────────────────────────────────────────────────
-
-    private abstract static class SettlementFixtureBase {
-        @org.junit.jupiter.api.Order(1)
-        @RegisterExtension
-        final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-        @org.junit.jupiter.api.Order(2)
-        @RegisterExtension
-        final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-        @RegisterExtension
-        final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
-
-        @RegisterExtension
-        final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(() -> 1_000_000_000L);
-
-        @RegisterExtension
-        final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
     }
 }

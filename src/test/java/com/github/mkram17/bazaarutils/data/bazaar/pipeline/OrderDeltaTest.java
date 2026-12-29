@@ -5,8 +5,6 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
@@ -14,69 +12,84 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("OrderDelta")
 class OrderDeltaTest {
     private static final ProfileKey PROFILE = RequestFixtures.profile("DeltaTest");
 
-    // ── Tests ─────────────────────────────────────────────────────────────
-
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Delta variant contracts and storage operations")
     class DeltaVariantContracts {
         @Test
-        @DisplayName("toStorageOp persists Place, Update, Evict, and Swap with slot reindexing")
-        void storageOpsPersistPlaceUpdateEvictAndSwapWithReindexing() {
-            var origin = new BazaarDataOrigin.OrderFlipped(2_000L);
+        @DisplayName("Place toStorageOp inserts order and reindexes buy after sell row")
+        void placeReindexesBuySlot() {
             var existingSell = OrderFixtures.sellOrder("TEST_B", 15.0, 50, 1_000L);
             var newBuy = OrderFixtures.buyOrder("TEST_A", 10.0, 100, 1_500L);
 
-            // Place reindexes buy after sell row (slot 19)
-            var placedList = new OrderDelta.Place<>(newBuy, BookMutation.none()).toStorageOp().apply(List.of(existingSell));
+            var placedList = new OrderDelta.Place<>(newBuy, BookMutation.none())
+                    .toStorageOp()
+                    .apply(List.of(existingSell));
+
             assertEquals(2, placedList.size());
             var reindexedBuy = Order.findById(placedList, newBuy.id()).orElseThrow();
             assertEquals(new OrderSlotPosition.OnScreen(19), reindexedBuy.slotPosition());
+        }
 
-            // Update keeps order in list and preserves slot when non-layout fields change
-            var partialBuy = reindexedBuy.withConfirmedFill(50, new BazaarDataOrigin.OrderFilled(1_600L));
-            var updatedList = OrderDelta.Update.fill(reindexedBuy, partialBuy, BookMutation.none())
+        @Test
+        @DisplayName("Update toStorageOp replaces order in place and preserves slot")
+        void updatePreservesSlotAndUpdatesFill() {
+            var existingBuy = OrderFixtures.buyOrder("TEST_A", 10.0, 100, 1_500L)
+                    .reanchored(new OrderSlotPosition.OnScreen(19));
+            var partialBuy = existingBuy.withConfirmedFill(50, new BazaarDataOrigin.OrderFilled(1_600L));
+
+            var updatedList = OrderDelta.Update.fill(existingBuy, partialBuy, BookMutation.none())
                     .toStorageOp()
-                    .apply(placedList);
-            assertEquals(50, Order.findById(updatedList, newBuy.id()).orElseThrow().filledAmount());
+                    .apply(List.of(existingBuy));
 
-            // Swap claims buy and inserts newSell, reindexing sell into row 1
+            var updated = Order.findById(updatedList, existingBuy.id()).orElseThrow();
+            assertEquals(50, updated.filledAmount());
+            assertEquals(new OrderSlotPosition.OnScreen(19), updated.slotPosition());
+        }
+
+        @Test
+        @DisplayName("Swap toStorageOp claims buy and inserts newSell reindexed into row 1")
+        void swapClaimsBuyAndReindexesNewSell() {
+            var origin = new BazaarDataOrigin.OrderFlipped(2_000L);
             var filledBuy = OrderFixtures.buy("TEST_A").price(10.0).amount(100).placedAt(1_000L).filledAt(1_800L).build();
             var claimedBuy = filledBuy.withClaim(100, origin);
             var newSell = OrderFixtures.sellOrder("TEST_A", 12.0, 100, 2_000L);
+
             var swappedList = new OrderDelta.Swap<>(filledBuy, claimedBuy, newSell, BookMutation.none())
                     .toStorageOp()
                     .apply(List.of(filledBuy));
-            assertTrue(Order.findById(swappedList, filledBuy.id()).orElseThrow().isTerminal());
-            assertEquals(new OrderSlotPosition.OnScreen(10), Order.findById(swappedList, newSell.id()).orElseThrow().slotPosition());
 
-            // Evict replaces with cancelled terminal order
+            assertTrue(Order.findById(swappedList, filledBuy.id()).orElseThrow().isTerminal());
+            assertEquals(
+                    new OrderSlotPosition.OnScreen(10),
+                    Order.findById(swappedList, newSell.id()).orElseThrow().slotPosition());
+        }
+
+        @Test
+        @DisplayName("Evict toStorageOp replaces order with terminal cancelled state")
+        void evictReplacesWithTerminalCancelled() {
+            var existingSell = OrderFixtures.sellOrder("TEST_B", 15.0, 50, 1_000L);
             var cancelledSell = existingSell.cancelled(new BazaarDataOrigin.OrderCancelled(2_500L));
+
             var evictedList = new OrderDelta.Evict<>(existingSell, cancelledSell, BookMutation.none())
                     .toStorageOp()
                     .apply(List.of(existingSell));
+
             assertTrue(Order.findById(evictedList, existingSell.id()).orElseThrow().isTerminal());
         }
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Event emission and post-reindex resolution")
     class EventEmission {
         @Test
@@ -97,44 +110,57 @@ class OrderDeltaTest {
         }
 
         @Test
-        @DisplayName("events() resolves post-reindex state from committedById across Place, Update, Evict, and Swap")
-        void deltaEventsResolvePostReindexStateFromCommittedById() {
+        @DisplayName("Place events() resolves reindexed order from committedById")
+        void placeEventsResolveReindexedOrder() {
             var placed = OrderFixtures.buy("TEST_R").price(10.0).amount(100).partiallyFilled(20, 1_000L).placedAt(1_000L).build();
             var reindexedPlaced = placed.reanchored(new OrderSlotPosition.OnScreen(20));
+
             var placeEvents = new OrderDelta.Place<>(placed, BookMutation.none())
                     .events(Map.of(placed.id(), reindexedPlaced), PROFILE);
+
             assertEquals(2, placeEvents.size());
             assertEquals(reindexedPlaced, placeEvents.get(0).getOrder());
             assertEquals(reindexedPlaced, placeEvents.get(1).getOrder());
+        }
 
-            // Update resolves committed order
+        @Test
+        @DisplayName("Update events() resolves reindexed order from committedById")
+        void updateEventsResolveReindexedOrder() {
             var before = OrderFixtures.buyOrder("TEST_R", 10.0, 100, 1_000L);
             var after = before.withConfirmedFill(50, new BazaarDataOrigin.OrderFilled(1_100L));
             var reindexedAfter = after.reanchored(new OrderSlotPosition.OnScreen(21));
+
             var updateEvents = OrderDelta.Update.fill(before, after, BookMutation.none())
                     .events(Map.of(after.id(), reindexedAfter), PROFILE);
+
             assertEquals(1, updateEvents.size());
             assertEquals(reindexedAfter, updateEvents.getFirst().getOrder());
+        }
 
-            // Evict with unclaimed fill claimed during cancel emits Claimed + Cancelled
+        @Test
+        @DisplayName("Evict events() emits Claimed before Cancelled only when claim advances")
+        void evictEventsEmitClaimedBeforeCancelledWhenClaimAdvances() {
             var filledBefore = OrderFixtures.buy("TEST_R").price(10.0).amount(100).partiallyFilled(40, 1_100L).claimed(10).placedAt(1_000L).build();
             var cancelledAfter = filledBefore.withClaim(30, new BazaarDataOrigin.OrderCancelled(1_200L))
                     .cancelled(new BazaarDataOrigin.OrderCancelled(1_200L));
+
             var evictEvents = new OrderDelta.Evict<>(filledBefore, cancelledAfter, BookMutation.none())
                     .events(Map.of(), PROFILE);
             assertEquals(2, evictEvents.size());
             assertEquals(30, assertInstanceOf(UserOrderEvent.Claimed.class, evictEvents.get(0)).getClaimedDelta());
             assertInstanceOf(UserOrderEvent.Cancelled.class, evictEvents.get(1));
 
-            // Evict without claim advance emits only Cancelled
             var cleanBefore = OrderFixtures.buyOrder("TEST_R", 10.0, 100, 1_000L);
             var cleanCancelled = cleanBefore.cancelled(new BazaarDataOrigin.OrderCancelled(1_200L));
             var cleanEvictEvents = new OrderDelta.Evict<>(cleanBefore, cleanCancelled, BookMutation.none())
                     .events(Map.of(), PROFILE);
             assertEquals(1, cleanEvictEvents.size());
             assertInstanceOf(UserOrderEvent.Cancelled.class, cleanEvictEvents.getFirst());
+        }
 
-            // Swap resolves newSell from committedById and includes crossing fill event
+        @Test
+        @DisplayName("Swap events() resolves reindexed newSell and emits crossing fill event")
+        void swapEventsResolveReindexedSellAndCrossingFill() {
             var buyBefore = OrderFixtures.buy("TEST_R").price(10.0).amount(100).placedAt(1_000L).filledAt(1_100L).build();
             var buyAfter = buyBefore.withClaim(100, new BazaarDataOrigin.OrderFlipped(1_200L));
             var newSell = OrderFixtures.sell("TEST_R")
@@ -146,8 +172,10 @@ class OrderDeltaTest {
                     .placedAt(1_200L)
                     .build();
             var reindexedSell = newSell.reanchored(new OrderSlotPosition.OnScreen(11));
+
             var swapEvents = new OrderDelta.Swap<>(buyBefore, buyAfter, newSell, BookMutation.none())
                     .events(Map.of(newSell.id(), reindexedSell), PROFILE);
+
             assertEquals(2, swapEvents.size());
             var flipped = assertInstanceOf(UserOrderEvent.Flipped.class, swapEvents.get(0));
             assertEquals(reindexedSell, flipped.getNewOrder());
@@ -156,7 +184,6 @@ class OrderDeltaTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Simultaneous expiry and claim-completing fills")
     class ClaimCompletingFill {
         @Test

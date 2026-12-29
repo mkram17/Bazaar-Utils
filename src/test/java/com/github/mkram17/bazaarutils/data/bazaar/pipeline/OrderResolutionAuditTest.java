@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderResolutionAuditFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -13,8 +14,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -24,19 +25,15 @@ class OrderResolutionAuditTest {
     private static final ProfileKey PROFILE = RequestFixtures.profile("Cucumber");
     private static final long INITIAL_CLOCK_MS = 1_700_000_000_000L;
 
-    private final AtomicLong clockMs = new AtomicLong(INITIAL_CLOCK_MS);
+    private final MutableClock clock = MutableClock.at(Instant.ofEpochMilli(INITIAL_CLOCK_MS));
 
     @RegisterExtension
-    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(clockMs::get);
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
+    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(clock::millis);
 
     @BeforeEach
     void setUp() {
-        clockMs.set(INITIAL_CLOCK_MS);
+        clock.set(Instant.ofEpochMilli(INITIAL_CLOCK_MS));
     }
-
-    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Empty history")
@@ -55,7 +52,7 @@ class OrderResolutionAuditTest {
     }
 
     @Nested
-    @DisplayName("Capacity eviction and clock timestamps")
+    @DisplayName("Capacity eviction, batch flush, and clock timestamps")
     class CapacityEviction {
         @Test
         @DisplayName("retains the 20 newest entries in newest-first order across record() calls")
@@ -63,7 +60,7 @@ class OrderResolutionAuditTest {
             Order order = OrderFixtures.buy("ENCHANTED_MITHRIL").price(10.0).amount(64).placedAt(500L).filledAt(1_000L).build();
 
             for (int index = 1; index <= 24; index++) {
-                clockMs.set(INITIAL_CLOCK_MS + index * 1_000L);
+                clock.set(Instant.ofEpochMilli(INITIAL_CLOCK_MS + index * 1_000L));
                 OrderResolutionAudit.record(PROFILE, OrderResolutionAuditTest.class, "entry-" + index, "test-path", order);
             }
 
@@ -79,7 +76,7 @@ class OrderResolutionAuditTest {
         @DisplayName("DUMP formats entry clock timestamps and profile/path metadata")
         void debugDumpFormatsEntryClockTimestamps() {
             long recordedAt = 1_700_000_123_456L;
-            clockMs.set(recordedAt);
+            clock.set(Instant.ofEpochMilli(recordedAt));
             Order order = OrderFixtures.buyOrder("ENCHANTED_MITHRIL", 10.0, 64, 500L);
 
             OrderResolutionAudit.record(PROFILE, OrderResolutionAuditTest.class, "placed-order", "request-hit", order);
@@ -89,6 +86,24 @@ class OrderResolutionAuditTest {
             assertTrue(body.contains("OrderResolutionAuditTest -> placed-order"));
             assertTrue(body.contains("profile: Cucumber"));
             assertTrue(body.contains("path: request-hit"));
+        }
+
+        @Test
+        @DisplayName("Batch.flush() records entries with injected clock exactly once")
+        void batchFlushesWithInjectedAuditClockOnce() {
+            clock.set(Instant.ofEpochMilli(100L));
+            Order order = OrderFixtures.buyOrder("ENCHANTED_DIAMOND", 1_000.0, 64, 100L);
+
+            OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
+            batch.record(PROFILE, OrderResolutionAuditTest.class, "Placed 64x", "request", order);
+            batch.flush();
+            batch.flush();
+
+            assertEquals(1, audit.entries().size());
+            OrderResolutionAudit.Entry recorded = audit.entries().getFirst();
+            assertEquals(100L, recorded.timestampMs());
+            assertEquals("Placed 64x", recorded.summary());
+            assertEquals(order, recorded.order());
         }
     }
 
