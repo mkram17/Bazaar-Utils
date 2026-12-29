@@ -25,12 +25,16 @@ public interface OnClientStopping {
             this.stopHooks = List.copyOf(stopHooks).reversed();
         }
 
+        public @NotNull List<OnClientStopping> stopHooks() {
+            return stopHooks;
+        }
+
         @Override
         public void onModuleInit() {
             ClientLifecycleEvents.CLIENT_STOPPING.register(this::dispatch);
         }
 
-        private void dispatch(@NotNull Minecraft client) {
+        void dispatch(@NotNull Minecraft client) {
             for (OnClientStopping hook : stopHooks) {
                 try {
                     hook.onClientStopping(client);

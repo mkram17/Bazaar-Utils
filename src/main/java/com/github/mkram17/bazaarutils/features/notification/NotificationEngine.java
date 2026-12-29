@@ -74,6 +74,10 @@ public final class NotificationEngine implements OnModuleInit, OnClientStopping 
 
     // ── Public API ────────────────────────────────────────────────────────────
 
+    public @NotNull List<NotificationBus<?>> buses() {
+        return buses;
+    }
+
     public static <S extends NotificationSubject> void submit(
             @NotNull S subject,
             @NotNull NotificationRoute route,

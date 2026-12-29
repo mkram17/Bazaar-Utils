@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Lists all registered {@code /bu} commands. */
@@ -24,6 +25,13 @@ public final class HelpCommand implements BazaarUtilsCommand {
     public HelpCommand(@NotNull List<BazaarUtilsCommand> commands) {
         this.topLevelCommands = BazaarUtilsCommand.topLevel(commands);
         this.childrenByParent = BazaarUtilsCommand.indexChildren(commands);
+    }
+
+    public @NotNull List<BazaarUtilsCommand> commands() {
+        List<BazaarUtilsCommand> all = new ArrayList<>(topLevelCommands.size() + childrenByParent.size());
+        all.addAll(topLevelCommands);
+        all.addAll(childrenByParent.values());
+        return List.copyOf(all);
     }
 
     @Override
