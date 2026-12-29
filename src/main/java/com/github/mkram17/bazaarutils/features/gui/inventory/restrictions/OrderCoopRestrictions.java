@@ -17,7 +17,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.Container;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.LinkedHashMap;
@@ -72,12 +72,13 @@ public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestr
         Int2ObjectMap<Order> bySlot = RenderedOrdersAPI.bySlot();
         if (bySlot.isEmpty()) return Optional.empty();
 
+        Container container = event.getContainer();
         Map<ItemInfo, Order> ordersByItem = new LinkedHashMap<>();
-        for (Slot slot : event.getContainerSlots()) {
-            Order order = bySlot.get(slot.getContainerSlot());
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            Order order = bySlot.get(i);
             if (order == null) continue;
 
-            ordersByItem.put(new ItemInfo(slot.getContainerSlot(), slot.getItem()), order);
+            ordersByItem.put(new ItemInfo(i, container.getItem(i)), order);
         }
 
         return ordersByItem.isEmpty()

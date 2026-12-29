@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionDispatcher;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
+import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedHandler;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 
@@ -17,35 +18,34 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /** Last loaded chest state; may remain stale after the screen closes. */
 @NullMarked
 public class ContainerManager {
-    @Nullable
-    private static AbstractContainerScreen<ChestMenu> screen = null;
+    private static @Nullable AbstractContainerScreen<ChestMenu> screen = null;
 
-    @Nullable
-    private static Container container = null;
+    private static @Nullable Container container = null;
 
-    @Nullable
-    private static String title = null;
+    private static @Nullable String title = null;
 
-    @Nullable
-    private static Component titleComponent = null;
+    private static @Nullable Component titleComponent = null;
 
+    /** Live top-container slots from the last loaded chest screen (mutated by local {@link ContainerAction}s). */
     @Getter
-    private static List<Slot> containerSlots = List.of();
+    private static List<Slot> liveContainerSlots = List.of();
 
+    /** Live player-inventory slots from the last loaded chest screen. */
     @Getter
-    private static List<Slot> playerSlots = List.of();
+    private static List<Slot> livePlayerSlots = List.of();
 
     public static void onContainerLoaded(ContainerLoadedEvent event) {
         screen = event.getScreen();
         container = event.getContainer();
         title = event.getTitle();
         titleComponent = event.getTitleComponent();
-        containerSlots = event.getContainerSlots();
-        playerSlots = event.getPlayerSlots();
+        liveContainerSlots = event.getLiveContainerSlots();
+        livePlayerSlots = event.getLivePlayerSlots();
     }
 
     public static Optional<Container> getContainer() {
@@ -68,6 +68,31 @@ public class ContainerManager {
         return container != null ? container.getContainerSize() : -1;
     }
 
+    /**
+     * Returns the live S2C server-authoritative container for {@code menu} when populated, falling
+     * back to {@link ChestMenu#getContainer()} for menus that have not received S2C updates.
+     */
+    public static Container authoritative(ChestMenu menu) {
+        Container authoritative = ContainerLoadedHandler.authoritativeContainer(menu);
+        return authoritative != null ? authoritative : menu.getContainer();
+    }
+
+    /**
+     * Returns the latest server-sent {@code stateId} observed for {@code menu}, or empty if no S2C
+     * top-container update has been recorded yet.
+     */
+    public static OptionalInt stateId(ChestMenu menu) {
+        return ContainerLoadedHandler.stateId(menu);
+    }
+
+    /**
+     * Returns the monotonic count of S2C top-container updates applied to {@code menu}, or
+     * {@code 0} if none have been observed yet.
+     */
+    public static long revision(ChestMenu menu) {
+        return ContainerLoadedHandler.revision(menu);
+    }
+
     /** Left-clicks {@code slotIndex} after one tick using {@link #interact(int, ContainerAction)}. */
     public static void leftClick(int slotIndex) {
         interact(slotIndex, ContainerAction.LEFT);
@@ -82,7 +107,6 @@ public class ContainerManager {
         if (menuOpt.isEmpty()) return;
 
         int expectedContainerId = menuOpt.get().containerId;
-        TickScheduler.schedule(1, () ->
-                ContainerActionDispatcher.dispatchProgrammatic(expectedContainerId, slotIndex, action));
+        TickScheduler.schedule(1, () -> ContainerActionDispatcher.dispatchProgrammatic(expectedContainerId, slotIndex, action));
     }
 }

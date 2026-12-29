@@ -267,7 +267,7 @@ public final class SellableAPI implements ScreenConstrained {
                     .map(OrderInfo::getProductId)
                     .collect(Collectors.toSet());
 
-            for (Slot slot : event.getPlayerSlots()) {
+            for (Slot slot : event.getLivePlayerSlots()) {
                 var item = slot.getItem();
                 if (slot.container != client.player.getInventory()) continue;
 
@@ -282,7 +282,7 @@ public final class SellableAPI implements ScreenConstrained {
             if (client.player == null) return;
 
             int remaining = volumeBound;
-            for (Slot slot : event.getPlayerSlots()) {
+            for (Slot slot : event.getLivePlayerSlots()) {
                 var item = slot.getItem();
 
                 if (remaining <= 0) break;
