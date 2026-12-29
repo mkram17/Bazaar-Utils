@@ -90,6 +90,10 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         return setCurrentScreen(screen, screenType);
     }
 
+    public @NotNull ScreenContext context(@NotNull BazaarScreenType screenType) {
+        return setCurrentScreen(Mockito.mock(Screen.class), screenType);
+    }
+
     public @NotNull BazaarScreenFixture clearCurrentScreen() {
         ScreenManager manager = newScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
         this.screenManager = manager;

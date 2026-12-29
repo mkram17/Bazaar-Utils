@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.sound;
 
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
@@ -44,33 +45,45 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
     private List<Identifier> available = List.of();
 
     private @Nullable MockedStatic<Minecraft> minecraftStatic;
+    private @Nullable MinecraftClientFixture borrowedClientFixture;
 
     public SoundManagerFixture() {
-        this(true);
+        this(true, null);
     }
 
-    private SoundManagerFixture(boolean startImmediately) {
+    public SoundManagerFixture(@NotNull MinecraftClientFixture clientFixture) {
+        this(true, clientFixture);
+    }
+
+    private SoundManagerFixture(boolean startImmediately, @Nullable MinecraftClientFixture borrowedClientFixture) {
+        this.borrowedClientFixture = borrowedClientFixture;
         if (startImmediately) {
             start();
         }
     }
 
     public static @NotNull SoundManagerFixture extension() {
-        return new SoundManagerFixture(false);
+        return new SoundManagerFixture(false, null);
+    }
+
+    public static @NotNull SoundManagerFixture extension(@NotNull MinecraftClientFixture clientFixture) {
+        return new SoundManagerFixture(false, clientFixture);
+    }
+
+    public @NotNull SoundManagerFixture attachTo(@NotNull MinecraftClientFixture clientFixture) {
+        this.borrowedClientFixture = clientFixture;
+        return this;
     }
 
     // ── Public API ────────────────────────────────────────────────────────
 
     public void start() {
-        if (minecraftStatic != null) return;
+        if (soundManager != null) return;
         available = List.of();
         eventsById.clear();
         clearRecorded();
 
-        Minecraft mc = mock(Minecraft.class);
         SoundManager manager = mock(SoundManager.class);
-
-        lenient().when(mc.getSoundManager()).thenReturn(manager);
         lenient().when(manager.getAvailableSounds()).thenAnswer(invocation -> available);
         lenient().when(manager.getSoundEvent(any(Identifier.class)))
                 .thenAnswer(invocation -> eventsById.get(invocation.getArgument(0)));
@@ -88,6 +101,19 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
             }
             return null;
         }).when(manager).stop(any(SoundInstance.class));
+
+        if (borrowedClientFixture != null) {
+            if (!borrowedClientFixture.isStarted()) {
+                borrowedClientFixture.start();
+            }
+            borrowedClientFixture.withSoundManager(manager);
+            this.client = borrowedClientFixture.client();
+            this.soundManager = manager;
+            return;
+        }
+
+        Minecraft mc = mock(Minecraft.class);
+        lenient().when(mc.getSoundManager()).thenReturn(manager);
 
         MockedStatic<Minecraft> mcStatic = mockStatic(
                 Minecraft.class,

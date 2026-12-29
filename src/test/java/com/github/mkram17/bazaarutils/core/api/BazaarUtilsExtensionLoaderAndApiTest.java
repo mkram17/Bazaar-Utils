@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.core.api;
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsAPI;
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsExtension;
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsExtensionContext;
-import net.fabricmc.loader.api.FabricLoader;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.fabricmc.loader.api.metadata.ModMetadata;
@@ -17,11 +17,11 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +29,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -40,70 +42,63 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("unit")
 @DisplayName("BazaarUtilsExtensionLoader & BazaarUtilsAPI")
 class BazaarUtilsExtensionLoaderAndApiTest {
-    private static final Field INITIALIZED_FIELD = field("initialized");
-    private static final Field LOADED_MOD_IDS_FIELD = field("loadedExtensionModIds");
-    private static final Field EXTENSION_STATUSES_FIELD = field("extensionStatuses");
-
-    private boolean savedInitialized;
-    private Set<String> savedLoadedModIds = Set.of();
-    private Map<String, ExtensionStatus> savedExtensionStatuses = Map.of();
-    private FabricLoader loader;
-
-    private MockedStatic<FabricLoader> fabricLoaderMock;
+    private BazaarUtilsApiProvider.State apiState;
+    private BazaarUtilsApiProvider api;
+    private BazaarUtilsExtensionLoader extensionLoader;
+    private List<EntrypointContainer<BazaarUtilsExtension>> entrypoints = List.of();
+    private MockedStatic<FabricEnvironment> envMock;
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
-    @SuppressWarnings("unchecked")
     @BeforeEach
-    void setUp() throws IllegalAccessException {
-        savedInitialized = INITIALIZED_FIELD.getBoolean(null);
-        savedLoadedModIds = (Set<String>) LOADED_MOD_IDS_FIELD.get(null);
-        savedExtensionStatuses = (Map<String, ExtensionStatus>) EXTENSION_STATUSES_FIELD.get(null);
-        INITIALIZED_FIELD.setBoolean(null, false);
-        LOADED_MOD_IDS_FIELD.set(null, Set.of());
-        EXTENSION_STATUSES_FIELD.set(null, Map.of());
+    void setUp() {
+        apiState = new BazaarUtilsApiProvider.State();
+        api = new BazaarUtilsApiProvider(apiState);
+        extensionLoader = new BazaarUtilsExtensionLoader(apiState);
+        entrypoints = List.of();
 
-        loader = Mockito.mock(FabricLoader.class);
-        fabricLoaderMock = Mockito.mockStatic(FabricLoader.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-        fabricLoaderMock.when(FabricLoader::getInstance).thenReturn(loader);
+        envMock = Mockito.mockStatic(FabricEnvironment.class, Mockito.withSettings().strictness(Strictness.LENIENT));
+        envMock.when(() -> FabricEnvironment.getEntrypoints(
+                BazaarUtilsExtension.ENTRYPOINT_KEY,
+                BazaarUtilsExtension.class
+        )).thenAnswer(ignored -> entrypoints);
     }
 
     @AfterEach
-    void tearDown() throws IllegalAccessException {
-        if (fabricLoaderMock != null) {
-            fabricLoaderMock.close();
-            fabricLoaderMock = null;
+    void tearDown() {
+        if (envMock != null) {
+            envMock.close();
+            envMock = null;
         }
-        INITIALIZED_FIELD.setBoolean(null, savedInitialized);
-        LOADED_MOD_IDS_FIELD.set(null, savedLoadedModIds);
-        EXTENSION_STATUSES_FIELD.set(null, savedExtensionStatuses);
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @DisplayName("API ServiceLoader contract")
+    @DisplayName("API ServiceLoader & State isolation contract")
     class ApiServiceLoaderContract {
         @Test
-        void serviceLoaderResolvesSingletonProviderWithMatchingVersionAndImmutableExtensions() {
-            BazaarUtilsAPI api = BazaarUtilsAPI.getInstance();
-            assertSame(api, BazaarUtilsAPI.getInstance());
-            assertEquals(BazaarUtilsAPI.API_VERSION, api.apiVersion());
+        @DisplayName("ServiceLoader resolves singleton matching API_VERSION and isolated State stays immutable")
+        void serviceLoaderSingletonAndImmutableState() {
+            BazaarUtilsAPI global = BazaarUtilsAPI.getInstance();
+            assertSame(global, BazaarUtilsAPI.getInstance());
+            assertEquals(BazaarUtilsAPI.API_VERSION, global.apiVersion());
+
             assertFalse(api.isInitialized());
             assertEquals(Set.of(), api.loadedExtensionModIds());
 
-            BazaarUtilsApiProvider.recordExtensions(Map.of(
+            apiState.recordExtensions(Map.of(
                     "ext_a/ExtA", new ExtensionStatus.Loaded("ext_a", "com.example.ExtA"),
                     "ext_b/ExtB", new ExtensionStatus.Loaded("ext_b", "com.example.ExtB"),
                     "ext_fail/<entrypoint>", new ExtensionStatus.Failed("ext_fail", "instantiate", "NoClassDefFoundError")
             ));
-            BazaarUtilsApiProvider.markInitialized();
+            apiState.markInitialized();
 
             assertTrue(api.isInitialized());
             assertEquals(Set.of("ext_a", "ext_b"), api.loadedExtensionModIds());
-            assertEquals(3, BazaarUtilsApiProvider.extensionStatuses().size());
+            assertEquals(3, apiState.extensionStatuses().size());
             assertThrows(UnsupportedOperationException.class, () -> api.loadedExtensionModIds().add("ext_c"));
-            assertThrows(UnsupportedOperationException.class, () -> BazaarUtilsApiProvider.extensionStatuses().clear());
+            assertThrows(UnsupportedOperationException.class, () -> apiState.extensionStatuses().clear());
         }
     }
 
@@ -111,35 +106,27 @@ class BazaarUtilsExtensionLoaderAndApiTest {
     @DisplayName("Extension discovery & ordering")
     class ExtensionDiscoveryAndOrdering {
         @Test
+        @DisplayName("Orders extensions by priority, modId, then class name and isolates instantiation failures")
         void ordersExtensionsByPriorityThenModIdThenClassNameAndIsolatesInstantiationFailures() {
             List<String> order = new ArrayList<>();
-
-            BazaarUtilsExtension p10Zeta = new ZetaExtension(order);
-            BazaarUtilsExtension p10AlphaB = new AlphaSecondExtension(order);
-            BazaarUtilsExtension p10AlphaA = new AlphaFirstExtension(order);
-            BazaarUtilsExtension p0First = new HighestExtension(order);
-
-            stubEntrypoints(List.of(
-                    container("zeta", p10Zeta),
-                    container("alpha", p10AlphaB),
+            entrypoints = List.of(
+                    container("zeta", new ZetaExtension(order)),
+                    container("alpha", new AlphaSecondExtension(order)),
                     failingContainer("broken_ctor", new NoClassDefFoundError("missing/Dep")),
                     failingContainer("broken_runtime", new IllegalStateException("ctor failed")),
-                    container("alpha", p10AlphaA),
-                    container("mid", p0First)
-            ));
+                    container("alpha", new AlphaFirstExtension(order)),
+                    container("mid", new HighestExtension(order))
+            );
 
-            BazaarUtilsExtensionLoader extensionLoader = new BazaarUtilsExtensionLoader();
             extensionLoader.onModuleInit();
 
             assertEquals(List.of("mid:highest", "alpha:A", "alpha:B", "zeta:Z"), order);
-            assertTrue(BazaarUtilsAPI.getInstance().isInitialized());
-            assertEquals(Set.of("mid", "alpha", "zeta"), BazaarUtilsAPI.getInstance().loadedExtensionModIds());
+            assertTrue(api.isInitialized());
+            assertEquals(Set.of("mid", "alpha", "zeta"), api.loadedExtensionModIds());
 
-            Map<String, ExtensionStatus> statuses = BazaarUtilsApiProvider.extensionStatuses();
-            assertInstanceOf(ExtensionStatus.Failed.class, statuses.get("broken_ctor/<entrypoint>"));
-            assertEquals("instantiate", ((ExtensionStatus.Failed) statuses.get("broken_ctor/<entrypoint>")).stage());
-            assertInstanceOf(ExtensionStatus.Failed.class, statuses.get("broken_runtime/<entrypoint>"));
-            assertEquals("instantiate", ((ExtensionStatus.Failed) statuses.get("broken_runtime/<entrypoint>")).stage());
+            Map<String, ExtensionStatus> statuses = apiState.extensionStatuses();
+            assertEquals("instantiate", assertInstanceOf(ExtensionStatus.Failed.class, statuses.get("broken_ctor/<entrypoint>")).stage());
+            assertEquals("instantiate", assertInstanceOf(ExtensionStatus.Failed.class, statuses.get("broken_runtime/<entrypoint>")).stage());
             assertInstanceOf(ExtensionStatus.Loaded.class, statuses.get("mid/BazaarUtilsExtensionLoaderAndApiTest$HighestExtension"));
             assertInstanceOf(ExtensionStatus.Loaded.class, statuses.get("alpha/BazaarUtilsExtensionLoaderAndApiTest$AlphaFirstExtension"));
             assertInstanceOf(ExtensionStatus.Loaded.class, statuses.get("alpha/BazaarUtilsExtensionLoaderAndApiTest$AlphaSecondExtension"));
@@ -155,76 +142,131 @@ class BazaarUtilsExtensionLoaderAndApiTest {
                 "sample_mod | feature/one | sample_mod:feature/one",
                 "addon      | widget      | addon:widget"
         })
+        @DisplayName("Qualifies valid identifiers under extension modId")
         void qualifiesValidIdentifiersUnderExtensionModId(String modId, String path, String expected) {
             AtomicReference<String> qualified = new AtomicReference<>();
-            stubEntrypoints(List.of(container(modId, context -> {
+            entrypoints = List.of(container(modId, context -> {
                 assertEquals(modId, context.modId());
                 qualified.set(context.qualifyId(path));
-            })));
+            }));
 
-            new BazaarUtilsExtensionLoader().onModuleInit();
+            extensionLoader.onModuleInit();
             assertEquals(expected, qualified.get());
         }
 
         @Test
+        @DisplayName("Rejects invalid identifier path and records register failure")
         void rejectsInvalidIdentifierPath() {
             AtomicReference<Throwable> thrown = new AtomicReference<>();
-            stubEntrypoints(List.of(container("sample_mod", context -> {
+            entrypoints = List.of(container("sample_mod", context -> {
                 try {
                     context.qualifyId("Invalid Path With Spaces!");
                 } catch (Throwable failure) {
                     thrown.set(failure);
                     throw failure;
                 }
-            })));
+            }));
 
-            new BazaarUtilsExtensionLoader().onModuleInit();
+            extensionLoader.onModuleInit();
             assertInstanceOf(IllegalArgumentException.class, thrown.get());
-            assertEquals(Set.of(), BazaarUtilsAPI.getInstance().loadedExtensionModIds());
-            ExtensionStatus status = BazaarUtilsApiProvider.extensionStatuses().values().iterator().next();
-            ExtensionStatus.Failed failed = assertInstanceOf(ExtensionStatus.Failed.class, status);
+            assertEquals(Set.of(), api.loadedExtensionModIds());
+            ExtensionStatus.Failed failed = assertInstanceOf(
+                    ExtensionStatus.Failed.class,
+                    apiState.extensionStatuses().values().iterator().next());
             assertEquals("sample_mod", failed.modId());
             assertEquals("register", failed.stage());
         }
 
-        @Test
-        void rejectsNullCallbackBeforeAndAfterClientStart() {
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("com.github.mkram17.bazaarutils.core.api.BazaarUtilsExtensionLoaderAndApiTest#lifecycleHooks")
+        @DisplayName("Rejects null callbacks while open, committed, and after dispatch")
+        void rejectsNullCallbacks(LifecycleHookCase hook) {
             AtomicReference<BazaarUtilsExtensionContext> retained = new AtomicReference<>();
             AtomicReference<Throwable> nullWhileOpen = new AtomicReference<>();
-            AtomicReference<Throwable> nullStoppingWhileOpen = new AtomicReference<>();
-            stubEntrypoints(List.of(container("null_ext", context -> {
+            entrypoints = List.of(container("null_ext", context -> {
                 retained.set(context);
-                nullWhileOpen.set(assertThrows(NullPointerException.class, () -> context.onClientReady(null)));
-                nullStoppingWhileOpen.set(assertThrows(NullPointerException.class, () -> context.onClientStopping(null)));
-            })));
+                nullWhileOpen.set(assertThrows(NullPointerException.class, () -> hook.register().accept(context, null)));
+            }));
 
-            BazaarUtilsExtensionLoader extensionLoader = new BazaarUtilsExtensionLoader();
             extensionLoader.onModuleInit();
-            assertTrue(nullWhileOpen.get() instanceof NullPointerException);
-            assertTrue(nullStoppingWhileOpen.get() instanceof NullPointerException);
-            assertThrows(NullPointerException.class, () -> retained.get().onClientReady(null));
-            assertThrows(NullPointerException.class, () -> retained.get().onClientStopping(null));
+            assertInstanceOf(NullPointerException.class, nullWhileOpen.get());
+            assertThrows(NullPointerException.class, () -> hook.register().accept(retained.get(), null));
+
+            hook.dispatch().accept(extensionLoader, Mockito.mock(Minecraft.class));
+            assertThrows(NullPointerException.class, () -> hook.register().accept(retained.get(), null));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("com.github.mkram17.bazaarutils.core.api.BazaarUtilsExtensionLoaderAndApiTest#lifecycleHooks")
+        @DisplayName("Discards staged callbacks when onRegister fails before dispatch")
+        void discardsStagedCallbacksWhenOnRegisterFails(LifecycleHookCase hook) {
+            AtomicBoolean failedRan = new AtomicBoolean(false);
+            AtomicBoolean healthyRan = new AtomicBoolean(false);
+            AtomicReference<BazaarUtilsExtensionContext> failedContext = new AtomicReference<>();
+
+            entrypoints = List.of(
+                    container("fail_ext", context -> {
+                        failedContext.set(context);
+                        hook.register().accept(context, () -> failedRan.set(true));
+                        throw new IllegalStateException("register boom");
+                    }),
+                    container("ok_ext", context -> hook.register().accept(context, () -> healthyRan.set(true)))
+            );
+
+            extensionLoader.onModuleInit();
+            assertEquals(Set.of("ok_ext"), api.loadedExtensionModIds());
+            assertThrows(IllegalStateException.class, () -> hook.register().accept(failedContext.get(), () -> {}));
+
+            hook.dispatch().accept(extensionLoader, Mockito.mock(Minecraft.class));
+            assertFalse(failedRan.get());
+            assertTrue(healthyRan.get());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("com.github.mkram17.bazaarutils.core.api.BazaarUtilsExtensionLoaderAndApiTest#lifecycleHooks")
+        @DisplayName("Retained context fires queued callbacks once and post-dispatch callbacks immediately")
+        void supportsRetainedContextBeforeAndAfterDispatch(LifecycleHookCase hook) {
+            AtomicReference<BazaarUtilsExtensionContext> retained = new AtomicReference<>();
+            AtomicInteger queuedRuns = new AtomicInteger();
+            AtomicInteger postCommitPreDispatchRuns = new AtomicInteger();
+            AtomicInteger postDispatchRuns = new AtomicInteger();
+
+            entrypoints = List.of(container("retained_ext", context -> {
+                retained.set(context);
+                hook.register().accept(context, queuedRuns::incrementAndGet);
+            }));
+
+            extensionLoader.onModuleInit();
+            hook.register().accept(retained.get(), postCommitPreDispatchRuns::incrementAndGet);
+            assertEquals(0, queuedRuns.get());
+            assertEquals(0, postCommitPreDispatchRuns.get());
 
             Minecraft client = Mockito.mock(Minecraft.class);
-            extensionLoader.onClientStarted(client);
-            assertThrows(NullPointerException.class, () -> retained.get().onClientReady(null));
-            extensionLoader.onClientStopping(client);
-            assertThrows(NullPointerException.class, () -> retained.get().onClientStopping(null));
+            hook.dispatch().accept(extensionLoader, client);
+            assertEquals(1, queuedRuns.get());
+            assertEquals(1, postCommitPreDispatchRuns.get());
+
+            hook.dispatch().accept(extensionLoader, client);
+            assertEquals(1, queuedRuns.get());
+            assertEquals(1, postCommitPreDispatchRuns.get());
+
+            hook.register().accept(retained.get(), postDispatchRuns::incrementAndGet);
+            assertEquals(1, postDispatchRuns.get());
         }
 
         @Test
+        @DisplayName("Runs onClientStopping callbacks in reverse order and isolates failures")
         void runsClientStoppingCallbacksInReverseOrderAndIsolatesFailures() {
             List<String> executed = new ArrayList<>();
-            stubEntrypoints(List.of(container("stopping_ext", context -> {
+            entrypoints = List.of(container("stopping_ext", context -> {
                 context.onClientStopping(() -> executed.add("first"));
                 context.onClientStopping(() -> {
                     executed.add("second");
                     throw new IllegalStateException("stop boom");
                 });
                 context.onClientStopping(() -> executed.add("third"));
-            })));
+            }));
 
-            BazaarUtilsExtensionLoader extensionLoader = new BazaarUtilsExtensionLoader();
             extensionLoader.onModuleInit();
             extensionLoader.onClientStopping(Mockito.mock(Minecraft.class));
 
@@ -232,157 +274,10 @@ class BazaarUtilsExtensionLoaderAndApiTest {
         }
 
         @Test
-        void discardsStagedStoppingCallbacksWhenOnRegisterFails() {
-            AtomicBoolean failedStoppingRan = new AtomicBoolean(false);
-            AtomicBoolean healthyStoppingRan = new AtomicBoolean(false);
-            AtomicReference<BazaarUtilsExtensionContext> failedContext = new AtomicReference<>();
-
-            stubEntrypoints(List.of(
-                    container("stop_fail", context -> {
-                        failedContext.set(context);
-                        context.onClientStopping(() -> failedStoppingRan.set(true));
-                        throw new IllegalStateException("register boom");
-                    }),
-                    container("stop_ok", context -> context.onClientStopping(() -> healthyStoppingRan.set(true)))
-            ));
-
-            BazaarUtilsExtensionLoader extensionLoader = new BazaarUtilsExtensionLoader();
-            extensionLoader.onModuleInit();
-            assertThrows(IllegalStateException.class, () -> failedContext.get().onClientStopping(() -> {}));
-
-            extensionLoader.onClientStopping(Mockito.mock(Minecraft.class));
-            assertFalse(failedStoppingRan.get());
-            assertTrue(healthyStoppingRan.get());
-        }
-
-        @Test
-        void supportsRetainedContextForClientStoppingBeforeAndAfterShutdown() {
-            AtomicReference<BazaarUtilsExtensionContext> retained = new AtomicReference<>();
-            AtomicInteger queuedRuns = new AtomicInteger();
-            AtomicInteger postCommitPreStopRuns = new AtomicInteger();
-            AtomicInteger postStopRuns = new AtomicInteger();
-
-            stubEntrypoints(List.of(container("retained_stop", context -> {
-                retained.set(context);
-                context.onClientStopping(queuedRuns::incrementAndGet);
-            })));
-
-            BazaarUtilsExtensionLoader extensionLoader = new BazaarUtilsExtensionLoader();
-            extensionLoader.onModuleInit();
-
-            retained.get().onClientStopping(postCommitPreStopRuns::incrementAndGet);
-            assertEquals(0, queuedRuns.get());
-            assertEquals(0, postCommitPreStopRuns.get());
-
-            Minecraft client = Mockito.mock(Minecraft.class);
-            extensionLoader.onClientStopping(client);
-            assertEquals(1, queuedRuns.get());
-            assertEquals(1, postCommitPreStopRuns.get());
-
-            extensionLoader.onClientStopping(client);
-            assertEquals(1, queuedRuns.get());
-            assertEquals(1, postCommitPreStopRuns.get());
-
-            retained.get().onClientStopping(postStopRuns::incrementAndGet);
-            assertEquals(1, postStopRuns.get());
-        }
-
-        @Test
-        void discardsStagedCallbacksWhenOnRegisterFailsBeforeClientStart() {
-            AtomicBoolean runtimeCallbackRan = new AtomicBoolean(false);
-            AtomicBoolean linkageCallbackRan = new AtomicBoolean(false);
-            AtomicBoolean healthyCallbackRan = new AtomicBoolean(false);
-            AtomicReference<BazaarUtilsExtensionContext> failedContext = new AtomicReference<>();
-
-            stubEntrypoints(List.of(
-                    container("runtime_fail", context -> {
-                        failedContext.set(context);
-                        context.onClientReady(() -> runtimeCallbackRan.set(true));
-                        throw new IllegalStateException("register boom");
-                    }),
-                    container("linkage_fail", context -> {
-                        context.onClientReady(() -> linkageCallbackRan.set(true));
-                        throw new NoClassDefFoundError("missing/Optional");
-                    }),
-                    container("healthy", context -> context.onClientReady(() -> healthyCallbackRan.set(true)))
-            ));
-
-            BazaarUtilsExtensionLoader extensionLoader = new BazaarUtilsExtensionLoader();
-            extensionLoader.onModuleInit();
-
-            assertEquals(Set.of("healthy"), BazaarUtilsAPI.getInstance().loadedExtensionModIds());
-            assertThrows(IllegalStateException.class, () -> failedContext.get().onClientReady(() -> {}));
-
-            extensionLoader.onClientStarted(Mockito.mock(Minecraft.class));
-            assertFalse(runtimeCallbackRan.get());
-            assertFalse(linkageCallbackRan.get());
-            assertTrue(healthyCallbackRan.get());
-        }
-
-        @Test
-        void discardsStagedCallbacksWhenOnRegisterFailsAfterClientStart() {
-            AtomicBoolean failedCallbackRan = new AtomicBoolean(false);
-            AtomicBoolean healthyCallbackRan = new AtomicBoolean(false);
-            AtomicReference<BazaarUtilsExtensionContext> failedContext = new AtomicReference<>();
-
-            stubEntrypoints(List.of(
-                    container("late_fail", context -> {
-                        failedContext.set(context);
-                        context.onClientReady(() -> failedCallbackRan.set(true));
-                        throw new RuntimeException("late register boom");
-                    }),
-                    container("late_ok", context -> context.onClientReady(() -> healthyCallbackRan.set(true)))
-            ));
-
-            BazaarUtilsExtensionLoader extensionLoader = new BazaarUtilsExtensionLoader();
-            extensionLoader.onClientStarted(Mockito.mock(Minecraft.class));
-            extensionLoader.onModuleInit();
-
-            assertFalse(failedCallbackRan.get());
-            assertTrue(healthyCallbackRan.get());
-            assertEquals(Set.of("late_ok"), BazaarUtilsAPI.getInstance().loadedExtensionModIds());
-            assertThrows(IllegalStateException.class, () -> failedContext.get().onClientReady(() -> {}));
-        }
-
-        @Test
-        void supportsRetainedContextBeforeAndAfterStartAndFiresQueuedCallbacksOnce() {
-            AtomicReference<BazaarUtilsExtensionContext> retained = new AtomicReference<>();
-            AtomicInteger queuedRuns = new AtomicInteger();
-            AtomicInteger postCommitPreStartRuns = new AtomicInteger();
-            AtomicInteger postStartRuns = new AtomicInteger();
-
-            stubEntrypoints(List.of(container("retained_ext", context -> {
-                retained.set(context);
-                context.onClientReady(queuedRuns::incrementAndGet);
-            })));
-
-            BazaarUtilsExtensionLoader extensionLoader = new BazaarUtilsExtensionLoader();
-            extensionLoader.onModuleInit();
-
-            // Retained context after COMMITTED, before clientStarted.
-            retained.get().onClientReady(postCommitPreStartRuns::incrementAndGet);
-            assertEquals(0, queuedRuns.get());
-            assertEquals(0, postCommitPreStartRuns.get());
-
-            Minecraft client = Mockito.mock(Minecraft.class);
-            extensionLoader.onClientStarted(client);
-            assertEquals(1, queuedRuns.get());
-            assertEquals(1, postCommitPreStartRuns.get());
-
-            // Second onClientStarted must not re-run previously drained callbacks.
-            extensionLoader.onClientStarted(client);
-            assertEquals(1, queuedRuns.get());
-            assertEquals(1, postCommitPreStartRuns.get());
-
-            // Retained context after COMMITTED and after clientStarted executes immediately.
-            retained.get().onClientReady(postStartRuns::incrementAndGet);
-            assertEquals(1, postStartRuns.get());
-        }
-
-        @Test
+        @DisplayName("Isolates throwing onClientReady callbacks from siblings")
         void isolatesThrowingClientReadyCallbacksFromSiblings() {
             List<String> executed = new ArrayList<>();
-            stubEntrypoints(List.of(container("callbacks_ext", context -> {
+            entrypoints = List.of(container("callbacks_ext", context -> {
                 context.onClientReady(() -> {
                     executed.add("first");
                     throw new IllegalStateException("callback boom");
@@ -392,62 +287,100 @@ class BazaarUtilsExtensionLoaderAndApiTest {
                     throw new NoClassDefFoundError("callback linkage");
                 });
                 context.onClientReady(() -> executed.add("third"));
-            })));
+            }));
 
-            BazaarUtilsExtensionLoader extensionLoader = new BazaarUtilsExtensionLoader();
             extensionLoader.onModuleInit();
             extensionLoader.onClientStarted(Mockito.mock(Minecraft.class));
 
             assertEquals(List.of("first", "second", "third"), executed);
         }
+
+        @Test
+        @DisplayName("Discards staged onClientReady callbacks when onRegister fails after client start")
+        void discardsStagedCallbacksWhenOnRegisterFailsAfterClientStart() {
+            AtomicBoolean failedRan = new AtomicBoolean(false);
+            AtomicBoolean healthyRan = new AtomicBoolean(false);
+            AtomicReference<BazaarUtilsExtensionContext> failedContext = new AtomicReference<>();
+
+            entrypoints = List.of(
+                    container("late_fail", context -> {
+                        failedContext.set(context);
+                        context.onClientReady(() -> failedRan.set(true));
+                        throw new RuntimeException("late register boom");
+                    }),
+                    container("late_ok", context -> context.onClientReady(() -> healthyRan.set(true)))
+            );
+
+            extensionLoader.onClientStarted(Mockito.mock(Minecraft.class));
+            extensionLoader.onModuleInit();
+
+            assertFalse(failedRan.get());
+            assertTrue(healthyRan.get());
+            assertEquals(Set.of("late_ok"), api.loadedExtensionModIds());
+            assertThrows(IllegalStateException.class, () -> failedContext.get().onClientReady(() -> {}));
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
-    private void stubEntrypoints(@NotNull List<EntrypointContainer<BazaarUtilsExtension>> containers) {
-        Mockito.when(loader.getEntrypointContainers(
-                BazaarUtilsExtension.ENTRYPOINT_KEY,
-                BazaarUtilsExtension.class
-        )).thenReturn(containers);
+    static Stream<LifecycleHookCase> lifecycleHooks() {
+        return Stream.of(
+                new LifecycleHookCase("onClientReady", BazaarUtilsExtensionContext::onClientReady, BazaarUtilsExtensionLoader::onClientStarted),
+                new LifecycleHookCase("onClientStopping", BazaarUtilsExtensionContext::onClientStopping, BazaarUtilsExtensionLoader::onClientStopping)
+        );
     }
 
-    @SuppressWarnings("unchecked")
+    record LifecycleHookCase(
+            @NotNull String label,
+            @NotNull BiConsumer<BazaarUtilsExtensionContext, Runnable> register,
+            @NotNull BiConsumer<BazaarUtilsExtensionLoader, Minecraft> dispatch
+    ) {
+        @Override
+        public @NotNull String toString() {
+            return label;
+        }
+    }
+
     private static EntrypointContainer<BazaarUtilsExtension> container(
             @NotNull String modId,
             @NotNull BazaarUtilsExtension extension
     ) {
-        EntrypointContainer<BazaarUtilsExtension> container = Mockito.mock(EntrypointContainer.class);
-        ModContainer provider = Mockito.mock(ModContainer.class);
         ModMetadata metadata = Mockito.mock(ModMetadata.class);
         Mockito.when(metadata.getId()).thenReturn(modId);
+        ModContainer provider = Mockito.mock(ModContainer.class);
         Mockito.when(provider.getMetadata()).thenReturn(metadata);
-        Mockito.when(container.getProvider()).thenReturn(provider);
-        Mockito.when(container.getEntrypoint()).thenReturn(extension);
-        return container;
+        return new FakeEntrypointContainer(provider, extension, null);
     }
 
-    @SuppressWarnings("unchecked")
     private static EntrypointContainer<BazaarUtilsExtension> failingContainer(
             @NotNull String modId,
             @NotNull Throwable failure
     ) {
-        EntrypointContainer<BazaarUtilsExtension> container = Mockito.mock(EntrypointContainer.class);
-        ModContainer provider = Mockito.mock(ModContainer.class);
         ModMetadata metadata = Mockito.mock(ModMetadata.class);
         Mockito.when(metadata.getId()).thenReturn(modId);
+        ModContainer provider = Mockito.mock(ModContainer.class);
         Mockito.when(provider.getMetadata()).thenReturn(metadata);
-        Mockito.when(container.getProvider()).thenReturn(provider);
-        Mockito.when(container.getEntrypoint()).thenThrow(failure);
-        return container;
+        return new FakeEntrypointContainer(provider, null, failure);
     }
 
-    private static Field field(String name) {
-        try {
-            Field f = BazaarUtilsApiProvider.class.getDeclaredField(name);
-            f.setAccessible(true);
-            return f;
-        } catch (NoSuchFieldException exception) {
-            throw new ExceptionInInitializerError(exception);
+    private record FakeEntrypointContainer(
+            @NotNull ModContainer provider,
+            BazaarUtilsExtension extension,
+            Throwable failure
+    ) implements EntrypointContainer<BazaarUtilsExtension> {
+        @Override
+        public BazaarUtilsExtension getEntrypoint() {
+            if (failure != null) {
+                if (failure instanceof Error error) throw error;
+                if (failure instanceof RuntimeException runtime) throw runtime;
+                throw new RuntimeException(failure);
+            }
+            return extension;
+        }
+
+        @Override
+        public ModContainer getProvider() {
+            return provider;
         }
     }
 
@@ -455,73 +388,29 @@ class BazaarUtilsExtensionLoaderAndApiTest {
 
     private static final class HighestExtension implements BazaarUtilsExtension {
         private final List<String> order;
-
-        private HighestExtension(List<String> order) {
-            this.order = order;
-        }
-
-        @Override
-        public int priority() {
-            return 0;
-        }
-
-        @Override
-        public void onRegister(BazaarUtilsExtensionContext context) {
-            order.add(context.modId() + ":highest");
-        }
+        private HighestExtension(List<String> order) { this.order = order; }
+        @Override public int priority() { return 0; }
+        @Override public void onRegister(BazaarUtilsExtensionContext context) { order.add(context.modId() + ":highest"); }
     }
 
     private static final class AlphaFirstExtension implements BazaarUtilsExtension {
         private final List<String> order;
-
-        private AlphaFirstExtension(List<String> order) {
-            this.order = order;
-        }
-
-        @Override
-        public int priority() {
-            return 10;
-        }
-
-        @Override
-        public void onRegister(BazaarUtilsExtensionContext context) {
-            order.add(context.modId() + ":A");
-        }
+        private AlphaFirstExtension(List<String> order) { this.order = order; }
+        @Override public int priority() { return 10; }
+        @Override public void onRegister(BazaarUtilsExtensionContext context) { order.add(context.modId() + ":A"); }
     }
 
     private static final class AlphaSecondExtension implements BazaarUtilsExtension {
         private final List<String> order;
-
-        private AlphaSecondExtension(List<String> order) {
-            this.order = order;
-        }
-
-        @Override
-        public int priority() {
-            return 10;
-        }
-
-        @Override
-        public void onRegister(BazaarUtilsExtensionContext context) {
-            order.add(context.modId() + ":B");
-        }
+        private AlphaSecondExtension(List<String> order) { this.order = order; }
+        @Override public int priority() { return 10; }
+        @Override public void onRegister(BazaarUtilsExtensionContext context) { order.add(context.modId() + ":B"); }
     }
 
     private static final class ZetaExtension implements BazaarUtilsExtension {
         private final List<String> order;
-
-        private ZetaExtension(List<String> order) {
-            this.order = order;
-        }
-
-        @Override
-        public int priority() {
-            return 10;
-        }
-
-        @Override
-        public void onRegister(BazaarUtilsExtensionContext context) {
-            order.add(context.modId() + ":Z");
-        }
+        private ZetaExtension(List<String> order) { this.order = order; }
+        @Override public int priority() { return 10; }
+        @Override public void onRegister(BazaarUtilsExtensionContext context) { order.add(context.modId() + ":Z"); }
     }
 }

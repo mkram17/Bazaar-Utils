@@ -4,10 +4,13 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -45,30 +48,56 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
     private @Nullable MockedStatic<ProfileKey> profileKeyMock;
     private @Nullable MockedStatic<ProfileFlagsStorage> profileFlagsMock;
     private @Nullable MockedStatic<Minecraft> minecraftMock;
+    private @Nullable MinecraftClientFixture borrowedClientFixture;
 
     public ProfileSessionFixture() {
-        this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true);
+        this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true, null);
     }
 
     public ProfileSessionFixture(@NotNull ProfileKey primaryProfile) {
-        this(primaryProfile, true);
+        this(primaryProfile, true, null);
     }
 
-    private ProfileSessionFixture(@NotNull ProfileKey primaryProfile, boolean startImmediately) {
+    public ProfileSessionFixture(@NotNull MinecraftClientFixture clientFixture) {
+        this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true, clientFixture);
+    }
+
+    private ProfileSessionFixture(
+            @NotNull ProfileKey primaryProfile,
+            boolean startImmediately,
+            @Nullable MinecraftClientFixture borrowedClientFixture
+    ) {
         this.initialProfile = primaryProfile;
         this.fallbackUuid = primaryProfile.playerUuid();
         this.activeProfile = primaryProfile;
+        this.borrowedClientFixture = borrowedClientFixture;
         if (startImmediately) {
             start();
         }
     }
 
     public static @NotNull ProfileSessionFixture extension() {
-        return new ProfileSessionFixture(RequestFixtures.profile(DEFAULT_PROFILE_NAME), false);
+        return new ProfileSessionFixture(RequestFixtures.profile(DEFAULT_PROFILE_NAME), false, null);
     }
 
     public static @NotNull ProfileSessionFixture extension(@NotNull ProfileKey primaryProfile) {
-        return new ProfileSessionFixture(primaryProfile, false);
+        return new ProfileSessionFixture(primaryProfile, false, null);
+    }
+
+    public static @NotNull ProfileSessionFixture extension(@NotNull MinecraftClientFixture clientFixture) {
+        return new ProfileSessionFixture(RequestFixtures.profile(DEFAULT_PROFILE_NAME), false, clientFixture);
+    }
+
+    public @NotNull ProfileSessionFixture attachTo(@NotNull MinecraftClientFixture clientFixture) {
+        this.borrowedClientFixture = clientFixture;
+        if (profileKeyMock != null) {
+            if (minecraftMock != null) {
+                FixtureCleanup.closeSafely(minecraftMock);
+                minecraftMock = null;
+            }
+            configureBorrowedClient(clientFixture);
+        }
+        return this;
     }
 
     // ── Public API ────────────────────────────────────────────────────────
@@ -79,11 +108,23 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         try {
             this.profileKeyMock = mockProfileKey();
             this.profileFlagsMock = mockProfileFlagsStorage();
-            this.minecraftMock = mockMinecraft();
+            if (borrowedClientFixture != null) {
+                configureBorrowedClient(borrowedClientFixture);
+            } else {
+                this.minecraftMock = mockMinecraft();
+            }
         } catch (Throwable failure) {
             close();
             throw failure;
         }
+    }
+
+    public @NotNull Inventory withStubPlayerInventory() {
+        Inventory inventory = StubContainer.stubPlayerInventory();
+        LocalPlayer localPlayer = Mockito.mock(LocalPlayer.class);
+        Mockito.lenient().when(localPlayer.getInventory()).thenReturn(inventory);
+        setLocalPlayer(localPlayer);
+        return inventory;
     }
 
     public @NotNull ProfileKey requireActiveProfile() {
@@ -214,6 +255,16 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
             if (!mock.isClosed()) mock.close();
             throw failure;
         }
+    }
+
+    private void configureBorrowedClient(@NotNull MinecraftClientFixture clientFixture) {
+        if (!clientFixture.isStarted()) {
+            clientFixture.start();
+        }
+        clientFixture.withGameProfile(
+                () -> activeProfile != null ? activeProfile.playerUuid() : fallbackUuid,
+                () -> playerName);
+        this.minecraftClient = clientFixture.client();
     }
 
     private MockedStatic<Minecraft> mockMinecraft() {

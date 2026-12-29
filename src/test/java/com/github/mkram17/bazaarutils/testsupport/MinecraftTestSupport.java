@@ -32,6 +32,12 @@ public final class MinecraftTestSupport {
         }
     }
 
+    public static void ensureSessionTimerStarted() {
+        if (TimeUtil.getModInitEpochMs() == 0L) {
+            TimeUtil.ON_INIT.onModuleInit();
+        }
+    }
+
     public static void resetSessionTimer() {
         try {
             Field epochField = TimeUtil.class.getDeclaredField("modInitEpochMs");

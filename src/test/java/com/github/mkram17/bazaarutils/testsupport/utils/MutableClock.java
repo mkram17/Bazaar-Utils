@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.testsupport.utils;
 
+import com.google.common.base.Ticker;
 import org.jetbrains.annotations.NotNull;
 
 import java.time.Clock;
@@ -7,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Deterministic UTC {@link Clock} for testing time-based buffering, expiry, and throttling
@@ -42,6 +44,16 @@ public final class MutableClock extends Clock {
     public @NotNull MutableClock set(@NotNull Instant instant) {
         this.current = instant;
         return this;
+    }
+
+    public @NotNull Ticker asTicker() {
+        return new Ticker() {
+            @Override
+            public long read() {
+                Instant now = current;
+                return TimeUnit.SECONDS.toNanos(now.getEpochSecond()) + now.getNano();
+            }
+        };
     }
 
     @Override
