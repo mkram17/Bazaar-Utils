@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 
 import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 
 import net.minecraft.client.gui.screens.Screen;
@@ -93,6 +94,6 @@ public interface ScreenType extends Predicate<Screen> {
     static Predicate<Screen> hasSlot(SlotSpec spec) {
         return screen -> screen instanceof AbstractContainerScreen<?> container
                 && container.getMenu() instanceof ChestMenu chest
-                && spec.resolve(chest.getContainer()).isPresent();
+                && spec.resolve(ContainerManager.authoritative(chest)).isPresent();
     }
 }

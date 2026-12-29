@@ -119,7 +119,7 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
          * vanilla's {@code if (slot != null) slotId = slot.index;} cannot clobber the remap.
          */
         public void remapSlot(int newMenuSlotId) {
-            this.interaction = this.interaction.withSlot(resolveSlot(screen, newMenuSlotId), newMenuSlotId);
+            this.interaction = this.interaction.withSlot(screen.getMenu(), resolveSlot(screen, newMenuSlotId), newMenuSlotId);
         }
 
         public boolean isRemapped() {
