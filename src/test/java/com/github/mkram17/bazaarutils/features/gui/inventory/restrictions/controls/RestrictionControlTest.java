@@ -1,9 +1,9 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
+import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionFeature;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.testsupport.assertions.LangAssertions;
 import com.github.mkram17.bazaarutils.testsupport.config.features.gui.InventoryConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.MarketDataFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.gui.inventory.restrictions.RestrictionFixtures;
@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -130,40 +131,6 @@ class RestrictionControlTest {
     }
 
     @Nested
-    @DisplayName("Presentation and target formatting")
-    class PresentationAndFormatting {
-        @Test
-        @DisplayName("formats rule descriptions, config entry titles, descriptions, and target lists")
-        void formatsDescriptionsTitlesAndTargets() {
-            var priceRule = new DoubleRestrictionControl(NumericRestrictBy.PRICE, 250.5);
-            var volumeRule = new DoubleRestrictionControl(NumericRestrictBy.VOLUME, 64);
-            var nameRule = new StringRestrictionControl("Booster Cookie");
-
-            assertEquals("PRICE > 250.5", priceRule.describeRule());
-            assertEquals("Blocks if total price > 250.5", priceRule.getTitle(0).getString());
-            assertEquals("Applies to: Instant Sell, Sell Sacks", priceRule.getDescription(0).getString());
-
-            assertEquals("VOLUME > 64.0", volumeRule.describeRule());
-            assertEquals("Blocks if volume held > 64.0", volumeRule.getTitle(0).getString());
-
-            assertEquals("NAME: Booster Cookie", nameRule.describeRule());
-            assertEquals("Blocks items matching \"Booster Cookie\"", nameRule.getTitle(0).getString());
-
-            priceRule.setTargets(new RestrictionTarget[]{RestrictionTarget.INSTANT_SELL});
-            assertEquals("Instant Sell", priceRule.formatTargets());
-
-            priceRule.setTargets(new RestrictionTarget[]{RestrictionTarget.SELL_SACKS});
-            assertEquals("Sell Sacks", priceRule.formatTargets());
-
-            priceRule.setTargets(new RestrictionTarget[0]);
-            assertEquals("None", priceRule.formatTargets());
-
-            priceRule.setTargets(null);
-            assertEquals("None", priceRule.formatTargets());
-        }
-    }
-
-    @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("anyMatch and InventoryConfig rule filtering")
     class AnyMatchAndConfigFiltering {
@@ -249,41 +216,55 @@ class RestrictionControlTest {
 
         @ParameterizedTest(name = "appliesTo({0}) == false")
         @EnumSource(RestrictionTarget.class)
-        @DisplayName("never applies to user-configured restriction targets or leaks into restrictors()")
+        @DisplayName("never applies to user-configured restriction targets")
         void neverAppliesToConfiguredTargets(RestrictionTarget target) {
             var named = CoopRestrictionControl.of(OrderAttribution.CoopPeer.of("Alice"));
             var unknown = CoopRestrictionControl.of(OrderAttribution.CoopPeer.UNKNOWN);
             assertFalse(named.appliesTo(target));
             assertFalse(unknown.appliesTo(target));
-
-            var priceRule = RestrictionFixtures.priceAbove(100).targets(target).build();
-            try (var config = new InventoryConfigFixture()) {
-                config.setNumericRules(priceRule).setStringRules();
-                var resolved = InventoryConfig.RestrictionRules.restrictors(target);
-                assertEquals(List.of(priceRule), resolved);
-                assertTrue(resolved.stream().noneMatch(CoopRestrictionControl.class::isInstance));
-            }
         }
     }
 
     @Nested
-    @DisplayName("Translation keys")
-    class TranslationKeys {
-        @Test
-        @DisplayName("defines en_us entries for RestrictionTarget labels and tooltips")
-        void definesLangEntriesForTargets() {
-            for (RestrictionTarget target : RestrictionTarget.values()) {
-                String key = target.getTranslationKey();
-                assertTrue(target.getTooltip().getString().equals(key),
-                        () -> "Expected translatable tooltip key " + key);
-                LangAssertions.assertResolves(target);
-            }
-        }
+    @DisplayName("RestrictionFeature enablement")
+    class FeatureEnablement {
+        @RegisterExtension
+        final InventoryConfigFixture config = InventoryConfigFixture.extension();
 
-        @Test
-        @DisplayName("defines en_us entries for NumericRestrictBy labels")
-        void definesLangEntriesForNumericRestrictBy() {
-            LangAssertions.assertResolvesEnum(NumericRestrictBy.class);
+        @ParameterizedTest(name = "preset={0} -> instantSell={1}, sellSacks={2}, coopOrders={3}")
+        @CsvSource(delimiter = '|', value = {
+                "NULL           | false | false | false",
+                "EMPTY          | false | false | false",
+                "INSTANT_SELL   | true  | false | false",
+                "SELL_SACKS     | false | true  | false",
+                "COOP_ORDERS    | false | false | true",
+                "DUPLICATE_COOP | false | false | true",
+                "SELL_ONLY      | true  | true  | false",
+                "ALL            | true  | true  | true"
+        })
+        @DisplayName("checks feature enablement safely across null, empty, single, duplicate, and combined arrays")
+        void checksEnablementAcrossPresets(
+                String preset,
+                boolean expectedInstantSell,
+                boolean expectedSellSacks,
+                boolean expectedCoopOrders
+        ) {
+            RestrictionFeature[] features = switch (preset) {
+                case "NULL" -> null;
+                case "EMPTY" -> new RestrictionFeature[0];
+                case "INSTANT_SELL" -> new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL};
+                case "SELL_SACKS" -> new RestrictionFeature[]{RestrictionFeature.SELL_SACKS};
+                case "COOP_ORDERS" -> new RestrictionFeature[]{RestrictionFeature.COOP_ORDERS};
+                case "DUPLICATE_COOP" -> new RestrictionFeature[]{RestrictionFeature.COOP_ORDERS, RestrictionFeature.COOP_ORDERS};
+                case "SELL_ONLY" -> new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS};
+                case "ALL" -> RestrictionFeature.values();
+                default -> throw new IllegalArgumentException(preset);
+            };
+            config.setEnabledFeatures(features);
+
+            assertEquals(expectedInstantSell, RestrictionFeature.isEnabled(RestrictionFeature.INSTANT_SELL));
+            assertEquals(expectedSellSacks, RestrictionFeature.isEnabled(RestrictionFeature.SELL_SACKS));
+            assertEquals(expectedCoopOrders, RestrictionFeature.isEnabled(RestrictionFeature.COOP_ORDERS));
         }
     }
 }

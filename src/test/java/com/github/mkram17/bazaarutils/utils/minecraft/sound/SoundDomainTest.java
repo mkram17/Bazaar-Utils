@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.sound;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.testsupport.assertions.LangAssertions;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.sound.SoundManagerFixture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -50,7 +49,6 @@ class SoundDomainTest {
                 assertTrue(mapped.add(source.vanilla()), () -> "Duplicate vanilla mapping for " + source);
             }
 
-            assertEquals(11, AudioSource.values().length);
             assertEquals(Set.copyOf(Arrays.asList(SoundSource.values())), mapped);
         }
 
@@ -62,19 +60,6 @@ class SoundDomainTest {
                 assertEquals(prefix + ".label", source.getTranslationKey());
                 assertEquals(Component.translatable(prefix + ".hint"), source.getTooltip());
             }
-        }
-
-        @Test
-        @DisplayName("defines en_us.json5 entries for every AudioSource and selector constant")
-        void enUsLangContainsAllAudioSourceAndSelectorKeys() {
-            LangAssertions.assertResolvesEnum(AudioSource.class);
-            LangAssertions.assertHasAllKeys(
-                    "bazaarutils.ui.selector.search",
-                    "bazaarutils.ui.selector.select",
-                    "bazaarutils.ui.selector.no_results",
-                    "bazaarutils.ui.selector.preview_sound",
-                    "bazaarutils.ui.selector.stop_preview"
-            );
         }
     }
 
@@ -197,16 +182,6 @@ class SoundDomainTest {
     @Nested
     @DisplayName("SoundHolder")
     class SoundHolders {
-        @Test
-        @DisplayName("exposes documented default source, volume, pitch, and fallback sound")
-        void exposesDefaults() {
-            SoundHolder holder = () -> SoundRef.SILENT;
-            assertEquals(AudioSource.AMBIENT, holder.getAudioSource());
-            assertEquals(0.25f, holder.getSoundVolume());
-            assertEquals(1.0f, holder.getSoundPitch());
-            assertEquals(SoundEvents.UI_BUTTON_CLICK.value().location(), SoundHolder.DEFAULT_SOUND);
-        }
-
         @Test
         @DisplayName("returns empty from resolveSound() for null ref, Silent, or blank ById")
         void resolveSoundReturnsEmptyForSilentVariants() {

@@ -36,12 +36,17 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -52,9 +57,9 @@ import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("unit")
 @DisplayName("en_us.json5 lang integrity")
 class EnUsLangIntegrityTest {
     private static final Set<Class<?>> NON_TRANSLATABLE_ENUM_ALLOWLIST = Set.of(
@@ -92,9 +97,14 @@ class EnUsLangIntegrityTest {
             "bazaarutils.config.general.reset.confirm.message"
     );
 
+    private record ConfigKeyScan(Set<String> referenced, List<String> violations) {}
+
+    private static ConfigKeyScan configKeyScan;
+
     @BeforeAll
     static void bootstrapMinecraft() {
         MinecraftTestSupport.bootstrap();
+        configKeyScan = scanConfigTree(BUConfig.class);
     }
 
     @Test
@@ -107,31 +117,31 @@ class EnUsLangIntegrityTest {
     @Test
     @DisplayName("resolves all ResourcefulConfig annotations and enforces enum Translatable coverage")
     void validatesConfigTree() {
-        Set<String> referenced = new TreeSet<>();
-        Set<Class<?>> visited = new HashSet<>();
-        collectConfigClassKeys(BUConfig.class, referenced, visited);
-        assertFalse(referenced.isEmpty());
+        assertFalse(configKeyScan.referenced().isEmpty());
+        assertEquals(
+                List.of(),
+                configKeyScan.violations(),
+                () -> "Config lang integrity violations:\n- " + String.join("\n- ", configKeyScan.violations()));
     }
 
-    @Test
+    @ParameterizedTest(name = "locale={0}")
+    @ValueSource(strings = {"", "tr-TR"})
     @DisplayName("resolves all Translatable enums cleanly, including Turkish locale independence")
-    void validatesAllTranslatableEnums() {
+    void validatesAllTranslatableEnums(String localeTag) {
         Locale previous = Locale.getDefault();
         try {
-            for (Locale locale : List.of(Locale.ROOT, Locale.forLanguageTag("tr-TR"))) {
-                Locale.setDefault(locale);
-                for (Class<? extends Enum<?>> enumType : TRANSLATABLE_ENUMS) {
-                    assertTrue(
-                            Translatable.class.isAssignableFrom(enumType),
-                            () -> enumType.getName() + " must implement Translatable");
-                    for (Enum<?> constant : enumType.getEnumConstants()) {
-                        Translatable translatable = (Translatable) constant;
-                        LangAssertions.assertResolves(translatable);
-                        if (constant instanceof TooltipProvider provider) {
-                            Component tooltip = provider.getTooltip();
-                            if (tooltip != null && tooltip.getContents() instanceof TranslatableContents contents) {
-                                LangAssertions.assertHasKey(contents.getKey());
-                            }
+            Locale.setDefault(localeTag.isEmpty() ? Locale.ROOT : Locale.forLanguageTag(localeTag));
+            for (Class<? extends Enum<?>> enumType : TRANSLATABLE_ENUMS) {
+                assertTrue(
+                        Translatable.class.isAssignableFrom(enumType),
+                        () -> enumType.getName() + " must implement Translatable");
+                for (Enum<?> constant : enumType.getEnumConstants()) {
+                    Translatable translatable = (Translatable) constant;
+                    LangAssertions.assertResolves(translatable);
+                    if (constant instanceof TooltipProvider provider) {
+                        Component tooltip = provider.getTooltip();
+                        if (tooltip != null && tooltip.getContents() instanceof TranslatableContents contents) {
+                            LangAssertions.assertHasKey(contents.getKey());
                         }
                     }
                 }
@@ -183,9 +193,7 @@ class EnUsLangIntegrityTest {
     void containsZeroOrphanKeys() {
         Map<String, JsonElement> entries = LangAssertions.enUsEntries();
         Set<String> referenced = new TreeSet<>(NON_ANNOTATION_PLAIN_KEYS);
-
-        Set<Class<?>> visited = new HashSet<>();
-        collectConfigClassKeys(BUConfig.class, referenced, visited);
+        referenced.addAll(configKeyScan.referenced());
 
         for (Class<? extends Enum<?>> enumType : TRANSLATABLE_ENUMS) {
             for (Enum<?> constant : enumType.getEnumConstants()) {
@@ -221,9 +229,23 @@ class EnUsLangIntegrityTest {
 
     // ── Reflective Config Walker ──────────────────────────────────────────
 
-    private static void collectConfigClassKeys(
+    private static ConfigKeyScan scanConfigTree(@NotNull Class<?> rootConfigClass) {
+        Map<String, JsonElement> entries = LangAssertions.enUsEntries();
+        Set<String> referenced = new TreeSet<>();
+        List<String> violations = new ArrayList<>();
+        Set<Class<?>> visited = new HashSet<>();
+        scanConfigClass(rootConfigClass, entries, referenced, violations, visited);
+        return new ConfigKeyScan(
+                Collections.unmodifiableSet(referenced),
+                List.copyOf(violations)
+        );
+    }
+
+    private static void scanConfigClass(
             @NotNull Class<?> configClass,
+            @NotNull Map<String, JsonElement> entries,
             @NotNull Set<String> referenced,
+            @NotNull List<String> violations,
             @NotNull Set<Class<?>> visited
     ) {
         if (!visited.add(configClass)) {
@@ -236,78 +258,72 @@ class EnUsLangIntegrityTest {
         ConfigInfo info = configClass.getAnnotation(ConfigInfo.class);
         if (info != null) {
             if (!info.titleTranslation().isBlank()) {
-                LangAssertions.assertHasPlainKey(info.titleTranslation());
-                referenced.add(info.titleTranslation());
+                recordPlainKey(info.titleTranslation(), entries, referenced, violations);
             }
             if (!info.descriptionTranslation().isBlank()) {
-                LangAssertions.assertHasKey(info.descriptionTranslation());
-                referenced.add(info.descriptionTranslation());
+                recordKey(info.descriptionTranslation(), entries, referenced, violations);
             }
             for (ConfigInfo.Link link : info.links()) {
                 if (!link.textTranslation().isBlank()) {
-                    LangAssertions.assertHasPlainKey(link.textTranslation());
-                    referenced.add(link.textTranslation());
+                    recordPlainKey(link.textTranslation(), entries, referenced, violations);
                 }
             }
         }
 
         for (Field field : configClass.getDeclaredFields()) {
+            String fieldRef = configClass.getSimpleName() + "." + field.getName();
             ConfigOption.Separator separator = field.getAnnotation(ConfigOption.Separator.class);
             ConfigEntry entry = field.getAnnotation(ConfigEntry.class);
             if (separator != null) {
-                assertFalse(
-                        field.isAnnotationPresent(ConfigOption.Hidden.class),
-                        () -> "@ConfigOption.Separator must live on the first real field, not a hidden dummy field: "
-                                + configClass.getSimpleName() + "." + field.getName());
-                assertFalse(
-                        separator.value().isBlank(),
-                        () -> "Blank @ConfigOption.Separator value on " + configClass.getSimpleName() + "." + field.getName());
-                assertTrue(
-                        separator.value().endsWith(".separator.label"),
-                        () -> "@ConfigOption.Separator value must end with \".separator.label\" on "
-                                + configClass.getSimpleName() + "." + field.getName() + ", got: " + separator.value());
-                assertFalse(
-                        separator.value().equals(entry != null ? entry.translation() : ""),
-                        () -> "@ConfigOption.Separator value must not reuse its field's @ConfigEntry translation on "
-                                + configClass.getSimpleName() + "." + field.getName() + ": " + separator.value());
-                LangAssertions.assertHasPlainKey(separator.value());
-                referenced.add(separator.value());
+                if (field.isAnnotationPresent(ConfigOption.Hidden.class)) {
+                    violations.add("@ConfigOption.Separator must live on the first real field, not a hidden dummy field: " + fieldRef);
+                }
+                if (separator.value().isBlank()) {
+                    violations.add("Blank @ConfigOption.Separator value on " + fieldRef);
+                } else {
+                    if (!separator.value().endsWith(".separator.label")) {
+                        violations.add("@ConfigOption.Separator value must end with \".separator.label\" on "
+                                + fieldRef + ", got: " + separator.value());
+                    }
+                    if (separator.value().equals(entry != null ? entry.translation() : "")) {
+                        violations.add("@ConfigOption.Separator value must not reuse its field's @ConfigEntry translation on "
+                                + fieldRef + ": " + separator.value());
+                    }
+                    recordPlainKey(separator.value(), entries, referenced, violations);
+                }
                 if (!separator.description().isBlank()) {
-                    assertTrue(
-                            separator.description().endsWith(".separator.hint"),
-                            () -> "@ConfigOption.Separator description must end with \".separator.hint\" on "
-                                    + configClass.getSimpleName() + "." + field.getName() + ", got: " + separator.description());
-                    LangAssertions.assertHasKey(separator.description());
-                    referenced.add(separator.description());
+                    if (!separator.description().endsWith(".separator.hint")) {
+                        violations.add("@ConfigOption.Separator description must end with \".separator.hint\" on "
+                                + fieldRef + ", got: " + separator.description());
+                    }
+                    recordKey(separator.description(), entries, referenced, violations);
                 }
             }
 
             ConfigButton button = field.getAnnotation(ConfigButton.class);
             if (button != null) {
-                assertFalse(
-                        button.title().isBlank(),
-                        () -> "Blank @ConfigButton title on " + configClass.getSimpleName() + "." + field.getName());
-                assertFalse(
-                        button.text().isBlank(),
-                        () -> "Blank @ConfigButton text on " + configClass.getSimpleName() + "." + field.getName());
-                LangAssertions.assertHasPlainKey(button.title());
-                LangAssertions.assertHasPlainKey(button.text());
-                referenced.add(button.title());
-                referenced.add(button.text());
+                if (button.title().isBlank()) {
+                    violations.add("Blank @ConfigButton title on " + fieldRef);
+                } else {
+                    recordPlainKey(button.title(), entries, referenced, violations);
+                }
+                if (button.text().isBlank()) {
+                    violations.add("Blank @ConfigButton text on " + fieldRef);
+                } else {
+                    recordPlainKey(button.text(), entries, referenced, violations);
+                }
 
                 Comment comment = field.getAnnotation(Comment.class);
                 if (comment != null) {
-                    assertTrue(
-                            comment.translation().isBlank(),
-                            () -> "@ConfigButton ignores Comment.translation() on "
-                                    + configClass.getSimpleName() + "." + field.getName()
-                                    + "; put the key in Comment.value()");
-                    assertFalse(
-                            comment.value().isBlank(),
-                            () -> "Blank @Comment value on @ConfigButton "
-                                    + configClass.getSimpleName() + "." + field.getName());
-                    LangAssertions.assertHasKey(comment.value());
-                    referenced.add(comment.value());
+                    if (!comment.translation().isBlank()) {
+                        violations.add("@ConfigButton ignores Comment.translation() on "
+                                + fieldRef + "; put the key in Comment.value()");
+                    }
+                    if (comment.value().isBlank()) {
+                        violations.add("Blank @Comment value on @ConfigButton " + fieldRef);
+                    } else {
+                        recordKey(comment.value(), entries, referenced, violations);
+                    }
                 }
                 continue;
             }
@@ -317,19 +333,19 @@ class EnUsLangIntegrityTest {
             }
 
             if (!field.isAnnotationPresent(ConfigOption.Hidden.class)) {
-                assertFalse(
-                        entry.translation().isBlank(),
-                        () -> "Missing @ConfigEntry.translation on " + configClass.getSimpleName() + "." + field.getName());
-                LangAssertions.assertHasPlainKey(entry.translation());
-                referenced.add(entry.translation());
+                if (entry.translation().isBlank()) {
+                    violations.add("Missing @ConfigEntry.translation on " + fieldRef);
+                } else {
+                    recordPlainKey(entry.translation(), entries, referenced, violations);
+                }
 
                 Comment comment = field.getAnnotation(Comment.class);
                 if (comment != null) {
-                    assertFalse(
-                            comment.translation().isBlank(),
-                            () -> "Missing @Comment.translation on " + configClass.getSimpleName() + "." + field.getName());
-                    LangAssertions.assertHasKey(comment.translation());
-                    referenced.add(comment.translation());
+                    if (comment.translation().isBlank()) {
+                        violations.add("Missing @Comment.translation on " + fieldRef);
+                    } else {
+                        recordKey(comment.translation(), entries, referenced, violations);
+                    }
                 }
             }
 
@@ -337,22 +353,21 @@ class EnUsLangIntegrityTest {
             if (fieldType.isArray() && fieldType.getComponentType().isEnum()) {
                 if (!field.isAnnotationPresent(ConfigOption.Draggable.class)) {
                     ConfigOption.Select select = field.getAnnotation(ConfigOption.Select.class);
-                    assertNotNull(
-                            select,
-                            () -> "Non-draggable Enum[] field must declare @ConfigOption.Select: "
-                                    + configClass.getSimpleName() + "." + field.getName());
-                    LangAssertions.assertHasPlainKey(select.value());
-                    referenced.add(select.value());
+                    if (select == null) {
+                        violations.add("Non-draggable Enum[] field must declare @ConfigOption.Select: " + fieldRef);
+                    } else {
+                        recordPlainKey(select.value(), entries, referenced, violations);
+                    }
                 }
-                assertEnumTypeTranslatable(fieldType.getComponentType(), configClass, field);
+                checkEnumTypeTranslatable(fieldType.getComponentType(), fieldRef, violations);
             } else if (fieldType.isEnum()) {
-                assertEnumTypeTranslatable(fieldType, configClass, field);
+                checkEnumTypeTranslatable(fieldType, fieldRef, violations);
             } else if (fieldType.isAnnotationPresent(ConfigObject.class)) {
-                collectConfigClassKeys(fieldType, referenced, visited);
+                scanConfigClass(fieldType, entries, referenced, violations, visited);
             } else if (List.class.isAssignableFrom(fieldType)) {
                 Class<?> elementType = resolveListElementType(field);
                 if (elementType != null && elementType.isAnnotationPresent(ConfigObject.class)) {
-                    collectConfigClassKeys(elementType, referenced, visited);
+                    scanConfigClass(elementType, entries, referenced, violations, visited);
                 }
             }
         }
@@ -360,30 +375,75 @@ class EnUsLangIntegrityTest {
         Config rootConfig = configClass.getAnnotation(Config.class);
         if (rootConfig != null) {
             for (Class<?> category : rootConfig.categories()) {
-                collectConfigClassKeys(category, referenced, visited);
+                scanConfigClass(category, entries, referenced, violations, visited);
             }
         }
 
         Category categoryAnnotation = configClass.getAnnotation(Category.class);
         if (categoryAnnotation != null) {
             for (Class<?> subCategory : categoryAnnotation.categories()) {
-                collectConfigClassKeys(subCategory, referenced, visited);
+                scanConfigClass(subCategory, entries, referenced, violations, visited);
             }
         }
     }
 
-    private static void assertEnumTypeTranslatable(
+    private static void recordKey(
+            @NotNull String key,
+            @NotNull Map<String, JsonElement> entries,
+            @NotNull Set<String> referenced,
+            @NotNull List<String> violations
+    ) {
+        referenced.add(key);
+        JsonElement value = entries.get(key);
+        if (value == null) {
+            violations.add("Missing lang key in assets/bazaarutils/lang/en_us.json5: \"" + key + "\"");
+        } else if (value.isJsonPrimitive()) {
+            if (!value.getAsJsonPrimitive().isString()) {
+                violations.add("Lang key \"" + key + "\" must be a string or rich component, got: " + value);
+            } else if (value.getAsString().isBlank()) {
+                violations.add("Lang key \"" + key + "\" must not be blank");
+            }
+        } else if (value.isJsonArray()) {
+            if (value.getAsJsonArray().isEmpty()) {
+                violations.add("Rich translation array for \"" + key + "\" must not be empty");
+            }
+        } else if (value.isJsonObject()) {
+            if (value.getAsJsonObject().isEmpty()) {
+                violations.add("Rich translation object for \"" + key + "\" must not be empty");
+            }
+        } else {
+            violations.add("Unsupported JSON value for lang key \"" + key + "\": " + value);
+        }
+    }
+
+    private static void recordPlainKey(
+            @NotNull String key,
+            @NotNull Map<String, JsonElement> entries,
+            @NotNull Set<String> referenced,
+            @NotNull List<String> violations
+    ) {
+        referenced.add(key);
+        JsonElement value = entries.get(key);
+        if (value == null) {
+            violations.add("Missing plain lang key in assets/bazaarutils/lang/en_us.json5: \"" + key + "\"");
+        } else if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            violations.add("Lang key \"" + key + "\" must be a plain string (not a rich component), got: " + value);
+        } else if (value.getAsString().isBlank()) {
+            violations.add("Plain lang key \"" + key + "\" must not be blank");
+        }
+    }
+
+    private static void checkEnumTypeTranslatable(
             @NotNull Class<?> enumType,
-            @NotNull Class<?> owner,
-            @NotNull Field field
+            @NotNull String fieldRef,
+            @NotNull List<String> violations
     ) {
         if (NON_TRANSLATABLE_ENUM_ALLOWLIST.contains(enumType)) {
             return;
         }
-        assertTrue(
-                Translatable.class.isAssignableFrom(enumType),
-                () -> "Config-exposed enum " + enumType.getName() + " on "
-                        + owner.getSimpleName() + "." + field.getName() + " must implement Translatable");
+        if (!Translatable.class.isAssignableFrom(enumType)) {
+            violations.add("Config-exposed enum " + enumType.getName() + " on " + fieldRef + " must implement Translatable");
+        }
     }
 
     private static Class<?> resolveListElementType(@NotNull Field field) {

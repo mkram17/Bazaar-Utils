@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
-import com.github.mkram17.bazaarutils.testsupport.assertions.LangAssertions;
 import com.github.mkram17.bazaarutils.testsupport.utils.update.UpdateFixtures;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.metadata.ModOrigin;
@@ -153,7 +152,7 @@ class UpdateDomainTest {
     }
 
     @Nested
-    @DisplayName("UpdateChannel & localization")
+    @DisplayName("UpdateChannel")
     class UpdateChannelAndLangTests {
         @ParameterizedTest(name = "installed={0} -> auto effective={1}")
         @CsvSource(delimiter = '|', value = {
@@ -176,21 +175,6 @@ class UpdateDomainTest {
             assertEquals(UpdateChannel.Tier.STABLE, UpdateChannel.Tier.fromGithubRelease(UpdateFixtures.semver("1.0.0"), false));
             assertEquals(Set.of(UpdateChannel.Tier.STABLE), UpdateChannel.STABLE.allowedTiers(UpdateFixtures.semver("1.0.0-alpha.1")));
             assertEquals(Set.of(UpdateChannel.Tier.STABLE, UpdateChannel.Tier.RC, UpdateChannel.Tier.BETA), UpdateChannel.BETA.allowedTiers(UpdateFixtures.semver("1.0.0")));
-        }
-
-        @Test
-        void enUsContainsAllUpdateChannelTranslationKeys() {
-            LangAssertions.assertResolvesEnum(UpdateChannel.class);
-            for (UpdateChannel channel : UpdateChannel.values()) {
-                assertEquals(
-                        "bazaarutils.update.channel." + channel.name().toLowerCase(java.util.Locale.ROOT) + ".label",
-                        channel.getTranslationKey()
-                );
-            }
-            LangAssertions.assertHasAllKeys(
-                    "bazaarutils.config.general.update_channel.label",
-                    "bazaarutils.config.general.update_channel.hint"
-            );
         }
     }
 
