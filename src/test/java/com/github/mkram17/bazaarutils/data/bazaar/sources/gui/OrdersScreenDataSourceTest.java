@@ -84,33 +84,39 @@ class OrdersScreenDataSourceTest {
             37, 38, 39, 40, 41, 42, 43
     };
 
-    @org.junit.jupiter.api.Order(1)
     private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
 
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
+    @org.junit.jupiter.api.Order(1)
     @RegisterExtension
     final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
+    @org.junit.jupiter.api.Order(2)
     @RegisterExtension
     final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
 
+    @org.junit.jupiter.api.Order(3)
     @RegisterExtension
     final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(clockMs::get);
 
+    @org.junit.jupiter.api.Order(4)
     @RegisterExtension
     final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
 
+    @org.junit.jupiter.api.Order(5)
     @RegisterExtension
     final ProfileSessionFixture profile = ProfileSessionFixture.extension();
 
+    @org.junit.jupiter.api.Order(6)
     @RegisterExtension
     final OrderRequestBufferFixture outbox = OrderRequestBufferFixture.extension(clockMs::get, orderStore);
 
+    @org.junit.jupiter.api.Order(7)
     @RegisterExtension
     final BazaarScreenFixture screen = BazaarScreenFixture.extension();
+
+    @org.junit.jupiter.api.Order(8)
+    @RegisterExtension
+    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
     private final Map<String, String> products = new LinkedHashMap<>();
 

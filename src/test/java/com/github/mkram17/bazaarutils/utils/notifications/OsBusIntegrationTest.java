@@ -2,17 +2,11 @@ package com.github.mkram17.bazaarutils.utils.notifications;
 
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.features.notification.order.OrderNotificationTopic;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
@@ -27,8 +21,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
+@Tag("unit")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("NotificationBus.OsBus native delivery")
 class OsBusIntegrationTest {
@@ -36,21 +29,6 @@ class OsBusIntegrationTest {
             .batchKey("os-bus")
             .label("os-bus-subject")
             .build();
-
-    @Order(1)
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @Order(2)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
-
-    @BeforeAll
-    static void bootstrap() {
-        MinecraftTestSupport.bootstrap();
-    }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 

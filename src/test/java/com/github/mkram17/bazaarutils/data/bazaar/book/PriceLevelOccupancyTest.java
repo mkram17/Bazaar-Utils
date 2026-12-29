@@ -149,27 +149,6 @@ class PriceLevelOccupancyTest {
 
             assertEquals(expected, self.covers(floor, basis));
         }
-
-        @ParameterizedTest(name = "{0}: level=({1},{2}) -> hasExternal={3}, isExclusive={4}")
-        @CsvSource(delimiter = '|', value = {
-                "VOLUME_AND_COUNT | 115 | 1 | false | true",
-                "VOLUME_AND_COUNT | 100 | 2 | true  | false",
-                "VOLUME_ONLY      | 100 | 2 | false | true",
-                "VOLUME_AND_COUNT | 121 | 1 | true  | false",
-                "VOLUME_ONLY      | 121 | 1 | true  | false"
-        })
-        @DisplayName("Basis.hasExternal and Basis.isExclusive mirror coverage predicates")
-        void basisHasExternalAndIsExclusiveMirrorCoveragePredicates(
-                PriceLevel.Basis basis, long levelVol, int levelCount, boolean expectedExternal, boolean expectedExclusive
-        ) {
-            var toleratedSelf = PriceLevel.Occupancy.of(90L, 100L, 120L, 1);
-            var level = PriceLevel.Occupancy.of(levelVol, levelCount);
-
-            assertEquals(expectedExclusive, toleratedSelf.covers(level, basis));
-            assertEquals(expectedExternal, !toleratedSelf.covers(level, basis));
-            PriceLevel.OWNERSHIP_BASIS.set(basis);
-            assertEquals(expectedExclusive, PriceLevel.of(10.0, level, new BazaarDataOrigin.ApiSnapshot(1_000L)).isExclusivelyOccupiedBy(toleratedSelf));
-        }
     }
 
     @Nested

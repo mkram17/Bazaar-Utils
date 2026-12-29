@@ -27,6 +27,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -55,12 +56,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("headless-runtime")
 @DisplayName("UpdateManager & UpdateCommand")
 class UpdateManagerAndCommandTest {
+    @Order(1)
     @RegisterExtension
     final FabricRuntimeFixture fabric = FabricRuntimeFixture.extension();
 
+    @Order(2)
     @RegisterExtension
     final PlayerChatFixture chat = PlayerChatFixture.extension();
 
+    @Order(3)
     @RegisterExtension
     final UpdateConfigFixture config = UpdateConfigFixture.extension();
 

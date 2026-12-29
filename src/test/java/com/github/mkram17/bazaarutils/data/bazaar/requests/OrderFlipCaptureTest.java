@@ -36,8 +36,11 @@ import static org.mockito.Mockito.when;
 @Tag("headless-runtime")
 @DisplayName("OrderFlipCapture — flip sign parsing and flip rejection aborts")
 class OrderFlipCaptureTest {
-    @org.junit.jupiter.api.Order(1)
     private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
+
+    @org.junit.jupiter.api.Order(1)
+    @RegisterExtension
+    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
     @org.junit.jupiter.api.Order(2)
     @RegisterExtension
@@ -62,9 +65,6 @@ class OrderFlipCaptureTest {
     @org.junit.jupiter.api.Order(7)
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 

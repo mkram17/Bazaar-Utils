@@ -77,7 +77,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-@Tag("unit")
+@Tag("integration")
+@Tag("headless-runtime")
 @DisplayName("InputHelper & SignInputHelper")
 class SignInputHelperTest {
     @org.junit.jupiter.api.Order(1)

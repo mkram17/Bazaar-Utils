@@ -47,8 +47,11 @@ import static org.mockito.Mockito.mock;
 class OrderClaimCaptureTest {
     private static final int ORDER_SLOT = 10;
 
-    @org.junit.jupiter.api.Order(1)
     private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
+
+    @org.junit.jupiter.api.Order(1)
+    @RegisterExtension
+    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
     @org.junit.jupiter.api.Order(2)
     @RegisterExtension
@@ -69,9 +72,6 @@ class OrderClaimCaptureTest {
     @org.junit.jupiter.api.Order(6)
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
     private Inventory playerInventory;
 

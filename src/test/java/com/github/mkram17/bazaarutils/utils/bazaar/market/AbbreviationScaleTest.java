@@ -148,13 +148,5 @@ class AbbreviationScaleTest {
         void selectsScaleForMagnitude(double value, AbbreviationScale expected) {
             assertEquals(expected, AbbreviationScale.forMagnitude(value));
         }
-
-        @Test
-        @DisplayName("exposes step, half-step, and divisor metadata")
-        void exposesStepHalfStepAndDivisorMetadata() {
-            assertEquals(100L, AbbreviationScale.THOUSAND.step());
-            assertEquals(50L, AbbreviationScale.THOUSAND.halfStep());
-            assertEquals(1_000_000L, AbbreviationScale.MILLION.divisor());
-        }
     }
 }

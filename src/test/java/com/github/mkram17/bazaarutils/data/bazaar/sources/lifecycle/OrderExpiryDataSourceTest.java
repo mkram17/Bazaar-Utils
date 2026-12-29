@@ -43,24 +43,27 @@ class OrderExpiryDataSourceTest {
     private static final int ONE_MINUTE_TICKS = 1_200;
     private static final ProfileKey DEFAULT_PROFILE = RequestFixtures.profile("MainProfile");
 
-    @org.junit.jupiter.api.Order(1)
     private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
 
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
+    @org.junit.jupiter.api.Order(1)
     @RegisterExtension
     final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
+    @org.junit.jupiter.api.Order(2)
     @RegisterExtension
     final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
 
+    @org.junit.jupiter.api.Order(3)
     @RegisterExtension
     final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(clockMs::get);
 
+    @org.junit.jupiter.api.Order(4)
     @RegisterExtension
     final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
+
+    @org.junit.jupiter.api.Order(5)
+    @RegisterExtension
+    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 

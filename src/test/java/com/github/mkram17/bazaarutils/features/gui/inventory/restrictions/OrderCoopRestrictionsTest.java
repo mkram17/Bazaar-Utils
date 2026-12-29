@@ -92,8 +92,11 @@ class OrderCoopRestrictionsTest {
     private static final int SETTLED_COLOR = 0xFFEEEEEE;
     private static final int COMPETITIVE_COLOR = 0xFF55FF55;
 
-    @org.junit.jupiter.api.Order(1)
     private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
+
+    @org.junit.jupiter.api.Order(1)
+    @RegisterExtension
+    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
     @org.junit.jupiter.api.Order(2)
     @RegisterExtension
@@ -123,24 +126,27 @@ class OrderCoopRestrictionsTest {
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
+    @org.junit.jupiter.api.Order(9)
     @RegisterExtension
     final InventoryConfigFixture config = InventoryConfigFixture.extension();
 
+    @org.junit.jupiter.api.Order(10)
     @RegisterExtension
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 
+    @org.junit.jupiter.api.Order(11)
     @RegisterExtension
     final VisualItemFixture visualItems = VisualItemFixture.extension();
 
+    @org.junit.jupiter.api.Order(12)
     @RegisterExtension
     final ItemModifiersRegistryFixture modifierRegistry = ItemModifiersRegistryFixture.extension();
 
+    @org.junit.jupiter.api.Order(13)
     @RegisterExtension
     final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
 
+    @org.junit.jupiter.api.Order(14)
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
 

@@ -58,27 +58,31 @@ import static org.junit.jupiter.api.Assertions.*;
 class PageSummaryDataSourceTest {
     private static final ProfileKey PROFILE = RequestFixtures.profile("MainProfile");
 
-    @org.junit.jupiter.api.Order(1)
     private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
 
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
+    @org.junit.jupiter.api.Order(1)
     @RegisterExtension
     final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
+    @org.junit.jupiter.api.Order(2)
     @RegisterExtension
     final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
 
+    @org.junit.jupiter.api.Order(3)
     @RegisterExtension
     final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(clockMs::get);
 
+    @org.junit.jupiter.api.Order(4)
     @RegisterExtension
     final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
 
+    @org.junit.jupiter.api.Order(5)
     @RegisterExtension
     final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
+
+    @org.junit.jupiter.api.Order(6)
+    @RegisterExtension
+    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 

@@ -77,6 +77,7 @@ class SellableApiTest {
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
+    @Order(6)
     @RegisterExtension
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 

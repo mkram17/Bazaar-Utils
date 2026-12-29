@@ -104,7 +104,7 @@ class BazaarDataOriginTest {
     class ExhaustiveDepthBoundaries {
         // Tests data/game-observed variants:
         // - That when we're handling a Page Summary, we only operate/predicate on the maximum of top seven levels shown;
-        // - That when we're handling a Api Snapshot, we only operate/predicate on the maximum of thirty-seven levels it reports on.
+        // - That when we're handling a Api Snapshot, we only operate/predicate on the maximum of thirty levels it reports on.
         @ParameterizedTest(name = "{0} with {1} levels -> exhaustive={2}")
         @CsvSource(delimiter = '|', value = {
                 "PAGE | 0  | true",

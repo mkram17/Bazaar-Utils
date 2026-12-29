@@ -28,7 +28,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
+@Tag("integration")
+@Tag("headless-runtime")
 @DisplayName("PageOrderParser")
 class PageOrderParserTest {
     private static final int CONTAINER_SIZE = 54;

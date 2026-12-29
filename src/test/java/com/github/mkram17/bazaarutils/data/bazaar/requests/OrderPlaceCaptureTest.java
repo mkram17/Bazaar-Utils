@@ -47,8 +47,11 @@ import static org.mockito.Mockito.mock;
 class OrderPlaceCaptureTest {
     private static final int CONFIRM_SLOT = 13;
 
-    @Order(1)
     private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
+
+    @Order(1)
+    @RegisterExtension
+    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
     @Order(2)
     @RegisterExtension
@@ -69,9 +72,6 @@ class OrderPlaceCaptureTest {
     @Order(6)
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 

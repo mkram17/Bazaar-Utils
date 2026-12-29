@@ -67,9 +67,11 @@ class OrderNotificationRenderingTest {
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
+    @org.junit.jupiter.api.Order(3)
     @RegisterExtension
     final ProfileSessionFixture profile = ProfileSessionFixture.extension();
 
+    @org.junit.jupiter.api.Order(4)
     @RegisterExtension
     final NotificationsConfigFixture config = NotificationsConfigFixture.extension();
 

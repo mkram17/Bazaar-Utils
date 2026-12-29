@@ -23,7 +23,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
+@Tag("integration")
+@Tag("headless-runtime")
 @DisplayName("DeveloperTools")
 class DeveloperToolsTest {
     @BeforeAll
