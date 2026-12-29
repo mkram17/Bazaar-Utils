@@ -38,6 +38,12 @@ class CompatRegistryTest {
                     .implName("ACompat")
                     .returning(() -> "alpha-A")
                     .build();
+            CompatEntry<FakeService> laterModId = CompatFixtures.entry(FakeService.class)
+                    .modId("beta")
+                    .priority(10)
+                    .implName("AAFirst")
+                    .returning(() -> "beta-AA")
+                    .build();
             CompatEntry<FakeService> higherPriority = CompatFixtures.entry(FakeService.class)
                     .modId("zeta")
                     .priority(1)
@@ -45,19 +51,30 @@ class CompatRegistryTest {
                     .returning(() -> "zeta-highest")
                     .build();
 
-            CompatRegistry registry = CompatFixtures.registry(
-                    List.of(lateName, earlyName, higherPriority),
-                    Map.of("alpha", CompatFixtures.version("1.0.0"), "zeta", CompatFixtures.version("1.0.0"))
+            Map<String, net.fabricmc.loader.api.Version> versions = Map.of(
+                    "alpha", CompatFixtures.version("1.0.0"),
+                    "beta", CompatFixtures.version("1.0.0"),
+                    "zeta", CompatFixtures.version("1.0.0")
             );
 
-            assertEquals("zeta-highest", registry.get(FakeService.class).orElseThrow().label());
-            assertTrue(registry.get(OtherService.class).isEmpty());
+            CompatRegistry priorityRegistry = CompatFixtures.registry(
+                    List.of(lateName, earlyName, laterModId, higherPriority),
+                    versions
+            );
+            assertEquals("zeta-highest", priorityRegistry.get(FakeService.class).orElseThrow().label());
+            assertTrue(priorityRegistry.get(OtherService.class).isEmpty());
 
-            CompatRegistry tieRegistry = CompatFixtures.registry(
+            CompatRegistry modIdTieRegistry = CompatFixtures.registry(
+                    List.of(laterModId, lateName),
+                    versions
+            );
+            assertEquals("alpha-Z", modIdTieRegistry.get(FakeService.class).orElseThrow().label());
+
+            CompatRegistry implTieRegistry = CompatFixtures.registry(
                     List.of(lateName, earlyName),
-                    Map.of("alpha", CompatFixtures.version("1.0.0"))
+                    versions
             );
-            assertEquals("alpha-A", tieRegistry.get(FakeService.class).orElseThrow().label());
+            assertEquals("alpha-A", implTieRegistry.get(FakeService.class).orElseThrow().label());
         }
 
         @Test

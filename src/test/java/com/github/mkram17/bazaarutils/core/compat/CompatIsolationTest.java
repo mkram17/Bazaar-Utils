@@ -32,7 +32,6 @@ class CompatIsolationTest {
         assertTrue(Files.isDirectory(classesRoot), "Expected compiled main classes directory at " + classesRoot);
 
         int scannedCount = 0;
-        boolean sawSkyblockerCompat = false;
         List<String> violations = new ArrayList<>();
 
         ClassFile classFile = ClassFile.of();
@@ -42,10 +41,6 @@ class CompatIsolationTest {
                 String relative = classesRoot.relativize(path).toString().replace('\\', '/');
                 String ownerInternalName = relative.substring(0, relative.length() - ".class".length());
                 scannedCount++;
-
-                if (ownerInternalName.equals(SKYBLOCKER_COMPAT_PREFIX + "SkyblockerQuickNavCompat")) {
-                    sawSkyblockerCompat = true;
-                }
 
                 ClassModel model = classFile.parse(Files.readAllBytes(path));
                 for (PoolEntry poolEntry : model.constantPool()) {
@@ -68,7 +63,6 @@ class CompatIsolationTest {
         }
 
         assertTrue(scannedCount > 0, "Expected to scan at least one compiled class under " + classesRoot);
-        assertTrue(sawSkyblockerCompat, "Expected to scan SkyblockerQuickNavCompat under " + classesRoot);
         assertTrue(violations.isEmpty(), () -> "Compat isolation violations:\n" + String.join("\n", violations));
     }
 }

@@ -38,7 +38,8 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
+@Tag("integration")
+@Tag("headless-runtime")
 @DisplayName("PagedProfileStorage — multi-profile cached storage and retention policies")
 @ExtendWith(MockitoExtension.class)
 class PagedProfileStorageTest {
