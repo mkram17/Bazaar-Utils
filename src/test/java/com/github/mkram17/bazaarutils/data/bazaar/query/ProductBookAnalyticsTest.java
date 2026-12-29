@@ -13,7 +13,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -29,15 +28,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("ProductBook analytics")
 class ProductBookAnalyticsTest {
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Side routing and book staleness")
     class SideRoutingAndStaleness {
         @ParameterizedTest(name = "{0} -> {1}")
-        @MethodSource("transactionTypeSides")
+        @MethodSource("com.github.mkram17.bazaarutils.data.bazaar.query.ProductBookAnalyticsTest#transactionTypeSides")
         @DisplayName("routes TransactionType to the matching ask/bid ladder")
         void routesTransactionTypeToExpectedLadder(TransactionType txType, PriceType expectedSide) {
             var book = new ProductData("TEST_BOOK").asBook();
@@ -67,18 +64,9 @@ class ProductBookAnalyticsTest {
             assertEquals(2_000L, book.lastUpdatedAt().orElseThrow());
             assertFalse(book.isStale(500L, 2_500L));
         }
-
-        Stream<Arguments> transactionTypeSides() {
-            return Stream.of(
-                    Arguments.of(TransactionType.INSTANT_BUY, PriceType.INSTABUY),
-                    Arguments.of(TransactionType.SELL_OFFER, PriceType.INSTABUY),
-                    Arguments.of(TransactionType.INSTANT_SELL, PriceType.INSTASELL),
-                    Arguments.of(TransactionType.BUY_ORDER, PriceType.INSTASELL));
-        }
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Market spread metrics")
     class MarketSpreadMetrics {
         @Test
@@ -125,7 +113,6 @@ class ProductBookAnalyticsTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Book imbalance metrics")
     class BookImbalanceMetrics {
         @Test
@@ -168,7 +155,6 @@ class ProductBookAnalyticsTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Market flow metrics")
     class MarketFlowMetrics {
         @Test
@@ -229,5 +215,15 @@ class ProductBookAnalyticsTest {
             assertTrue(zeroFlow.buyToSellRatio().isEmpty());
             assertTrue(zeroFlow.weightedSpread().isEmpty());
         }
+    }
+
+    // ── Method Sources ────────────────────────────────────────────────────
+
+    static Stream<Arguments> transactionTypeSides() {
+        return Stream.of(
+                Arguments.of(TransactionType.INSTANT_BUY, PriceType.INSTABUY),
+                Arguments.of(TransactionType.SELL_OFFER, PriceType.INSTABUY),
+                Arguments.of(TransactionType.INSTANT_SELL, PriceType.INSTASELL),
+                Arguments.of(TransactionType.BUY_ORDER, PriceType.INSTASELL));
     }
 }

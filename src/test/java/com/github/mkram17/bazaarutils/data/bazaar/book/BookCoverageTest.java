@@ -7,7 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -20,64 +20,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("BookCoverage")
 class BookCoverageTest {
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Price membership and boundary validation")
     class PriceMembership {
         @ParameterizedTest(name = "{0}")
-        @MethodSource("coverageCases")
+        @MethodSource("com.github.mkram17.bazaarutils.data.bazaar.book.BookCoverageTest#coverageCases")
         @DisplayName("covers respects side ordering and boundary inclusivity")
         void coversRespectsSideOrderAndBoundaryInclusivity(CoverageCase testCase) {
             assertEquals(testCase.expected(), testCase.coverage().covers(testCase.type(), testCase.price()));
             assertEquals(testCase.expectedExhaustive(), testCase.coverage().isExhaustive());
         }
 
-        Stream<CoverageCase> coverageCases() {
-            var through100 = new BookCoverage.Through(100.0);
-            var ahead100 = new BookCoverage.AheadOf(100.0);
-            return Stream.of(
-                    new CoverageCase("NONE INSTABUY 100.0 -> false", BookCoverage.NONE, PriceType.INSTABUY, 100.0, false, false),
-                    new CoverageCase("NONE INSTASELL 100.0 -> false", BookCoverage.NONE, PriceType.INSTASELL, 100.0, false, false),
-                    new CoverageCase("FULL INSTABUY 100.0 -> true", BookCoverage.FULL, PriceType.INSTABUY, 100.0, true, true),
-                    new CoverageCase("FULL INSTASELL 100.0 -> true", BookCoverage.FULL, PriceType.INSTASELL, 100.0, true, true),
-                    new CoverageCase("THROUGH(100) INSTABUY 99.9 -> true", through100, PriceType.INSTABUY, 99.9, true, false),
-                    new CoverageCase("THROUGH(100) INSTABUY 100.0 -> true", through100, PriceType.INSTABUY, 100.0, true, false),
-                    new CoverageCase("THROUGH(100) INSTABUY 100.1 -> false", through100, PriceType.INSTABUY, 100.1, false, false),
-                    new CoverageCase("THROUGH(100) INSTASELL 100.1 -> true", through100, PriceType.INSTASELL, 100.1, true, false),
-                    new CoverageCase("THROUGH(100) INSTASELL 100.0 -> true", through100, PriceType.INSTASELL, 100.0, true, false),
-                    new CoverageCase("THROUGH(100) INSTASELL 99.9 -> false", through100, PriceType.INSTASELL, 99.9, false, false),
-                    new CoverageCase("AHEAD_OF(100) INSTABUY 99.9 -> true", ahead100, PriceType.INSTABUY, 99.9, true, false),
-                    new CoverageCase("AHEAD_OF(100) INSTABUY 100.0 -> false", ahead100, PriceType.INSTABUY, 100.0, false, false),
-                    new CoverageCase("AHEAD_OF(100) INSTABUY 100.1 -> false", ahead100, PriceType.INSTABUY, 100.1, false, false),
-                    new CoverageCase("AHEAD_OF(100) INSTASELL 100.1 -> true", ahead100, PriceType.INSTASELL, 100.1, true, false),
-                    new CoverageCase("AHEAD_OF(100) INSTASELL 100.0 -> false", ahead100, PriceType.INSTASELL, 100.0, false, false),
-                    new CoverageCase("AHEAD_OF(100) INSTASELL 99.9 -> false", ahead100, PriceType.INSTASELL, 99.9, false, false));
-        }
-
         @ParameterizedTest(name = "{0}")
-        @MethodSource("invalidBoundaryCases")
+        @MethodSource("com.github.mkram17.bazaarutils.data.bazaar.book.BookCoverageTest#invalidBoundaryCases")
         @DisplayName("rejects negative, NaN, and infinite boundary prices")
         void rejectsInvalidBoundaries(InvalidBoundaryCase testCase) {
             assertThrows(IllegalArgumentException.class, testCase.constructor());
-        }
-
-        Stream<InvalidBoundaryCase> invalidBoundaryCases() {
-            return Stream.of(
-                    new InvalidBoundaryCase("THROUGH(-0.1) throws", () -> new BookCoverage.Through(-0.1)),
-                    new InvalidBoundaryCase("THROUGH(NaN) throws", () -> new BookCoverage.Through(Double.NaN)),
-                    new InvalidBoundaryCase("AHEAD_OF(-1.0) throws", () -> new BookCoverage.AheadOf(-1.0)),
-                    new InvalidBoundaryCase("AHEAD_OF(Infinity) throws", () -> new BookCoverage.AheadOf(Double.POSITIVE_INFINITY)));
-        }
-
-        record CoverageCase(String label, BookCoverage coverage, PriceType type, double price, boolean expected, boolean expectedExhaustive) {
-            @Override public String toString() { return label; }
-        }
-
-        record InvalidBoundaryCase(String label, org.junit.jupiter.api.function.Executable constructor) {
-            @Override public String toString() { return label; }
         }
 
         @Test
@@ -89,7 +49,6 @@ class BookCoverageTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Factory construction from reported levels")
     class FactoryFromLevels {
         @Test
@@ -132,44 +91,93 @@ class BookCoverageTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Union algebra")
     class UnionAlgebra {
         @ParameterizedTest(name = "{0}")
-        @MethodSource("unionCases")
+        @MethodSource("com.github.mkram17.bazaarutils.data.bazaar.book.BookCoverageTest#unionCases")
         @DisplayName("forms a commutative closed join over prefix coverages")
         void unionFormsClosedJoinOverPrefixCoverages(UnionCase testCase) {
             assertEquals(testCase.expected(), testCase.left().union(testCase.type(), testCase.right()));
             assertEquals(testCase.expected(), testCase.right().union(testCase.type(), testCase.left()));
         }
+    }
 
-        Stream<UnionCase> unionCases() {
-            return Stream.of(
-                    new UnionCase("None is left identity", PriceType.INSTABUY,
-                            BookCoverage.NONE, new BookCoverage.Through(50.0), new BookCoverage.Through(50.0)),
-                    new UnionCase("None is right identity", PriceType.INSTASELL,
-                            new BookCoverage.AheadOf(50.0), BookCoverage.NONE, new BookCoverage.AheadOf(50.0)),
-                    new UnionCase("Full absorbs left", PriceType.INSTABUY,
-                            BookCoverage.FULL, new BookCoverage.Through(50.0), BookCoverage.FULL),
-                    new UnionCase("Full absorbs right", PriceType.INSTASELL,
-                            new BookCoverage.AheadOf(50.0), BookCoverage.FULL, BookCoverage.FULL),
-                    new UnionCase("INSTABUY higher boundary dominates", PriceType.INSTABUY,
-                            new BookCoverage.Through(100.0), new BookCoverage.AheadOf(120.0), new BookCoverage.AheadOf(120.0)),
-                    new UnionCase("INSTABUY higher Through dominates AheadOf", PriceType.INSTABUY,
-                            new BookCoverage.Through(120.0), new BookCoverage.AheadOf(100.0), new BookCoverage.Through(120.0)),
-                    new UnionCase("INSTASELL lower boundary dominates", PriceType.INSTASELL,
-                            new BookCoverage.Through(100.0), new BookCoverage.AheadOf(80.0), new BookCoverage.AheadOf(80.0)),
-                    new UnionCase("INSTABUY Through union AheadOf at equal boundary returns Through", PriceType.INSTABUY,
-                            new BookCoverage.AheadOf(100.0), new BookCoverage.Through(100.0), new BookCoverage.Through(100.0)),
-                    new UnionCase("INSTASELL Through union AheadOf at equal boundary returns Through", PriceType.INSTASELL,
-                            new BookCoverage.Through(100.0), new BookCoverage.AheadOf(100.0), new BookCoverage.Through(100.0)),
-                    new UnionCase("Equal AheadOf returns AheadOf", PriceType.INSTABUY,
-                            new BookCoverage.AheadOf(100.0), new BookCoverage.AheadOf(100.0), new BookCoverage.AheadOf(100.0))
-            );
+    // ── Method Sources ────────────────────────────────────────────────────
+
+    static Stream<CoverageCase> coverageCases() {
+        var through100 = new BookCoverage.Through(100.0);
+        var ahead100 = new BookCoverage.AheadOf(100.0);
+        return Stream.of(
+                new CoverageCase("NONE INSTABUY 100.0 -> false", BookCoverage.NONE, PriceType.INSTABUY, 100.0, false, false),
+                new CoverageCase("NONE INSTASELL 100.0 -> false", BookCoverage.NONE, PriceType.INSTASELL, 100.0, false, false),
+                new CoverageCase("FULL INSTABUY 100.0 -> true", BookCoverage.FULL, PriceType.INSTABUY, 100.0, true, true),
+                new CoverageCase("FULL INSTASELL 100.0 -> true", BookCoverage.FULL, PriceType.INSTASELL, 100.0, true, true),
+                new CoverageCase("THROUGH(100) INSTABUY 99.9 -> true", through100, PriceType.INSTABUY, 99.9, true, false),
+                new CoverageCase("THROUGH(100) INSTABUY 100.0 -> true", through100, PriceType.INSTABUY, 100.0, true, false),
+                new CoverageCase("THROUGH(100) INSTABUY 100.1 -> false", through100, PriceType.INSTABUY, 100.1, false, false),
+                new CoverageCase("THROUGH(100) INSTASELL 100.1 -> true", through100, PriceType.INSTASELL, 100.1, true, false),
+                new CoverageCase("THROUGH(100) INSTASELL 100.0 -> true", through100, PriceType.INSTASELL, 100.0, true, false),
+                new CoverageCase("THROUGH(100) INSTASELL 99.9 -> false", through100, PriceType.INSTASELL, 99.9, false, false),
+                new CoverageCase("AHEAD_OF(100) INSTABUY 99.9 -> true", ahead100, PriceType.INSTABUY, 99.9, true, false),
+                new CoverageCase("AHEAD_OF(100) INSTABUY 100.0 -> false", ahead100, PriceType.INSTABUY, 100.0, false, false),
+                new CoverageCase("AHEAD_OF(100) INSTABUY 100.1 -> false", ahead100, PriceType.INSTABUY, 100.1, false, false),
+                new CoverageCase("AHEAD_OF(100) INSTASELL 100.1 -> true", ahead100, PriceType.INSTASELL, 100.1, true, false),
+                new CoverageCase("AHEAD_OF(100) INSTASELL 100.0 -> false", ahead100, PriceType.INSTASELL, 100.0, false, false),
+                new CoverageCase("AHEAD_OF(100) INSTASELL 99.9 -> false", ahead100, PriceType.INSTASELL, 99.9, false, false));
+    }
+
+    static Stream<InvalidBoundaryCase> invalidBoundaryCases() {
+        return Stream.of(
+                new InvalidBoundaryCase("THROUGH(-0.1) throws", () -> new BookCoverage.Through(-0.1)),
+                new InvalidBoundaryCase("THROUGH(NaN) throws", () -> new BookCoverage.Through(Double.NaN)),
+                new InvalidBoundaryCase("AHEAD_OF(-1.0) throws", () -> new BookCoverage.AheadOf(-1.0)),
+                new InvalidBoundaryCase("AHEAD_OF(Infinity) throws", () -> new BookCoverage.AheadOf(Double.POSITIVE_INFINITY)));
+    }
+
+    static Stream<UnionCase> unionCases() {
+        return Stream.of(
+                new UnionCase("None is left identity", PriceType.INSTABUY,
+                        BookCoverage.NONE, new BookCoverage.Through(50.0), new BookCoverage.Through(50.0)),
+                new UnionCase("None is right identity", PriceType.INSTASELL,
+                        new BookCoverage.AheadOf(50.0), BookCoverage.NONE, new BookCoverage.AheadOf(50.0)),
+                new UnionCase("Full absorbs left", PriceType.INSTABUY,
+                        BookCoverage.FULL, new BookCoverage.Through(50.0), BookCoverage.FULL),
+                new UnionCase("Full absorbs right", PriceType.INSTASELL,
+                        new BookCoverage.AheadOf(50.0), BookCoverage.FULL, BookCoverage.FULL),
+                new UnionCase("INSTABUY higher boundary dominates", PriceType.INSTABUY,
+                        new BookCoverage.Through(100.0), new BookCoverage.AheadOf(120.0), new BookCoverage.AheadOf(120.0)),
+                new UnionCase("INSTABUY higher Through dominates AheadOf", PriceType.INSTABUY,
+                        new BookCoverage.Through(120.0), new BookCoverage.AheadOf(100.0), new BookCoverage.Through(120.0)),
+                new UnionCase("INSTASELL lower boundary dominates", PriceType.INSTASELL,
+                        new BookCoverage.Through(100.0), new BookCoverage.AheadOf(80.0), new BookCoverage.AheadOf(80.0)),
+                new UnionCase("INSTABUY Through union AheadOf at equal boundary returns Through", PriceType.INSTABUY,
+                        new BookCoverage.AheadOf(100.0), new BookCoverage.Through(100.0), new BookCoverage.Through(100.0)),
+                new UnionCase("INSTASELL Through union AheadOf at equal boundary returns Through", PriceType.INSTASELL,
+                        new BookCoverage.Through(100.0), new BookCoverage.AheadOf(100.0), new BookCoverage.Through(100.0)),
+                new UnionCase("Equal AheadOf returns AheadOf", PriceType.INSTABUY,
+                        new BookCoverage.AheadOf(100.0), new BookCoverage.AheadOf(100.0), new BookCoverage.AheadOf(100.0)));
+    }
+
+    // ── Nested Types ──────────────────────────────────────────────────────
+
+    record CoverageCase(String label, BookCoverage coverage, PriceType type, double price, boolean expected, boolean expectedExhaustive) {
+        @Override
+        public String toString() {
+            return label;
         }
+    }
 
-        record UnionCase(String label, PriceType type, BookCoverage left, BookCoverage right, BookCoverage expected) {
-            @Override public String toString() { return label; }
+    record InvalidBoundaryCase(String label, Executable constructor) {
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    record UnionCase(String label, PriceType type, BookCoverage left, BookCoverage right, BookCoverage expected) {
+        @Override
+        public String toString() {
+            return label;
         }
     }
 

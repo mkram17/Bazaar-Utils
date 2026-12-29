@@ -9,7 +9,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -32,7 +31,6 @@ class PriceLevelOccupancyTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Interval monoid, supremum join, and monus")
     class IntervalMonoidAndMonus {
         @Test
@@ -127,7 +125,6 @@ class PriceLevelOccupancyTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Ownership and equality basis")
     class OwnershipAndEqualityBasis {
         @ParameterizedTest(name = "{0}: floor=({1},{2}) vs self=(90,100,120,2) -> covers={3}")

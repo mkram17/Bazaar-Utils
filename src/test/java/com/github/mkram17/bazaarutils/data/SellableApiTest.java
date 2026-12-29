@@ -1,7 +1,5 @@
 package com.github.mkram17.bazaarutils.data;
 
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
@@ -9,14 +7,15 @@ import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.AuditAssertions;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.BazaarConversionsFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.ProductInfoFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
@@ -35,7 +34,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -49,7 +47,6 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -79,59 +76,53 @@ class SellableApiTest {
 
     @Order(6)
     @RegisterExtension
+    final BazaarConversionsFixture conversions = BazaarConversionsFixture.extension();
+
+    @Order(7)
+    @RegisterExtension
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 
-    private Inventory playerInventory;
+    @Order(8)
+    @RegisterExtension
+    final ProductInfoFixture productInfo = ProductInfoFixture.extension();
 
-    private MockedStatic<ProductInfo> productInfoMock;
+    private Inventory playerInventory;
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeEach
     void setUp() {
-        BazaarConversionsTestBridge.seedDefaults(Map.of(
+        Map<String, String> products = Map.of(
                 "MITHRIL", "Mithril",
                 "GOLD_INGOT", "Gold Ingot",
                 "FIG_LOG", "Fig Log",
-                "NO_ORDERS_ITEM", "No Orders Item"));
+                "NO_ORDERS_ITEM", "No Orders Item");
+        conversions.seedDefaults(products);
+        products.forEach(productInfo::register);
+        productInfo.delegateItemStackToDisplayName();
+
         TaxContext.QUAD_TAXES_OVERRIDE.set(false);
         playerInventory = StubContainer.stubPlayerInventory();
         LocalPlayer player = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
         when(player.getInventory()).thenReturn(playerInventory);
         profileSession.setLocalPlayer(player);
 
-        productInfoMock = Mockito.mockStatic(ProductInfo.class);
-        productInfoMock.when(() -> ProductInfo.fromItemStack(any(ItemStack.class))).thenAnswer(invocation -> {
-            ItemStack stack = invocation.getArgument(0, ItemStack.class);
-            if (stack.isEmpty()) return Optional.empty();
-            return ProductInfo.fromDisplayName(stack.getHoverName().getString());
-        });
-        productInfoMock.when(() -> ProductInfo.fromDisplayName(any(String.class))).thenCallRealMethod();
-
         eventBus.register(new SellableAPI());
     }
 
     @AfterEach
     void tearDown() {
-        try {
-            eventBus.post(new ProfileChangeEvent("cleanup"));
-            TaxContext.QUAD_TAXES_OVERRIDE.reset();
-        } finally {
-            if (productInfoMock != null) {
-                productInfoMock.close();
-                productInfoMock = null;
-            }
-        }
+        eventBus.post(new ProfileChangeEvent("cleanup"));
+        TaxContext.QUAD_TAXES_OVERRIDE.reset();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("SellableLayout resolution and parsing")
     class LayoutResolutionAndParsing {
         @ParameterizedTest(name = "{0}")
-        @MethodSource("overviewAndCatalogScreens")
+        @MethodSource("com.github.mkram17.bazaarutils.data.SellableApiTest#overviewAndCatalogScreens")
         @DisplayName("parses InstantSell, SellSacks, and stamps matching player targets across all overview and catalog screens")
         void parsesAcrossOverviewAndCatalogScreens(ScreenCase testCase) {
             ItemStack mithril = ItemInfoFixtures.itemStack("Mithril");
@@ -189,21 +180,6 @@ class SellableApiTest {
             assertEquals(
                     PlayerAccountUpgrades.BazaarFlipper.SECOND_TIER,
                     ProfileFlagsStorage.effectiveBazaarFlipperTier(profileSession.requireActiveProfile()));
-        }
-
-        Stream<ScreenCase> overviewAndCatalogScreens() {
-            return Stream.of(
-                    new ScreenCase("MAIN_PAGE (54)", BazaarScreenType.MAIN_PAGE, 6, 47, 48),
-                    new ScreenCase("SEARCH_PAGE (54)", BazaarScreenType.SEARCH_PAGE, 6, 47, 48),
-                    new ScreenCase("PRODUCTS_CATALOG_PAGE (45)", BazaarScreenType.PRODUCTS_CATALOG_PAGE, 5, 38, 42),
-                    new ScreenCase("PRODUCTS_CATALOG_PAGE (54)", BazaarScreenType.PRODUCTS_CATALOG_PAGE, 6, 47, 51));
-        }
-
-        record ScreenCase(String label, BazaarScreenType type, int rows, int instantSlot, int sacksSlot) {
-            @Override
-            public String toString() {
-                return label;
-            }
         }
     }
 
@@ -310,6 +286,23 @@ class SellableApiTest {
             // ProfileChange clears both live state and snapshot history.
             eventBus.post(new ProfileChangeEvent("switch"));
             assertTrue(keyed.history().snapshot().isEmpty());
+        }
+    }
+
+    // ── Method Sources ────────────────────────────────────────────────────
+
+    static Stream<ScreenCase> overviewAndCatalogScreens() {
+        return Stream.of(
+                new ScreenCase("MAIN_PAGE (54)", BazaarScreenType.MAIN_PAGE, 6, 47, 48),
+                new ScreenCase("SEARCH_PAGE (54)", BazaarScreenType.SEARCH_PAGE, 6, 47, 48),
+                new ScreenCase("PRODUCTS_CATALOG_PAGE (45)", BazaarScreenType.PRODUCTS_CATALOG_PAGE, 5, 38, 42),
+                new ScreenCase("PRODUCTS_CATALOG_PAGE (54)", BazaarScreenType.PRODUCTS_CATALOG_PAGE, 6, 47, 51));
+    }
+
+    record ScreenCase(String label, BazaarScreenType type, int rows, int instantSlot, int sacksSlot) {
+        @Override
+        public String toString() {
+            return label;
         }
     }
 }
