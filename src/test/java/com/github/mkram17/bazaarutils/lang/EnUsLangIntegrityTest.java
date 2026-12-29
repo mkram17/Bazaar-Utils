@@ -94,6 +94,8 @@ class EnUsLangIntegrityTest {
             "bazaarutils.ui.selector.no_results",
             "bazaarutils.ui.selector.preview_sound",
             "bazaarutils.ui.selector.stop_preview",
+            "bazaarutils.ui.selector.join_skyblock_item",
+            "bazaarutils.ui.selector.join_skyblock_slot",
             "bazaarutils.config.general.reset.confirm.title",
             "bazaarutils.config.general.reset.confirm.message"
     );

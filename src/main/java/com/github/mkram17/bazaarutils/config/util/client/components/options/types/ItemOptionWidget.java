@@ -20,7 +20,9 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,14 +36,19 @@ public class ItemOptionWidget extends SelectorOptionWidget {
     protected static final Component SEARCH = Component.translatable("bazaarutils.ui.selector.search");
     protected static final Component NO_RESULTS = Component.translatable("bazaarutils.ui.selector.no_results");
 
-    private final List<ItemStack> items;
+    private final List<ItemStackTemplate> items;
     private final Supplier<String> getter;
     private final Consumer<String> setter;
 
-    private String lastResolvedId;
-    private ItemStack lastResolvedStack;
+    private @Nullable String lastResolvedId;
+    private @Nullable ItemStackTemplate lastResolvedTemplate;
+    private @Nullable ItemStack lastResolvedStack;
 
-    public ItemOptionWidget(List<ItemStack> items, Supplier<String> getter, Consumer<String> setter) {
+    public ItemOptionWidget(
+            List<ItemStackTemplate> items,
+            Supplier<String> getter,
+            Consumer<String> setter
+    ) {
         super(ModSprites.BUTTON, SELECT);
         this.items = items;
         this.getter = getter;
@@ -55,12 +62,27 @@ public class ItemOptionWidget extends SelectorOptionWidget {
         String id = getter.get();
         if (!Objects.equals(id, lastResolvedId)) {
             lastResolvedId = id;
-            lastResolvedStack = ItemsRepo.resolve(id);
+            lastResolvedTemplate = ItemsRepo.resolveTemplate(id);
+            lastResolvedStack = null;
         }
 
-        if (lastResolvedStack != null) {
-            graphics.item(lastResolvedStack, getX(), getY());
+        if (lastResolvedTemplate != null && lastResolvedTemplate.item().areComponentsBound()) {
+            if (lastResolvedStack == null) {
+                lastResolvedStack = lastResolvedTemplate.create();
+            }
+
+            if (!lastResolvedStack.isEmpty()) {
+                graphics.item(lastResolvedStack, getX(), getY());
+                return;
+            }
         }
+
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                ModSprites.EDIT,
+                getX() + this.padding, getY() + this.padding,
+                getWidth() - this.padding * 2, getHeight() - this.padding * 2
+        );
     }
 
     @Override
@@ -83,11 +105,11 @@ public class ItemOptionWidget extends SelectorOptionWidget {
         private final ItemOptionWidget source;
         private final Consumer<String> setter;
 
-        private final List<ItemStack> allItems;
-        private List<ItemStack> filteredItems;
+        private final List<ItemStackTemplate> allItems;
+        private List<ItemStackTemplate> filteredItems;
 
-        private TextBox searchBox;
-        private ItemGridListWidget gridList;
+        private @Nullable TextBox searchBox;
+        private @Nullable ItemGridListWidget gridList;
 
         public ItemSelector(ItemOptionWidget source) {
             this.source = source;
@@ -101,14 +123,17 @@ public class ItemOptionWidget extends SelectorOptionWidget {
         }
 
         private void populateGrid() {
-            gridList.clear();
+            ItemGridListWidget list = this.gridList;
+            if (list == null) return;
+
+            list.clear();
 
             for (int start = 0; start < filteredItems.size(); start += GRID_COLS) {
                 int end = Math.min(start + GRID_COLS, filteredItems.size());
-                List<ItemStack> rowStacks = filteredItems.subList(start, end);
-                gridList.add(new ItemGridRow(
-                        rowStacks,
-                        gridList,
+                List<ItemStackTemplate> rowTemplates = filteredItems.subList(start, end);
+                list.add(new ItemGridRow(
+                        rowTemplates,
+                        list,
                         selected -> {
                             this.setter.accept(ItemsRepo.identify(selected));
                             onClose();
@@ -116,17 +141,17 @@ public class ItemOptionWidget extends SelectorOptionWidget {
                 ));
             }
 
-            gridList.resetScroll();
+            list.resetScroll();
         }
 
         private void applySearch(String query) {
             String normalizedQuery = query.toLowerCase(Locale.ROOT).trim();
 
-            filteredItems = allItems.stream().filter(stack -> {
+            filteredItems = allItems.stream().filter(template -> {
                 if (normalizedQuery.isEmpty()) return true;
 
-                String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
-                String key = ItemsRepo.identify(stack).toLowerCase(Locale.ROOT);
+                String name = ItemsRepo.displayName(template).getString().toLowerCase(Locale.ROOT);
+                String key = ItemsRepo.identify(template).toLowerCase(Locale.ROOT);
 
                 return name.contains(normalizedQuery) || key.contains(normalizedQuery);
             }).toList();
@@ -215,13 +240,17 @@ public class ItemOptionWidget extends SelectorOptionWidget {
         private final ItemGridListWidget parentList;
         private final List<ItemCell> cells;
 
-        public ItemGridRow(List<ItemStack> stacks, ItemGridListWidget parentList, Consumer<ItemStack> onSelect) {
-            super(0, 0, stacks.size() * ContainerCell.CELL_SIZE, ContainerCell.CELL_SIZE);
+        public ItemGridRow(
+                List<ItemStackTemplate> templates,
+                ItemGridListWidget parentList,
+                Consumer<ItemStackTemplate> onSelect
+        ) {
+            super(0, 0, templates.size() * ContainerCell.CELL_SIZE, ContainerCell.CELL_SIZE);
             this.parentList = parentList;
-            this.cells = new ArrayList<>(stacks.size());
+            this.cells = new ArrayList<>(templates.size());
 
-            for (int col = 0; col < stacks.size(); col++) {
-                ItemCell cell = new ItemCell(col * ContainerCell.CELL_SIZE, 0, stacks.get(col), onSelect);
+            for (int col = 0; col < templates.size(); col++) {
+                ItemCell cell = new ItemCell(col * ContainerCell.CELL_SIZE, 0, templates.get(col), onSelect);
                 this.cells.add(cell);
                 addRenderableWidget(cell);
             }

@@ -11,7 +11,7 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition
 import com.github.mkram17.bazaarutils.config.util.api.conditions.FieldEquals;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.MethodEquals;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.Not;
-import com.github.mkram17.bazaarutils.testsupport.config.BUConfigFixture;
+import com.github.mkram17.bazaarutils.testsupport.config.BazaarUtilsConfigFixture;
 
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigEntry;
@@ -176,10 +176,10 @@ class ConfigConditionTest {
     @DisplayName("AdvancedConfigurationMode")
     class AdvancedConfigurationModeCondition {
         @RegisterExtension
-        final BUConfigFixture config = BUConfigFixture.extension();
+        final BazaarUtilsConfigFixture config = BazaarUtilsConfigFixture.extension();
 
         @Test
-        @DisplayName("reads BUConfig.ADVANCED_CONFIGURATION_TOGGLE")
+        @DisplayName("reads BazaarUtilsConfig.ADVANCED_CONFIGURATION_TOGGLE")
         void readsAdvancedConfigurationToggle() {
             AdvancedConfigurationMode condition = new AdvancedConfigurationMode();
 

@@ -64,6 +64,8 @@
         "no_results": "No results",
         "preview_sound": "Preview sound",
         "stop_preview": "Stop preview",
+        "join_skyblock_item": "Join SkyBlock to select an item",
+        "join_skyblock_slot": "Join SkyBlock to select a slot",
       },
       "action.{}": {
         "reset": "Reset",

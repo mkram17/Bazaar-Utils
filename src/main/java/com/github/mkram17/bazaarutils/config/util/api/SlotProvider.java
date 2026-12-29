@@ -1,14 +1,15 @@
 package com.github.mkram17.bazaarutils.config.util.api;
 
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @FunctionalInterface
 public interface SlotProvider {
-    default ItemStack getStack(int slotIndex) {
-        return getStack(slotIndex, -1);
+    default @Nullable ItemStackTemplate getTemplate(int slotIndex) {
+        return getTemplate(slotIndex, -1);
     }
 
-    ItemStack getStack(int slotIndex, int selectedSlotIndex);
+    @Nullable ItemStackTemplate getTemplate(int slotIndex, int selectedSlotIndex);
 }

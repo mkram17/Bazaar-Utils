@@ -9,8 +9,9 @@ import com.teamresourceful.resourcefulconfig.client.UIConstants;
 import com.teamresourceful.resourcefulconfig.client.components.ModSprites;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
@@ -26,7 +27,11 @@ public class SlotOptionWidget extends SelectorOptionWidget {
     private final Supplier<Integer> getter;
     private final Consumer<Integer> setter;
 
-    public SlotOptionWidget(SlotElement element, Supplier<Integer> getter, Consumer<Integer> setter) {
+    public SlotOptionWidget(
+            SlotElement element,
+            Supplier<Integer> getter,
+            Consumer<Integer> setter
+    ) {
         super(ModSprites.EDIT, UIConstants.EDIT);
         this.element = element;
         this.getter = getter;
@@ -34,7 +39,7 @@ public class SlotOptionWidget extends SelectorOptionWidget {
     }
 
     @Override
-    public void onPress(net.minecraft.client.input.InputWithModifiers modifiers) {
+    public void onPress(InputWithModifiers modifiers) {
         Minecraft.getInstance().gui.setScreen(new SlotSelector(this, element, getter.get(), setter));
     }
 
@@ -50,7 +55,12 @@ public class SlotOptionWidget extends SelectorOptionWidget {
 
         private final List<AbstractWidget> cellWidgets = new ArrayList<>();
 
-        public SlotSelector(SlotOptionWidget source, SlotElement element, int currentSlot, Consumer<Integer> setter) {
+        public SlotSelector(
+                SlotOptionWidget source,
+                SlotElement element,
+                int currentSlot,
+                Consumer<Integer> setter
+        ) {
             this.source = source;
             this.element = element;
             this.setter = setter;
@@ -65,18 +75,18 @@ public class SlotOptionWidget extends SelectorOptionWidget {
             int startY = oy + PADDING;
 
             for (int slot = 0; slot < element.totalSlots(); slot++) {
-                int capturedSlot = slot;
+                final int slotIndex = slot;
                 int col = slot % element.cols();
                 int row = slot / element.cols();
-                ItemStack stack = element.provider().getStack(slot, selectedSlot);
+                ItemStackTemplate template = element.provider().getTemplate(slot, selectedSlot);
 
                 ContainerCell cell = new ContainerCell(
                         startX + col * ContainerCell.CELL_SIZE,
                         startY + row * ContainerCell.CELL_SIZE,
-                        stack,
+                        template,
                         slot == selectedSlot,
                         () -> {
-                            setter.accept(capturedSlot);
+                            setter.accept(slotIndex);
                             onClose();
                         }
                 );
