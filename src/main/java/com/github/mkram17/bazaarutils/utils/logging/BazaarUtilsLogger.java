@@ -1,7 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.logging;
 
+import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
 
 import java.time.Duration;
 import java.util.Set;
@@ -9,7 +11,33 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
-    String DEBUG_LOG_PROPERTY = "bazaarutils.debug.log";
+    @NotNull String DEBUG_LOG_PROPERTY = "bazaarutils.debug.log";
+
+    enum PromotedLogLevel implements StringRepresentable {
+        DEBUG("debug", "[DEBUG] "),
+        TRACE("trace", "[TRACE] ");
+
+        private final @NotNull String serializedName;
+        private final @NotNull String tag;
+
+        PromotedLogLevel(@NotNull String serializedName, @NotNull String tag) {
+            this.serializedName = serializedName;
+            this.tag = tag;
+        }
+
+        @Override
+        public @NotNull String getSerializedName() {
+            return serializedName;
+        }
+
+        public @NotNull String tag() {
+            return tag;
+        }
+
+        public boolean isPromoted(@NotNull DebugMultiSelect<PromotedLogLevel> selection) {
+            return selection.isSelected(this);
+        }
+    }
 
     static @NotNull BazaarUtilsLogger root() {
         return DefaultBazaarUtilsLogger.ROOT;
@@ -47,7 +75,7 @@ public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
 
     void trace(@NotNull String message, @Nullable Throwable throwable);
 
-    void trace(@NotNull String format, @NotNull Object... args);
+    void trace(@NotNull String format, @Nullable Object @NotNull ... args);
 
     void trace(@NotNull Supplier<String> message);
 
@@ -59,7 +87,7 @@ public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
 
     void debug(@NotNull String message, @Nullable Throwable throwable);
 
-    void debug(@NotNull String format, @NotNull Object... args);
+    void debug(@NotNull String format, @Nullable Object @NotNull ... args);
 
     void debug(@NotNull Supplier<String> message);
 
@@ -71,7 +99,7 @@ public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
 
     void info(@NotNull String message, @Nullable Throwable throwable);
 
-    void info(@NotNull String format, @NotNull Object... args);
+    void info(@NotNull String format, @Nullable Object @NotNull ... args);
 
     void info(@NotNull Supplier<String> message);
 
@@ -83,7 +111,7 @@ public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
 
     void warn(@NotNull String message, @Nullable Throwable throwable);
 
-    void warn(@NotNull String format, @NotNull Object... args);
+    void warn(@NotNull String format, @Nullable Object @NotNull ... args);
 
     void warn(@NotNull Supplier<String> message);
 
@@ -95,7 +123,7 @@ public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
 
     void error(@NotNull String message, @Nullable Throwable throwable);
 
-    void error(@NotNull String format, @NotNull Object... args);
+    void error(@NotNull String format, @Nullable Object @NotNull ... args);
 
     void error(@NotNull Supplier<String> message);
 
@@ -107,7 +135,7 @@ public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
 
     void warnOnce(@NotNull String key, @NotNull String message, @Nullable Throwable throwable);
 
-    void warnOnce(@NotNull String key, @NotNull String format, @NotNull Object... args);
+    void warnOnce(@NotNull String key, @NotNull String format, @Nullable Object @NotNull ... args);
 
     void warnOnce(@NotNull String key, @NotNull Supplier<String> message);
 
@@ -115,7 +143,7 @@ public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
 
     void warnThrottled(@NotNull String key, @NotNull Duration interval, @NotNull String message, @Nullable Throwable throwable);
 
-    void warnThrottled(@NotNull String key, @NotNull Duration interval, @NotNull String format, @NotNull Object... args);
+    void warnThrottled(@NotNull String key, @NotNull Duration interval, @NotNull String format, @Nullable Object @NotNull ... args);
 
     void warnThrottled(@NotNull String key, @NotNull Duration interval, @NotNull Supplier<String> message);
 }

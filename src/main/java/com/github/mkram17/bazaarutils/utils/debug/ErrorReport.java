@@ -1,40 +1,41 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
+import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.google.common.collect.Sets;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Predicate;
 
 /**
  * Lazy declarative diagnostic report attached to {@code PlayerChat.error(...)}.
- * Entries and timestamp are recorded cheaply on the caller thread and materialized only if the banner is delivered.
+ * Entries and timestamp are recorded cheaply on the caller thread and materialized only if captured.
  */
 public final class ErrorReport {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ErrorReport.class);
-    private static final String MOD_PACKAGE_PREFIX = "com.github.mkram17.bazaarutils.";
+    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ErrorReport.class);
+    private static final @NotNull String MOD_PACKAGE_PREFIX = "com.github.mkram17.bazaarutils.";
     private static final int MAX_TOP_FRAMES = 2;
     private static final int MAX_MOD_FRAMES = 4;
 
     private static volatile @Nullable TopicResolver defaultResolver = null;
 
-    private final Instant capturedAt;
-    private final List<Entry> entries;
+    private final @NotNull Instant capturedAt;
+    private final @NotNull List<Entry> entries;
 
     private ErrorReport() {
         this.capturedAt = Instant.now();
@@ -53,6 +54,10 @@ public final class ErrorReport {
 
     public static @NotNull ErrorReport withTopics(@NotNull DebugDumpTopic... topics) {
         return create().attach(topics);
+    }
+
+    public static @NotNull ErrorReport withTopics(@NotNull Identifier... topicIds) {
+        return create().attach(topicIds);
     }
 
     // ── Report Building ───────────────────────────────────────────────────────
@@ -74,20 +79,28 @@ public final class ErrorReport {
 
     public @NotNull ErrorReport attach(@NotNull DebugDumpTopic... topics) {
         for (DebugDumpTopic topic : topics) {
-            entries.add(new Entry.Topic(topic));
+            entries.add(new Entry.Topic(topic.id()));
         }
 
         return this;
     }
 
-    // ── Rendering & Path Sanitization ─────────────────────────────────────────
+    public @NotNull ErrorReport attach(@NotNull Identifier... topicIds) {
+        for (Identifier topicId : topicIds) {
+            entries.add(new Entry.Topic(topicId));
+        }
 
-    public @NotNull String render(@NotNull String sourceKey, @NotNull String message, @Nullable Throwable cause) {
+        return this;
+    }
+
+    // ── Rendering ─────────────────────────────────────────────────────────────
+
+    public @NotNull String render(@NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey, @NotNull String message, @Nullable Throwable cause) {
         return render(sourceKey, message, cause, defaultResolver);
     }
 
     public @NotNull String render(
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @NotNull String message,
             @Nullable Throwable cause,
             @Nullable TopicResolver resolver
@@ -97,67 +110,55 @@ public final class ErrorReport {
             snapshot = List.copyOf(entries);
         }
 
-        DebugDocument document = DebugBuilder.build("Bazaar Utils - Error Report [" + sourceKey + "]", report -> {
+        DebugDocument document = DebugBuilder.build("Bazaar Utils - Error Report [" + sourceKey.describe() + "]", report -> {
             report.field("Time", capturedAt);
             report.field("Message", message);
             if (cause != null) {
                 appendException(report, cause);
             }
 
-            Set<DebugDumpTopic> attachedTopics = EnumSet.noneOf(DebugDumpTopic.class);
+            Set<Identifier> attachedTopics = new LinkedHashSet<>();
             for (Entry entry : snapshot) {
                 switch (entry) {
                     case Entry.Field field -> report.field(field.name(), field.value());
                     case Entry.ItemSnapshot item -> appendItem(report, item);
                     case Entry.Topic topic -> {
-                        if (attachedTopics.add(topic.topic())) {
-                            appendTopic(report, topic.topic(), resolver);
+                        if (attachedTopics.add(topic.topicId())) {
+                            appendTopic(report, topic.topicId(), resolver);
                         }
                     }
                 }
             }
 
-            if (attachedTopics.add(DebugDumpTopic.GENERAL)) {
-                appendTopic(report, DebugDumpTopic.GENERAL, resolver);
+            for (Identifier defaultTopic : sourceKey.defaultTopics()) {
+                if (attachedTopics.add(defaultTopic)) {
+                    appendTopic(report, defaultTopic, resolver);
+                }
+            }
+
+            if (resolver != null) {
+                for (Identifier baselineTopic : resolver.baselineTopics()) {
+                    if (attachedTopics.add(baselineTopic)) {
+                        appendTopic(report, baselineTopic, resolver);
+                    }
+                }
             }
         });
 
         return document.toFencedMarkdown();
     }
 
-    /**
-     * Relativizes {@code path} against the Minecraft game directory or replaces the user's home
-     * directory prefix with {@code ~} so OS usernames are not exposed in shared reports.
-     */
-    public static @NotNull String sanitizePath(@Nullable Path path) {
-        if (path == null) return "<null>";
-
-        Path normalized = path.toAbsolutePath().normalize();
-        Path gameDir = BazaarUtilsEnvironment.gameDirOrNull();
-        if (gameDir != null && normalized.startsWith(gameDir)) {
-            return "<gameDir>/" + gameDir.relativize(normalized).toString().replace('\\', '/');
-        }
-
-        String userHome = System.getProperty("user.home");
-        if (userHome != null && !userHome.isBlank()) {
-            Path homePath = Path.of(userHome).toAbsolutePath().normalize();
-            if (normalized.startsWith(homePath)) {
-                return "~/" + homePath.relativize(normalized).toString().replace('\\', '/');
-            }
-        }
-
-        return normalized.getFileName() != null ? normalized.getFileName().toString() : normalized.toString();
-    }
-
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
     private static void appendException(@NotNull DebugBuilder report, @NotNull Throwable cause) {
-        Throwable unwrapped = unwrapAsyncWrapper(cause);
-        report.field("Exception", formatThrowableSummary(unwrapped));
+        Throwable unwrapped = unwrapWhile(
+                cause,
+                current -> current instanceof CompletionException || current instanceof ExecutionException);
+        report.field("Exception", Describable.formatThrowable(unwrapped));
 
-        Throwable rootCause = findRootCause(unwrapped);
+        Throwable rootCause = unwrapWhile(unwrapped, ignored -> true);
         if (rootCause != unwrapped) {
-            report.field("Root Cause", formatThrowableSummary(rootCause));
+            report.field("Root Cause", Describable.formatThrowable(rootCause));
         }
 
         List<String> frames = selectDiagnosticFrames(rootCause);
@@ -166,29 +167,19 @@ public final class ErrorReport {
         }
     }
 
-    private static @NotNull Throwable unwrapAsyncWrapper(@NotNull Throwable throwable) {
+    private static @NotNull Throwable unwrapWhile(
+            @NotNull Throwable throwable,
+            @NotNull Predicate<Throwable> shouldStep
+    ) {
+        Set<Throwable> visited = Sets.newIdentityHashSet();
         Throwable current = throwable;
-        while ((current instanceof CompletionException || current instanceof ExecutionException)
+        visited.add(current);
+        while (shouldStep.test(current)
                 && current.getCause() != null
-                && current.getCause() != current) {
+                && visited.add(current.getCause())) {
             current = current.getCause();
         }
         return current;
-    }
-
-    private static @NotNull Throwable findRootCause(@NotNull Throwable throwable) {
-        Throwable current = throwable;
-        int depth = 0;
-        while (current.getCause() != null && current.getCause() != current && depth < 16) {
-            current = current.getCause();
-            depth++;
-        }
-        return current;
-    }
-
-    private static @NotNull String formatThrowableSummary(@Nullable Throwable throwable) {
-        return throwable.getClass().getSimpleName() + ": "
-                + Objects.requireNonNullElse(throwable.getMessage(), "no message");
     }
 
     private static @NotNull List<String> selectDiagnosticFrames(@NotNull Throwable throwable) {
@@ -234,23 +225,23 @@ public final class ErrorReport {
 
     private static void appendTopic(
             @NotNull DebugBuilder report,
-            @NotNull DebugDumpTopic topic,
+            @NotNull Identifier topicId,
             @Nullable TopicResolver resolver
     ) {
+        String key = topicId.getNamespace().equals(BazaarUtils.MOD_ID) ? topicId.getPath() : topicId.toString();
         if (resolver == null) {
-            report.field("Topic Unavailable (pre-init)", topic.key());
+            report.field("Topic Unavailable (pre-init)", key);
             return;
         }
 
         try {
-            resolver.resolve(topic).ifPresentOrElse(
+            resolver.resolve(topicId).ifPresentOrElse(
                     report::embed,
-                    () -> report.field("Unknown Topic", topic.key())
+                    () -> report.field("Unknown Topic", key)
             );
         } catch (Exception exception) {
-            LOG.warn("Failed to attach debug dump '{}' to error report", topic.key(), exception);
-            report.field("Attach Failed (" + topic.key() + ")", exception.getClass().getSimpleName() + ": "
-                    + Objects.requireNonNullElse(exception.getMessage(), "no message"));
+            LOG.warn("Failed to attach debug dump '{}' to error report", key, exception);
+            report.field("Attach Failed (" + key + ")", Describable.formatThrowable(exception));
         }
     }
 
@@ -258,7 +249,11 @@ public final class ErrorReport {
 
     @FunctionalInterface
     public interface TopicResolver {
-        @NotNull Optional<DebugDocument> resolve(@NotNull DebugDumpTopic topic);
+        @NotNull Optional<DebugDocument> resolve(@NotNull Identifier topicId);
+
+        default @NotNull List<Identifier> baselineTopics() {
+            return List.of();
+        }
     }
 
     private sealed interface Entry {
@@ -266,6 +261,6 @@ public final class ErrorReport {
 
         record ItemSnapshot(@NotNull String label, int slotIndex, @Nullable ItemStack copy) implements Entry {}
 
-        record Topic(@NotNull DebugDumpTopic topic) implements Entry {}
+        record Topic(@NotNull Identifier topicId) implements Entry {}
     }
 }

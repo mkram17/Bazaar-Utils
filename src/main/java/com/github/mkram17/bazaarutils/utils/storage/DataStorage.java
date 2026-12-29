@@ -1,15 +1,17 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
+import com.github.mkram17.bazaarutils.utils.io.FileIO;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -27,12 +29,13 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-public class DataStorage<T> {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DataStorage.class);
+public class DataStorage<T> implements FlushableIO {
+    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DataStorage.class);
+    private static final @NotNull ErrorSource.Scope ERRORS = ErrorSource.scope("storage/data");
 
-    public static final Path DEFAULT_PATH = BazaarUtilsEnvironment.modConfigDir().resolve("data");
+    public static final @NotNull Path DEFAULT_PATH = FabricEnvironment.getModConfigDir().resolve("data");
 
-    private static final Set<DataStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
+    private static final @NotNull Set<DataStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
 
     @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
     public static final class Listener {
@@ -44,36 +47,68 @@ public class DataStorage<T> {
     }
 
     @BazaarUtilsBinding
-    public static final OnClientStopping ON_STOPPING = ignored -> JsonStorageIO.flushSafely(LOG, "DataStorage", DataStorage::flushAll, true);
+    public static final @NotNull FlushableIO ON_STOPPING = FlushableIO.of("DataStorage", DataStorage::flushAll);
 
     private final int version;
-    private final Function<Integer, Codec<T>> codec;
-    private final Codec<T> currentCodec;
-    private final Path path;
-    private volatile T data;
+    private final @NotNull Function<Integer, Codec<T>> codec;
+    private final @NotNull Codec<T> currentCodec;
+    private final @NotNull Path path;
+    private final @NotNull StoragePolicy policy;
+    private volatile @NotNull T data;
 
-    private DataStorage(int version, @NotNull Function<Integer, Codec<T>> codec, @NotNull Path path, @NotNull T data) {
+    private DataStorage(
+            int version,
+            @NotNull Function<Integer, Codec<T>> codec,
+            @NotNull Path path,
+            @NotNull StoragePolicy policy,
+            @NotNull T data
+    ) {
         this.version = version;
         this.codec = codec;
         this.currentCodec = codec.apply(version);
         this.path = path;
+        this.policy = policy;
         this.data = data;
     }
 
-    public DataStorage(int version, @NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec) {
+    public DataStorage(
+            int version,
+            @NotNull Supplier<T> defaultData,
+            @NotNull String fileName,
+            @NotNull Function<Integer, Codec<T>> codec,
+            @NotNull StoragePolicy policy
+    ) {
         this.version = version;
         this.codec = codec;
         this.currentCodec = codec.apply(version);
-        this.path = DEFAULT_PATH.resolve(fileName + ".json");
+        this.path = FileIO.Format.JSON.resolve(DEFAULT_PATH, fileName);
+        this.policy = policy;
         this.data = load(defaultData);
     }
 
+    public DataStorage(int version, @NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec) {
+        this(version, defaultData, fileName, codec, StoragePolicy.DEFAULT);
+    }
+
     public DataStorage(int version, @NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Codec<T> codec) {
-        this(version, defaultData, fileName, ignoredVersion -> codec);
+        this(version, defaultData, fileName, ignoredVersion -> codec, StoragePolicy.DEFAULT);
     }
 
     public DataStorage(@NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Codec<T> codec) {
-        this(0, defaultData, fileName, ignoredVersion -> codec);
+        this(0, defaultData, fileName, ignoredVersion -> codec, StoragePolicy.DEFAULT);
+    }
+
+    @Override
+    public @NotNull String ioName() {
+        return DEFAULT_PATH.relativize(path).toString();
+    }
+
+    @Override
+    public void flush() {
+        if (!REQUIRES_SAVE.remove(this)) return;
+        if (!saveToSystem()) {
+            REQUIRES_SAVE.add(this);
+        }
     }
 
     /**
@@ -85,20 +120,17 @@ public class DataStorage<T> {
         if (REQUIRES_SAVE.isEmpty()) return;
 
         for (DataStorage<?> storage : List.copyOf(REQUIRES_SAVE)) {
-            if (!REQUIRES_SAVE.remove(storage)) continue;
-            if (!storage.saveToSystem()) {
-                REQUIRES_SAVE.add(storage);
-            }
+            storage.flush();
         }
     }
 
     static <T> @Nullable DataStorage<T> loadExisting(int version, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec) {
-        Path path = DEFAULT_PATH.resolve(fileName + ".json");
+        Path path = FileIO.Format.JSON.resolve(DEFAULT_PATH, fileName);
         if (!Files.exists(path)) return null;
 
         try {
-            var result = JsonStorageIO.readAndMigrate(path, version, codec);
-            DataStorage<T> storage = new DataStorage<>(version, codec, path, result.value());
+            var result = JsonIO.readAndMigrate(path, version, codec);
+            DataStorage<T> storage = new DataStorage<>(version, codec, path, StoragePolicy.DEFAULT, result.value());
             if (result.migrated()) storage.save();
 
             LOG.debug("Loaded {} (v{})", DEFAULT_PATH.relativize(path), version);
@@ -106,7 +138,7 @@ public class DataStorage<T> {
             return storage;
         } catch (Exception e) {
             reportLoadFailure(path, "ignoring corrupt file", e);
-            JsonStorageIO.quarantine(path);
+            FileIO.quarantineFile(path);
 
             return null;
         }
@@ -142,24 +174,24 @@ public class DataStorage<T> {
         } catch (IOException e) {
             PlayerChat.error(
                     LOG,
-                    "storage-delete-failed",
+                    ERRORS.of("delete"),
                     "Failed to delete " + DEFAULT_PATH.relativize(path),
                     e,
-                    ErrorReport.create().field("path", ErrorReport.sanitizePath(path)));
+                    ErrorReport.create().field("path", path));
         }
     }
 
     private @NotNull T load(@NotNull Supplier<T> defaultData) {
         if (!Files.exists(path)) {
             try {
-                Files.createDirectories(path.getParent());
+                FileIO.ensureDirectory(path.getParent());
             } catch (IOException e) {
                 PlayerChat.error(
                         LOG,
-                        "storage-mkdir-failed",
+                        ERRORS.of("mkdir"),
                         "Failed to create data directory",
                         e,
-                        ErrorReport.create().field("path", ErrorReport.sanitizePath(path.getParent())));
+                        ErrorReport.create().field("path", path.getParent()));
             }
             LOG.debug("No existing data at {} — initialising defaults", path);
 
@@ -167,18 +199,15 @@ public class DataStorage<T> {
         }
 
         try {
-            var result = JsonStorageIO.readAndMigrate(path, this.version, codec);
+            var result = JsonIO.readAndMigrate(path, this.version, codec);
             if (result.migrated()) save();
 
             LOG.debug("Loaded {} (v{})", DataStorage.DEFAULT_PATH.relativize(path), this.version);
 
             return result.value();
         } catch (Exception e) {
-            reportLoadFailure(path, "using defaults", e);
-
-            JsonStorageIO.quarantine(path);
-
-            return defaultData.get();
+            reportLoadFailure(path, "applying " + policy.corruption().getSerializedName() + " policy", e);
+            return policy.corruption().recover(path, e, defaultData);
         }
     }
 
@@ -187,7 +216,7 @@ public class DataStorage<T> {
 
         PlayerChat.error(
                 LOG,
-                "storage-load-failed",
+                ERRORS.of("load"),
                 "Failed to load " + relPath + ", " + resolution,
                 e,
                 ErrorReport.create().field("path", relPath));
@@ -197,7 +226,7 @@ public class DataStorage<T> {
         LOG.trace("Saving {}", path);
 
         try {
-            JsonStorageIO.writeAtomic(path, version, currentCodec, data);
+            JsonIO.writeAtomic(path, version, currentCodec, data);
             LOG.debug("Saved {} (v{})", DataStorage.DEFAULT_PATH.relativize(path), version);
 
             return true;
@@ -205,11 +234,11 @@ public class DataStorage<T> {
             Path relPath = DataStorage.DEFAULT_PATH.relativize(path);
             PlayerChat.errorThrottled(
                     LOG,
-                    "storage-save-failed:" + relPath,
+                    ERRORS.of("save").with(relPath),
                     Duration.ofSeconds(60),
                     "Failed to save " + relPath + " — data may be lost",
                     exception,
-                    ErrorReport.create().field("path", ErrorReport.sanitizePath(path)));
+                    ErrorReport.create().field("path", path));
 
             return false;
         }

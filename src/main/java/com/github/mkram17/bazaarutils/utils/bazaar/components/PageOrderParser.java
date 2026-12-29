@@ -20,6 +20,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
@@ -41,6 +42,8 @@ import java.util.regex.Pattern;
  */
 public final class PageOrderParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PageOrderParser.class);
+    private static final @NotNull ErrorSource.Scope ERRORS =
+            ErrorSource.scopeIds("parsers/page_order", DebugDumpTopic.id("screen/history"));
 
     /** Order/offer product name — "BUY Enchanted Coal" / "SELL Enchanted Coal". */
     private static final Pattern PRODUCT_PATTERN = Pattern.compile("(?<side>BUY|SELL)\\s+(?<product>.+)");
@@ -227,15 +230,14 @@ public final class PageOrderParser {
         if (totalStr == null || priceStr == null) {
             PlayerChat.error(
                     LOG,
-                    "page-order-parse-miss",
+                    ERRORS.of("miss"),
                     "Failed to parse order in slot #" + item.slotIndex() + " (lore pattern miss)",
                     ErrorReport.create()
                             .field("product", productName)
                             .field("side", side)
                             .field("total", totalStr)
                             .field("price", priceStr)
-                            .item("Order Slot", item.slotIndex(), item.itemStack())
-                            .attach(DebugDumpTopic.SCREEN_HISTORY));
+                            .item("Order Slot", item.slotIndex(), item.itemStack()));
 
             return null;
         }
@@ -300,7 +302,7 @@ public final class PageOrderParser {
         } catch (Exception exception) {
             PlayerChat.error(
                     LOG,
-                    "page-order-parse-arithmetic",
+                    ERRORS.of("arithmetic"),
                     "Failed to parse numeric values for order in slot #" + item.slotIndex(),
                     exception,
                     ErrorReport.create()
@@ -312,8 +314,7 @@ public final class PageOrderParser {
                             .field("claim", claimStr)
                             .field("expiryAmount", expiryAmountStr)
                             .field("expiryUnit", expiryUnitStr)
-                            .item("Order Slot", item.slotIndex(), item.itemStack())
-                            .attach(DebugDumpTopic.SCREEN_HISTORY));
+                            .item("Order Slot", item.slotIndex(), item.itemStack()));
 
             return null;
         }

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.logging.RecordingBazaarUtilsLogger;
@@ -170,7 +171,7 @@ class BazaarConversionsTest {
 
             assertDoesNotThrow(() -> BazaarConversions.load(next));
 
-            var error = playerChat.assertError("bazaar-conversions-load");
+            var error = playerChat.assertError(ErrorSource.of("data/conversions/load"));
             assertEquals(
                     "Failed to load resource cache — most features will not work. Try /bu updateresources or restart the game",
                     error.message());
@@ -203,7 +204,7 @@ class BazaarConversionsTest {
 
             BazaarConversions.load(corrupt);
             assertSame(afterValid, BazaarConversions.generation());
-            playerChat.assertError("bazaar-conversions-load");
+            playerChat.assertError(ErrorSource.of("data/conversions/load"));
         }
     }
 }

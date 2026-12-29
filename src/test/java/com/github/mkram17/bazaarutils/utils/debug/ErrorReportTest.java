@@ -1,10 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 import org.junit.jupiter.api.BeforeAll;
@@ -29,41 +31,48 @@ import static org.mockito.Mockito.*;
 @Tag("unit")
 @DisplayName("ErrorReport")
 class ErrorReportTest {
-    private static final ErrorReport.TopicResolver EMPTY_RESOLVER = topic -> Optional.empty();
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
+    private static final ErrorReport.TopicResolver EMPTY_RESOLVER = topicId -> Optional.empty();
+    private static final ErrorSource TICK_ERROR = ErrorSource.of("runtime/tick_scheduler");
+    private static final ErrorSource LOAD_ERROR = ErrorSource.of("storage/data/load");
+    private static final ErrorSource PAGE_ORDER_ERROR = ErrorSource.of("parsers/page_order/miss");
+    private static final DebugDumpTopic GENERAL_TOPIC = DebugDumpTopic.of("system/general", "General");
+    private static final DebugDumpTopic API_TOPIC = DebugDumpTopic.of("data/api", "API");
+    private static final DebugDumpTopic TAX_TOPIC = DebugDumpTopic.of("data/tax", "Tax");
+    private static final DebugDumpTopic REQUESTS_TOPIC = DebugDumpTopic.of("orders/requests", "Requests");
+    private static final DebugDumpTopic RESOLUTION_TOPIC = DebugDumpTopic.of("orders/resolution", "Resolution");
+    private static final ErrorSource SLOT_COLLISION_ERROR =
+            ErrorSource.of("data/orders/rendered/slot_collision", RESOLUTION_TOPIC, REQUESTS_TOPIC);
 
     @BeforeAll
     static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
 
-    // ── Tests ─────────────────────────────────────────────────────────────
-
     @Nested
     @DisplayName("Path sanitization")
     class PathSanitization {
         @Test
-        @DisplayName("sanitizes null, gameDir, user.home, and external fallback paths")
+        @DisplayName("sanitizes null, gameDir, user.home, and external fallback paths via FabricEnvironment and Describable.path")
         void sanitizesNullGameDirUserHomeAndFallback(@TempDir Path tempDir) {
-            assertEquals("<null>", ErrorReport.sanitizePath(null));
+            assertEquals("<null>", FabricEnvironment.sanitizePath(null));
 
             Path gameDir = tempDir.resolve("mc-game");
             Path insideGameDir = gameDir.resolve("config/bazaarutils/orders.json");
             Path insideUserHome = Path.of(System.getProperty("user.home"), "bazaarutils-test", "data.json");
             Path outsideBoth = Path.of("/var/tmp/bazaarutils-outside/report.md");
 
-            try (MockedStatic<BazaarUtilsEnvironment> env = mockStatic(BazaarUtilsEnvironment.class)) {
-                env.when(BazaarUtilsEnvironment::gameDirOrNull).thenReturn(gameDir);
+            try (MockedStatic<FabricEnvironment> env = mockStatic(FabricEnvironment.class, CALLS_REAL_METHODS)) {
+                env.when(FabricEnvironment::getGameDir).thenReturn(Optional.of(gameDir));
 
-                assertEquals("<gameDir>/config/bazaarutils/orders.json", ErrorReport.sanitizePath(insideGameDir));
-                assertEquals("~/bazaarutils-test/data.json", ErrorReport.sanitizePath(insideUserHome));
-                assertEquals("report.md", ErrorReport.sanitizePath(outsideBoth));
+                assertEquals("<gameDir>/config/bazaarutils/orders.json", FabricEnvironment.sanitizePath(insideGameDir));
+                assertEquals("<gameDir>/config/bazaarutils/orders.json", Describable.path(insideGameDir).describe());
+                assertEquals("~/bazaarutils-test/data.json", FabricEnvironment.sanitizePath(insideUserHome));
+                assertEquals("report.md", FabricEnvironment.sanitizePath(outsideBoth));
             }
 
-            try (MockedStatic<BazaarUtilsEnvironment> env = mockStatic(BazaarUtilsEnvironment.class)) {
-                env.when(BazaarUtilsEnvironment::gameDirOrNull).thenReturn(null);
-                assertEquals("orders.json", ErrorReport.sanitizePath(insideGameDir));
+            try (MockedStatic<FabricEnvironment> env = mockStatic(FabricEnvironment.class, CALLS_REAL_METHODS)) {
+                env.when(FabricEnvironment::getGameDir).thenReturn(Optional.empty());
+                assertEquals("orders.json", FabricEnvironment.sanitizePath(insideGameDir));
             }
         }
     }
@@ -77,35 +86,36 @@ class ErrorReportTest {
             var root = new IllegalStateException("root cause");
             var wrapped = new CompletionException(new ExecutionException(root));
 
-            String unwrappedReport = ErrorReport.create().render("async", "Async failed", wrapped, EMPTY_RESOLVER);
+            String unwrappedReport = ErrorReport.create().render(TICK_ERROR, "Async failed", wrapped, EMPTY_RESOLVER);
 
             assertTrue(unwrappedReport.contains("Exception: IllegalStateException: root cause"));
             assertFalse(unwrappedReport.contains("Root Cause:"));
         }
 
         @Test
-        @DisplayName("renders root cause for chained exceptions and terminates cleanly on cyclic causes")
+        @DisplayName("renders root cause for chained exceptions and terminates cleanly on arbitrary cause cycles")
         void rendersRootCauseAndGuardsCyclicCauses() {
             var outer = new RuntimeException("outer", new IllegalArgumentException("inner"));
-            String chainedReport = ErrorReport.create().render("chain", "Chained", outer, EMPTY_RESOLVER);
+            String chainedReport = ErrorReport.create().render(LOAD_ERROR, "Chained", outer, EMPTY_RESOLVER);
             assertTrue(chainedReport.contains("Exception: RuntimeException: outer"));
             assertTrue(chainedReport.contains("Root Cause: IllegalArgumentException: inner"));
 
-            // Circular cause chain terminates cleanly within depth-16 bound.
+            // Even cycle terminates at the last unique node.
             var cycleA = new RuntimeException("cycle-a");
             var cycleB = new RuntimeException("cycle-b", cycleA);
             cycleA.initCause(cycleB);
-            String cyclicReport = ErrorReport.create().render("cycle", "Cyclic", cycleA, EMPTY_RESOLVER);
+            String cyclicReport = ErrorReport.create().render(LOAD_ERROR, "Cyclic", cycleA, EMPTY_RESOLVER);
             assertTrue(cyclicReport.contains("Exception: RuntimeException: cycle-a"));
+            assertTrue(cyclicReport.contains("Root Cause: RuntimeException: cycle-b"));
 
-            // Odd-length cycle lands on a distinct node at depth 16 and renders Root Cause.
+            // Odd-length cycle oddA -> oddC -> oddB -> oddA terminates at the last unique node (odd-b).
             var oddA = new RuntimeException("odd-a");
             var oddB = new RuntimeException("odd-b", oddA);
             var oddC = new RuntimeException("odd-c", oddB);
             oddA.initCause(oddC);
-            String oddCyclicReport = ErrorReport.create().render("odd-cycle", "Odd cyclic", oddA, EMPTY_RESOLVER);
+            String oddCyclicReport = ErrorReport.create().render(LOAD_ERROR, "Odd cyclic", oddA, EMPTY_RESOLVER);
             assertTrue(oddCyclicReport.contains("Exception: RuntimeException: odd-a"));
-            assertTrue(oddCyclicReport.contains("Root Cause: RuntimeException:"));
+            assertTrue(oddCyclicReport.contains("Root Cause: RuntimeException: odd-b"));
         }
     }
 
@@ -134,7 +144,7 @@ class ErrorReportTest {
                     modE
             });
 
-            String rendered = ErrorReport.create().render("frames", "Frame check", exception, EMPTY_RESOLVER);
+            String rendered = ErrorReport.create().render(TICK_ERROR, "Frame check", exception, EMPTY_RESOLVER);
 
             assertTrue(rendered.contains("- java.lang.Thread.run(Thread.java:1)"));
             assertTrue(rendered.contains("- net.minecraft.Client.tick(Client.java:2)"));
@@ -165,11 +175,10 @@ class ErrorReportTest {
                     .item("Hovered", 11, stack)
                     .item("EmptySlot", 12, null);
 
-            // Mutate original stack after recording; report must retain the eager snapshot.
             nameRef.set("Mutated Name");
             loreRef.set(List.of("Mutated Lore"));
 
-            String rendered = report.render("item", "Bad slot", null, EMPTY_RESOLVER);
+            String rendered = report.render(PAGE_ORDER_ERROR, "Bad slot", null, EMPTY_RESOLVER);
 
             assertTrue(rendered.contains("Hovered (slot#11):"));
             assertTrue(rendered.contains("Name: Enchanted Mithril"));
@@ -181,72 +190,88 @@ class ErrorReportTest {
     }
 
     @Nested
-    @DisplayName("Topic resolution, attachment, and isolation")
+    @DisplayName("Topic resolution, default topics, and isolation")
     class TopicAttachmentAndIsolation {
         @Test
         @DisplayName("distinguishes pre-init null resolver from missing topic provider")
         void distinguishesPreInitNullResolverFromMissingTopicProvider() {
-            String preInitReport = ErrorReport.withTopics(DebugDumpTopic.API)
+            String preInitReport = ErrorReport.withTopics(API_TOPIC)
                     .field("Phase", "early")
-                    .render("test.early", "Early failure", null, null);
+                    .render(TICK_ERROR, "Early failure", null, null);
 
-            assertTrue(preInitReport.contains("Topic Unavailable (pre-init): api"));
-            assertTrue(preInitReport.contains("Topic Unavailable (pre-init): general"));
+            assertTrue(preInitReport.contains("Topic Unavailable (pre-init): data/api"));
+            assertFalse(preInitReport.contains("system/general"));
 
-            String missingProviderReport = ErrorReport.withTopics(DebugDumpTopic.API)
-                    .render("test.missing", "Missing provider", null, EMPTY_RESOLVER);
+            String missingProviderReport = ErrorReport.withTopics(API_TOPIC)
+                    .render(TICK_ERROR, "Missing provider", null, EMPTY_RESOLVER);
 
-            assertTrue(missingProviderReport.contains("Unknown Topic: api"));
-            assertTrue(missingProviderReport.contains("Unknown Topic: general"));
+            assertTrue(missingProviderReport.contains("Unknown Topic: data/api"));
+            assertFalse(missingProviderReport.contains("system/general"));
         }
 
         @Test
-        @DisplayName("embeds resolved topics and deduplicates GENERAL topic")
-        void embedsResolvedTopicsAndDeduplicatesGeneralTopic() {
-            ErrorReport.TopicResolver resolver = topic -> Optional.of(
-                    DebugBuilder.build("Topic " + topic.key(), dump -> dump.field("Key", topic.key()))
-            );
+        @DisplayName("automatically attaches ErrorSource default topics and deduplicates explicit topics")
+        void attachesErrorSourceDefaultTopics() {
+            List<Identifier> requested = new ArrayList<>();
+            ErrorReport.TopicResolver resolver = new ErrorReport.TopicResolver() {
+                @Override
+                public Optional<DebugDocument> resolve(Identifier topicId) {
+                    requested.add(topicId);
+                    return Optional.of(DebugBuilder.build("Topic " + topicId.getPath(), dump -> dump.field("Key", topicId.getPath())));
+                }
 
-            String rendered = ErrorReport.withTopics(DebugDumpTopic.API, DebugDumpTopic.API, DebugDumpTopic.GENERAL)
-                    .field("Extra", "context")
-                    .render("test.resolved", "Something broke", new IllegalStateException("boom"), resolver);
+                @Override
+                public List<Identifier> baselineTopics() {
+                    return List.of(GENERAL_TOPIC.id());
+                }
+            };
 
-            assertTrue(rendered.startsWith("```yaml\n"));
-            assertTrue(rendered.contains("Message: Something broke"));
-            assertTrue(rendered.contains("Exception: IllegalStateException: boom"));
-            assertTrue(rendered.contains("Extra: context"));
-            assertTrue(rendered.contains("Topic api:\n  Key: api"));
-            assertTrue(rendered.contains("Topic general:\n  Key: general"));
+            String rendered = ErrorReport.create()
+                    .attach(RESOLUTION_TOPIC)
+                    .render(SLOT_COLLISION_ERROR, "Collision", null, resolver);
 
-            int firstGeneral = rendered.indexOf("Topic general:");
-            int secondGeneral = rendered.indexOf("Topic general:", firstGeneral + 1);
-            assertFalse(secondGeneral >= 0, "GENERAL topic should only be attached once");
+            assertEquals(List.of(RESOLUTION_TOPIC.id(), REQUESTS_TOPIC.id(), GENERAL_TOPIC.id()), requested);
+            assertTrue(rendered.contains("Topic orders/resolution:\n  Key: orders/resolution"));
+            assertTrue(rendered.contains("Topic orders/requests:\n  Key: orders/requests"));
+            assertTrue(rendered.contains("Topic system/general:\n  Key: system/general"));
         }
 
         @Test
         @DisplayName("deduplicates topics, appends GENERAL last, and isolates throwing providers")
         void deduplicatesTopicsAppendsGeneralLastAndIsolatesFailures() {
-            List<DebugDumpTopic> requestedTopics = new ArrayList<>();
-            ErrorReport.TopicResolver resolver = topic -> {
-                requestedTopics.add(topic);
-                return switch (topic) {
-                    case API -> Optional.of(DebugBuilder.build("API State", dump -> dump.field("ok", true)));
-                    case GENERAL -> Optional.of(DebugBuilder.build("General State", dump -> dump.field("version", "2.0")));
-                    case TAX -> throw new IllegalStateException("tax broken");
-                    default -> Optional.empty();
-                };
+            List<Identifier> requestedTopics = new ArrayList<>();
+            ErrorReport.TopicResolver resolver = new ErrorReport.TopicResolver() {
+                @Override
+                public Optional<DebugDocument> resolve(Identifier topicId) {
+                    requestedTopics.add(topicId);
+                    if (topicId.equals(API_TOPIC.id())) {
+                        return Optional.of(DebugBuilder.build("API State", dump -> dump.field("ok", true)));
+                    }
+                    if (topicId.equals(GENERAL_TOPIC.id())) {
+                        return Optional.of(DebugBuilder.build("General State", dump -> dump.field("version", "2.0")));
+                    }
+                    if (topicId.equals(TAX_TOPIC.id())) {
+                        throw new IllegalStateException("tax broken");
+                    }
+                    return Optional.empty();
+                }
+
+                @Override
+                public List<Identifier> baselineTopics() {
+                    return List.of(GENERAL_TOPIC.id());
+                }
             };
 
-            String rendered = ErrorReport.withTopics(DebugDumpTopic.API, DebugDumpTopic.API, DebugDumpTopic.TAX)
-                    .render("topics", "Topic test", null, resolver);
+            String rendered = ErrorReport.withTopics(API_TOPIC, API_TOPIC, TAX_TOPIC)
+                    .render(TICK_ERROR, "Topic test", null, resolver);
 
             assertEquals(
-                    List.of(DebugDumpTopic.API, DebugDumpTopic.TAX, DebugDumpTopic.GENERAL),
+                    List.of(API_TOPIC.id(), TAX_TOPIC.id(), GENERAL_TOPIC.id()),
                     requestedTopics);
 
             int firstApi = rendered.indexOf("API State:");
             int lastApi = rendered.lastIndexOf("API State:");
-            int taxFailure = rendered.indexOf("Attach Failed (tax): IllegalStateException: tax broken");
+            int taxFailure = rendered.indexOf("Attach Failed (data/tax): IllegalStateException: tax broken");
             int generalIdx = rendered.indexOf("General State:");
 
             assertTrue(firstApi > 0);
@@ -255,8 +280,6 @@ class ErrorReportTest {
             assertTrue(generalIdx > taxFailure, "GENERAL topic must be appended at the end");
         }
     }
-
-    // ── Helpers ───────────────────────────────────────────────────────────
 
     private static DataComponentMap componentsWithLore(List<String> lines) {
         List<Component> components = lines.stream()

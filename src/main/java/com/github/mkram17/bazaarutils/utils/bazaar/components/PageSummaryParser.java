@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
@@ -62,13 +63,12 @@ public final class PageSummaryParser {
             } catch (Exception exception) {
                 PlayerChat.error(
                         LOG,
-                        "page-summary-parse-level",
+                        ErrorSource.ofIds("parsers/page_summary/level", DebugDumpTopic.id("screen/history")),
                         "Failed to parse Bazaar price level line",
                         exception,
                         ErrorReport.create()
                                 .field("line", plain)
-                                .item("Summary Slot", item.slotIndex(), item.itemStack())
-                                .attach(DebugDumpTopic.SCREEN_HISTORY));
+                                .item("Summary Slot", item.slotIndex(), item.itemStack()));
             }
         }
         return List.copyOf(levels);

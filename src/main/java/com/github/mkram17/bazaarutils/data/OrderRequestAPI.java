@@ -39,6 +39,7 @@ import java.util.function.Predicate;
 @BazaarUtilsModule(priority = Priority.HIGH)
 public final class OrderRequestAPI {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderRequestAPI.class);
+
     private static final OrderRequestBuffer BUFFER = new OrderRequestBuffer();
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -181,11 +182,13 @@ public final class OrderRequestAPI {
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
+    public static final @NotNull DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("orders/requests", "Request Buffer");
+
     @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.REQUESTS.live(
-            DebugDumpTopic.REQUESTS.documentTitle() + " (last " + OrderRequestBuffer.OUTCOME_HISTORY_CAPACITY + ")",
-            BUFFER::appendDebug
-    );
+    public static final DebugDumpEntry DUMP = DebugDumpEntry
+            .live(TOPIC, BUFFER)
+            .withSubtitle("(last " + OrderRequestBuffer.OUTCOME_HISTORY_CAPACITY + ")");
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
 

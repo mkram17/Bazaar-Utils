@@ -265,7 +265,8 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
                     entry.getValue(),
                     entry.getKey(),
                     companionFqcns.get(entry.getKey()),
-                    entry.getValue().getModifiers().contains(Modifier.PUBLIC)));
+                    entry.getValue().getModifiers().contains(Modifier.PUBLIC),
+                    resolver.isStringRepresentable(entry.getValue())));
         }
 
         List<DispatchDescriptor> dispatches = new ArrayList<>();

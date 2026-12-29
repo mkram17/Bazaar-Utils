@@ -2,7 +2,9 @@ package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
 import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
+import com.github.mkram17.bazaarutils.testsupport.data.stored.ErrorReportStorageFixture;
+import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.DefaultBazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.google.common.base.Ticker;
@@ -29,12 +31,10 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.quality.Strictness;
 
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 
@@ -51,11 +51,18 @@ import static org.mockito.Mockito.*;
 @DisplayName("PlayerChat")
 @ExtendWith(MockitoExtension.class)
 class PlayerChatTest {
-    private static final String SOURCE_KEY = "BazaarDataManager";
+    private static final DiagnosticKey.Of<DiagnosticKey.Role.Error> SOURCE_KEY =
+            ErrorSource.of("data/book/remote/fetcher/fetch");
+    private static final DiagnosticKey.Of<DiagnosticKey.Role.Error> OTHER_SOURCE_KEY =
+            ErrorSource.of("storage/data/save");
 
     @Order(1)
     @RegisterExtension
     final FabricRuntimeFixture fabricRuntime = FabricRuntimeFixture.extension();
+
+    @Order(2)
+    @RegisterExtension
+    final ErrorReportStorageFixture errorReports = ErrorReportStorageFixture.extension();
 
     private final ArrayDeque<Runnable> clientTasks = new ArrayDeque<>();
     private final ArrayDeque<Runnable> retryTasks = new ArrayDeque<>();
@@ -80,13 +87,11 @@ class PlayerChatTest {
 
     private MockedStatic<Minecraft> minecraft;
     private MockedStatic<TickScheduler> tickScheduler;
-    private MockedStatic<ErrorReportStorage> errorReports;
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeEach
     void setUp() {
         nanos = new AtomicLong(1_000_000_000L);
+        errorReports.setDirectory(fabricRuntime.tempConfigDir());
         chat = new PlayerChat.Dispatcher(new Ticker() {
             @Override
             public long read() {
@@ -110,17 +115,6 @@ class PlayerChatTest {
                         retryTasks.add(invocation.getArgument(1));
                         return null;
                     });
-
-            errorReports = mockStatic(ErrorReportStorage.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            errorReports.when(() -> ErrorReportStorage.store(anyString(), anyString(), anyString()))
-                    .thenAnswer(invocation -> new CapturedDump(
-                            "report-1",
-                            CapturedDump.Kind.ERROR,
-                            invocation.getArgument(0),
-                            invocation.getArgument(1),
-                            1_000L,
-                            64,
-                            fabricRuntime.tempConfigDir().resolve("report-1.md")));
         } catch (Throwable failure) {
             closeStatics();
             throw failure;
@@ -143,8 +137,6 @@ class PlayerChatTest {
             closeStatics();
         }
     }
-
-    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Pending error delivery")
@@ -173,8 +165,8 @@ class PlayerChatTest {
         void separateSourcesKeepOwnPendingMessages() {
             var marketError = Component.literal("Market data unavailable");
             var configError = Component.literal("Config could not be saved");
-            chat.sendErrorMessage("BazaarDataManager", marketError);
-            chat.sendErrorMessage("ConfigUtil", configError);
+            chat.sendErrorMessage(SOURCE_KEY, marketError);
+            chat.sendErrorMessage(OTHER_SOURCE_KEY, configError);
             runClientTasks();
             assertEquals(1, retryTasks.size());
 
@@ -270,7 +262,7 @@ class PlayerChatTest {
         @DisplayName("queues at most 64 distinct pending sources and evicts the eldest")
         void queuesAtMostSixtyFourSourcesAndEvictsEldest() {
             for (int index = 1; index <= 65; index++) {
-                chat.sendErrorMessage("source-" + index, Component.literal("err-" + index));
+                chat.sendErrorMessage(ErrorSource.of("runtime/tick_scheduler").with("source-" + index), Component.literal("err-" + index));
             }
             runClientTasks();
             assertEquals(1, retryTasks.size());
@@ -315,17 +307,6 @@ class PlayerChatTest {
         @Test
         @DisplayName("decouples bounded distinct disk captures from the 10s chat banner cooldown")
         void logsAllErrorsWithinCooldownAndNotifiesOncePerInterval() {
-            AtomicInteger dumpSeq = new AtomicInteger();
-            errorReports.when(() -> ErrorReportStorage.store(anyString(), anyString(), anyString()))
-                    .thenAnswer(invocation -> new CapturedDump(
-                            "dump-" + dumpSeq.incrementAndGet(),
-                            CapturedDump.Kind.ERROR,
-                            invocation.getArgument(0),
-                            invocation.getArgument(1),
-                            0L,
-                            0,
-                            Path.of("dump.md")));
-
             var messages = IntStream.rangeClosed(1, 20)
                     .mapToObj(attempt -> "Fetch failure (failures=" + attempt + ")")
                     .toList();
@@ -340,20 +321,17 @@ class PlayerChatTest {
 
             verify(logger, times(20)).error(messageCaptor.capture(), eq(cause));
             assertEquals(messages, messageCaptor.getAllValues());
-            // Up to 4 distinct reports saved inside the 30s window while only 1 chat banner fires inside 10s.
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
             verify(player, times(1)).sendSystemMessage(any(Component.class));
 
             clearInvocations(logger, player);
 
-            // Different source key has an independent banner cooldown and report window.
-            chat.error(logger, "OtherSource", "Separate failure", cause);
-            errorReports.verify(() -> ErrorReportStorage.store(eq("OtherSource"), eq("Separate failure"), anyString()), times(1));
+            chat.error(logger, OTHER_SOURCE_KEY, "Separate failure", cause);
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(OTHER_SOURCE_KEY), eq("Separate failure"), anyString()), times(1));
             verify(player).sendSystemMessage(argThat(component -> component.getString().contains("Separate failure")));
 
             clearInvocations(logger, player);
 
-            // Advance 10s -> banner cooldown expires, but 30s report window is still capped at 4 (reuses last dump id).
             nanos.addAndGet(Duration.ofSeconds(10).toNanos());
             chat.error(logger, SOURCE_KEY, "Still failing after 10s", cause);
 
@@ -361,11 +339,10 @@ class PlayerChatTest {
             verify(player).sendSystemMessage(argThat(component ->
                     component.getString().contains("Still failing after 10s")
                             && component.getString().contains("[Copy report]")));
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
 
             clearInvocations(logger, player);
 
-            // Advance another 20s (30s total) -> report window resets and captures again.
             nanos.addAndGet(Duration.ofSeconds(20).toNanos());
             chat.error(logger, SOURCE_KEY, "Recovered then failed", cause);
 
@@ -373,7 +350,7 @@ class PlayerChatTest {
             postCooldownOrder.verify(logger).error("Recovered then failed", cause);
             postCooldownOrder.verify(player).sendSystemMessage(
                     argThat(component -> component.getString().contains("Recovered then failed")));
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(5));
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(5));
         }
 
         @Test
@@ -384,7 +361,7 @@ class PlayerChatTest {
             }
 
             verify(logger, times(20)).error("Repeated boom", cause);
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Repeated boom"), anyString()), times(1));
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Repeated boom"), anyString()), times(1));
             verify(player, times(1)).sendSystemMessage(any(Component.class));
         }
 
@@ -396,10 +373,9 @@ class PlayerChatTest {
             }
 
             verify(logger, times(6)).error(anyString(), eq(cause));
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(4));
             verifyNoInteractions(player);
 
-            // A subsequent visible error under the same key still gets its immediate chat banner.
             chat.error(logger, SOURCE_KEY, "Visible failure", cause);
             verify(player, times(1)).sendSystemMessage(argThat(c -> c.getString().contains("Visible failure")));
         }
@@ -410,7 +386,7 @@ class PlayerChatTest {
             chat.errorSilent(logger, SOURCE_KEY, "Silent failure", cause);
 
             verify(logger).error("Silent failure", cause);
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Silent failure"), anyString()), times(1));
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Silent failure"), anyString()), times(1));
             verifyNoInteractions(player);
         }
 
@@ -429,7 +405,7 @@ class PlayerChatTest {
             initialOrder.verify(logger, times(1)).error("Throttle hit", cause);
             initialOrder.verify(player, times(1)).sendSystemMessage(
                     argThat(component -> component.getString().contains("Throttle hit")));
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(1));
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(1));
 
             clearInvocations(logger, player);
 
@@ -440,7 +416,7 @@ class PlayerChatTest {
             resumedOrder.verify(logger).error("Throttle hit (+2 suppressed)", cause);
             resumedOrder.verify(player, times(1)).sendSystemMessage(
                     argThat(component -> component.getString().contains("Throttle hit")));
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Throttle hit"), anyString()), times(2));
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), eq("Throttle hit"), anyString()), times(2));
         }
 
         @Test
@@ -456,7 +432,7 @@ class PlayerChatTest {
             InOrder inOrder = Mockito.inOrder(logger);
             inOrder.verify(logger).error("First failure", cause);
             inOrder.verify(logger).error("Second failure", cause);
-            errorReports.verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(2));
+            errorReports.mock().verify(() -> ErrorReportStorage.store(eq(SOURCE_KEY), anyString(), anyString()), times(2));
             verifyNoInteractions(player);
         }
 
@@ -558,11 +534,7 @@ class PlayerChatTest {
         }
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
-
     private void closeStatics() {
-        closeSafely(errorReports);
-        errorReports = null;
         closeSafely(tickScheduler);
         tickScheduler = null;
         closeSafely(minecraft);

@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.update.install;
 
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
@@ -54,8 +54,8 @@ public final class DownloadedJarVerifier {
 
     public DownloadedJarVerifier() {
         this(
-                BazaarUtilsEnvironment::modVersion,
-                BazaarUtilsEnvironment.configDir(),
+                modId -> FabricEnvironment.getMod(modId).version(),
+                FabricEnvironment.getConfigDir(),
                 DeveloperTools.IS_DEV
         );
     }

@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +35,7 @@ public final class UserOrdersStorage {
             "user_orders",
             ArrayList::new,
             ignoredVersion -> CodecUtils.mutableList(Order.CODEC),
-            new StoragePolicy(new RetentionPolicy.Resident(), StoragePolicy.LoadPolicy.EAGER, StoragePolicy.CorruptionPolicy.QUARANTINE)
+            StoragePolicy.DEFAULT
     );
 
     /** Monotonically incremented on every {@link #apply} commit. */

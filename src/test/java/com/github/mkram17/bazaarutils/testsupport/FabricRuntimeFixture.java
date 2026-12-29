@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.testsupport;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.module.BootstrapSummary;
 import com.github.mkram17.bazaarutils.core.module.generated.BazaarUtilsBootstrapPlan;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
@@ -52,7 +52,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
     private boolean active;
 
     private @Nullable MockedStatic<FabricLoader> fabricLoaderMock;
-    private @Nullable MockedStatic<BazaarUtilsEnvironment> environmentMock;
+    private @Nullable MockedStatic<FabricEnvironment> environmentMock;
     private @Nullable MockedStatic<ConfigPatches> configPatchesMock;
     private @Nullable MockedStatic<ConfigUtil> configUtilMock;
 
@@ -104,17 +104,18 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
             this.fabricLoaderMock.when(FabricLoader::getInstance).thenReturn(loader);
 
             Path resolvedModConfigDir = tempConfigDir.resolve(BazaarUtils.MOD_ID);
-            this.environmentMock = Mockito.mockStatic(BazaarUtilsEnvironment.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            this.environmentMock.when(BazaarUtilsEnvironment::modContainer).thenReturn(modContainer);
-            this.environmentMock.when(() -> BazaarUtilsEnvironment.modContainer(Mockito.anyString())).thenReturn(Optional.of(modContainer));
-            this.environmentMock.when(() -> BazaarUtilsEnvironment.modVersion(Mockito.anyString())).thenReturn(Optional.of(modVersion));
-            this.environmentMock.when(() -> BazaarUtilsEnvironment.modVersionString(Mockito.anyString())).thenReturn("0.0.0-test");
-            this.environmentMock.when(BazaarUtilsEnvironment::configDir).thenReturn(tempConfigDir);
-            this.environmentMock.when(BazaarUtilsEnvironment::configDirOrTemp).thenReturn(tempConfigDir);
-            this.environmentMock.when(BazaarUtilsEnvironment::modConfigDir).thenReturn(resolvedModConfigDir);
-            this.environmentMock.when(BazaarUtilsEnvironment::modConfigDirOrTemp).thenReturn(resolvedModConfigDir);
-            this.environmentMock.when(BazaarUtilsEnvironment::gameDirOrNull).thenReturn(tempConfigDir);
-            this.environmentMock.when(BazaarUtilsEnvironment::isDevelopmentEnvironment).thenReturn(false);
+            FabricEnvironment.Mod mockMod = new FabricEnvironment.Mod(BazaarUtils.MOD_ID, Optional.of(modContainer));
+            this.environmentMock = Mockito.mockStatic(FabricEnvironment.class, Mockito.withSettings().strictness(Strictness.LENIENT));
+            this.environmentMock.when(FabricEnvironment::self).thenReturn(mockMod);
+            this.environmentMock.when(() -> FabricEnvironment.getMod(Mockito.anyString())).thenAnswer(invocation ->
+                    new FabricEnvironment.Mod(invocation.getArgument(0, String.class), Optional.of(modContainer)));
+            this.environmentMock.when(FabricEnvironment::getConfigDir).thenReturn(tempConfigDir);
+            this.environmentMock.when(FabricEnvironment::getConfigDirOrTemp).thenReturn(tempConfigDir);
+            this.environmentMock.when(FabricEnvironment::getModConfigDir).thenReturn(resolvedModConfigDir);
+            this.environmentMock.when(FabricEnvironment::getModConfigDirOrTemp).thenReturn(resolvedModConfigDir);
+            this.environmentMock.when(FabricEnvironment::getGameDir).thenReturn(Optional.of(tempConfigDir));
+            this.environmentMock.when(FabricEnvironment::isDevelopmentEnvironment).thenReturn(false);
+            this.environmentMock.when(() -> FabricEnvironment.sanitizePath(Mockito.any())).thenCallRealMethod();
 
             this.configPatchesMock = Mockito.mockStatic(ConfigPatches.class, Mockito.withSettings().strictness(Strictness.LENIENT));
             this.configPatchesMock.when(ConfigPatches::loadPatches).thenReturn(Map.of());

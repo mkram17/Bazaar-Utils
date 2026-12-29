@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.config.patcher.ops;
 
 import com.github.mkram17.bazaarutils.config.patcher.Patch;
-import com.github.mkram17.bazaarutils.utils.JsonUtils;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecKey;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.google.gson.JsonElement;
@@ -20,7 +20,7 @@ public record MovePatch(@NotNull String from, @NotNull String to) implements Pat
 
     @Override
     public void patch(JsonObject json) {
-        JsonElement fromParent = JsonUtils.getPath(json, from.contains(".") ? from.substring(0, from.lastIndexOf('.')) : "");
+        JsonElement fromParent = JsonIO.getPath(json, from.contains(".") ? from.substring(0, from.lastIndexOf('.')) : "");
 
         if (fromParent == null || !fromParent.isJsonObject()) {
             return;
@@ -33,7 +33,7 @@ public record MovePatch(@NotNull String from, @NotNull String to) implements Pat
             return;
         }
 
-        JsonObject toParent = JsonUtils.getOrCreatePath(json, to.contains(".") ? to.substring(0, to.lastIndexOf('.')) : "");
+        JsonObject toParent = JsonIO.getOrCreatePath(json, to.contains(".") ? to.substring(0, to.lastIndexOf('.')) : "");
         String toKey = to.substring(to.lastIndexOf('.') + 1);
 
         toParent.add(toKey, value);

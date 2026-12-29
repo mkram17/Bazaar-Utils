@@ -4,13 +4,11 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
 import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
-import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.gson.JsonObject;
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigScreen;
 import com.teamresourceful.resourcefulconfig.api.loader.Configurator;
@@ -46,7 +44,7 @@ public final class ConfigUtil {
 
     /** Ensures scheduled config edits are written to disk before client shutdown. */
     @BazaarUtilsBinding(priority = Priority.HIGH)
-    public static final OnClientStopping ON_STOPPING = ignored -> flushPendingSaveSafely();
+    public static final FlushableIO ON_STOPPING = FlushableIO.of("config", ConfigUtil::flushPendingSave);
 
     private ConfigUtil() {}
 
@@ -157,18 +155,5 @@ public final class ConfigUtil {
         );
 
         return configurator.getConfig(BUConfig.class);
-    }
-
-    private static void flushPendingSaveSafely() {
-        try {
-            flushPendingSave();
-        } catch (Exception exception) {
-            PlayerChat.errorSilent(
-                    LOG,
-                    "config-shutdown-flush",
-                    "Failed to flush pending config save during client shutdown",
-                    exception,
-                    ErrorReport.create());
-        }
     }
 }

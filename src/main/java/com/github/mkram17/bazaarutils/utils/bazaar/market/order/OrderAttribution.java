@@ -94,8 +94,8 @@ public sealed interface OrderAttribution extends Describable permits
      */
     default @NotNull OrderAttribution reconciledWith(@NotNull OrderAttribution observed) {
         return switch (this) {
-            case Self ignored -> observed instanceof SelfInCoop ? observed : this;
-            case SelfInCoop ignored -> this;
+            case Self _ -> observed instanceof SelfInCoop ? observed : this;
+            case SelfInCoop _ -> this;
             case CoopPeer(Optional<String> username) ->
                     (username.isEmpty() && observed instanceof CoopPeer(Optional<String> other) && other.isPresent())
                             ? observed
@@ -103,15 +103,19 @@ public sealed interface OrderAttribution extends Describable permits
         };
     }
 
+    default @NotNull String token() {
+        return switch (this) {
+            case Self _ -> "self";
+            case SelfInCoop _ -> "coop[self]";
+            case CoopPeer(Optional<String> username) -> username
+                    .map(name -> "coop[peer=" + name + "]")
+                    .orElse("coop[peer]");
+        };
+    }
+
     @Override
     default @NotNull String describe() {
-        return switch (this) {
-            case Self ignored -> "attrib=self";
-            case SelfInCoop ignored -> "attrib=coop[self]";
-            case CoopPeer(Optional<String> username) -> username
-                    .map(name -> "attrib=coop[peer=" + name + "]")
-                    .orElse("attrib=coop[peer]");
-        };
+        return "attrib=" + token();
     }
 
     /**

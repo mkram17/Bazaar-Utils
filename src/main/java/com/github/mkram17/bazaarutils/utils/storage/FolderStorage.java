@@ -1,6 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
+import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
+import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
@@ -20,15 +23,15 @@ import java.util.stream.Stream;
  * Folder-backed JSON storage managing one {@link DataStorage} per {@code <id>.json} file
  * under {@link DataStorage#DEFAULT_PATH}{@code /<folder>/}.
  */
-public class FolderStorage<T> {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FolderStorage.class);
-    private static final String JSON_EXTENSION = ".json";
+public class FolderStorage<T> implements FlushableIO {
+    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FolderStorage.class);
+    private final @NotNull ErrorSource.Scope errors = ErrorSource.scope("storage/folder");
 
     private final int version;
-    private final String folder;
-    private final Function<Integer, Codec<T>> codec;
-    private final Map<String, DataStorage<T>> storages = new LinkedHashMap<>();
-    private final Path folderPath;
+    private final @NotNull String folder;
+    private final @NotNull Function<Integer, Codec<T>> codec;
+    private final @NotNull Map<String, DataStorage<T>> storages = new LinkedHashMap<>();
+    private final @NotNull Path folderPath;
 
     public FolderStorage(int version, @NotNull String folder, @NotNull Function<Integer, Codec<T>> codec) {
         this.version = version;
@@ -44,6 +47,16 @@ public class FolderStorage<T> {
 
     public FolderStorage(@NotNull String folder, @NotNull Codec<T> codec) {
         this(0, folder, ignoredVersion -> codec);
+    }
+
+    @Override
+    public @NotNull String ioName() {
+        return "folder:" + folder;
+    }
+
+    @Override
+    public void flush() {
+        storages.values().forEach(DataStorage::flush);
     }
 
     public void add(@NotNull T value) {
@@ -90,39 +103,36 @@ public class FolderStorage<T> {
 
     private void load() {
         try {
-            Files.createDirectories(folderPath);
+            FileIO.ensureDirectory(folderPath);
         } catch (IOException e) {
             PlayerChat.error(
                     LOG,
-                    "folder-storage-mkdir-failed:" + folder,
+                    errors.of("mkdir").with(folder),
                     "Failed to create folder storage directory for " + folder,
                     e,
                     ErrorReport.create()
                             .field("folder", folder)
-                            .field("path", ErrorReport.sanitizePath(folderPath)));
+                            .field("path", folderPath));
             return;
         }
 
         try (Stream<Path> files = Files.list(folderPath)) {
-            files.filter(path -> Files.isRegularFile(path) && path.getFileName().toString().endsWith(JSON_EXTENSION))
-                    .forEach(file -> {
-                        String fileName = file.getFileName().toString();
-                        String id = fileName.substring(0, fileName.length() - JSON_EXTENSION.length());
-
+            files.filter(Files::isRegularFile)
+                    .forEach(file -> FileIO.Format.JSON.stripExtension(file).ifPresent(id -> {
                         DataStorage<T> loaded = DataStorage.loadExisting(version, folder + "/" + id, codec);
                         if (loaded != null) {
                             storages.put(id, loaded);
                         }
-                    });
+                    }));
         } catch (IOException exception) {
             PlayerChat.error(
                     LOG,
-                    "folder-storage-list-failed:" + folder,
+                    errors.of("list").with(folder),
                     "Failed to list folder storage directory for " + folder,
                     exception,
                     ErrorReport.create()
                             .field("folder", folder)
-                            .field("path", ErrorReport.sanitizePath(folderPath)));
+                            .field("path", folderPath));
             return;
         }
 

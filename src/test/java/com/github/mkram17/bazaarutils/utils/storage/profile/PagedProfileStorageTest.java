@@ -2,12 +2,13 @@ package com.github.mkram17.bazaarutils.utils.storage.profile;
 
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
-import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
-import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
+import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.CorruptionPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.LoadPolicy;
-import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
+import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.RetentionPolicy;
 import com.google.common.util.concurrent.UncheckedExecutionException;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -149,7 +150,7 @@ class PagedProfileStorageTest {
             ProfileIdentity persistedId = newIdentity("Persisted");
             ProfileIdentity inMemoryId = newIdentity("InMemory");
 
-            JsonStorageIO.writeAtomic(
+            JsonIO.writeAtomic(
                     storagePath(persistedId, fileName),
                     0,
                     COUNTER_CODEC,
@@ -229,7 +230,7 @@ class PagedProfileStorageTest {
             ProfileIdentity identity = newIdentity("Migrated");
             Path path = storagePath(identity, fileName);
 
-            JsonStorageIO.writeAtomic(path, 0, versionedCodec(0), new CounterRecord("v0-tag", 5));
+            JsonIO.writeAtomic(path, 0, versionedCodec(0), new CounterRecord("v0-tag", 5));
 
             var storage = new PagedProfileStorage<>(
                     1,
@@ -241,7 +242,7 @@ class PagedProfileStorageTest {
             assertEquals(new CounterRecord("v0-tag-v1", 5), storage.get(identity));
 
             storage.flushNow();
-            var reRead = JsonStorageIO.readAndMigrate(path, 1, PagedProfileStorageTest::versionedCodec);
+            var reRead = JsonIO.readAndMigrate(path, 1, PagedProfileStorageTest::versionedCodec);
             assertFalse(reRead.migrated());
             assertEquals(new CounterRecord("v0-tag-v1", 5), reRead.value());
         }
@@ -261,7 +262,7 @@ class PagedProfileStorageTest {
             assertEquals(new CounterRecord("fallback", 0), storage.get(identity));
             assertFalse(Files.exists(path));
 
-            var error = playerChat.assertError("paged-profile-storage-load-failed");
+            var error = playerChat.assertError(ErrorSource.of("storage/profile/paged/load"));
             assertEquals("Failed to load " + fileName + " for profile " + identity, error.message());
             assertNotNull(error.cause());
             assertNotNull(error.report());

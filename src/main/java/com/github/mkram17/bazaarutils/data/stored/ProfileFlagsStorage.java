@@ -9,7 +9,6 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
 import org.jetbrains.annotations.NotNull;
@@ -32,11 +31,7 @@ public final class ProfileFlagsStorage {
             "bazaar_flags",
             () -> Data.DEFAULT,
             ignoredVersion -> ProfileFlagsStorageCodec.Data.CODEC,
-            new StoragePolicy(
-                    new RetentionPolicy.Resident(),
-                    StoragePolicy.LoadPolicy.EAGER,
-                    StoragePolicy.CorruptionPolicy.QUARANTINE
-            )
+            StoragePolicy.DEFAULT
     );
 
     private ProfileFlagsStorage() {}
@@ -120,8 +115,11 @@ public final class ProfileFlagsStorage {
             PlayerAccountUpgrades.BazaarFlipper.class
     );
 
+    public static final @NotNull DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("data/profile", "Profile");
+
     @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.PROFILE.live(dump -> {
+    public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
         String playerName = McPlayer.INSTANCE.getName();
         if (playerName == null || playerName.isBlank()) playerName = "<none>";
 

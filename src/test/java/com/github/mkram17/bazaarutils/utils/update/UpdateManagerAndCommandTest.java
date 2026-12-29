@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerC
 import com.github.mkram17.bazaarutils.testsupport.utils.update.UpdateFixtures;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.update.install.UpdateInstaller;
 import com.github.mkram17.bazaarutils.utils.update.source.UpdateHttpClient;
@@ -344,10 +345,10 @@ class UpdateManagerAndCommandTest {
                 UpdateManager.CheckOutcome outcome = throwingManager.checkForUpdates(true, false).join();
                 assertInstanceOf(UpdateManager.CheckOutcome.Failed.class, outcome);
 
-                var err = chat.assertError(PlayerChatFixture.ErrorKind.SILENT, "update-check");
+                var err = chat.assertError(PlayerChatFixture.ErrorKind.SILENT, ErrorSource.of("update/manager/check"));
                 assertNotNull(err.report());
-                String rendered = err.report().render("update-check", err.message(), err.cause(),
-                        topic -> topic == DebugDumpTopic.UPDATES
+                String rendered = err.report().render(err.sourceKey(), err.message(), err.cause(),
+                        topicId -> topicId.equals(UpdateManager.TOPIC.id())
                                 ? Optional.of(new DebugDumps(List.of(UpdateManager.debugDump(manager)))
                                         .build(UpdateManager.debugDump(manager)))
                                 : Optional.empty());

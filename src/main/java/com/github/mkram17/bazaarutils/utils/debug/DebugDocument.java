@@ -59,16 +59,27 @@ public record DebugDocument(
     /** Immutable AST node hierarchy for {@link DebugDocument}. */
     public sealed interface Node permits Node.Field, Node.Section, Node.ItemList, Node.Embedded {
         enum ValueKind {
-            NULL,
-            BOOLEAN_TRUE,
-            BOOLEAN_FALSE,
-            NUMBER,
-            ENUM,
-            INSTANT,
-            DESCRIBABLE,
-            STRING,
-            COMPONENT,
-            OTHER
+            NULL(DebugRenderer.Palette.OVERLAY0),
+            PLACEHOLDER(DebugRenderer.Palette.OVERLAY0),
+            BOOLEAN_TRUE(DebugRenderer.Palette.GREEN),
+            BOOLEAN_FALSE(DebugRenderer.Palette.RED),
+            NUMBER(DebugRenderer.Palette.TEAL),
+            ENUM(DebugRenderer.Palette.PEACH),
+            INSTANT(DebugRenderer.Palette.YELLOW),
+            DESCRIBABLE(DebugRenderer.Palette.LAVENDER),
+            STRING(DebugRenderer.Palette.GREEN),
+            COMPONENT(DebugRenderer.Palette.TEXT),
+            OTHER(DebugRenderer.Palette.TEXT);
+
+            private final @NotNull DebugRenderer.Palette palette;
+
+            ValueKind(@NotNull DebugRenderer.Palette palette) {
+                this.palette = palette;
+            }
+
+            @NotNull DebugRenderer.Palette palette() {
+                return palette;
+            }
         }
 
         /** Normalized scalar value preserving its semantic kind for styled rendering without eager MC allocations. */
@@ -80,6 +91,10 @@ public record DebugDocument(
         ) {
             public @NotNull String plainText() {
                 return text + suffix;
+            }
+
+            static @NotNull Value placeholder(@NotNull String text) {
+                return new Value(ValueKind.PLACEHOLDER, text, null, "");
             }
         }
 

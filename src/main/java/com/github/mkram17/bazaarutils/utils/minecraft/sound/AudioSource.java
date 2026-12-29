@@ -1,20 +1,15 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.sound;
 
-import com.teamresourceful.resourcefulconfig.api.types.info.TooltipProvider;
-import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
+import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import net.minecraft.sounds.SoundSource;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.Locale;
 
 /**
  * Config-facing mirror of vanilla {@link SoundSource}. Kept as its own enum rather than
  * exposing {@link SoundSource} directly in config, giving ResourcefulConfig a closed,
  * translatable set decoupled from vanilla reordering or renames.
  */
-public enum AudioSource implements Translatable, TooltipProvider {
+public enum AudioSource implements TranslatableEnum.WithHint {
     UI(SoundSource.UI),
     MASTER(SoundSource.MASTER),
     PLAYERS(SoundSource.PLAYERS),
@@ -38,12 +33,7 @@ public enum AudioSource implements Translatable, TooltipProvider {
     }
 
     @Override
-    public String getTranslationKey() {
-        return "bazaarutils.sound.source." + name().toLowerCase(Locale.ROOT) + ".label";
-    }
-
-    @Override
-    public MutableComponent getTooltip() {
-        return Component.translatable("bazaarutils.sound.source." + name().toLowerCase(Locale.ROOT) + ".hint");
+    public @NotNull String translationPrefix() {
+        return "bazaarutils.sound.source";
     }
 }

@@ -3,8 +3,8 @@ package com.github.mkram17.bazaarutils.features.debug;
 import com.github.mkram17.bazaarutils.commands.developer.DevEntryArgument;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.logging.DefaultBazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.logging.PromotedLogLevel;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -47,25 +47,34 @@ class DeveloperToolsTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @DisplayName("Active overrides")
-    class ActiveOverrides {
+    @DisplayName("Overrides stream")
+    class OverridesStream {
         @Test
-        @DisplayName("reports sorted active entries and clears when defaults are restored")
-        void reportsSortedActiveEntriesAndClearsWhenRestored() {
-            assertTrue(DeveloperTools.activeOverrides().isEmpty());
+        @DisplayName("streams sorted Override snapshots and filters active entries cleanly")
+        void streamsSortedActiveOverridesAndClearsWhenRestored() {
+            assertTrue(DeveloperTools.overrides().filter(DeveloperTools.EntryState::isActive).findAny().isEmpty());
 
             PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.toggle();
             TaxContext.QUAD_TAXES_OVERRIDE.set(true);
-            DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(PromotedLogLevel.DEBUG));
+            DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(BazaarUtilsLogger.PromotedLogLevel.DEBUG));
 
+            List<String> active = DeveloperTools.overrides()
+                    .filter(DeveloperTools.EntryState::isActive)
+                    .map(DeveloperTools.EntryState::describe)
+                    .toList();
             assertEquals(List.of(
                     "observability/notifications_disable_errors=true",
                     "observability/promote_logging_level=[DEBUG]",
                     "tax/quad_taxes=true"
-            ), DeveloperTools.activeOverrides());
+            ), active);
+
+            DeveloperTools.EntryState inspected = DeveloperTools.EntryState.inspect(PlayerChat.DISABLE_ERRORS_NOTIFICATIONS)
+                    .orElseThrow();
+            assertTrue(inspected.isActive());
+            assertTrue(inspected.tooltip().startsWith("[ON] "), inspected::tooltip);
 
             restoreDefaults();
-            assertTrue(DeveloperTools.activeOverrides().isEmpty());
+            assertTrue(DeveloperTools.overrides().filter(DeveloperTools.EntryState::isActive).findAny().isEmpty());
         }
     }
 
@@ -138,7 +147,7 @@ class DeveloperToolsTest {
         void includesLiveStatePrefixTooltips() {
             PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.toggle();
             TaxContext.QUAD_TAXES_OVERRIDE.set(false);
-            DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(PromotedLogLevel.TRACE));
+            DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(BazaarUtilsLogger.PromotedLogLevel.TRACE));
 
             Suggestion toggleTip = DevEntryArgument.toggles()
                     .listSuggestions(null, new SuggestionsBuilder("notifications_disable_errors", 0))

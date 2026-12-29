@@ -1,13 +1,17 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
+import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
@@ -28,7 +32,7 @@ import java.util.regex.Pattern;
 public record SellableItemList(
         @NotNull List<OrderInfo> items,
         @NotNull Optional<OtherItems> otherItems
-) {
+) implements Describable, Debuggable {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SellableItemList.class);
 
     public static final SellableItemList EMPTY = new SellableItemList(List.of(), Optional.empty());
@@ -37,9 +41,36 @@ public record SellableItemList(
         items = List.copyOf(items);
     }
 
+    @Override
+    public @NotNull String describe() {
+        return "%d items%s".formatted(
+                items.size(),
+                otherItems.map(other -> " + other " + other.describe()).orElse(""));
+    }
+
+    @Override
+    public void writeDebug(@NotNull DebugBuilder out) {
+        out.items("empty", list -> {
+            for (OrderInfo item : items) {
+                double estTotal = item.volume() * item.getPricePerItem();
+                list.item("%s %dx@%s (%s coins)".formatted(
+                        item.productId(),
+                        item.volume(),
+                        item.price().describe(),
+                        Describable.formatPrice(estTotal)));
+            }
+            otherItems.ifPresent(other -> list.item("Other items: " + other.describe()));
+        });
+    }
+
     /** Volume folded under the "Other items" aggregation line — volume and total value actionable only, no per-product breakdown. */
     @GenerateCodec
-    public record OtherItems(int volume, double totalValue) {}
+    public record OtherItems(int volume, double totalValue) implements Describable {
+        @Override
+        public @NotNull String describe() {
+            return "%dx (%s coins)".formatted(volume, Describable.formatPrice(totalValue));
+        }
+    }
 
     /**
      * Each sellable-item entry in instant-sell / sell-sacks lore:
@@ -90,14 +121,13 @@ public record SellableItemList(
             } catch (Exception exception) {
                 PlayerChat.error(
                         LOG,
-                        "sellable-item-list-parse",
+                        ErrorSource.ofIds("parsers/sellable_list/line", DebugDumpTopic.id("screen/history")),
                         logContext + ": failed to parse sellable lore line",
                         exception,
                         ErrorReport.create()
                                 .field("context", logContext)
                                 .field("line", plain)
-                                .item("Sellable Button", item.slotIndex(), item.itemStack())
-                                .attach(DebugDumpTopic.SCREEN_HISTORY));
+                                .item("Sellable Button", item.slotIndex(), item.itemStack()));
             }
         }
 

@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.utils.debug;
+package com.github.mkram17.bazaarutils.utils.io;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.ChatFormatting;
@@ -11,13 +11,25 @@ import tech.thatgravyboat.skyblockapi.helpers.McClient;
 import java.nio.file.Path;
 import java.util.Locale;
 
-/** Clipboard copy and clickable {@code [Open file]} chat feedback helpers for captured dumps. */
-public final class DebugClipboard {
-    private DebugClipboard() {}
+/**
+ * Clipboard copy helpers with OOM protection and clickable {@code [Open file]} chat feedback.
+ */
+public final class ClipboardIO {
+    private ClipboardIO() {}
 
-    /** Copies {@code content} to the system clipboard with OOM protection and sends chat feedback with an {@code [Open file]} link. */
+    /** Attempts to copy {@code content} to the system clipboard, returning {@code false} on runtime/OOM failure. */
+    public static boolean copy(@NotNull String content) {
+        try {
+            McClient.INSTANCE.setClipboard(content);
+            return true;
+        } catch (OutOfMemoryError | RuntimeException failure) {
+            return false;
+        }
+    }
+
+    /** Copies {@code content} to the clipboard and sends chat feedback containing an {@code [Open file]} link. */
     public static void copyWithFeedback(
-            @NotNull CapturedDump entry,
+            @NotNull Path filePath,
             @NotNull String content,
             @NotNull String label
     ) {
@@ -30,7 +42,7 @@ public final class DebugClipboard {
             PlayerChat.warn("Failed to copy " + label + " to clipboard (" + failure.getClass().getSimpleName() + ").");
         }
 
-        Component openFileLink = openFileLink(entry.filePath());
+        Component openFileLink = openFileLink(filePath);
         if (copied) {
             String summary = String.format(Locale.US, "Copied %s (%,d chars) to clipboard. ", label, content.length());
             PlayerChat.info(Component.literal(summary).append(openFileLink));

@@ -32,7 +32,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 @BazaarUtilsModule
 public final class ScreenHistoryAudit {
     private static final int CAPACITY = 64;
-    private static final BoundedHistory.Keyed<String, ScreenSummary> RECENT_HISTORY =
+    private static final @NotNull BoundedHistory.Keyed<String, ScreenSummary> RECENT_HISTORY =
             BoundedHistory.keyed(CAPACITY, ScreenSummary::id);
 
     private static volatile @Nullable ScreenSummary lastClosedSummary = null;
@@ -97,8 +97,11 @@ public final class ScreenHistoryAudit {
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
+    public static final @NotNull DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("screen/history", "Screen: History");
+
     @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.SCREEN_HISTORY.live(dump -> {
+    public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, (dump, context) -> {
         long nowMs = System.currentTimeMillis();
         ScreenManager manager = ScreenManager.getInstance();
         var activeContext = manager.current();
@@ -106,9 +109,9 @@ public final class ScreenHistoryAudit {
 
         if (hasMatchedActive || manager.isExpectingServerFollowUp()) {
             String activeField = "%s | Expecting Follow-Up: %s".formatted(
-                    activeContext.map(context -> "%s (%s)".formatted(
-                            context.type().map(ScreenType::name).orElse("unmatched"),
-                            ScreenManager.screenId(context.screen()))).orElse("none"),
+                    activeContext.map(screenCtx -> "%s (%s)".formatted(
+                            screenCtx.type().map(ScreenType::name).orElse("unmatched"),
+                            ScreenManager.screenId(screenCtx.screen()))).orElse("none"),
                     manager.isExpectingServerFollowUp());
             dump.field("Active", activeField);
         }
@@ -126,14 +129,17 @@ public final class ScreenHistoryAudit {
                         ContainerManager.getPlayerSlots().size()))
                 .orElse("none");
 
-        dump.field("Last Closed", lastClosed != null ? lastClosed.describeWithAge(nowMs) : "none")
-                .field("Last Container Cache", containerText)
+        if (lastClosed != null) {
+            dump.field("Last Closed", lastClosed, " (" + TimeUtil.formatAge(nowMs, lastClosed.openedAtMs()) + ")");
+        } else {
+            dump.field("Last Closed", "none");
+        }
+        dump.field("Last Container Cache", containerText)
                 .field("Sign Queue", SignManager.pendingCount() + " pending")
                 .list("History (newest -> oldest)", RECENT_HISTORY.snapshot(), (list, summary) -> {
-                    String command = DebugDumps.inspectCommand(summary.id());
-                    ActionLink inspect = command != null
-                            ? ActionLink.runCommand("[inspect]", command, "Click to run " + command)
-                            : null;
+                    ActionLink inspect = context.inspectCommand(summary.id())
+                            .map(command -> ActionLink.runCommand("[inspect]", command, "Click to run " + command))
+                            .orElse(null);
                     list.item(summary, " (" + TimeUtil.formatAge(nowMs, summary.openedAtMs()) + ")", inspect);
                 });
     });
@@ -155,10 +161,6 @@ public final class ScreenHistoryAudit {
     ) implements Describable {
         public @NotNull ScreenSummary withLoaded(@Nullable ScreenType resolvedType, @NotNull String loadedTitle) {
             return new ScreenSummary(id, resolvedType, loadedTitle, openedAtMs);
-        }
-
-        public @NotNull String describeWithAge(long nowMs) {
-            return "%s (%s)".formatted(describe(), TimeUtil.formatAge(nowMs, openedAtMs));
         }
 
         @Override

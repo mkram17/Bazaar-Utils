@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -26,6 +27,8 @@ import java.util.function.Function;
 
 public class SignManager {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SignManager.class);
+    private static final @NotNull ErrorSource.Scope ERRORS =
+            ErrorSource.scopeIds("gui/sign", DebugDumpTopic.id("screen/history"));
     /**
      * How long a queued handler stays eligible for the next sign.
      *
@@ -76,10 +79,10 @@ public class SignManager {
         } catch (Exception e) {
             PlayerChat.error(
                     LOG,
-                    "sign-close-unknown-error",
+                    ERRORS.of("close"),
                     "Unknown error while closing sign",
                     e,
-                    ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
+                    ErrorReport.create());
         }
     }
 
@@ -142,10 +145,10 @@ public class SignManager {
             } catch (Exception exception) {
                 PlayerChat.error(
                         LOG,
-                        "sign-set-text-error",
+                        ERRORS.of("set_text"),
                         "Error executing sign text update",
                         exception,
-                        ErrorReport.create().field("text", text).field("closeAfter", closeAfter).attach(DebugDumpTopic.SCREEN_HISTORY));
+                        ErrorReport.create().field("text", text).field("closeAfter", closeAfter));
             }
         });
     }

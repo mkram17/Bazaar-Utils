@@ -50,6 +50,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.InclusiveRange;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -335,8 +336,61 @@ class BazaarUtilsCodecsTest {
                     roundTrip(AbbreviationScaleCodec.CODEC, AbbreviationScale.MILLION));
             assertEquals(PriceType.INSTASELL,
                     roundTrip(PriceTypeCodec.CODEC, PriceType.INSTASELL));
+            assertEquals(PriceType.INSTABUY,
+                    PriceTypeCodec.CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive("INSTABUY")).getOrThrow());
+            assertEquals("instasell",
+                    PriceTypeCodec.CODEC.encodeStart(JsonOps.INSTANCE, PriceType.INSTASELL).getOrThrow().getAsString());
+            assertEquals(TransactionType.BUY_ORDER, roundTrip(TransactionType.CODEC, TransactionType.BUY_ORDER));
+            assertEquals(TransactionType.INSTANT_SELL, roundTrip(TransactionType.CODEC, TransactionType.INSTANT_SELL));
+            assertTrue(TransactionType.CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive("UNKNOWN")).isError());
             assertEquals(TransactionType.Side.SELL,
                     roundTrip(TransactionTypeCodec.Side.CODEC, TransactionType.Side.SELL));
+        }
+
+        @Test
+        void exposesComposableMapCodecsOnDispatchHierarchies() {
+            assertEquals(
+                    OrderStatus.Set.INSTANCE,
+                    OrderStatusCodec.MAP_CODEC.codec().parse(
+                            JsonOps.INSTANCE,
+                            OrderStatusCodec.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, OrderStatus.Set.INSTANCE).getOrThrow()
+                    ).getOrThrow()
+            );
+            assertEquals(
+                    PriceInfo.Unknown.INSTANCE,
+                    PriceInfoCodec.MAP_CODEC.codec().parse(
+                            JsonOps.INSTANCE,
+                            PriceInfoCodec.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, PriceInfo.Unknown.INSTANCE).getOrThrow()
+                    ).getOrThrow()
+            );
+        }
+
+        @Test
+        void convertsCompactConstructorIllegalArgumentExceptionsIntoDataResultErrors() {
+            JsonObject badOrder = new JsonObject();
+            badOrder.addProperty("id", "123e4567-e89b-12d3-a456-426614174000");
+            badOrder.addProperty("productId", "DIAMOND");
+            badOrder.addProperty("side", "BUY");
+            badOrder.add("price", PriceInfoCodec.CODEC.encodeStart(JsonOps.INSTANCE, PriceInfo.Unknown.INSTANCE).getOrThrow());
+            badOrder.addProperty("originalAmount", -5);
+            badOrder.add("progress", OrderProgressCodec.CODEC.encodeStart(JsonOps.INSTANCE, OrderProgress.EMPTY).getOrThrow());
+            badOrder.add("slotPosition", OrderSlotPositionCodec.CODEC.encodeStart(JsonOps.INSTANCE, OrderSlotPosition.Unknown.INSTANCE).getOrThrow());
+            badOrder.add("status", OrderStatusCodec.CODEC.encodeStart(JsonOps.INSTANCE, OrderStatus.Set.INSTANCE).getOrThrow());
+            badOrder.addProperty("placedAt", 10L);
+            badOrder.addProperty("lastUpdatedAt", 10L);
+            badOrder.add("attribution", OrderAttributionCodec.CODEC.encodeStart(JsonOps.INSTANCE, OrderAttribution.Self.INSTANCE).getOrThrow());
+
+            var orderResult = Order.CODEC.parse(JsonOps.INSTANCE, badOrder);
+            assertTrue(orderResult.isError());
+            assertTrue(orderResult.error().orElseThrow().message().contains("originalAmount"));
+
+            JsonElement badTax = new JsonPrimitive(-2.0);
+            assertTrue(TaxRateCodec.CODEC.parse(JsonOps.INSTANCE, badTax).isError());
+
+            JsonObject badSlot = new JsonObject();
+            badSlot.addProperty("type", "on_screen");
+            badSlot.addProperty("slot", -1);
+            assertTrue(OrderSlotPositionCodec.CODEC.parse(JsonOps.INSTANCE, badSlot).isError());
         }
     }
 
@@ -410,6 +464,33 @@ class BazaarUtilsCodecsTest {
             Codec<TransactionType.Side> sideCodec = CodecUtils.enumCodec(TransactionType.Side.class);
             assertEquals(TransactionType.Side.BUY, sideCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("BUY")).getOrThrow());
             assertTrue(sideCodec.parse(JsonOps.INSTANCE, new JsonPrimitive("UNKNOWN")).isError());
+
+            assertThrows(IllegalStateException.class,
+                    () -> CodecUtils.stringRepresentableCodec(CollidingEnum::values));
+
+            Codec<String> nonBlank = CodecUtils.validated(Codec.STRING, value -> {
+                if (value.isBlank()) {
+                    throw new IllegalArgumentException("must not be blank");
+                }
+            });
+            assertEquals("ok", nonBlank.parse(JsonOps.INSTANCE, new JsonPrimitive("ok")).getOrThrow());
+            assertTrue(nonBlank.parse(JsonOps.INSTANCE, new JsonPrimitive("   ")).isError());
+        }
+
+        private enum CollidingEnum implements StringRepresentable {
+            LOWER("same"),
+            UPPER("SAME");
+
+            private final String name;
+
+            CollidingEnum(String name) {
+                this.name = name;
+            }
+
+            @Override
+            public String getSerializedName() {
+                return name;
+            }
         }
 
         @Test

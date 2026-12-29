@@ -224,9 +224,10 @@ final class CodecCompanionEmitter {
             FieldSpec field = rec.fields().getFirst();
             ResolvedExpr codecExpr = resolver.resolveFieldCodec(field, rec.fqcn(), ownerPkg, depClosure);
             source.append(indent).append(vis).append("static final Codec<").append(rec.fqcn()).append("> CODEC = ")
+                    .append(CodecModel.CODEC_UTILS_CLASS).append(".catching(")
                     .append(codecExpr.expr())
                     .append(".xmap(").append(rec.fqcn()).append("::new, ")
-                    .append(rec.fqcn()).append("::").append(field.getterName()).append(");\n");
+                    .append(rec.fqcn()).append("::").append(field.getterName()).append("));\n");
 
             return;
         }
@@ -238,7 +239,8 @@ final class CodecCompanionEmitter {
         } else {
             imports.add(DfuImport.RECORD_CODEC_BUILDER);
             source.append(indent).append(vis).append("static final MapCodec<").append(rec.fqcn())
-                    .append("> MAP_CODEC = RecordCodecBuilder.mapCodec(").append(BUILDER_PARAM).append(" -> ").append(BUILDER_PARAM).append(".group(\n");
+                    .append("> MAP_CODEC = ").append(CodecModel.CODEC_UTILS_CLASS)
+                    .append(".catching(RecordCodecBuilder.mapCodec(").append(BUILDER_PARAM).append(" -> ").append(BUILDER_PARAM).append(".group(\n");
 
             List<FieldSpec> fields = rec.fields();
             boolean hasNullable = fields.stream().anyMatch(FieldSpec::nullable);
@@ -275,7 +277,7 @@ final class CodecCompanionEmitter {
                     : rec.fqcn() + "::new";
 
             if (!hasNullable) {
-                source.append(indent).append(").apply(").append(BUILDER_PARAM).append(", ").append(methodRef).append("));\n");
+                source.append(indent).append(").apply(").append(BUILDER_PARAM).append(", ").append(methodRef).append(")));\n");
             } else {
                 source.append(indent).append(").apply(").append(BUILDER_PARAM).append(", (");
                 for (int index = 0; index < fields.size(); index++) {
@@ -291,7 +293,7 @@ final class CodecCompanionEmitter {
                     source.append(field.nullable() ? param + ".orElse(null)" : param);
                 }
 
-                source.append(")));\n");
+                source.append("))));\n");
             }
         }
 
@@ -307,7 +309,12 @@ final class CodecCompanionEmitter {
     ) {
         imports.add(DfuImport.CODEC);
         source.append(indent).append(vis).append("static final Codec<").append(enumDesc.fqcn()).append("> CODEC = ")
-                .append(CodecModel.CODEC_UTILS_CLASS).append(".enumCodec(").append(enumDesc.fqcn()).append(".class);\n");
+                .append(CodecModel.CODEC_UTILS_CLASS);
+        if (enumDesc.stringRepresentable()) {
+            source.append(".stringRepresentableCodec(").append(enumDesc.fqcn()).append("::values);\n");
+        } else {
+            source.append(".enumCodec(").append(enumDesc.fqcn()).append(".class);\n");
+        }
     }
 
     private void emitDispatchMembers(
@@ -319,14 +326,16 @@ final class CodecCompanionEmitter {
     ) {
         imports.add(DfuImport.CODEC);
         imports.add(DfuImport.DATA_RESULT);
-        source.append(indent).append(vis).append("static final Codec<").append(dispatch.fqcn())
-                .append("> CODEC = Codec.STRING.partialDispatch(\n");
+        imports.add(DfuImport.MAP_CODEC);
+        source.append(indent).append(vis).append("static final MapCodec<").append(dispatch.fqcn())
+                .append("> MAP_CODEC = ").append(CodecModel.CODEC_UTILS_CLASS).append(".partialDispatchMap(\n");
         source.append(indent).append("        \"").append(AptUtils.escapeJava(dispatch.discriminatorField())).append("\",\n");
+        source.append(indent).append("        Codec.STRING,\n");
         if (dispatch.explicitSubtypes()) {
             source.append(indent).append("        value -> switch (value) {\n");
             for (DispatchLeaf leaf : dispatch.leaves()) {
                 source.append(indent).append("            case ").append(leaf.fqcn())
-                        .append(" ignored -> DataResult.success(\"").append(AptUtils.escapeJava(leaf.key())).append("\");\n");
+                        .append(" _ -> DataResult.success(\"").append(AptUtils.escapeJava(leaf.key())).append("\");\n");
             }
 
             source.append(indent).append("            default -> DataResult.error(() -> \"Unknown ")
@@ -337,7 +346,7 @@ final class CodecCompanionEmitter {
             source.append(indent).append("        value -> DataResult.success(switch (value) {\n");
             for (DispatchLeaf leaf : dispatch.leaves()) {
                 source.append(indent).append("            case ").append(leaf.fqcn())
-                        .append(" ignored -> \"").append(AptUtils.escapeJava(leaf.key())).append("\";\n");
+                        .append(" _ -> \"").append(AptUtils.escapeJava(leaf.key())).append("\";\n");
             }
 
             source.append(indent).append("        }),\n");
@@ -354,6 +363,8 @@ final class CodecCompanionEmitter {
                 .append(" type: \" + key);\n");
         source.append(indent).append("        }\n");
         source.append(indent).append(");\n");
+        source.append(indent).append(vis).append("static final Codec<").append(dispatch.fqcn())
+                .append("> CODEC = MAP_CODEC.codec();\n");
     }
 
     private static List<TypeElement> enclosingTypeChain(TypeElement element) {

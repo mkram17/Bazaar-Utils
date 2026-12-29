@@ -72,6 +72,7 @@ class BazaarUtilsCodecProcessorTest {
         assertTrue(code.contains("note.orElse(null)"));
         assertTrue(code.contains("Codec.LONG.optionalFieldOf(\"timestamp\")"));
         assertTrue(code.contains("Codec.INT.optionalFieldOf(\"count\", 7)"));
+        assertTrue(code.contains("CodecUtils.catching(RecordCodecBuilder.mapCodec("));
         assertTrue(code.contains("CodecUtils.enumCodec(test.Color.class).optionalFieldOf(\"color\", test.Color.BLUE)"));
         assertTrue(code.contains("Codec.STRING.listOf().optionalFieldOf(\"tags\", java.util.List.of())"));
     }
@@ -113,9 +114,11 @@ class BazaarUtilsCodecProcessorTest {
         String shapeCode = generatedSource(compilation, "test.ShapeCodec");
         assertTrue(shapeCode.contains("public static final class Unit"));
         assertTrue(shapeCode.contains("MapCodec.unit(test.Shape.Unit.INSTANCE)"));
+        assertTrue(shapeCode.contains("MapCodec<test.Shape> MAP_CODEC = com.github.mkram17.bazaarutils.utils.codecs.CodecUtils.partialDispatchMap("));
         assertTrue(shapeCode.contains("DataResult.success(test.ShapeCodec.Box.MAP_CODEC)"));
-        assertTrue(shapeCode.contains("case test.Shape.CustomLeaf ignored -> \"custom_box\";"));
+        assertTrue(shapeCode.contains("case test.Shape.CustomLeaf _ -> \"custom_box\";"));
         assertTrue(shapeCode.contains("DataResult.success(test.Shape.CustomLeaf.CODEC)"));
+        assertTrue(shapeCode.contains("Codec<test.Shape> CODEC = MAP_CODEC.codec();"));
 
         String internalCode = generatedSource(compilation, "test.InternalEntryCodec");
         assertTrue(internalCode.contains("final class InternalEntryCodec"));
@@ -212,7 +215,7 @@ class BazaarUtilsCodecProcessorTest {
 
         assertThat(compilation).succeededWithoutWarnings();
         String taxCode = generatedSource(compilation, "test.TaxCodec");
-        assertTrue(taxCode.contains("Codec.DOUBLE.xmap(test.Tax::new, test.Tax::percent)"));
+        assertTrue(taxCode.contains("CodecUtils.catching(Codec.DOUBLE.xmap(test.Tax::new, test.Tax::percent))"));
         assertFalse(taxCode.contains("import com.mojang.serialization.DataResult;"));
         assertFalse(taxCode.contains("import com.mojang.serialization.MapCodec;"));
         assertFalse(taxCode.contains("import com.mojang.serialization.codecs.RecordCodecBuilder;"));
@@ -222,6 +225,50 @@ class BazaarUtilsCodecProcessorTest {
         assertFalse(tierCode.contains("import com.mojang.serialization.DataResult;"));
         assertFalse(tierCode.contains("import com.mojang.serialization.MapCodec;"));
         assertFalse(tierCode.contains("import com.mojang.serialization.codecs.RecordCodecBuilder;"));
+    }
+
+    @Test
+    void emitsStringRepresentableCodecForAnnotatedEnumsFieldsAndMapKeys() throws IOException {
+        Compilation compilation = compile(
+                JavaFileObjects.forSourceString(
+                        "test.Mode",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+                        import net.minecraft.util.StringRepresentable;
+                        @GenerateCodec
+                        public enum Mode implements StringRepresentable {
+                            FAST, SLOW;
+                            @Override public String getSerializedName() { return name().toLowerCase(); }
+                        }
+                        """),
+                JavaFileObjects.forSourceString(
+                        "test.Kind",
+                        """
+                        package test;
+                        import net.minecraft.util.StringRepresentable;
+                        public enum Kind implements StringRepresentable {
+                            ALPHA, BETA;
+                            @Override public String getSerializedName() { return name().toLowerCase(); }
+                        }
+                        """),
+                JavaFileObjects.forSourceString(
+                        "test.Settings",
+                        """
+                        package test;
+                        import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+                        import java.util.Map;
+                        @GenerateCodec
+                        public record Settings(Kind kind, Map<Kind, Mode> modes) {}
+                        """)
+        );
+
+        assertThat(compilation).succeededWithoutWarnings();
+        String modeCode = generatedSource(compilation, "test.ModeCodec");
+        assertTrue(modeCode.contains("CodecUtils.stringRepresentableCodec(test.Mode::values)"));
+        String settingsCode = generatedSource(compilation, "test.SettingsCodec");
+        assertTrue(settingsCode.contains("CodecUtils.stringRepresentableCodec(test.Kind::values).fieldOf(\"kind\")"));
+        assertTrue(settingsCode.contains("Codec.unboundedMap(com.github.mkram17.bazaarutils.utils.codecs.CodecUtils.stringRepresentableCodec(test.Kind::values), test.ModeCodec.CODEC)"));
     }
 
     @Test
@@ -556,15 +603,38 @@ class BazaarUtilsCodecProcessorTest {
                         public @interface Nullable {}
                         """),
                 JavaFileObjects.forSourceString(
+                        "net.minecraft.util.StringRepresentable",
+                        """
+                        package net.minecraft.util;
+                        import com.mojang.serialization.Codec;
+                        public interface StringRepresentable {
+                            String getSerializedName();
+                            class EnumCodec<E extends Enum<E> & StringRepresentable> implements Codec<E> {}
+                        }
+                        """),
+                JavaFileObjects.forSourceString(
                         "com.github.mkram17.bazaarutils.utils.codecs.CodecUtils",
                         """
                         package com.github.mkram17.bazaarutils.utils.codecs;
                         import com.mojang.serialization.Codec;
+                        import com.mojang.serialization.DataResult;
+                        import com.mojang.serialization.MapCodec;
+                        import net.minecraft.util.StringRepresentable;
                         import java.util.Set;
+                        import java.util.function.Function;
+                        import java.util.function.Supplier;
                         public final class CodecUtils {
                             public static final Codec<Integer> INT_KEY = null;
                             public static final Codec<Long> LONG_KEY = null;
                             public static <E extends Enum<E>> Codec<E> enumCodec(Class<E> type) { return null; }
+                            public static <E extends Enum<E> & StringRepresentable> StringRepresentable.EnumCodec<E> stringRepresentableCodec(Supplier<E[]> values) { return null; }
+                            public static <T> Codec<T> catching(Codec<T> delegate) { return null; }
+                            public static <T> MapCodec<T> catching(MapCodec<T> delegate) { return null; }
+                            public static <K, V> MapCodec<V> partialDispatchMap(
+                                    String typeKey,
+                                    Codec<K> keyCodec,
+                                    Function<? super V, ? extends DataResult<? extends K>> type,
+                                    Function<? super K, ? extends DataResult<? extends MapCodec<? extends V>>> codec) { return null; }
                             public static <T> Codec<Set<T>> immutableSet(Codec<T> elementCodec) { return null; }
                         }
                         """),

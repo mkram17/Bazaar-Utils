@@ -214,7 +214,7 @@ final class CodecTypeResolver {
 
             // 7. Enum fallback.
             if (declaredElement.getKind() == ElementKind.ENUM && accessibleFromOwner) {
-                return ResolvedExpr.plain(CodecModel.CODEC_UTILS_CLASS + ".enumCodec(" + declaredElement.getQualifiedName() + ".class)");
+                return ResolvedExpr.plain(enumCodecExpr(declaredElement));
             }
         }
 
@@ -260,7 +260,7 @@ final class CodecTypeResolver {
                 return ResolvedExpr.plain(typeElement.getQualifiedName() + ".CODEC");
             }
 
-            return ResolvedExpr.plain(CodecModel.CODEC_UTILS_CLASS + ".enumCodec(" + typeElement.getQualifiedName() + ".class)");
+            return ResolvedExpr.plain(enumCodecExpr(typeElement));
         }
 
         messager.printMessage(
@@ -269,6 +269,18 @@ final class CodecTypeResolver {
                 anchor);
 
         return null;
+    }
+
+    boolean isStringRepresentable(TypeElement typeElement) {
+        TypeElement stringRepresentable = elements.getTypeElement(CodecModel.MC_STRING_REPRESENTABLE);
+        return stringRepresentable != null && types.isAssignable(typeElement.asType(), stringRepresentable.asType());
+    }
+
+    private String enumCodecExpr(TypeElement enumElement) {
+        if (isStringRepresentable(enumElement)) {
+            return CodecModel.CODEC_UTILS_CLASS + ".stringRepresentableCodec(" + enumElement.getQualifiedName() + "::values)";
+        }
+        return CodecModel.CODEC_UTILS_CLASS + ".enumCodec(" + enumElement.getQualifiedName() + ".class)";
     }
 
     private boolean isAccessibleFrom(TypeElement target, String ownerPkg) {

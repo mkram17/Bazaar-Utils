@@ -5,9 +5,11 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
@@ -27,6 +29,8 @@ import java.util.regex.Pattern;
  */
 public final class InstantSellParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(InstantSellParser.class);
+    private static final @NotNull ErrorSource.Scope ERRORS =
+            ErrorSource.scopeIds("parsers/instant_sell", DebugDumpTopic.id("screen/history"));
 
     /** "Amount: 896x" — the "x" is a separate sibling but getString() concatenates */
     private static final Pattern AMOUNT_PATTERN = Pattern.compile("Amount: (?<amount>[\\d,]+)x");
@@ -127,14 +131,13 @@ public final class InstantSellParser {
         if (amountStr == null || priceStr == null) {
             PlayerChat.error(
                     LOG,
-                    "instant-sell-parse-miss",
+                    ERRORS.of("miss"),
                     "Failed to parse Instant Sell button lore for '" + product + "'",
                     ErrorReport.create()
                             .field("product", product)
                             .field("amount", amountStr)
                             .field("price", priceStr)
-                            .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack())
-                            .attach(DebugDumpTopic.SCREEN_HISTORY));
+                            .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack()));
 
             return Optional.empty();
         }
@@ -165,14 +168,13 @@ public final class InstantSellParser {
                 } catch (IllegalArgumentException exception) {
                     PlayerChat.error(
                             LOG,
-                            "instant-sell-parse-tax",
+                            ERRORS.of("tax", TaxContext.TOPIC),
                             "Failed to parse observed tax '" + taxStr + "' for '" + product + "'",
                             exception,
                             ErrorReport.create()
                                     .field("product", product)
                                     .field("tax", taxStr)
-                                    .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack())
-                                    .attach(DebugDumpTopic.SCREEN_HISTORY, DebugDumpTopic.TAX));
+                                    .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack()));
                 }
             }
 
@@ -182,15 +184,14 @@ public final class InstantSellParser {
         } catch (Exception exception) {
             PlayerChat.error(
                     LOG,
-                    "instant-sell-parse-arithmetic",
+                    ERRORS.of("arithmetic"),
                     "Failed to parse Instant Sell numeric values for '" + product + "'",
                     exception,
                     ErrorReport.create()
                             .field("product", product)
                             .field("amount", amountStr)
                             .field("price", priceStr)
-                            .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack())
-                            .attach(DebugDumpTopic.SCREEN_HISTORY));
+                            .item("Sell Instantly", sellInstantlyItem.slotIndex(), sellInstantlyItem.itemStack()));
 
             return Optional.empty();
         }

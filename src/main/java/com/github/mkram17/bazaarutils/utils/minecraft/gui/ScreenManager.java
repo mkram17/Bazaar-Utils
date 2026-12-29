@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -33,6 +34,8 @@ public class ScreenManager implements OnModuleInit {
     public static final String UNKNOWN_SCREEN_ID = "unknown";
 
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ScreenManager.class);
+    private static final @NotNull ErrorSource.Scope ERRORS =
+            ErrorSource.scopeIds("gui/screen", DebugDumpTopic.id("screen/history"));
     private static final Set<ScreenType> types = ConcurrentHashMap.newKeySet();
 
     private static volatile ScreenManager instance;
@@ -82,7 +85,7 @@ public class ScreenManager implements OnModuleInit {
         if (!types.add(type)) {
             PlayerChat.errorSilent(
                     LOG,
-                    "screen-type-duplicate:" + type.name(),
+                    ErrorSource.of("gui/screen/type_duplicate").with(type.name()),
                     "ScreenType registered twice: " + type,
                     null,
                     ErrorReport.create().field("screenType", type.name()));
@@ -103,13 +106,12 @@ public class ScreenManager implements OnModuleInit {
             } catch (Exception exception) {
                 PlayerChat.error(
                         LOG,
-                        "screen-type-predicate:" + type.name(),
+                        ERRORS.of("type_predicate").with(type.name()),
                         "ScreenType " + type.name() + " predicate threw for " + screen.getClass().getSimpleName(),
                         exception,
                         ErrorReport.create()
                                 .field("screenType", type.name())
-                                .field("screenClass", screen.getClass().getName())
-                                .attach(DebugDumpTopic.SCREEN_HISTORY));
+                                .field("screenClass", screen.getClass().getName()));
             }
         }
 
@@ -322,10 +324,10 @@ public class ScreenManager implements OnModuleInit {
         } catch (Exception exception) {
             PlayerChat.error(
                     LOG,
-                    "screen-close-error",
+                    ERRORS.of("close"),
                     "Error closing GUI",
                     exception,
-                    ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
+                    ErrorReport.create());
         }
     }
 
@@ -345,10 +347,10 @@ public class ScreenManager implements OnModuleInit {
         } catch (Exception exception) {
             PlayerChat.error(
                     LOG,
-                    "screen-close-custom-error",
+                    ERRORS.of("close_custom"),
                     "Error encountered while closing screen with custom method",
                     exception,
-                    ErrorReport.withTopics(DebugDumpTopic.SCREEN_HISTORY));
+                    ErrorReport.create());
         }
     }
 }

@@ -31,6 +31,7 @@ class BoundedHistoryTest {
             var history = new BoundedHistory<String>(3);
             assertEquals(3, history.capacity());
             assertTrue(history.latest().isEmpty());
+            assertTrue(history.isEmpty());
             assertEquals(0, history.size());
 
             history.record("a");
@@ -38,9 +39,11 @@ class BoundedHistoryTest {
             history.record("c");
             history.record("d");
 
+            assertFalse(history.isEmpty());
             assertEquals(3, history.size());
             assertEquals("d", history.latest().orElseThrow());
             assertEquals(List.of("d", "c", "b"), history.snapshot());
+            assertEquals(List.of("d", "c", "b"), history.stream().toList());
         }
     }
 
@@ -100,6 +103,8 @@ class BoundedHistoryTest {
             BoundedHistory.KeyedView<String, Item> view = history.readOnly();
 
             assertTrue(view.latest().isEmpty());
+            assertTrue(view.isEmpty());
+            assertTrue(history.isEmpty());
             assertTrue(view.snapshot().isEmpty());
             assertEquals(3, view.capacity());
 
@@ -107,6 +112,11 @@ class BoundedHistoryTest {
             history.record(new Item("scr-2", 2));
             history.record(new Item("scr-3", 3));
             history.record(new Item("scr-4", 4));
+
+            assertFalse(view.isEmpty());
+            assertFalse(history.isEmpty());
+            assertEquals(List.of("scr-4", "scr-3", "scr-2"), history.stream().map(Item::id).toList());
+            assertEquals(List.of("scr-4", "scr-3", "scr-2"), view.stream().map(Item::id).toList());
 
             assertEquals(Optional.of(new Item("scr-4", 4)), view.latest());
             assertEquals(

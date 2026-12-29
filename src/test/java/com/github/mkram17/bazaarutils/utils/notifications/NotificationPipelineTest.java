@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.RecordingNotificationBus;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
 import net.minecraft.network.chat.Component;
@@ -361,7 +362,7 @@ final class NotificationPipelineTest {
 
             List<NotificationBatchBuffer.ReadyNotification> flushed = buffer.flushAll();
             var renderError = playerChat.assertError(
-                    PlayerChatFixture.ErrorKind.ERROR, "notification-render:order.outbid");
+                    PlayerChatFixture.ErrorKind.ERROR, ErrorSource.of("notifications/batch/render").with(OrderNotificationTopic.OUTBID));
             assertTrue(renderError.message().contains("order.outbid"));
             assertInstanceOf(IllegalStateException.class, renderError.cause());
             assertNotNull(renderError.report());
@@ -591,7 +592,8 @@ final class NotificationPipelineTest {
             NotificationDispatcher.Trace trace = dispatcher.dispatch(
                     artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
 
-            var error = playerChat.assertError(PlayerChatFixture.ErrorKind.ERROR, "notification-bus-deliver:chat");
+            var error = playerChat.assertError(
+                    PlayerChatFixture.ErrorKind.ERROR, ErrorSource.of("notifications/dispatcher/bus_deliver").with(NotificationBusType.CHAT));
             assertTrue(error.message().contains("chat"));
             assertInstanceOf(IllegalStateException.class, error.cause());
             assertNotNull(error.report());
@@ -654,7 +656,7 @@ final class NotificationPipelineTest {
             dispatcher.register(toastBus);
 
             var duplicateError = playerChat.assertError(
-                    PlayerChatFixture.ErrorKind.SILENT, "notification-bus-duplicate:chat");
+                    PlayerChatFixture.ErrorKind.SILENT, ErrorSource.of("notifications/dispatcher/bus_duplicate").with(NotificationBusType.CHAT));
             assertTrue(duplicateError.message().contains("Duplicate NotificationBus"));
             assertNull(duplicateError.cause());
             assertNotNull(duplicateError.report());

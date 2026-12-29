@@ -21,7 +21,6 @@ import com.github.mkram17.bazaarutils.testsupport.config.features.gui.OverlaysCo
 import com.github.mkram17.bazaarutils.testsupport.core.compat.CompatFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
@@ -42,6 +41,7 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
 import tech.thatgravyboat.repolib.api.RepoAPI;
+import com.google.common.collect.ImmutableListMultimap;
 import tech.thatgravyboat.repolib.api.RepoStatus;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 import tech.thatgravyboat.skyblockapi.api.events.misc.RepoStatusEvent;
@@ -105,14 +105,15 @@ class BootstrapPlanContractTest {
                 assertFalse(main.isEmpty());
                 assertEquals(6, lateInit.size());
 
-                // DebugDumps covers every DebugDumpTopic cleanly.
+                // DebugDumps collects all 11 @DebugDump entries cleanly with GENERAL_TOPIC first.
                 DebugDumps debugDumps = findInstance(main, DebugDumps.class);
                 assertTrue(debugDumps.validationErrors().isEmpty(), () -> "DebugDumps errors: " + debugDumps.validationErrors());
                 Method validateMethod = DebugDumps.class.getDeclaredMethod("validate", boolean.class);
                 validateMethod.setAccessible(true);
                 validateMethod.invoke(debugDumps, true);
-                assertEquals(EnumSet.allOf(DebugDumpTopic.class),
-                        debugDumps.all().stream().map(DebugDumpEntry::topic).collect(Collectors.toSet()));
+                assertEquals(11, debugDumps.all().size());
+                assertEquals(BazaarUtils.GENERAL_TOPIC, debugDumps.all().getFirst().topic());
+                assertEquals(List.of(BazaarUtils.GENERAL_TOPIC.id()), debugDumps.baselineTopics());
 
                 // NotificationEngine receives all 5 NotificationBusType channels.
                 NotificationEngine engine = findInstance(main, NotificationEngine.class);
@@ -404,7 +405,7 @@ class BootstrapPlanContractTest {
         childrenField.setAccessible(true);
 
         List<BazaarUtilsCommand> top = (List<BazaarUtilsCommand>) topField.get(holder);
-        var children = (com.google.common.collect.ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand>)
+        var children = (ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand>)
                 childrenField.get(holder);
 
         List<BazaarUtilsCommand> all = new ArrayList<>(top);

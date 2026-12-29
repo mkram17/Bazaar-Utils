@@ -9,11 +9,12 @@ import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -41,6 +42,8 @@ import java.util.concurrent.CompletableFuture;
 public final class BazaarConversionsUpdater implements OnModuleInit {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarConversionsUpdater.class);
 
+    private static final @NotNull ErrorSource.Scope ERRORS = ErrorSource.scope("data/conversions/updater");
+
     @DeveloperTool
     public static final DebugToggle DISABLE_AUTO_UPDATES = DeveloperTools.toggle(
             "resources/disable_auto_updates",
@@ -51,7 +54,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
         return DISABLE_AUTO_UPDATES.get();
     }
 
-    private static final Path MOD_CONFIG_DIR = BazaarUtilsEnvironment.modConfigDir();
+    private static final Path MOD_CONFIG_DIR = FabricEnvironment.getModConfigDir();
 
     private static final Path LOCAL_RESOURCES_PATH =
             MOD_CONFIG_DIR.resolve("bazaar-resources.json");
@@ -64,7 +67,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
 
     @Override
     public void onModuleInit() {
-        LOG.info("Initialising — local path={}", ErrorReport.sanitizePath(LOCAL_RESOURCES_PATH));
+        LOG.info("Initialising — local path={}", LOCAL_RESOURCES_PATH);
 
         CompletableFuture<Void> setup = CompletableFuture.runAsync(() -> {
             try {
@@ -78,10 +81,10 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
             } catch (IOException exception) {
                 PlayerChat.error(
                         LOG,
-                        "bazaar-conversions-init",
+                        ERRORS.of("init"),
                         "Failed to initialize resource manager",
                         exception,
-                        ErrorReport.create().field("path", ErrorReport.sanitizePath(LOCAL_RESOURCES_PATH)));
+                        ErrorReport.create().field("path", LOCAL_RESOURCES_PATH));
             }
         });
 
@@ -111,7 +114,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
                     if (manual) {
                         PlayerChat.error(
                                 LOG,
-                                "bazaar-conversions-update",
+                                ERRORS.of("check"),
                                 "Failed to check for resource updates (HTTP " + statusCode + ")",
                                 ErrorReport.create().field("url", GITHUB_API_URL).field("statusCode", statusCode));
                     } else {
@@ -141,7 +144,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
                 if (manual) {
                     PlayerChat.error(
                             LOG,
-                            "bazaar-conversions-update",
+                            ERRORS.of("check"),
                             "Failed to check for resource updates",
                             exception,
                             ErrorReport.create().field("url", GITHUB_API_URL));
@@ -164,9 +167,9 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
         } else {
             PlayerChat.error(
                     LOG,
-                    "bazaar-conversions-bundled",
+                    ERRORS.of("bundled_missing"),
                     "Could not find bundled bazaar-resources.json — mod installation may be corrupted",
-                    ErrorReport.create().field("path", ErrorReport.sanitizePath(LOCAL_RESOURCES_PATH)));
+                    ErrorReport.create().field("path", LOCAL_RESOURCES_PATH));
         }
     }
 
@@ -199,7 +202,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
             if (manual) {
                 PlayerChat.error(
                         LOG,
-                        "bazaar-conversions-download",
+                        ERRORS.of("download"),
                         "Failed to download resource update",
                         exception,
                         ErrorReport.create().field("url", downloadUrl).field("sha", latestSha));
@@ -210,7 +213,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
             try {
                 Files.deleteIfExists(tempPath);
             } catch (IOException ex) {
-                LOG.warn("Failed to delete temporary resource file — path={}", ErrorReport.sanitizePath(tempPath), ex);
+                LOG.warn("Failed to delete temporary resource file — path={}", tempPath, ex);
             }
         }
     }
@@ -239,10 +242,10 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
         } catch (Exception ex) {
             PlayerChat.error(
                     LOG,
-                    "bazaar-conversions-read",
+                    ERRORS.of("read"),
                     "Failed to read resource file and bundled fallback also failed",
                     ex,
-                    ErrorReport.create().field("path", ErrorReport.sanitizePath(LOCAL_RESOURCES_PATH)));
+                    ErrorReport.create().field("path", LOCAL_RESOURCES_PATH));
         }
 
         return new JsonObject();

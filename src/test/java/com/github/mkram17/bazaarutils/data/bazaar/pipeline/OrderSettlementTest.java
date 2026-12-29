@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -575,9 +575,9 @@ class OrderSettlementTest {
             Path modConfigDir = tempConfigDir.resolve(BazaarUtils.MOD_ID);
 
             OrderResolutionAudit.runWith(audit, () -> {
-                try (MockedStatic<BazaarUtilsEnvironment> env = Mockito.mockStatic(BazaarUtilsEnvironment.class)) {
-                    env.when(BazaarUtilsEnvironment::modConfigDir).thenReturn(modConfigDir);
-                    env.when(BazaarUtilsEnvironment::modConfigDirOrTemp).thenReturn(modConfigDir);
+                try (MockedStatic<FabricEnvironment> env = Mockito.mockStatic(FabricEnvironment.class)) {
+                    env.when(FabricEnvironment::getModConfigDir).thenReturn(modConfigDir);
+                    env.when(FabricEnvironment::getModConfigDirOrTemp).thenReturn(modConfigDir);
                     OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
                     batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", sampleOrder(100L));
 
@@ -610,9 +610,9 @@ class OrderSettlementTest {
             Path modConfigDir = tempConfigDir.resolve(BazaarUtils.MOD_ID);
 
             OrderResolutionAudit.runWith(audit, () -> {
-                try (MockedStatic<BazaarUtilsEnvironment> env = Mockito.mockStatic(BazaarUtilsEnvironment.class)) {
-                    env.when(BazaarUtilsEnvironment::modConfigDir).thenReturn(modConfigDir);
-                    env.when(BazaarUtilsEnvironment::modConfigDirOrTemp).thenReturn(modConfigDir);
+                try (MockedStatic<FabricEnvironment> env = Mockito.mockStatic(FabricEnvironment.class)) {
+                    env.when(FabricEnvironment::getModConfigDir).thenReturn(modConfigDir);
+                    env.when(FabricEnvironment::getModConfigDirOrTemp).thenReturn(modConfigDir);
                     OrderResolutionAudit.Batch batch = OrderResolutionAudit.newBatch();
                     batch.record(profile, OrderSettlementTest.class, "Placed 64x", "request", order);
 

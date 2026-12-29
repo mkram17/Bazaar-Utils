@@ -1,12 +1,10 @@
 package com.github.mkram17.bazaarutils.utils.notifications;
 
+import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.core.Describable;
-import com.teamresourceful.resourcefulconfig.api.types.info.TooltipProvider;
-import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
-import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-public enum NotificationBusType implements Describable, Translatable, TooltipProvider {
+public enum NotificationBusType implements Describable, TranslatableEnum.WithHint {
     TOAST("toast"),
     CHAT("chat"),
     SOUND("sound"),
@@ -29,12 +27,12 @@ public enum NotificationBusType implements Describable, Translatable, TooltipPro
     }
 
     @Override
-    public @NotNull String getTranslationKey() {
-        return "bazaarutils.notifications.channel." + id + ".label";
+    public @NotNull String getSerializedName() {
+        return id;
     }
 
     @Override
-    public @NotNull Component getTooltip() {
-        return Component.translatable("bazaarutils.notifications.channel." + id + ".hint");
+    public @NotNull String translationPrefix() {
+        return "bazaarutils.notifications.channel";
     }
 }
