@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
 import com.github.mkram17.bazaarutils.core.Result;
-import com.github.mkram17.bazaarutils.core.module.RegistrationScope;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
@@ -30,21 +29,16 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -72,26 +66,11 @@ class RestrictionHelperTest {
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
 
-    private @Nullable MockedStatic<RegistrationScope> registrationScope;
-
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeAll
     static void bootstrap() {
         MinecraftTestSupport.bootstrap();
-    }
-
-    @BeforeEach
-    void stubRegistrationScope() {
-        registrationScope = Mockito.mockStatic(RegistrationScope.class);
-    }
-
-    @AfterEach
-    void closeRegistrationScope() {
-        if (registrationScope != null) {
-            registrationScope.close();
-            registrationScope = null;
-        }
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
@@ -172,7 +151,6 @@ class RestrictionHelperTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Debug tooltip formatting")
     class DebugTooltipFormatting {
         @ParameterizedTest(name = "{0}")
@@ -191,7 +169,7 @@ class RestrictionHelperTest {
                     tooltip, 1, testCase.expectedSummary(), testCase.altDown(), testCase.expectedRuleLines());
         }
 
-        Stream<DebugTooltipCase> debugTooltipCases() {
+        static Stream<DebugTooltipCase> debugTooltipCases() {
             return Stream.of(
                     new DebugTooltipCase(
                             "blocking collapsed",
@@ -245,7 +223,6 @@ class RestrictionHelperTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Message formatting and OtherItems rule evaluation")
     class MessageFormattingAndOtherItems {
         @Test
@@ -273,7 +250,7 @@ class RestrictionHelperTest {
             assertEquals(testCase.expectedDescriptions(), actual);
         }
 
-        Stream<OtherItemsCase> otherItemsCases() {
+        static Stream<OtherItemsCase> otherItemsCases() {
             DoubleRestrictionControl priceRule = new DoubleRestrictionControl(NumericRestrictBy.PRICE, 100);
             DoubleRestrictionControl volumeRule = new DoubleRestrictionControl(NumericRestrictBy.VOLUME, 10);
             RestrictionControl<?> stringRule = RestrictionFixtures.named("Other items").build();
@@ -328,7 +305,6 @@ class RestrictionHelperTest {
             }
             assertEquals(4, helper.handledCalls);
 
-            // Ignored: player inventory, double-click burst, and actions excluded by STANDARD_BUTTON.
             assertEquals(Result.UNMODIFIED, helper.onClick(stack, container.action(playerSlot).screen(screen).context(context).click(ContainerAction.LEFT).pre()));
             assertEquals(Result.UNMODIFIED, helper.onClick(stack, container.action(topSlot).screen(screen).context(context).click(ContainerAction.LEFT).doubleClickBurst().pre()));
             for (ContainerAction ignored : List.of(

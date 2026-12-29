@@ -17,6 +17,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.Cus
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.StubModifier;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.MultiRestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
@@ -35,7 +36,6 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItem
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
-import kotlin.Unit;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -57,6 +57,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 import tech.thatgravyboat.skyblockapi.api.events.minecraft.ui.GatherItemTooltipComponentsEvent;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ItemDebugTooltipEvent;
@@ -64,15 +65,13 @@ import tech.thatgravyboat.skyblockapi.api.events.screen.ItemTooltipEvent;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BiFunction;
-import java.util.function.IntFunction;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -132,24 +131,22 @@ class ItemModifiersTest {
     @DisplayName("Canonical stack and slot propagation")
     class CanonicalStackAndSlotPropagation {
         @Test
-        @DisplayName("propagates canonical stack, exact slot, and ModifierSource across all three tooltip events")
-        void resolvesCanonicalStackSlotAndSourceAcrossAllTooltipEvents() {
+        @DisplayName("propagates canonical stack and exact slot for top-container and player slots on ContainerScreen")
+        void resolvesContainerScreenTopAndPlayerSlots() {
             AtomicReference<ObservedCall> loreCall = new AtomicReference<>();
             AtomicReference<ObservedCall> debugCall = new AtomicReference<>();
             AtomicReference<ObservedCall> componentCall = new AtomicReference<>();
-
             var probe = new RecordingProbeModifier(loreCall, debugCall, componentCall);
             registry.setStaticModifiers(probe);
 
-            // 1. ContainerScreen container slot hovered via visual replacement.
             ItemStack containerOriginal = ItemInfoFixtures.itemStack("Container Item");
             ItemStack containerVisual = ItemInfoFixtures.itemStack("Container Visual");
             visualItems.setVisualItem(containerOriginal, containerVisual);
 
-            ItemStack playerInContainerOriginal = ItemInfoFixtures.itemStack("Player In Container");
-            ItemStack playerInContainerVisual = ItemInfoFixtures.itemStack("Player Visual");
-            playerInventory.setItem(0, playerInContainerOriginal);
-            visualItems.setVisualItem(playerInContainerOriginal, playerInContainerVisual);
+            ItemStack playerOriginal = ItemInfoFixtures.itemStack("Player In Container");
+            ItemStack playerVisual = ItemInfoFixtures.itemStack("Player Visual");
+            playerInventory.setItem(0, playerOriginal);
+            visualItems.setVisualItem(playerOriginal, playerVisual);
 
             StubContainer container = StubContainer.chest(3).put(11, containerOriginal);
             ContainerScreen containerScreen = container.asContainerScreen(playerInventory);
@@ -157,30 +154,51 @@ class ItemModifiersTest {
 
             assertPropagated(containerVisual, containerOriginal, container.slot(containerScreen, 11),
                     SlotZone.TOP_CONTAINER, probe, loreCall, debugCall, componentCall);
-
-            // 2. ContainerScreen player slot (index 0 resolves to PLAYER_HOTBAR under SlotZone).
-            assertPropagated(playerInContainerVisual, playerInContainerOriginal, container.playerSlot(containerScreen, 0),
+            assertPropagated(playerVisual, playerOriginal, container.playerSlot(containerScreen, 0),
                     SlotZone.PLAYER_HOTBAR, probe, loreCall, debugCall, componentCall);
+        }
 
-            // 3. InventoryScreen player slot hovered via visual replacement.
+        @Test
+        @DisplayName("propagates canonical stack on InventoryScreen and openless hotbar/main inventory")
+        void resolvesInventoryScreenAndOpenlessPlayerSlots() {
+            AtomicReference<ObservedCall> loreCall = new AtomicReference<>();
+            AtomicReference<ObservedCall> debugCall = new AtomicReference<>();
+            AtomicReference<ObservedCall> componentCall = new AtomicReference<>();
+            var probe = new RecordingProbeModifier(loreCall, debugCall, componentCall);
+            registry.setStaticModifiers(probe);
+
+            ItemStack hotbarOriginal = ItemInfoFixtures.itemStack("Hotbar Item");
+            ItemStack hotbarVisual = ItemInfoFixtures.itemStack("Hotbar Visual");
+            playerInventory.setItem(0, hotbarOriginal);
+            visualItems.setVisualItem(hotbarOriginal, hotbarVisual);
+
             InventoryScreen inventoryScreen = StubContainer.asInventoryScreen(playerInventory);
             screenFixture.setCurrentScreen(inventoryScreen, BazaarScreenType.MAIN_PAGE);
-            assertPropagated(playerInContainerVisual, playerInContainerOriginal, StubContainer.inventorySlot(inventoryScreen, 0),
+            assertPropagated(hotbarVisual, hotbarOriginal, StubContainer.inventorySlot(inventoryScreen, 0),
                     SlotZone.PLAYER_HOTBAR, probe, loreCall, debugCall, componentCall);
 
-            // 4. No open screen: hotbar slot 0 -> PLAYER_HOTBAR, main inventory slot 12 -> PLAYER_MAIN (slot == null).
-            ItemStack mainInvOriginal = ItemInfoFixtures.itemStack("Main Inv Item");
-            ItemStack mainInvVisual = ItemInfoFixtures.itemStack("Main Inv Visual");
-            playerInventory.setItem(12, mainInvOriginal);
-            visualItems.setVisualItem(mainInvOriginal, mainInvVisual);
+            ItemStack mainOriginal = ItemInfoFixtures.itemStack("Main Inv Item");
+            ItemStack mainVisual = ItemInfoFixtures.itemStack("Main Inv Visual");
+            playerInventory.setItem(12, mainOriginal);
+            visualItems.setVisualItem(mainOriginal, mainVisual);
             screenFixture.clearCurrentScreen();
 
-            assertPropagated(playerInContainerVisual, playerInContainerOriginal, null,
+            assertPropagated(hotbarVisual, hotbarOriginal, null,
                     SlotZone.PLAYER_HOTBAR, probe, loreCall, debugCall, componentCall);
-            assertPropagated(mainInvVisual, mainInvOriginal, null,
+            assertPropagated(mainVisual, mainOriginal, null,
                     SlotZone.PLAYER_MAIN, probe, loreCall, debugCall, componentCall);
+        }
 
-            // 5. Unknown stack not in any slot -> original stack, null slot, PLAYER_MAIN.
+        @Test
+        @DisplayName("falls back to original stack, null slot, and PLAYER_MAIN for unknown stacks")
+        void fallsBackToOriginalStackWhenUnknown() {
+            AtomicReference<ObservedCall> loreCall = new AtomicReference<>();
+            AtomicReference<ObservedCall> debugCall = new AtomicReference<>();
+            AtomicReference<ObservedCall> componentCall = new AtomicReference<>();
+            var probe = new RecordingProbeModifier(loreCall, debugCall, componentCall);
+            registry.setStaticModifiers(probe);
+
+            screenFixture.clearCurrentScreen();
             ItemStack unknown = ItemInfoFixtures.itemStack("Unknown");
             assertPropagated(unknown, unknown, null,
                     SlotZone.PLAYER_MAIN, probe, loreCall, debugCall, componentCall);
@@ -221,56 +239,35 @@ class ItemModifiersTest {
     @Nested
     @DisplayName("Single-pass debug tooltip deduplication")
     class SinglePassDebugTooltipDeduplication {
-        @Test
-        @DisplayName("evaluates appliesToDebug zero times when off, once when either on, and once when both on")
-        void evaluatesAppliesToDebugAtMostOnce() {
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("debugMatrixCases")
+        @DisplayName("evaluates appliesToDebug at most once across pipeline/modifier debug toggle combinations")
+        void evaluatesAppliesToDebugAtMostOnce(DebugMatrixCase testCase) {
             AtomicInteger appliesToDebugCalls = new AtomicInteger();
             var debuggable = new CountingDebugModifier(appliesToDebugCalls, Priority.NORMAL);
             registry.setStaticModifiers(debuggable);
+            registry.setPipelineDebugEnabled(testCase.pipelineDebug());
+            debuggable.debugEnabled = testCase.modifierDebug();
+            debugTooltip.setAltDown(testCase.altDown());
 
             ItemStack stack = ItemInfoFixtures.itemStack("Item");
             StubContainer container = StubContainer.chest(3).put(11, stack);
             ContainerScreen screen = container.asContainerScreen(playerInventory);
             screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
 
-            // Both off -> 0 calls.
-            registry.setPipelineDebugEnabled(false);
-            debuggable.debugEnabled = false;
-            List<Component> bothOff = new ArrayList<>(List.of(Component.literal("Item")));
-            eventBus.post(new ItemDebugTooltipEvent(stack, bothOff));
-            assertEquals(0, appliesToDebugCalls.get());
-            assertEquals(1, bothOff.size());
+            List<Component> tooltip = new ArrayList<>(List.of(Component.literal("Item")));
+            eventBus.post(new ItemDebugTooltipEvent(stack, tooltip));
 
-            // Pipeline on only -> 1 call, header added, modifier debug NOT appended.
-            registry.setPipelineDebugEnabled(true);
-            debuggable.debugEnabled = false;
-            List<Component> pipelineOnly = new ArrayList<>(List.of(Component.literal("Item")));
-            eventBus.post(new ItemDebugTooltipEvent(stack, pipelineOnly));
-            assertEquals(1, appliesToDebugCalls.get());
-            assertTrue(pipelineOnly.stream().anyMatch(component -> component.getString().startsWith("1 Item Modifier(s)")));
-            assertFalse(pipelineOnly.stream().anyMatch(component -> component.getString().equals("debug-line")));
-
-            // Modifier debug on only -> 1 call, modifier debug appended, no pipeline header.
-            appliesToDebugCalls.set(0);
-            registry.setPipelineDebugEnabled(false);
-            debuggable.debugEnabled = true;
-            List<Component> modifierOnly = new ArrayList<>(List.of(Component.literal("Item")));
-            eventBus.post(new ItemDebugTooltipEvent(stack, modifierOnly));
-            assertEquals(1, appliesToDebugCalls.get());
-            assertFalse(modifierOnly.stream().anyMatch(component -> component.getString().contains("Item Modifier(s)")));
-            assertTrue(modifierOnly.stream().anyMatch(component -> component.getString().equals("debug-line")));
-
-            // Both on -> STILL 1 call (not 2!), both pipeline header (expanded) and modifier debug present.
-            appliesToDebugCalls.set(0);
-            registry.setPipelineDebugEnabled(true);
-            debuggable.debugEnabled = true;
-            debugTooltip.setAltDown(true);
-            List<Component> bothOn = new ArrayList<>(List.of(Component.literal("Item")));
-            eventBus.post(new ItemDebugTooltipEvent(stack, bothOn));
-            assertEquals(1, appliesToDebugCalls.get());
-            assertTrue(bothOn.stream().anyMatch(component -> component.getString().equals("1 Item Modifier(s) [ALT]")));
-            assertTrue(bothOn.stream().anyMatch(component -> component.getString().contains("CountingDebugModifier: priority=" + Priority.NORMAL)));
-            assertTrue(bothOn.stream().anyMatch(component -> component.getString().equals("debug-line")));
+            assertEquals(testCase.expectedAppliesCalls(), appliesToDebugCalls.get());
+            assertEquals(
+                    testCase.expectPipelineHeader(),
+                    tooltip.stream().anyMatch(component -> component.getString().startsWith("1 Item Modifier(s)")));
+            assertEquals(
+                    testCase.expectExpandedDetails(),
+                    tooltip.stream().anyMatch(component -> component.getString().contains("CountingDebugModifier: priority=" + Priority.NORMAL)));
+            assertEquals(
+                    testCase.expectModifierLine(),
+                    tooltip.stream().anyMatch(component -> component.getString().equals("debug-line")));
         }
 
         @Test
@@ -294,27 +291,122 @@ class ItemModifiersTest {
             assertEquals(1, first.appendCalls.get());
             assertEquals(0, second.appendCalls.get());
         }
+
+        static Stream<DebugMatrixCase> debugMatrixCases() {
+            return Stream.of(
+                    new DebugMatrixCase("both off -> 0 calls", false, false, false, 0, false, false, false),
+                    new DebugMatrixCase("pipeline only -> 1 call, header only", true, false, false, 1, true, false, false),
+                    new DebugMatrixCase("modifier only -> 1 call, debug line only", false, true, false, 1, false, false, true),
+                    new DebugMatrixCase("both on with ALT -> 1 call, expanded header and debug line", true, true, true, 1, true, true, true));
+        }
+
+        record DebugMatrixCase(
+                String label,
+                boolean pipelineDebug,
+                boolean modifierDebug,
+                boolean altDown,
+                int expectedAppliesCalls,
+                boolean expectPipelineHeader,
+                boolean expectExpandedDetails,
+                boolean expectModifierLine
+        ) {
+            @Override
+            public String toString() {
+                return label;
+            }
+        }
     }
 
     @Nested
     @DisplayName("tryModify priority, DataMarker merging, idempotency, and onClick chaining")
     class TryModifyPriorityAndClickChaining {
         @Test
-        @DisplayName("merges DataMarkers first-wins by ascending priority across static and dynamic modifiers and swallows clicks")
-        void mergesFirstWinsByPriorityAndHandlesClicks() {
+        @DisplayName("merges DataMarkers first-wins by ascending priority across static and dynamic modifiers")
+        void mergesDataMarkersFirstWinsByPriority() {
+            var high = StubModifier.builder()
+                    .priority(Priority.HIGH)
+                    .backgroundColor(0xFF00FF00)
+                    .nameOverride(Component.literal("High Name"))
+                    .build();
+            var dynamicNormal = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .backgroundColor(0xFFFF0000)
+                    .nameOverride(Component.literal("Normal Name"))
+                    .patchComponents(customSizePatch("3"))
+                    .build();
+            var low = StubModifier.builder()
+                    .priority(Priority.LOW)
+                    .backgroundColor(0xFF0000FF)
+                    .nameOverride(Component.literal("Low Name"))
+                    .patchComponents(customSizePatch("9"))
+                    .build();
+
+            registry.setStaticModifiers(low, high).registerDynamic(dynamicNormal);
+
+            ItemStack stack = ItemInfoFixtures.itemStack("Original");
+            StubContainer container = StubContainer.chest(3).put(11, stack);
+            ContainerScreen screen = container.asContainerScreen(playerInventory);
+            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+
+            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, container.slot(screen, 11));
+
+            var recorded = visualItems.replacement(stack).orElseThrow();
+            assertNotSame(stack, recorded.visual());
+            assertEquals(0xFF00FF00, recorded.builder().getBackgroundColor());
+            assertEquals(Optional.of("3"), customSizeOf(recorded));
+        }
+
+        @Test
+        @DisplayName("keeps tryModify idempotent until ItemModifiers.clear removes original and visual")
+        void tryModifyIsIdempotentUntilCleared() {
+            var high = StubModifier.builder().priority(Priority.HIGH).backgroundColor(0xFF00FF00).build();
+            var low = StubModifier.builder().priority(Priority.LOW).backgroundColor(0xFF0000FF).build();
+            registry.setStaticModifiers(high);
+
+            ItemStack stack = ItemInfoFixtures.itemStack("Original");
+            StubContainer container = StubContainer.chest(3).put(11, stack);
+            ContainerScreen screen = container.asContainerScreen(playerInventory);
+            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+            Slot slot = container.slot(screen, 11);
+
+            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
+            var recorded = visualItems.replacement(stack).orElseThrow();
+
+            registry.setStaticModifiers(low);
+            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
+            assertSame(recorded.visual(), visualItems.visualOf(stack));
+
+            ItemModifiers.clear(stack);
+            assertNull(visualItems.visualOf(stack));
+            assertTrue(ItemModifiers.MODIFIED_ITEMS.isEmpty());
+        }
+
+        @Test
+        @DisplayName("chains click handlers by priority across static and dynamic modifiers and stops on CONSUMED")
+        void chainsClickHandlersByPriorityAndStopsOnConsumed() {
             List<String> clickOrder = new ArrayList<>();
-            var high = new VisualStubModifier(Priority.HIGH, 0xFF00FF00, "High Name", null, button -> {
-                clickOrder.add("high:" + button);
-                return Result.HANDLED;
-            });
-            var dynamicNormal = new VisualStubModifier(Priority.NORMAL, 0xFFFF0000, "Normal Name", "3", button -> {
-                clickOrder.add("normal:" + button);
-                return Result.CONSUMED;
-            });
-            var low = new VisualStubModifier(Priority.LOW, 0xFF0000FF, "Low Name", "9", button -> {
-                clickOrder.add("low:" + button);
-                return Result.HANDLED;
-            });
+            var high = StubModifier.builder()
+                    .priority(Priority.HIGH)
+                    .backgroundColor(0xFF00FF00)
+                    .onClick(event -> {
+                        clickOrder.add("high:" + event.getAction().buttonNum());
+                        return Result.HANDLED;
+                    })
+                    .build();
+            var dynamicNormal = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .onClick(event -> {
+                        clickOrder.add("normal:" + event.getAction().buttonNum());
+                        return Result.CONSUMED;
+                    })
+                    .build();
+            var low = StubModifier.builder()
+                    .priority(Priority.LOW)
+                    .onClick(event -> {
+                        clickOrder.add("low:" + event.getAction().buttonNum());
+                        return Result.HANDLED;
+                    })
+                    .build();
 
             registry.setStaticModifiers(low, high).registerDynamic(dynamicNormal);
 
@@ -325,40 +417,21 @@ class ItemModifiersTest {
             Slot slot = container.slot(screen, 11);
 
             ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
-
-            var recorded = visualItems.replacement(stack).orElseThrow();
-            assertNotSame(stack, recorded.visual());
-            assertEquals(0xFF00FF00, recorded.builder().getBackgroundColor());
-            Optional<?> customSize = recorded.componentPatch().entrySet().stream()
-                    .filter(entry -> entry.getKey() == CustomDataComponents.CUSTOM_SIZE)
-                    .map(Map.Entry::getValue)
-                    .findFirst()
-                    .orElse(Optional.empty());
-            assertEquals(Optional.of("3"), customSize);
-
-            // Second tryModify is idempotent until cleared.
-            registry.setStaticModifiers(low);
-            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
-            assertSame(recorded.visual(), visualItems.visualOf(stack));
-
-            // Restore modifiers and verify click chaining via ContainerActionEvent.Pre:
-            // high (HANDLED) -> normal (CONSUMED) -> low skipped; cancels event.
-            registry.setStaticModifiers(low, high).registerDynamic(dynamicNormal);
             ContainerActionEvent.Pre pre = container.preClick(screen, context, slot);
             eventBus.post(pre);
+
             assertTrue(pre.isCancelled());
             assertEquals(List.of("high:0", "normal:0"), clickOrder);
-
-            // clear removes both original and visual from MODIFIED_ITEMS and clears visual mapping.
-            ItemModifiers.clear(stack);
-            assertNull(visualItems.visualOf(stack));
-            assertTrue(ItemModifiers.MODIFIED_ITEMS.isEmpty());
         }
 
         @Test
         @DisplayName("leaves ContainerActionEvent.Pre uncanceled when all matching modifiers return UNMODIFIED")
         void clickHandlerLeavesUncanceledWhenNoModifierActs() {
-            var passive = new VisualStubModifier(Priority.NORMAL, 0xFF112233, null, null, button -> Result.UNMODIFIED);
+            var passive = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .backgroundColor(0xFF112233)
+                    .onClick(event -> Result.UNMODIFIED)
+                    .build();
             registry.setStaticModifiers(passive);
 
             ItemStack stack = ItemInfoFixtures.itemStack("Passive");
@@ -381,9 +454,27 @@ class ItemModifiersTest {
         @DisplayName("stops on CONSUMED and applies ModifyIndicator placement once across multiple modifiers")
         void stopsOnConsumedAndDeduplicatesModifyIndicator() {
             debugTooltip.setModifyIndicator(ModifyIndicator.LORE);
-            var first = new LoreStubModifier(Priority.HIGH, "first", Result.HANDLED);
-            var second = new LoreStubModifier(Priority.NORMAL, "second", Result.CONSUMED);
-            var third = new LoreStubModifier(Priority.LOW, "third", Result.HANDLED);
+            var first = StubModifier.builder()
+                    .priority(Priority.HIGH)
+                    .modifyLore(lore -> {
+                        lore.add(Component.literal("first"));
+                        return Result.HANDLED;
+                    })
+                    .build();
+            var second = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .modifyLore(lore -> {
+                        lore.add(Component.literal("second"));
+                        return Result.CONSUMED;
+                    })
+                    .build();
+            var third = StubModifier.builder()
+                    .priority(Priority.LOW)
+                    .modifyLore(lore -> {
+                        lore.add(Component.literal("third"));
+                        return Result.HANDLED;
+                    })
+                    .build();
             registry.setStaticModifiers(first, second, third);
 
             ItemStack stack = ItemInfoFixtures.itemStack("Item");
@@ -405,8 +496,17 @@ class ItemModifiersTest {
         @DisplayName("stops GatherItemTooltipComponentsEvent on CONSUMED")
         void stopsGatherComponentsOnConsumed() {
             AtomicInteger secondCalls = new AtomicInteger();
-            var first = new ComponentStubModifier(Priority.HIGH, Result.CONSUMED, new AtomicInteger());
-            var second = new ComponentStubModifier(Priority.LOW, Result.HANDLED, secondCalls);
+            var first = StubModifier.builder()
+                    .priority(Priority.HIGH)
+                    .appendComponents(components -> Result.CONSUMED)
+                    .build();
+            var second = StubModifier.builder()
+                    .priority(Priority.LOW)
+                    .appendComponents(components -> {
+                        secondCalls.incrementAndGet();
+                        return Result.HANDLED;
+                    })
+                    .build();
             registry.setStaticModifiers(first, second);
 
             ItemStack stack = ItemInfoFixtures.itemStack("Item");
@@ -423,8 +523,8 @@ class ItemModifiersTest {
     @DisplayName("Click pipeline dispatch, remapping, and burst/source filtering")
     class ClickPipelineDispatchAndRemapping {
         @Test
-        @DisplayName("propagates HANDLED action remap without cancelling while CONSUMED, CANCELLED, and event.cancel() halt")
-        void handlesActionRemapAndHaltingSemantics() {
+        @DisplayName("propagates HANDLED action remap to subsequent modifiers without cancelling")
+        void propagatesHandledActionRemapWithoutCancelling() {
             ItemStack stack = ItemInfoFixtures.itemStack("Order");
             StubContainer container = StubContainer.chest(3).put(5, stack);
             ContainerScreen screen = container.asContainerScreen(playerInventory);
@@ -432,49 +532,65 @@ class ItemModifiersTest {
             Slot slot = container.slot(screen, 5);
 
             AtomicReference<ContainerAction> seenBySecond = new AtomicReference<>();
-            AbstractItemModifier remapper = clickStub(Priority.NORMAL, (itemStack, event) -> {
-                event.remap(ContainerAction.SHIFT_LEFT);
-                return Result.HANDLED;
-            });
-            AbstractItemModifier observer = clickStub(Priority.NORMAL, (itemStack, event) -> {
-                seenBySecond.set(event.getAction());
-                return Result.UNMODIFIED;
-            });
+            AbstractItemModifier remapper = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .onClick(event -> {
+                        event.remap(ContainerAction.SHIFT_LEFT);
+                        return Result.HANDLED;
+                    })
+                    .build();
+            AbstractItemModifier observer = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .onClick(event -> {
+                        seenBySecond.set(event.getAction());
+                        return Result.UNMODIFIED;
+                    })
+                    .build();
 
             ContainerActionEvent.Pre remapEvent = container.preClick(screen, context, slot);
             ItemModifiers.dispatchClick(remapEvent, List.of(remapper, observer));
+
             assertFalse(remapEvent.isCancelled());
             assertEquals(ContainerAction.SHIFT_LEFT, seenBySecond.get());
             assertEquals(ContainerAction.SHIFT_LEFT, remapEvent.getAction());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("haltingClickCases")
+        @DisplayName("cancels event and skips trailing modifiers on CONSUMED, CANCELLED, or explicit event.cancel()")
+        void haltsOnConsumedCancelledOrExplicitCancel(HaltingClickCase testCase) {
+            ItemStack stack = ItemInfoFixtures.itemStack("Order");
+            StubContainer container = StubContainer.chest(3).put(5, stack);
+            ContainerScreen screen = container.asContainerScreen(playerInventory);
+            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.ORDERS_PAGE);
+            Slot slot = container.slot(screen, 5);
 
             AtomicInteger trailingCalls = new AtomicInteger();
-            AbstractItemModifier trailing = clickStub(Priority.LOW, (itemStack, event) -> {
-                trailingCalls.incrementAndGet();
-                return Result.UNMODIFIED;
-            });
+            AbstractItemModifier halter = StubModifier.builder()
+                    .priority(Priority.HIGH)
+                    .onClick(event -> {
+                        if (testCase.cancelEvent()) event.cancel();
+                        return testCase.result();
+                    })
+                    .build();
+            AbstractItemModifier trailing = StubModifier.builder()
+                    .priority(Priority.LOW)
+                    .onClick(event -> {
+                        trailingCalls.incrementAndGet();
+                        return Result.UNMODIFIED;
+                    })
+                    .build();
 
-            ContainerActionEvent.Pre consumed = container.preClick(screen, context, slot);
-            ItemModifiers.dispatchClick(consumed, List.of(clickStub(Priority.HIGH, (itemStack, event) -> Result.CONSUMED), trailing));
-            assertTrue(consumed.isCancelled());
-            assertEquals(0, trailingCalls.get());
+            ContainerActionEvent.Pre event = container.preClick(screen, context, slot);
+            ItemModifiers.dispatchClick(event, List.of(halter, trailing));
 
-            ContainerActionEvent.Pre cancelled = container.preClick(screen, context, slot);
-            ItemModifiers.dispatchClick(cancelled, List.of(clickStub(Priority.HIGH, (itemStack, event) -> Result.CANCELLED), trailing));
-            assertTrue(cancelled.isCancelled());
-            assertEquals(0, trailingCalls.get());
-
-            ContainerActionEvent.Pre selfCancelled = container.preClick(screen, context, slot);
-            ItemModifiers.dispatchClick(selfCancelled, List.of(clickStub(Priority.HIGH, (itemStack, event) -> {
-                event.cancel();
-                return Result.HANDLED;
-            }), trailing));
-            assertTrue(selfCancelled.isCancelled());
+            assertTrue(event.isCancelled());
             assertEquals(0, trailingCalls.get());
         }
 
         @Test
-        @DisplayName("refreshes slot, zone, and canonical stack after remapSlot and stops immediately on OUTSIDE remap")
-        void remapSlotRefreshesTargetAndOutsideStopsDispatch() {
+        @DisplayName("refreshes slot, zone, and canonical stack for subsequent modifiers after remapSlot")
+        void remapSlotRefreshesTargetSlotZoneAndStack() {
             ItemStack topItem = ItemInfoFixtures.itemStack("Top");
             ItemStack hotbarItem = ItemInfoFixtures.itemStack("Hotbar");
             playerInventory.setItem(0, hotbarItem);
@@ -487,35 +603,59 @@ class ItemModifiersTest {
             AtomicReference<Slot> seenSlot = new AtomicReference<>();
             AtomicReference<SlotZone> seenZone = new AtomicReference<>();
             AtomicReference<ItemStack> seenStack = new AtomicReference<>();
-            AbstractItemModifier remapToHotbar = clickStub(Priority.HIGH, (stack, event) -> {
-                event.remapSlot(hotbarSlot.index);
-                return Result.HANDLED;
-            });
-            AbstractItemModifier observer = clickStub(Priority.NORMAL, (stack, event) -> {
-                seenSlot.set(event.getSlot());
-                seenZone.set(event.getZone());
-                seenStack.set(stack);
-                return Result.UNMODIFIED;
-            });
+            AbstractItemModifier remapToHotbar = StubModifier.builder()
+                    .priority(Priority.HIGH)
+                    .onClick(event -> {
+                        event.remapSlot(hotbarSlot.index);
+                        return Result.HANDLED;
+                    })
+                    .build();
+            AbstractItemModifier observer = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .onApply(seenStack::set)
+                    .onClick(event -> {
+                        seenSlot.set(event.getSlot());
+                        seenZone.set(event.getZone());
+                        return Result.UNMODIFIED;
+                    })
+                    .build();
 
             ContainerActionEvent.Pre remapEvent = container.preClick(screen, context, topSlot);
             ItemModifiers.dispatchClick(remapEvent, List.of(remapToHotbar, observer));
+
             assertSame(hotbarSlot, seenSlot.get());
             assertEquals(SlotZone.PLAYER_HOTBAR, seenZone.get());
             assertSame(hotbarItem, seenStack.get());
+        }
+
+        @Test
+        @DisplayName("stops click dispatch immediately when a modifier remaps slot to OUTSIDE")
+        void remapSlotToOutsideStopsDispatchImmediately() {
+            ItemStack topItem = ItemInfoFixtures.itemStack("Top");
+            StubContainer container = StubContainer.chest(3).put(0, topItem);
+            ContainerScreen screen = container.asContainerScreen(playerInventory);
+            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.ORDERS_PAGE);
+            Slot topSlot = container.slot(screen, 0);
 
             AtomicInteger afterOutside = new AtomicInteger();
-            AbstractItemModifier remapOutside = clickStub(Priority.HIGH, (stack, event) -> {
-                event.remapSlot(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE);
-                return Result.HANDLED;
-            });
-            AbstractItemModifier trailing = clickStub(Priority.NORMAL, (stack, event) -> {
-                afterOutside.incrementAndGet();
-                return Result.UNMODIFIED;
-            });
+            AbstractItemModifier remapOutside = StubModifier.builder()
+                    .priority(Priority.HIGH)
+                    .onClick(event -> {
+                        event.remapSlot(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE);
+                        return Result.HANDLED;
+                    })
+                    .build();
+            AbstractItemModifier trailing = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .onClick(event -> {
+                        afterOutside.incrementAndGet();
+                        return Result.UNMODIFIED;
+                    })
+                    .build();
 
             ContainerActionEvent.Pre outsideEvent = container.preClick(screen, context, topSlot);
             ItemModifiers.dispatchClick(outsideEvent, List.of(remapOutside, trailing));
+
             assertEquals(0, afterOutside.get());
             assertEquals(SlotZone.OUTSIDE, outsideEvent.getZone());
         }
@@ -531,10 +671,13 @@ class ItemModifiersTest {
             Slot slot = container.slot(screen, 5);
 
             AtomicInteger calls = new AtomicInteger();
-            AbstractItemModifier modifier = clickStub(Priority.NORMAL, (itemStack, event) -> {
-                calls.incrementAndGet();
-                return Result.CONSUMED;
-            });
+            AbstractItemModifier modifier = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .onClick(event -> {
+                        calls.incrementAndGet();
+                        return Result.CONSUMED;
+                    })
+                    .build();
 
             ContainerActionEvent.Pre nonUser = new ContainerActionEvent.Pre(
                     screen, context, ContainerInteraction.of(slot, slot.index, ContainerAction.LEFT, source, false));
@@ -549,7 +692,7 @@ class ItemModifiersTest {
         }
 
         @Test
-        @DisplayName("runs higher-priority consuming modifier before Priority.LOW restrictions without burning safety clicks")
+        @DisplayName("runs higher-priority consuming modifier before Priority.LOW restrictions through real ItemModifiers dispatch")
         void higherPriorityConsumerProtectsRestrictionSafetyClicks() {
             ItemStack orderStack = ItemInfoFixtures.itemStack("SELL Mithril");
             StubContainer container = StubContainer.chest(4).put(11, orderStack);
@@ -575,34 +718,34 @@ class ItemModifiersTest {
                     return BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
                 }
             });
+            AbstractItemModifier priceChartLike = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .onClick(clickEvent -> Result.CONSUMED)
+                    .build();
+            registry.setStaticModifiers(restriction, priceChartLike);
+
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.ORDERS_PAGE, "Bazaar Orders"));
             assertEquals(Priority.LOW, restriction.getPriority());
 
-            AbstractItemModifier priceChartLike = clickStub(Priority.NORMAL, (stack, clickEvent) -> Result.CONSUMED);
-            List<AbstractItemModifier> sorted = List.of(restriction, priceChartLike).stream()
-                    .sorted(Comparator.comparingInt(AbstractItemModifier::getPriority))
-                    .toList();
-            assertSame(priceChartLike, sorted.getFirst());
-
             ContainerActionEvent.Pre event = container.action(orderSlot).screen(screen).context(context).click(ContainerAction.SHIFT_LEFT).pre();
-            ItemModifiers.dispatchClick(event, sorted);
+            eventBus.post(event);
+
             assertTrue(event.isCancelled());
             assertEquals(0, restriction.getClicks(11));
         }
 
-        private AbstractItemModifier clickStub(
-                int priority,
-                BiFunction<ItemStack, ContainerActionEvent.Pre, Result> onClick
-        ) {
-            return new AbstractItemModifier() {
-                @Override public boolean isEnabled() { return true; }
-                @Override public int getPriority() { return priority; }
-                @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
-                @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) { return true; }
-                @Override public @NotNull Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
-                    return onClick.apply(stack, event);
-                }
-            };
+        static Stream<HaltingClickCase> haltingClickCases() {
+            return Stream.of(
+                    new HaltingClickCase("Result.CONSUMED", Result.CONSUMED, false),
+                    new HaltingClickCase("Result.CANCELLED", Result.CANCELLED, false),
+                    new HaltingClickCase("event.cancel() with HANDLED", Result.HANDLED, true));
+        }
+
+        record HaltingClickCase(String label, Result result, boolean cancelEvent) {
+            @Override
+            public String toString() {
+                return label;
+            }
         }
     }
 
@@ -610,10 +753,50 @@ class ItemModifiersTest {
     @DisplayName("retrigger overloads and explicit ScreenContext propagation")
     class RetriggerOverloads {
         @Test
-        @DisplayName("clears and reapplies matching top-container slots while forwarding explicit ScreenContext")
-        void forwardsExplicitScreenContextAndSkipsEmptyOrOutsideSlots() {
+        @DisplayName("explicit ScreenContext overload forwards provided context without touching active screen")
+        void explicitContextOverloadForwardsProvidedContext() {
             AtomicReference<ScreenContext> seenContext = new AtomicReference<>();
-            AbstractItemModifier contextRecorder = new AbstractItemModifier() {
+            registry.setStaticModifiers(contextRecorder(seenContext));
+
+            ItemStack targetStack = ItemInfoFixtures.itemStack("Target");
+            ItemStack otherStack = ItemInfoFixtures.itemStack("Other");
+            StubContainer targetContainer = StubContainer.chest(3).put(11, targetStack);
+            ContainerScreen targetScreen = targetContainer.asContainerScreen(playerInventory);
+            ScreenContext explicitCtx = new ScreenContext(targetScreen, BazaarScreenType.ORDERS_PAGE);
+
+            StubContainer activeContainer = StubContainer.chest(3).put(11, otherStack);
+            ContainerScreen activeScreen = activeContainer.asContainerScreen(playerInventory);
+            screenFixture.setCurrentScreen(activeScreen, BazaarScreenType.MAIN_PAGE);
+
+            ItemModifiers.retrigger(explicitCtx, SlotAddress.fixed(11));
+
+            assertSame(explicitCtx, seenContext.get());
+            assertEquals(0xFF123456, visualItems.replacement(targetStack).orElseThrow().builder().getBackgroundColor());
+            assertTrue(visualItems.replacement(otherStack).isEmpty());
+        }
+
+        @Test
+        @DisplayName("single-slot overload uses active ScreenContext and skips empty slots")
+        void singleSlotOverloadUsesActiveScreenAndSkipsEmptySlots() {
+            AtomicReference<ScreenContext> seenContext = new AtomicReference<>();
+            registry.setStaticModifiers(contextRecorder(seenContext));
+
+            ItemStack otherStack = ItemInfoFixtures.itemStack("Other");
+            StubContainer activeContainer = StubContainer.chest(3).put(11, otherStack);
+            ContainerScreen activeScreen = activeContainer.asContainerScreen(playerInventory);
+            ScreenContext activeCtx = screenFixture.setCurrentScreen(activeScreen, BazaarScreenType.MAIN_PAGE);
+
+            ItemModifiers.retrigger(activeContainer.slot(activeScreen, 11));
+            assertSame(activeCtx, seenContext.get());
+            assertEquals(0xFF123456, visualItems.replacement(otherStack).orElseThrow().builder().getBackgroundColor());
+
+            seenContext.set(null);
+            ItemModifiers.retrigger(activeContainer.slot(activeScreen, 12));
+            assertNull(seenContext.get());
+        }
+
+        private AbstractItemModifier contextRecorder(AtomicReference<ScreenContext> seenContext) {
+            return new AbstractItemModifier() {
                 @Override public boolean isEnabled() { return true; }
                 @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
                 @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
@@ -624,33 +807,6 @@ class ItemModifiersTest {
                     return Optional.of(0xFF123456);
                 }
             };
-            registry.setStaticModifiers(contextRecorder);
-
-            ItemStack targetStack = ItemInfoFixtures.itemStack("Target");
-            ItemStack otherStack = ItemInfoFixtures.itemStack("Other");
-            StubContainer targetContainer = StubContainer.chest(3).put(11, targetStack);
-            ContainerScreen targetScreen = targetContainer.asContainerScreen(playerInventory);
-            ScreenContext explicitCtx = new ScreenContext(targetScreen, BazaarScreenType.ORDERS_PAGE);
-
-            StubContainer activeContainer = StubContainer.chest(3).put(11, otherStack);
-            ContainerScreen activeScreen = activeContainer.asContainerScreen(playerInventory);
-            ScreenContext activeCtx = screenFixture.setCurrentScreen(activeScreen, BazaarScreenType.MAIN_PAGE);
-
-            // Explicit context overload must forward explicitCtx instead of ScreenManager.currentOrNull().
-            ItemModifiers.retrigger(explicitCtx, SlotAddress.fixed(11));
-            assertSame(explicitCtx, seenContext.get());
-            assertEquals(0xFF123456, visualItems.replacement(targetStack).orElseThrow().builder().getBackgroundColor());
-            assertTrue(visualItems.replacement(otherStack).isEmpty());
-
-            // Single-slot overload reads ScreenManager.currentOrNull() and ignores empty stacks / null-zone slots.
-            seenContext.set(null);
-            ItemModifiers.retrigger(activeContainer.slot(activeScreen, 11));
-            assertSame(activeCtx, seenContext.get());
-            assertEquals(0xFF123456, visualItems.replacement(otherStack).orElseThrow().builder().getBackgroundColor());
-
-            seenContext.set(null);
-            ItemModifiers.retrigger(activeContainer.slot(activeScreen, 12));
-            assertNull(seenContext.get());
         }
     }
 
@@ -660,10 +816,16 @@ class ItemModifiersTest {
         @Test
         @DisplayName("clears stale visuals and reapplies non-empty container and player slots")
         void clearsStaleVisualsAndReappliesNonEmptySlots() {
-            var containerMod = new VisualStubModifier(Priority.NORMAL, 0xFF00AA00, null, null, button -> Result.UNMODIFIED);
-            containerMod.zones = EnumSet.of(SlotZone.TOP_CONTAINER);
-            var playerMod = new VisualStubModifier(Priority.NORMAL, 0xFF0000AA, null, null, it -> Result.UNMODIFIED);
-            playerMod.zones = EnumSet.of(SlotZone.PLAYER_HOTBAR);
+            var containerMod = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .slotZones(EnumSet.of(SlotZone.TOP_CONTAINER))
+                    .backgroundColor(0xFF00AA00)
+                    .build();
+            var playerMod = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .slotZones(EnumSet.of(SlotZone.PLAYER_HOTBAR))
+                    .backgroundColor(0xFF0000AA)
+                    .build();
             registry.setStaticModifiers(containerMod, playerMod);
 
             ItemStack containerStack = ItemInfoFixtures.itemStack("Container");
@@ -682,6 +844,20 @@ class ItemModifiersTest {
             assertEquals(0xFF00AA00, visualItems.replacement(containerStack).orElseThrow().builder().getBackgroundColor());
             assertEquals(0xFF0000AA, visualItems.replacement(playerStack).orElseThrow().builder().getBackgroundColor());
         }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+
+    private static DataComponentPatch customSizePatch(String value) {
+        return DataComponentPatch.builder().set(CustomDataComponents.CUSTOM_SIZE, value).build();
+    }
+
+    private static Optional<?> customSizeOf(VisualItemFixture.RecordedReplacement replacement) {
+        return replacement.componentPatch().entrySet().stream()
+                .filter(entry -> entry.getKey() == CustomDataComponents.CUSTOM_SIZE)
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElse(Optional.empty());
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────
@@ -710,15 +886,10 @@ class ItemModifiersTest {
         }
 
         @Override public boolean isEnabled() { return true; }
-
         @Override public boolean isDebugEnabled() { return true; }
-
         @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
-
         @Override public boolean appliesToScreen(@Nullable ScreenContext context) { return true; }
-
         @Override public Collection<SlotZone> getSlotZones() { return allowedZones; }
-
         @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) { return true; }
 
         @Override
@@ -754,15 +925,10 @@ class ItemModifiersTest {
         }
 
         @Override public boolean isEnabled() { return true; }
-
         @Override public int getPriority() { return priority; }
-
         @Override public boolean isDebugEnabled() { return debugEnabled; }
-
         @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
-
         @Override public boolean appliesToScreen(@Nullable ScreenContext context) { return true; }
-
         @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) { return true; }
 
         @Override
@@ -776,113 +942,6 @@ class ItemModifiersTest {
             appendCalls.incrementAndGet();
             tooltip.add(Component.literal("debug-line"));
             return debugResult;
-        }
-    }
-
-    private static final class VisualStubModifier implements AbstractItemModifier {
-        private final int priority;
-        private final Integer bgColor;
-        private final @Nullable String name;
-        private final @Nullable String customSize;
-        private final IntFunction<Result> clickHandler;
-
-        private EnumSet<SlotZone> zones = SlotZone.SLOTS;
-
-        private VisualStubModifier(
-                int priority,
-                Integer bgColor,
-                @Nullable String name,
-                @Nullable String customSize,
-                IntFunction<Result> clickHandler
-        ) {
-            this.priority = priority;
-            this.bgColor = bgColor;
-            this.name = name;
-            this.customSize = customSize;
-            this.clickHandler = clickHandler;
-        }
-
-        @Override public boolean isEnabled() { return true; }
-
-        @Override public int getPriority() { return priority; }
-
-        @Override public Collection<SlotZone> getSlotZones() { return zones; }
-
-        @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
-
-        @Override public boolean appliesToScreen(@Nullable ScreenContext context) { return true; }
-
-        @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) { return true; }
-
-        @Override public @NotNull Optional<Integer> backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) { return Optional.ofNullable(bgColor); }
-
-        @Override public @NotNull Optional<Component> nameOverride(@NotNull ItemStack stack, @Nullable Slot slot) { return Optional.ofNullable(name).map(Component::literal); }
-
-        @Override
-        public @NotNull Optional<DataComponentPatch> patchComponents(@NotNull ItemStack stack, @Nullable Slot slot) {
-            if (customSize == null) return Optional.empty();
-            return Optional.of(DataComponentPatch.builder().set(CustomDataComponents.CUSTOM_SIZE, customSize).build());
-        }
-
-        @Override
-        public @NotNull Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
-            return clickHandler.apply(event.getAction().buttonNum());
-        }
-    }
-
-    private static final class LoreStubModifier implements LoreModifier {
-        private final int priority;
-        private final String line;
-        private final Result result;
-
-        private LoreStubModifier(int priority, String line, Result result) {
-            this.priority = priority;
-            this.line = line;
-            this.result = result;
-        }
-
-        @Override public boolean isEnabled() { return true; }
-
-        @Override public int getPriority() { return priority; }
-
-        @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
-
-        @Override public boolean appliesToScreen(@Nullable ScreenContext context) { return true; }
-
-        @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) { return true; }
-
-        @Override
-        public @NotNull Result modifyLore(@NotNull ItemStack stack, @NotNull List<Component> lore, @Nullable Result previous, @Nullable Slot slot, @Nullable ScreenContext context) {
-            lore.add(Component.literal(line));
-            return result;
-        }
-    }
-
-    private static final class ComponentStubModifier implements AbstractItemModifier {
-        private final int priority;
-        private final Result result;
-        private final AtomicInteger calls;
-
-        private ComponentStubModifier(int priority, Result result, AtomicInteger calls) {
-            this.priority = priority;
-            this.result = result;
-            this.calls = calls;
-        }
-
-        @Override public boolean isEnabled() { return true; }
-
-        @Override public int getPriority() { return priority; }
-
-        @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
-
-        @Override public boolean appliesToScreen(@Nullable ScreenContext context) { return true; }
-
-        @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) { return true; }
-
-        @Override
-        public @NotNull Result appendComponents(@NotNull ItemStack stack, @NotNull List<ClientTooltipComponent> components, @Nullable Slot slot, @Nullable ScreenContext context) {
-            calls.incrementAndGet();
-            return result;
         }
     }
 }

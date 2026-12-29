@@ -1,20 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
 import com.github.mkram17.bazaarutils.core.Result;
-import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.RestrictionAssertions;
-import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.gui.inventory.restrictions.RestrictionFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
@@ -30,11 +22,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Order;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
@@ -46,44 +34,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
 @DisplayName("MultiRestrictionHelper")
-class MultiRestrictionHelperTest {
+class MultiRestrictionHelperTest extends RestrictionHelperContractTest {
     private static final int SLOT_A = 10;
     private static final int SLOT_B = 11;
     private static final int CLEAR_SLOT = 12;
     private static final int UNTRACKED_SLOT = 13;
     private static final RestrictionControl<?> PRICE_RULE = RestrictionFixtures.priceAbove(100).build();
     private static final RestrictionControl<?> VOLUME_RULE = RestrictionFixtures.volumeAbove(10).build();
-
-    @Order(1)
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @Order(2)
-    @RegisterExtension
-    final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
-
-    @Order(3)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final PlayerChatFixture playerChat = PlayerChatFixture.extension();
-
-    @RegisterExtension
-    final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
-
-    @RegisterExtension
-    final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
-
-    @RegisterExtension
-    final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
@@ -101,7 +64,6 @@ class MultiRestrictionHelperTest {
                     scene.clearInfo(), List.of());
             loadContainer(scene);
 
-            // Exhaust slot A (2 blocked clicks -> 3rd proceeds).
             assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(2, helper.getClicks(SLOT_A));
@@ -110,14 +72,12 @@ class MultiRestrictionHelperTest {
 
             assertEquals(Result.UNMODIFIED, click(helper, scene, scene.slotA()));
 
-            // Slot B must still be completely untouched with full safety clicks remaining.
             assertTrue(helper.appliesTo(scene.infoB().itemStack(), scene.slotB(), scene.context()));
             RestrictionAssertions.assertSafetyClicksPatch(helper.patchComponents(scene.infoB().itemStack(), scene.slotB()), 2);
             List<Component> loreB = RestrictionFixtures.mutableLore("Slot B", "Body B");
             assertEquals(Result.HANDLED, modifyLoreFor(helper, scene.infoB().itemStack(), loreB, scene.slotB(), scene.context()));
             RestrictionAssertions.assertSafetyClicksLore(loreB, "Slot B", 2, true, List.of("Body B"));
 
-            // Tracked-but-clear and untracked slots proceed immediately.
             assertEquals(Result.UNMODIFIED, click(helper, scene, scene.clearSlot()));
             assertEquals(Result.UNMODIFIED, click(helper, scene, scene.untrackedSlot()));
         }
@@ -196,7 +156,6 @@ class MultiRestrictionHelperTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Defensive state loading and immutability")
     class DefensiveStateLoadingAndImmutability {
         @ParameterizedTest(name = "{0}")
@@ -206,7 +165,7 @@ class MultiRestrictionHelperTest {
             MultiScene scene = openScene();
             TestMultiRestrictionHelper helper = eventBus.register(new TestMultiRestrictionHelper("Multi sell", 2));
             helper.stateValue = testCase.stateValue();
-            helper.restrictionsToCompute = testCase.computedMap();
+            helper.restrictionsToCompute = testCase.computedMapFactory().apply(scene.infoA());
 
             loadContainer(scene);
             assertEquals(testCase.expectedSize(), helper.getComputedRestrictions().size());
@@ -232,7 +191,6 @@ class MultiRestrictionHelperTest {
 
             loadContainer(scene);
 
-            // Mutate caller-owned structures after load.
             mutableRules.clear();
             mutableMap.clear();
 
@@ -273,23 +231,23 @@ class MultiRestrictionHelperTest {
             assertTrue(helper.getComputedRestrictions().containsKey(scene.infoB()));
         }
 
-        Stream<LoadCase> defensiveLoadCases() {
-            ItemInfo infoA = new ItemInfo(SLOT_A, ItemInfoFixtures.itemStack("Slot A", "Body A"));
-            Map<ItemInfo, List<RestrictionControl<?>>> nullKeyAndValueMap = new LinkedHashMap<>();
-            nullKeyAndValueMap.put(null, List.of(PRICE_RULE));
-            nullKeyAndValueMap.put(infoA, null);
-
+        static Stream<LoadCase> defensiveLoadCases() {
             return Stream.of(
-                    new LoadCase("Optional.empty state clears restrictions", null, Map.of(infoA, List.of(PRICE_RULE)), 0, false),
-                    new LoadCase("null computed map clears restrictions", "state", null, 0, false),
-                    new LoadCase("empty computed map clears restrictions", "state", Map.of(), 0, false),
-                    new LoadCase("null key skipped and null rule list normalized to empty list", "state", nullKeyAndValueMap, 1, true));
+                    new LoadCase("Optional.empty state clears restrictions", null, infoA -> Map.of(infoA, List.of(PRICE_RULE)), 0, false),
+                    new LoadCase("null computed map clears restrictions", "state", infoA -> null, 0, false),
+                    new LoadCase("empty computed map clears restrictions", "state", infoA -> Map.of(), 0, false),
+                    new LoadCase("null key skipped and null rule list normalized to empty list", "state", infoA -> {
+                        Map<ItemInfo, List<RestrictionControl<?>>> map = new LinkedHashMap<>();
+                        map.put(null, List.of(PRICE_RULE));
+                        map.put(infoA, null);
+                        return map;
+                    }, 1, true));
         }
 
         record LoadCase(
                 String label,
                 @Nullable String stateValue,
-                @Nullable Map<ItemInfo, List<RestrictionControl<?>>> computedMap,
+                Function<ItemInfo, @Nullable Map<ItemInfo, List<RestrictionControl<?>>>> computedMapFactory,
                 int expectedSize,
                 boolean expectSlotATrackedClear
         ) {
@@ -307,28 +265,20 @@ class MultiRestrictionHelperTest {
         @DisplayName("ignores player inventory slot sharing container slot index across all five boundaries")
         void ignoresOverlappingPlayerInventorySlotAcrossAllBoundaries() {
             MultiScene scene = openScene();
-            // Place the exact same ItemStack reference into the overlapping player slot too.
             scene.playerInventory().setItem(SLOT_A, scene.infoA().itemStack());
 
             TestMultiRestrictionHelper helper = eventBus.register(new TestMultiRestrictionHelper("Multi sell", 2));
             helper.restrictionsToCompute = Map.of(scene.infoA(), List.of(PRICE_RULE));
             loadContainer(scene);
 
-            // 1. onClick on player slot never cancels or increments.
             assertEquals(Result.UNMODIFIED, click(helper, scene, scene.playerOverlapSlotA()));
             assertEquals(0, helper.getClicks(SLOT_A));
 
-            // Advance container slot 10 to clicks == 1.
             assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(1, helper.getClicks(SLOT_A));
 
-            // 2. appliesTo(stack, playerSlot, ctx) is false.
             assertFalse(helper.appliesTo(scene.infoA().itemStack(), scene.playerOverlapSlotA(), scene.context()));
-
-            // 4. patchComponents(stack, playerSlot) is empty.
             RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.infoA().itemStack(), scene.playerOverlapSlotA()));
-
-            // 5. Debug and lore modification ignore the player slot even when holding the same reference.
             assertFalse(appliesToDebugFor(helper, scene.infoA().itemStack(), scene.playerOverlapSlotA(), scene.context()));
             assertEquals(
                     Result.UNMODIFIED,
@@ -358,7 +308,6 @@ class MultiRestrictionHelperTest {
             loadContainer(scene);
             debugTooltip.setAltDown(true);
 
-            // Restricted slot A: modifiers active + debug blocking.
             assertTrue(helper.appliesTo(scene.infoA().itemStack(), scene.slotA(), scene.context()));
             RestrictionAssertions.assertSafetyClicksPatch(helper.patchComponents(scene.infoA().itemStack(), scene.slotA()), 2);
             List<Component> loreA = RestrictionFixtures.mutableLore("Slot A", "Body A");
@@ -369,7 +318,6 @@ class MultiRestrictionHelperTest {
             assertEquals(Result.HANDLED, appendDebugFor(helper, scene.infoA().itemStack(), debugA, scene.slotA(), scene.context()));
             RestrictionAssertions.assertDebugTooltip(debugA, 1, "Multi sell: blocking (0/2)", true, List.of("Rule: PRICE > 100.0"));
 
-            // Tracked-but-clear slot: modifiers off, debug ON showing clear + Rules: none.
             assertFalse(helper.appliesTo(scene.clearInfo().itemStack(), scene.clearSlot(), scene.context()));
             RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.clearInfo().itemStack(), scene.clearSlot()));
             assertEquals(Result.UNMODIFIED, modifyLoreFor(helper, scene.clearInfo().itemStack(), RestrictionFixtures.mutableLore("Clear Slot", "Body C"), scene.clearSlot(), scene.context()));
@@ -378,7 +326,6 @@ class MultiRestrictionHelperTest {
             assertEquals(Result.HANDLED, appendDebugFor(helper, scene.clearInfo().itemStack(), debugClear, scene.clearSlot(), scene.context()));
             RestrictionAssertions.assertDebugTooltip(debugClear, 1, "Multi sell: clear", true, List.of("Rules: none"));
 
-            // Untracked slot: modifiers off AND debug off (Result.UNMODIFIED).
             assertFalse(helper.appliesTo(scene.untrackedStack(), scene.untrackedSlot(), scene.context()));
             RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.untrackedStack(), scene.untrackedSlot()));
             assertEquals(Result.UNMODIFIED, modifyLoreFor(helper, scene.untrackedStack(), RestrictionFixtures.mutableLore("Untracked Slot", "Body U"), scene.untrackedSlot(), scene.context()));
@@ -441,22 +388,18 @@ class MultiRestrictionHelperTest {
             var g1 = helper.getGeneration();
             assertNotSame(g0, g1);
 
-            // Clear, untracked, and overlapping player clicks must NOT bump generation.
             click(helper, scene, scene.clearSlot());
             click(helper, scene, scene.untrackedSlot());
             click(helper, scene, scene.playerOverlapSlotA());
             assertSame(g1, helper.getGeneration());
 
-            // Blocking click bumps generation.
             click(helper, scene, scene.slotA());
             var g2 = helper.getGeneration();
             assertNotSame(g1, g2);
 
-            // Override click (allowed) must NOT bump generation.
             click(helper, scene, scene.slotA());
             assertSame(g2, helper.getGeneration());
 
-            // ScreenInitializedEvent resets state and bumps generation.
             eventBus.post(new ScreenInitializedEvent(scene.screen()));
             assertNotSame(g2, helper.getGeneration());
         }

@@ -10,7 +10,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -19,18 +18,16 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("OrderProgress")
 class OrderProgressTest {
     @BeforeAll
-    void bootstrap() {
+    static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Invariants, factories, and derived quantities")
     class InvariantsFactoriesAndDerived {
         @Test
@@ -104,7 +101,6 @@ class OrderProgressTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Screen reconciliation")
     class ScreenReconciliation {
         @ParameterizedTest(name = "{0}")
@@ -116,7 +112,7 @@ class OrderProgressTest {
                     testCase.freezeClaim(), testCase.allowDownwardCorrection()));
         }
 
-        Stream<ReconcileCase> reconcileScreenCases() {
+        static Stream<ReconcileCase> reconcileScreenCases() {
             UnitCount trunc1400 = UnitCount.fromItemWire(1_400, "1.4k");
             return Stream.of(
                     ReconcileCase.frozenClaim("exact confirmed fill never regresses on lower observation",
@@ -197,7 +193,6 @@ class OrderProgressTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Chat fill, chat claim, and prediction transitions")
     class ChatTransitions {
         private final BazaarDataOrigin.OrderClaimed origin = new BazaarDataOrigin.OrderClaimed(5_000L);
@@ -277,7 +272,6 @@ class OrderProgressTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Codec serialization")
     class CodecSerialization {
         @Test
