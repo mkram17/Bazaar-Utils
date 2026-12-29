@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.mixin;
+package com.github.mkram17.bazaarutils.mixins.compat.resourcefulconfig;
 
 import com.teamresourceful.resourcefulconfig.api.types.entries.Observable;
 import com.teamresourceful.resourcefulconfig.client.ConfigScreen;
@@ -9,8 +9,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.jetbrains.annotations.NotNull;
 
+/**
+ * Refreshes an open ResourcefulConfig {@link ConfigScreen} whenever an {@link Observable} value changes.
+ */
 @Mixin(value = Observable.class, remap = false)
-public class ObservableConfigRefreshMixin {
+public abstract class ObservableConfigRefreshMixin {
 
     @Inject(method = "accept", at = @At("TAIL"))
     private void bazaarutils$onAccept(@NotNull Object value, @NotNull CallbackInfo ci) {

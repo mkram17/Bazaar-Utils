@@ -1,23 +1,30 @@
-package com.github.mkram17.bazaarutils.mixin;
+package com.github.mkram17.bazaarutils.mixins.events;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionDispatcher;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.jetbrains.annotations.NotNull;
 
-@Mixin(value = AbstractContainerScreen.class, priority = 999)
-public abstract class MixinAbstractContainerScreen extends Screen {
-    protected MixinAbstractContainerScreen(@NotNull Component title) {
-        super(title);
-    }
+/**
+ * Intercepts screen-level container clicks on {@link AbstractContainerScreen} and routes them
+ * through {@link ContainerActionDispatcher} for {@code ContainerActionEvent.Pre} cancellation
+ * and action remapping.
+ *
+ * <p>The {@code ordinal = 0} {@code slotClicked} call inside {@code mouseReleased} is vanilla's
+ * shift-double-click burst loop; wrapping it tags those synthetic clicks so listeners can
+ * distinguish burst moves from direct user clicks.
+ *
+ * @see MultiPlayerGameModeMixin
+ */
+@Mixin(AbstractContainerScreen.class)
+public abstract class AbstractContainerScreenMixin {
 
     @WrapOperation(
             method = "mouseReleased(Lnet/minecraft/client/input/MouseButtonEvent;)Z",
@@ -27,25 +34,25 @@ public abstract class MixinAbstractContainerScreen extends Screen {
                     ordinal = 0
             )
     )
-    private void onShiftDoubleClickBurst(
+    private void bazaarutils$onShiftDoubleClickBurst(
             @NotNull AbstractContainerScreen<?> instance,
-            @NotNull Slot slot,
+            @Nullable Slot slot,
             int slotId,
             int button,
             @NotNull ContainerInput actionType,
             @NotNull Operation<Void> original) {
-        ContainerActionDispatcher.inDoubleClickBurst(() ->
-                original.call(instance, slot, slotId, button, actionType));
+        ContainerActionDispatcher.inDoubleClickBurst(() -> original.call(instance, slot, slotId, button, actionType));
     }
 
     @WrapMethod(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V")
-    private void onSlotClicked(
-            @NotNull Slot slot,
+    private void bazaarutils$onSlotClicked(
+            @Nullable Slot slot,
             int slotId,
             int button,
             @NotNull ContainerInput actionType,
             @NotNull Operation<Void> original) {
         AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
+
         ContainerActionDispatcher.handleScreenClick(screen, slot, slotId, button, actionType, interaction ->
                 original.call(
                         interaction.slot(),

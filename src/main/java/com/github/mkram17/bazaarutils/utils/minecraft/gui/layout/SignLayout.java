@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.layout;
 
-import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
@@ -24,6 +24,6 @@ public non-sealed interface SignLayout<T extends Enum<T> & ScreenType> extends S
             return Optional.empty();
         }
 
-        return Optional.ofNullable(((AccessorSignEditScreen) sign).getMessages());
+        return Optional.ofNullable(((AbstractSignEditScreenAccessor) sign).bazaarutils$getMessages());
     }
 }

@@ -5,8 +5,8 @@ import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
-import com.github.mkram17.bazaarutils.mixin.AccessorAbstractContainerScreen;
-import com.github.mkram17.bazaarutils.mixin.AccessorScreen;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractContainerScreenAccessor;
+import com.github.mkram17.bazaarutils.mixins.accessors.ScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
@@ -49,27 +49,27 @@ public class WidgetManager {
     }
 
     private static void addWidgetsTo(@NotNull Screen screen) {
-        if (!(screen instanceof AccessorScreen accessor)) return;
+        if (!(screen instanceof ScreenAccessor accessor)) return;
 
         List<AbstractWidget> widgets = ConfigUtil.getWidgets();
         if (widgets.isEmpty()) return;
 
-        widgets.forEach(accessor::registerWidget);
+        widgets.forEach(accessor::bazaarutils$addRenderableWidget);
     }
 
     private static void removeWidgetsFrom(@NotNull Screen screen) {
-        if (!(screen instanceof AccessorScreen accessor)) return;
+        if (!(screen instanceof ScreenAccessor accessor)) return;
 
-        accessor.getChildren().stream()
+        screen.children().stream()
                 .filter(element -> element instanceof ItemSlotButtonWidget
                         || element instanceof TextDisplayWidget
                         || element instanceof LogoDisplayWidget)
                 .toList()
-                .forEach(accessor::unregisterWidget);
+                .forEach(accessor::bazaarutils$removeWidget);
     }
 
     public static @NotNull Optional<ScreenWidgetDimensions> getScreenDimensions(@NotNull ScreenType... required) {
-        if (!(Minecraft.getInstance().gui.screen() instanceof AccessorAbstractContainerScreen screen)) {
+        if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreenAccessor screen)) {
             return Optional.empty();
         }
 
@@ -77,9 +77,9 @@ public class WidgetManager {
             return Optional.empty();
         }
 
-        int x = screen.getLeftPos();
-        int y = screen.getTopPos();
-        int backgroundWidth = screen.getImageWidth();
+        int x = screen.bazaarutils$getLeftPos();
+        int y = screen.bazaarutils$getTopPos();
+        int backgroundWidth = screen.bazaarutils$getImageWidth();
 
         if (backgroundWidth <= 0) {
             LOG.debug("BackgroundWidth not yet initialized for {}", ContainerManager.getTitle());

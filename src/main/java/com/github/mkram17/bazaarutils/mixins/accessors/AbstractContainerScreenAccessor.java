@@ -1,24 +1,28 @@
-package com.github.mkram17.bazaarutils.mixin;
+package com.github.mkram17.bazaarutils.mixins.accessors;
 
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
+/**
+ * Exposes protected layout coordinates and {@code slotClicked} on {@link AbstractContainerScreen}
+ * for {@code WidgetManager} positioning and programmatic clicks via {@code ContainerActionDispatcher}.
+ */
 @Mixin(AbstractContainerScreen.class)
-public interface AccessorAbstractContainerScreen {
+public interface AbstractContainerScreenAccessor {
     @Accessor("imageWidth")
-    int getImageWidth();
+    int bazaarutils$getImageWidth();
 
     @Accessor("leftPos")
-    int getLeftPos();
+    int bazaarutils$getLeftPos();
 
     @Accessor("topPos")
-    int getTopPos();
+    int bazaarutils$getTopPos();
 
     @Invoker("slotClicked")
     void bazaarutils$invokeSlotClicked(@Nullable Slot slot, int slotId, int button, @NotNull ContainerInput actionType);

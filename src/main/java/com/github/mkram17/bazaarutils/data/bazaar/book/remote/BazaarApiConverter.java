@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
-import com.github.mkram17.bazaarutils.mixin.AccessorSkyBlockBazaarReply;
+import com.github.mkram17.bazaarutils.mixins.accessors.SkyBlockBazaarReplyAccessor;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.ImmutableList;
@@ -32,7 +32,7 @@ public final class BazaarApiConverter {
     private BazaarApiConverter() {}
 
     public static @NotNull ApiSnapshotEvent convert(@NotNull SkyBlockBazaarReply reply) {
-        long timestamp = ((AccessorSkyBlockBazaarReply) reply).getLastUpdated();
+        long timestamp = ((SkyBlockBazaarReplyAccessor) reply).bazaarutils$getLastUpdated();
         BazaarDataOrigin.ApiSnapshot origin = new BazaarDataOrigin.ApiSnapshot(timestamp);
 
         Map<String, SkyBlockBazaarReply.Product> products = reply.getProducts();

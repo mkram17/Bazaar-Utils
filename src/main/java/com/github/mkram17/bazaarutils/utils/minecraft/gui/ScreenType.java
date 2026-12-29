@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 
-import com.github.mkram17.bazaarutils.mixin.AccessorSignEditScreen;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import net.minecraft.client.gui.screens.Screen;
@@ -85,7 +85,7 @@ public interface ScreenType extends Predicate<Screen> {
     static @NotNull Predicate<Screen> hasSignLine(int line, @NotNull String content) {
         return screen -> screen instanceof AbstractSignEditScreen sign
                 && Util.removeFormatting(
-                ((AccessorSignEditScreen) sign).getMessages()[line]
+                ((AbstractSignEditScreenAccessor) sign).bazaarutils$getMessages()[line]
         ).equals(content);
     }
 

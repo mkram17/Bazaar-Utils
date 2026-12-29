@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
-import com.github.mkram17.bazaarutils.mixin.AccessorSkyBlockBazaarReply;
+import com.github.mkram17.bazaarutils.mixins.accessors.SkyBlockBazaarReplyAccessor;
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -193,8 +193,8 @@ class BazaarApiConverterTest {
     private static SkyBlockBazaarReply replyWith(long lastUpdated, @Nullable Map<String, SkyBlockBazaarReply.Product> products) {
         SkyBlockBazaarReply reply = mock(
                 SkyBlockBazaarReply.class,
-                Mockito.withSettings().extraInterfaces(AccessorSkyBlockBazaarReply.class));
-        when(((AccessorSkyBlockBazaarReply) reply).getLastUpdated()).thenReturn(lastUpdated);
+                Mockito.withSettings().extraInterfaces(SkyBlockBazaarReplyAccessor.class));
+        when(((SkyBlockBazaarReplyAccessor) reply).bazaarutils$getLastUpdated()).thenReturn(lastUpdated);
         when(reply.getProducts()).thenReturn(products);
         return reply;
     }

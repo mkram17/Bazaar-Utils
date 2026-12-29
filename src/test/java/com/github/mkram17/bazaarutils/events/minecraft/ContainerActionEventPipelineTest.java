@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.events.minecraft;
 
-import com.github.mkram17.bazaarutils.mixin.AccessorAbstractContainerScreen;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractContainerScreenAccessor;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
@@ -364,14 +364,14 @@ class ContainerActionEventPipelineTest {
     @DisplayName("dispatchProgrammatic guards and routing")
     class ProgrammaticDispatch {
         @Test
-        @DisplayName("routes through AccessorAbstractContainerScreen inside PROGRAMMATIC scope when expected screen is open")
+        @DisplayName("routes through AbstractContainerScreenAccessor inside PROGRAMMATIC scope when expected screen is open")
         void routesThroughOpenScreenInProgrammaticScope() {
             StubContainer container = StubContainer.chest(3).put(5, ItemInfoFixtures.itemStack("Target"));
             ChestMenu menu = container.screen().playerInventory(StubContainer.stubPlayerInventory()).containerId(11).carried(ItemStack.EMPTY).build().getMenu();
             Slot targetSlot = menu.getSlot(5);
             AbstractContainerScreen<?> screen = mock(
                     AbstractContainerScreen.class,
-                    Mockito.withSettings().extraInterfaces(AccessorAbstractContainerScreen.class));
+                    Mockito.withSettings().extraInterfaces(AbstractContainerScreenAccessor.class));
             when(screen.getMenu()).thenReturn(menu);
 
             MultiPlayerGameMode gameMode = mock(MultiPlayerGameMode.class);
@@ -387,7 +387,7 @@ class ContainerActionEventPipelineTest {
             doAnswer(invocation -> {
                 observedSource.set(ContainerActionDispatcher.currentSource(InteractionSource.EXTERNAL));
                 return null;
-            }).when((AccessorAbstractContainerScreen) screen)
+            }).when((AbstractContainerScreenAccessor) screen)
                     .bazaarutils$invokeSlotClicked(eq(targetSlot), eq(5), eq(0), eq(ContainerInput.PICKUP));
 
             ContainerActionDispatcher.dispatchProgrammatic(11, 5, ContainerAction.LEFT);
@@ -479,7 +479,7 @@ class ContainerActionEventPipelineTest {
             ChestMenu menu = container.screen().playerInventory(StubContainer.stubPlayerInventory()).containerId(11).carried(ItemStack.EMPTY).build().getMenu();
             AbstractContainerScreen<?> screen = mock(
                     AbstractContainerScreen.class,
-                    Mockito.withSettings().extraInterfaces(AccessorAbstractContainerScreen.class));
+                    Mockito.withSettings().extraInterfaces(AbstractContainerScreenAccessor.class));
             when(screen.getMenu()).thenReturn(menu);
 
             Gui gui = mock(Gui.class);
@@ -494,9 +494,9 @@ class ContainerActionEventPipelineTest {
             ContainerActionDispatcher.dispatchProgrammatic(
                     11, AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, ContainerAction.DROP_ONE);
 
-            verify((AccessorAbstractContainerScreen) screen).bazaarutils$invokeSlotClicked(
+            verify((AbstractContainerScreenAccessor) screen).bazaarutils$invokeSlotClicked(
                     isNull(), eq(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE), eq(0), eq(ContainerInput.PICKUP));
-            verify((AccessorAbstractContainerScreen) screen).bazaarutils$invokeSlotClicked(
+            verify((AbstractContainerScreenAccessor) screen).bazaarutils$invokeSlotClicked(
                     isNull(), eq(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE), eq(0), eq(ContainerInput.THROW));
         }
 

@@ -8,7 +8,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
  * Posted after SignEditScreen initialization; excludes hanging sign screens.
  *
  * @see SignEditScreen
- * @see com.github.mkram17.bazaarutils.mixin.MixinSignEditScreen
+ * @see com.github.mkram17.bazaarutils.mixins.events.AbstractSignEditScreenMixin
  */
 public final class SignOpenEvent extends SkyBlockEvent {
     /**

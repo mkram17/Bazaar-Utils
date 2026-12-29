@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.mixin;
+package com.github.mkram17.bazaarutils.mixins.compat.resourcefulconfig;
 
 import com.github.mkram17.bazaarutils.config.util.ConfigElementFieldStore;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -20,8 +20,13 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Captures backing {@link Field} and {@code @ConfigObject} owner metadata during ResourcefulConfig's
+ * parse pass for element types that discard their {@link Field} ({@link ParsedSeparator},
+ * {@link ParsedButtonElement}, and {@link ParsedObservableEntry}).
+ */
 @Mixin(value = JavaConfigParser.class, remap = false)
-public class JavaConfigParserMixin {
+public abstract class JavaConfigParserMixin {
 
     /**
      * Holds the current {@code @ConfigObject} owner instance for the duration of

@@ -55,7 +55,7 @@ At build time, [`buildSrc/.../ModuleRegistryGeneratingTask`](buildSrc/src/main/j
 - a `collected` list of every entry, and
 - an `init()` that constructs each entry once (guarded so it cannot run twice).
 
-**Adding a new module is just annotating the class** — the generator does the rest. The generated per-entry field is also how non-listener code reaches a module singleton: for example `MixinAbstractContainerScreen` calls `BazaarUtilsModules.OrderStatusHighlight.isEnabled()`.
+**Adding a new module is just annotating the class** — the generator does the rest. The generated per-entry field is also how non-listener code reaches a module singleton: for example `AbstractContainerScreenMixin` calls `BazaarUtilsModules.OrderStatusHighlight.isEnabled()`.
 
 ## Predicates
 
@@ -94,10 +94,10 @@ Field lists and usage examples are in each class's javadoc — follow the link.
 
 | Event | Package | Purpose | Posted from |
 |---|---|---|---|
-| [`ContainerActionEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ContainerActionEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | `.Pre` is cancellable/remappable before client prediction; `.Post` is read-only before wire send. Covers mouse, keyboard, programmatic, and external dispatches. | `ContainerActionDispatcher` (via `MixinAbstractContainerScreen`, `MixinMultiPlayerGameMode`, `ContainerManager`) |
+| [`ContainerActionEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ContainerActionEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | `.Pre` is cancellable/remappable before client prediction; `.Post` is read-only before wire send. Covers mouse, keyboard, programmatic, and external dispatches. | `ContainerActionDispatcher` (via `AbstractContainerScreenMixin`, `MultiPlayerGameModeMixin`, `ContainerManager`) |
 | [`ContainerLoadedEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ContainerLoadedEvent.java) | `events.minecraft` | A chest GUI has fully loaded (every slot populated, past Hypixel's "Loading…" state). | `ContainerLoadedHandler` |
 | [`ScreenChangeEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ScreenChangeEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | The current screen is changing. | `GuiMixin` |
-| [`SignOpenEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/SignOpenEvent.java) | `events.minecraft` | A sign-edit screen opened. | `MixinSignEditScreen` |
+| [`SignOpenEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/SignOpenEvent.java) | `events.minecraft` | A sign-edit screen opened. | `AbstractSignEditScreenMixin` |
 | [`BazaarChatEvent<T>`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/BazaarChatEvent.java) | `events.bazaar` | A parsed bazaar chat action (order created / filled / claimed / flipped / insta-sell / insta-buy). | `BazaarChatHandler` |
 | [`BazaarDataUpdateEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/BazaarDataUpdateEvent.java) | `events.bazaar` | Fresh bazaar market data arrived from the Hypixel API. | `BazaarDataManager` |
 | [`UserOrdersChangeEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/UserOrdersChangeEvent.java) | `events.bazaar` | The tracked user-orders list changed (add / remove). | `OrderUtil`, `Order` |
