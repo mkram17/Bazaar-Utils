@@ -9,7 +9,6 @@ import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.LocaleFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerControllerFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
@@ -68,9 +67,6 @@ class SignInputHelperTest {
     @RegisterExtension
     final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
 
-    @Order(4)
-    @RegisterExtension
-    final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
 
     @BeforeAll
     static void bootstrap() {

@@ -149,7 +149,7 @@ public class BuyOrderPriceHelper extends SignInputHelper.TransactionCost impleme
     private static int getNextSlotIndex() {
         return IntStream.rangeClosed(0, 35)
                 .filter(i -> !SlotProviders.get("bazaar:buy_order_price").getStack(i)
-                        .getOrDefault(CustomDataComponents.SLOT_SELECTOR_LOCKED, false))
+                        .has(CustomDataComponents.SLOT_SELECTOR_LOCKED))
                 .findFirst()
                 .orElse(35);
     }

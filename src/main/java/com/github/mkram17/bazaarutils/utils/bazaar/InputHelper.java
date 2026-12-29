@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
@@ -46,7 +47,7 @@ public abstract class InputHelper<T> implements ItemButton {
     @Override
     public Optional<DataComponentPatch> patchComponents(ItemStack stack, @Nullable Slot slot) {
         return state.map(state -> DataComponentPatch.builder()
-                .set(CustomDataComponents.CUSTOM_SIZE, getButtonItemStackSize(state))
+                .set(CustomDataComponents.CUSTOM_SIZE, CustomSize.parse(getButtonItemStackSize(state)))
                 .build());
     }
 

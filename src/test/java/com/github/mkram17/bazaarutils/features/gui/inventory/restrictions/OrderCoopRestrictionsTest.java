@@ -28,7 +28,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
@@ -38,6 +37,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
@@ -138,10 +138,6 @@ class OrderCoopRestrictionsTest {
     @org.junit.jupiter.api.Order(12)
     @RegisterExtension
     final ItemModifiersRegistryFixture modifierRegistry = ItemModifiersRegistryFixture.extension();
-
-    @org.junit.jupiter.api.Order(13)
-    @RegisterExtension
-    final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
 
     @org.junit.jupiter.api.Order(14)
     @RegisterExtension
@@ -545,7 +541,7 @@ class OrderCoopRestrictionsTest {
             var aliceVisual = visualItems.replacement(aliceStack).orElseThrow();
             assertEquals(COOP_COLOR, aliceVisual.builder().getBorderColor());
             assertEquals(SETTLED_COLOR, aliceVisual.builder().getBackgroundColor());
-            assertEquals(Optional.of("2"), customSizeOf(aliceVisual));
+            assertEquals(Optional.of(CustomSize.of(2)), customSizeOf(aliceVisual));
 
             var selfVisual = visualItems.replacement(selfStack).orElseThrow();
             assertEquals(0, selfVisual.builder().getBorderColor());
@@ -561,7 +557,7 @@ class OrderCoopRestrictionsTest {
             // 4. Two blocked clicks on Alice decrement CUSTOM_SIZE 2 -> 1 -> absent without phantom claims.
             ContainerActionEvent.Pre aliceClick1 = dispatchClick(container, screen, context, ALICE_SLOT);
             assertTrue(aliceClick1.isCancelled());
-            assertEquals(Optional.of("1"), customSizeOf(visualItems.replacement(aliceStack).orElseThrow()));
+            assertEquals(Optional.of(CustomSize.of(1)), customSizeOf(visualItems.replacement(aliceStack).orElseThrow()));
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
 
             ContainerActionEvent.Pre aliceClick2 = dispatchClick(container, screen, context, ALICE_SLOT);

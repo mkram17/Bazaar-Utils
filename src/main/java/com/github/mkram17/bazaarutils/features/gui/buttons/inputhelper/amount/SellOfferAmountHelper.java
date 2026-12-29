@@ -144,7 +144,7 @@ public class SellOfferAmountHelper extends SignInputHelper.TransactionAmount imp
     private static int getNextSlotIndex() {
         return IntStream.rangeClosed(0, 35)
                 .filter(i -> !SlotProviders.get("bazaar:sell_offer_amount").getStack(i)
-                        .getOrDefault(CustomDataComponents.SLOT_SELECTOR_LOCKED, false))
+                        .has(CustomDataComponents.SLOT_SELECTOR_LOCKED))
                 .findFirst()
                 .orElse(35);
     }

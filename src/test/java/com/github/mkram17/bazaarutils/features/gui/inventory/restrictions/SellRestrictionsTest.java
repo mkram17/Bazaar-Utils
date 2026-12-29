@@ -17,7 +17,6 @@ import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.gui.inventory.restrictions.RestrictionFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
@@ -87,8 +86,6 @@ class SellRestrictionsTest {
     @RegisterExtension
     final VisualItemFixture visualItems = VisualItemFixture.extension();
 
-    @RegisterExtension
-    final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
 
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();

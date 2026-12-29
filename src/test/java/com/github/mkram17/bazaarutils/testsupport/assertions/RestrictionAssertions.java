@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.assertions;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
@@ -14,7 +15,6 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Domain assertions for restriction safety-click lore, custom count patches, and debug tooltips. */
@@ -57,13 +57,12 @@ public final class RestrictionAssertions {
 
     public static void assertSafetyClicksPatch(@NotNull Optional<DataComponentPatch> patchOpt, int expectedRemaining) {
         assertTrue(patchOpt.isPresent(), "Expected a safety-clicks DataComponentPatch");
-        assertNotNull(CustomDataComponents.CUSTOM_SIZE, "CustomDataComponents.CUSTOM_SIZE must be initialized");
         Optional<?> actual = patchOpt.get().entrySet().stream()
                 .filter(entry -> entry.getKey() == CustomDataComponents.CUSTOM_SIZE)
                 .map(Map.Entry::getValue)
                 .findFirst()
                 .orElse(Optional.empty());
-        assertEquals(Optional.of(String.valueOf(expectedRemaining)), actual);
+        assertEquals(Optional.of(CustomSize.of(expectedRemaining)), actual);
     }
 
     public static void assertNoPatch(@NotNull Optional<DataComponentPatch> patchOpt) {

@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.util.Unit;
 import net.minecraft.world.item.component.TooltipDisplay;
 import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 
@@ -101,7 +102,7 @@ public final class SlotProviders {
                 builder.setCount(count);
 
                 if (name != null) builder.name(name);
-                if (locked) builder.set(CustomDataComponents.SLOT_SELECTOR_LOCKED, true);
+                if (locked) builder.set(CustomDataComponents.SLOT_SELECTOR_LOCKED, Unit.INSTANCE);
                 if (hideTooltip) {
                     TooltipDisplay existing = source != null ? source.get(DataComponents.TOOLTIP_DISPLAY) : null;
                     builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, existing != null ? existing.hiddenComponents() : new LinkedHashSet<>()));

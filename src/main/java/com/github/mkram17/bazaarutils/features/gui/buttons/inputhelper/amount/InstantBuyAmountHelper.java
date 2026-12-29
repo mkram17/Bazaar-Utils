@@ -146,7 +146,7 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
     private static int getNextSlotIndex() {
         return IntStream.rangeClosed(0, 35)
                 .filter(i -> !SlotProviders.get("bazaar:instant_buy_amount").getStack(i)
-                        .getOrDefault(CustomDataComponents.SLOT_SELECTOR_LOCKED, false))
+                        .has(CustomDataComponents.SLOT_SELECTOR_LOCKED))
                 .findFirst()
                 .orElse(35);
     }

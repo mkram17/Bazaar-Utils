@@ -3,7 +3,6 @@ package com.github.mkram17.bazaarutils.utils.bazaar;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
@@ -31,9 +30,6 @@ public abstract class RestrictionHelperContractTest {
     @RegisterExtension
     protected final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 
-    @Order(5)
-    @RegisterExtension
-    protected final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
 
     @Order(6)
     @RegisterExtension
