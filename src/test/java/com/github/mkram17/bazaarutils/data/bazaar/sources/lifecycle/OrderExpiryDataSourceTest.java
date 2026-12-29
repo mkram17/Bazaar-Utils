@@ -1,23 +1,17 @@
 package com.github.mkram17.bazaarutils.data.bazaar.sources.lifecycle;
 
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.OrderDataSourceTestBase;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.AuditAssertions;
 import com.github.mkram17.bazaarutils.testsupport.assertions.BookAssertions;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderResolutionAuditFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
@@ -25,54 +19,23 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
 @DisplayName("OrderExpiryDataSource — 7-day order expiry sweep")
-class OrderExpiryDataSourceTest {
+class OrderExpiryDataSourceTest extends OrderDataSourceTestBase {
     private static final long SEVEN_DAYS_MS = 7L * 24 * 3_600_000L;
     private static final int ONE_MINUTE_TICKS = 1_200;
     private static final ProfileKey DEFAULT_PROFILE = RequestFixtures.profile("MainProfile");
 
-    private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
-
-    @org.junit.jupiter.api.Order(1)
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
-
-    @org.junit.jupiter.api.Order(3)
-    @RegisterExtension
-    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(clockMs::get);
-
-    @org.junit.jupiter.api.Order(4)
-    @RegisterExtension
-    final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
-
-    @org.junit.jupiter.api.Order(5)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
-
     @BeforeEach
     void registerSource() {
-        eventBus.register(new OrderExpiryDataSource(clockMs::get));
+        eventBus.register(new OrderExpiryDataSource(clock::millis));
     }
-
-    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Multi-profile overdue expiry")
@@ -83,8 +46,7 @@ class OrderExpiryDataSourceTest {
             ProfileKey mainProfile = RequestFixtures.profile("MainExpiry");
             ProfileKey coopProfile = RequestFixtures.profile("CoopExpiry");
 
-            long now = clockMs.get();
-            clockMs.set(now);
+            long now = clock.millis();
             long overduePlaced = now - SEVEN_DAYS_MS - 60_000L;
 
             String sharedPid = "ENCHANTED_DIAMOND";
@@ -105,10 +67,8 @@ class OrderExpiryDataSourceTest {
             assertInstanceOf(OrderStatus.Expired.class, coopAfter.status());
             assertInstanceOf(OrderStatus.Partial.class, ((OrderStatus.Expired) coopAfter.status()).interrupted());
 
-            // Shared book level decremented across both profiles (100 + 70 = 170 -> empty).
             assertTrue(BazaarDataRegistry.get(sharedPid).tradableLevels(PriceType.INSTASELL).isEmpty());
 
-            // UserOrderEvent.Expired carries post-settlement primaryOrders and owning profile.
             var expiredEvents = eventBus.emittedEvents(UserOrderEvent.Expired.class);
             assertEquals(2, expiredEvents.size());
             assertTrue(expiredEvents.stream().anyMatch(event ->
@@ -120,7 +80,6 @@ class OrderExpiryDataSourceTest {
                             && event.getOrder().hasExpired()
                             && event.getProfileKey().equals(coopProfile)));
 
-            // Single deduplicated BazaarDataUpdateEvent for sharedPid across both profiles.
             var dataUpdates = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
             assertEquals(1, dataUpdates.size());
             assertEquals(sharedPid, dataUpdates.getFirst().getProductId());
@@ -137,8 +96,7 @@ class OrderExpiryDataSourceTest {
         void leavesFreshFilledAndAlreadyExpiredOrdersUntouched() {
             ProfileKey mainProfile = RequestFixtures.profile("MainExpiry");
 
-            long now = clockMs.get();
-            clockMs.set(now);
+            long now = clock.millis();
             long overduePlaced = now - SEVEN_DAYS_MS - 60_000L;
             long freshPlaced = now - 86_400_000L;
             long originalExpiredAt = now - 5_000L;
@@ -182,15 +140,13 @@ class OrderExpiryDataSourceTest {
             ProfileKey mainProfile = RequestFixtures.profile("MainTruncExpiry");
             ProfileKey coopProfile = RequestFixtures.profile("CoopTruncExpiry");
 
-            long now = clockMs.get();
-            clockMs.set(now);
+            long now = clock.millis();
             long overduePlaced = now - SEVEN_DAYS_MS - 60_000L;
             long freshPlaced = now - 5_000L;
 
             String pidTrunc = "ENCHANTED_REDSTONE";
             String pidInfer = "ENCHANTED_LAPIS";
 
-            // Two simultaneous truncated siblings on MainProfile expiring at 50.0 alongside one live order on CoopProfile.
             Order truncSibA = OrderFixtures.buy(pidTrunc)
                     .price(50.0)
                     .amount(2_000)
@@ -213,10 +169,8 @@ class OrderExpiryDataSourceTest {
                     .build();
             Order coopLiveAtSamePrice = OrderFixtures.buyOrder(pidTrunc, 50.0, 1_000, freshPlaced);
 
-            // Book holds 2,350 in 3 orders (600 + 800 nominal withdrawn -> 950 inside Coop's [900..1,098] slack band -> snaps to 1,000 in 1).
             BookFixtures.product(pidTrunc).apiAt(freshPlaced - 1_000L).bid(50.0, 2_350L, 3).seed();
 
-            // Separate product where expiring Main's overdue order exposes a 50-unit shortfall on Coop's live order.
             Order mainExpiringForInfer = OrderFixtures.buyOrder(pidInfer, 60.0, 100, overduePlaced);
             Order coopLiveForInfer = OrderFixtures.buyOrder(pidInfer, 60.0, 200, freshPlaced);
             BookFixtures.product(pidInfer).apiAt(freshPlaced - 1_000L).bid(60.0, 250L, 2).seed();
@@ -226,11 +180,9 @@ class OrderExpiryDataSourceTest {
 
             triggerExpirySweep();
 
-            // BookMutation.Reconcile reconciled 50.0 cleanly to CoopProfile's exact 1,000 in 1 order.
             PriceLevel<?> truncLevel = BookAssertions.assertBestBid(BazaarDataRegistry.get(pidTrunc), 50.0, 1_000L);
             BookAssertions.assertLevel(truncLevel, 50.0, 1_000L, 1);
 
-            // Expiring 100 at 60.0 withdraws cleanly (250 -> 150 in 1) without triggering FillInference on CoopProfile's live order.
             PriceLevel<?> inferLevel = BookAssertions.assertBestBid(BazaarDataRegistry.get(pidInfer), 60.0, 150L);
             BookAssertions.assertLevel(inferLevel, 60.0, 150L, 1);
 
@@ -239,7 +191,6 @@ class OrderExpiryDataSourceTest {
             assertInstanceOf(OrderStatus.Set.class, unaffectedCoop.status());
 
             assertTrue(eventBus.emittedEvents(UserOrderEvent.PartiallyFilled.class).isEmpty());
-
             assertEquals(2, eventBus.emittedEvents(BazaarDataUpdateEvent.class).size());
         }
     }
@@ -250,8 +201,7 @@ class OrderExpiryDataSourceTest {
         @Test
         @DisplayName("Overdue order with unknown price expires and records audit without book mutation")
         void unknownPriceOrderExpiresWithoutBookMutation() {
-            long now = clockMs.get();
-            clockMs.set(now);
+            long now = clock.millis();
             long overduePlaced = now - SEVEN_DAYS_MS - 60_000L;
 
             String productId = "ENCHANTED_QUARTZ";
@@ -283,8 +233,7 @@ class OrderExpiryDataSourceTest {
         @Test
         @DisplayName("Fresh non-overdue orders produce no events or audit entries")
         void freshOrdersProduceNoEventsOrAudit() {
-            long now = clockMs.get();
-            clockMs.set(now);
+            long now = clock.millis();
 
             String productId = "ENCHANTED_EMERALD";
             Order fresh = OrderFixtures.buyOrder(productId, 10.0, 100, now - 1_000L);
@@ -297,8 +246,6 @@ class OrderExpiryDataSourceTest {
             AuditAssertions.assertNoEntries(audit.entries());
         }
     }
-
-    // ── Helpers ───────────────────────────────────────────────────────────
 
     private void triggerExpirySweep() {
         eventBus.post(TickEvent.INSTANCE, ONE_MINUTE_TICKS);
