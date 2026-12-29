@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
-import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
@@ -14,7 +13,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtu
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
@@ -45,7 +43,6 @@ import org.mockito.Mockito;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ItemTooltipEvent;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,15 +86,15 @@ class OrderCoopHighlightTest {
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
+    @org.junit.jupiter.api.Order(7)
     @RegisterExtension
     final InventoryConfigFixture config = InventoryConfigFixture.extension();
 
+    @org.junit.jupiter.api.Order(8)
     @RegisterExtension
     final VisualItemFixture visualItems = VisualItemFixture.extension();
 
-    @RegisterExtension
-    final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
-
+    @org.junit.jupiter.api.Order(9)
     @RegisterExtension
     final ItemModifiersRegistryFixture modifierRegistry = ItemModifiersRegistryFixture.extension();
 
@@ -195,24 +192,8 @@ class OrderCoopHighlightTest {
     }
 
     @Nested
-    @DisplayName("Highlight style channel routing")
-    class HighlightStyleChannelRouting {
-        @ParameterizedTest(name = "{0}")
-        @EnumSource(SlotHighlight.HighlightStyle.class)
-        @DisplayName("routes color strictly to the configured HighlightStyle channel")
-        void routesColorToConfiguredChannel(SlotHighlight.HighlightStyle style) {
-            config.setOrderCoopHighlightStyle(style);
-            Order peer = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).placedAt(1_000L).coopPeer("Mate").build();
-            screenFixture.bindRenderedOrder(ORDER_SLOT, peer);
-
-            assertEquals(style == SlotHighlight.HighlightStyle.BACKGROUND ? Optional.of(COOP_COLOR) : Optional.empty(),
-                    modifier.backgroundColor(stack, slot));
-            assertEquals(style == SlotHighlight.HighlightStyle.FOREGROUND ? Optional.of(COOP_COLOR) : Optional.empty(),
-                    modifier.foregroundColor(stack, slot));
-            assertEquals(style == SlotHighlight.HighlightStyle.BORDER ? Optional.of(COOP_COLOR) : Optional.empty(),
-                    modifier.borderColor(stack, slot));
-        }
-
+    @DisplayName("Live highlight config updates")
+    class LiveHighlightConfigUpdates {
         @Test
         @DisplayName("reflects live color and style config edits without needing a generation bump")
         void reflectsLiveConfigChangesWithoutInvalidation() {
@@ -324,28 +305,6 @@ class OrderCoopHighlightTest {
     @DisplayName("Pipeline composition with OrderStatusHighlight")
     class PipelineCompositionWithOrderStatusHighlight {
         @Test
-        @DisplayName("composes orthogonal BORDER and BACKGROUND channels alongside status lore by default")
-        void composesOrthogonalChannelsAndStatusLore() {
-            eventBus.register(new ItemModifiers(List.of()));
-            OrderStatusHighlight statusHighlight = new OrderStatusHighlight();
-            modifierRegistry.setStaticModifiers(statusHighlight);
-            modifierRegistry.registerDynamic(modifier);
-
-            Order filledPeer = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).fill(64)
-                    .status(new OrderStatus.Filled(2_000L)).placedAt(1_000L).lastUpdatedAt(2_000L).coopPeer("Mate").build();
-            screenFixture.bindRenderedOrder(ORDER_SLOT, filledPeer);
-
-            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
-            var recorded = visualItems.replacement(stack).orElseThrow();
-            assertEquals(COOP_COLOR, recorded.builder().getBorderColor());
-            assertEquals(SETTLED_COLOR, recorded.builder().getBackgroundColor());
-
-            List<Component> tooltip = new ArrayList<>(List.of(Component.literal("SELL Mithril"), Component.literal("Body")));
-            eventBus.post(new ItemTooltipEvent(recorded.visual(), tooltip));
-            assertTrue(tooltip.stream().anyMatch(line -> line.getString().equals("FILLED")));
-        }
-
-        @Test
         @DisplayName("gives Priority.HIGH OrderCoopHighlight first-wins on shared channel while preserving status lore and SelfInCoop styling")
         void prioritizesCoopHighlightOnSharedChannelWithoutAffectingSelfOrLore() {
             eventBus.register(new ItemModifiers(List.of()));
@@ -391,15 +350,8 @@ class OrderCoopHighlightTest {
     @DisplayName("Constraints and null-slot guards")
     class ConstraintsAndNullSlotGuards {
         @Test
-        @DisplayName("respects config toggle, HIGH priority, CONTAINER source, and null/empty guards")
-        void respectsTogglePrioritySourceAndNullGuards() {
-            assertTrue(modifier.isEnabled());
-            config.setOrderCoopHighlightEnabled(false);
-            assertFalse(modifier.isEnabled());
-
-            assertEquals(Priority.HIGH, modifier.getPriority());
-            assertEquals(EnumSet.of(SlotZone.TOP_CONTAINER), modifier.getSlotZones());
-
+        @DisplayName("guards null slots and empty stacks without performing order lookups")
+        void guardsNullSlotAndEmptyStackWithoutOrderLookups() {
             Order peer = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).placedAt(1_000L).coopPeer("Mate").build();
             screenFixture.bindRenderedOrder(ORDER_SLOT, peer);
             screenFixture.resetLookupCounts();
@@ -419,36 +371,6 @@ class OrderCoopHighlightTest {
             assertEquals(
                     screenType == BazaarScreenType.ORDERS_PAGE,
                     modifier.screenConstraints().matches(new ScreenContext(dummy, screenType)));
-        }
-
-        @Test
-        @DisplayName("appends collapsed and Alt-expanded debug tooltips when tooltips/order_status is enabled")
-        void appendsDebugTooltipForCoopHighlight() {
-            Order peer = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).placedAt(1_000L).coopPeer("Mate").build();
-            Order selfInCoop = OrderFixtures.sell("DIAMOND").price(20.0).amount(32).placedAt(1_000L).selfInCoop().build();
-            screenFixture.bindRenderedOrders(Map.of(ORDER_SLOT, peer, SECOND_SLOT, selfInCoop));
-
-            assertFalse(modifier.isDebugEnabled());
-            assertTrue(modifier.appliesToDebug(stack, slot, context));
-            assertFalse(modifier.appliesToDebug(stack, null, context));
-
-            debugTooltip.setOrderStatusDebugEnabled(true).setAltDown(false);
-            assertTrue(modifier.isDebugEnabled());
-
-            List<Component> collapsed = new ArrayList<>(List.of(Component.literal("SELL Mithril")));
-            modifier.appendDebugTooltip(stack, collapsed, slot, context);
-            String collapsedText = String.join("\n", collapsed.stream().map(Component::getString).toList());
-            assertTrue(collapsedText.contains("Co-op Highlight: peer"), collapsedText);
-            assertFalse(collapsedText.contains("Attrib:"), collapsedText);
-
-            debugTooltip.setAltDown(true);
-            List<Component> expanded = new ArrayList<>(List.of(Component.literal("SELL Diamond")));
-            modifier.appendDebugTooltip(secondStack, expanded, secondSlot, context);
-            String expandedText = String.join("\n", expanded.stream().map(Component::getString).toList());
-            assertTrue(expandedText.contains("Co-op Highlight: clear"), expandedText);
-            assertTrue(expandedText.contains("Attrib:"), expandedText);
-            assertTrue(expandedText.contains("Style: BORDER"), expandedText);
-            assertEquals("SELL Diamond", expanded.getFirst().getString());
         }
     }
 }

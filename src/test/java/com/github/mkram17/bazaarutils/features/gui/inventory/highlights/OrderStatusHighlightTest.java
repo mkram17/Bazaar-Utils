@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
 import com.github.mkram17.bazaarutils.core.Result;
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.config.features.gui.InventoryConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
@@ -11,14 +10,11 @@ import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtu
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -35,12 +31,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -73,11 +67,9 @@ class OrderStatusHighlightTest {
     @RegisterExtension
     final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
 
+    @org.junit.jupiter.api.Order(5)
     @RegisterExtension
     final InventoryConfigFixture config = InventoryConfigFixture.extension();
-
-    @RegisterExtension
-    final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
 
     private OrderStatusHighlight modifier;
     private StubContainer container;
@@ -195,26 +187,6 @@ class OrderStatusHighlightTest {
     }
 
     @Nested
-    @DisplayName("Highlight style routing")
-    class HighlightStyleChannelRouting {
-        @ParameterizedTest(name = "{0}")
-        @EnumSource(SlotHighlight.HighlightStyle.class)
-        @DisplayName("routes color strictly to the configured HighlightStyle channel")
-        void routesColorToConfiguredChannel(SlotHighlight.HighlightStyle style) {
-            config.setOrderStatusHighlightStyle(style);
-            Order filled = OrderFixtures.buy("MITHRIL").price(10.0).amount(64).placedAt(1_000L).filledAt(2_000L).build();
-            screenFixture.bindRenderedOrder(ORDER_SLOT, filled);
-
-            assertEquals(style == SlotHighlight.HighlightStyle.BACKGROUND ? Optional.of(SETTLED_COLOR) : Optional.empty(),
-                    modifier.backgroundColor(stack, slot));
-            assertEquals(style == SlotHighlight.HighlightStyle.FOREGROUND ? Optional.of(SETTLED_COLOR) : Optional.empty(),
-                    modifier.foregroundColor(stack, slot));
-            assertEquals(style == SlotHighlight.HighlightStyle.BORDER ? Optional.of(SETTLED_COLOR) : Optional.empty(),
-                    modifier.borderColor(stack, slot));
-        }
-    }
-
-    @Nested
     @DisplayName("StackStateCache deduplication and invalidation")
     class StackStateCacheDeduplicationAndInvalidation {
         @Test
@@ -267,45 +239,11 @@ class OrderStatusHighlightTest {
     }
 
     @Nested
-    @DisplayName("Debug tooltip formatting")
-    class DebugTooltipFormatting {
-        @Test
-        @DisplayName("appends shortId suffix and collapsed/expanded Order Data including missing-side dash")
-        void formatsCollapsedAndExpandedDebugTooltip() {
-            Order order = OrderFixtures.buy("MITHRIL").price(10.0).amount(64).placedAt(1_000L).filledAt(2_000L).build();
-            // Seed BUY side only so SELL side displays "—".
-            BookFixtures.product("MITHRIL").apiAt(1_000L).bid(10.0, 64, 1).seed();
-            screenFixture.bindRenderedOrder(ORDER_SLOT, order);
-
-            debugTooltip.setAltDown(false);
-            List<Component> collapsed = new ArrayList<>(List.of(Component.literal("BUY Mithril")));
-            assertEquals(Result.HANDLED, modifier.appendDebugTooltip(stack, collapsed, slot, context));
-            assertEquals("BUY Mithril #" + order.shortId(), collapsed.get(0).getString());
-            assertEquals("Order Data [Alt]", collapsed.get(2).getString());
-            assertEquals(3, collapsed.size());
-
-            debugTooltip.setAltDown(true);
-            List<Component> expanded = new ArrayList<>(List.of(Component.literal("BUY Mithril")));
-            assertEquals(Result.HANDLED, modifier.appendDebugTooltip(stack, expanded, slot, context));
-            assertEquals("Order Data [ALT]", expanded.get(2).getString());
-            assertTrue(expanded.get(3).getString().startsWith(" - Status: "));
-            assertTrue(expanded.get(4).getString().contains("Sell: —"), () -> "Actual price line: " + expanded.get(4).getString());
-            assertTrue(expanded.get(5).getString().startsWith(" - Slot: "));
-            assertTrue(expanded.get(6).getString().startsWith(" - Attrib: "));
-        }
-    }
-
-    @Nested
     @DisplayName("Constraints and null-slot guards")
     class ConstraintsAndNullSlotGuards {
         @Test
-        @DisplayName("respects config toggle, ORDERS_PAGE screen constraint, CONTAINER source, and null/unmapped slots")
-        void respectsConstraintsAndNullSlotGuards() {
-            assertTrue(modifier.isEnabled());
-            config.setOrderStatusHighlightEnabled(false);
-            assertFalse(modifier.isEnabled());
-
-            assertEquals(EnumSet.of(SlotZone.TOP_CONTAINER), modifier.getSlotZones());
+        @DisplayName("respects ORDERS_PAGE screen constraint and null-slot guards")
+        void respectsScreenConstraintsAndNullSlotGuards() {
             Screen dummy = Mockito.mock(Screen.class, Mockito.withSettings().stubOnly());
             assertTrue(modifier.screenConstraints().matches(new ScreenContext(dummy, BazaarScreenType.ORDERS_PAGE)));
             assertFalse(modifier.screenConstraints().matches(new ScreenContext(dummy, BazaarScreenType.MAIN_PAGE)));

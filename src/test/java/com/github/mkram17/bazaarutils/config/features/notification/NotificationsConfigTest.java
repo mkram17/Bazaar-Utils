@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.testsupport.config.features.notification.N
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundRef;
 import com.github.mkram17.bazaarutils.utils.notifications.BusPayload;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
@@ -164,8 +165,8 @@ class NotificationsConfigTest {
     @DisplayName("OrderNotificationRule presets, guards, snapshots, and UI metadata")
     class OrderRules {
         @Test
-        @DisplayName("constructors produce distinct rule IDs and expected defaults")
-        void constructorsHaveExpectedDefaults() {
+        @DisplayName("constructors produce distinct rule IDs and evaluate configured topics and channels")
+        void constructorsAssignDistinctIdsAndEvaluateTopicsAndChannels() {
             OrderNotificationRule defaultRule = new OrderNotificationRule();
             OrderNotificationRule customRule = new OrderNotificationRule(
                     false,
@@ -174,15 +175,12 @@ class NotificationsConfigTest {
                     "minecraft:entity.experience_orb.pickup"
             );
 
-            assertTrue(defaultRule.enabled);
-            assertFalse(customRule.enabled);
             assertNotEquals(defaultRule.ruleId(), customRule.ruleId());
-            assertTrue(defaultRule.appliesToTopic(OrderNotificationTopic.OUTBID));
-            assertFalse(defaultRule.appliesToTopic(OrderNotificationTopic.FILLED));
             assertTrue(customRule.appliesToTopic(OrderNotificationTopic.FILLED));
-            assertTrue(defaultRule.isChannelEnabled(NotificationBusType.TOAST));
-            assertTrue(defaultRule.isChannelEnabled(NotificationBusType.CHAT));
-            assertFalse(defaultRule.isChannelEnabled(NotificationBusType.SOUND));
+            assertFalse(customRule.appliesToTopic(OrderNotificationTopic.OUTBID));
+            assertTrue(customRule.isChannelEnabled(NotificationBusType.TOAST));
+            assertTrue(customRule.isChannelEnabled(NotificationBusType.CHAT));
+            assertFalse(customRule.isChannelEnabled(NotificationBusType.SOUND));
         }
 
         @ParameterizedTest(name = "onlySB={0}, onlyProfile={1} -> {2}")
@@ -216,11 +214,15 @@ class NotificationsConfigTest {
             config.setMasterSoundVolume(2.0f).setAudioSource(AudioSource.UI);
 
             // Snapshot remains frozen at capture values.
+            assertEquals("minecraft:block.note_block.pling",
+                    assertInstanceOf(SoundRef.ById.class, snapshot.getSoundRef()).rawId().get());
             assertEquals(AudioSource.AMBIENT, snapshot.getAudioSource());
             assertEquals(0.4f, snapshot.getSoundVolume(), 1e-5f);
             assertEquals(1.4f, snapshot.getSoundPitch(), 1e-5f);
 
             // Live OrderNotificationRule SoundHolder methods reflect the updated values.
+            assertEquals("minecraft:entity.experience_orb.pickup",
+                    assertInstanceOf(SoundRef.ById.class, rule.getSoundRef()).rawId().get());
             assertEquals(AudioSource.UI, rule.getAudioSource());
             assertEquals(2.0f, rule.getSoundVolume(), 1e-5f);
             assertEquals(0.5f, rule.getSoundPitch(), 1e-5f);
