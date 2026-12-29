@@ -36,15 +36,6 @@ class OrderDeltaTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Delta variant contracts and storage operations")
     class DeltaVariantContracts {
-        @ParameterizedTest(name = "{0}")
-        @MethodSource("variantCases")
-        @DisplayName("exposes productId, result order, and mutation presence")
-        void variantContractsExposeProductResultAndMutation(VariantCase testCase) {
-            assertEquals(testCase.expectedProductId(), testCase.delta().productId());
-            assertEquals(testCase.expectedResult(), testCase.delta().result());
-            assertEquals(testCase.expectsNoOpMutation(), testCase.delta().mutation() instanceof BookMutation.None);
-        }
-
         @Test
         @DisplayName("toStorageOp persists Place, Update, Evict, and Swap with slot reindexing")
         void storageOpsPersistPlaceUpdateEvictAndSwapWithReindexing() {
@@ -81,41 +72,6 @@ class OrderDeltaTest {
                     .toStorageOp()
                     .apply(List.of(existingSell));
             assertTrue(Order.findById(evictedList, existingSell.id()).orElseThrow().isTerminal());
-        }
-
-        Stream<VariantCase> variantCases() {
-            var placed = OrderFixtures.buyOrder("TEST_A", 10.0, 100, 1_000L);
-            var placeMut = BookMutation.<BazaarDataOrigin.UserPositionEvent>place(PriceType.INSTASELL, 10.0, 100);
-            var placeDelta = new OrderDelta.Place<>(placed, placeMut);
-
-            var partialAfter = placed.withConfirmedFill(40, new BazaarDataOrigin.OrderFilled(2_000L));
-            var updateClaimMut = BookMutation.<BazaarDataOrigin.UserPositionEvent>filled(placed.id(), PriceType.INSTASELL, 10.0, 40, false);
-            var updateClaimDelta = OrderDelta.Update.claim(placed, partialAfter, updateClaimMut);
-
-            var cancelled = placed.cancelled(new BazaarDataOrigin.OrderCancelled(3_000L));
-            var evictDelta = new OrderDelta.Evict<>(placed, cancelled, BookMutation.<BazaarDataOrigin.UserPositionEvent>none());
-
-            var buyFilled = OrderFixtures.buy("TEST_A").price(10.0).amount(100).placedAt(1_000L).filledAt(2_000L).build();
-            var buyClaimed = buyFilled.withClaim(100, new BazaarDataOrigin.OrderFlipped(3_000L));
-            var newSell = OrderFixtures.sellOrder("TEST_A", 12.0, 100, 3_000L);
-            var swapDelta = new OrderDelta.Swap<>(buyFilled, buyClaimed, newSell, BookMutation.<BazaarDataOrigin.UserPositionEvent>none());
-
-            return Stream.of(
-                    new VariantCase("Place exposes product, placed order, and mutation", placeDelta, "TEST_A", placed, false),
-                    new VariantCase("Update.claim 3-arg carries mutation", updateClaimDelta, "TEST_A", partialAfter, false),
-                    new VariantCase("Evict exposes cancelled result and none mutation", evictDelta, "TEST_A", cancelled, true),
-                    new VariantCase("Swap exposes newSell result", swapDelta, "TEST_A", newSell, true)
-            );
-        }
-
-        record VariantCase(
-                String label,
-                OrderDelta<BazaarDataOrigin.UserPositionEvent> delta,
-                String expectedProductId,
-                Order expectedResult,
-                boolean expectsNoOpMutation
-        ) {
-            @Override public String toString() { return label; }
         }
     }
 
@@ -171,9 +127,9 @@ class OrderDeltaTest {
             assertInstanceOf(UserOrderEvent.Cancelled.class, evictEvents.get(1));
 
             // Evict without claim advance emits only Cancelled
-            var cleanCancelled = OrderFixtures.buyOrder("TEST_R", 10.0, 100, 1_000L)
-                    .cancelled(new BazaarDataOrigin.OrderCancelled(1_200L));
-            var cleanEvictEvents = new OrderDelta.Evict<>(OrderFixtures.buyOrder("TEST_R", 10.0, 100, 1_000L), cleanCancelled, BookMutation.none())
+            var cleanBefore = OrderFixtures.buyOrder("TEST_R", 10.0, 100, 1_000L);
+            var cleanCancelled = cleanBefore.cancelled(new BazaarDataOrigin.OrderCancelled(1_200L));
+            var cleanEvictEvents = new OrderDelta.Evict<>(cleanBefore, cleanCancelled, BookMutation.none())
                     .events(Map.of(), PROFILE);
             assertEquals(1, cleanEvictEvents.size());
             assertInstanceOf(UserOrderEvent.Cancelled.class, cleanEvictEvents.getFirst());

@@ -85,7 +85,7 @@ class ApiSnapshotDataSourceTest {
         @Test
         @DisplayName("Protects recent OrderPlaced overlay below 300ms and retires it at 300ms")
         void protectsOverlayWithin300msFlyGrace() {
-            long baseTs = Math.max(System.currentTimeMillis(), BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);
+            long baseTs = Math.max(1_000_000_000L, BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);
             String productId = "MITHRIL";
 
             BookFixtures.product(productId).apiAt(baseTs - 5_000L).bid(10.0, 50L, 1).seed();
@@ -261,7 +261,7 @@ class ApiSnapshotDataSourceTest {
         @Test
         @DisplayName("30-level Through evicts interior gaps while preserving 31st level; 29-level FULL evicts all unmentioned")
         void enforcesThroughVsFullDepthBoundaries() {
-            long baseTs = Math.max(System.currentTimeMillis(), BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);
+            long baseTs = Math.max(1_000_000_000L, BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);
             long seedTs = baseTs - 5_000L;
             var seedOrigin = new BazaarDataOrigin.ApiSnapshot(seedTs);
 

@@ -91,7 +91,7 @@ class PageSummaryDataSourceTest {
         BazaarConversionsTestBridge.seedDefaults(Map.of(
                 "ENCHANTED_SUGAR", "Enchanted Sugar",
                 "RECOMBOBULATOR_3000", "Recombobulator 3000"));
-        eventBus.register(new PageSummaryDataSource());
+        eventBus.register(new PageSummaryDataSource(clockMs::get));
     }
 
     @AfterEach
@@ -107,7 +107,7 @@ class PageSummaryDataSourceTest {
         @Test
         @DisplayName("Seven-level window evicts interior gaps and preserves eighth-level boundary")
         void sevenLevelWindowEvictsGapAndPreservesEighth() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             String productId = "MITHRIL";
@@ -221,7 +221,7 @@ class PageSummaryDataSourceTest {
         @Test
         @DisplayName("Recent OrderPlaced overlay within 2,500ms cache grace remains protected")
         void overlayWithinCacheGraceRemainsProtected() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             String productId = "BOOSTER_COOKIE";

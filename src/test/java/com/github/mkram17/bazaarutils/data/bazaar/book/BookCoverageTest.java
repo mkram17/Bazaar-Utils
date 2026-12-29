@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.ArrayList;
@@ -28,57 +27,57 @@ class BookCoverageTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Price membership and boundary validation")
     class PriceMembership {
-        @ParameterizedTest(name = "{0} on {1} at {2} -> {3}")
-        @CsvSource(delimiter = '|', value = {
-                "NONE     | INSTABUY  | 100.0 | false",
-                "NONE     | INSTASELL | 100.0 | false",
-                "FULL     | INSTABUY  | 100.0 | true",
-                "FULL     | INSTASELL | 100.0 | true",
-                "THROUGH  | INSTABUY  | 99.9  | true",
-                "THROUGH  | INSTABUY  | 100.0 | true",
-                "THROUGH  | INSTABUY  | 100.1 | false",
-                "THROUGH  | INSTASELL | 100.1 | true",
-                "THROUGH  | INSTASELL | 100.0 | true",
-                "THROUGH  | INSTASELL | 99.9  | false",
-                "AHEAD_OF | INSTABUY  | 99.9  | true",
-                "AHEAD_OF | INSTABUY  | 100.0 | false",
-                "AHEAD_OF | INSTABUY  | 100.1 | false",
-                "AHEAD_OF | INSTASELL | 100.1 | true",
-                "AHEAD_OF | INSTASELL | 100.0 | false",
-                "AHEAD_OF | INSTASELL | 99.9  | false"
-        })
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("coverageCases")
         @DisplayName("covers respects side ordering and boundary inclusivity")
-        void coversRespectsSideOrderAndBoundaryInclusivity(
-                String variant, PriceType type, double price, boolean expected
-        ) {
-            BookCoverage coverage = switch (variant) {
-                case "NONE" -> BookCoverage.NONE;
-                case "FULL" -> BookCoverage.FULL;
-                case "THROUGH" -> new BookCoverage.Through(100.0);
-                case "AHEAD_OF" -> new BookCoverage.AheadOf(100.0);
-                default -> throw new IllegalArgumentException(variant);
-            };
-
-            assertEquals(expected, coverage.covers(type, price));
-            assertEquals(variant.equals("FULL"), coverage.isExhaustive());
+        void coversRespectsSideOrderAndBoundaryInclusivity(CoverageCase testCase) {
+            assertEquals(testCase.expected(), testCase.coverage().covers(testCase.type(), testCase.price()));
+            assertEquals(testCase.expectedExhaustive(), testCase.coverage().isExhaustive());
         }
 
-        @ParameterizedTest(name = "{0}({1}) throws")
-        @CsvSource(delimiter = '|', value = {
-                "THROUGH  | -0.1",
-                "THROUGH  | NaN",
-                "AHEAD_OF | -1.0",
-                "AHEAD_OF | Infinity"
-        })
+        Stream<CoverageCase> coverageCases() {
+            var through100 = new BookCoverage.Through(100.0);
+            var ahead100 = new BookCoverage.AheadOf(100.0);
+            return Stream.of(
+                    new CoverageCase("NONE INSTABUY 100.0 -> false", BookCoverage.NONE, PriceType.INSTABUY, 100.0, false, false),
+                    new CoverageCase("NONE INSTASELL 100.0 -> false", BookCoverage.NONE, PriceType.INSTASELL, 100.0, false, false),
+                    new CoverageCase("FULL INSTABUY 100.0 -> true", BookCoverage.FULL, PriceType.INSTABUY, 100.0, true, true),
+                    new CoverageCase("FULL INSTASELL 100.0 -> true", BookCoverage.FULL, PriceType.INSTASELL, 100.0, true, true),
+                    new CoverageCase("THROUGH(100) INSTABUY 99.9 -> true", through100, PriceType.INSTABUY, 99.9, true, false),
+                    new CoverageCase("THROUGH(100) INSTABUY 100.0 -> true", through100, PriceType.INSTABUY, 100.0, true, false),
+                    new CoverageCase("THROUGH(100) INSTABUY 100.1 -> false", through100, PriceType.INSTABUY, 100.1, false, false),
+                    new CoverageCase("THROUGH(100) INSTASELL 100.1 -> true", through100, PriceType.INSTASELL, 100.1, true, false),
+                    new CoverageCase("THROUGH(100) INSTASELL 100.0 -> true", through100, PriceType.INSTASELL, 100.0, true, false),
+                    new CoverageCase("THROUGH(100) INSTASELL 99.9 -> false", through100, PriceType.INSTASELL, 99.9, false, false),
+                    new CoverageCase("AHEAD_OF(100) INSTABUY 99.9 -> true", ahead100, PriceType.INSTABUY, 99.9, true, false),
+                    new CoverageCase("AHEAD_OF(100) INSTABUY 100.0 -> false", ahead100, PriceType.INSTABUY, 100.0, false, false),
+                    new CoverageCase("AHEAD_OF(100) INSTABUY 100.1 -> false", ahead100, PriceType.INSTABUY, 100.1, false, false),
+                    new CoverageCase("AHEAD_OF(100) INSTASELL 100.1 -> true", ahead100, PriceType.INSTASELL, 100.1, true, false),
+                    new CoverageCase("AHEAD_OF(100) INSTASELL 100.0 -> false", ahead100, PriceType.INSTASELL, 100.0, false, false),
+                    new CoverageCase("AHEAD_OF(100) INSTASELL 99.9 -> false", ahead100, PriceType.INSTASELL, 99.9, false, false));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("invalidBoundaryCases")
         @DisplayName("rejects negative, NaN, and infinite boundary prices")
-        void rejectsInvalidBoundaries(String variant, double boundaryPrice) {
-            assertThrows(IllegalArgumentException.class, () -> {
-                switch (variant) {
-                    case "THROUGH" -> new BookCoverage.Through(boundaryPrice);
-                    case "AHEAD_OF" -> new BookCoverage.AheadOf(boundaryPrice);
-                    default -> throw new AssertionError(variant);
-                }
-            });
+        void rejectsInvalidBoundaries(InvalidBoundaryCase testCase) {
+            assertThrows(IllegalArgumentException.class, testCase.constructor());
+        }
+
+        Stream<InvalidBoundaryCase> invalidBoundaryCases() {
+            return Stream.of(
+                    new InvalidBoundaryCase("THROUGH(-0.1) throws", () -> new BookCoverage.Through(-0.1)),
+                    new InvalidBoundaryCase("THROUGH(NaN) throws", () -> new BookCoverage.Through(Double.NaN)),
+                    new InvalidBoundaryCase("AHEAD_OF(-1.0) throws", () -> new BookCoverage.AheadOf(-1.0)),
+                    new InvalidBoundaryCase("AHEAD_OF(Infinity) throws", () -> new BookCoverage.AheadOf(Double.POSITIVE_INFINITY)));
+        }
+
+        record CoverageCase(String label, BookCoverage coverage, PriceType type, double price, boolean expected, boolean expectedExhaustive) {
+            @Override public String toString() { return label; }
+        }
+
+        record InvalidBoundaryCase(String label, org.junit.jupiter.api.function.Executable constructor) {
+            @Override public String toString() { return label; }
         }
 
         @Test

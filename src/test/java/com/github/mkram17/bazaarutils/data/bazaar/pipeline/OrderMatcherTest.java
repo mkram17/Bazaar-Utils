@@ -170,7 +170,6 @@ class OrderMatcherTest {
         @Test
         @DisplayName("picks closest pricePerItem when matching against an implied price band")
         void matchClaimWithImpliedPricePicksClosestPricePerItem() {
-            var impliedRef = PriceInfo.implied(10.1, 10_000);
             var impliedBand = new PriceInfo.Implied(10.0, 10, 9.8, 10.2);
             var near = OrderFixtures.buy("FIG_LOG").price(10.0).amount(50).placedAt(200L).filledAt(200L).build();
             var edge = OrderFixtures.buy("FIG_LOG").price(10.2).amount(50).placedAt(100L).filledAt(200L).build();
@@ -178,7 +177,6 @@ class OrderMatcherTest {
                             List.of(edge, near), "FIG_LOG", TransactionType.BUY_ORDER, impliedBand, 50)
                     .orElseThrow();
             assertEquals(near.id(), impliedMatch.order().id());
-            assertNotNull(impliedRef);
         }
     }
 

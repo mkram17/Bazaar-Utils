@@ -70,7 +70,7 @@ class RenderedOrdersApiGenerationTest {
             GenerationKeyed.Token afterRemoval = state.generation();
             assertNotSame(afterFirstUpdate, afterRemoval);
             assertEquals(1, state.orders().size());
-            assertTrue(state.get(10).isPresent() || state.get(19).isPresent());
+            assertEquals(second.id(), state.orders().getFirst().id());
 
             // Second update bumps again.
             state.update(Map.of(11, second), List.of(second), active, List.of(), List.of(), "scr-2", "Bazaar Orders");

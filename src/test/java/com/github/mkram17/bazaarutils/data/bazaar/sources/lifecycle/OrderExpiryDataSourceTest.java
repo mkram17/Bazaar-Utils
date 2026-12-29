@@ -69,7 +69,7 @@ class OrderExpiryDataSourceTest {
 
     @BeforeEach
     void registerSource() {
-        eventBus.register(new OrderExpiryDataSource());
+        eventBus.register(new OrderExpiryDataSource(clockMs::get));
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ class OrderExpiryDataSourceTest {
             ProfileKey mainProfile = RequestFixtures.profile("MainExpiry");
             ProfileKey coopProfile = RequestFixtures.profile("CoopExpiry");
 
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             long overduePlaced = now - SEVEN_DAYS_MS - 60_000L;
 
@@ -137,7 +137,7 @@ class OrderExpiryDataSourceTest {
         void leavesFreshFilledAndAlreadyExpiredOrdersUntouched() {
             ProfileKey mainProfile = RequestFixtures.profile("MainExpiry");
 
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             long overduePlaced = now - SEVEN_DAYS_MS - 60_000L;
             long freshPlaced = now - 86_400_000L;
@@ -182,7 +182,7 @@ class OrderExpiryDataSourceTest {
             ProfileKey mainProfile = RequestFixtures.profile("MainTruncExpiry");
             ProfileKey coopProfile = RequestFixtures.profile("CoopTruncExpiry");
 
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             long overduePlaced = now - SEVEN_DAYS_MS - 60_000L;
             long freshPlaced = now - 5_000L;
@@ -250,7 +250,7 @@ class OrderExpiryDataSourceTest {
         @Test
         @DisplayName("Overdue order with unknown price expires and records audit without book mutation")
         void unknownPriceOrderExpiresWithoutBookMutation() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             long overduePlaced = now - SEVEN_DAYS_MS - 60_000L;
 
@@ -283,7 +283,7 @@ class OrderExpiryDataSourceTest {
         @Test
         @DisplayName("Fresh non-overdue orders produce no events or audit entries")
         void freshOrdersProduceNoEventsOrAudit() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             String productId = "ENCHANTED_EMERALD";

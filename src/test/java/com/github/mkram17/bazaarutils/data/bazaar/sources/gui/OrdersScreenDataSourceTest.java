@@ -126,7 +126,7 @@ class OrdersScreenDataSourceTest {
     void registerSource() {
         products.clear();
         BazaarConversionsTestBridge.seedDefaults();
-        eventBus.register(new OrdersScreenDataSource());
+        eventBus.register(new OrdersScreenDataSource(clockMs::get));
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
@@ -137,7 +137,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Synthesizes untracked screen order, floors book, and records synthesis audit")
         void untrackedOrderSynthesizedAndBookFloored() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             registerProduct("MITHRIL", "Mithril");
 
@@ -181,7 +181,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Heals unknown-price self and co-op peer orders without crossing attribution")
         void unknownPriceAndCoopPeerHealedFromScreen() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             profile.setCoop(true);
 
@@ -244,7 +244,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Settles pending cancel and terminal claim in Phase 0 bypassing grace")
         void pendingCancelAndTerminalClaimSettleInPhase0() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("MITHRIL", "Mithril");
@@ -278,7 +278,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Skips all expected-rejection request variants with zero projection or book mutation")
         void expectedRejectionsSkippedWithoutProjectionOrMutation() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("MITHRIL", "Mithril");
@@ -319,7 +319,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Freezes claimed amount when pending partial claim sees abbreviated lore")
         void pendingPartialClaimWithAbbreviatedLoreFreezesClaimed() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("MITHRIL", "Abbreviated Mithril");
@@ -353,7 +353,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Settles on-screen pending flip as OrderDelta.Swap and records flip audit")
         void pendingFlipOnScreenSettlesSwap() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("MITHRIL", "Mithril");
@@ -385,7 +385,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Simulates crossing and composes off-screen sell when flip exceeds capacity")
         void pendingFlipOffScreenBeyondCapacitySimulatesCrossed() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("AAA_FILLER", "AAA Filler");
@@ -445,7 +445,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Claims fresh surplus entry for pending place without disturbing partial sibling")
         void pendingPlaceClaimsFreshSurplusEntry() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("MITHRIL", "Mithril");
@@ -491,7 +491,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Preserves unoccupied absent orders and demotes slot-occupied ones inside grace")
         void insideGracePreservesOrDemotes() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("MITHRIL", "Mithril");
@@ -538,7 +538,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Never evicts BUY orders beyond RenderScope.UpTo horizon")
         void outOfScopeBuyNeverEvicted() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("BUY_HORIZON", "Buy Horizon");
@@ -582,7 +582,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Never evicts off-screen SELL order when RenderScope.UpTo ties ignoring price")
         void outOfScopeSellNeverEvicted() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("SELL_HORIZON", "Sell Horizon");
@@ -626,7 +626,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Degrades RenderScope to None when unparsed slot items occupy screen")
         void extraOccupiedSlotsPreventEviction() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("MITHRIL", "Mithril");
@@ -650,7 +650,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Auto-claims filled orders and cancels unfilled orders on in-scope absence past grace")
         void inScopeAbsencePastGraceSettles() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             registerProduct("MITHRIL", "Mithril");
@@ -706,7 +706,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Corrects over-estimated fill and over-claimed amount downward with audit")
         void correctsOverEstimatedFillAndOverClaimedDownwardWithAudit() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             long past = now - 10_000L;
             long placed = now - 20_000L;
@@ -759,7 +759,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Reconciles truncated siblings and swaps flip in the same batch")
         void reconcilesTruncatedSiblingsAndSwapsFlipInSameBatch() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             long past = now - 10_000L;
             long placed = now - 20_000L;
@@ -817,7 +817,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Pure reanchor preserves lastUpdatedAt and leaves zero-delta sibling untouched")
         void pureReanchorPreservesLastUpdatedAtAndLeavesZeroDeltaSiblingUntouched() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             long past = now - 10_000L;
             long placed = now - 20_000L;
@@ -867,7 +867,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Normalizes monotonic placedAt across slots and blocks CoopPeer from claiming local place")
         void monotonicPlacedAtAndCoopIsolation() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
             profile.setCoop(false);
 
@@ -932,7 +932,7 @@ class OrdersScreenDataSourceTest {
         @DisplayName("Converges to identical fill, claim, slot, and book state regardless of chat-fill vs screen order")
         void chatFillAndScreenFillConverge() {
             UUID sharedId = UUID.randomUUID();
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
 
             clockMs.set(now);
             registerProduct("MITHRIL", "Mithril");
@@ -978,7 +978,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Converges to identical empty storage and single claim event for chat-claim vs Phase-0 claim")
         void chatClaimAndScreenPhase0ClaimConverge() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
 
             eventBus.register(new OrderClaimedDataSource());
             clockMs.set(now);
@@ -1023,7 +1023,7 @@ class OrdersScreenDataSourceTest {
         @Test
         @DisplayName("Parses real ItemInfo lore through PageOrderParser and reconciles book and rendered state")
         void realLoreItemInfoParsesAndReconcilesBookAndRenderedState() {
-            long now = System.currentTimeMillis();
+            long now = clockMs.get();
             clockMs.set(now);
 
             String displayName = "Test Lore Mithril";
@@ -1097,7 +1097,7 @@ class OrdersScreenDataSourceTest {
         screen.start();
         eventBus.start();
         BazaarConversionsTestBridge.seedDefaults();
-        eventBus.register(new OrdersScreenDataSource());
+        eventBus.register(new OrdersScreenDataSource(clockMs::get));
     }
 
     private ContainerLoadedEvent ordersEvent(String title, List<ItemInfo> items) {
