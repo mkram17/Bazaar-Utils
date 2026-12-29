@@ -2,283 +2,241 @@ package com.github.mkram17.bazaarutils.data.bazaar.requests;
 
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.OrderAssertions;
 import com.github.mkram17.bazaarutils.testsupport.data.HandledOrderApiFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderRequestBufferFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.requests.ContainerInputCase;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrderOptionsLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.ChestMenu;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
 @DisplayName("OrderCancelCapture — cancel slot capture, unclaimed-goods hints, and rejection aborts")
-class OrderCancelCaptureTest {
-    private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
-
-    @org.junit.jupiter.api.Order(1)
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final ProfileSessionFixture profileSession = ProfileSessionFixture.extension();
-
-    @org.junit.jupiter.api.Order(3)
-    @RegisterExtension
-    final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
-
-    @org.junit.jupiter.api.Order(4)
-    @RegisterExtension
-    final OrderRequestBufferFixture buffer = OrderRequestBufferFixture.extension(clockMs::get, orderStore);
-
-    @org.junit.jupiter.api.Order(5)
-    @RegisterExtension
-    final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
-
-    @org.junit.jupiter.api.Order(6)
-    @RegisterExtension
-    final HandledOrderApiFixture handledOrder = HandledOrderApiFixture.extension();
+class OrderCancelCaptureTest extends OrderCaptureTestBase {
 
     @org.junit.jupiter.api.Order(7)
     @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
+    final HandledOrderApiFixture handledOrder = HandledOrderApiFixture.extension();
 
     @BeforeEach
     void setUp() {
         eventBus.register(new OrderCancelCapture());
     }
 
-    // ── Tests ─────────────────────────────────────────────────────────────
-
     @Nested
     @DisplayName("Cancel slot matching and rejection hints")
     class CancelSlotCapture {
-        @Test
-        @DisplayName("Captures unfilled buy-order cancel click without rejection hint")
-        void capturesUnfilledBuyCancelWithoutHint() {
-            Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 128, 1_000L);
-            orderStore.seed(profileSession.requireActiveProfile(), openBuy);
-            handledOrder.setOrder(openBuy);
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("com.github.mkram17.bazaarutils.data.bazaar.requests.OrderCancelCaptureTest#cancelSlotCases")
+        @DisplayName("Captures cancel slot click with expected rejection hint")
+        void capturesCancelSlotWithExpectedHint(CancelSlotCase testCase) {
+            Order order = testCase.orderFactory().get();
+            orderStore.seed(activeProfile(), order);
+            handledOrder.setOrder(order);
 
-            ItemStack cancelStack = cancelButtonStack(
-                    Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels order and refunds 128x missing items.");
+            Item buttonItem = testCase.redButton() ? Items.DYED_TERRACOTTA.red() : Items.DYED_TERRACOTTA.green();
+            ItemStack cancelStack = cancelButtonStack(buttonItem, "Cancel Order", testCase.loreLine());
             StubContainer container = StubContainer.chest(3);
-            int cancelSlot = container.put(OrderOptionsLayouts.PendingBuyOrder.CANCEL, cancelStack);
-            ScreenContext context = openOptionsScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
+            int cancelSlot = container.put(testCase.slotSpec(), cancelStack);
+            ScreenContext context = openScreen(container, testCase.screenType());
 
             eventBus.post(container.postClick(context, cancelSlot));
 
             OrderRequest.Cancel cancel = OrderAssertions.assertSinglePending(
-                    buffer.pending(profileSession.requireActiveProfile()),
+                    outbox.pending(activeProfile()),
                     OrderRequest.Cancel.class);
-            OrderAssertions.assertPendingCancel(cancel, openBuy, null);
-        }
-
-        @Test
-        @DisplayName("Captures sell-offer cancel click without rejection hint")
-        void capturesSellOfferCancelWithoutHint() {
-            Order openSell = OrderFixtures.sellOrder("MITHRIL", 15.0, 64, 1_000L);
-            orderStore.seed(profileSession.requireActiveProfile(), openSell);
-            handledOrder.setOrder(openSell);
-
-            ItemStack cancelStack = cancelButtonStack(
-                    Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels offer and refunds 64x items.");
-            StubContainer container = StubContainer.chest(3);
-            int cancelSlot = container.put(OrderOptionsLayouts.SellOffer.CANCEL, cancelStack);
-            ScreenContext context = openOptionsScreen(container, BazaarScreenType.SELL_OFFER_OPTIONS);
-
-            eventBus.post(container.postClick(context, cancelSlot));
-
-            OrderRequest.Cancel cancel = OrderAssertions.assertSinglePending(
-                    buffer.pending(profileSession.requireActiveProfile()),
-                    OrderRequest.Cancel.class);
-            OrderAssertions.assertPendingCancel(cancel, openSell, null);
-        }
-
-        @Test
-        @DisplayName("Captures filled buy-order red cancel button with CancelHint.UNCLAIMED_GOODS")
-        void capturesFilledBuyCancelWithUnclaimedGoodsHint() {
-            Order filledBuy = OrderFixtures.buy("MITHRIL").price(10.0).amount(128).placedAt(1_000L).filledAt(2_000L).build();
-            orderStore.seed(profileSession.requireActiveProfile(), filledBuy);
-            handledOrder.setOrder(filledBuy);
-
-            ItemStack redCancelStack = cancelButtonStack(
-                    Items.DYED_TERRACOTTA.red(),
-                    "Cancel Order",
-                    "Cannot cancel order while there are goods to claim!");
-            StubContainer container = StubContainer.chest(3);
-            int cancelSlot = container.put(OrderOptionsLayouts.CompletedBuyOrder.CANCEL, redCancelStack);
-            ScreenContext context = openOptionsScreen(container, BazaarScreenType.COMPLETED_BUY_ORDER_OPTIONS);
-
-            eventBus.post(container.postClick(context, cancelSlot));
-
-            OrderRequest.Cancel cancel = OrderAssertions.assertSinglePending(
-                    buffer.pending(profileSession.requireActiveProfile()),
-                    OrderRequest.Cancel.class);
-            OrderAssertions.assertPendingCancel(cancel, filledBuy, OrderRequest.CancelHint.UNCLAIMED_GOODS);
-        }
-
-        @Test
-        @DisplayName("Attaches CancelHint.UNCLAIMED_GOODS when focused order is not cancellable despite green cancel slot")
-        void attachesUnclaimedGoodsHintWhenFocusedOrderIsNotCancellable() {
-            Order partiallyFilledBuy = OrderFixtures.buy("MITHRIL").price(10.0).amount(128).partiallyFilled(32, 2_000L).placedAt(1_000L).build();
-            orderStore.seed(profileSession.requireActiveProfile(), partiallyFilledBuy);
-            handledOrder.setOrder(partiallyFilledBuy);
-
-            ItemStack greenCancelStack = cancelButtonStack(
-                    Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels order and refunds 96x missing items.");
-            StubContainer container = StubContainer.chest(3);
-            int cancelSlot = container.put(OrderOptionsLayouts.PendingBuyOrder.CANCEL, greenCancelStack);
-            ScreenContext context = openOptionsScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
-
-            eventBus.post(container.postClick(context, cancelSlot));
-
-            OrderRequest.Cancel cancel = OrderAssertions.assertSinglePending(
-                    buffer.pending(profileSession.requireActiveProfile()),
-                    OrderRequest.Cancel.class);
-            OrderAssertions.assertPendingCancel(cancel, partiallyFilledBuy, OrderRequest.CancelHint.UNCLAIMED_GOODS);
+            OrderAssertions.assertPendingCancel(cancel, order, testCase.expectedHint());
         }
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Guards and venue rejection aborts")
     class GuardsAndRejectionAborts {
         @ParameterizedTest(name = "{0}")
-        @MethodSource("cancelInputs")
-        @DisplayName("honors STANDARD_BUTTON profile and ignores burst clicks on CancelSpec")
-        void honorsStandardButtonProfile(CancelInputCase testCase) {
+        @MethodSource("com.github.mkram17.bazaarutils.data.bazaar.requests.OrderCancelCaptureTest#cancelInputs")
+        @DisplayName("Honors STANDARD_BUTTON profile and ignores burst clicks on CancelSpec")
+        void honorsStandardButtonProfile(ContainerInputCase testCase) {
             Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 128, 1_000L);
-            orderStore.seed(profileSession.requireActiveProfile(), openBuy);
+            orderStore.seed(activeProfile(), openBuy);
             handledOrder.setOrder(openBuy);
 
             ItemStack cancelStack = cancelButtonStack(
                     Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels order and refunds 128x missing items.");
             StubContainer container = StubContainer.chest(3);
             int cancelSlot = container.put(OrderOptionsLayouts.PendingBuyOrder.CANCEL, cancelStack);
-            ScreenContext context = openOptionsScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
+            ScreenContext context = openScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
 
             eventBus.post(container.postClick(context, cancelSlot, testCase.action(), testCase.burst()));
-            assertEquals(testCase.expectedSubmitted() ? 1 : 0, buffer.pending(profileSession.requireActiveProfile()).size());
+            assertEquals(testCase.expectedSubmitted() ? 1 : 0, outbox.pending(activeProfile()).size());
         }
 
         @Test
-        @DisplayName("ignores eager ORDER_OPTIONS placeholder context")
+        @DisplayName("Ignores eager ORDER_OPTIONS placeholder context")
         void ignoresEagerOrderOptionsPlaceholder() {
             Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 128, 1_000L);
-            orderStore.seed(profileSession.requireActiveProfile(), openBuy);
+            orderStore.seed(activeProfile(), openBuy);
             handledOrder.setOrder(openBuy);
 
             ItemStack cancelStack = cancelButtonStack(
                     Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels order and refunds 128x missing items.");
             StubContainer container = StubContainer.chest(3);
             int cancelSlot = container.put(OrderOptionsLayouts.PendingBuyOrder.CANCEL, cancelStack);
-            ScreenContext context = openOptionsScreen(container, BazaarScreenType.ORDER_OPTIONS);
+            ScreenContext context = openScreen(container, BazaarScreenType.ORDER_OPTIONS);
 
             eventBus.post(container.postClick(context, cancelSlot));
-            assertTrue(buffer.pending(profileSession.requireActiveProfile()).isEmpty());
+            assertTrue(outbox.pending(activeProfile()).isEmpty());
         }
 
         @Test
-        @DisplayName("Ignores non-cancel slots, unfocused state, and missing active profile")
-        void ignoresNonCancelSlotsUnfocusedOrderAndMissingProfile() {
+        @DisplayName("Ignores cancel click when no order is focused")
+        void ignoresClickWhenUnfocused() {
             Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 128, 1_000L);
-            orderStore.seed(profileSession.requireActiveProfile(), openBuy);
+            orderStore.seed(activeProfile(), openBuy);
 
-            ItemStack greenCancelStack = cancelButtonStack(
-                    Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels order and refunds 128x missing items.");
             StubContainer container = StubContainer.chest(3);
-            int cancelSlot = container.put(OrderOptionsLayouts.PendingBuyOrder.CANCEL, greenCancelStack);
-            ScreenContext context = openOptionsScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
+            int cancelSlot = container.put(
+                    OrderOptionsLayouts.PendingBuyOrder.CANCEL,
+                    cancelButtonStack(Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels order and refunds 128x missing items."));
+            ScreenContext context = openScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
 
             eventBus.post(container.postClick(context, cancelSlot));
-            assertTrue(buffer.pending(profileSession.requireActiveProfile()).isEmpty());
+            assertTrue(outbox.pending(activeProfile()).isEmpty());
+        }
 
+        @Test
+        @DisplayName("Ignores clicks on non-cancel slots")
+        void ignoresNonCancelSlot() {
+            Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 128, 1_000L);
+            orderStore.seed(activeProfile(), openBuy);
             handledOrder.setOrder(openBuy);
-            eventBus.post(container.postClick(context, 15));
-            assertTrue(buffer.pending(profileSession.requireActiveProfile()).isEmpty());
 
-            var originalProfile = profileSession.requireActiveProfile();
+            StubContainer container = StubContainer.chest(3);
+            container.put(
+                    OrderOptionsLayouts.PendingBuyOrder.CANCEL,
+                    cancelButtonStack(Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels order and refunds 128x missing items."));
+            ScreenContext context = openScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
+
+            eventBus.post(container.postClick(context, 15));
+            assertTrue(outbox.pending(activeProfile()).isEmpty());
+        }
+
+        @Test
+        @DisplayName("Ignores cancel click when active profile is missing")
+        void ignoresMissingActiveProfile() {
+            Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 128, 1_000L);
+            var originalProfile = activeProfile();
+            orderStore.seed(originalProfile, openBuy);
+            handledOrder.setOrder(openBuy);
+
+            StubContainer container = StubContainer.chest(3);
+            int cancelSlot = container.put(
+                    OrderOptionsLayouts.PendingBuyOrder.CANCEL,
+                    cancelButtonStack(Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels order and refunds 128x missing items."));
+            ScreenContext context = openScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
+
             profileSession.setActiveProfile(null);
             eventBus.post(container.postClick(context, cancelSlot));
-            assertTrue(buffer.pending(originalProfile).isEmpty());
+            assertTrue(outbox.pending(originalProfile).isEmpty());
         }
 
         @Test
         @DisplayName("Aborts pending Cancel request on UnclaimedGoodsOnCancel chat error")
         void abortsPendingCancelOnUnclaimedGoodsError() {
             Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 128, 1_000L);
-            orderStore.seed(profileSession.requireActiveProfile(), openBuy);
+            orderStore.seed(activeProfile(), openBuy);
             handledOrder.setOrder(openBuy);
 
             ItemStack greenCancelStack = cancelButtonStack(
                     Items.DYED_TERRACOTTA.green(), "Cancel Order", "Cancels order and refunds 128x missing items.");
             StubContainer container = StubContainer.chest(3);
             int cancelSlot = container.put(OrderOptionsLayouts.PendingBuyOrder.CANCEL, greenCancelStack);
-            ScreenContext context = openOptionsScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
+            ScreenContext context = openScreen(container, BazaarScreenType.PENDING_BUY_ORDER_OPTIONS);
 
             eventBus.post(container.postClick(context, cancelSlot));
-            assertEquals(1, buffer.pending(profileSession.requireActiveProfile()).size());
+            assertEquals(1, outbox.pending(activeProfile()).size());
 
             eventBus.post(new OrderRejectionEvent.Cancel.UnclaimedGoods(
-                    clockMs.get(), "[Bazaar] You have goods to claim on this order!"));
+                    clock.millis(), "[Bazaar] You have goods to claim on this order!"));
 
-            assertTrue(buffer.pending(profileSession.requireActiveProfile()).isEmpty());
-        }
-
-        Stream<CancelInputCase> cancelInputs() {
-            return Stream.of(
-                    new CancelInputCase("RIGHT accepted", ContainerAction.RIGHT, false, true),
-                    new CancelInputCase("hotbar swap accepted", new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(0)), false, true),
-                    new CancelInputCase("DROP_ONE accepted", ContainerAction.DROP_ONE, false, true),
-                    new CancelInputCase("SHIFT_LEFT rejected", ContainerAction.SHIFT_LEFT, false, false),
-                    new CancelInputCase("SWAP_OFFHAND rejected", ContainerAction.SWAP_OFFHAND, false, false),
-                    new CancelInputCase("DROP_STACK rejected", ContainerAction.DROP_STACK, false, false),
-                    new CancelInputCase("CLONE rejected", ContainerAction.CLONE, false, false),
-                    new CancelInputCase("doubleClickBurst rejected", ContainerAction.LEFT, true, false));
-        }
-
-        record CancelInputCase(String label, ContainerAction action, boolean burst, boolean expectedSubmitted) {
-            @Override public String toString() { return label; }
+            assertTrue(outbox.pending(activeProfile()).isEmpty());
         }
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
+    // ── Method Sources & Helpers ──────────────────────────────────────────
 
-    private ScreenContext openOptionsScreen(StubContainer container, BazaarScreenType screenType) {
-        AbstractContainerScreen<ChestMenu> screen = container.asContainerScreen();
-        return screenFixture.setCurrentScreen(screen, screenType);
+    static Stream<CancelSlotCase> cancelSlotCases() {
+        return Stream.of(
+                new CancelSlotCase(
+                        "Unfilled buy order without hint",
+                        () -> OrderFixtures.buyOrder("MITHRIL", 10.0, 128, 1_000L),
+                        false,
+                        "Cancels order and refunds 128x missing items.",
+                        OrderOptionsLayouts.PendingBuyOrder.CANCEL,
+                        BazaarScreenType.PENDING_BUY_ORDER_OPTIONS,
+                        null),
+                new CancelSlotCase(
+                        "Sell offer without hint",
+                        () -> OrderFixtures.sellOrder("MITHRIL", 15.0, 64, 1_000L),
+                        false,
+                        "Cancels offer and refunds 64x items.",
+                        OrderOptionsLayouts.SellOffer.CANCEL,
+                        BazaarScreenType.SELL_OFFER_OPTIONS,
+                        null),
+                new CancelSlotCase(
+                        "Filled buy order red cancel with UNCLAIMED_GOODS",
+                        () -> OrderFixtures.buy("MITHRIL").price(10.0).amount(128).placedAt(1_000L).filledAt(2_000L).build(),
+                        true,
+                        "Cannot cancel order while there are goods to claim!",
+                        OrderOptionsLayouts.CompletedBuyOrder.CANCEL,
+                        BazaarScreenType.COMPLETED_BUY_ORDER_OPTIONS,
+                        OrderRequest.CancelHint.UNCLAIMED_GOODS),
+                new CancelSlotCase(
+                        "Partially filled buy order green cancel attaches UNCLAIMED_GOODS",
+                        () -> OrderFixtures.buy("MITHRIL").price(10.0).amount(128).partiallyFilled(32, 2_000L).placedAt(1_000L).build(),
+                        false,
+                        "Cancels order and refunds 96x missing items.",
+                        OrderOptionsLayouts.PendingBuyOrder.CANCEL,
+                        BazaarScreenType.PENDING_BUY_ORDER_OPTIONS,
+                        OrderRequest.CancelHint.UNCLAIMED_GOODS));
+    }
+
+    static List<ContainerInputCase> cancelInputs() {
+        return ContainerInputCase.STANDARD_BUTTON;
+    }
+
+    record CancelSlotCase(
+            String label,
+            Supplier<Order> orderFactory,
+            boolean redButton,
+            String loreLine,
+            SlotSpec slotSpec,
+            BazaarScreenType screenType,
+            @Nullable OrderRequest.CancelHint expectedHint
+    ) {
+        @Override
+        public String toString() {
+            return label;
+        }
     }
 
     private static ItemStack cancelButtonStack(Item itemType, String customName, String loreLine) {
