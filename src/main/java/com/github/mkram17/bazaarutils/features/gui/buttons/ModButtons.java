@@ -15,7 +15,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.NullMarked;
 
@@ -79,7 +79,7 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
                 config.size, config.size,
                 SLOT_SETTINGS_BUTTON_TEXTURES,
                 (widget) -> BazaarUtilsConfig.open(),
-                ItemStack.EMPTY,
+                null,
                 Component.literal("Bazaar Utils Settings")
         );
     }
@@ -98,7 +98,7 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
                 config.size, config.size,
                 SLOT_ORDERS_BUTTON_TEXTURES,
                 (widget) -> PlayerController.runCommand("managebazaarorders"),
-                Items.BOOK.getDefaultInstance(),
+                new ItemStackTemplate(Items.BOOK),
                 Component.literal("Go to Orders (Requires Cookie)")
         );
     }

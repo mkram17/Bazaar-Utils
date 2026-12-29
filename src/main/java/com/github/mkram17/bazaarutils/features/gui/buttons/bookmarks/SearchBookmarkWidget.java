@@ -26,8 +26,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
@@ -64,8 +62,6 @@ public final class SearchBookmarkWidget {
         List<ItemSlotButtonWidget> widgets = new ArrayList<>();
 
         for (Bookmark bookmark : bookmarks) {
-            ItemStack configuredItem = bookmark.itemStack();
-            ItemStack itemForButton = (configuredItem == null) ? Items.BARRIER.getDefaultInstance() : configuredItem;
             Supplier<Component> liveTooltip = BazaarDataQuery.generation(bookmark.productId())
                     .memoize(() -> buildTooltip(bookmark));
 
@@ -82,7 +78,7 @@ public final class SearchBookmarkWidget {
                             onWidgetLeftClick(bookmark);
                         }
                     },
-                    itemForButton,
+                    bookmark.itemStack(),
                     liveTooltip
             );
 

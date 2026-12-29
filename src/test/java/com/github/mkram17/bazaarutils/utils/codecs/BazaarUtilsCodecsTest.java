@@ -39,7 +39,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -194,14 +194,12 @@ class BazaarUtilsCodecsTest {
     @DisplayName("Snapshot & storage codecs")
     class SnapshotAndStorageCodecs {
         @Test
-        void roundTripsBookmarkWithItemStack() {
-            Bookmark bookmark = new Bookmark("Diamond", new ItemStack(Items.DIAMOND, 3), "DIAMOND");
+        void roundTripsBookmarkWithItemStackTemplate() {
+            Bookmark bookmark = new Bookmark("Diamond", new ItemStackTemplate(Items.DIAMOND, 3), "DIAMOND");
             Bookmark decoded = roundTrip(BookmarkCodec.CODEC, bookmark);
 
-            assertEquals("Diamond", decoded.name());
-            assertEquals("DIAMOND", decoded.productId());
-            assertTrue(ItemStack.isSameItemSameComponents(bookmark.itemStack(), decoded.itemStack()));
-            assertEquals(3, decoded.itemStack().getCount());
+            assertEquals(bookmark, decoded);
+            assertEquals(3, decoded.itemStack().count());
         }
 
         @Test
