@@ -2,20 +2,19 @@ package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.commands.UpdateCommand;
 import com.github.mkram17.bazaarutils.config.BUConfig;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.config.UpdateConfigFixture;
+import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.TickSchedulerFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.update.UpdateFixtures;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
-import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.update.install.UpdateInstaller;
 import com.github.mkram17.bazaarutils.utils.update.source.UpdateHttpClient;
-import com.google.common.util.concurrent.MoreExecutors;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -32,17 +31,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.mockito.quality.Strictness;
 
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,6 +61,18 @@ class UpdateManagerAndCommandTest {
     @Order(3)
     @RegisterExtension
     final UpdateConfigFixture config = UpdateConfigFixture.extension();
+
+    @Order(4)
+    @RegisterExtension
+    final DirectWorkerExecutorFixture worker = DirectWorkerExecutorFixture.extension();
+
+    @Order(5)
+    @RegisterExtension
+    final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
+
+    @Order(6)
+    @RegisterExtension
+    final TickSchedulerFixture ticks = TickSchedulerFixture.extension();
 
     @TempDir
     Path tempDir;
@@ -107,9 +113,8 @@ class UpdateManagerAndCommandTest {
         }
 
         @Test
-        void sharesInFlightCheckFutureAcrossConcurrentCallers() throws InterruptedException {
+        void sharesInFlightCheckFutureAcrossConcurrentCallers() {
             CompletableFuture<List<UpdateRelease>> gate = new CompletableFuture<>();
-            CountDownLatch entered = new CountDownLatch(1);
             AtomicInteger calls = new AtomicInteger();
             UpdateReleaseSource slowSource = new UpdateReleaseSource() {
                 @Override
@@ -120,7 +125,6 @@ class UpdateManagerAndCommandTest {
                 @Override
                 public @NotNull CompletableFuture<List<UpdateRelease>> fetchReleases(@NotNull SemanticVersion mcVersion) {
                     calls.incrementAndGet();
-                    entered.countDown();
                     return gate;
                 }
             };
@@ -132,7 +136,7 @@ class UpdateManagerAndCommandTest {
             );
 
             CompletableFuture<UpdateManager.CheckOutcome> first = manager.checkForUpdates(false, false);
-            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            assertEquals(1, calls.get());
             CompletableFuture<UpdateManager.CheckOutcome> second = manager.checkForUpdates(true, false);
             assertSame(first, second);
 
@@ -157,16 +161,11 @@ class UpdateManagerAndCommandTest {
                     clock
             );
 
-            try (MockedStatic<BazaarUtilsWorkerExecutor> executorMock = Mockito.mockStatic(
-                    BazaarUtilsWorkerExecutor.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
-                executorMock.when(BazaarUtilsWorkerExecutor::io).thenReturn(MoreExecutors.newDirectExecutorService());
-
-                BUConfig.AUTOMATIC_UPDATES_TOGGLE = true;
-                UpdateManager.CheckOutcome check = manager.checkForUpdates(true, true).join();
-                assertInstanceOf(UpdateManager.CheckOutcome.Available.class, check);
-                Mockito.verifyNoInteractions(http);
-                assertTrue(chat.infoMessages().stream().anyMatch(message -> message.text().contains("Nested inside parent")));
-            }
+            BUConfig.AUTOMATIC_UPDATES_TOGGLE = true;
+            UpdateManager.CheckOutcome check = manager.checkForUpdates(true, true).join();
+            assertInstanceOf(UpdateManager.CheckOutcome.Available.class, check);
+            Mockito.verifyNoInteractions(http);
+            assertTrue(chat.infoMessages().stream().anyMatch(message -> message.text().contains("Nested inside parent")));
         }
 
         @Test
@@ -179,28 +178,11 @@ class UpdateManagerAndCommandTest {
                     .thenAnswer(inv -> CompletableFuture.completedFuture(
                             new UpdateHttpClient.DownloadedFile(inv.getArgument(1, Path.class), 100L, "abc")));
 
-            UpdateInstaller installer = new UpdateInstaller() {
-                @Override
-                public @NotNull UpdateManager.InstallOutcome stage(
-                        @NotNull UpdateRelease release,
-                        @NotNull VersionSupport.Installation installation,
-                        @NotNull Path downloadedJar,
-                        @Nullable String computedDigestHex,
-                        boolean forceOutdated,
-                        boolean dryRun
-                ) {
-                    return new UpdateManager.InstallOutcome.Staged(release, currentJar, targetJar);
-                }
-
-                @Override
-                public void cleanupStaleStaging() {}
-            };
-
             UpdateManager manager = new UpdateManager(
                     List.of(UpdateFixtures.returningSource(UpdateRelease.SourceId.MODRINTH, List.of(candidate))),
                     () -> UpdateFixtures.installable("1.0.0", "26.2", currentJar),
                     http,
-                    installer,
+                    stagingInstaller(currentJar, targetJar),
                     clock
             );
 
@@ -221,43 +203,21 @@ class UpdateManagerAndCommandTest {
                     .thenAnswer(inv -> CompletableFuture.completedFuture(
                             new UpdateHttpClient.DownloadedFile(inv.getArgument(1, Path.class), 100L, "abc")));
 
-            UpdateInstaller installer = new UpdateInstaller() {
-                @Override
-                public @NotNull UpdateManager.InstallOutcome stage(
-                        @NotNull UpdateRelease release,
-                        @NotNull VersionSupport.Installation installation,
-                        @NotNull Path downloadedJar,
-                        @Nullable String computedDigestHex,
-                        boolean forceOutdated,
-                        boolean dryRun
-                ) {
-                    return new UpdateManager.InstallOutcome.Staged(release, currentJar, targetJar);
-                }
-
-                @Override
-                public void cleanupStaleStaging() {}
-            };
-
             UpdateManager manager = new UpdateManager(
                     List.of(UpdateFixtures.returningSource(UpdateRelease.SourceId.MODRINTH, List.of(candidate))),
                     () -> UpdateFixtures.installable("1.0.0", "26.2", currentJar),
                     http,
-                    installer,
+                    stagingInstaller(currentJar, targetJar),
                     clock
             );
 
-            try (MockedStatic<BazaarUtilsWorkerExecutor> executorMock = Mockito.mockStatic(
-                    BazaarUtilsWorkerExecutor.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
-                executorMock.when(BazaarUtilsWorkerExecutor::io).thenReturn(MoreExecutors.newDirectExecutorService());
-
-                UpdateManager.InstallOutcome outcome = manager.installAvailableUpdate().join();
-                assertInstanceOf(UpdateManager.InstallOutcome.Staged.class, outcome);
-                assertInstanceOf(UpdateManager.State.Staged.class, manager.state());
-                assertTrue(chat.infoMessages().stream()
-                        .noneMatch(message -> message.text().contains("Update available:") || message.text().contains("[Install]")));
-                assertTrue(chat.infoMessages().stream()
-                        .anyMatch(message -> message.text().contains("downloaded and verified")));
-            }
+            UpdateManager.InstallOutcome outcome = manager.installAvailableUpdate().join();
+            assertInstanceOf(UpdateManager.InstallOutcome.Staged.class, outcome);
+            assertInstanceOf(UpdateManager.State.Staged.class, manager.state());
+            assertTrue(chat.infoMessages().stream()
+                    .noneMatch(message -> message.text().contains("Update available:") || message.text().contains("[Install]")));
+            assertTrue(chat.infoMessages().stream()
+                    .anyMatch(message -> message.text().contains("downloaded and verified")));
         }
 
         @Test
@@ -269,27 +229,23 @@ class UpdateManagerAndCommandTest {
                     noopInstaller()
             );
 
-            try (MockedStatic<Minecraft> minecraftMock = Mockito.mockStatic(
-                    Minecraft.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-                 MockedStatic<TickScheduler> tickMock = Mockito.mockStatic(
-                    TickScheduler.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
-                minecraftMock.when(Minecraft::getInstance).thenReturn(null);
+            minecraft.detachClient();
 
-                UpdateManager.CheckOutcome outcome = manager.checkForUpdates(false, false).join();
-                assertInstanceOf(UpdateManager.CheckOutcome.Available.class, outcome);
-                chat.assertNoInfo();
+            UpdateManager.CheckOutcome outcome = manager.checkForUpdates(false, false).join();
+            assertInstanceOf(UpdateManager.CheckOutcome.Available.class, outcome);
+            chat.assertNoInfo();
 
-                Minecraft client = Mockito.mock(Minecraft.class);
-                manager.onClientJoin(client);
-                manager.onClientJoin(client);
+            Minecraft client = minecraft.client();
+            minecraft.setClient(client);
+            manager.onClientJoin(client);
+            manager.onClientJoin(client);
 
-                ArgumentCaptor<Runnable> taskCaptor = ArgumentCaptor.forClass(Runnable.class);
-                tickMock.verify(() -> TickScheduler.schedule(Mockito.eq(60), taskCaptor.capture()), Mockito.times(1));
+            assertEquals(1, ticks.pendingCount());
+            assertEquals(60, ticks.pending().getFirst().remainingTicks());
 
-                taskCaptor.getValue().run();
-                assertEquals(1, chat.infoMessages().size());
-                assertTrue(chat.infoMessages().getFirst().text().contains("Update available: 1.2.0"));
-            }
+            ticks.tick(60);
+            assertEquals(1, chat.infoMessages().size());
+            assertTrue(chat.infoMessages().getFirst().text().contains("Update available: 1.2.0"));
         }
     }
 
@@ -334,30 +290,27 @@ class UpdateManagerAndCommandTest {
                     noopInstaller()
             );
 
-            try (MockedStatic<BazaarUtilsWorkerExecutor> executorMock = Mockito.mockStatic(BazaarUtilsWorkerExecutor.class)) {
-                executorMock.when(BazaarUtilsWorkerExecutor::io).thenReturn(MoreExecutors.newDirectExecutorService());
-                UpdateManager throwingManager = new UpdateManager(
-                        List.of(UpdateFixtures.returningSource(UpdateRelease.SourceId.MODRINTH, List.of())),
-                        () -> {
-                            throw new IllegalStateException("install probe boom");
-                        },
-                        Mockito.mock(UpdateHttpClient.class),
-                        noopInstaller(),
-                        clock
-                );
+            UpdateManager throwingManager = new UpdateManager(
+                    List.of(UpdateFixtures.returningSource(UpdateRelease.SourceId.MODRINTH, List.of())),
+                    () -> {
+                        throw new IllegalStateException("install probe boom");
+                    },
+                    Mockito.mock(UpdateHttpClient.class),
+                    noopInstaller(),
+                    clock
+            );
 
-                UpdateManager.CheckOutcome outcome = throwingManager.checkForUpdates(true, false).join();
-                assertInstanceOf(UpdateManager.CheckOutcome.Failed.class, outcome);
+            UpdateManager.CheckOutcome outcome = throwingManager.checkForUpdates(true, false).join();
+            assertInstanceOf(UpdateManager.CheckOutcome.Failed.class, outcome);
 
-                var err = chat.assertError(PlayerChatFixture.ErrorKind.SILENT, ErrorSource.of("update/manager/check"));
-                assertNotNull(err.report());
-                String rendered = err.report().render(err.sourceKey(), err.message(), err.cause(),
-                        topicId -> topicId.equals(UpdateManager.TOPIC.id())
-                                ? Optional.of(new DebugDumps(List.of(UpdateManager.debugDump(manager)))
-                                        .build(UpdateManager.debugDump(manager)))
-                                : Optional.empty());
-                assertTrue(rendered.contains("Bazaar Utils - Updates") || rendered.contains("Installation:"), rendered);
-            }
+            var err = chat.assertError(PlayerChatFixture.ErrorKind.SILENT, ErrorSource.of("update/manager/check"));
+            assertNotNull(err.report());
+            String rendered = err.report().render(err.sourceKey(), err.message(), err.cause(),
+                    topicId -> topicId.equals(UpdateManager.TOPIC.id())
+                            ? Optional.of(new DebugDumps(List.of(UpdateManager.debugDump(manager)))
+                                    .build(UpdateManager.debugDump(manager)))
+                            : Optional.empty());
+            assertTrue(rendered.contains("Bazaar Utils - Updates") || rendered.contains("Installation:"), rendered);
         }
     }
 
@@ -369,6 +322,25 @@ class UpdateManagerAndCommandTest {
             @NotNull UpdateInstaller installer
     ) {
         return new UpdateManager(sources, () -> installation, Mockito.mock(UpdateHttpClient.class), installer, clock);
+    }
+
+    private static @NotNull UpdateInstaller stagingInstaller(@NotNull Path currentJar, @NotNull Path targetJar) {
+        return new UpdateInstaller() {
+            @Override
+            public @NotNull UpdateManager.InstallOutcome stage(
+                    @NotNull UpdateRelease release,
+                    @NotNull VersionSupport.Installation installation,
+                    @NotNull Path downloadedJar,
+                    @Nullable String computedDigestHex,
+                    boolean forceOutdated,
+                    boolean dryRun
+            ) {
+                return new UpdateManager.InstallOutcome.Staged(release, currentJar, targetJar);
+            }
+
+            @Override
+            public void cleanupStaleStaging() {}
+        };
     }
 
     private static @NotNull UpdateInstaller noopInstaller() {

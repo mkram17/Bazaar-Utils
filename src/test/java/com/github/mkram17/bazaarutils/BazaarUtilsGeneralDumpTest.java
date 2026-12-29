@@ -7,16 +7,14 @@ import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.core.compat.CompatFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
-import com.mojang.authlib.GameProfile;
-import net.minecraft.client.Minecraft;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
-import org.mockito.quality.Strictness;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.util.List;
 import java.util.Map;
@@ -29,16 +27,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("headless-runtime")
 @DisplayName("BazaarUtils general debug dump")
 class BazaarUtilsGeneralDumpTest {
+    @Order(1)
+    @RegisterExtension
+    final FabricRuntimeFixture fabric = FabricRuntimeFixture.extension();
+
+    @Order(2)
+    @RegisterExtension
+    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
+
+    @Order(3)
+    @RegisterExtension
+    final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
+
     @Test
     void generalDumpFormatsAllFourCompatStatusVariants() {
-        try (FabricRuntimeFixture fabric = new FabricRuntimeFixture();
-             TestEventBusFixture eventBus = new TestEventBusFixture();
-             MockedStatic<Minecraft> minecraftMock = Mockito.mockStatic(Minecraft.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
-            Minecraft client = Mockito.mock(Minecraft.class);
-            Mockito.when(client.getGameProfile())
-                    .thenReturn(new GameProfile(UUID.fromString("00000000-0000-0000-0000-000000000001"), "TestPlayer"));
-            minecraftMock.when(Minecraft::getInstance).thenReturn(client);
+        minecraft.withGameProfile(
+                () -> UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                () -> "TestPlayer");
 
+        try {
             CompatEntry<ContainerTopClearanceCompat> activeEntry = CompatFixtures.entry(ContainerTopClearanceCompat.class)
                     .modId("active_mod")
                     .range(">=1.0.0")

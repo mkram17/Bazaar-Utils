@@ -9,8 +9,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +18,6 @@ import static org.mockito.Mockito.mock;
 
 @Tag("unit")
 @DisplayName("ScreenHistory")
-@ExtendWith(MockitoExtension.class)
 class ScreenHistoryTest {
     @BeforeAll
     static void bootstrap() {
@@ -31,7 +28,6 @@ class ScreenHistoryTest {
 
     @Nested
     @DisplayName("When empty")
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     class WhenEmpty {
         private final ScreenHistory history = new ScreenHistory();
 

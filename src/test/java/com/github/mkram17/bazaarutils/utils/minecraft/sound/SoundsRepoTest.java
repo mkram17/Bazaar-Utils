@@ -15,7 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
@@ -37,7 +37,6 @@ class SoundsRepoTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("SoundFilter parsing and matching")
     class SoundFilters {
         @Test
@@ -115,7 +114,6 @@ class SoundsRepoTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Identifier helpers")
     class IdentifierHelpers {
         @Test
@@ -133,6 +131,9 @@ class SoundsRepoTest {
     @Nested
     @DisplayName("Snapshot, caching, and fallback")
     class SnapshotAndCaching {
+        @RegisterExtension
+        final SoundManagerFixture sounds = SoundManagerFixture.extension();
+
         @Test
         @DisplayName("filters empty sound sentinels, sorts by canonical ID, and attaches subtitles")
         void buildsSortedSoundManagerSnapshot() {
@@ -140,23 +141,21 @@ class SoundsRepoTest {
             Identifier pling = Identifier.withDefaultNamespace("block.note_block.pling");
             Identifier click = Identifier.withDefaultNamespace("ui.button.click");
 
-            try (var sounds = new SoundManagerFixture()) {
-                sounds.setAvailable(
-                        click,
-                        SoundManager.EMPTY_SOUND_LOCATION,
-                        SoundManager.INTENTIONALLY_EMPTY_SOUND_LOCATION,
-                        pling,
-                        chime
-                );
-                sounds.withSubtitle(pling, Component.literal("Note Block plays"));
+            sounds.setAvailable(
+                    click,
+                    SoundManager.EMPTY_SOUND_LOCATION,
+                    SoundManager.INTENTIONALLY_EMPTY_SOUND_LOCATION,
+                    pling,
+                    chime
+            );
+            sounds.withSubtitle(pling, Component.literal("Note Block plays"));
 
-                List<SoundEntry> entries = SoundsRepo.getEntries();
-                assertEquals(List.of(chime, pling, click), entries.stream().map(SoundEntry::id).toList());
-                assertEquals(Component.literal("Note Block plays"), entries.get(1).subtitle());
+            List<SoundEntry> entries = SoundsRepo.getEntries();
+            assertEquals(List.of(chime, pling, click), entries.stream().map(SoundEntry::id).toList());
+            assertEquals(Component.literal("Note Block plays"), entries.get(1).subtitle());
 
-                List<SoundEntry> filtered = SoundsRepo.getEntries("bazaarutils:", "ui");
-                assertEquals(List.of(chime, click), filtered.stream().map(SoundEntry::id).toList());
-            }
+            List<SoundEntry> filtered = SoundsRepo.getEntries("bazaarutils:", "ui");
+            assertEquals(List.of(chime, click), filtered.stream().map(SoundEntry::id).toList());
         }
 
         @Test
@@ -164,15 +163,13 @@ class SoundsRepoTest {
         void reusesUnchangedSnapshot() {
             Identifier alpha = Identifier.fromNamespaceAndPath("bazaarutils", "alpha");
 
-            try (var sounds = new SoundManagerFixture()) {
-                sounds.setAvailable(alpha);
-                sounds.withSubtitle(alpha, Component.literal("Alpha"));
+            sounds.setAvailable(alpha);
+            sounds.withSubtitle(alpha, Component.literal("Alpha"));
 
-                List<SoundEntry> first = SoundsRepo.getEntries();
-                List<SoundEntry> second = SoundsRepo.getEntries();
+            List<SoundEntry> first = SoundsRepo.getEntries();
+            List<SoundEntry> second = SoundsRepo.getEntries();
 
-                assertSame(first, second);
-            }
+            assertSame(first, second);
         }
 
         @Test
@@ -181,46 +178,42 @@ class SoundsRepoTest {
             Identifier alpha = Identifier.fromNamespaceAndPath("bazaarutils", "alpha");
             Identifier beta = Identifier.fromNamespaceAndPath("bazaarutils", "beta");
 
-            try (var sounds = new SoundManagerFixture()) {
-                sounds.setAvailable(alpha);
-                sounds.withSubtitle(alpha, Component.literal("Initial"));
+            sounds.setAvailable(alpha);
+            sounds.withSubtitle(alpha, Component.literal("Initial"));
 
-                List<SoundEntry> initial = SoundsRepo.getEntries();
-                assertEquals(Component.literal("Initial"), initial.getFirst().subtitle());
+            List<SoundEntry> initial = SoundsRepo.getEntries();
+            assertEquals(Component.literal("Initial"), initial.getFirst().subtitle());
 
-                // 1. Sample WeighedSoundEvents identity change (resource-pack reload keeping count equal)
-                WeighedSoundEvents reloaded = sounds.withSubtitle(alpha, Component.literal("Reloaded"));
-                sounds.setSoundEvent(alpha, reloaded);
-                List<SoundEntry> afterPackReload = SoundsRepo.getEntries();
-                assertNotSame(initial, afterPackReload);
-                assertEquals(Component.literal("Reloaded"), afterPackReload.getFirst().subtitle());
+            // 1. Sample WeighedSoundEvents identity change (resource-pack reload keeping count equal)
+            WeighedSoundEvents reloaded = sounds.withSubtitle(alpha, Component.literal("Reloaded"));
+            sounds.setSoundEvent(alpha, reloaded);
+            List<SoundEntry> afterPackReload = SoundsRepo.getEntries();
+            assertNotSame(initial, afterPackReload);
+            assertEquals(Component.literal("Reloaded"), afterPackReload.getFirst().subtitle());
 
-                // 2. Available count change
-                sounds.setAvailable(alpha, beta);
-                List<SoundEntry> afterCountChange = SoundsRepo.getEntries();
-                assertEquals(2, afterCountChange.size());
+            // 2. Available count change
+            sounds.setAvailable(alpha, beta);
+            List<SoundEntry> afterCountChange = SoundsRepo.getEntries();
+            assertEquals(2, afterCountChange.size());
 
-                // 3. Language instance swap
-                Language swappedLanguage = mock(Language.class);
-                try (MockedStatic<Language> languageStatic = mockStatic(Language.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
-                    languageStatic.when(Language::getInstance).thenReturn(swappedLanguage);
-                    List<SoundEntry> afterLangSwap = SoundsRepo.getEntries();
-                    assertNotSame(afterCountChange, afterLangSwap);
-                }
+            // 3. Language instance swap
+            Language swappedLanguage = mock(Language.class);
+            try (MockedStatic<Language> languageStatic = mockStatic(Language.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
+                languageStatic.when(Language::getInstance).thenReturn(swappedLanguage);
+                List<SoundEntry> afterLangSwap = SoundsRepo.getEntries();
+                assertNotSame(afterCountChange, afterLangSwap);
             }
         }
 
         @Test
         @DisplayName("falls back to BuiltInRegistries.SOUND_EVENT when SoundManager is unavailable")
         void fallsBackToBuiltInRegistryWhenSoundManagerUnavailable() {
-            try (var sounds = new SoundManagerFixture()) {
-                sounds.detachSoundManager();
+            sounds.detachSoundManager();
 
-                List<SoundEntry> entries = SoundsRepo.getEntries();
-                assertFalse(entries.isEmpty());
-                assertEquals(BuiltInRegistries.SOUND_EVENT.keySet().size(), entries.size());
-                assertNotNull(SoundsRepo.findEntry("ui.button.click"));
-            }
+            List<SoundEntry> entries = SoundsRepo.getEntries();
+            assertFalse(entries.isEmpty());
+            assertEquals(BuiltInRegistries.SOUND_EVENT.keySet().size(), entries.size());
+            assertNotNull(SoundsRepo.findEntry("ui.button.click"));
         }
 
         @Test
@@ -229,22 +222,20 @@ class SoundsRepoTest {
             Identifier custom = Identifier.fromNamespaceAndPath("bazaarutils", "custom.tone");
             Identifier builtin = SoundEvents.UI_BUTTON_CLICK.value().location();
 
-            try (var sounds = new SoundManagerFixture()) {
-                sounds.setAvailable(custom);
+            sounds.setAvailable(custom);
 
-                assertNull(SoundsRepo.resolve(null));
-                assertNull(SoundsRepo.resolve("   "));
-                assertNull(SoundsRepo.resolve("not a valid id!"));
-                assertNull(SoundsRepo.resolve("bazaarutils:missing"));
+            assertNull(SoundsRepo.resolve(null));
+            assertNull(SoundsRepo.resolve("   "));
+            assertNull(SoundsRepo.resolve("not a valid id!"));
+            assertNull(SoundsRepo.resolve("bazaarutils:missing"));
 
-                assertEquals(custom, SoundsRepo.resolve("  bazaarutils:custom.tone  "));
-                assertNotNull(SoundsRepo.findEntry("bazaarutils:custom.tone"));
+            assertEquals(custom, SoundsRepo.resolve("  bazaarutils:custom.tone  "));
+            assertNotNull(SoundsRepo.findEntry("bazaarutils:custom.tone"));
 
-                // Built-in registry sound resolves even when absent from the active SoundManager snapshot,
-                // while findEntry() only returns entries indexed in the active snapshot.
-                assertEquals(builtin, SoundsRepo.resolve("ui.button.click"));
-                assertNull(SoundsRepo.findEntry("ui.button.click"));
-            }
+            // Built-in registry sound resolves even when absent from the active SoundManager snapshot,
+            // while findEntry() only returns entries indexed in the active snapshot.
+            assertEquals(builtin, SoundsRepo.resolve("ui.button.click"));
+            assertNull(SoundsRepo.findEntry("ui.button.click"));
         }
     }
 }

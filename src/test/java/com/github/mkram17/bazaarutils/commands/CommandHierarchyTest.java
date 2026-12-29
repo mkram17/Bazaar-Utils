@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.commands;
 import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.google.common.collect.ImmutableListMultimap;
 import com.mojang.brigadier.CommandDispatcher;
@@ -10,7 +11,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.BeforeAll;
@@ -18,13 +18,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
 
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -50,16 +48,9 @@ class CommandHierarchyTest {
     @DisplayName("@Command metadata & indexing")
     class MetadataAndIndexing {
         @Test
-        void commandAnnotationUsesRuntimeRetention() {
-            Retention retention = Command.class.getAnnotation(Retention.class);
-            assertNotNull(retention);
-            assertEquals(RetentionPolicy.RUNTIME, retention.value());
-        }
-
-        @Test
         void separatesTopLevelAndNestedCommandsViaRuntimeAnnotation() {
             ParentCmd parent = new ParentCmd(true);
-            ChildCmd child = new ChildCmd(true, true);
+            ChildCmd child = new ChildCmd(true);
             UnannotatedCmd plain = new UnannotatedCmd();
 
             List<BazaarUtilsCommand> all = List.of(parent, child, plain);
@@ -82,7 +73,7 @@ class CommandHierarchyTest {
         void mountsAliasesAndNestedChildrenInBrigadierDispatcher() throws CommandSyntaxException {
             AtomicBoolean childExecuted = new AtomicBoolean(false);
             ParentCmd parent = new ParentCmd(true);
-            ChildCmd child = new ChildCmd(true, true, () -> childExecuted.set(true));
+            ChildCmd child = new ChildCmd(true, () -> childExecuted.set(true));
 
             CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
             var children = BazaarUtilsCommand.indexChildren(List.of(parent, child));
@@ -153,10 +144,13 @@ class CommandHierarchyTest {
     @Nested
     @DisplayName("HelpCommand & RootCommand")
     class HelpAndRootCommands {
+        @RegisterExtension
+        final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
+
         @Test
         void helpCommandListsRegisteredCommandsAndSkipsGatedSubtrees() throws CommandSyntaxException {
             ParentCmd visibleParent = new ParentCmd(true);
-            ChildCmd visibleChild = new ChildCmd(true, true);
+            ChildCmd visibleChild = new ChildCmd(true);
             HiddenChildCmd hiddenChild = new HiddenChildCmd();
             HiddenParentCmd hiddenParent = new HiddenParentCmd();
             ChildOfHiddenParentCmd orphanedChild = new ChildOfHiddenParentCmd();
@@ -182,20 +176,12 @@ class CommandHierarchyTest {
         }
 
         @Test
-        void rootCommandOpensConfigGuiForPrimaryAndAliasNames() throws Exception {
+        void rootCommandOpensConfigGuiForPrimaryAndAliasNames() throws CommandSyntaxException {
             RootCommand root = new RootCommand(List.of(new ParentCmd(true)));
-            Method buildRootLiteral = RootCommand.class.getDeclaredMethod("buildRootLiteral", String.class);
-            buildRootLiteral.setAccessible(true);
 
             CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
-            @SuppressWarnings("unchecked")
-            LiteralArgumentBuilder<FabricClientCommandSource> primary =
-                    (LiteralArgumentBuilder<FabricClientCommandSource>) buildRootLiteral.invoke(root, "bazaarutils");
-            @SuppressWarnings("unchecked")
-            LiteralArgumentBuilder<FabricClientCommandSource> alias =
-                    (LiteralArgumentBuilder<FabricClientCommandSource>) buildRootLiteral.invoke(root, "bu");
-            dispatcher.register(primary);
-            dispatcher.register(alias);
+            dispatcher.register(root.buildRootLiteral("bazaarutils"));
+            dispatcher.register(root.buildRootLiteral("bu"));
 
             FabricClientCommandSource source = Mockito.mock(FabricClientCommandSource.class);
             try (MockedStatic<ConfigPatches> patches = Mockito.mockStatic(ConfigPatches.class);
@@ -209,25 +195,21 @@ class CommandHierarchyTest {
 
         @Test
         void refreshCommandsGuardsNullClientNullConnectionAndIllegalState() {
-            try (MockedStatic<Minecraft> minecraftMock = Mockito.mockStatic(Minecraft.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-                 MockedStatic<ClientCommands> clientCommandsMock = Mockito.mockStatic(ClientCommands.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
-                minecraftMock.when(Minecraft::getInstance).thenReturn(null);
+            minecraft.runTasksImmediately(true);
+
+            try (MockedStatic<ClientCommands> clientCommandsMock = Mockito.mockStatic(
+                    ClientCommands.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
+                minecraft.detachClient();
                 RootCommand.refreshCommands();
                 clientCommandsMock.verifyNoInteractions();
 
-                Minecraft client = Mockito.mock(Minecraft.class);
-                Mockito.doAnswer(invocation -> {
-                    invocation.getArgument(0, Runnable.class).run();
-                    return null;
-                }).when(client).execute(Mockito.any(Runnable.class));
-                Mockito.when(client.getConnection()).thenReturn(null);
-                minecraftMock.when(Minecraft::getInstance).thenReturn(client);
-
+                minecraft.setClient(minecraft.client());
+                Mockito.when(minecraft.client().getConnection()).thenReturn(null);
                 RootCommand.refreshCommands();
                 clientCommandsMock.verifyNoInteractions();
 
                 ClientPacketListener connection = Mockito.mock(ClientPacketListener.class);
-                Mockito.when(client.getConnection()).thenReturn(connection);
+                Mockito.when(minecraft.client().getConnection()).thenReturn(connection);
                 clientCommandsMock.when(ClientCommands::refreshCommandCompletions)
                         .thenThrow(new IllegalStateException("commands packet not arrived"));
                 RootCommand.refreshCommands();
@@ -241,16 +223,14 @@ class CommandHierarchyTest {
     @Command(parent = ParentCmd.class)
     private static class ChildCmd implements BazaarUtilsCommand {
         private final boolean enabled;
-        private final boolean aliasEnabled;
         private final Runnable onExecute;
 
-        private ChildCmd(boolean enabled, boolean aliasEnabled) {
-            this(enabled, aliasEnabled, () -> {});
+        private ChildCmd(boolean enabled) {
+            this(enabled, () -> {});
         }
 
-        private ChildCmd(boolean enabled, boolean aliasEnabled, Runnable onExecute) {
+        private ChildCmd(boolean enabled, Runnable onExecute) {
             this.enabled = enabled;
-            this.aliasEnabled = aliasEnabled;
             this.onExecute = onExecute;
         }
 
@@ -261,7 +241,7 @@ class CommandHierarchyTest {
 
         @Override
         public List<String> getAliases() {
-            return aliasEnabled ? List.of("c") : List.of();
+            return List.of("c");
         }
 
         @Override

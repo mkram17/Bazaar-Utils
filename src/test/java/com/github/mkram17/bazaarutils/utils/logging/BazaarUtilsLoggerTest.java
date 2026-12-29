@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.logging;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import net.minecraft.ChatFormatting;
@@ -13,15 +14,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.InOrder;
-import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
@@ -31,22 +28,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @Tag("unit")
 @DisplayName("BazaarUtilsLogger")
-@ExtendWith(MockitoExtension.class)
 class BazaarUtilsLoggerTest {
-    @Mock
     private Logger delegate;
-
-    @Captor
-    private ArgumentCaptor<String> messageCaptor;
-
-    private AtomicLong nanos;
+    private MutableClock clock;
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
@@ -57,7 +47,8 @@ class BazaarUtilsLoggerTest {
 
     @BeforeEach
     void setUp() {
-        nanos = new AtomicLong(1_000_000_000L);
+        delegate = mock(Logger.class);
+        clock = MutableClock.at(Instant.ofEpochSecond(1L));
     }
 
     @AfterEach
@@ -255,21 +246,22 @@ class BazaarUtilsLoggerTest {
             when(delegate.isWarnEnabled()).thenReturn(true);
             log.warnThrottled("k", interval, "first");
 
-            nanos.addAndGet(Duration.ofSeconds(3).toNanos());
+            clock.advance(Duration.ofSeconds(3));
             log.warnThrottled("k", interval, "suppressed-1");
-            nanos.addAndGet(Duration.ofSeconds(3).toNanos());
+            clock.advance(Duration.ofSeconds(3));
             log.warnThrottled("k", interval, "suppressed-2");
-            nanos.addAndGet(Duration.ofSeconds(3).toNanos());
+            clock.advance(Duration.ofSeconds(3));
             log.warnThrottled("k", interval, "suppressed-3");
 
             // Advance past the 10s boundary from initial emit (3+3+3+1 = 10s).
-            nanos.addAndGet(Duration.ofSeconds(1).toNanos());
+            clock.advance(Duration.ofSeconds(1));
             log.warnThrottled("k", interval, "resumed");
 
             // Another full 10s interval with zero interim calls emits cleanly without suffix.
-            nanos.addAndGet(Duration.ofSeconds(10).toNanos());
+            clock.advance(Duration.ofSeconds(10));
             log.warnThrottled("k", interval, "clean");
 
+            ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
             InOrder inOrder = Mockito.inOrder(delegate);
             inOrder.verify(delegate).warn(messageCaptor.capture());
             inOrder.verify(delegate).warn(messageCaptor.capture());
@@ -328,6 +320,6 @@ class BazaarUtilsLoggerTest {
     // ── Helpers ───────────────────────────────────────────────────────────
 
     private DefaultBazaarUtilsLogger logger(String scope, boolean devEnv, AtomicBoolean localPromotion) {
-        return new DefaultBazaarUtilsLogger(delegate, scope, devEnv, localPromotion::get, nanos::get);
+        return new DefaultBazaarUtilsLogger(delegate, scope, devEnv, localPromotion::get, clock.asTicker()::read);
     }
 }
