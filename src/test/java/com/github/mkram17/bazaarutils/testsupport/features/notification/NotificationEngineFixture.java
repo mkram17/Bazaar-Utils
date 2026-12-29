@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.features.notification;
 
 import com.github.mkram17.bazaarutils.features.notification.NotificationEngine;
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBatchBuffer;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
@@ -53,10 +54,6 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
 
     // ── Public API ────────────────────────────────────────────────────────
 
-    public static @NotNull NotificationEngineFixture delegatingTo(@NotNull Supplier<NotificationEngine.State> stateSupplier) {
-        return new NotificationEngineFixture(false, stateSupplier);
-    }
-
     public @NotNull NotificationEngineFixture delegateTo(@Nullable NotificationEngine.State state) {
         this.delegateSupplier = state == null ? null : () -> state;
         return this;
@@ -69,48 +66,54 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
         MockedStatic<NotificationEngine> mock = Mockito.mockStatic(
                 NotificationEngine.class,
                 Mockito.withSettings().strictness(Strictness.LENIENT));
-        mock.when(() -> NotificationEngine.submit(any(), any(), any())).thenAnswer(invocation -> {
-            NotificationSubject subject = invocation.getArgument(0, NotificationSubject.class);
-            NotificationRoute route = invocation.getArgument(1, NotificationRoute.class);
-            NotificationBatchBuffer.Renderer renderer = invocation.getArgument(2, NotificationBatchBuffer.Renderer.class);
-            submissions.add(new SubmittedCall(subject, route, renderer));
-            NotificationEngine.State delegate = delegateSupplier != null ? delegateSupplier.get() : null;
-            if (delegate != null) {
-                delegate.submit(subject, route, renderer);
-            }
-            return null;
-        });
-        mock.when(() -> NotificationEngine.evict(any(), any(), any())).thenAnswer(invocation -> {
-            Class<? extends NotificationSubject> subjectType = invocation.getArgument(0);
-            Object entityKey = invocation.getArgument(1);
-            Predicate<NotificationTopic> topicFilter = invocation.getArgument(2);
-            evictions.add(new EvictionCall(subjectType, entityKey, routeKey -> true, topicFilter));
-            NotificationEngine.State delegate = delegateSupplier != null ? delegateSupplier.get() : null;
-            if (delegate != null) {
-                delegate.evict(subjectType, entityKey, topicFilter);
-            }
-            return null;
-        });
-        mock.when(() -> NotificationEngine.evict(any(), any(), any(), any())).thenAnswer(invocation -> {
-            Class<? extends NotificationSubject> subjectType = invocation.getArgument(0);
-            Object entityKey = invocation.getArgument(1);
-            Predicate<Object> routeKeyFilter = invocation.getArgument(2);
-            Predicate<NotificationTopic> topicFilter = invocation.getArgument(3);
-            evictions.add(new EvictionCall(subjectType, entityKey, routeKeyFilter, topicFilter));
-            NotificationEngine.State delegate = delegateSupplier != null ? delegateSupplier.get() : null;
-            if (delegate != null) {
-                delegate.evict(subjectType, entityKey, routeKeyFilter, topicFilter);
-            }
-            return null;
-        });
-        mock.when(NotificationEngine::flushAll).thenAnswer(invocation -> {
-            NotificationEngine.State delegate = delegateSupplier != null ? delegateSupplier.get() : null;
-            if (delegate != null) {
-                delegate.flushAll();
-            }
-            return null;
-        });
         this.engineMock = mock;
+        try {
+            mock.when(() -> NotificationEngine.submit(any(), any(), any())).thenAnswer(invocation -> {
+                NotificationSubject subject = invocation.getArgument(0, NotificationSubject.class);
+                NotificationRoute route = invocation.getArgument(1, NotificationRoute.class);
+                NotificationBatchBuffer.Renderer renderer = invocation.getArgument(2, NotificationBatchBuffer.Renderer.class);
+                submissions.add(new SubmittedCall(subject, route, renderer));
+                NotificationEngine.State delegate = delegateSupplier != null ? delegateSupplier.get() : null;
+                if (delegate != null) {
+                    delegate.submit(subject, route, renderer);
+                }
+                return null;
+            });
+            mock.when(() -> NotificationEngine.evict(any(), any(), any())).thenAnswer(invocation -> {
+                Class<? extends NotificationSubject> subjectType = invocation.getArgument(0);
+                Object entityKey = invocation.getArgument(1);
+                Predicate<NotificationTopic> topicFilter = invocation.getArgument(2);
+                evictions.add(new EvictionCall(subjectType, entityKey, routeKey -> true, topicFilter));
+                NotificationEngine.State delegate = delegateSupplier != null ? delegateSupplier.get() : null;
+                if (delegate != null) {
+                    delegate.evict(subjectType, entityKey, topicFilter);
+                }
+                return null;
+            });
+            mock.when(() -> NotificationEngine.evict(any(), any(), any(), any())).thenAnswer(invocation -> {
+                Class<? extends NotificationSubject> subjectType = invocation.getArgument(0);
+                Object entityKey = invocation.getArgument(1);
+                Predicate<Object> routeKeyFilter = invocation.getArgument(2);
+                Predicate<NotificationTopic> topicFilter = invocation.getArgument(3);
+                evictions.add(new EvictionCall(subjectType, entityKey, routeKeyFilter, topicFilter));
+                NotificationEngine.State delegate = delegateSupplier != null ? delegateSupplier.get() : null;
+                if (delegate != null) {
+                    delegate.evict(subjectType, entityKey, routeKeyFilter, topicFilter);
+                }
+                return null;
+            });
+            mock.when(NotificationEngine::flushAll).thenAnswer(invocation -> {
+                NotificationEngine.State delegate = delegateSupplier != null ? delegateSupplier.get() : null;
+                if (delegate != null) {
+                    delegate.flushAll();
+                }
+                return null;
+            });
+        } catch (Throwable failure) {
+            this.engineMock = null;
+            if (!mock.isClosed()) mock.close();
+            throw failure;
+        }
     }
 
     public @NotNull List<SubmittedCall<?>> submissions() {
@@ -162,9 +165,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
         MockedStatic<NotificationEngine> activeMock = engineMock;
         engineMock = null;
         clear();
-        if (activeMock != null && !activeMock.isClosed()) {
-            activeMock.close();
-        }
+        FixtureCleanup.closeSafely(activeMock);
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────

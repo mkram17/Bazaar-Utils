@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.data;
 
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import org.jetbrains.annotations.NotNull;
@@ -45,9 +46,15 @@ public final class HandledOrderApiFixture implements AutoCloseable, BeforeEachCa
         MockedStatic<HandledOrderAPI> mock = Mockito.mockStatic(
                 HandledOrderAPI.class,
                 Mockito.withSettings().strictness(Strictness.LENIENT));
-        mock.when(HandledOrderAPI::get).thenAnswer(invocation -> Optional.ofNullable(focusedOrder));
-        mock.when(HandledOrderAPI::getAsInfo).thenAnswer(invocation -> Optional.ofNullable(focusedOrder).flatMap(OrderInfo::of));
         this.apiMock = mock;
+        try {
+            mock.when(HandledOrderAPI::get).thenAnswer(invocation -> Optional.ofNullable(focusedOrder));
+            mock.when(HandledOrderAPI::getAsInfo).thenAnswer(invocation -> Optional.ofNullable(focusedOrder).flatMap(OrderInfo::of));
+        } catch (Throwable failure) {
+            this.apiMock = null;
+            if (!mock.isClosed()) mock.close();
+            throw failure;
+        }
     }
 
     public @NotNull HandledOrderApiFixture setOrder(@Nullable Order order) {
@@ -84,8 +91,6 @@ public final class HandledOrderApiFixture implements AutoCloseable, BeforeEachCa
         MockedStatic<HandledOrderAPI> activeMock = apiMock;
         apiMock = null;
         focusedOrder = null;
-        if (activeMock != null && !activeMock.isClosed()) {
-            activeMock.close();
-        }
+        FixtureCleanup.closeSafely(activeMock);
     }
 }

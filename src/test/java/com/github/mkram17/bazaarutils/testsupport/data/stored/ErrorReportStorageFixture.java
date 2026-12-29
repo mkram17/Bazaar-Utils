@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.data.stored;
 
 import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import org.jetbrains.annotations.NotNull;
@@ -52,8 +53,14 @@ public final class ErrorReportStorageFixture implements AutoCloseable, BeforeEac
         MockedStatic<ErrorReportStorage> mock = Mockito.mockStatic(
                 ErrorReportStorage.class,
                 Mockito.withSettings().strictness(Strictness.LENIENT));
-        wireRecordingAnswers(mock);
         this.storageMock = mock;
+        try {
+            wireRecordingAnswers(mock);
+        } catch (Throwable failure) {
+            this.storageMock = null;
+            if (!mock.isClosed()) mock.close();
+            throw failure;
+        }
     }
 
     public void setDirectory(@NotNull Path directory) {
@@ -98,9 +105,7 @@ public final class ErrorReportStorageFixture implements AutoCloseable, BeforeEac
         MockedStatic<ErrorReportStorage> activeMock = storageMock;
         storageMock = null;
         clear();
-        if (activeMock != null && !activeMock.isClosed()) {
-            activeMock.close();
-        }
+        FixtureCleanup.closeSafely(activeMock);
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────

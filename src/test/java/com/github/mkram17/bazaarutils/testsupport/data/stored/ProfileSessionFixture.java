@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.testsupport.data.stored;
 
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
 import com.mojang.authlib.GameProfile;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.mockito.AdditionalAnswers;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.mockito.quality.Strictness;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -84,10 +86,6 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         }
     }
 
-    public @Nullable ProfileKey activeProfile() {
-        return activeProfile;
-    }
-
     public @NotNull ProfileKey requireActiveProfile() {
         if (activeProfile == null) {
             throw new IllegalStateException("No active profile configured in ProfileSessionFixture");
@@ -97,11 +95,6 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
 
     public @NotNull ProfileSessionFixture setActiveProfile(@Nullable ProfileKey profile) {
         this.activeProfile = profile;
-        return this;
-    }
-
-    public @NotNull ProfileSessionFixture setPlayerName(@NotNull String playerName) {
-        this.playerName = playerName;
         return this;
     }
 
@@ -165,45 +158,62 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
                 ProfileFlagsStorage.FORCE_FLIPPER_TIER.reset();
             }
         } finally {
-            closeSafely(minecraftMock);
+            MockedStatic<Minecraft> activeMinecraft = minecraftMock;
+            MockedStatic<ProfileFlagsStorage> activeFlags = profileFlagsMock;
+            MockedStatic<ProfileKey> activeProfileKey = profileKeyMock;
             minecraftMock = null;
             minecraftClient = null;
-            closeSafely(profileFlagsMock);
             profileFlagsMock = null;
-            closeSafely(profileKeyMock);
             profileKeyMock = null;
+            activeProfile = initialProfile;
+            playerName = DEFAULT_PLAYER_NAME;
             coopFlags.clear();
             flipperTiers.clear();
+            FixtureCleanup.closeSafely(activeMinecraft, activeFlags, activeProfileKey);
         }
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────
 
     private MockedStatic<ProfileKey> mockProfileKey() {
-        MockedStatic<ProfileKey> mock = Mockito.mockStatic(ProfileKey.class);
-        mock.when(ProfileKey::current).thenAnswer(invocation -> Optional.ofNullable(activeProfile));
-        mock.when(() -> ProfileKey.requireProfile(Mockito.nullable(String.class)))
-                .thenAnswer(AdditionalAnswers.answer(this::requireActiveProfileForContext));
-        return mock;
+        MockedStatic<ProfileKey> mock = Mockito.mockStatic(
+                ProfileKey.class,
+                Mockito.withSettings().strictness(Strictness.LENIENT));
+        try {
+            mock.when(ProfileKey::current).thenAnswer(invocation -> Optional.ofNullable(activeProfile));
+            mock.when(() -> ProfileKey.requireProfile(Mockito.nullable(String.class)))
+                    .thenAnswer(AdditionalAnswers.answer(this::requireActiveProfileForContext));
+            return mock;
+        } catch (Throwable failure) {
+            if (!mock.isClosed()) mock.close();
+            throw failure;
+        }
     }
 
     private MockedStatic<ProfileFlagsStorage> mockProfileFlagsStorage() {
-        MockedStatic<ProfileFlagsStorage> mock = Mockito.mockStatic(ProfileFlagsStorage.class);
-        mock.when(() -> ProfileFlagsStorage.isKnownCoop(Mockito.any()))
-                .thenAnswer(AdditionalAnswers.answer(this::isKnownCoop));
-        mock.when(() -> ProfileFlagsStorage.markObservedCoop(Mockito.any()))
-                .thenAnswer(AdditionalAnswers.answerVoid(this::markObservedCoop));
-        mock.when(() -> ProfileFlagsStorage.effectiveBazaarFlipperTier(Mockito.any()))
-                .thenAnswer(AdditionalAnswers.answer(this::effectiveFlipperTier));
-        mock.when(() -> ProfileFlagsStorage.peekEffectiveBazaarFlipperTier(Mockito.any()))
-                .thenAnswer(AdditionalAnswers.answer(this::peekEffectiveFlipperTier));
-        mock.when(() -> ProfileFlagsStorage.markBazaarFlipperTier(Mockito.any(), Mockito.any()))
-                .thenAnswer(AdditionalAnswers.answerVoid(this::markFlipperTier));
-        mock.when(() -> ProfileFlagsStorage.get(Mockito.any()))
-                .thenAnswer(AdditionalAnswers.answer(this::profileFlagsData));
-        mock.when(() -> ProfileFlagsStorage.peek(Mockito.any()))
-                .thenAnswer(AdditionalAnswers.answer(this::peekProfileFlagsData));
-        return mock;
+        MockedStatic<ProfileFlagsStorage> mock = Mockito.mockStatic(
+                ProfileFlagsStorage.class,
+                Mockito.withSettings().strictness(Strictness.LENIENT));
+        try {
+            mock.when(() -> ProfileFlagsStorage.isKnownCoop(Mockito.any()))
+                    .thenAnswer(AdditionalAnswers.answer(this::isKnownCoop));
+            mock.when(() -> ProfileFlagsStorage.markObservedCoop(Mockito.any()))
+                    .thenAnswer(AdditionalAnswers.answerVoid(this::markObservedCoop));
+            mock.when(() -> ProfileFlagsStorage.effectiveBazaarFlipperTier(Mockito.any()))
+                    .thenAnswer(AdditionalAnswers.answer(this::effectiveFlipperTier));
+            mock.when(() -> ProfileFlagsStorage.peekEffectiveBazaarFlipperTier(Mockito.any()))
+                    .thenAnswer(AdditionalAnswers.answer(this::peekEffectiveFlipperTier));
+            mock.when(() -> ProfileFlagsStorage.markBazaarFlipperTier(Mockito.any(), Mockito.any()))
+                    .thenAnswer(AdditionalAnswers.answerVoid(this::markFlipperTier));
+            mock.when(() -> ProfileFlagsStorage.get(Mockito.any()))
+                    .thenAnswer(AdditionalAnswers.answer(this::profileFlagsData));
+            mock.when(() -> ProfileFlagsStorage.peek(Mockito.any()))
+                    .thenAnswer(AdditionalAnswers.answer(this::peekProfileFlagsData));
+            return mock;
+        } catch (Throwable failure) {
+            if (!mock.isClosed()) mock.close();
+            throw failure;
+        }
     }
 
     private MockedStatic<Minecraft> mockMinecraft() {
@@ -219,9 +229,16 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
                 .when(client).execute(Mockito.any(Runnable.class));
         this.minecraftClient = client;
 
-        MockedStatic<Minecraft> mock = Mockito.mockStatic(Minecraft.class);
-        mock.when(Minecraft::getInstance).thenReturn(client);
-        return mock;
+        MockedStatic<Minecraft> mock = Mockito.mockStatic(
+                Minecraft.class,
+                Mockito.withSettings().strictness(Strictness.LENIENT));
+        try {
+            mock.when(Minecraft::getInstance).thenReturn(client);
+            return mock;
+        } catch (Throwable failure) {
+            if (!mock.isClosed()) mock.close();
+            throw failure;
+        }
     }
 
     private @Nullable ProfileKey requireActiveProfileForContext(@Nullable String ignoredContext) {
@@ -269,14 +286,5 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
 
     private void runImmediate(@Nullable Runnable task) {
         if (task != null) task.run();
-    }
-
-    private static void closeSafely(@Nullable AutoCloseable closeable) {
-        if (closeable == null) return;
-        try {
-            closeable.close();
-        } catch (Exception ignored) {
-            // Ensure remaining static mocks still tear down cleanly.
-        }
     }
 }

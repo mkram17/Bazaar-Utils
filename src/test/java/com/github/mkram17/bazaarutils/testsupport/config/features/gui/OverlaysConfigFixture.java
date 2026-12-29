@@ -50,26 +50,6 @@ public final class OverlaysConfigFixture implements AutoCloseable, BeforeEachCal
         return this;
     }
 
-    public @NotNull OverlaysConfigFixture setUserOrdersOverlayEnabled(boolean enabled) {
-        OverlaysConfig.USER_ORDERS_OVERLAY_TOGGLE = enabled;
-        return this;
-    }
-
-    public @NotNull OverlaysConfigFixture setUserOrdersOverlaySide(@NotNull UserOrdersOverlay.Side side) {
-        OverlaysConfig.USER_ORDERS_OVERLAY_SIDE = side;
-        return this;
-    }
-
-    public @NotNull OverlaysConfigFixture setUserOrdersOverlayMaxRows(int maxRows) {
-        OverlaysConfig.USER_ORDERS_OVERLAY_MAX_ROWS = maxRows;
-        return this;
-    }
-
-    public @NotNull OverlaysConfigFixture setWatermarkEnabled(boolean enabled) {
-        OverlaysConfig.WATERMARK_TOGGLE = enabled;
-        return this;
-    }
-
     // ── JUnit Callbacks ───────────────────────────────────────────────────
 
     @Override

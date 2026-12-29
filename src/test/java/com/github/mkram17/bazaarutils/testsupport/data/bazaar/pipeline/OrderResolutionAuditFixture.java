@@ -19,14 +19,14 @@ import java.util.function.LongSupplier;
  * bound through {@link OrderResolutionAudit#callWith(OrderResolutionAudit, ScopedValue.CallableOp)}.
  */
 public final class OrderResolutionAuditFixture
-        implements BeforeEachCallback, AfterEachCallback, InvocationInterceptor {
+        implements AutoCloseable, BeforeEachCallback, AfterEachCallback, InvocationInterceptor {
     private static final DebugDumps RESOLUTION_DUMPS = new DebugDumps(List.of(OrderResolutionAudit.DUMP));
 
     private final LongSupplier clock;
 
     private @Nullable OrderResolutionAudit current;
 
-    private OrderResolutionAuditFixture(@NotNull LongSupplier clock) {
+    public OrderResolutionAuditFixture(@NotNull LongSupplier clock) {
         this.clock = clock;
     }
 
@@ -60,8 +60,10 @@ public final class OrderResolutionAuditFixture
         }
     }
 
+    @Override
     public void close() {
         clear();
+        current = null;
     }
 
     @Override

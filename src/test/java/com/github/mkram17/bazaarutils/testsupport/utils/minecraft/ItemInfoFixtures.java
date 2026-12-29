@@ -120,16 +120,6 @@ public final class ItemInfoFixtures {
             return this;
         }
 
-        public @NotNull Builder addLore(@NotNull String line) {
-            this.lore.add(Component.literal(line));
-            return this;
-        }
-
-        public @NotNull Builder addLore(@NotNull Component line) {
-            this.lore.add(line);
-            return this;
-        }
-
         public @NotNull Builder count(int count) {
             this.count = count;
             return this;
@@ -153,10 +143,6 @@ public final class ItemInfoFixtures {
                 entry.apply(stack);
             }
             return stack;
-        }
-
-        public @NotNull ItemInfo atSlot(int slotIndex) {
-            return new ItemInfo(slotIndex, build());
         }
 
         private record ComponentEntry<T>(@NotNull DataComponentType<T> type, @NotNull T value) {

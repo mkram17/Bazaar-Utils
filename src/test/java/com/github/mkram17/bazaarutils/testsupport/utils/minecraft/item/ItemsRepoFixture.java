@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item;
 
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,7 +27,6 @@ import static org.mockito.ArgumentMatchers.nullable;
  */
 public final class ItemsRepoFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final Map<String, ItemStackTemplate> templatesById = new ConcurrentHashMap<>();
-    private final Map<String, ItemStack> stacksById = new ConcurrentHashMap<>();
     private final List<String> resolveCalls = new CopyOnWriteArrayList<>();
     private final List<String> resolveTemplateCalls = new CopyOnWriteArrayList<>();
 
@@ -55,22 +54,24 @@ public final class ItemsRepoFixture implements AutoCloseable, BeforeEachCallback
         MockedStatic<ItemsRepo> mock = Mockito.mockStatic(
                 ItemsRepo.class,
                 Mockito.withSettings().strictness(Strictness.LENIENT));
-        mock.when(() -> ItemsRepo.resolveTemplate(nullable(String.class))).thenAnswer(invocation -> {
-            String rawId = invocation.getArgument(0, String.class);
-            resolveTemplateCalls.add(rawId == null ? "<null>" : rawId);
-            return rawId == null ? null : templatesById.get(rawId);
-        });
-        mock.when(() -> ItemsRepo.resolve(anyString())).thenAnswer(invocation -> {
-            String rawId = invocation.getArgument(0, String.class);
-            resolveCalls.add(rawId);
-            ItemStack explicit = stacksById.get(rawId);
-            if (explicit != null) {
-                return explicit.copy();
-            }
-            ItemStackTemplate template = templatesById.get(rawId);
-            return template != null ? template.create() : null;
-        });
         this.repoMock = mock;
+        try {
+            mock.when(() -> ItemsRepo.resolveTemplate(nullable(String.class))).thenAnswer(invocation -> {
+                String rawId = invocation.getArgument(0, String.class);
+                resolveTemplateCalls.add(rawId == null ? "<null>" : rawId);
+                return rawId == null ? null : templatesById.get(rawId);
+            });
+            mock.when(() -> ItemsRepo.resolve(anyString())).thenAnswer(invocation -> {
+                String rawId = invocation.getArgument(0, String.class);
+                resolveCalls.add(rawId);
+                ItemStackTemplate template = templatesById.get(rawId);
+                return template != null ? template.create() : null;
+            });
+        } catch (Throwable failure) {
+            this.repoMock = null;
+            if (!mock.isClosed()) mock.close();
+            throw failure;
+        }
     }
 
     public @NotNull ItemsRepoFixture register(@NotNull String rawId, @NotNull ItemStackTemplate template) {
@@ -78,34 +79,19 @@ public final class ItemsRepoFixture implements AutoCloseable, BeforeEachCallback
         return this;
     }
 
-    public @NotNull ItemsRepoFixture registerStack(@NotNull String rawId, @NotNull ItemStack stack) {
-        stacksById.put(rawId, stack);
-        return this;
-    }
-
     public @NotNull ItemsRepoFixture remove(@NotNull String rawId) {
         templatesById.remove(rawId);
-        stacksById.remove(rawId);
         return this;
-    }
-
-    public @NotNull List<String> resolveCalls() {
-        return List.copyOf(resolveCalls);
     }
 
     public @NotNull List<String> resolveTemplateCalls() {
         return List.copyOf(resolveTemplateCalls);
     }
 
-    public void clearCalls() {
-        resolveCalls.clear();
-        resolveTemplateCalls.clear();
-    }
-
     public void clear() {
         templatesById.clear();
-        stacksById.clear();
-        clearCalls();
+        resolveCalls.clear();
+        resolveTemplateCalls.clear();
     }
 
     public void assertNoLookups() {
@@ -139,8 +125,6 @@ public final class ItemsRepoFixture implements AutoCloseable, BeforeEachCallback
         MockedStatic<ItemsRepo> activeMock = repoMock;
         repoMock = null;
         clear();
-        if (activeMock != null && !activeMock.isClosed()) {
-            activeMock.close();
-        }
+        FixtureCleanup.closeSafely(activeMock);
     }
 }

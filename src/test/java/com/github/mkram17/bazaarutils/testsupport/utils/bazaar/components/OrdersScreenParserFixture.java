@@ -2,20 +2,19 @@ package com.github.mkram17.bazaarutils.testsupport.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
-import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
-import org.mockito.AdditionalAnswers;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.mockito.quality.Strictness;
 
 import java.util.List;
-import java.util.function.Function;
 
 /**
  * Scoped per-test static stubbing fixture for {@link PageOrderParser#parse}.
@@ -41,11 +40,15 @@ public final class OrdersScreenParserFixture implements AutoCloseable, BeforeEac
 
     public void start() {
         if (parserMock != null) return;
-        this.parserMock = Mockito.mockStatic(PageOrderParser.class);
+        MockedStatic<PageOrderParser> mock = Mockito.mockStatic(
+                PageOrderParser.class,
+                Mockito.withSettings().strictness(Strictness.LENIENT));
+        this.parserMock = mock;
         try {
             stubEmpty();
         } catch (Throwable failure) {
-            close();
+            this.parserMock = null;
+            if (!mock.isClosed()) mock.close();
             throw failure;
         }
     }
@@ -71,24 +74,6 @@ public final class OrdersScreenParserFixture implements AutoCloseable, BeforeEac
         return this;
     }
 
-    public @NotNull OrdersScreenParserFixture stubMap(@NotNull Function<List<ItemInfo>, List<ParsedPageOrder>> mapper) {
-        requireMock().when(() -> PageOrderParser.parse(
-                        Mockito.anyList(),
-                        Mockito.anyInt(),
-                        Mockito.any(ProfileKey.class),
-                        Mockito.anyString(),
-                        Mockito.anyBoolean(),
-                        Mockito.any(BazaarDataOrigin.OrdersScreen.class)))
-                .thenAnswer(AdditionalAnswers.answer((
-                        List<ItemInfo> items,
-                        Integer containerSize,
-                        ProfileKey key,
-                        String localPlayerName,
-                        Boolean isKnownCoop,
-                        BazaarDataOrigin.OrdersScreen origin) -> List.copyOf(mapper.apply(items))));
-        return this;
-    }
-
     // ── JUnit Callbacks ───────────────────────────────────────────────────
 
     @Override
@@ -105,9 +90,7 @@ public final class OrdersScreenParserFixture implements AutoCloseable, BeforeEac
     public void close() {
         MockedStatic<PageOrderParser> activeMock = parserMock;
         parserMock = null;
-        if (activeMock != null && !activeMock.isClosed()) {
-            activeMock.close();
-        }
+        FixtureCleanup.closeSafely(activeMock);
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────

@@ -68,10 +68,6 @@ public final class RecordingNotificationBus<P extends BusPayload> implements Not
         deliveries.add(new Delivery<>(subject, payload));
     }
 
-    public @NotNull List<Delivery<P>> deliveries() {
-        return List.copyOf(deliveries);
-    }
-
     public @NotNull List<P> payloads() {
         return deliveries.stream().map(Delivery::payload).toList();
     }
