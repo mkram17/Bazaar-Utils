@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
-import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.gui.inventory.highlights.OrderStatusHighlight;
 import com.github.mkram17.bazaarutils.utils.bazaar.RestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
@@ -21,8 +20,12 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 
 /**
- * Per-test control for {@link DebuggableItemModifier#isAltDown()}, {@link BUConfig#MODIFY_INDICATOR},
- * and {@link RestrictionHelper#DEBUG_TOOLTIP}.
+ * Per-test control for {@link DebuggableItemModifier#isAltDown()},
+ * {@link BUConfig#MODIFY_INDICATOR}, {@link RestrictionHelper#DEBUG_TOOLTIP}, and
+ * {@link OrderStatusHighlight#DEBUG_TOOLTIP}.
+ *
+ * <p>Do not combine with {@code BUConfigFixture.setModifyIndicator(ModifyIndicator)} in
+ * the same test, as both fixtures snapshot and restore {@link BUConfig#MODIFY_INDICATOR}.
  */
 public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final AtomicBoolean altDown = new AtomicBoolean(false);
@@ -31,7 +34,6 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
     private @Nullable ModifyIndicator previousModifyIndicator;
     private boolean previousRestrictionDebug;
     private boolean previousOrderStatusDebug;
-    private boolean previousItemModifiersDebug;
 
     private @Nullable MockedStatic<DebuggableItemModifier> debuggableMock;
 
@@ -57,16 +59,23 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
         previousModifyIndicator = BUConfig.MODIFY_INDICATOR;
         previousRestrictionDebug = RestrictionHelper.DEBUG_TOOLTIP.get();
         previousOrderStatusDebug = OrderStatusHighlight.DEBUG_TOOLTIP.get();
-        previousItemModifiersDebug = ItemModifiers.DEBUG_TOOLTIP.get();
 
         MockedStatic<DebuggableItemModifier> mock = Mockito.mockStatic(
                 DebuggableItemModifier.class,
                 Mockito.withSettings().strictness(Strictness.LENIENT));
-        mock.when(DebuggableItemModifier::isAltDown).thenAnswer(invocation -> altDown.get());
-        mock.when(() -> DebuggableItemModifier.debugHeader(anyString(), anyBoolean())).thenCallRealMethod();
-        mock.when(() -> DebuggableItemModifier.debugLine(anyString(), anyString())).thenCallRealMethod();
-        this.debuggableMock = mock;
-        saved = true;
+        try {
+            mock.when(DebuggableItemModifier::isAltDown).thenAnswer(invocation -> altDown.get());
+            mock.when(() -> DebuggableItemModifier.debugHeader(anyString(), anyBoolean())).thenCallRealMethod();
+            mock.when(() -> DebuggableItemModifier.debugLine(anyString(), anyString())).thenCallRealMethod();
+            this.debuggableMock = mock;
+            saved = true;
+        } catch (Throwable failure) {
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+            close();
+            throw failure;
+        }
     }
 
     public @NotNull DebugTooltipFixture setAltDown(boolean expanded) {
@@ -89,13 +98,6 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
     public @NotNull DebugTooltipFixture setOrderStatusDebugEnabled(boolean enabled) {
         if (OrderStatusHighlight.DEBUG_TOOLTIP.get() != enabled) {
             OrderStatusHighlight.DEBUG_TOOLTIP.toggle();
-        }
-        return this;
-    }
-
-    public @NotNull DebugTooltipFixture setItemModifiersDebugEnabled(boolean enabled) {
-        if (ItemModifiers.DEBUG_TOOLTIP.get() != enabled) {
-            ItemModifiers.DEBUG_TOOLTIP.toggle();
         }
         return this;
     }
@@ -125,13 +127,10 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
                 if (OrderStatusHighlight.DEBUG_TOOLTIP.get() != previousOrderStatusDebug) {
                     OrderStatusHighlight.DEBUG_TOOLTIP.toggle();
                 }
-                if (ItemModifiers.DEBUG_TOOLTIP.get() != previousItemModifiersDebug) {
-                    ItemModifiers.DEBUG_TOOLTIP.toggle();
-                }
                 saved = false;
-                previousModifyIndicator = null;
             }
         } finally {
+            previousModifyIndicator = null;
             altDown.set(false);
             if (activeMock != null && !activeMock.isClosed()) {
                 activeMock.close();

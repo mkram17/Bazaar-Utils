@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.testsupport;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.module.BootstrapSummary;
@@ -21,6 +20,8 @@ import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
+import tech.thatgravyboat.skyblockapi.api.SkyBlockAPI;
+import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 import tech.thatgravyboat.skyblockapi.helpers.McClient;
 
 import java.io.IOException;
@@ -29,8 +30,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 /**
@@ -44,17 +45,18 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
     private static final String SBAPI_PROPERTY_PATH_KEY = "sbapi.property_path";
 
     private static boolean mcClientBootstrapped;
+    private static boolean bazaarUtilsBootstrapped;
+
+    private final AtomicReference<Optional<Path>> gameDir = new AtomicReference<>(Optional.empty());
+    private final AtomicReference<@Nullable Path> modConfigDir = new AtomicReference<>(null);
 
     private @Nullable Path tempConfigDir;
     private @Nullable String previousSbapiPropertyPath;
     private boolean sbapiPropertyPathOverridden;
-    private @Nullable MockedConstruction<BazaarUtilsBootstrapPlan> bootstrapPlanMock;
     private boolean active;
 
     private @Nullable MockedStatic<FabricLoader> fabricLoaderMock;
     private @Nullable MockedStatic<FabricEnvironment> environmentMock;
-    private @Nullable MockedStatic<ConfigPatches> configPatchesMock;
-    private @Nullable MockedStatic<ConfigUtil> configUtilMock;
 
     public FabricRuntimeFixture() {
         this(true);
@@ -77,13 +79,17 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
 
         MinecraftTestSupport.bootstrap();
 
+        Path createdTempConfigDir;
         try {
-            this.tempConfigDir = Files.createTempDirectory("bu-test-config");
+            createdTempConfigDir = Files.createTempDirectory("bu-test-config");
         } catch (IOException exception) {
             throw new UncheckedIOException("Failed to create temp config directory", exception);
         }
+        this.tempConfigDir = createdTempConfigDir;
+        this.gameDir.set(Optional.of(createdTempConfigDir));
+        this.modConfigDir.set(createdTempConfigDir.resolve(BazaarUtils.MOD_ID));
         this.previousSbapiPropertyPath = System.getProperty(SBAPI_PROPERTY_PATH_KEY);
-        System.setProperty(SBAPI_PROPERTY_PATH_KEY, tempConfigDir.resolve("sbapi.properties").toString());
+        System.setProperty(SBAPI_PROPERTY_PATH_KEY, createdTempConfigDir.resolve("sbapi.properties").toString());
         this.sbapiPropertyPathOverridden = true;
 
         try {
@@ -94,45 +100,37 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
             Mockito.lenient().when(modMetadata.getVersion()).thenReturn(modVersion);
             ModContainer modContainer = Mockito.mock(ModContainer.class);
             Mockito.lenient().when(modContainer.getMetadata()).thenReturn(modMetadata);
-            Mockito.lenient().when(loader.getConfigDir()).thenReturn(tempConfigDir);
-            Mockito.lenient().when(loader.getGameDir()).thenReturn(tempConfigDir);
+            Mockito.lenient().when(loader.getConfigDir()).thenReturn(createdTempConfigDir);
+            Mockito.lenient().when(loader.getGameDir()).thenAnswer(invocation ->
+                    gameDir.get().orElse(createdTempConfigDir));
             Mockito.lenient().when(loader.isDevelopmentEnvironment()).thenReturn(false);
             Mockito.lenient().when(loader.isModLoaded(Mockito.anyString())).thenReturn(true);
             Mockito.lenient().when(loader.getModContainer(Mockito.anyString())).thenReturn(Optional.of(modContainer));
 
-            this.fabricLoaderMock = Mockito.mockStatic(FabricLoader.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            this.fabricLoaderMock.when(FabricLoader::getInstance).thenReturn(loader);
+            MockedStatic<FabricLoader> loaderMock = Mockito.mockStatic(
+                    FabricLoader.class,
+                    Mockito.withSettings().strictness(Strictness.LENIENT));
+            this.fabricLoaderMock = loaderMock;
+            loaderMock.when(FabricLoader::getInstance).thenReturn(loader);
 
-            Path resolvedModConfigDir = tempConfigDir.resolve(BazaarUtils.MOD_ID);
             FabricEnvironment.Mod mockMod = new FabricEnvironment.Mod(BazaarUtils.MOD_ID, Optional.of(modContainer));
-            this.environmentMock = Mockito.mockStatic(FabricEnvironment.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            this.environmentMock.when(FabricEnvironment::self).thenReturn(mockMod);
-            this.environmentMock.when(() -> FabricEnvironment.getMod(Mockito.anyString())).thenAnswer(invocation ->
+            MockedStatic<FabricEnvironment> envMock = Mockito.mockStatic(
+                    FabricEnvironment.class,
+                    Mockito.withSettings().strictness(Strictness.LENIENT));
+            this.environmentMock = envMock;
+            envMock.when(FabricEnvironment::self).thenReturn(mockMod);
+            envMock.when(() -> FabricEnvironment.getMod(Mockito.anyString())).thenAnswer(invocation ->
                     new FabricEnvironment.Mod(invocation.getArgument(0, String.class), Optional.of(modContainer)));
-            this.environmentMock.when(FabricEnvironment::getConfigDir).thenReturn(tempConfigDir);
-            this.environmentMock.when(FabricEnvironment::getConfigDirOrTemp).thenReturn(tempConfigDir);
-            this.environmentMock.when(FabricEnvironment::getModConfigDir).thenReturn(resolvedModConfigDir);
-            this.environmentMock.when(FabricEnvironment::getModConfigDirOrTemp).thenReturn(resolvedModConfigDir);
-            this.environmentMock.when(FabricEnvironment::getGameDir).thenReturn(Optional.of(tempConfigDir));
-            this.environmentMock.when(FabricEnvironment::isDevelopmentEnvironment).thenReturn(false);
-            this.environmentMock.when(() -> FabricEnvironment.sanitizePath(Mockito.any())).thenCallRealMethod();
-
-            this.configPatchesMock = Mockito.mockStatic(ConfigPatches.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            this.configPatchesMock.when(ConfigPatches::loadPatches).thenReturn(Map.of());
-
-            ResourcefulConfig mockConfig = Mockito.mock(ResourcefulConfig.class);
-            this.configUtilMock = Mockito.mockStatic(ConfigUtil.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-            this.configUtilMock.when(() -> ConfigUtil.register(Mockito.any())).thenReturn(mockConfig);
-
-            this.bootstrapPlanMock = Mockito.mockConstruction(
-                    BazaarUtilsBootstrapPlan.class,
-                    Mockito.withSettings().strictness(Strictness.LENIENT),
-                    (mock, context) -> {
-                        Mockito.when(mock.createPhase(Mockito.any())).thenReturn(List.of());
-                        Mockito.when(mock.summary()).thenReturn(BootstrapSummary.EMPTY);
-                    });
+            envMock.when(FabricEnvironment::getConfigDir).thenReturn(createdTempConfigDir);
+            envMock.when(FabricEnvironment::getConfigDirOrTemp).thenReturn(createdTempConfigDir);
+            envMock.when(FabricEnvironment::getModConfigDir).thenAnswer(invocation -> modConfigDir.get());
+            envMock.when(FabricEnvironment::getModConfigDirOrTemp).thenAnswer(invocation -> modConfigDir.get());
+            envMock.when(FabricEnvironment::getGameDir).thenAnswer(invocation -> gameDir.get());
+            envMock.when(FabricEnvironment::isDevelopmentEnvironment).thenReturn(false);
+            envMock.when(() -> FabricEnvironment.sanitizePath(Mockito.any())).thenCallRealMethod();
 
             bootstrapMcClientOnce();
+            bootstrapBazaarUtilsOnce();
             this.active = true;
         } catch (Throwable failure) {
             close();
@@ -141,10 +139,19 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
     }
 
     public @NotNull Path tempConfigDir() {
-        if (tempConfigDir == null) {
-            throw new IllegalStateException("FabricRuntimeFixture is not started");
-        }
-        return tempConfigDir;
+        return requireTempConfigDir();
+    }
+
+    public @NotNull FabricRuntimeFixture setGameDir(@NotNull Optional<Path> gameDir) {
+        requireTempConfigDir();
+        this.gameDir.set(gameDir);
+        return this;
+    }
+
+    public @NotNull FabricRuntimeFixture setModConfigDir(@NotNull Path modConfigDir) {
+        requireTempConfigDir();
+        this.modConfigDir.set(modConfigDir);
+        return this;
     }
 
     // ── JUnit Callbacks ───────────────────────────────────────────────────
@@ -164,18 +171,19 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
         if (!active && tempConfigDir == null && fabricLoaderMock == null && environmentMock == null) return;
         active = false;
 
+        MockedStatic<FabricEnvironment> activeEnvMock = environmentMock;
+        environmentMock = null;
+        MockedStatic<FabricLoader> activeLoaderMock = fabricLoaderMock;
+        fabricLoaderMock = null;
+        Path dirToDelete = tempConfigDir;
+        tempConfigDir = null;
+
         try {
-            closeSafely(bootstrapPlanMock);
-            bootstrapPlanMock = null;
-            closeSafely(configUtilMock);
-            configUtilMock = null;
-            closeSafely(configPatchesMock);
-            configPatchesMock = null;
-            closeSafely(environmentMock);
-            environmentMock = null;
-            closeSafely(fabricLoaderMock);
-            fabricLoaderMock = null;
+            closeSafely(activeEnvMock);
+            closeSafely(activeLoaderMock);
         } finally {
+            gameDir.set(Optional.empty());
+            modConfigDir.set(null);
             if (sbapiPropertyPathOverridden) {
                 if (previousSbapiPropertyPath == null) {
                     System.clearProperty(SBAPI_PROPERTY_PATH_KEY);
@@ -185,12 +193,18 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
                 previousSbapiPropertyPath = null;
                 sbapiPropertyPathOverridden = false;
             }
-            deleteRecursively(tempConfigDir);
-            tempConfigDir = null;
+            deleteRecursively(dirToDelete);
         }
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────
+
+    private @NotNull Path requireTempConfigDir() {
+        if (tempConfigDir == null) {
+            throw new IllegalStateException("FabricRuntimeFixture is not started");
+        }
+        return tempConfigDir;
+    }
 
     /**
      * Pre-initializes SkyBlockAPI's {@link McClient} once per JVM while {@link FabricLoader} is
@@ -214,10 +228,41 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
         mcClientBootstrapped = true;
     }
 
-    private static void closeSafely(@Nullable AutoCloseable closeable) {
-        if (closeable == null) return;
+    /**
+     * Pre-initializes {@link BazaarUtils} once per JVM with short-lived config and bootstrap-plan
+     * mocks so {@code BazaarUtils.<clinit>} can succeed without leaving static/construction mocks
+     * open for the remainder of the test (which would otherwise turn {@link ConfigUtil}
+     * methods into no-ops and collide with tests mocking config or constructing the plan).
+     */
+    private static void bootstrapBazaarUtilsOnce() {
+        if (bazaarUtilsBootstrapped) return;
+        ResourcefulConfig mockConfig = Mockito.mock(ResourcefulConfig.class);
+        EventBus delegatingBus = TestEventBusFixture.delegatingBus();
+        try (MockedStatic<ConfigUtil> configMock = Mockito.mockStatic(
+                     ConfigUtil.class,
+                     Mockito.withSettings().strictness(Strictness.LENIENT));
+             MockedStatic<SkyBlockAPI> skyBlockApiMock = Mockito.mockStatic(
+                     SkyBlockAPI.class,
+                     Mockito.withSettings().strictness(Strictness.LENIENT));
+             MockedConstruction<BazaarUtilsBootstrapPlan> bootstrapPlanMock = Mockito.mockConstruction(
+                     BazaarUtilsBootstrapPlan.class,
+                     Mockito.withSettings().strictness(Strictness.LENIENT),
+                     (mock, context) -> {
+                         Mockito.when(mock.createPhase(Mockito.any())).thenReturn(List.of());
+                         Mockito.when(mock.summary()).thenReturn(BootstrapSummary.EMPTY);
+                     })) {
+            configMock.when(() -> ConfigUtil.register(Mockito.any())).thenReturn(mockConfig);
+            skyBlockApiMock.when(SkyBlockAPI::getEventBus).thenReturn(delegatingBus);
+            @SuppressWarnings("unused")
+            ResourcefulConfig initialized = BazaarUtils.CONFIG;
+        }
+        bazaarUtilsBootstrapped = true;
+    }
+
+    private static void closeSafely(@Nullable MockedStatic<?> mock) {
+        if (mock == null || mock.isClosed()) return;
         try {
-            closeable.close();
+            mock.close();
         } catch (Exception ignored) {
             // Ensure remaining static mocks and temp directory still tear down cleanly.
         }

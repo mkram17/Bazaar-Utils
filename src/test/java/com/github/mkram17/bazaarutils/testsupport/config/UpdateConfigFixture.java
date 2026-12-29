@@ -1,8 +1,6 @@
 package com.github.mkram17.bazaarutils.testsupport.config;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
-import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
 import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -11,12 +9,13 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 /**
- * Dual-mode fixture snapshotting and restoring {@code BUConfig} update fields,
- * {@link MetadataConfig} version tracking fields, and {@link UpdateManager.Debug} overrides.
+ * Dual-mode fixture snapshotting and restoring {@code BUConfig} update fields (via
+ * {@link BUConfigFixture}), {@link MetadataConfig} version tracking fields, and
+ * {@link UpdateManager.Debug} overrides.
  */
 public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
-    private boolean prevAutoUpdates;
-    private UpdateChannel prevChannel;
+    private final BUConfigFixture configFixture = BUConfigFixture.extension();
+
     private String prevModVersion;
     private String prevUpdateNotes;
     private boolean prevSignificantUpgrade;
@@ -42,8 +41,7 @@ public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallb
         if (captured) {
             return;
         }
-        this.prevAutoUpdates = BUConfig.AUTOMATIC_UPDATES_TOGGLE;
-        this.prevChannel = BUConfig.UPDATE_CHANNEL;
+        configFixture.start();
         this.prevModVersion = MetadataConfig.MOD_VERSION;
         this.prevUpdateNotes = MetadataConfig.UPDATE_NOTES;
         this.prevSignificantUpgrade = MetadataConfig.SIGNIFICANT_VERSION_UPGRADE;
@@ -83,11 +81,13 @@ public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallb
             return;
         }
         captured = false;
-        BUConfig.AUTOMATIC_UPDATES_TOGGLE = prevAutoUpdates;
-        BUConfig.UPDATE_CHANNEL = prevChannel;
-        MetadataConfig.MOD_VERSION = prevModVersion;
-        MetadataConfig.UPDATE_NOTES = prevUpdateNotes;
-        MetadataConfig.SIGNIFICANT_VERSION_UPGRADE = prevSignificantUpgrade;
-        resetDebugOverrides();
+        try {
+            MetadataConfig.MOD_VERSION = prevModVersion;
+            MetadataConfig.UPDATE_NOTES = prevUpdateNotes;
+            MetadataConfig.SIGNIFICANT_VERSION_UPGRADE = prevSignificantUpgrade;
+            resetDebugOverrides();
+        } finally {
+            configFixture.close();
+        }
     }
 }

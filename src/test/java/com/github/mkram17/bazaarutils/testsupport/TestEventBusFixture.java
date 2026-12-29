@@ -179,6 +179,10 @@ public final class TestEventBusFixture implements AutoCloseable, BeforeEachCallb
 
     // ── Internal Helpers ──────────────────────────────────────────────────
 
+    static @NotNull EventBus delegatingBus() {
+        return DELEGATING_BUS;
+    }
+
     private @NotNull EventBus requireBus() {
         if (eventBus == null) {
             throw new IllegalStateException("TestEventBusFixture is not started");
