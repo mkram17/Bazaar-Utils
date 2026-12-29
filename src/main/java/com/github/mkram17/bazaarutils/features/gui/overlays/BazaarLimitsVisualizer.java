@@ -10,7 +10,7 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.BazaarLimitsStorage;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextDisplayWidget;
@@ -110,8 +110,8 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
 
     private static @NotNull TextDisplayWidget createLimitWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions, int spacing) {
         double ordered = BazaarLimitsVisualizer.getTotalOrderedCoins();
-        String current = AbbreviationScale.formatFixed(ordered, 2, AbbreviationScale.MILLION);
-        String max = AbbreviationScale.formatFixed(BazaarLimitsVisualizer.COIN_LIMIT, 2, AbbreviationScale.MILLION);
+        String current = NumberScale.formatFixed(ordered, 2, NumberScale.MILLION);
+        String max = NumberScale.formatFixed(BazaarLimitsVisualizer.COIN_LIMIT, 2, NumberScale.MILLION);
 
         ChatFormatting color = (ordered >= BazaarLimitsVisualizer.COIN_LIMIT) ? ChatFormatting.RED : ChatFormatting.GREEN;
         Component message = Component.literal("Bazaar Order Limit: ").withStyle(ChatFormatting.GOLD)

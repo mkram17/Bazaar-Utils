@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import org.junit.jupiter.api.BeforeAll;
@@ -56,8 +56,8 @@ class UnitCountTest {
             assertThrows(IllegalArgumentException.class, () -> UnitCount.of(5, 10, 20));
             assertThrows(IllegalArgumentException.class, () -> UnitCount.of(25, 10, 20));
             assertThrows(IllegalArgumentException.class, () -> UnitCount.fromItemWire(-1, "1.4k"));
-            assertThrows(IllegalArgumentException.class, () -> UnitCount.fromCoinWire(-1, 10.0, AbbreviationScale.THOUSAND));
-            assertThrows(IllegalArgumentException.class, () -> UnitCount.fromCoinWire(10, 0.0, AbbreviationScale.THOUSAND));
+            assertThrows(IllegalArgumentException.class, () -> UnitCount.fromCoinWire(-1, 10.0, NumberScale.THOUSAND));
+            assertThrows(IllegalArgumentException.class, () -> UnitCount.fromCoinWire(10, 0.0, NumberScale.THOUSAND));
             assertThrows(IllegalArgumentException.class, () -> UnitCount.fromCoinWire(10, Double.NaN, null));
             assertThrows(IllegalArgumentException.class, () -> UnitCount.exact(10).clampMax(-1));
         }
@@ -190,7 +190,7 @@ class UnitCountTest {
         @Test
         @DisplayName("parses coin wire bounds for abbreviated and unabbreviated bands")
         void parsesCoinWireBounds() {
-            UnitCount scaledCoins = UnitCount.fromCoinWire(200, 10.0, AbbreviationScale.THOUSAND);
+            UnitCount scaledCoins = UnitCount.fromCoinWire(200, 10.0, NumberScale.THOUSAND);
             assertEquals(195, scaledCoins.min());
             assertEquals(209, scaledCoins.max());
             assertTrue(scaledCoins.contains(204));

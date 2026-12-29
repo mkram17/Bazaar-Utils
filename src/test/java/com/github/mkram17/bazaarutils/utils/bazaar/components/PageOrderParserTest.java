@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixt
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
@@ -221,7 +221,7 @@ class PageOrderParserTest {
             UnitCount claimable = parsed.getFirst().claimable();
             assertTrue(claimable.isTruncated());
             int expectedAmount = (int) Math.round(9_800.0 / 9.875);
-            assertEquals(UnitCount.fromCoinWire(expectedAmount, 9.875, AbbreviationScale.THOUSAND), claimable);
+            assertEquals(UnitCount.fromCoinWire(expectedAmount, 9.875, NumberScale.THOUSAND), claimable);
         }
 
         @Test
@@ -238,7 +238,7 @@ class PageOrderParserTest {
             assertEquals(1, parsed.size());
             UnitCount claimable = parsed.getFirst().claimable();
             assertTrue(claimable.isTruncated());
-            assertEquals(UnitCount.fromCoinWire(1_000, 9.5, AbbreviationScale.THOUSAND), claimable);
+            assertEquals(UnitCount.fromCoinWire(1_000, 9.5, NumberScale.THOUSAND), claimable);
         }
 
         @Test
