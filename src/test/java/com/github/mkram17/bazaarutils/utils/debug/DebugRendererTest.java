@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("unit")
@@ -189,6 +190,38 @@ class DebugRendererTest {
                   - Other items: 10x (250 coins)""";
 
         assertEquals(expected, document.toPlainBody());
+    }
+
+    @Test
+    void debugBuilderSupportsDynamicTitlesConditionalFieldsSectionsListsAndActionLinks() {
+        int count = 3;
+        DebugDocument.ActionLink inspect = DebugDocument.ActionLink.runCommand(
+                "[inspect]", "/bu debug bazaarutils:screen/orders scr-1", "Inspect screen");
+
+        DebugDocument doc = DebugBuilder.build("Initial", dump -> {
+            dump.title("Dynamic Title");
+            dump.field("Name", "alpha");
+            dump.section("Details", section -> section.field("Count", count));
+            dump.list("Empty", List.of());
+            dump.list("Items", "empty", list ->
+                    list.item("entry-1", inspect, children -> children.field("Ok", true)));
+        });
+
+        String expected = """
+                # Dynamic Title
+                Name: alpha
+                Details:
+                  Count: 3
+                Empty:
+                  - none
+                Items:
+                  - entry-1
+                    Ok: true""";
+
+        assertEquals(expected, doc.toPlainBody());
+        DebugDocument.Node.ItemList itemsNode = (DebugDocument.Node.ItemList) doc.nodes().get(3);
+        assertNotNull(itemsNode.items().getFirst().action());
+        assertEquals("[inspect]", itemsNode.items().getFirst().action().label());
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────

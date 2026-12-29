@@ -33,6 +33,7 @@ public final class ProductInfoFixture implements AutoCloseable, BeforeEachCallba
     private boolean delegateStacksToDisplayName;
     private boolean defaultAnyProductId;
     private boolean defaultAnyDisplayName;
+    private int stackLookupCount;
 
     public ProductInfoFixture() {
         this(true);
@@ -106,10 +107,20 @@ public final class ProductInfoFixture implements AutoCloseable, BeforeEachCallba
         return this;
     }
 
+    public int stackLookupCount() {
+        return stackLookupCount;
+    }
+
+    public @NotNull ProductInfoFixture resetStackLookupCount() {
+        this.stackLookupCount = 0;
+        return this;
+    }
+
     public @NotNull ProductInfoFixture clear() {
         byId.clear();
         byLowerName.clear();
         byStack.clear();
+        stackLookupCount = 0;
         return this;
     }
 
@@ -157,6 +168,7 @@ public final class ProductInfoFixture implements AutoCloseable, BeforeEachCallba
     }
 
     private @NotNull Optional<ProductInfo> lookupByStack(@Nullable ItemStack stack) {
+        stackLookupCount++;
         if (stack == null || stack.isEmpty()) return Optional.empty();
         ProductInfo hit = byStack.get(stack);
         if (hit != null) return Optional.of(hit);

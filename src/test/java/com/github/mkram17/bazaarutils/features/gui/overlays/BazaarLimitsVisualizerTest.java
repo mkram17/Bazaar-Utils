@@ -7,10 +7,9 @@ import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.config.features.gui.OverlaysConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.core.compat.CompatFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
-import com.mojang.authlib.GameProfile;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -26,25 +25,47 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("BazaarLimitsVisualizer")
 class BazaarLimitsVisualizerTest {
     @Nested
     @Tag("integration")
     @Tag("headless-runtime")
-    @DisplayName("createWidgets compat clearance")
+    @DisplayName("createWidgets")
     class CreateWidgetsCompatClearance {
         @Test
-        void bazaarLimitsVisualizerUsesDefaultClearanceOrActiveCompat() {
+        @DisplayName("createWidgets returns empty when disabled or screen dimensions are absent")
+        void createWidgetsReturnsEmptyWhenDisabledOrDimensionsAbsent() {
             try (FabricRuntimeFixture fabric = new FabricRuntimeFixture();
                  TestEventBusFixture eventBus = new TestEventBusFixture();
                  OverlaysConfigFixture overlays = new OverlaysConfigFixture();
-                 MockedStatic<Minecraft> minecraftMock = Mockito.mockStatic(Minecraft.class, Mockito.withSettings().strictness(Strictness.LENIENT));
-                 MockedStatic<WidgetManager> widgetManager = Mockito.mockStatic(WidgetManager.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
-                Minecraft client = Mockito.mock(Minecraft.class);
-                Mockito.when(client.getGameProfile())
-                        .thenReturn(new GameProfile(UUID.fromString("00000000-0000-0000-0000-000000000001"), "TestPlayer"));
-                minecraftMock.when(Minecraft::getInstance).thenReturn(client);
+                 MockedStatic<WidgetManager> widgetManager = Mockito.mockStatic(
+                         WidgetManager.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
+                BazaarLimitsVisualizer visualizer = new BazaarLimitsVisualizer(
+                        CompatFixtures.registry(List.of(), Map.of()));
+
+                overlays.setBazaarLimitsVisualizerEnabled(false);
+                assertTrue(visualizer.createWidgets().isEmpty());
+
+                overlays.setBazaarLimitsVisualizerEnabled(true);
+                widgetManager.when(() -> WidgetManager.getScreenDimensions(BazaarScreenType.MAIN_PAGE))
+                        .thenReturn(Optional.empty());
+                assertTrue(visualizer.createWidgets().isEmpty());
+            }
+        }
+
+        @Test
+        @DisplayName("createWidgets applies default clearance or max active ContainerTopClearanceCompat")
+        void bazaarLimitsVisualizerUsesDefaultClearanceOrActiveCompat() {
+            UUID playerId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+            try (FabricRuntimeFixture fabric = new FabricRuntimeFixture();
+                 TestEventBusFixture eventBus = new TestEventBusFixture();
+                 OverlaysConfigFixture overlays = new OverlaysConfigFixture();
+                 MinecraftClientFixture minecraft = new MinecraftClientFixture();
+                 MockedStatic<WidgetManager> widgetManager = Mockito.mockStatic(
+                         WidgetManager.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
+                minecraft.withGameProfile(() -> playerId, () -> "TestPlayer");
                 overlays.setBazaarLimitsVisualizerEnabled(true);
                 widgetManager.when(() -> WidgetManager.getScreenDimensions(BazaarScreenType.MAIN_PAGE))
                         .thenReturn(Optional.of(new WidgetManager.ScreenWidgetDimensions(100, 120, 176)));

@@ -24,12 +24,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -151,7 +153,6 @@ class OrderNotificationHandlerTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Position transitions and self-outbid policy")
     class PositionTransitions {
         @ParameterizedTest(name = "{0}")
@@ -215,7 +216,7 @@ class OrderNotificationHandlerTest {
             assertFalse(eviction.routeKeyFilter().test(ignoreSelf.ruleId()));
         }
 
-        Stream<TransitionCase> transitionCases() {
+        static Stream<TransitionCase> transitionCases() {
             var sole = NotificationFixtures.soleTopOfBook(64);
             var sharedSelf = NotificationFixtures.sharedTopWithSelf(64, 128, 2);
             var sharedExternal = NotificationFixtures.sharedTopWithExternal(64, 128, 2);
@@ -333,57 +334,76 @@ class OrderNotificationHandlerTest {
             assertFalse(eviction.topicFilter().test(OrderNotificationTopic.FILLED));
         }
 
-        @Test
-        @DisplayName("evicts open-order alerts on Cancelled and all alerts on terminal Claimed or Flipped")
-        void evictsBufferedAlertsOnCancelTerminalClaimAndFlip() {
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("evictionCases")
+        @DisplayName("evicts buffered alerts according to terminal lifecycle transition")
+        void evictsBufferedAlertsOnTerminalTransitions(EvictionCase testCase) {
             ProfileKey key = profile.requireActiveProfile();
+            Order order = testCase.order();
+            eventBus.post(testCase.eventFactory().apply(order, key));
 
+            if (testCase.expectedEvictedTopics().isEmpty()) {
+                assertTrue(engine.evictions().isEmpty(), "non-terminal event must not evict buffered alerts");
+                return;
+            }
+
+            assertEquals(1, engine.evictions().size());
+            var eviction = engine.evictions().getFirst();
+            assertEquals(order.id(), eviction.entityKey());
+            for (OrderNotificationTopic topic : OrderNotificationTopic.values()) {
+                assertEquals(
+                        testCase.expectedEvictedTopics().contains(topic),
+                        eviction.topicFilter().test(topic),
+                        () -> "Unexpected eviction filter result for " + topic
+                );
+            }
+        }
+
+        static Stream<EvictionCase> evictionCases() {
             Order cancelled = OrderFixtures.buy("ENCHANTED_DIAMOND")
                     .price(1200.0).amount(64).placedAt(BASE_TIME_MS)
                     .slot(OrderSlotPosition.Terminal.INSTANCE)
                     .status(new OrderStatus.Cancelled(BASE_TIME_MS + 20))
                     .build();
-            eventBus.post(new UserOrderEvent.Cancelled(cancelled, key));
-            assertEquals(1, engine.evictions().size());
-            var cancelEviction = engine.evictions().getFirst();
-            assertEquals(cancelled.id(), cancelEviction.entityKey());
-            assertTrue(cancelEviction.topicFilter().test(OrderNotificationTopic.OUTBID));
-            assertTrue(cancelEviction.topicFilter().test(OrderNotificationTopic.PARTIALLY_FILLED));
-            assertFalse(cancelEviction.topicFilter().test(OrderNotificationTopic.FILLED));
-            assertFalse(cancelEviction.topicFilter().test(OrderNotificationTopic.EXPIRED));
-
-            engine.clear();
             Order partialClaim = OrderFixtures.buy("ENCHANTED_DIAMOND")
                     .price(1200.0).amount(64).partiallyFilled(16, BASE_TIME_MS + 5).claimed(16).placedAt(BASE_TIME_MS).build();
-            eventBus.post(new UserOrderEvent.Claimed(partialClaim, 16, key));
-            assertTrue(engine.evictions().isEmpty(), "non-terminal Claimed must not evict buffered alerts");
-
             Order terminalClaim = OrderFixtures.buy("ENCHANTED_DIAMOND")
                     .price(1200.0).amount(64).fill(64).claimed(64).placedAt(BASE_TIME_MS)
                     .slot(OrderSlotPosition.Terminal.INSTANCE)
                     .status(new OrderStatus.Claimed(BASE_TIME_MS + 30))
                     .build();
-            eventBus.post(new UserOrderEvent.Claimed(terminalClaim, 64, key));
-            assertEquals(1, engine.evictions().size());
-            var claimEviction = engine.evictions().getFirst();
-            assertEquals(terminalClaim.id(), claimEviction.entityKey());
-            for (OrderNotificationTopic topic : OrderNotificationTopic.values()) {
-                assertTrue(claimEviction.topicFilter().test(topic));
-            }
-
-            engine.clear();
             Order flippedOrder = OrderFixtures.buy("ENCHANTED_DIAMOND")
                     .price(1200.0).amount(64).fill(64).claimed(64).placedAt(BASE_TIME_MS)
                     .slot(OrderSlotPosition.Terminal.INSTANCE)
                     .status(new OrderStatus.Claimed(BASE_TIME_MS + 40))
                     .build();
             Order newSell = OrderFixtures.sellOrder("ENCHANTED_DIAMOND", 1300.0, 64, BASE_TIME_MS + 40);
-            eventBus.post(new UserOrderEvent.Flipped(flippedOrder, newSell, key));
-            assertEquals(1, engine.evictions().size());
-            var flipEviction = engine.evictions().getFirst();
-            assertEquals(flippedOrder.id(), flipEviction.entityKey());
-            for (OrderNotificationTopic topic : OrderNotificationTopic.values()) {
-                assertTrue(flipEviction.topicFilter().test(topic));
+
+            Set<OrderNotificationTopic> openTopics = EnumSet.of(
+                    OrderNotificationTopic.COMPETITIVE,
+                    OrderNotificationTopic.MATCHED,
+                    OrderNotificationTopic.OUTBID,
+                    OrderNotificationTopic.PARTIALLY_FILLED
+            );
+            Set<OrderNotificationTopic> allTopics = EnumSet.allOf(OrderNotificationTopic.class);
+
+            return Stream.of(
+                    new EvictionCase("Cancelled evicts open-order topics", cancelled, UserOrderEvent.Cancelled::new, openTopics),
+                    new EvictionCase("Non-terminal Claimed evicts nothing", partialClaim, (o, k) -> new UserOrderEvent.Claimed(o, 16, k), Set.of()),
+                    new EvictionCase("Terminal Claimed evicts all topics", terminalClaim, (o, k) -> new UserOrderEvent.Claimed(o, 64, k), allTopics),
+                    new EvictionCase("Flipped evicts all topics", flippedOrder, (o, k) -> new UserOrderEvent.Flipped(o, newSell, k), allTopics)
+            );
+        }
+
+        record EvictionCase(
+                String label,
+                Order order,
+                BiFunction<Order, ProfileKey, UserOrderEvent> eventFactory,
+                Set<OrderNotificationTopic> expectedEvictedTopics
+        ) {
+            @Override
+            public String toString() {
+                return label;
             }
         }
     }

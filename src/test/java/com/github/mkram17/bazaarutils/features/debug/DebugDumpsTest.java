@@ -4,8 +4,6 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDocument;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.ActionLink;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.Node;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
@@ -25,7 +23,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -191,40 +188,6 @@ class DebugDumpsTest {
         DebugDocument historicalById = DebugDumps.buildForScreenId(entry, "scr-42");
         assertEquals("Bazaar Utils - Screen: Orders [scr-42]", historicalById.title());
         assertTrue(historicalById.toPlainBody().contains("Label: cached-orders"));
-    }
-
-    @Test
-    void debugBuilderSupportsDynamicTitlesConditionalFieldsSectionsListsAndActionLinks() {
-        int count = 3;
-        ActionLink inspect = ActionLink.runCommand("[inspect]", "/bu debug bazaarutils:screen/orders scr-1", "Inspect screen");
-
-        DebugDocument doc = DebugBuilder.build("Initial", dump -> {
-            dump.title("Dynamic Title");
-            dump.field("Name", "alpha");
-            dump.section("Details", section -> section.field("Count", count));
-            if (count > 10) {
-                dump.field("Skipped", "nope");
-            }
-            dump.list("Empty", List.of());
-            dump.list("Items", "empty", list ->
-                    list.item("entry-1", inspect, children -> children.field("Ok", true)));
-        });
-
-        String expected = """
-                # Dynamic Title
-                Name: alpha
-                Details:
-                  Count: 3
-                Empty:
-                  - none
-                Items:
-                  - entry-1
-                    Ok: true""";
-
-        assertEquals(expected, doc.toPlainBody());
-        Node.ItemList itemsNode = (Node.ItemList) doc.nodes().get(3);
-        assertNotNull(itemsNode.items().getFirst().action());
-        assertEquals("[inspect]", itemsNode.items().getFirst().action().label());
     }
 
     @Test
