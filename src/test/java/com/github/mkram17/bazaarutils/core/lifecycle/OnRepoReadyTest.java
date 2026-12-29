@@ -14,7 +14,7 @@ import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
 import tech.thatgravyboat.repolib.api.RepoAPI;
 import tech.thatgravyboat.repolib.api.RepoStatus;
-import tech.thatgravyboat.skyblockapi.api.events.misc.RepoStatusEvent;
+import tech.thatgravyboat.skyblockapi.api.events.repo.RepoEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,10 +57,8 @@ class OnRepoReadyTest {
             ));
             dispatcher.onModuleInit();
 
-            RepoStatusEvent failedEvent = Mockito.mock(RepoStatusEvent.class);
-            Mockito.when(failedEvent.getStatus()).thenReturn(RepoStatus.FAILED);
-            RepoStatusEvent successEvent = Mockito.mock(RepoStatusEvent.class);
-            Mockito.when(successEvent.getStatus()).thenReturn(RepoStatus.SUCCESS);
+            RepoEvent.Status failedEvent = new RepoEvent.Status(RepoStatus.FAILED);
+            RepoEvent.Status successEvent = new RepoEvent.Status(RepoStatus.SUCCESS);
 
             // onModuleInit() subscribes on BazaarUtils.EVENT_BUS (bound to TestEventBusFixture's delegating bus).
             BazaarUtils.EVENT_BUS.post(failedEvent, null, null);

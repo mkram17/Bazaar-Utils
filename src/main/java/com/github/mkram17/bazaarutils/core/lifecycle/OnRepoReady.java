@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.repolib.api.RepoAPI;
 import tech.thatgravyboat.repolib.api.RepoStatus;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-import tech.thatgravyboat.skyblockapi.api.events.misc.RepoStatusEvent;
+import tech.thatgravyboat.skyblockapi.api.events.repo.RepoEvent;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,7 +26,7 @@ public interface OnRepoReady {
     }
 
     /**
-     * Subscribes to {@link RepoStatusEvent} first and then checks {@link RepoAPI#isInitialized()}
+     * Subscribes to {@link RepoEvent.Status} first and then checks {@link RepoAPI#isInitialized()}
      * (preventing lost-wakeup races), always marshaling {@link OnRepoReady} execution onto
      * {@link Minecraft#execute(Runnable)} so hooks never fire synchronously mid-{@code LATE_INIT}.
      */
@@ -91,7 +91,7 @@ public interface OnRepoReady {
             }
 
             @Subscription
-            public void onRepoStatus(@NotNull RepoStatusEvent event) {
+            public void onRepoStatus(@NotNull RepoEvent.Status event) {
                 if (event.getStatus() != RepoStatus.SUCCESS) {
                     LOG.warn("SkyblockAPI repo did not load successfully (status: {}); continuing with repo-ready hooks anyway.",
                             event.getStatus());

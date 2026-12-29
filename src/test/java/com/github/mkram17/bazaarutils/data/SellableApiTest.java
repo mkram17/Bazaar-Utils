@@ -230,9 +230,9 @@ class SellableApiTest {
             ItemStack arrivedMithril = ItemInfoFixtures.itemStack("Mithril");
             ItemStack arrivedFig = ItemInfoFixtures.itemStack("Fig Log");
             ItemStack arrivedNoOrders = ItemInfoFixtures.itemStack("No Orders Item");
-            eventBus.post(new PlayerInventoryChangeEvent(main.playerSlot(mainScreen, 2), arrivedMithril));
-            eventBus.post(new PlayerInventoryChangeEvent(main.playerSlot(mainScreen, 3), arrivedFig));
-            eventBus.post(new PlayerInventoryChangeEvent(main.playerSlot(mainScreen, 4), arrivedNoOrders));
+            eventBus.post(new PlayerInventoryChangeEvent(main.playerSlot(mainScreen, 2), arrivedMithril, ItemStack.EMPTY));
+            eventBus.post(new PlayerInventoryChangeEvent(main.playerSlot(mainScreen, 3), arrivedFig, ItemStack.EMPTY));
+            eventBus.post(new PlayerInventoryChangeEvent(main.playerSlot(mainScreen, 4), arrivedNoOrders, ItemStack.EMPTY));
 
             assertEquals(Optional.of(TransactionType.INSTANT_SELL), SellableAPI.Targets.get(arrivedMithril));
             assertEquals(Optional.of(TransactionType.INSTANT_SELL), SellableAPI.Targets.get(arrivedFig));
