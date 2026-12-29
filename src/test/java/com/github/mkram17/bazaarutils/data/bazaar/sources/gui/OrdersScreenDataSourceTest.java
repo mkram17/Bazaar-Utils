@@ -37,6 +37,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -1005,6 +1006,36 @@ class OrdersScreenDataSourceTest extends OrderDataSourceTestBase {
             assertTrue(screen.renderedOrders().isOpen());
             assertEquals(order, screen.renderedOrders().get(19));
             assertEquals(1, screen.renderedOrders().orders().size());
+        }
+
+        @Test
+        @DisplayName("Reads event authoritative container even when live container slots are emptied by local clicks")
+        void readsSnapshotWhenLiveSlotsAreEmptied() {
+            String displayName = "Snapshot Test Mithril";
+            registerProduct("MITHRIL", displayName);
+
+            ItemInfo orderItem = ItemInfoFixtures.itemInfo(
+                    19,
+                    "BUY " + displayName,
+                    "Order amount: 1,000x",
+                    "Filled: 400/1,000 (40%)",
+                    "Price per unit: 12.5 coins",
+                    "You have 150 items to claim!",
+                    "Expires in 10h!",
+                    "Vendors:",
+                    "- 400x [MVP+] ZavenLoth 1h ago");
+
+            StubContainer authoritative = StubContainer.chest(6).put(19, orderItem.itemStack());
+            StubContainer live = StubContainer.chest(6).put(19, orderItem.itemStack().copy());
+            ContainerScreen containerScreen = live.asContainerScreen();
+
+            live.setItem(19, ItemStack.EMPTY);
+
+            screen.setCurrentScreen(containerScreen, BazaarScreenType.ORDERS_PAGE);
+            eventBus.post(live.loadedEvent(containerScreen, BazaarScreenType.ORDERS_PAGE, authoritative, "Bazaar Orders"));
+
+            assertEquals(1, orders().size());
+            assertEquals(19, ((OrderSlotPosition.OnScreen) orders().getFirst().slotPosition()).slot());
         }
     }
 

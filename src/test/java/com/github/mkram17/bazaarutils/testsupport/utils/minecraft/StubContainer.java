@@ -159,6 +159,15 @@ public final class StubContainer extends SimpleContainer {
             @Nullable ScreenType type,
             @NotNull String title
     ) {
+        return loadedEvent(screen, type, this, title);
+    }
+
+    public @NotNull ContainerLoadedEvent loadedEvent(
+            @NotNull ContainerScreen screen,
+            @Nullable ScreenType type,
+            @NotNull Container backingContainer,
+            @NotNull String title
+    ) {
         List<Slot> containerSlots = new ArrayList<>();
         List<Slot> playerSlots = new ArrayList<>();
         for (Slot slot : screen.getMenu().slots) {
@@ -169,7 +178,7 @@ public final class StubContainer extends SimpleContainer {
             }
         }
 
-        return new ContainerLoadedEvent(screen, type, this, Component.literal(title), containerSlots, playerSlots);
+        return new ContainerLoadedEvent(screen, type, backingContainer, Component.literal(title), containerSlots, playerSlots);
     }
 
     public @NotNull ActionBuilder action(@NotNull Slot slot) {
@@ -227,7 +236,8 @@ public final class StubContainer extends SimpleContainer {
     private @NotNull ContainerScreen createContainerScreen(
             @Nullable Inventory playerInventory,
             int containerId,
-            @NotNull ItemStack carried
+            @NotNull ItemStack carried,
+            @Nullable Component title
     ) {
         ChestMenu menu = Mockito.mock(ChestMenu.class, Mockito.withSettings().stubOnly());
         Mockito.when(menu.getContainer()).thenReturn(this);
@@ -263,6 +273,9 @@ public final class StubContainer extends SimpleContainer {
 
         ContainerScreen screen = Mockito.mock(ContainerScreen.class, Mockito.withSettings().stubOnly());
         Mockito.when(screen.getMenu()).thenReturn(menu);
+        if (title != null) {
+            Mockito.when(screen.getTitle()).thenReturn(title);
+        }
 
         return screen;
     }
@@ -276,6 +289,7 @@ public final class StubContainer extends SimpleContainer {
         private @Nullable Inventory playerInventory;
         private int containerId = 1;
         private @NotNull ItemStack carried = ItemStack.EMPTY;
+        private @Nullable Component title;
 
         private ScreenBuilder(@NotNull StubContainer container) {
             this.container = container;
@@ -296,8 +310,17 @@ public final class StubContainer extends SimpleContainer {
             return this;
         }
 
+        public @NotNull ScreenBuilder title(@NotNull String title) {
+            return title(Component.literal(title));
+        }
+
+        public @NotNull ScreenBuilder title(@NotNull Component title) {
+            this.title = title;
+            return this;
+        }
+
         public @NotNull ContainerScreen build() {
-            return container.createContainerScreen(playerInventory, containerId, carried);
+            return container.createContainerScreen(playerInventory, containerId, carried, title);
         }
     }
 
