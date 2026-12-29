@@ -1,15 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
-import com.github.mkram17.bazaarutils.core.module.RegistrationScope;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
+import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
-import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,15 +17,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.AdditionalAnswers;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.quality.Strictness;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
 import java.io.IOException;
@@ -41,13 +34,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@Tag("unit")
+@Tag("integration")
+@Tag("headless-runtime")
 @DisplayName("ProfileStorage — active-profile storage and ProfileIdentity")
-@ExtendWith(MockitoExtension.class)
 class ProfileStorageTest {
     private static final Codec<List<String>> LIST_CODEC = Codec.STRING.listOf()
             .xmap(ArrayList::new, List::copyOf);
@@ -58,59 +50,37 @@ class ProfileStorageTest {
 
     @Order(2)
     @RegisterExtension
+    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
+
+    @Order(3)
+    @RegisterExtension
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();
+
+    @Order(4)
+    @RegisterExtension
+    final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
 
     private final AtomicReference<@Nullable UUID> activePlayerUuid = new AtomicReference<>();
     private final List<UUID> createdPlayerUuids = new ArrayList<>();
-
-    private ProfileStorage.Listener profileListener;
-
-    private @Nullable MockedStatic<RegistrationScope> registrationScopeMock;
-    private @Nullable MockedStatic<Minecraft> minecraftMock;
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeEach
     void setUp() {
-        try {
-            registrationScopeMock = Mockito.mockStatic(
-                    RegistrationScope.class,
-                    Mockito.withSettings().strictness(Strictness.LENIENT));
-            registrationScopeMock.when(() -> RegistrationScope.wrap(any(), any()))
-                    .thenAnswer(AdditionalAnswers.answerVoid((Object instance, Runnable action) -> {}));
-
-            GameProfile gameProfile = mock(GameProfile.class);
-            Mockito.lenient().when(gameProfile.id()).thenAnswer(invocation -> activePlayerUuid.get());
-
-            Minecraft minecraft = mock(Minecraft.class);
-            Mockito.lenient().when(minecraft.getGameProfile()).thenReturn(gameProfile);
-
-            minecraftMock = Mockito.mockStatic(
-                    Minecraft.class,
-                    Mockito.withSettings().strictness(Strictness.LENIENT));
-            minecraftMock.when(Minecraft::getInstance).thenReturn(minecraft);
-
-            profileListener = new ProfileStorage.Listener();
-            switchProfile(null);
-        } catch (Throwable failure) {
-            closeStatics();
-            throw failure;
-        }
+        minecraft.withGameProfile(activePlayerUuid::get, () -> "TestPlayer");
+        eventBus.register(new ProfileStorage.Listener());
+        switchProfile(null);
     }
 
     @AfterEach
     void tearDown() {
-        try {
-            ProfileStorage.flushAll();
-            switchProfile(null);
-            activePlayerUuid.set(null);
-            for (UUID playerUuid : createdPlayerUuids) {
-                deleteRecursively(DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()));
-            }
-            createdPlayerUuids.clear();
-        } finally {
-            closeStatics();
+        ProfileStorage.flushAll();
+        switchProfile(null);
+        activePlayerUuid.set(null);
+        for (UUID playerUuid : createdPlayerUuids) {
+            deleteRecursively(DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()));
         }
+        createdPlayerUuids.clear();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
@@ -341,16 +311,6 @@ class ProfileStorageTest {
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
-    private void closeStatics() {
-        if (minecraftMock != null && !minecraftMock.isClosed()) {
-            minecraftMock.close();
-        }
-        minecraftMock = null;
-        if (registrationScopeMock != null && !registrationScopeMock.isClosed()) {
-            registrationScopeMock.close();
-        }
-        registrationScopeMock = null;
-    }
 
     private UUID newPlayerUuid() {
         UUID playerUuid = UUID.randomUUID();
@@ -361,13 +321,7 @@ class ProfileStorageTest {
     private void switchProfile(@Nullable String profileName) {
         ProfileChangeEvent event = mock(ProfileChangeEvent.class);
         when(event.getName()).thenReturn(profileName);
-        try {
-            var method = ProfileStorage.Listener.class.getDeclaredMethod("onProfileSwitch", ProfileChangeEvent.class);
-            method.setAccessible(true);
-            method.invoke(profileListener, event);
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Failed to invoke ProfileStorage.Listener#onProfileSwitch", exception);
-        }
+        eventBus.post(event, null);
     }
 
     private static Path storagePath(UUID playerUuid, String profileName, String fileName) {

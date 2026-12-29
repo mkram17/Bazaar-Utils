@@ -60,14 +60,6 @@ public final class RequestFixtures {
         return place(confirmation).at(ts).build();
     }
 
-    public static @NotNull OrderRequest.Claim claimReq(
-            @NotNull Order target,
-            @NotNull OptionalInt projectedClaim,
-            long ts
-    ) {
-        return claim(target).projected(projectedClaim).at(ts).build();
-    }
-
     public static @NotNull OrderRequest.Cancel cancelReq(@NotNull Order target, long ts) {
         return cancel(target).at(ts).build();
     }
@@ -78,18 +70,6 @@ public final class RequestFixtures {
             long ts
     ) {
         return cancel(target).hint(hint).at(ts).build();
-    }
-
-    public static @NotNull OrderRequest.Flip flipReq(@NotNull Order targetBuy, double sellPrice, long ts) {
-        return flip(targetBuy).sellPrice(sellPrice).at(ts).build();
-    }
-
-    public static @NotNull OrderRequest.Flip flipReq(
-            @NotNull Order targetBuy,
-            @NotNull TransactionConfirmationParser.ParsedFlipPrice.Submitted priceInput,
-            long ts
-    ) {
-        return flip(targetBuy).priceInput(priceInput).at(ts).build();
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────

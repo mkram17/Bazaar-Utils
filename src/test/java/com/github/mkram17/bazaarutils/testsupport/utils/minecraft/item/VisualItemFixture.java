@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item;
 
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
 import net.minecraft.core.component.DataComponentPatch;
@@ -63,29 +64,35 @@ public final class VisualItemFixture implements AutoCloseable, BeforeEachCallbac
         MockedStatic<VisualItemAccessorKt> mock = Mockito.mockStatic(
                 VisualItemAccessorKt.class,
                 Mockito.withSettings().strictness(Strictness.LENIENT));
-        mock.when(() -> VisualItemAccessorKt.getVisualItem(any(ItemStack.class)))
-                .thenAnswer(invocation -> visualByOriginal.get(invocation.getArgument(0, ItemStack.class)));
-        mock.when(() -> VisualItemAccessorKt.getClickAction(any(ItemStack.class)))
-                .thenAnswer(invocation -> clickActionByStack.get(invocation.getArgument(0, ItemStack.class)));
-        mock.when(() -> VisualItemAccessorKt.replaceVisually(any(ItemStack.class), nullable(ItemStack.class)))
-                .thenAnswer(invocation -> {
-                    ItemStack original = invocation.getArgument(0, ItemStack.class);
-                    ItemStack visual = invocation.getArgument(1, ItemStack.class);
-                    if (visual == null) {
-                        removeVisual(original);
-                    } else {
-                        visualByOriginal.put(original, visual);
-                    }
-                    return null;
-                });
-        mock.when(() -> VisualItemAccessorKt.replaceVisually(any(ItemStack.class), any(Function1.class)))
-                .thenAnswer(invocation -> {
-                    ItemStack original = invocation.getArgument(0, ItemStack.class);
-                    Function1<ItemBuilder, Unit> init = invocation.getArgument(1, Function1.class);
-                    recordBuilderReplacement(original, init);
-                    return null;
-                });
         this.visualItemMock = mock;
+        try {
+            mock.when(() -> VisualItemAccessorKt.getVisualItem(any(ItemStack.class)))
+                    .thenAnswer(invocation -> visualByOriginal.get(invocation.getArgument(0, ItemStack.class)));
+            mock.when(() -> VisualItemAccessorKt.getClickAction(any(ItemStack.class)))
+                    .thenAnswer(invocation -> clickActionByStack.get(invocation.getArgument(0, ItemStack.class)));
+            mock.when(() -> VisualItemAccessorKt.replaceVisually(any(ItemStack.class), nullable(ItemStack.class)))
+                    .thenAnswer(invocation -> {
+                        ItemStack original = invocation.getArgument(0, ItemStack.class);
+                        ItemStack visual = invocation.getArgument(1, ItemStack.class);
+                        if (visual == null) {
+                            removeVisual(original);
+                        } else {
+                            visualByOriginal.put(original, visual);
+                        }
+                        return null;
+                    });
+            mock.when(() -> VisualItemAccessorKt.replaceVisually(any(ItemStack.class), any(Function1.class)))
+                    .thenAnswer(invocation -> {
+                        ItemStack original = invocation.getArgument(0, ItemStack.class);
+                        Function1<ItemBuilder, Unit> init = invocation.getArgument(1, Function1.class);
+                        recordBuilderReplacement(original, init);
+                        return null;
+                    });
+        } catch (Throwable failure) {
+            this.visualItemMock = null;
+            if (!mock.isClosed()) mock.close();
+            throw failure;
+        }
     }
 
     public @NotNull VisualItemFixture setVisualItem(@NotNull ItemStack original, @Nullable ItemStack visual) {
@@ -103,10 +110,6 @@ public final class VisualItemFixture implements AutoCloseable, BeforeEachCallbac
 
     public @Nullable ItemStack visualOf(@NotNull ItemStack original) {
         return visualByOriginal.get(original);
-    }
-
-    public @Nullable ClickConsumer clickAction(@NotNull ItemStack stack) {
-        return clickActionByStack.get(stack);
     }
 
     public void clear() {
@@ -132,9 +135,7 @@ public final class VisualItemFixture implements AutoCloseable, BeforeEachCallbac
         MockedStatic<VisualItemAccessorKt> activeMock = visualItemMock;
         visualItemMock = null;
         clear();
-        if (activeMock != null && !activeMock.isClosed()) {
-            activeMock.close();
-        }
+        FixtureCleanup.closeSafely(activeMock);
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────

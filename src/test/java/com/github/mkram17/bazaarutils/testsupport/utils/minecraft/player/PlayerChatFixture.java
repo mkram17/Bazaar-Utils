@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player;
 
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -62,16 +63,18 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
         MockedStatic<PlayerChat> mock = Mockito.mockStatic(
                 PlayerChat.class,
                 Mockito.withSettings().strictness(Strictness.LENIENT));
-        wireRecordingAnswers(mock);
         this.chatMock = mock;
+        try {
+            wireRecordingAnswers(mock);
+        } catch (Throwable failure) {
+            this.chatMock = null;
+            if (!mock.isClosed()) mock.close();
+            throw failure;
+        }
     }
 
     public @NotNull List<InfoCall> infoMessages() {
         return List.copyOf(infoMessages);
-    }
-
-    public @NotNull List<WarnCall> warnMessages() {
-        return List.copyOf(warnMessages);
     }
 
     public @NotNull List<ThrottledWarnCall> throttledWarnings() {
@@ -110,12 +113,6 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
 
     public void assertNoInfo() {
         assertTrue(infoMessages.isEmpty(), () -> "Expected no PlayerChat.info calls but recorded: " + infoMessages);
-    }
-
-    public void assertNoWarnings() {
-        assertTrue(
-                warnMessages.isEmpty() && throttledWarnings.isEmpty(),
-                () -> "Expected no PlayerChat warnings but recorded: warn=" + warnMessages + ", throttled=" + throttledWarnings);
     }
 
     public void assertNoErrors() {
@@ -161,9 +158,7 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
         MockedStatic<PlayerChat> activeMock = chatMock;
         chatMock = null;
         clear();
-        if (activeMock != null && !activeMock.isClosed()) {
-            activeMock.close();
-        }
+        FixtureCleanup.closeSafely(activeMock);
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────

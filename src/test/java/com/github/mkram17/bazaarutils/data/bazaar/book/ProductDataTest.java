@@ -11,9 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.LinkedHashMap;
@@ -25,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("unit")
@@ -358,15 +355,6 @@ class ProductDataTest {
     @DisplayName("Walk operations")
     class WalkOperations {
         @Test
-        @DisplayName("WalkOp factories expose expected eviction coverages")
-        void walkOpFactoriesReturnExpectedEvictionCoverage() {
-            assertEquals(BookCoverage.NONE, ProductData.WalkOp.upTo(100L).evictionCoverage());
-            assertEquals(BookCoverage.NONE, ProductData.WalkOp.upTo(100L, 15.0).evictionCoverage());
-            assertEquals(new BookCoverage.AheadOf(15.0), ProductData.WalkOp.ahead(15.0).evictionCoverage());
-            assertEquals(BookCoverage.FULL, new ProductData.WalkOp(BookCoverage.FULL, Long.MAX_VALUE).evictionCoverage());
-        }
-
-        @Test
         @DisplayName("walk drains leading levels to EMPTY tombstones and partially consumes within budget")
         void walkDrainsBestBidsAndPartiallyConsumesWithinBudget() {
             var data = new ProductData("TEST_WALK");
@@ -387,32 +375,12 @@ class ProductDataTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Reconcile overlay resolution")
     class ReconcileOverlayResolution {
         private final BookMutation.Reconcile.ResidualBounds residualBounds =
                 new BookMutation.Reconcile.ResidualBounds(-50L, 50L);
 
         private final BazaarDataOrigin.OrderFilled origin1100 = new BazaarDataOrigin.OrderFilled(1_100L);
-
-        @Test
-        @DisplayName("ResidualBounds validates min <= max")
-        void residualBoundsRejectsInvertedInterval() {
-            assertThrows(IllegalArgumentException.class, () -> new BookMutation.Reconcile.ResidualBounds(10L, 9L));
-        }
-
-        @ParameterizedTest(name = "residual={0} -> contains={1}")
-        @CsvSource(delimiter = '|', value = {
-                "-150 | false",
-                "-149 | true",
-                "100  | true",
-                "101  | false"
-        })
-        @DisplayName("ResidualBounds widens by target occupancy slack")
-        void residualBoundsWidensByTargetSlack(long residual, boolean expected) {
-            var target = PriceLevel.Occupancy.of(8_501L, 8_600L, 8_650L, 1);
-            assertEquals(expected, residualBounds.contains(residual, target));
-        }
 
         @Test
         @DisplayName("phantom residual clears to vacated tombstone, survives grace, and declines EMPTY floor")

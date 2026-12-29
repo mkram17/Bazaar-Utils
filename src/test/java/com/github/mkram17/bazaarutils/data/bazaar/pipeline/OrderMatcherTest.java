@@ -15,7 +15,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -26,15 +25,14 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("OrderMatcher")
 class OrderMatcherTest {
+
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Fill matching")
     class FillMatching {
         @ParameterizedTest(name = "{0}")
-        @MethodSource("fillCases")
+        @MethodSource("com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderMatcherTest#fillCases")
         @DisplayName("applies priority, FIFO tiebreak, and attribution rules")
         void matchFillAppliesPriorityAndAttributionRules(FillCase testCase) {
             var result = OrderMatcher.matchFill(
@@ -48,102 +46,9 @@ class OrderMatcherTest {
                 assertEquals(testCase.expectedCount() > 1, match.isAmbiguous());
             }
         }
-
-        Stream<FillCase> fillCases() {
-            var unknownPriceBuy = OrderFixtures.buy("MITHRIL")
-                    .unknownPrice()
-                    .amount(100)
-                    .slot(OrderSlotPosition.Unknown.INSTANCE)
-                    .placedAt(100L)
-                    .build();
-            var lowBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 100, 100L);
-            var highFreshBuy = OrderFixtures.buyOrder("MITHRIL", 12.0, 100, 300L);
-            var highOlderBuy = OrderFixtures.buyOrder("MITHRIL", 12.0, 100, 200L);
-            var highPartialBuy = OrderFixtures.buy("MITHRIL").price(12.0).amount(100).partiallyFilled(40, 500L).placedAt(500L).build();
-            var expiredSameSize = OrderFixtures.buy("MITHRIL").price(15.0).amount(100).placedAt(50L).expiredAt(90L).build();
-            var selfInCoop = OrderFixtures.withAttribution(
-                    OrderFixtures.buyOrder("MITHRIL", 12.0, 100, 150L),
-                    OrderAttribution.SelfInCoop.INSTANCE);
-            var coopUnknown = OrderFixtures.buy("MITHRIL").price(12.0).amount(100).placedAt(100L).unknownCoopPeer().build();
-            var coopAlice = OrderFixtures.buy("MITHRIL").price(12.0).amount(100).placedAt(200L).coopPeer("Alice").build();
-            var coopBob = OrderFixtures.buy("MITHRIL").price(12.0).amount(100).placedAt(100L).coopPeer("Bob").build();
-
-            var lowAsk = OrderFixtures.sellOrder("MITHRIL", 20.0, 100, 300L);
-            var highAsk = OrderFixtures.sellOrder("MITHRIL", 25.0, 100, 100L);
-
-            return Stream.of(
-                    FillCase.matched(
-                            "BUY priority picks known price over unknown, highest bid, partial progress before FIFO",
-                            List.of(unknownPriceBuy, lowBuy, highFreshBuy, highOlderBuy, highPartialBuy, expiredSameSize),
-                            "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.Self.INSTANCE,
-                            highPartialBuy.id(), 5),
-                    FillCase.matched(
-                            "BUY FIFO tiebreaks identical price and fill progress by oldest placedAt",
-                            List.of(highFreshBuy, highOlderBuy),
-                            "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.Self.INSTANCE,
-                            highOlderBuy.id(), 2),
-                    FillCase.matched(
-                            "SELL priority picks lowest ask",
-                            List.of(highAsk, lowAsk),
-                            "MITHRIL", TransactionType.SELL_OFFER, 100, OrderAttribution.Self.INSTANCE,
-                            lowAsk.id(), 2),
-                    FillCase.matched(
-                            "Self fill never matches CoopPeer and matches SelfInCoop",
-                            List.of(coopUnknown, coopAlice, selfInCoop),
-                            "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.Self.INSTANCE,
-                            selfInCoop.id(), 1),
-                    FillCase.matched(
-                            "CoopPeer.UNKNOWN never matches Self or SelfInCoop and matches CoopPeer",
-                            List.of(lowBuy, selfInCoop, coopAlice),
-                            "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.CoopPeer.UNKNOWN,
-                            coopAlice.id(), 1),
-                    FillCase.matched(
-                            "Named CoopPeer matches case-insensitively and excludes other named peers",
-                            List.of(coopBob, coopAlice),
-                            "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.CoopPeer.of("alice"),
-                            coopAlice.id(), 1),
-                    FillCase.matched(
-                            "Unknown-price open order matches when it is the sole candidate",
-                            List.of(unknownPriceBuy),
-                            "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.Self.INSTANCE,
-                            unknownPriceBuy.id(), 1),
-                    FillCase.noMatch(
-                            "Wrong volume returns empty",
-                            List.of(lowBuy),
-                            "MITHRIL", TransactionType.BUY_ORDER, 200, OrderAttribution.Self.INSTANCE)
-            );
-        }
-
-        record FillCase(
-                String label,
-                List<Order> storage,
-                String productId,
-                TransactionType tx,
-                int volume,
-                OrderAttribution attribution,
-                @Nullable UUID expectedOrderId,
-                int expectedCount
-        ) {
-            @Override public String toString() { return label; }
-
-            static FillCase matched(
-                    String label, List<Order> storage, String productId, TransactionType tx,
-                    int volume, OrderAttribution attribution, UUID expectedOrderId, int expectedCount
-            ) {
-                return new FillCase(label, storage, productId, tx, volume, attribution, expectedOrderId, expectedCount);
-            }
-
-            static FillCase noMatch(
-                    String label, List<Order> storage, String productId, TransactionType tx,
-                    int volume, OrderAttribution attribution
-            ) {
-                return new FillCase(label, storage, productId, tx, volume, attribution, null, 0);
-            }
-        }
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Claim matching")
     class ClaimMatching {
         @Test
@@ -170,7 +75,6 @@ class OrderMatcherTest {
         @Test
         @DisplayName("picks closest pricePerItem when matching against an implied price band")
         void matchClaimWithImpliedPricePicksClosestPricePerItem() {
-            var impliedRef = PriceInfo.implied(10.1, 10_000);
             var impliedBand = new PriceInfo.Implied(10.0, 10, 9.8, 10.2);
             var near = OrderFixtures.buy("FIG_LOG").price(10.0).amount(50).placedAt(200L).filledAt(200L).build();
             var edge = OrderFixtures.buy("FIG_LOG").price(10.2).amount(50).placedAt(100L).filledAt(200L).build();
@@ -178,12 +82,10 @@ class OrderMatcherTest {
                             List.of(edge, near), "FIG_LOG", TransactionType.BUY_ORDER, impliedBand, 50)
                     .orElseThrow();
             assertEquals(near.id(), impliedMatch.order().id());
-            assertNotNull(impliedRef);
         }
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Cancel matching")
     class CancelMatching {
         @Test
@@ -243,7 +145,6 @@ class OrderMatcherTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Flip matching")
     class FlipMatching {
         @Test
@@ -263,6 +164,103 @@ class OrderMatcherTest {
             assertEquals(exactBuy.id(), match.order().id());
             assertEquals(2, match.candidateCount());
             assertTrue(match.isAmbiguous());
+        }
+    }
+
+    // ── Method Sources ────────────────────────────────────────────────────
+
+    static Stream<FillCase> fillCases() {
+        var unknownPriceBuy = OrderFixtures.buy("MITHRIL")
+                .unknownPrice()
+                .amount(100)
+                .slot(OrderSlotPosition.Unknown.INSTANCE)
+                .placedAt(100L)
+                .build();
+        var lowBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 100, 100L);
+        var highFreshBuy = OrderFixtures.buyOrder("MITHRIL", 12.0, 100, 300L);
+        var highOlderBuy = OrderFixtures.buyOrder("MITHRIL", 12.0, 100, 200L);
+        var highPartialBuy = OrderFixtures.buy("MITHRIL").price(12.0).amount(100).partiallyFilled(40, 500L).placedAt(500L).build();
+        var expiredSameSize = OrderFixtures.buy("MITHRIL").price(15.0).amount(100).placedAt(50L).expiredAt(90L).build();
+        var selfInCoop = OrderFixtures.withAttribution(
+                OrderFixtures.buyOrder("MITHRIL", 12.0, 100, 150L),
+                OrderAttribution.SelfInCoop.INSTANCE);
+        var coopUnknown = OrderFixtures.buy("MITHRIL").price(12.0).amount(100).placedAt(100L).unknownCoopPeer().build();
+        var coopAlice = OrderFixtures.buy("MITHRIL").price(12.0).amount(100).placedAt(200L).coopPeer("Alice").build();
+        var coopBob = OrderFixtures.buy("MITHRIL").price(12.0).amount(100).placedAt(100L).coopPeer("Bob").build();
+
+        var lowAsk = OrderFixtures.sellOrder("MITHRIL", 20.0, 100, 300L);
+        var highAsk = OrderFixtures.sellOrder("MITHRIL", 25.0, 100, 100L);
+
+        return Stream.of(
+                FillCase.matched(
+                        "BUY priority picks known price over unknown, highest bid, partial progress before FIFO",
+                        List.of(unknownPriceBuy, lowBuy, highFreshBuy, highOlderBuy, highPartialBuy, expiredSameSize),
+                        "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.Self.INSTANCE,
+                        highPartialBuy.id(), 5),
+                FillCase.matched(
+                        "BUY FIFO tiebreaks identical price and fill progress by oldest placedAt",
+                        List.of(highFreshBuy, highOlderBuy),
+                        "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.Self.INSTANCE,
+                        highOlderBuy.id(), 2),
+                FillCase.matched(
+                        "SELL priority picks lowest ask",
+                        List.of(highAsk, lowAsk),
+                        "MITHRIL", TransactionType.SELL_OFFER, 100, OrderAttribution.Self.INSTANCE,
+                        lowAsk.id(), 2),
+                FillCase.matched(
+                        "Self fill never matches CoopPeer and matches SelfInCoop",
+                        List.of(coopUnknown, coopAlice, selfInCoop),
+                        "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.Self.INSTANCE,
+                        selfInCoop.id(), 1),
+                FillCase.matched(
+                        "CoopPeer.UNKNOWN never matches Self or SelfInCoop and matches CoopPeer",
+                        List.of(lowBuy, selfInCoop, coopAlice),
+                        "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.CoopPeer.UNKNOWN,
+                        coopAlice.id(), 1),
+                FillCase.matched(
+                        "Named CoopPeer matches case-insensitively and excludes other named peers",
+                        List.of(coopBob, coopAlice),
+                        "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.CoopPeer.of("alice"),
+                        coopAlice.id(), 1),
+                FillCase.matched(
+                        "Unknown-price open order matches when it is the sole candidate",
+                        List.of(unknownPriceBuy),
+                        "MITHRIL", TransactionType.BUY_ORDER, 100, OrderAttribution.Self.INSTANCE,
+                        unknownPriceBuy.id(), 1),
+                FillCase.noMatch(
+                        "Wrong volume returns empty",
+                        List.of(lowBuy),
+                        "MITHRIL", TransactionType.BUY_ORDER, 200, OrderAttribution.Self.INSTANCE)
+        );
+    }
+
+    record FillCase(
+            String label,
+            List<Order> storage,
+            String productId,
+            TransactionType tx,
+            int volume,
+            OrderAttribution attribution,
+            @Nullable UUID expectedOrderId,
+            int expectedCount
+    ) {
+        @Override
+        public String toString() {
+            return label;
+        }
+
+        static FillCase matched(
+                String label, List<Order> storage, String productId, TransactionType tx,
+                int volume, OrderAttribution attribution, UUID expectedOrderId, int expectedCount
+        ) {
+            return new FillCase(label, storage, productId, tx, volume, attribution, expectedOrderId, expectedCount);
+        }
+
+        static FillCase noMatch(
+                String label, List<Order> storage, String productId, TransactionType tx,
+                int volume, OrderAttribution attribution
+        ) {
+            return new FillCase(label, storage, productId, tx, volume, attribution, null, 0);
         }
     }
 }

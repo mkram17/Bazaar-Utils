@@ -7,15 +7,14 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.mixin.AccessorSkyBlockBazaarReply;
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,7 +26,6 @@ import static org.mockito.Mockito.when;
 
 @Tag("unit")
 @DisplayName("BazaarApiConverter — Hypixel reply to ProductSnapshot conversion")
-@ExtendWith(MockitoExtension.class)
 class BazaarApiConverterTest {
     private static final long SNAPSHOT_TS = 1_700_000_000_000L;
 
@@ -39,9 +37,7 @@ class BazaarApiConverterTest {
         @Test
         @DisplayName("Null products map yields empty batch with preserved origin timestamp")
         void nullProductsYieldsEmptyBatch() {
-            SkyBlockBazaarReply reply = replyWith(SNAPSHOT_TS, null);
-
-            ApiSnapshotEvent event = BazaarApiConverter.convert(reply);
+            ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, null));
 
             assertTrue(event.getSnapshot().isEmpty());
             assertEquals(new BazaarDataOrigin.ApiSnapshot(SNAPSHOT_TS), event.getOrigin());
@@ -50,9 +46,7 @@ class BazaarApiConverterTest {
         @Test
         @DisplayName("Empty products map yields empty batch")
         void emptyProductsYieldsEmptyBatch() {
-            SkyBlockBazaarReply reply = replyWith(SNAPSHOT_TS, Map.of());
-
-            ApiSnapshotEvent event = BazaarApiConverter.convert(reply);
+            ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of()));
 
             assertTrue(event.getSnapshot().isEmpty());
             assertEquals(SNAPSHOT_TS, event.getOrigin().timestamp());
@@ -64,11 +58,7 @@ class BazaarApiConverterTest {
             Map<String, SkyBlockBazaarReply.Product> products = new LinkedHashMap<>();
             products.put(null, mock(SkyBlockBazaarReply.Product.class));
             products.put("NULL_PRODUCT", null);
-            SkyBlockBazaarReply.Product valid = mock(SkyBlockBazaarReply.Product.class);
-            when(valid.getBuySummary()).thenReturn(List.of());
-            when(valid.getSellSummary()).thenReturn(List.of());
-            when(valid.getQuickStatus()).thenReturn(null);
-            products.put("MITHRIL", valid);
+            products.put("MITHRIL", product(List.of(), List.of(), null));
 
             ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, products));
 
@@ -84,19 +74,12 @@ class BazaarApiConverterTest {
         @Test
         @DisplayName("Maps buySummary to askLevels and sellSummary to bidLevels with origin")
         void mapsBuyToAsksAndSellToBids() {
-            SkyBlockBazaarReply.Product.Summary ask1 = summary(12.5, 250L, 4L);
-            SkyBlockBazaarReply.Product.Summary ask2 = summary(13.0, 100L, 2L);
-            SkyBlockBazaarReply.Product.Summary bid1 = summary(11.0, 500L, 7L);
+            SkyBlockBazaarReply.Product product = product(
+                    List.of(summary(12.5, 250L, 4L), summary(13.0, 100L, 2L)),
+                    List.of(summary(11.0, 500L, 7L)),
+                    null);
 
-            SkyBlockBazaarReply.Product product = mock(SkyBlockBazaarReply.Product.class);
-            when(product.getBuySummary()).thenReturn(List.of(ask1, ask2));
-            when(product.getSellSummary()).thenReturn(List.of(bid1));
-            when(product.getQuickStatus()).thenReturn(null);
-
-            ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of("MITHRIL", product)));
-
-            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = event.getSnapshot().get("MITHRIL");
-            assertNotNull(snapshot);
+            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = convertSingle("MITHRIL", product);
             var expectedOrigin = new BazaarDataOrigin.ApiSnapshot(SNAPSHOT_TS);
 
             assertEquals(2, snapshot.askLevels().size());
@@ -110,15 +93,9 @@ class BazaarApiConverterTest {
         @Test
         @DisplayName("Null summary lists convert to empty immutable level lists")
         void nullSummariesConvertToEmptyLists() {
-            SkyBlockBazaarReply.Product product = mock(SkyBlockBazaarReply.Product.class);
-            when(product.getBuySummary()).thenReturn(null);
-            when(product.getSellSummary()).thenReturn(null);
-            when(product.getQuickStatus()).thenReturn(null);
+            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot =
+                    convertSingle("ENCHANTED_SUGAR", product(null, null, null));
 
-            ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of("ENCHANTED_SUGAR", product)));
-
-            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = event.getSnapshot().get("ENCHANTED_SUGAR");
-            assertNotNull(snapshot);
             assertTrue(snapshot.askLevels().isEmpty());
             assertTrue(snapshot.bidLevels().isEmpty());
         }
@@ -126,17 +103,12 @@ class BazaarApiConverterTest {
         @Test
         @DisplayName("Clamps negative and overflowing summary order counts to valid int range")
         void clampsOrderCountsToValidIntRange() {
-            SkyBlockBazaarReply.Product.Summary negativeOrders = summary(10.0, 64L, -5L);
-            SkyBlockBazaarReply.Product.Summary hugeOrders = summary(11.0, 128L, Long.MAX_VALUE);
+            SkyBlockBazaarReply.Product product = product(
+                    List.of(summary(10.0, 64L, -5L), summary(11.0, 128L, Long.MAX_VALUE)),
+                    List.of(),
+                    null);
 
-            SkyBlockBazaarReply.Product product = mock(SkyBlockBazaarReply.Product.class);
-            when(product.getBuySummary()).thenReturn(List.of(negativeOrders, hugeOrders));
-            when(product.getSellSummary()).thenReturn(List.of());
-            when(product.getQuickStatus()).thenReturn(null);
-
-            ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of("BOOSTER_COOKIE", product)));
-
-            List<PriceLevel<BazaarDataOrigin.ApiSnapshot>> asks = event.getSnapshot().get("BOOSTER_COOKIE").askLevels();
+            List<PriceLevel<BazaarDataOrigin.ApiSnapshot>> asks = convertSingle("BOOSTER_COOKIE", product).askLevels();
             assertEquals(0, asks.get(0).orderCount());
             assertEquals(Integer.MAX_VALUE, asks.get(1).orderCount());
         }
@@ -148,24 +120,12 @@ class BazaarApiConverterTest {
         @Test
         @DisplayName("Maps quickStatus buy fields to askSummary and sell fields to bidSummary")
         void mapsQuickStatusToAskAndBidSummaries() {
-            SkyBlockBazaarReply.Product.Status status = mock(SkyBlockBazaarReply.Product.Status.class);
-            when(status.getBuyPrice()).thenReturn(15.5);
-            when(status.getBuyVolume()).thenReturn(1_200L);
-            when(status.getBuyMovingWeek()).thenReturn(50_000L);
-            when(status.getBuyOrders()).thenReturn(12L);
-            when(status.getSellPrice()).thenReturn(14.0);
-            when(status.getSellVolume()).thenReturn(900L);
-            when(status.getSellMovingWeek()).thenReturn(40_000L);
-            when(status.getSellOrders()).thenReturn(9L);
+            SkyBlockBazaarReply.Product.Status status = status(
+                    15.5, 1_200L, 50_000L, 12L,
+                    14.0, 900L, 40_000L, 9L);
 
-            SkyBlockBazaarReply.Product product = mock(SkyBlockBazaarReply.Product.class);
-            when(product.getBuySummary()).thenReturn(List.of());
-            when(product.getSellSummary()).thenReturn(List.of());
-            when(product.getQuickStatus()).thenReturn(status);
-
-            ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of("MITHRIL", product)));
-
-            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = event.getSnapshot().get("MITHRIL");
+            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot =
+                    convertSingle("MITHRIL", product(List.of(), List.of(), status));
             var expectedOrigin = new BazaarDataOrigin.ApiSnapshot(SNAPSHOT_TS);
 
             ProductData.Summary askSummary = snapshot.askSummary();
@@ -188,14 +148,9 @@ class BazaarApiConverterTest {
         @Test
         @DisplayName("Null quickStatus leaves both askSummary and bidSummary null")
         void nullQuickStatusLeavesSummariesNull() {
-            SkyBlockBazaarReply.Product product = mock(SkyBlockBazaarReply.Product.class);
-            when(product.getBuySummary()).thenReturn(List.of());
-            when(product.getSellSummary()).thenReturn(List.of());
-            when(product.getQuickStatus()).thenReturn(null);
+            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot =
+                    convertSingle("MITHRIL", product(List.of(), List.of(), null));
 
-            ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of("MITHRIL", product)));
-
-            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = event.getSnapshot().get("MITHRIL");
             assertNull(snapshot.askSummary());
             assertNull(snapshot.bidSummary());
         }
@@ -204,24 +159,13 @@ class BazaarApiConverterTest {
         @DisplayName("Non-finite or non-positive quickStatus prices sanitize to zero")
         @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, -10.5})
         void nonFiniteOrNonPositivePriceSanitizesToZero(double badPrice) {
-            SkyBlockBazaarReply.Product.Status status = mock(SkyBlockBazaarReply.Product.Status.class);
-            when(status.getBuyPrice()).thenReturn(badPrice);
-            when(status.getBuyVolume()).thenReturn(-10L);
-            when(status.getBuyMovingWeek()).thenReturn(-20L);
-            when(status.getBuyOrders()).thenReturn(-3L);
-            when(status.getSellPrice()).thenReturn(badPrice);
-            when(status.getSellVolume()).thenReturn(-5L);
-            when(status.getSellMovingWeek()).thenReturn(-15L);
-            when(status.getSellOrders()).thenReturn(-1L);
+            SkyBlockBazaarReply.Product.Status status = status(
+                    badPrice, -10L, -20L, -3L,
+                    badPrice, -5L, -15L, -1L);
 
-            SkyBlockBazaarReply.Product product = mock(SkyBlockBazaarReply.Product.class);
-            when(product.getBuySummary()).thenReturn(List.of());
-            when(product.getSellSummary()).thenReturn(List.of());
-            when(product.getQuickStatus()).thenReturn(status);
+            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot =
+                    convertSingle("MITHRIL", product(List.of(), List.of(), status));
 
-            ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of("MITHRIL", product)));
-
-            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = event.getSnapshot().get("MITHRIL");
             assertEquals(0.0, snapshot.askSummary().weightedPrice());
             assertEquals(0L, snapshot.askSummary().totalVolume());
             assertEquals(0L, snapshot.askSummary().movingWeek());
@@ -236,7 +180,17 @@ class BazaarApiConverterTest {
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
-    private static SkyBlockBazaarReply replyWith(long lastUpdated, Map<String, SkyBlockBazaarReply.Product> products) {
+    private static ProductSnapshot<BazaarDataOrigin.ApiSnapshot> convertSingle(
+            String productId,
+            SkyBlockBazaarReply.Product product
+    ) {
+        ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of(productId, product)));
+        ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = event.getSnapshot().get(productId);
+        assertNotNull(snapshot);
+        return snapshot;
+    }
+
+    private static SkyBlockBazaarReply replyWith(long lastUpdated, @Nullable Map<String, SkyBlockBazaarReply.Product> products) {
         SkyBlockBazaarReply reply = mock(
                 SkyBlockBazaarReply.class,
                 Mockito.withSettings().extraInterfaces(AccessorSkyBlockBazaarReply.class));
@@ -245,11 +199,39 @@ class BazaarApiConverterTest {
         return reply;
     }
 
+    private static SkyBlockBazaarReply.Product product(
+            @Nullable List<SkyBlockBazaarReply.Product.Summary> buySummary,
+            @Nullable List<SkyBlockBazaarReply.Product.Summary> sellSummary,
+            @Nullable SkyBlockBazaarReply.Product.Status quickStatus
+    ) {
+        SkyBlockBazaarReply.Product product = mock(SkyBlockBazaarReply.Product.class);
+        when(product.getBuySummary()).thenReturn(buySummary);
+        when(product.getSellSummary()).thenReturn(sellSummary);
+        when(product.getQuickStatus()).thenReturn(quickStatus);
+        return product;
+    }
+
     private static SkyBlockBazaarReply.Product.Summary summary(double price, long amount, long orders) {
         SkyBlockBazaarReply.Product.Summary entry = mock(SkyBlockBazaarReply.Product.Summary.class);
         when(entry.getPricePerUnit()).thenReturn(price);
         when(entry.getAmount()).thenReturn(amount);
         when(entry.getOrders()).thenReturn(orders);
         return entry;
+    }
+
+    private static SkyBlockBazaarReply.Product.Status status(
+            double buyPrice, long buyVolume, long buyMovingWeek, long buyOrders,
+            double sellPrice, long sellVolume, long sellMovingWeek, long sellOrders
+    ) {
+        SkyBlockBazaarReply.Product.Status status = mock(SkyBlockBazaarReply.Product.Status.class);
+        when(status.getBuyPrice()).thenReturn(buyPrice);
+        when(status.getBuyVolume()).thenReturn(buyVolume);
+        when(status.getBuyMovingWeek()).thenReturn(buyMovingWeek);
+        when(status.getBuyOrders()).thenReturn(buyOrders);
+        when(status.getSellPrice()).thenReturn(sellPrice);
+        when(status.getSellVolume()).thenReturn(sellVolume);
+        when(status.getSellMovingWeek()).thenReturn(sellMovingWeek);
+        when(status.getSellOrders()).thenReturn(sellOrders);
+        return status;
     }
 }

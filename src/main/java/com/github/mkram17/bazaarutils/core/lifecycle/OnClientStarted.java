@@ -24,12 +24,16 @@ public interface OnClientStarted {
             this.startHooks = List.copyOf(startHooks);
         }
 
+        public @NotNull List<OnClientStarted> startHooks() {
+            return startHooks;
+        }
+
         @Override
         public void onModuleInit() {
             ClientLifecycleEvents.CLIENT_STARTED.register(this::dispatch);
         }
 
-        private void dispatch(@NotNull Minecraft client) {
+        void dispatch(@NotNull Minecraft client) {
             for (OnClientStarted hook : startHooks) {
                 try {
                     hook.onClientStarted(client);

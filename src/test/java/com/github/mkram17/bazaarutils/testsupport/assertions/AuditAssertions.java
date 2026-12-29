@@ -124,10 +124,6 @@ public final class AuditAssertions {
     }
 
     public static void assertDumpContains(@NotNull String dumpBody, @NotNull String... expectedSnippets) {
-        for (String snippet : expectedSnippets) {
-            assertTrue(
-                    dumpBody.contains(snippet),
-                    () -> "Expected audit debug dump to contain '" + snippet + "'\nActual dump:\n" + dumpBody);
-        }
+        DebugDumpAssertions.assertDumpContains("audit", dumpBody, expectedSnippets);
     }
 }

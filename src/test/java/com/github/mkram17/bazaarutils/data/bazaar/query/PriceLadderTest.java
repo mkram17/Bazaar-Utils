@@ -8,12 +8,11 @@ import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.ExecutionQuote
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -28,13 +27,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("PriceLadder")
 class PriceLadderTest {
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Execution simulation")
     class ExecutionSimulation {
         private PriceLadder asks;
         private PriceLadder bids;
 
-        @BeforeAll
+        @BeforeEach
         void seedBook() {
             var data = new ProductData("TEST_SIMULATE");
             var api = new BazaarDataOrigin.ApiSnapshot(1_000L);
@@ -124,31 +122,21 @@ class PriceLadderTest {
             assertTrue(empty.vwap().isEmpty());
         }
 
-        @ParameterizedTest(name = "volume={0}, limit={1} throws")
-        @CsvSource(delimiter = '|', value = {
-                "-1 | Infinity",
-                "10 | NaN"
-        })
+        @Test
         @DisplayName("rejects negative volume and NaN price limit")
-        void rejectsNegativeVolumeAndNaNPriceLimit(long volume, double limit) {
-            assertThrows(IllegalArgumentException.class, () -> {
-                if (Double.isInfinite(limit)) {
-                    asks.simulate(volume);
-                } else {
-                    asks.simulate(volume, limit);
-                }
-            });
+        void rejectsNegativeVolumeAndNaNPriceLimit() {
+            assertThrows(IllegalArgumentException.class, () -> asks.simulate(-1L));
+            assertThrows(IllegalArgumentException.class, () -> asks.simulate(10L, Double.NaN));
         }
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Depth windows")
     class DepthWindows {
         private PriceLadder asks;
         private PriceLadder bids;
 
-        @BeforeAll
+        @BeforeEach
         void seedBook() {
             var data = new ProductData("TEST_DEPTH");
             var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);
@@ -224,13 +212,12 @@ class PriceLadderTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Standing and relative metrics")
     class StandingAndRelativeMetrics {
         private PriceLadder asks;
         private PriceLadder bids;
 
-        @BeforeAll
+        @BeforeEach
         void seedBook() {
             var data = new ProductData("TEST_METRICS");
             var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);

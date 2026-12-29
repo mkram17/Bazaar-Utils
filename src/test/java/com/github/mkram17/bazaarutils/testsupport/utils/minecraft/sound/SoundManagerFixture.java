@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.sound;
 
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
@@ -22,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -44,33 +45,45 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
     private List<Identifier> available = List.of();
 
     private @Nullable MockedStatic<Minecraft> minecraftStatic;
+    private @Nullable MinecraftClientFixture borrowedClientFixture;
 
     public SoundManagerFixture() {
-        this(true);
+        this(true, null);
     }
 
-    private SoundManagerFixture(boolean startImmediately) {
+    public SoundManagerFixture(@NotNull MinecraftClientFixture clientFixture) {
+        this(true, clientFixture);
+    }
+
+    private SoundManagerFixture(boolean startImmediately, @Nullable MinecraftClientFixture borrowedClientFixture) {
+        this.borrowedClientFixture = borrowedClientFixture;
         if (startImmediately) {
             start();
         }
     }
 
     public static @NotNull SoundManagerFixture extension() {
-        return new SoundManagerFixture(false);
+        return new SoundManagerFixture(false, null);
+    }
+
+    public static @NotNull SoundManagerFixture extension(@NotNull MinecraftClientFixture clientFixture) {
+        return new SoundManagerFixture(false, clientFixture);
+    }
+
+    public @NotNull SoundManagerFixture attachTo(@NotNull MinecraftClientFixture clientFixture) {
+        this.borrowedClientFixture = clientFixture;
+        return this;
     }
 
     // ── Public API ────────────────────────────────────────────────────────
 
     public void start() {
-        if (minecraftStatic != null) return;
+        if (soundManager != null) return;
         available = List.of();
         eventsById.clear();
         clearRecorded();
 
-        Minecraft mc = mock(Minecraft.class);
         SoundManager manager = mock(SoundManager.class);
-
-        lenient().when(mc.getSoundManager()).thenReturn(manager);
         lenient().when(manager.getAvailableSounds()).thenAnswer(invocation -> available);
         lenient().when(manager.getSoundEvent(any(Identifier.class)))
                 .thenAnswer(invocation -> eventsById.get(invocation.getArgument(0)));
@@ -89,14 +102,31 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
             return null;
         }).when(manager).stop(any(SoundInstance.class));
 
+        if (borrowedClientFixture != null) {
+            if (!borrowedClientFixture.isStarted()) {
+                borrowedClientFixture.start();
+            }
+            borrowedClientFixture.withSoundManager(manager);
+            this.client = borrowedClientFixture.client();
+            this.soundManager = manager;
+            return;
+        }
+
+        Minecraft mc = mock(Minecraft.class);
+        lenient().when(mc.getSoundManager()).thenReturn(manager);
+
         MockedStatic<Minecraft> mcStatic = mockStatic(
                 Minecraft.class,
                 Mockito.withSettings().strictness(Strictness.LENIENT));
-        mcStatic.when(Minecraft::getInstance).thenReturn(mc);
-
         this.client = mc;
         this.soundManager = manager;
         this.minecraftStatic = mcStatic;
+        try {
+            mcStatic.when(Minecraft::getInstance).thenReturn(mc);
+        } catch (Throwable failure) {
+            close();
+            throw failure;
+        }
     }
 
     public @NotNull Minecraft client() {
@@ -113,21 +143,9 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
         return soundManager;
     }
 
-    public @NotNull List<SoundInstance> playedSounds() {
-        return List.copyOf(playedSounds);
-    }
-
-    public @NotNull List<SoundInstance> stoppedSounds() {
-        return List.copyOf(stoppedSounds);
-    }
-
     public void clearRecorded() {
         playedSounds.clear();
         stoppedSounds.clear();
-    }
-
-    public void assertNoPlayedSounds() {
-        assertTrue(playedSounds.isEmpty(), () -> "Expected no SoundManager.play calls but recorded: " + playedSounds);
     }
 
     public @NotNull SoundManagerFixture setAvailable(@NotNull Identifier... ids) {
@@ -160,13 +178,6 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
         lenient().when(client().getSoundManager()).thenReturn(null);
     }
 
-    public void detachClient() {
-        if (minecraftStatic == null) {
-            throw new IllegalStateException("SoundManagerFixture is not started");
-        }
-        minecraftStatic.when(Minecraft::getInstance).thenReturn(null);
-    }
-
     // ── JUnit Callbacks ───────────────────────────────────────────────────
 
     @Override
@@ -188,8 +199,6 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
         available = List.of();
         eventsById.clear();
         clearRecorded();
-        if (activeMock != null && !activeMock.isClosed()) {
-            activeMock.close();
-        }
+        FixtureCleanup.closeSafely(activeMock);
     }
 }

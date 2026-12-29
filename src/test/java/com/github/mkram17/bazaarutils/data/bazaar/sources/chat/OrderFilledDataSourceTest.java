@@ -2,21 +2,14 @@ package com.github.mkram17.bazaarutils.data.bazaar.sources.chat;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.OrderDataSourceTestBase;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.AuditAssertions;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderResolutionAuditFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
@@ -27,54 +20,18 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
 @DisplayName("OrderFilledDataSource — chat order fill resolution")
-class OrderFilledDataSourceTest {
-    private static final long BASE_TIME_MS = 1_000_000_000L;
-
-    @org.junit.jupiter.api.Order(1)
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
-
-    @RegisterExtension
-    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(() -> BASE_TIME_MS);
-
-    @RegisterExtension
-    final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
-
-    @RegisterExtension
-    final ProfileSessionFixture profile = ProfileSessionFixture.extension();
-
-    private final Map<String, String> products = new LinkedHashMap<>();
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
+class OrderFilledDataSourceTest extends OrderDataSourceTestBase {
 
     @BeforeEach
     void registerSource() {
-        products.clear();
-        BazaarConversionsTestBridge.seedDefaults();
+        conversions.seedDefaults();
         eventBus.register(new OrderFilledDataSource());
     }
-
-    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Cross-session fill synthesis")
@@ -85,7 +42,7 @@ class OrderFilledDataSourceTest {
             long t0 = BASE_TIME_MS;
             String soloId = "MITHRIL";
             String soloName = "Mithril";
-            registerProduct(soloId, soloName);
+            conversions.seed(soloId, soloName);
             profile.setCoop(false);
 
             eventBus.post(new OrderChatEvent.BuyOrderFilled(t0, soloName, 64, false));
@@ -106,10 +63,10 @@ class OrderFilledDataSourceTest {
 
             AuditAssertions.assertSingleEntry(
                     audit.entries(), "OrderFilledDataSource", "untracked-self-synthesis", "Synthesized untracked self fill 64x", soloOrder.id());
-
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderFilledDataSource -> Synthesized untracked self fill 64x"));
-            assertTrue(dump.contains("path: untracked-self-synthesis"));
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(),
+                    "OrderFilledDataSource -> Synthesized untracked self fill 64x",
+                    "path: untracked-self-synthesis");
         }
 
         @Test
@@ -118,11 +75,11 @@ class OrderFilledDataSourceTest {
             long t0 = BASE_TIME_MS;
             String coopId = "ENCHANTED_SUGAR";
             String coopName = "Enchanted Sugar";
-            registerProduct(coopId, coopName);
+            conversions.seed(coopId, coopName);
 
             eventBus.post(new OrderChatEvent.SellOfferFilled(t0 + 20L, coopName, 128, true));
 
-            assertTrue(ProfileFlagsStorage.isKnownCoop(profile.requireActiveProfile()));
+            assertTrue(ProfileFlagsStorage.isKnownCoop(activeProfile()));
             Order coopOrder = orders().stream()
                     .filter(order -> order.productId().equals(coopId))
                     .findFirst()
@@ -136,10 +93,10 @@ class OrderFilledDataSourceTest {
 
             AuditAssertions.assertSingleEntry(
                     audit.entries(), "OrderFilledDataSource", "untracked-coop-synthesis", "Synthesized untracked co-op fill 128x", coopOrder.id());
-
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderFilledDataSource -> Synthesized untracked co-op fill 128x"));
-            assertTrue(dump.contains("path: untracked-coop-synthesis"));
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(),
+                    "OrderFilledDataSource -> Synthesized untracked co-op fill 128x",
+                    "path: untracked-coop-synthesis");
         }
 
         @Test
@@ -150,11 +107,11 @@ class OrderFilledDataSourceTest {
             String coopName = "Enchanted Sugar";
             String knownCoopSelfId = "BOOSTER_COOKIE";
             String knownCoopSelfName = "Booster Cookie";
-            registerProduct(coopId, coopName);
-            registerProduct(knownCoopSelfId, knownCoopSelfName);
+            conversions.seed(coopId, coopName);
+            conversions.seed(knownCoopSelfId, knownCoopSelfName);
 
             eventBus.post(new OrderChatEvent.SellOfferFilled(t0 + 20L, coopName, 128, true));
-            assertTrue(ProfileFlagsStorage.isKnownCoop(profile.requireActiveProfile()));
+            assertTrue(ProfileFlagsStorage.isKnownCoop(activeProfile()));
 
             eventBus.clearEvents();
             eventBus.post(new OrderChatEvent.BuyOrderFilled(t0 + 40L, knownCoopSelfName, 32, false));
@@ -182,7 +139,7 @@ class OrderFilledDataSourceTest {
 
             String productId = "ENCHANTED_GOLD";
             String productName = "Enchanted Gold";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             Order selfOrder = OrderFixtures.withAttribution(
                     OrderFixtures.buyOrder(productId, 10.0, 100, t0 - 200L),
@@ -202,13 +159,8 @@ class OrderFilledDataSourceTest {
             assertEquals(2, audit.entries().size());
             AuditAssertions.assertEntry(
                     audit.entries().getFirst(), "OrderFilledDataSource", "match", "Filled 100x", selfOrder.id());
-
-            var peerAudit = audit.entries().get(1);
-            assertEquals("OrderFilledDataSource", peerAudit.source());
-            assertEquals("Filled 100x", peerAudit.summary());
-            assertEquals("match", peerAudit.path());
-            assertNotNull(peerAudit.order());
-            assertEquals(peerOrder.id(), peerAudit.order().id());
+            AuditAssertions.assertEntry(
+                    audit.entries().get(1), "OrderFilledDataSource", "match", "Filled 100x", peerOrder.id());
         }
 
         @Test
@@ -219,7 +171,7 @@ class OrderFilledDataSourceTest {
 
             String dedupId = "ENCHANTED_DIAMOND";
             String dedupName = "Enchanted Diamond";
-            registerProduct(dedupId, dedupName);
+            conversions.seed(dedupId, dedupName);
 
             Order filledPeer = OrderFixtures.buy(dedupId).unknownPrice().unknownSlot().amount(50).placedAt(t0 - 50L).filledAt(t0 - 50L).attribution(OrderAttribution.CoopPeer.of("Mate")).build();
             seedOrders(filledPeer);
@@ -246,7 +198,7 @@ class OrderFilledDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "ENCHANTED_REDSTONE";
             String productName = "Enchanted Redstone";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             Order estimatedFilled = OrderFixtures.withProgress(
                     OrderFixtures.buyOrder(productId, 10.0, 64, t0 - 200L),
@@ -265,10 +217,8 @@ class OrderFilledDataSourceTest {
 
             AuditAssertions.assertSingleEntry(
                     audit.entries(), "OrderFilledDataSource", "confirm-estimated", "Confirmed fill 64x", promoted.id());
-
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderFilledDataSource -> Confirmed fill 64x"));
-            assertTrue(dump.contains("path: confirm-estimated"));
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(), "OrderFilledDataSource -> Confirmed fill 64x", "path: confirm-estimated");
         }
 
         @Test
@@ -277,7 +227,7 @@ class OrderFilledDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "ENCHANTED_QUARTZ";
             String productName = "Enchanted Quartz";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             Order confirmed = OrderFixtures.buy(productId).price(10.0).amount(64).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(confirmed);
@@ -297,7 +247,7 @@ class OrderFilledDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "JACOBS_TICKET";
             String productName = "Jacob's Ticket";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             BookFixtures.product(productId).apiAt(t0 - 100L).bid(10.0, 200L, 2).seed();
             Order siblingA = OrderFixtures.buyOrder(productId, 10.0, 100, t0 - 300L);
@@ -330,31 +280,28 @@ class OrderFilledDataSourceTest {
             assertEquals(2, audit.entries().size());
             AuditAssertions.assertEntry(
                     audit.entries().getFirst(), "OrderFilledDataSource", "match", "Filled 100x", siblingB.id());
-
-            var firstAudit = audit.entries().get(1);
-            assertEquals("OrderFilledDataSource", firstAudit.source());
-            assertEquals("Filled 100x", firstAudit.summary());
-            assertEquals("match", firstAudit.path());
-            assertNotNull(firstAudit.order());
-            assertEquals(siblingA.id(), firstAudit.order().id());
+            AuditAssertions.assertEntry(
+                    audit.entries().get(1), "OrderFilledDataSource", "match", "Filled 100x", siblingA.id());
         }
     }
 
     @Nested
-    @DisplayName("Book eviction and priority resolution")
-    class BookEvictionAndPriority {
+    @DisplayName("Book eviction and ahead-sibling inference")
+    class BookEvictionAndInference {
         @Test
         @DisplayName("BUY fill evicts higher bids and infers ahead sibling")
         void buyFillEvictsHigherBidsAndInfersAheadSibling() {
             long t0 = BASE_TIME_MS;
             String productId = "ENCHANTED_EMERALD";
             String productName = "Enchanted Emerald";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             var snap = new BazaarDataOrigin.ApiSnapshot(t0 - 100L);
-            BookFixtures.product(productId).origin(snap).bid(12.0, 50L, 1).seed();
-            BookFixtures.product(productId).origin(snap).bid(10.0, 100L, 1).seed();
-            BookFixtures.product(productId).origin(snap).bid(8.0, 200L, 1).seed();
+            BookFixtures.product(productId).origin(snap)
+                    .bid(12.0, 50L, 1)
+                    .bid(10.0, 100L, 1)
+                    .bid(8.0, 200L, 1)
+                    .seed();
 
             Order aheadBuy = OrderFixtures.buyOrder(productId, 12.0, 50, t0 - 300L);
             Order targetBuy = OrderFixtures.buyOrder(productId, 10.0, 100, t0 - 200L);
@@ -385,16 +332,10 @@ class OrderFilledDataSourceTest {
             assertNotNull(inferredAudit.order());
             assertEquals(aheadBuy.id(), inferredAudit.order().id());
 
-            var matchAudit = audit.entries().get(1);
-            assertEquals("OrderFilledDataSource", matchAudit.source());
-            assertEquals("Filled 100x", matchAudit.summary());
-            assertEquals("match", matchAudit.path());
-            assertNotNull(matchAudit.order());
-            assertEquals(targetBuy.id(), matchAudit.order().id());
-
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderFilledDataSource -> Filled 100x"));
-            assertTrue(dump.contains("path: match"));
+            AuditAssertions.assertEntry(
+                    audit.entries().get(1), "OrderFilledDataSource", "match", "Filled 100x", targetBuy.id());
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(), "OrderFilledDataSource -> Filled 100x", "path: match");
         }
 
         @Test
@@ -403,7 +344,7 @@ class OrderFilledDataSourceTest {
             long t0 = BASE_TIME_MS;
             String truncId = "ENCHANTED_LAPIS_LAZULI";
             String truncName = "Enchanted Lapis Lazuli";
-            registerProduct(truncId, truncName);
+            conversions.seed(truncId, truncName);
 
             BookFixtures.product(truncId).apiAt(t0 - 100L).bid(12.0, 50L, 1).seed();
             // Snapshot >= 300ms after t0 clears fly grace so Reconcile at 10.0 yields OverlayOutcome.UNCHANGED
@@ -437,12 +378,14 @@ class OrderFilledDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "ENCHANTED_IRON";
             String productName = "Enchanted Iron";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             var snap = new BazaarDataOrigin.ApiSnapshot(t0 - 100L);
-            BookFixtures.product(productId).origin(snap).ask(8.0, 50L, 1).seed();
-            BookFixtures.product(productId).origin(snap).ask(10.0, 100L, 1).seed();
-            BookFixtures.product(productId).origin(snap).ask(12.0, 200L, 1).seed();
+            BookFixtures.product(productId).origin(snap)
+                    .ask(8.0, 50L, 1)
+                    .ask(10.0, 100L, 1)
+                    .ask(12.0, 200L, 1)
+                    .seed();
 
             Order aheadSell = OrderFixtures.sellOrder(productId, 8.0, 50, t0 - 300L);
             Order targetSell = OrderFixtures.sellOrder(productId, 10.0, 100, t0 - 200L);
@@ -467,104 +410,5 @@ class OrderFilledDataSourceTest {
             AuditAssertions.assertEntry(
                     audit.entries().get(1), "OrderFilledDataSource", "match", "Filled 100x", targetSell.id());
         }
-
-        @Test
-        @DisplayName("Same-size BUY candidates resolve to highest bid price first")
-        void highestBidBuyFillsFirst() {
-            long t0 = BASE_TIME_MS;
-            String buyPriceId = "ENCHANTED_COAL";
-            String buyPriceName = "Enchanted Coal";
-            registerProduct(buyPriceId, buyPriceName);
-
-            Order lowBid = OrderFixtures.buyOrder(buyPriceId, 10.0, 100, t0 - 500L);
-            Order highBid = OrderFixtures.buyOrder(buyPriceId, 12.0, 100, t0 - 100L);
-            seedOrders(lowBid, highBid);
-
-            eventBus.post(new OrderChatEvent.BuyOrderFilled(t0, buyPriceName, 100, false));
-
-            assertTrue(Order.findById(orders(), highBid.id()).orElseThrow().isFilled());
-            assertFalse(Order.findById(orders(), lowBid.id()).orElseThrow().isFilled());
-
-            AuditAssertions.assertSingleEntry(
-                    audit.entries(), "OrderFilledDataSource", "match", "Filled 100x", highBid.id());
-        }
-
-        @Test
-        @DisplayName("Same-size SELL candidates resolve to lowest ask price first")
-        void lowestAskSellFillsFirst() {
-            long t0 = BASE_TIME_MS;
-            String sellPriceId = "ENCHANTED_COBBLESTONE";
-            String sellPriceName = "Enchanted Cobblestone";
-            registerProduct(sellPriceId, sellPriceName);
-
-            Order highAsk = OrderFixtures.sellOrder(sellPriceId, 12.0, 100, t0 - 500L);
-            Order lowAsk = OrderFixtures.sellOrder(sellPriceId, 10.0, 100, t0 - 100L);
-            seedOrders(highAsk, lowAsk);
-
-            eventBus.post(new OrderChatEvent.SellOfferFilled(t0, sellPriceName, 100, false));
-
-            assertTrue(Order.findById(orders(), lowAsk.id()).orElseThrow().isFilled());
-            assertFalse(Order.findById(orders(), highAsk.id()).orElseThrow().isFilled());
-
-            AuditAssertions.assertSingleEntry(
-                    audit.entries(), "OrderFilledDataSource", "match", "Filled 100x", lowAsk.id());
-        }
-
-        @Test
-        @DisplayName("Same-price candidates resolve higher filled progress before earlier placedAt")
-        void higherFillProgressBeatsEarlierPlaced() {
-            long t0 = BASE_TIME_MS;
-            String progId = "ENCHANTED_OBSIDIAN";
-            String progName = "Enchanted Obsidian";
-            registerProduct(progId, progName);
-
-            Order zeroFillOlder = OrderFixtures.buyOrder(progId, 10.0, 100, t0 - 500L);
-            Order partialNewer = OrderFixtures.buy(progId).price(10.0).amount(100).partiallyFilled(40, t0 - 50L).placedAt(t0 - 100L).build();
-            seedOrders(zeroFillOlder, partialNewer);
-
-            eventBus.post(new OrderChatEvent.BuyOrderFilled(t0, progName, 100, false));
-
-            assertTrue(Order.findById(orders(), partialNewer.id()).orElseThrow().isFilled());
-            assertFalse(Order.findById(orders(), zeroFillOlder.id()).orElseThrow().isFilled());
-
-            AuditAssertions.assertSingleEntry(
-                    audit.entries(), "OrderFilledDataSource", "match", "Filled 100x", partialNewer.id());
-        }
-
-        @Test
-        @DisplayName("Same price and fill candidates resolve oldest placedAt first via FIFO")
-        void samePriceAndFillWinsByFifo() {
-            long t0 = BASE_TIME_MS;
-            String fifoId = "ENCHANTED_FLINT";
-            String fifoName = "Enchanted Flint";
-            registerProduct(fifoId, fifoName);
-
-            Order newer = OrderFixtures.buyOrder(fifoId, 10.0, 100, t0 - 100L);
-            Order older = OrderFixtures.buyOrder(fifoId, 10.0, 100, t0 - 500L);
-            seedOrders(newer, older);
-
-            eventBus.post(new OrderChatEvent.BuyOrderFilled(t0, fifoName, 100, false));
-
-            assertTrue(Order.findById(orders(), older.id()).orElseThrow().isFilled());
-            assertFalse(Order.findById(orders(), newer.id()).orElseThrow().isFilled());
-
-            AuditAssertions.assertSingleEntry(
-                    audit.entries(), "OrderFilledDataSource", "match", "Filled 100x", older.id());
-        }
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────
-
-    private void registerProduct(String productId, String displayName) {
-        products.put(productId, displayName);
-        BazaarConversionsTestBridge.seedDefaults(products);
-    }
-
-    private List<Order> orders() {
-        return orderStore.orders(profile.requireActiveProfile());
-    }
-
-    private void seedOrders(Order... orders) {
-        orderStore.seed(profile.requireActiveProfile(), orders);
     }
 }

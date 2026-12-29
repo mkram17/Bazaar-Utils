@@ -4,30 +4,22 @@ import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.OrderDataSourceTestBase;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.gui.OrdersScreenDataSource;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.AuditAssertions;
 import com.github.mkram17.bazaarutils.testsupport.assertions.BookAssertions;
 import com.github.mkram17.bazaarutils.testsupport.assertions.OrderAssertions;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderRequestBufferFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderResolutionAuditFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.PlacementRejection;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
@@ -39,57 +31,23 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
 @DisplayName("OrderPlacedDataSource — chat order placement resolution")
-class OrderPlacedDataSourceTest {
-    private static final long BASE_TIME_MS = 1_000_000_000L;
+class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
 
-    @org.junit.jupiter.api.Order(1)
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
-
-    @RegisterExtension
-    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(() -> BASE_TIME_MS);
-
-    @RegisterExtension
-    final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
-
-    @RegisterExtension
-    final ProfileSessionFixture profile = ProfileSessionFixture.extension();
-
-    @RegisterExtension
-    final OrderRequestBufferFixture outbox = OrderRequestBufferFixture.extension(() -> BASE_TIME_MS, orderStore);
-
+    @org.junit.jupiter.api.Order(10)
     @RegisterExtension
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 
-    private final Map<String, String> products = new LinkedHashMap<>();
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
-
     @BeforeEach
     void registerSource() {
-        products.clear();
-        BazaarConversionsTestBridge.seedDefaults();
+        conversions.seedDefaults();
         eventBus.register(new OrderPlacedDataSource());
     }
 
@@ -97,8 +55,6 @@ class OrderPlacedDataSourceTest {
     void resetTaxOverride() {
         TaxContext.QUAD_TAXES_OVERRIDE.reset();
     }
-
-    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Request-backed placements")
@@ -109,11 +65,11 @@ class OrderPlacedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String buyId = "BOOSTER_COOKIE";
             String buyName = "Booster Cookie";
-            registerProduct(buyId, buyName);
+            conversions.seed(buyId, buyName);
             profile.setCoop(false);
 
             var validReq = RequestFixtures.place(buyId).name(buyName).buy().price(3_333.5).volume(3).at(t0).build();
-            assertTrue(submitRequest(validReq));
+            assertTrue(outbox.submit(activeProfile(), validReq));
 
             eventBus.post(new OrderChatEvent.BuyOrderCreated(t0 + 50L, buyName, 10_000.0, 3));
 
@@ -121,8 +77,8 @@ class OrderPlacedDataSourceTest {
             Order buyOrder = orders().getFirst();
             OrderAssertions.assertBuyOrder(buyOrder, buyId, 3_333.5, 3);
             assertEquals(OrderAttribution.Self.INSTANCE, buyOrder.attribution());
-            assertTrue(outbox.buffer().pending(profile.requireActiveProfile()).isEmpty());
-            var tombstones = outbox.buffer().tombstones(profile.requireActiveProfile());
+            assertTrue(outbox.buffer().pending(activeProfile()).isEmpty());
+            var tombstones = outbox.buffer().tombstones(activeProfile());
             assertEquals(1, tombstones.size());
             assertEquals(OrderPlacedDataSource.class, tombstones.getFirst().source());
 
@@ -131,10 +87,8 @@ class OrderPlacedDataSourceTest {
             assertEquals(1, eventBus.emittedEvents(BazaarDataUpdateEvent.class).size());
 
             String expectedPath = "request(" + validReq.id().toString().substring(0, 8) + ")";
-            var entry = AuditAssertions.assertSingleEntry(audit.entries(), expectedPath, "Placed 3x");
-            assertEquals("OrderPlacedDataSource", entry.source());
-            assertNotNull(entry.order());
-            assertEquals(buyOrder.id(), entry.order().id());
+            AuditAssertions.assertSingleEntry(
+                    audit.entries(), "OrderPlacedDataSource", expectedPath, "Placed 3x", buyOrder.id());
             AuditAssertions.assertDumpContains(
                     audit.plainBody(), "OrderPlacedDataSource -> Placed 3x", "path: " + expectedPath);
         }
@@ -149,14 +103,14 @@ class OrderPlacedDataSourceTest {
 
             String sellId = "ENCHANTED_SUGAR";
             String sellName = "Enchanted Sugar";
-            registerProduct(sellId, sellName);
+            conversions.seed(sellId, sellName);
 
             var rejected = new ParsedConfirmation.Rejected(
                     new TransactionConfirmationParser.RawOrderDraft(sellName, sellId, TransactionType.Side.SELL, 999.0, 100),
                     PlacementRejection.OVERBIDDING_TOO_MUCH);
             var rejectedReq = RequestFixtures.placeReq(UUID.randomUUID(), t0 + 100L, rejected);
             assertTrue(rejectedReq.expectsRejection());
-            assertTrue(submitRequest(rejectedReq));
+            assertTrue(outbox.submit(activeProfile(), rejectedReq));
 
             eventBus.post(new OrderChatEvent.SellOfferCreated(t0 + 150L, sellName, 1_975.0, 100));
 
@@ -166,14 +120,12 @@ class OrderPlacedDataSourceTest {
                     .orElseThrow();
             OrderAssertions.assertSellOrder(sellOrder, sellId, 20.0, 100);
             assertEquals(OrderAttribution.SelfInCoop.INSTANCE, sellOrder.attribution());
-            assertEquals(1, outbox.buffer().pending(profile.requireActiveProfile()).size());
-            assertEquals(rejectedReq.id(), outbox.buffer().pending(profile.requireActiveProfile()).getFirst().id());
+            assertEquals(1, outbox.buffer().pending(activeProfile()).size());
+            assertEquals(rejectedReq.id(), outbox.buffer().pending(activeProfile()).getFirst().id());
             BookAssertions.assertBestAsk(BazaarDataRegistry.get(sellId), 20.0, 100L);
 
-            var entry = AuditAssertions.assertSingleEntry(audit.entries(), "fallback", "Placed 100x");
-            assertEquals("OrderPlacedDataSource", entry.source());
-            assertNotNull(entry.order());
-            assertEquals(sellOrder.id(), entry.order().id());
+            AuditAssertions.assertSingleEntry(
+                    audit.entries(), "OrderPlacedDataSource", "fallback", "Placed 100x", sellOrder.id());
             AuditAssertions.assertDumpContains(
                     audit.plainBody(), "OrderPlacedDataSource -> Placed 100x", "path: fallback");
         }
@@ -184,12 +136,12 @@ class OrderPlacedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "MITHRIL";
             String productName = "Mithril";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
 
             var request = RequestFixtures.place(productId).name(productName).buy().price(15.0).volume(64).at(t0).build();
-            assertTrue(submitRequest(request));
+            assertTrue(outbox.submit(activeProfile(), request));
             OrderRequestAPI.reconcile(
-                    profile.requireActiveProfile(),
+                    activeProfile(),
                     request.id(),
                     new BazaarDataOrigin.OrdersScreen(t0 + 20L, "screen-1"),
                     OrdersScreenDataSource.class);
@@ -199,7 +151,7 @@ class OrderPlacedDataSourceTest {
             assertTrue(orders().isEmpty());
             assertTrue(BazaarDataQuery.product(productId).isEmpty());
             assertTrue(eventBus.allEvents().isEmpty());
-            assertTrue(outbox.buffer().tombstones(profile.requireActiveProfile()).isEmpty());
+            assertTrue(outbox.buffer().tombstones(activeProfile()).isEmpty());
             AuditAssertions.assertNoEntries(audit.entries());
         }
     }
@@ -213,14 +165,16 @@ class OrderPlacedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String partialId = "ENCHANTED_DIAMOND";
             String partialName = "Enchanted Diamond";
-            registerProduct(partialId, partialName);
+            conversions.seed(partialId, partialName);
 
             var snap = new BazaarDataOrigin.ApiSnapshot(t0 - 100L);
-            BookFixtures.product(partialId).origin(snap).ask(10.0, 100L, 1).seed();
-            BookFixtures.product(partialId).origin(snap).ask(12.0, 50L, 1).seed();
+            BookFixtures.product(partialId).origin(snap)
+                    .ask(10.0, 100L, 1)
+                    .ask(12.0, 50L, 1)
+                    .seed();
 
             var request = RequestFixtures.place(partialId).name(partialName).buy().price(11.0).volume(150).at(t0).build();
-            assertTrue(submitRequest(request));
+            assertTrue(outbox.submit(activeProfile(), request));
 
             eventBus.post(new OrderChatEvent.BuyOrderCreated(t0 + 30L, partialName, 1_650.0, 150));
 
@@ -256,14 +210,14 @@ class OrderPlacedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String makerId = "ENCHANTED_GOLD";
             String makerName = "Enchanted Gold";
-            registerProduct(makerId, makerName);
+            conversions.seed(makerId, makerName);
 
             BookFixtures.product(makerId).apiAt(t0 - 100L).ask(10.0, 150L, 1).seed();
             Order makerSell = OrderFixtures.sellOrder(makerId, 10.0, 150, t0 - 500L);
             seedOrders(makerSell);
 
             var makerReq = RequestFixtures.place(makerId).name(makerName).buy().price(11.0).volume(100).at(t0 + 40L).build();
-            assertTrue(submitRequest(makerReq));
+            assertTrue(outbox.submit(activeProfile(), makerReq));
 
             eventBus.post(new OrderChatEvent.BuyOrderCreated(t0 + 50L, makerName, 1_100.0, 100));
 
@@ -296,9 +250,8 @@ class OrderPlacedDataSourceTest {
             assertNotNull(placedAudit.order());
             assertEquals(makerId, placedAudit.order().productId());
 
-            String dump = audit.plainBody();
-            assertTrue(dump.contains("OrderPlacedDataSource -> Placed 100x"));
-            assertTrue(dump.contains("path: " + expectedPath));
+            AuditAssertions.assertDumpContains(
+                    audit.plainBody(), "OrderPlacedDataSource -> Placed 100x", "path: " + expectedPath);
         }
     }
 
@@ -311,7 +264,7 @@ class OrderPlacedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String exactId = "ENCHANTED_REDSTONE";
             String exactName = "Enchanted Redstone";
-            registerProduct(exactId, exactName);
+            conversions.seed(exactId, exactName);
 
             eventBus.post(new OrderChatEvent.BuyOrderCreated(t0, exactName, 1_250.0, 100));
 
@@ -332,7 +285,7 @@ class OrderPlacedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String impliedId = "JACOBS_TICKET";
             String impliedName = "Jacob's Ticket";
-            registerProduct(impliedId, impliedName);
+            conversions.seed(impliedId, impliedName);
 
             eventBus.post(new OrderChatEvent.BuyOrderCreated(t0 + 10L, impliedName, 10_000.0, 3));
 
@@ -356,7 +309,7 @@ class OrderPlacedDataSourceTest {
 
             String normalId = "ENCHANTED_LAPIS_LAZULI";
             String normalName = "Enchanted Lapis Lazuli";
-            registerProduct(normalId, normalName);
+            conversions.seed(normalId, normalName);
             TaxContext.QUAD_TAXES_OVERRIDE.set(false);
 
             eventBus.post(new OrderChatEvent.SellOfferCreated(t0, normalName, 1_975.0, 100));
@@ -379,7 +332,7 @@ class OrderPlacedDataSourceTest {
 
             String quadId = "ENCHANTED_EMERALD";
             String quadName = "Enchanted Emerald";
-            registerProduct(quadId, quadName);
+            conversions.seed(quadId, quadName);
             TaxContext.QUAD_TAXES_OVERRIDE.set(true);
 
             eventBus.post(new OrderChatEvent.SellOfferCreated(t0 + 10L, quadName, 1_900.0, 100));
@@ -405,7 +358,7 @@ class OrderPlacedDataSourceTest {
             long t0 = BASE_TIME_MS;
             String productId = "ENCHANTED_QUARTZ";
             String productName = "Enchanted Quartz";
-            registerProduct(productId, productName);
+            conversions.seed(productId, productName);
             profile.setFlipperTier(BazaarFlipper.NOT_UPGRADED);
             TaxContext.QUAD_TAXES_OVERRIDE.set(false);
 
@@ -436,24 +389,5 @@ class OrderPlacedDataSourceTest {
             assertTrue(eventBus.allEvents().isEmpty());
             AuditAssertions.assertNoEntries(audit.entries());
         }
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────
-
-    private void registerProduct(String productId, String displayName) {
-        products.put(productId, displayName);
-        BazaarConversionsTestBridge.seedDefaults(products);
-    }
-
-    private List<Order> orders() {
-        return orderStore.orders(profile.requireActiveProfile());
-    }
-
-    private void seedOrders(Order... orders) {
-        orderStore.seed(profile.requireActiveProfile(), orders);
-    }
-
-    private boolean submitRequest(OrderRequest<?> request) {
-        return outbox.submit(profile.requireActiveProfile(), request);
     }
 }

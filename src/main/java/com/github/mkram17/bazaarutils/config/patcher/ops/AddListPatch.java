@@ -23,9 +23,10 @@ public record AddListPatch(@NotNull String path, @NotNull List<JsonElement> inse
 
     @Override
     public void patch(JsonObject json) {
-        JsonElement parent = JsonIO.getPath(json, path.substring(0, path.lastIndexOf('.')));
-
-        String field = path.substring(path.lastIndexOf('.') + 1);
+        int lastDot = path.lastIndexOf('.');
+        String parentPath = lastDot == -1 ? "" : path.substring(0, lastDot);
+        String field = lastDot == -1 ? path : path.substring(lastDot + 1);
+        JsonElement parent = JsonIO.getPath(json, parentPath);
 
         if (parent == null || !parent.isJsonObject()) {
             return;

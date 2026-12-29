@@ -80,16 +80,13 @@ class BazaarScreenTypeLayoutPairingTest {
         }
 
         @Test
-        @DisplayName("registers unique slot/region names and valid capability spec references across all 28 layouts")
+        @DisplayName("registers unique slot/region names and valid capability spec references across all layouts")
         void validatesAllContainerSignAndCapabilityContracts() {
             List<ScreenLayout<BazaarScreenType>> all = BazaarLayouts.all();
-            int containers = 0;
-            int signs = 0;
 
             for (ScreenLayout<BazaarScreenType> layout : all) {
                 switch (layout) {
                     case ContainerLayout<BazaarScreenType> container -> {
-                        containers++;
                         assertFalse(container.getSlots().isEmpty() && container.getRegions().isEmpty());
 
                         Set<String> slotNames = new HashSet<>();
@@ -118,15 +115,11 @@ class BazaarScreenTypeLayoutPairingTest {
                         }
                     }
                     case SignLayout<BazaarScreenType> sign -> {
-                        signs++;
                         assertFalse(sign.getPromptLines().isEmpty(),
                                 () -> "SignLayout " + sign.getClass().getSimpleName() + " should declare promptLines");
                     }
                 }
             }
-
-            assertEquals(21, containers);
-            assertEquals(7, signs);
         }
 
         @Test

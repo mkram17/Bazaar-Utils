@@ -2,7 +2,6 @@ package com.github.mkram17.bazaarutils.features.notification.order;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.features.notification.OrderNotificationRule;
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
@@ -10,7 +9,9 @@ import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.NotificationAssertions;
 import com.github.mkram17.bazaarutils.testsupport.config.features.notification.NotificationsConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.BazaarConversionsFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.LocaleFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.BazaarChatCommand;
@@ -34,13 +35,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -67,11 +68,17 @@ class OrderNotificationRenderingTest {
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
+    @org.junit.jupiter.api.Order(3)
     @RegisterExtension
     final ProfileSessionFixture profile = ProfileSessionFixture.extension();
 
+    @org.junit.jupiter.api.Order(4)
     @RegisterExtension
     final NotificationsConfigFixture config = NotificationsConfigFixture.extension();
+
+    @org.junit.jupiter.api.Order(5)
+    @RegisterExtension
+    final BazaarConversionsFixture conversions = BazaarConversionsFixture.extension();
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
@@ -82,7 +89,7 @@ class OrderNotificationRenderingTest {
 
     @BeforeEach
     void seedConversions() {
-        BazaarConversionsTestBridge.seedDefaults(Map.of(
+        conversions.seedDefaults(Map.of(
                 "ENCHANTED_DIAMOND", "Enchanted Diamond",
                 "BOOSTER_COOKIE", "Booster Cookie"
         ));
@@ -204,11 +211,9 @@ class OrderNotificationRenderingTest {
                         chunkIdx % 2 == 0,
                         () -> true
                 );
-                if (accumulator == null) {
-                    accumulator = incoming;
-                } else {
-                    accumulator = assertInstanceOf(OrderToastHolder.class, accumulator.merge(incoming).orElseThrow());
-                }
+                accumulator = accumulator == null
+                        ? incoming
+                        : assertInstanceOf(OrderToastHolder.class, accumulator.merge(incoming).orElseThrow());
                 assertEquals(expectedCounts[chunkIdx], accumulator.distinctOrderCount());
                 chunkIdx++;
             }
@@ -218,7 +223,6 @@ class OrderNotificationRenderingTest {
             assertEquals("Enchanted Diamond", accumulator.getBody().orElseThrow().getString());
             assertTrue(accumulator.merge(ToastCue.of(Component.literal("Other"), null)).isEmpty());
 
-            // Re-merging an already seen UUID stays idempotent at 28 distinct orders.
             OrderToastHolder duplicate = new OrderToastHolder(
                     NotificationFixtures.orderSubject(orders.getLast())
                             .topic(OrderNotificationTopic.OUTBID)
@@ -294,7 +298,6 @@ class OrderNotificationRenderingTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("OrderNotificationRenderer")
     class Rendering {
         @Test
@@ -386,12 +389,9 @@ class OrderNotificationRenderingTest {
         }
 
         @Test
-        @DisplayName("formats peer attribution, clickable commands, unknown prices, and preserves Locale.US formatting")
+        @DisplayName("formats peer attribution, clickable commands, and preserves Locale.US formatting")
         void rendersPeerAttributionClickAndLocaleInvariance() {
-            Locale previousLocale = Locale.getDefault();
-            try {
-                Locale.setDefault(Locale.GERMANY);
-
+            try (LocaleFixture ignored = LocaleFixture.using(Locale.GERMANY)) {
                 ProfileKey main = profile.requireActiveProfile();
                 OrderNotificationRule rule = NotificationFixtures.orderRule()
                         .allChannels()
@@ -423,19 +423,27 @@ class OrderNotificationRenderingTest {
                 assertTrue(outbidArtifact.payload(BusPayload.Key.SOUND).isPresent());
                 assertEquals("managebazaarorders",
                         outbidArtifact.payload(BusPayload.Key.COMMAND).orElseThrow().normalizedCommand());
-
-                Order unknownPrice = OrderFixtures.buy("BOOSTER_COOKIE").unknownPrice().unknownSlot().amount(2).placedAt(BASE_TIME_MS).filledAt(BASE_TIME_MS).build();
-                NotificationArtifact unknownArtifact = renderer.render(
-                        List.of(NotificationFixtures.orderSubject(unknownPrice)
-                                .topic(OrderNotificationTopic.FILLED).profile(main).build()),
-                        rule.toRoute(OrderNotificationTopic.FILLED)
-                );
-                assertFalse(unknownArtifact.payload(BusPayload.Key.CHAT).orElseThrow().message().getString().contains("@"));
-                assertEquals("Booster Cookie",
-                        unknownArtifact.payload(BusPayload.Key.TOAST).orElseThrow().toast().getBody().orElseThrow().getString());
-            } finally {
-                Locale.setDefault(previousLocale);
             }
+        }
+
+        @Test
+        @DisplayName("omits price segment in chat and toast when order price is unknown")
+        void omitsPriceSegmentWhenOrderPriceIsUnknown() {
+            ProfileKey main = profile.requireActiveProfile();
+            OrderNotificationRule rule = NotificationFixtures.orderRule()
+                    .channels(NotificationBusType.TOAST, NotificationBusType.CHAT)
+                    .build();
+            OrderNotificationRenderer renderer = OrderNotificationRenderer.snapshot(rule);
+            Order unknownPrice = OrderFixtures.buy("BOOSTER_COOKIE").unknownPrice().unknownSlot().amount(2).placedAt(BASE_TIME_MS).filledAt(BASE_TIME_MS).build();
+
+            NotificationArtifact unknownArtifact = renderer.render(
+                    List.of(NotificationFixtures.orderSubject(unknownPrice)
+                            .topic(OrderNotificationTopic.FILLED).profile(main).build()),
+                    rule.toRoute(OrderNotificationTopic.FILLED)
+            );
+            assertFalse(unknownArtifact.payload(BusPayload.Key.CHAT).orElseThrow().message().getString().contains("@"));
+            assertEquals("Booster Cookie",
+                    unknownArtifact.payload(BusPayload.Key.TOAST).orElseThrow().toast().getBody().orElseThrow().getString());
         }
 
         @Test
@@ -452,7 +460,6 @@ class OrderNotificationRenderingTest {
             OrderNotificationRenderer renderer = OrderNotificationRenderer.snapshot(rule);
             NotificationRoute route = rule.toRoute(OrderNotificationTopic.OUTBID);
 
-            // Mutate rule and global channel defaults after snapshot capture.
             config.setToastDurationMs(15000).setMasterSoundVolume(0.0f);
             rule.soundVolume = 0.0f;
             rule.clickCommand = BazaarChatCommand.OPEN_BAZAAR;
@@ -508,21 +515,25 @@ class OrderNotificationRenderingTest {
             NotificationAssertions.assertNotClickable(offSb.payload(BusPayload.Key.CHAT).orElseThrow().message());
         }
 
-        Stream<TopicSideCase> topicSideMatrix() {
+        static Stream<TopicSideCase> topicSideMatrix() {
+            record TopicSpec(
+                    OrderNotificationTopic topic,
+                    String title,
+                    String chatLead,
+                    String batchSuffix,
+                    ChatFormatting color,
+                    BusPayload.Os.Urgency urgency
+            ) {}
+
             return Stream.of(
-                    new TopicSideCase(OrderNotificationTopic.COMPETITIVE, TransactionType.Side.BUY, "Competitive", "Competitive! ", " are now top offers", ChatFormatting.GREEN, BusPayload.Os.Urgency.LOW),
-                    new TopicSideCase(OrderNotificationTopic.COMPETITIVE, TransactionType.Side.SELL, "Competitive", "Competitive! ", " are now top offers", ChatFormatting.GREEN, BusPayload.Os.Urgency.LOW),
-                    new TopicSideCase(OrderNotificationTopic.MATCHED, TransactionType.Side.BUY, "Matched", "Matched! ", " now match the best price", ChatFormatting.YELLOW, BusPayload.Os.Urgency.NORMAL),
-                    new TopicSideCase(OrderNotificationTopic.MATCHED, TransactionType.Side.SELL, "Matched", "Matched! ", " now match the best price", ChatFormatting.YELLOW, BusPayload.Os.Urgency.NORMAL),
-                    new TopicSideCase(OrderNotificationTopic.OUTBID, TransactionType.Side.BUY, "Outbid", "Outbid! ", " are no longer top offers", ChatFormatting.RED, BusPayload.Os.Urgency.NORMAL),
-                    new TopicSideCase(OrderNotificationTopic.OUTBID, TransactionType.Side.SELL, "Outbid", "Outbid! ", " are no longer top offers", ChatFormatting.RED, BusPayload.Os.Urgency.NORMAL),
-                    new TopicSideCase(OrderNotificationTopic.FILLED, TransactionType.Side.BUY, "Filled", "Filled! ", " were completely filled", ChatFormatting.GREEN, BusPayload.Os.Urgency.LOW),
-                    new TopicSideCase(OrderNotificationTopic.FILLED, TransactionType.Side.SELL, "Filled", "Filled! ", " were completely filled", ChatFormatting.GREEN, BusPayload.Os.Urgency.LOW),
-                    new TopicSideCase(OrderNotificationTopic.PARTIALLY_FILLED, TransactionType.Side.BUY, "Partially Filled", "Partially Filled! ", " are partially filled", ChatFormatting.YELLOW, BusPayload.Os.Urgency.LOW),
-                    new TopicSideCase(OrderNotificationTopic.PARTIALLY_FILLED, TransactionType.Side.SELL, "Partially Filled", "Partially Filled! ", " are partially filled", ChatFormatting.YELLOW, BusPayload.Os.Urgency.LOW),
-                    new TopicSideCase(OrderNotificationTopic.EXPIRED, TransactionType.Side.BUY, "Expired", "Expired! ", " expired", ChatFormatting.RED, BusPayload.Os.Urgency.LOW),
-                    new TopicSideCase(OrderNotificationTopic.EXPIRED, TransactionType.Side.SELL, "Expired", "Expired! ", " expired", ChatFormatting.RED, BusPayload.Os.Urgency.LOW)
-            );
+                    new TopicSpec(OrderNotificationTopic.COMPETITIVE, "Competitive", "Competitive! ", " are now top offers", ChatFormatting.GREEN, BusPayload.Os.Urgency.LOW),
+                    new TopicSpec(OrderNotificationTopic.MATCHED, "Matched", "Matched! ", " now match the best price", ChatFormatting.YELLOW, BusPayload.Os.Urgency.NORMAL),
+                    new TopicSpec(OrderNotificationTopic.OUTBID, "Outbid", "Outbid! ", " are no longer top offers", ChatFormatting.RED, BusPayload.Os.Urgency.NORMAL),
+                    new TopicSpec(OrderNotificationTopic.FILLED, "Filled", "Filled! ", " were completely filled", ChatFormatting.GREEN, BusPayload.Os.Urgency.LOW),
+                    new TopicSpec(OrderNotificationTopic.PARTIALLY_FILLED, "Partially Filled", "Partially Filled! ", " are partially filled", ChatFormatting.YELLOW, BusPayload.Os.Urgency.LOW),
+                    new TopicSpec(OrderNotificationTopic.EXPIRED, "Expired", "Expired! ", " expired", ChatFormatting.RED, BusPayload.Os.Urgency.LOW)
+            ).flatMap(spec -> Arrays.stream(TransactionType.Side.values())
+                    .map(side -> new TopicSideCase(spec.topic(), side, spec.title(), spec.chatLead(), spec.batchSuffix(), spec.color(), spec.urgency())));
         }
 
         record TopicSideCase(

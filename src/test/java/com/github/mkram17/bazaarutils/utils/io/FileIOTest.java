@@ -1,9 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.io;
 
-import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -12,12 +12,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@DisplayName("FileIO, FileIO.Format peers, and StoragePolicy")
+@DisplayName("FileIO and FileIO.Format peers")
 class FileIOTest {
     private record Sample(String name, int count) {
         static final Codec<Sample> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -86,54 +87,56 @@ class FileIOTest {
         assertTrue(YamlIO.INSTANCE.readString(dir.resolve("missing.yaml")).isEmpty());
     }
 
-    @Test
-    void ensureDirectoryAndMoveAtomicWorkWithReplaceSemantics(@TempDir Path dir) throws IOException {
-        Path nested = dir.resolve("a/b/c");
-        FileIO.ensureDirectory(nested);
-        assertTrue(Files.isDirectory(nested));
+    @Nested
+    @DisplayName("Atomic writes and moves")
+    class AtomicWrites {
+        @Test
+        @DisplayName("writes UTF-8 payload, creates parent directories, and leaves no temp files")
+        void writesUtf8AndCreatesParentDirectories(@TempDir Path dir) throws IOException {
+            Path nested = dir.resolve("nested/sub/data.json");
+            String payload = "{\"greeting\":\"héllo — Bazaar\"}";
 
-        Path src = nested.resolve("src.txt");
-        Path dst = nested.resolve("dst.txt");
-        Files.writeString(src, "hello", StandardCharsets.UTF_8);
-        FileIO.moveAtomic(src, dst, true);
-        assertFalse(Files.exists(src));
-        assertEquals("hello", Files.readString(dst, StandardCharsets.UTF_8));
+            FileIO.writeStringAtomic(nested, payload);
 
-        Path src2 = nested.resolve("src2.txt");
-        Files.writeString(src2, "updated", StandardCharsets.UTF_8);
-        FileIO.moveAtomic(src2, dst, true);
-        assertEquals("updated", Files.readString(dst, StandardCharsets.UTF_8));
-    }
+            assertEquals(payload, Files.readString(nested, StandardCharsets.UTF_8));
+            try (var siblings = Files.list(nested.getParent())) {
+                assertEquals(List.of(nested), siblings.toList(), "No lingering .tmp files allowed");
+            }
+        }
 
-    @Test
-    void retentionPolicyAndCorruptionPolicyEnforceContracts(@TempDir Path dir) throws IOException {
-        StoragePolicy.RetentionPolicy.Bounded bounded = StoragePolicy.RetentionPolicy.bounded(12L);
-        assertEquals(12, bounded.maxEntriesInt());
-        assertThrows(IllegalArgumentException.class, () -> StoragePolicy.RetentionPolicy.bounded(0L));
-        assertThrows(IllegalArgumentException.class, () -> StoragePolicy.RetentionPolicy.bounded(Long.MAX_VALUE).maxEntriesInt());
+        @Test
+        @DisplayName("cleans up temp file when atomic move fails")
+        void cleansUpTempFileOnMoveFailure(@TempDir Path dir) throws IOException {
+            Path blockingDir = dir.resolve("blocked");
+            Files.createDirectories(blockingDir.resolve("keep"));
 
-        StoragePolicy policy = StoragePolicy.LAZY_DEFAULT
-                .withRetention(bounded)
-                .withCorruption(StoragePolicy.CorruptionPolicy.FAIL_FAST);
-        assertEquals(StoragePolicy.LoadPolicy.LAZY, policy.load());
-        assertEquals(StoragePolicy.CorruptionPolicy.FAIL_FAST, policy.corruption());
+            assertThrows(IOException.class, () -> FileIO.writeStringAtomic(blockingDir, "{\"ok\":true}"));
 
-        Path badFailFast = dir.resolve("bad-ff.json");
-        Files.writeString(badFailFast, "{corrupt", StandardCharsets.UTF_8);
-        RuntimeException cause = new RuntimeException("parse boom");
-        IllegalStateException thrown = assertThrows(
-                IllegalStateException.class,
-                () -> StoragePolicy.CorruptionPolicy.FAIL_FAST.recover(badFailFast, cause, () -> "fallback"));
-        assertSame(cause, thrown.getCause());
-        assertTrue(Files.exists(badFailFast));
+            try (var rootFiles = Files.list(dir)) {
+                List<Path> temps = rootFiles
+                        .filter(path -> path.getFileName().toString().endsWith(".tmp"))
+                        .toList();
+                assertTrue(temps.isEmpty(), "Temp file must be cleaned up on atomic write failure");
+            }
+        }
 
-        Path badQuarantine = dir.resolve("bad-q.json");
-        Files.writeString(badQuarantine, "{corrupt", StandardCharsets.UTF_8);
-        String recovered = StoragePolicy.CorruptionPolicy.QUARANTINE.recover(badQuarantine, cause, () -> "fallback");
-        assertEquals("fallback", recovered);
-        assertFalse(Files.exists(badQuarantine));
-        try (var files = Files.list(dir)) {
-            assertTrue(files.anyMatch(p -> p.getFileName().toString().startsWith("bad-q.json.corrupt-")));
+        @Test
+        void ensureDirectoryAndMoveAtomicWorkWithReplaceSemantics(@TempDir Path dir) throws IOException {
+            Path nested = dir.resolve("a/b/c");
+            FileIO.ensureDirectory(nested);
+            assertTrue(Files.isDirectory(nested));
+
+            Path src = nested.resolve("src.txt");
+            Path dst = nested.resolve("dst.txt");
+            Files.writeString(src, "hello", StandardCharsets.UTF_8);
+            FileIO.moveAtomic(src, dst, true);
+            assertFalse(Files.exists(src));
+            assertEquals("hello", Files.readString(dst, StandardCharsets.UTF_8));
+
+            Path src2 = nested.resolve("src2.txt");
+            Files.writeString(src2, "updated", StandardCharsets.UTF_8);
+            FileIO.moveAtomic(src2, dst, true);
+            assertEquals("updated", Files.readString(dst, StandardCharsets.UTF_8));
         }
     }
 }

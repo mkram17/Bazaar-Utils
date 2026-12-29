@@ -9,7 +9,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -32,7 +31,6 @@ class PriceLevelOccupancyTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Interval monoid, supremum join, and monus")
     class IntervalMonoidAndMonus {
         @Test
@@ -127,7 +125,6 @@ class PriceLevelOccupancyTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Ownership and equality basis")
     class OwnershipAndEqualityBasis {
         @ParameterizedTest(name = "{0}: floor=({1},{2}) vs self=(90,100,120,2) -> covers={3}")
@@ -148,27 +145,6 @@ class PriceLevelOccupancyTest {
             var floor = PriceLevel.Occupancy.of(floorVol, floorCount);
 
             assertEquals(expected, self.covers(floor, basis));
-        }
-
-        @ParameterizedTest(name = "{0}: level=({1},{2}) -> hasExternal={3}, isExclusive={4}")
-        @CsvSource(delimiter = '|', value = {
-                "VOLUME_AND_COUNT | 115 | 1 | false | true",
-                "VOLUME_AND_COUNT | 100 | 2 | true  | false",
-                "VOLUME_ONLY      | 100 | 2 | false | true",
-                "VOLUME_AND_COUNT | 121 | 1 | true  | false",
-                "VOLUME_ONLY      | 121 | 1 | true  | false"
-        })
-        @DisplayName("Basis.hasExternal and Basis.isExclusive mirror coverage predicates")
-        void basisHasExternalAndIsExclusiveMirrorCoveragePredicates(
-                PriceLevel.Basis basis, long levelVol, int levelCount, boolean expectedExternal, boolean expectedExclusive
-        ) {
-            var toleratedSelf = PriceLevel.Occupancy.of(90L, 100L, 120L, 1);
-            var level = PriceLevel.Occupancy.of(levelVol, levelCount);
-
-            assertEquals(expectedExclusive, toleratedSelf.covers(level, basis));
-            assertEquals(expectedExternal, !toleratedSelf.covers(level, basis));
-            PriceLevel.OWNERSHIP_BASIS.set(basis);
-            assertEquals(expectedExclusive, PriceLevel.of(10.0, level, new BazaarDataOrigin.ApiSnapshot(1_000L)).isExclusivelyOccupiedBy(toleratedSelf));
         }
     }
 

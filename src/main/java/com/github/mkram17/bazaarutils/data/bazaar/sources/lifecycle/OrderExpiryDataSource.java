@@ -26,6 +26,7 @@ import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
 /**
@@ -37,11 +38,21 @@ import java.util.stream.Collectors;
 public final class OrderExpiryDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderExpiryDataSource.class);
 
+    private final @NotNull LongSupplier clock;
+
+    public OrderExpiryDataSource() {
+        this(System::currentTimeMillis);
+    }
+
+    OrderExpiryDataSource(@NotNull LongSupplier clock) {
+        this.clock = clock;
+    }
+
     @Subscription
     @OnlyOnSkyBlock
     @TimePassed(duration = "1m")
     private void onTick(@NotNull TickEvent ignored) {
-        var origin = new BazaarDataOrigin.OrderExpired(System.currentTimeMillis());
+        var origin = new BazaarDataOrigin.OrderExpired(clock.getAsLong());
         var changedProducts = new LinkedHashSet<String>();
 
         var profileKeys = List.copyOf(UserOrdersStorage.allKnown().keySet());

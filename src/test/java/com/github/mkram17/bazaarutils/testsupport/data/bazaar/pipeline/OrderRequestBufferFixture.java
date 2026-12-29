@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequestBuffer;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import org.jetbrains.annotations.NotNull;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.mockito.AdditionalAnswers;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.mockito.quality.Strictness;
 
 import java.util.List;
 import java.util.Optional;
@@ -66,7 +68,10 @@ public final class OrderRequestBufferFixture implements AutoCloseable, BeforeEac
 
         this.buffer = new OrderRequestBuffer(clock);
         OrderRequestBuffer activeBuffer = this.buffer;
-        MockedStatic<OrderRequestAPI> mock = Mockito.mockStatic(OrderRequestAPI.class);
+        MockedStatic<OrderRequestAPI> mock = Mockito.mockStatic(
+                OrderRequestAPI.class,
+                Mockito.withSettings().strictness(Strictness.LENIENT));
+        this.orderRequestApiMock = mock;
         try {
             mock.when(() -> OrderRequestAPI.submit(Mockito.any(), Mockito.any()))
                     .thenAnswer(AdditionalAnswers.answer(this::submitToOutbox));
@@ -91,9 +96,9 @@ public final class OrderRequestBufferFixture implements AutoCloseable, BeforeEac
             mock.when(() -> OrderRequestAPI.abort(
                             Mockito.any(), Mockito.<Class<OrderRequest<?>>>any(), Mockito.nullable(String.class)))
                     .thenAnswer(AdditionalAnswers.answer(this::abortByType));
-            this.orderRequestApiMock = mock;
         } catch (Throwable failure) {
-            mock.close();
+            this.orderRequestApiMock = null;
+            if (!mock.isClosed()) mock.close();
             throw failure;
         }
     }
@@ -127,9 +132,7 @@ public final class OrderRequestBufferFixture implements AutoCloseable, BeforeEac
     public void close() {
         MockedStatic<OrderRequestAPI> mock = orderRequestApiMock;
         orderRequestApiMock = null;
-        if (mock != null) {
-            mock.close();
-        }
+        FixtureCleanup.closeSafely(mock);
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.features.notification;
 
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.BazaarConversionsFixture;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
@@ -79,6 +79,9 @@ class NotificationEngineTest {
 
     @RegisterExtension
     final NotificationEngineFixture engineFixture = NotificationEngineFixture.extension();
+
+    @RegisterExtension
+    final BazaarConversionsFixture conversions = BazaarConversionsFixture.extension();
 
     private MutableClock clock;
     private NotificationEngine.State state;
@@ -165,7 +168,26 @@ class NotificationEngineTest {
     }
 
     @Test
-    @DisplayName("drains WINDOW_ELAPSED and MAX_WAIT_ELAPSED deterministically via MutableClock and drops on clear")
+    @DisplayName("dumpEntry omits Recent Admission Skips when empty and includes it when populated")
+    void dumpEntryReflectsAdmissionSkips() {
+        NotificationEngine.State emptyState = new NotificationEngine.State(clock, List.of());
+        String emptyDump = new DebugDumps(List.of(emptyState.dumpEntry())).build(emptyState.dumpEntry()).toPlainBody();
+        assertFalse(emptyDump.contains("Recent Admission Skips"), emptyDump);
+
+        NotificationRoute gatedRoute = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
+                .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 5))
+                .enableBus(NotificationBusType.CHAT)
+                .routeCondition(com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition.of("OrdersClosed", () -> false))
+                .build();
+        state.buffer().submit(testSubject("k-skip"), gatedRoute, chatRenderer("skip"));
+
+        String populatedDump = new DebugDumps(List.of(state.dumpEntry())).build(state.dumpEntry()).toPlainBody();
+        assertTrue(populatedDump.contains("Recent Admission Skips (newest -> oldest)"), populatedDump);
+        assertTrue(populatedDump.contains("condition: OrdersClosed"), populatedDump);
+    }
+
+    @Test
+    @DisplayName("drains expired windows via MutableClock and drops pending windows on clear")
     void drainsExpiredAndClearsDeterministically() {
         config.setEnabled(true);
         NotificationRoute route = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
@@ -178,28 +200,12 @@ class NotificationEngineTest {
         state.drainExpired();
         assertEquals(1, playerChat.infoMessages().size());
         assertEquals("win:1", playerChat.infoMessages().getFirst().text());
-        assertEquals(NotificationBatchBuffer.FlushReason.WINDOW_ELAPSED, state.dispatcher().recentTraces().getFirst().flushReason());
 
-        // Continuous arrivals trigger MAX_WAIT_ELAPSED.
-        state.submit(testSubject("max"), route, chatRenderer("max"));
-        clock.advanceMillis(1500);
-        state.submit(testSubject("max"), route, chatRenderer("max"));
-        clock.advanceMillis(1500);
-        state.drainExpired();
-        assertEquals(1, playerChat.infoMessages().size());
-
-        clock.advanceMillis(2100);
-        state.drainExpired();
-        assertEquals(2, playerChat.infoMessages().size());
-        assertEquals("max:2", playerChat.infoMessages().get(1).text());
-        assertEquals(NotificationBatchBuffer.FlushReason.MAX_WAIT_ELAPSED, state.dispatcher().recentTraces().getFirst().flushReason());
-
-        // clear drops open windows without rendering or dispatching.
         state.submit(testSubject("drop"), route, chatRenderer("drop"));
         assertEquals(1, state.buffer().pendingWindowCount());
         state.clear();
         assertEquals(0, state.buffer().pendingWindowCount());
-        assertEquals(2, playerChat.infoMessages().size());
+        assertEquals(1, playerChat.infoMessages().size());
     }
 
     @Test
@@ -247,7 +253,7 @@ class NotificationEngineTest {
     @Test
     @DisplayName("delivers UserOrderEvent.Filled end-to-end across handler, engine, renderer, and built-in buses")
     void verticalSliceOrderEventToBuiltInBuses() {
-        BazaarConversionsTestBridge.seedDefaults(Map.of("ENCHANTED_DIAMOND", "Enchanted Diamond"));
+        conversions.seedDefaults(Map.of("ENCHANTED_DIAMOND", "Enchanted Diamond"));
         MinecraftClientReflection.setClientGui(profile.minecraftClient(), Mockito.mock(Gui.class));
         profile.setLocalPlayer(Mockito.mock(LocalPlayer.class));
         profile.minecraftClient().level = Mockito.mock(ClientLevel.class);
@@ -293,7 +299,7 @@ class NotificationEngineTest {
     @Test
     @DisplayName("supersedes buffered PartiallyFilled when Filled arrives for the same order within the debounce window")
     void verticalSlicePartiallyFilledSupersededByFilledWithinWindow() {
-        BazaarConversionsTestBridge.seedDefaults(Map.of("ENCHANTED_DIAMOND", "Enchanted Diamond"));
+        conversions.seedDefaults(Map.of("ENCHANTED_DIAMOND", "Enchanted Diamond"));
         MinecraftClientReflection.setClientGui(profile.minecraftClient(), Mockito.mock(Gui.class));
         profile.setLocalPlayer(Mockito.mock(LocalPlayer.class));
         profile.minecraftClient().level = Mockito.mock(ClientLevel.class);

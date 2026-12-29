@@ -8,14 +8,11 @@ import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.google.common.collect.ImmutableSet;
-import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -31,12 +28,12 @@ import static org.junit.jupiter.api.Assertions.*;
 @Tag("unit")
 @DisplayName("BookMutation")
 class BookMutationTest {
+
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Chain flattening and factory collapse")
     class ChainFlatteningAndCollapse {
         @ParameterizedTest(name = "{0}")
-        @MethodSource("factoryCollapseCases")
+        @MethodSource("com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutationTest#factoryCollapseCases")
         @DisplayName("collapses no-op factory inputs to None")
         void factoryCollapseMatchesDomainContract(CollapseCase testCase) {
             assertEquals(testCase.expectsNone(), testCase.mutation() instanceof BookMutation.None);
@@ -63,60 +60,13 @@ class BookMutationTest {
             var flatCompound = assertInstanceOf(BookMutation.Compound.class, flattened);
             assertEquals(List.of(m1, m2, m3), flatCompound.mutations());
         }
-
-        Stream<CollapseCase> factoryCollapseCases() {
-            UUID orderId = UUID.randomUUID();
-            return Stream.of(
-                    CollapseCase.collapsesToNone("zero place collapses to none", BookMutation.place(PriceType.INSTASELL, 10.0, 0)),
-                    CollapseCase.collapsesToNone("negative place collapses to none", BookMutation.place(TransactionType.BUY_ORDER, 10.0, -5)),
-                    CollapseCase.collapsesToNone("zero filled collapses to none", BookMutation.filled(orderId, PriceType.INSTASELL, 10.0, 0, false)),
-                    CollapseCase.collapsesToNone("zero withdrawn collapses to none", BookMutation.withdrawn(PriceType.INSTABUY, 10.0, 0)),
-                    CollapseCase.collapsesToNone("zero walk collapses to none", BookMutation.walk(PriceType.INSTABUY, 0L)),
-                    CollapseCase.collapsesToNone("zero walkUpTo collapses to none", BookMutation.walkUpTo(TransactionType.SELL_OFFER, 0L, 5.0)),
-                    CollapseCase.collapsesToNone("empty floor collapses to none", BookMutation.floor(PriceType.INSTASELL, Map.of())),
-                    CollapseCase.doesNotCollapse(
-                            "zero-delta reconcile does not collapse",
-                            BookMutation.reconcile(
-                                    PriceType.INSTASELL,
-                                    10.0,
-                                    0L,
-                                    0,
-                                    PriceLevel.Occupancy.of(500L, 1),
-                                    new BookMutation.Reconcile.ResidualBounds(-10L, 10L),
-                                    BookMutation.none(),
-                                    Set.of()))
-            );
-        }
-
-        record CollapseCase(String label, BookMutation<BazaarDataOrigin.OrderPlaced> mutation, boolean expectsNone) {
-            @Override public String toString() { return label; }
-
-            static CollapseCase collapsesToNone(String label, BookMutation<BazaarDataOrigin.OrderPlaced> mutation) {
-                return new CollapseCase(label, mutation, true);
-            }
-
-            static CollapseCase doesNotCollapse(String label, BookMutation<BazaarDataOrigin.OrderPlaced> mutation) {
-                return new CollapseCase(label, mutation, false);
-            }
-        }
     }
 
     @Nested
     @DisplayName("Reconcile outcomes and fallback")
     class ReconcileOutcomesAndFallback {
-        private @Nullable BazaarDataRegistryFixture registry;
-
-        @BeforeEach
-        void setUp() {
-            registry = new BazaarDataRegistryFixture();
-        }
-
-        @AfterEach
-        void tearDown() {
-            if (registry != null) {
-                registry.close();
-            }
-        }
+        @RegisterExtension
+        final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
 
         @Test
         @DisplayName("ResidualBounds rejects inverted intervals")
@@ -228,19 +178,8 @@ class BookMutationTest {
     @Nested
     @DisplayName("Observation and attribution")
     class ObservationAndAttribution {
-        private @Nullable BazaarDataRegistryFixture registry;
-
-        @BeforeEach
-        void setUp() {
-            registry = new BazaarDataRegistryFixture();
-        }
-
-        @AfterEach
-        void tearDown() {
-            if (registry != null) {
-                registry.close();
-            }
-        }
+        @RegisterExtension
+        final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
 
         @Test
         @DisplayName("empty exhaustive splice does not collapse and evicts existing levels")
@@ -290,8 +229,7 @@ class BookMutationTest {
         @DisplayName("MutationOutcome records observe fold, walk coverage, and fill attribution")
         void mutationOutcomeObserveFoldAttributionAndWalkCoverageContracts() {
             String productId = "OUTCOME";
-            BookFixtures.product(productId).apiAt(1_000L).bid(100.0, 500L, 1).seed();
-            BookFixtures.product(productId).apiAt(1_000L).bid(95.0, 300L, 1).seed();
+            BookFixtures.product(productId).apiAt(1_000L).bid(100.0, 500L, 1).bid(95.0, 300L, 1).seed();
 
             UUID filledId = UUID.randomUUID();
             var fillDec = BookMutation.<BazaarDataOrigin.OrderFilled>filled(filledId, PriceType.INSTASELL, 95.0, 300, true);
@@ -321,6 +259,47 @@ class BookMutationTest {
             assertEquals(Set.of(filledId), attr);
             assertTrue(attr.contains(filledId));
             assertFalse(attr.contains(UUID.randomUUID()));
+        }
+    }
+
+    // ── Method Sources ────────────────────────────────────────────────────
+
+    static Stream<CollapseCase> factoryCollapseCases() {
+        UUID orderId = UUID.randomUUID();
+        return Stream.of(
+                CollapseCase.collapsesToNone("zero place collapses to none", BookMutation.place(PriceType.INSTASELL, 10.0, 0)),
+                CollapseCase.collapsesToNone("negative place collapses to none", BookMutation.place(TransactionType.BUY_ORDER, 10.0, -5)),
+                CollapseCase.collapsesToNone("zero filled collapses to none", BookMutation.filled(orderId, PriceType.INSTASELL, 10.0, 0, false)),
+                CollapseCase.collapsesToNone("zero withdrawn collapses to none", BookMutation.withdrawn(PriceType.INSTABUY, 10.0, 0)),
+                CollapseCase.collapsesToNone("zero walk collapses to none", BookMutation.walk(PriceType.INSTABUY, 0L)),
+                CollapseCase.collapsesToNone("zero walkUpTo collapses to none", BookMutation.walkUpTo(TransactionType.SELL_OFFER, 0L, 5.0)),
+                CollapseCase.collapsesToNone("empty floor collapses to none", BookMutation.floor(PriceType.INSTASELL, Map.of())),
+                CollapseCase.doesNotCollapse(
+                        "zero-delta reconcile does not collapse",
+                        BookMutation.reconcile(
+                                PriceType.INSTASELL,
+                                10.0,
+                                0L,
+                                0,
+                                PriceLevel.Occupancy.of(500L, 1),
+                                new BookMutation.Reconcile.ResidualBounds(-10L, 10L),
+                                BookMutation.none(),
+                                Set.of()))
+        );
+    }
+
+    record CollapseCase(String label, BookMutation<BazaarDataOrigin.OrderPlaced> mutation, boolean expectsNone) {
+        @Override
+        public String toString() {
+            return label;
+        }
+
+        static CollapseCase collapsesToNone(String label, BookMutation<BazaarDataOrigin.OrderPlaced> mutation) {
+            return new CollapseCase(label, mutation, true);
+        }
+
+        static CollapseCase doesNotCollapse(String label, BookMutation<BazaarDataOrigin.OrderPlaced> mutation) {
+            return new CollapseCase(label, mutation, false);
         }
     }
 }

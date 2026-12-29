@@ -10,31 +10,28 @@ import java.util.Set;
 
 /** Internal {@link java.util.ServiceLoader} implementation backing {@link BazaarUtilsAPI#getInstance()}. */
 public final class BazaarUtilsApiProvider implements BazaarUtilsAPI {
-    private static volatile boolean initialized;
-    private static volatile Set<String> loadedExtensionModIds = Set.of();
-    private static volatile Map<String, ExtensionStatus> extensionStatuses = Map.of();
+    static final State GLOBAL = new State();
 
-    public BazaarUtilsApiProvider() {}
+    private final @NotNull State state;
+
+    public BazaarUtilsApiProvider() {
+        this(GLOBAL);
+    }
+
+    BazaarUtilsApiProvider(@NotNull State state) {
+        this.state = state;
+    }
 
     static void markInitialized() {
-        initialized = true;
+        GLOBAL.markInitialized();
     }
 
     static void recordExtensions(@NotNull Map<String, ExtensionStatus> statuses) {
-        ImmutableMap<String, ExtensionStatus> immutableStatuses = ImmutableMap.copyOf(statuses);
-        ImmutableSet.Builder<String> loadedModIds = ImmutableSet.builder();
-        for (ExtensionStatus status : immutableStatuses.values()) {
-            if (status instanceof ExtensionStatus.Loaded loaded) {
-                loadedModIds.add(loaded.modId());
-            }
-        }
-
-        extensionStatuses = immutableStatuses;
-        loadedExtensionModIds = loadedModIds.build();
+        GLOBAL.recordExtensions(statuses);
     }
 
     public static @NotNull Map<String, ExtensionStatus> extensionStatuses() {
-        return extensionStatuses;
+        return GLOBAL.extensionStatuses();
     }
 
     @Override
@@ -44,11 +41,46 @@ public final class BazaarUtilsApiProvider implements BazaarUtilsAPI {
 
     @Override
     public boolean isInitialized() {
-        return initialized;
+        return state.isInitialized();
     }
 
     @Override
     public @NotNull Set<String> loadedExtensionModIds() {
-        return loadedExtensionModIds;
+        return state.loadedExtensionModIds();
+    }
+
+    static final class State {
+        private volatile boolean initialized;
+        private volatile Set<String> loadedExtensionModIds = Set.of();
+        private volatile Map<String, ExtensionStatus> extensionStatuses = Map.of();
+
+        void markInitialized() {
+            initialized = true;
+        }
+
+        void recordExtensions(@NotNull Map<String, ExtensionStatus> statuses) {
+            ImmutableMap<String, ExtensionStatus> immutableStatuses = ImmutableMap.copyOf(statuses);
+            ImmutableSet.Builder<String> loadedModIds = ImmutableSet.builder();
+            for (ExtensionStatus status : immutableStatuses.values()) {
+                if (status instanceof ExtensionStatus.Loaded loaded) {
+                    loadedModIds.add(loaded.modId());
+                }
+            }
+
+            extensionStatuses = immutableStatuses;
+            loadedExtensionModIds = loadedModIds.build();
+        }
+
+        boolean isInitialized() {
+            return initialized;
+        }
+
+        @NotNull Set<String> loadedExtensionModIds() {
+            return loadedExtensionModIds;
+        }
+
+        @NotNull Map<String, ExtensionStatus> extensionStatuses() {
+            return extensionStatuses;
+        }
     }
 }

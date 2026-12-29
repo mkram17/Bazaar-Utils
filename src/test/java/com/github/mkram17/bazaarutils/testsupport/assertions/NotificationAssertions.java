@@ -84,10 +84,6 @@ public final class NotificationAssertions {
     }
 
     public static void assertDumpContains(@NotNull String dumpBody, @NotNull String... expectedSnippets) {
-        for (String snippet : expectedSnippets) {
-            assertTrue(
-                    dumpBody.contains(snippet),
-                    () -> "Expected notifications debug dump to contain '" + snippet + "'\nActual dump:\n" + dumpBody);
-        }
+        DebugDumpAssertions.assertDumpContains("notifications", dumpBody, expectedSnippets);
     }
 }

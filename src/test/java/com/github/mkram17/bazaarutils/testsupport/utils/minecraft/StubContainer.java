@@ -215,32 +215,6 @@ public final class StubContainer extends SimpleContainer {
         return action(slotIndex).context(context).click(action).doubleClickBurst(doubleClickBurst).post();
     }
 
-    public @NotNull ContainerActionEvent.Post postAction(
-            @Nullable ScreenContext context,
-            @NotNull Slot slot,
-            @NotNull ContainerAction action,
-            boolean doubleClickBurst
-    ) {
-        return action(slot).context(context).click(action).doubleClickBurst(doubleClickBurst).post();
-    }
-
-    public static @NotNull ContainerActionEvent.Pre preOutside(
-            @NotNull AbstractContainerScreen<?> screen,
-            @Nullable ScreenContext context,
-            @NotNull ContainerAction action,
-            boolean doubleClickBurst
-    ) {
-        return outsideAction().screen(screen).context(context).click(action).doubleClickBurst(doubleClickBurst).pre();
-    }
-
-    public static @NotNull ContainerActionEvent.Post postOutside(
-            @Nullable ScreenContext context,
-            @NotNull ContainerAction action,
-            boolean doubleClickBurst
-    ) {
-        return outsideAction().context(context).click(action).doubleClickBurst(doubleClickBurst).post();
-    }
-
     // ── Internal Helpers ──────────────────────────────────────────────────
 
     private @NotNull ContainerScreen createContainerScreen(
@@ -351,14 +325,6 @@ public final class StubContainer extends SimpleContainer {
 
         public @NotNull ActionBuilder leftClick() {
             return click(ContainerAction.LEFT);
-        }
-
-        public @NotNull ActionBuilder rightClick() {
-            return click(ContainerAction.RIGHT);
-        }
-
-        public @NotNull ActionBuilder shiftClick() {
-            return click(ContainerAction.SHIFT_LEFT);
         }
 
         public @NotNull ActionBuilder source(@NotNull InteractionSource source) {

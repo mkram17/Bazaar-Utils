@@ -265,16 +265,6 @@ public final class UpdateFixtures {
             return this;
         }
 
-        public @NotNull ReleaseBuilder displayName(@NotNull String displayName) {
-            this.displayName = displayName;
-            return this;
-        }
-
-        public @NotNull ReleaseBuilder tier(@NotNull UpdateChannel.Tier tier) {
-            this.tier = tier;
-            return this;
-        }
-
         public @NotNull ReleaseBuilder mcVersions(@NotNull String... mcVersions) {
             this.mcVersions = java.util.Arrays.stream(mcVersions)
                     .map(UpdateFixtures::semver)

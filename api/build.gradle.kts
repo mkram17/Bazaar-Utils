@@ -28,10 +28,11 @@ java {
 }
 
 tasks.processResources {
-    inputs.property("version", project.version)
+    val apiVersion = project.version.toString()
+    inputs.property("version", apiVersion)
 
     filesMatching("fabric.mod.json") {
-        expand(mapOf("version" to project.version))
+        expand(mapOf("version" to apiVersion))
     }
 }
 

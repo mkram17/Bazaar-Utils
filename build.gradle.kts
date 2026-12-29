@@ -93,7 +93,7 @@ val jarVersion = "$semverVersion-mc$mcVersion"
 // Valid SemVer 2.0.0 with MC build metadata (ignored in Fabric SemanticVersion precedence)
 version = "$semverVersion+mc$mcVersion"
 
-val mockitoAgent by configurations.creating
+val mockitoAgent = configurations.create("mockitoAgent")
 
 dependencies {
     // Mojang Minecraft dependency (no mappings required for 26.1+)
@@ -185,18 +185,17 @@ java {
 }
 
 tasks.processResources {
-    inputs.property("version", project.version)
-    inputs.property("mcVersion", mcVersion)
-    inputs.property("minor_update_notes", rootProject.property("minor_update_notes") as String)
+    val props = mapOf(
+        "version" to project.version.toString(),
+        "mod_version" to rootProject.property("mod_version") as String,
+        "mcVersion" to mcVersion,
+        "maxMcVersion" to maxMcVersion,
+        "minor_update_notes" to rootProject.property("minor_update_notes") as String
+    )
+    inputs.properties(props)
 
     filesMatching("fabric.mod.json") {
-        expand(mapOf(
-            "version" to project.version,
-            "mod_version" to rootProject.property("mod_version"),
-            "mcVersion" to mcVersion,
-            "maxMcVersion" to maxMcVersion,
-            "minor_update_notes" to rootProject.property("minor_update_notes")
-        ))
+        expand(props)
     }
 }
 
@@ -298,7 +297,7 @@ publishMods {
         projectId = "1342860"
         minecraftVersions.add(mcVersion)
         // fabric.mod.json declares "environment": "client"
-        clientRequired = true
-        serverRequired = false
+        client = true
+        server = false
     }
 }

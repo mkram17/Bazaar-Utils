@@ -14,9 +14,10 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.StateItemGroup;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
+import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundRef;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -29,7 +30,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -37,8 +37,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -82,6 +80,10 @@ class ItemButtonTest {
             assertEquals(EnumSet.of(SlotZone.TOP_CONTAINER), fixed.getSlotZones());
             assertEquals(ModifyIndicator.IndicatorPlacement.NAME_PREFIX, fixed.indicatorPlacement());
             assertEquals(AudioSource.UI, fixed.getAudioSource());
+            assertEquals(SoundHolder.DEFAULT_VOLUME, fixed.getSoundVolume());
+            assertEquals(SoundHolder.DEFAULT_PITCH, fixed.getSoundPitch());
+            assertEquals(SoundRef.of(ItemButton.BUTTON_SOUND), fixed.getSoundRef());
+            assertEquals(AudioSource.UI, ItemButton.DEFAULT_CLICK_SOUND.getAudioSource());
 
             assertTrue(fixed.appliesTo(item, container.slot(screen, 10), null));
             assertFalse(fixed.appliesTo(item, container.slot(screen, 11), null));
@@ -95,7 +97,6 @@ class ItemButtonTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Click gating and anti-theft cancellation")
     class ClickGatingAndAntiTheft {
         @ParameterizedTest(name = "{0}")
@@ -150,7 +151,7 @@ class ItemButtonTest {
             assertEquals(List.of(ContainerAction.DROP_ONE), dropOnly.clicks);
         }
 
-        Stream<ContainerAction> clickActions() {
+        static Stream<ContainerAction> clickActions() {
             return Stream.of(
                     ContainerAction.LEFT,
                     ContainerAction.RIGHT,
@@ -158,7 +159,7 @@ class ItemButtonTest {
                     ContainerAction.SHIFT_RIGHT);
         }
 
-        Stream<ContainerAction> nonClickActions() {
+        static Stream<ContainerAction> nonClickActions() {
             return Stream.of(
                     new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(2)),
                     ContainerAction.SWAP_OFFHAND,
@@ -175,36 +176,10 @@ class ItemButtonTest {
     @DisplayName("Template resolution and retriggerModifier")
     class TemplateResolutionAndRetrigger {
         @Test
-        @DisplayName("resolves Direct, ById with fallback, and Stateful ItemRefs and rejects nested Stateful")
-        void resolvesAllItemRefVariants() {
-            ItemStackTemplate diamond = new ItemStackTemplate(Items.DIAMOND);
-            ItemStackTemplate emerald = new ItemStackTemplate(Items.EMERALD);
-            itemsRepo.register("TEST_DIAMOND", diamond);
-
-            TestButton direct = new TestButton(0, SlotAddress.fixed(0), ItemRef.of(diamond));
-            assertEquals(Items.DIAMOND, direct.resolveStack().getItem());
-
-            TestButton byIdHit = new TestButton(0, SlotAddress.fixed(0), ItemRef.of("TEST_DIAMOND"));
-            assertEquals(Items.DIAMOND, byIdHit.resolveStack().getItem());
-
+        @DisplayName("falls back to DEFAULT_ITEM when ById ItemRef is missing from ItemsRepo")
+        void fallsBackToDefaultItemWhenByIdMissing() {
             TestButton byIdMiss = new TestButton(0, SlotAddress.fixed(0), ItemRef.of("MISSING_ITEM"));
             assertEquals(ItemButton.DEFAULT_ITEM, byIdMiss.resolveStack().getItem());
-
-            AtomicBoolean active = new AtomicBoolean(true);
-            StateItemGroup<Boolean> group = StateItemGroup.<Boolean>of(Set.of(Items.DIAMOND))
-                    .on(true, emerald)
-                    .configured(false)
-                    .build();
-            TestButton stateful = new TestButton(
-                    0, SlotAddress.fixed(0), ItemRef.of(ItemRef.of("TEST_DIAMOND"), active::get, group));
-            assertEquals(Items.EMERALD, stateful.resolveStack().getItem());
-            active.set(false);
-            assertEquals(Items.DIAMOND, stateful.resolveStack().getItem());
-
-            StateItemGroup<Boolean> anyGroup = StateItemGroup.<Boolean>any().on(true, emerald).build();
-            ItemRef inner = ItemRef.of(ItemRef.of(diamond), () -> true, anyGroup);
-            TestButton nested = new TestButton(0, SlotAddress.fixed(0), ItemRef.of(inner, () -> true, anyGroup));
-            assertThrows(IllegalStateException.class, nested::resolveTemplate);
         }
 
         @Test

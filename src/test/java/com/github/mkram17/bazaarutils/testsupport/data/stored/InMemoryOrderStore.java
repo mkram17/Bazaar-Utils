@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.testsupport.data.stored;
 
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.mockito.AdditionalAnswers;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,7 +53,10 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
     public void start() {
         if (userOrdersMock != null) return;
 
-        MockedStatic<UserOrdersStorage> mock = Mockito.mockStatic(UserOrdersStorage.class);
+        MockedStatic<UserOrdersStorage> mock = Mockito.mockStatic(
+                UserOrdersStorage.class,
+                Mockito.withSettings().strictness(Strictness.LENIENT));
+        this.userOrdersMock = mock;
         try {
             mock.when(() -> UserOrdersStorage.orders(Mockito.any()))
                     .thenAnswer(AdditionalAnswers.<List<Order>, ProfileKey>answer(this::orders));
@@ -67,9 +72,9 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
                     .thenAnswer(AdditionalAnswers.answer(this::applyStorageOp));
             mock.when(() -> UserOrdersStorage.findById(Mockito.any(), Mockito.any()))
                     .thenAnswer(AdditionalAnswers.answer(Order::findById));
-            this.userOrdersMock = mock;
         } catch (Throwable failure) {
-            mock.close();
+            this.userOrdersMock = null;
+            if (!mock.isClosed()) mock.close();
             throw failure;
         }
     }
@@ -87,10 +92,6 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
 
     public @NotNull List<Order> orders(@NotNull ProfileKey key) {
         return List.copyOf(ordersByProfile.getOrDefault(key, List.of()));
-    }
-
-    public @NotNull List<Order> activeOrders(@NotNull ProfileKey key) {
-        return orders(key).stream().filter(Order::isActionable).toList();
     }
 
     public long version() {
@@ -121,15 +122,17 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
         MockedStatic<UserOrdersStorage> mock = userOrdersMock;
         userOrdersMock = null;
         try {
-            if (mock != null) {
-                mock.close();
-            }
+            FixtureCleanup.closeSafely(mock);
         } finally {
             clear();
         }
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────
+
+    private @NotNull List<Order> activeOrders(@NotNull ProfileKey key) {
+        return orders(key).stream().filter(Order::isActionable).toList();
+    }
 
     private @NotNull Map<ProfileKey, List<Order>> snapshotAllKnown() {
         Map<ProfileKey, List<Order>> snapshot = new LinkedHashMap<>();

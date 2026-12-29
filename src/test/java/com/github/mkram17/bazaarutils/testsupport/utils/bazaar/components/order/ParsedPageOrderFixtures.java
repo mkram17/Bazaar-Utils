@@ -130,18 +130,6 @@ public final class ParsedPageOrderFixtures {
             return this;
         }
 
-        public @NotNull Builder expiryHours(long expiresAt) {
-            return expiry(new ParsedPageOrder.ExpiryObservation(expiresAt, ParsedPageOrder.ExpiryPrecision.HOURS));
-        }
-
-        public @NotNull Builder expiryMinutes(long expiresAt) {
-            return expiry(new ParsedPageOrder.ExpiryObservation(expiresAt, ParsedPageOrder.ExpiryPrecision.MINUTES));
-        }
-
-        public @NotNull Builder expirySeconds(long expiresAt) {
-            return expiry(new ParsedPageOrder.ExpiryObservation(expiresAt, ParsedPageOrder.ExpiryPrecision.SECONDS));
-        }
-
         public @NotNull Builder expiredAt(long expiresAt) {
             return expiry(new ParsedPageOrder.ExpiryObservation(expiresAt, ParsedPageOrder.ExpiryPrecision.EXPIRED));
         }

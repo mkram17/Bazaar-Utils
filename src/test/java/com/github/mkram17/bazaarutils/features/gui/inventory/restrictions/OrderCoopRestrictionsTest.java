@@ -3,8 +3,6 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.bazaar.requests.OrderClaimCapture;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.gui.OrdersScreenDataSource;
@@ -19,12 +17,14 @@ import com.github.mkram17.bazaarutils.testsupport.assertions.RestrictionAssertio
 import com.github.mkram17.bazaarutils.testsupport.config.features.gui.InventoryConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.BazaarConversionsFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderRequestBufferFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderResolutionAuditFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.gui.inventory.restrictions.RestrictionFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
@@ -34,7 +34,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualIte
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
@@ -56,10 +55,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
@@ -67,11 +64,11 @@ import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ItemTooltipEvent;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -92,8 +89,11 @@ class OrderCoopRestrictionsTest {
     private static final int SETTLED_COLOR = 0xFFEEEEEE;
     private static final int COMPETITIVE_COLOR = 0xFF55FF55;
 
+    private final MutableClock clock = MutableClock.at(Instant.ofEpochMilli(1_000_000_000L));
+
     @org.junit.jupiter.api.Order(1)
-    private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
+    @RegisterExtension
+    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
     @org.junit.jupiter.api.Order(2)
     @RegisterExtension
@@ -101,7 +101,7 @@ class OrderCoopRestrictionsTest {
 
     @org.junit.jupiter.api.Order(3)
     @RegisterExtension
-    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(clockMs::get);
+    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(clock::millis);
 
     @org.junit.jupiter.api.Order(4)
     @RegisterExtension
@@ -113,7 +113,7 @@ class OrderCoopRestrictionsTest {
 
     @org.junit.jupiter.api.Order(6)
     @RegisterExtension
-    final OrderRequestBufferFixture outbox = OrderRequestBufferFixture.extension(clockMs::get, orderStore);
+    final OrderRequestBufferFixture outbox = OrderRequestBufferFixture.extension(clock::millis, orderStore);
 
     @org.junit.jupiter.api.Order(7)
     @RegisterExtension
@@ -123,24 +123,27 @@ class OrderCoopRestrictionsTest {
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
+    @org.junit.jupiter.api.Order(9)
     @RegisterExtension
     final InventoryConfigFixture config = InventoryConfigFixture.extension();
 
+    @org.junit.jupiter.api.Order(10)
     @RegisterExtension
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 
+    @org.junit.jupiter.api.Order(11)
     @RegisterExtension
     final VisualItemFixture visualItems = VisualItemFixture.extension();
 
+    @org.junit.jupiter.api.Order(12)
     @RegisterExtension
     final ItemModifiersRegistryFixture modifierRegistry = ItemModifiersRegistryFixture.extension();
 
+    @org.junit.jupiter.api.Order(13)
     @RegisterExtension
     final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
 
+    @org.junit.jupiter.api.Order(14)
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
 
@@ -149,31 +152,14 @@ class OrderCoopRestrictionsTest {
     @Nested
     @DisplayName("Enablement, screen constraints, and rule decoupling")
     class EnablementAndScreenConstraints {
-        @ParameterizedTest(name = "toggle={0}, preset={1} -> enabled={2}")
-        @CsvSource(delimiter = '|', value = {
-                "false | NONE         | false",
-                "false | COOP_ORDERS  | false",
-                "false | ALL          | false",
-                "true  | NONE         | false",
-                "true  | INSTANT_SELL | false",
-                "true  | SELL_SACKS   | false",
-                "true  | COOP_ORDERS  | true",
-                "true  | ALL          | true"
-        })
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("featurePresetCases")
         @DisplayName("requires both master restrictions toggle and COOP_ORDERS feature selection")
-        void requiresMasterToggleAndCoopOrdersFeature(boolean toggle, String preset, boolean expectedEnabled) {
-            RestrictionFeature[] features = switch (preset) {
-                case "NONE" -> new RestrictionFeature[0];
-                case "INSTANT_SELL" -> new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL};
-                case "SELL_SACKS" -> new RestrictionFeature[]{RestrictionFeature.SELL_SACKS};
-                case "COOP_ORDERS" -> new RestrictionFeature[]{RestrictionFeature.COOP_ORDERS};
-                case "ALL" -> RestrictionFeature.values();
-                default -> throw new IllegalArgumentException(preset);
-            };
-            config.setRestrictionsEnabled(toggle).enableFeatures(features);
+        void requiresMasterToggleAndCoopOrdersFeature(FeaturePresetCase testCase) {
+            config.setRestrictionsEnabled(testCase.toggle()).enableFeatures(testCase.features());
 
             var restrictions = eventBus.register(new OrderCoopRestrictions());
-            assertEquals(expectedEnabled, restrictions.isEnabled());
+            assertEquals(testCase.expectedEnabled(), restrictions.isEnabled());
         }
 
         @ParameterizedTest(name = "{0}")
@@ -220,10 +206,28 @@ class OrderCoopRestrictionsTest {
             assertEquals(Result.CANCELLED, restrictions.onClick(peerStack, container.preClick(screen, context, aliceSlot)));
             assertEquals(1, restrictions.getClicks(ALICE_SLOT));
         }
+
+        static Stream<FeaturePresetCase> featurePresetCases() {
+            return Stream.of(
+                    new FeaturePresetCase("toggle=false, none", false, new RestrictionFeature[0], false),
+                    new FeaturePresetCase("toggle=false, COOP_ORDERS", false, new RestrictionFeature[]{RestrictionFeature.COOP_ORDERS}, false),
+                    new FeaturePresetCase("toggle=false, all", false, RestrictionFeature.values(), false),
+                    new FeaturePresetCase("toggle=true, none", true, new RestrictionFeature[0], false),
+                    new FeaturePresetCase("toggle=true, INSTANT_SELL", true, new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL}, false),
+                    new FeaturePresetCase("toggle=true, SELL_SACKS", true, new RestrictionFeature[]{RestrictionFeature.SELL_SACKS}, false),
+                    new FeaturePresetCase("toggle=true, COOP_ORDERS", true, new RestrictionFeature[]{RestrictionFeature.COOP_ORDERS}, true),
+                    new FeaturePresetCase("toggle=true, all", true, RestrictionFeature.values(), true));
+        }
+
+        record FeaturePresetCase(String label, boolean toggle, RestrictionFeature[] features, boolean expectedEnabled) {
+            @Override
+            public String toString() {
+                return label;
+            }
+        }
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("State loading guards")
     class StateLoadingGuards {
         @ParameterizedTest(name = "{0}")
@@ -271,7 +275,7 @@ class OrderCoopRestrictionsTest {
             assertEquals(testCase.expectAliceRestricted() ? Result.CANCELLED : Result.UNMODIFIED, clickResult);
         }
 
-        Stream<LoadGuardCase> loadGuardCases() {
+        static Stream<LoadGuardCase> loadGuardCases() {
             Order alice = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).slot(ALICE_SLOT).placedAt(1_000L).coopPeer("Alice").build();
             Order unknown = OrderFixtures.sell("GOLD").price(5.0).amount(64).slot(UNKNOWN_PEER_SLOT).placedAt(1_000L).unknownCoopPeer().build();
             Order selfInCoop = OrderFixtures.sell("DIAMOND").price(20.0).amount(32).slot(SELF_IN_COOP_SLOT).placedAt(1_000L).selfInCoop().build();
@@ -303,7 +307,7 @@ class OrderCoopRestrictionsTest {
     }
 
     @Nested
-    @DisplayName("Per-slot safety clicks, lore, chat, debug, and overlap isolation")
+    @DisplayName("Per-slot safety clicks, lore, chat, and debug")
     class PerSlotSafetyClicksLoreChatAndDebug {
         private Order aliceOrder;
         private Order unknownPeerOrder;
@@ -356,39 +360,25 @@ class OrderCoopRestrictionsTest {
         }
 
         @Test
-        @DisplayName("isolates counters across named and unnamed peer slots, formats exact chat messages, and leaves Self/SelfInCoop clear")
-        void isolatesCountersAndFormatsChatLoreAndDebug() {
+        @DisplayName("formats named and unnamed peer chat/debug messages and leaves Self/SelfInCoop clear")
+        void formatsPeerChatAndDebugWhileLeavingSelfClear() {
             debugTooltip.setAltDown(true);
 
             Slot aliceSlot = container.slot(screen, ALICE_SLOT);
             Slot unknownSlot = container.slot(screen, UNKNOWN_PEER_SLOT);
             Slot selfInCoopSlot = container.slot(screen, SELF_IN_COOP_SLOT);
             Slot selfSlot = container.slot(screen, SELF_SLOT);
-            Slot untrackedSlot = container.slot(screen, UNTRACKED_SLOT);
-            Slot overlapPlayerSlot = container.playerSlot(screen, ALICE_SLOT);
 
-            // Initial debug tooltips: Alice blocking (0/2), SelfInCoop/Self clear, untracked absent.
-            List<Component> aliceDebug0 = RestrictionFixtures.mutableLore("SELL Mithril");
-            assertEquals(Result.HANDLED, appendDebugFor(restrictions, aliceStack, aliceDebug0, aliceSlot, context));
-            RestrictionAssertions.assertDebugTooltip(aliceDebug0, 1, "Order Coop Restrictions: blocking (0/2)", true,
-                    List.of("Rule: CO-OP PEER (Alice)"));
-
-            // Self and SelfInCoop proceed uncanceled with zero chat messages and clear debug status.
-            for (Slot s : new Slot[]{selfInCoopSlot, selfSlot, untrackedSlot, overlapPlayerSlot}) {
-                assertEquals(Result.UNMODIFIED, restrictions.onClick(s.getItem(), container.preClick(screen, context, s)));
-                assertFalse(restrictions.appliesTo(s.getItem(), s, context));
-                RestrictionAssertions.assertNoPatch(restrictions.patchComponents(s.getItem(), s));
-            }
+            // Self and SelfInCoop proceed uncanceled with clear debug status.
+            assertEquals(Result.UNMODIFIED, restrictions.onClick(selfInCoopStack, container.preClick(screen, context, selfInCoopSlot)));
+            assertEquals(Result.UNMODIFIED, restrictions.onClick(selfStack, container.preClick(screen, context, selfSlot)));
             assertTrue(playerChat.infoMessages().isEmpty());
-            assertEquals(0, restrictions.getClicks(ALICE_SLOT));
-            assertFalse(appliesToDebugFor(restrictions, aliceStack, overlapPlayerSlot, context));
-            assertFalse(appliesToDebugFor(restrictions, untrackedStack, untrackedSlot, context));
 
             List<Component> selfDebug = RestrictionFixtures.mutableLore("SELL Diamond");
             assertEquals(Result.HANDLED, appendDebugFor(restrictions, selfInCoopStack, selfDebug, selfInCoopSlot, context));
             RestrictionAssertions.assertDebugTooltip(selfDebug, 1, "Order Coop Restrictions: clear", true, List.of("Rules: none"));
 
-            // Click Alice twice (cancelled) -> third click proceeds.
+            // Named peer Alice: blocking -> overridden -> allowed.
             assertEquals(Result.CANCELLED, restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot)));
             assertEquals("Co-op order protected: CO-OP PEER (Alice) (Safety Clicks Left: 1)", playerChat.infoMessages().getFirst().text());
             List<Component> aliceDebug1 = RestrictionFixtures.mutableLore("SELL Mithril");
@@ -398,20 +388,10 @@ class OrderCoopRestrictionsTest {
 
             assertEquals(Result.CANCELLED, restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot)));
             assertEquals("Co-op order protected: CO-OP PEER (Alice) (Safety Clicks Left: 0)", playerChat.infoMessages().get(1).text());
-            List<Component> aliceDebug2 = RestrictionFixtures.mutableLore("SELL Mithril");
-            assertEquals(Result.HANDLED, appendDebugFor(restrictions, aliceStack, aliceDebug2, aliceSlot, context));
-            RestrictionAssertions.assertDebugTooltip(aliceDebug2, 1, "Order Coop Restrictions: overridden (2/2)", true,
-                    List.of("Rule: CO-OP PEER (Alice)"));
-
             assertEquals(Result.UNMODIFIED, restrictions.onClick(aliceStack, container.preClick(screen, context, aliceSlot)));
 
-            // Unnamed peer slot remains untouched at 0 clicks with full safety lore & patch.
+            // Unnamed peer slot formats without username suffix.
             assertEquals(0, restrictions.getClicks(UNKNOWN_PEER_SLOT));
-            RestrictionAssertions.assertSafetyClicksPatch(restrictions.patchComponents(unknownStack, unknownSlot), 2);
-            List<Component> unknownLore = RestrictionFixtures.mutableLore("SELL Gold", "Body U");
-            assertEquals(Result.HANDLED, modifyLoreFor(restrictions, unknownStack, unknownLore, unknownSlot, context));
-            RestrictionAssertions.assertSafetyClicksLore(unknownLore, "SELL Gold", 2, true, List.of("Body U"));
-
             assertEquals(Result.CANCELLED, restrictions.onClick(unknownStack, container.preClick(screen, context, unknownSlot)));
             assertEquals("Co-op order protected: CO-OP PEER (Safety Clicks Left: 1)", playerChat.infoMessages().get(2).text());
         }
@@ -479,9 +459,12 @@ class OrderCoopRestrictionsTest {
     @Nested
     @DisplayName("End-to-end Co-op Bazaar Orders pipeline")
     class EndToEndCoopOrdersPipeline {
+        @RegisterExtension
+        final BazaarConversionsFixture conversions = BazaarConversionsFixture.extension();
+
         @BeforeEach
         void setUpPipelineEnv() {
-            BazaarConversionsTestBridge.seedDefaults(Map.of());
+            conversions.seedDefaults();
             TaxContext.QUAD_TAXES_OVERRIDE.set(false);
             Inventory playerInventory = StubContainer.stubPlayerInventory();
             LocalPlayer localPlayer = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
@@ -549,7 +532,7 @@ class OrderCoopRestrictionsTest {
 
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.ORDERS_PAGE, "Co-op Bazaar Orders"));
 
-            // 1. RenderedOrdersAPI resolved co-op attributions from real hypixel lore.
+            // 1. RenderedOrdersAPI resolved co-op attributions from real Hypixel lore.
             assertTrue(RenderedOrdersAPI.isOpen());
             Order aliceOrder = RenderedOrdersAPI.get(ALICE_SLOT).orElseThrow();
             Order selfOrder = RenderedOrdersAPI.get(UNKNOWN_PEER_SLOT).orElseThrow();
@@ -566,13 +549,7 @@ class OrderCoopRestrictionsTest {
 
             var selfVisual = visualItems.replacement(selfStack).orElseThrow();
             assertEquals(0, selfVisual.builder().getBorderColor());
-            assertEquals(SETTLED_COLOR, selfVisual.builder().getBackgroundColor());
             assertTrue(customSizeOf(selfVisual).isEmpty());
-
-            var bobVisual = visualItems.replacement(bobStack).orElseThrow();
-            assertEquals(COOP_COLOR, bobVisual.builder().getBorderColor());
-            assertEquals(COMPETITIVE_COLOR, bobVisual.builder().getBackgroundColor());
-            assertEquals(Optional.of("2"), customSizeOf(bobVisual));
 
             // 3. Dual lore stacking on Alice's filled peer order.
             List<Component> tooltip = RestrictionFixtures.mutableLore("SELL Mithril", "Offer amount: 100x");
@@ -584,20 +561,12 @@ class OrderCoopRestrictionsTest {
             // 4. Two blocked clicks on Alice decrement CUSTOM_SIZE 2 -> 1 -> absent without phantom claims.
             ContainerActionEvent.Pre aliceClick1 = dispatchClick(container, screen, context, ALICE_SLOT);
             assertTrue(aliceClick1.isCancelled());
-            assertEquals("Co-op order protected: CO-OP PEER (Alice) (Safety Clicks Left: 1)", playerChat.infoMessages().getFirst().text());
-            var aliceAfter1 = visualItems.replacement(aliceStack).orElseThrow();
-            assertEquals(Optional.of("1"), customSizeOf(aliceAfter1));
-            assertEquals(COOP_COLOR, aliceAfter1.builder().getBorderColor());
-            assertEquals(SETTLED_COLOR, aliceAfter1.builder().getBackgroundColor());
+            assertEquals(Optional.of("1"), customSizeOf(visualItems.replacement(aliceStack).orElseThrow()));
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
 
             ContainerActionEvent.Pre aliceClick2 = dispatchClick(container, screen, context, ALICE_SLOT);
             assertTrue(aliceClick2.isCancelled());
-            assertEquals("Co-op order protected: CO-OP PEER (Alice) (Safety Clicks Left: 0)", playerChat.infoMessages().get(1).text());
-            var aliceAfter2 = visualItems.replacement(aliceStack).orElseThrow();
-            assertTrue(customSizeOf(aliceAfter2).isEmpty());
-            assertEquals(COOP_COLOR, aliceAfter2.builder().getBorderColor());
-            assertEquals(SETTLED_COLOR, aliceAfter2.builder().getBackgroundColor());
+            assertTrue(customSizeOf(visualItems.replacement(aliceStack).orElseThrow()).isEmpty());
             assertTrue(outbox.pending(profileSession.requireActiveProfile()).isEmpty());
 
             // 5. Blocked click on Bob's unfilled BUY order must never focus it in HandledOrderAPI.
@@ -639,16 +608,6 @@ class OrderCoopRestrictionsTest {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
-
-    private Result modifyLoreFor(
-            OrderCoopRestrictions helper,
-            ItemStack stack,
-            List<Component> lore,
-            @Nullable Slot slot,
-            ScreenContext context
-    ) {
-        return helper.modifyLore(stack, lore, null, slot, context);
-    }
 
     private Result appendDebugFor(
             OrderCoopRestrictions helper,

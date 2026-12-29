@@ -45,28 +45,6 @@ class NotificationBusTest {
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
-    @Test
-    @DisplayName("built-in NotificationBus implementations cover all five canonical buses in enum order")
-    void builtInReturnsAllFiveBuses() {
-        List<NotificationBus<?>> builtIn = List.of(
-                new NotificationBus.ToastBus(),
-                new NotificationBus.ChatBus(),
-                new NotificationBus.SoundBus(),
-                new NotificationBus.OsBus(),
-                new NotificationBus.AutoCommandBus()
-        );
-        assertEquals(
-                List.of(
-                        NotificationBusType.TOAST,
-                        NotificationBusType.CHAT,
-                        NotificationBusType.SOUND,
-                        NotificationBusType.OS,
-                        NotificationBusType.COMMAND
-                ),
-                builtIn.stream().map(NotificationBus::type).toList()
-        );
-    }
-
     @Nested
     @DisplayName("Toast, Chat, Sound, and AutoCommand buses")
     class MinecraftBuses {

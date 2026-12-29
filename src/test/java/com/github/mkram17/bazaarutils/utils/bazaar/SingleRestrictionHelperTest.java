@@ -5,19 +5,12 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.RestrictionAssertions;
-import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.gui.inventory.restrictions.RestrictionFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.components.CustomDataComponentsFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier.DebugTooltipFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
@@ -31,10 +24,9 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Order;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,47 +41,18 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
 @DisplayName("SingleRestrictionHelper")
-class SingleRestrictionHelperTest {
+class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
     private static final int TARGET_SLOT = 11;
     private static final int OTHER_SLOT = 12;
     private static final RestrictionControl<?> PRICE_RULE = RestrictionFixtures.priceAbove(100).build();
     private static final RestrictionControl<?> NAME_RULE = RestrictionFixtures.named("Mithril").build();
-
-    @Order(1)
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @Order(2)
-    @RegisterExtension
-    final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
-
-    @Order(3)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final PlayerChatFixture playerChat = PlayerChatFixture.extension();
-
-    @RegisterExtension
-    final CustomDataComponentsFixture customDataComponents = CustomDataComponentsFixture.extension();
-
-    @RegisterExtension
-    final VisualItemFixture visualItems = VisualItemFixture.extension();
-
-    @RegisterExtension
-    final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Safety-click blocking lifecycle")
     class SafetyClickLifecycle {
-        @RegisterExtension
-        final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
-
         @ParameterizedTest(name = "safetyClicks={0}")
         @ValueSource(ints = {0, 1, 3})
         @DisplayName("cancels first N clicks, refreshes modifier after incrementing count, then lets next click proceed")
@@ -254,11 +217,9 @@ class SingleRestrictionHelperTest {
                     new TestSingleRestrictionHelper("Test sell", 2, List.of(PRICE_RULE)));
             debugTooltip.setAltDown(true);
 
-            // Unloaded state: gated off by appliesTo / appliesToDebug (ItemModifiers skips modifyLore/patchComponents).
             assertFalse(helper.appliesTo(scene.targetStack(), scene.targetSlot(), scene.context()));
             assertFalse(appliesToDebugFor(helper, scene.targetStack(), scene.targetSlot(), scene.context()));
 
-            // Loaded restricted: blocking (0/2), remaining = 2.
             loadContainer(scene);
             assertTrue(helper.appliesTo(scene.targetStack(), scene.targetSlot(), scene.context()));
             assertFalse(helper.appliesTo(scene.playerStack(), scene.overlappingPlayerSlot(), scene.context()));
@@ -271,7 +232,6 @@ class SingleRestrictionHelperTest {
             assertEquals(Result.HANDLED, appendDebugFor(helper, scene.targetStack(), debug0, scene.targetSlot(), scene.context()));
             RestrictionAssertions.assertDebugTooltip(debug0, 1, "Test sell: blocking (0/2)", true, List.of("Rule: PRICE > 100.0"));
 
-            // After click 1: blocking (1/2), remaining = 1.
             assertEquals(Result.CANCELLED, click(helper, scene, scene.targetSlot()));
             assertTrue(helper.appliesTo(scene.targetStack(), scene.targetSlot(), scene.context()));
             List<Component> lore1 = RestrictionFixtures.mutableLore("Target Button", "Body");
@@ -279,7 +239,6 @@ class SingleRestrictionHelperTest {
             RestrictionAssertions.assertSafetyClicksLore(lore1, "Target Button", 1, true, List.of("Body"));
             RestrictionAssertions.assertSafetyClicksPatch(helper.patchComponents(scene.targetStack(), scene.targetSlot()), 1);
 
-            // After click 2: overridden (2/2), remaining = 0.
             assertEquals(Result.CANCELLED, click(helper, scene, scene.targetSlot()));
             assertFalse(helper.appliesTo(scene.targetStack(), scene.targetSlot(), scene.context()));
             assertEquals(Result.UNMODIFIED, modifyLoreFor(helper, scene.targetStack(), RestrictionFixtures.mutableLore("Target Button", "Body"), scene.targetSlot(), scene.context()));
@@ -289,7 +248,6 @@ class SingleRestrictionHelperTest {
             assertEquals(Result.HANDLED, appendDebugFor(helper, scene.targetStack(), debug2, scene.targetSlot(), scene.context()));
             RestrictionAssertions.assertDebugTooltip(debug2, 1, "Test sell: overridden (2/2)", true, List.of("Rule: PRICE > 100.0"));
 
-            // Reloaded clear: modifiers off, debug still active with clear + Rules: none.
             helper.rules = List.of();
             loadContainer(scene);
             assertFalse(helper.appliesTo(scene.targetStack(), scene.targetSlot(), scene.context()));
@@ -331,6 +289,14 @@ class SingleRestrictionHelperTest {
         @RegisterExtension
         final ItemModifiersRegistryFixture modifierRegistry = ItemModifiersRegistryFixture.extension();
 
+        @RegisterExtension
+        final VisualItemFixture visualItems = VisualItemFixture.extension();
+
+        @BeforeEach
+        void useRealItemModifiers() {
+            itemModifiers.close();
+        }
+
         @Test
         @DisplayName("honors @OnlyWhenEnabled, @OnlyOnSkyBlock, and @OnlyBazaarScreen predicates")
         void honorsInheritedEventPredicates() {
@@ -338,24 +304,20 @@ class SingleRestrictionHelperTest {
             TestSingleRestrictionHelper helper = eventBus.register(
                     new TestSingleRestrictionHelper("Gated sell", 2, List.of(PRICE_RULE)));
 
-            // Disabled feature skips ContainerLoadedEvent.
             helper.enabled = false;
             loadContainer(scene);
             assertTrue(helper.getState().isEmpty());
 
-            // Off SkyBlock skips ContainerLoadedEvent.
             helper.enabled = true;
             eventBus.setOnSkyBlock(false);
             loadContainer(scene);
             assertTrue(helper.getState().isEmpty());
 
-            // Wrong Bazaar screen skips ContainerLoadedEvent.
             eventBus.setOnSkyBlock(true);
             screenFixture.setCurrentScreen(scene.screen(), BazaarScreenType.ORDERS_PAGE);
             eventBus.post(scene.container().loadedEvent(scene.screen(), BazaarScreenType.ORDERS_PAGE, "Bazaar Orders"));
             assertTrue(helper.getState().isEmpty());
 
-            // Matching context loads state and blocks clicks.
             screenFixture.setCurrentScreen(scene.screen(), BazaarScreenType.MAIN_PAGE);
             loadContainer(scene);
             assertTrue(helper.getState().isPresent());
@@ -389,14 +351,12 @@ class SingleRestrictionHelperTest {
             assertEquals(1, mainOnlyEnabled.getClicks());
             assertEquals(0, ordersOnlyDisabled.getClicks());
 
-            // Switch to a distinct ORDERS_PAGE screen instance and enable the second listener only.
             ContainerScreen ordersScreen = scene.container().asContainerScreen();
             ScreenContext ordersContext = screenFixture.setCurrentScreen(ordersScreen, BazaarScreenType.ORDERS_PAGE);
             ordersOnlyDisabled.enabled = true;
             eventBus.post(scene.container().loadedEvent(ordersScreen, BazaarScreenType.ORDERS_PAGE, "Bazaar Orders"));
             assertTrue(ordersOnlyDisabled.getState().isPresent());
 
-            // Dispatch on ORDERS_PAGE cancels only ordersOnlyDisabled, leaving mainOnlyEnabled at 1.
             ContainerActionEvent.Pre ordersPre = scene.container().preClick(
                     ordersScreen, ordersContext, scene.container().slot(ordersScreen, TARGET_SLOT));
             eventBus.post(ordersPre);
@@ -421,26 +381,21 @@ class SingleRestrictionHelperTest {
             var g1 = helper.getGeneration();
             assertNotSame(g0, g1);
 
-            // Unrelated container slot and overlapping player slot must NOT bump generation.
             click(helper, scene, scene.otherSlot());
             click(helper, scene, scene.overlappingPlayerSlot());
             assertSame(g1, helper.getGeneration());
 
-            // Blocking click bumps generation.
             click(helper, scene, scene.targetSlot());
             var g2 = helper.getGeneration();
             assertNotSame(g1, g2);
 
-            // Override click (allowed) must NOT bump generation.
             click(helper, scene, scene.targetSlot());
             assertSame(g2, helper.getGeneration());
 
-            // ScreenInitializedEvent resets state and bumps generation.
             eventBus.post(new ScreenInitializedEvent(scene.screen()));
             var g3 = helper.getGeneration();
             assertNotSame(g2, g3);
 
-            // Unrestricted reload bumps on load, not on allowed click.
             helper.rules = List.of();
             loadContainer(scene);
             var g4 = helper.getGeneration();

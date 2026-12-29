@@ -5,24 +5,18 @@ import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
 import com.github.mkram17.bazaarutils.data.bazaar.book.BookCoverage;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.OrderDataSourceTestBase;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.BookAssertions;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderResolutionAuditFixture;
-import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.ProductLayouts;
@@ -40,54 +34,24 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
-import org.mockito.Mockito;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
-@Tag("headless-runtime")
 @DisplayName("PageSummaryDataSource — product page summary reconciliation")
-class PageSummaryDataSourceTest {
+class PageSummaryDataSourceTest extends OrderDataSourceTestBase {
     private static final ProfileKey PROFILE = RequestFixtures.profile("MainProfile");
-
-    @org.junit.jupiter.api.Order(1)
-    private final AtomicLong clockMs = new AtomicLong(1_000_000_000L);
-
-    @org.junit.jupiter.api.Order(2)
-    @RegisterExtension
-    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
-
-    @RegisterExtension
-    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
-
-    @RegisterExtension
-    final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
-
-    @RegisterExtension
-    final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(clockMs::get);
-
-    @RegisterExtension
-    final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
-
-    @RegisterExtension
-    final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeEach
     void registerSource() {
-        BazaarConversionsTestBridge.seedDefaults(Map.of(
+        conversions.seedDefaults(Map.of(
                 "ENCHANTED_SUGAR", "Enchanted Sugar",
                 "RECOMBOBULATOR_3000", "Recombobulator 3000"));
-        eventBus.register(new PageSummaryDataSource());
+        eventBus.register(new PageSummaryDataSource(clock::millis));
     }
 
     @AfterEach
@@ -95,20 +59,16 @@ class PageSummaryDataSourceTest {
         MinecraftTestSupport.resetSessionTimer();
     }
 
-    // ── Tests ─────────────────────────────────────────────────────────────
-
     @Nested
     @DisplayName("Non-exhaustive 7-level window eviction")
     class NonExhaustiveWindowEviction {
         @Test
         @DisplayName("Seven-level window evicts interior gaps and preserves eighth-level boundary")
         void sevenLevelWindowEvictsGapAndPreservesEighth() {
-            long now = System.currentTimeMillis();
-            clockMs.set(now);
-
+            long now = clock.millis();
             String productId = "MITHRIL";
-
             long seedTs = now - 20_000L;
+
             var asks = List.of(
                     BookFixtures.apiLevel(10.0, 50, 1, seedTs),
                     BookFixtures.apiLevel(11.0, 50, 1, seedTs),
@@ -179,17 +139,16 @@ class PageSummaryDataSourceTest {
         @Test
         @DisplayName("Zero-level exhaustive page evicts book and infers fill for session order")
         void zeroLevelPageEvictsBookAndInfersSessionFill() {
-            if (TimeUtil.getModInitEpochMs() == 0L) {
-                TimeUtil.ON_INIT.onModuleInit();
-            }
+            MinecraftTestSupport.ensureSessionTimerStarted();
             long sessionStart = TimeUtil.getModInitEpochMs();
-            long now = sessionStart + 10_000L;
-            clockMs.set(now);
+            clock.set(Instant.ofEpochMilli(sessionStart + 10_000L));
 
             String productId = "ENCHANTED_SUGAR";
 
-            BookFixtures.product(productId).apiAt(sessionStart - 10_000L).ask(15.0, 100L, 1).seed();
-            BookFixtures.product(productId).apiAt(sessionStart - 10_000L).bid(10.0, 100L, 1).seed();
+            BookFixtures.product(productId).apiAt(sessionStart - 10_000L)
+                    .ask(15.0, 100L, 1)
+                    .bid(10.0, 100L, 1)
+                    .seed();
 
             Order sessionOrder = OrderFixtures.buyOrder(productId, 10.0, 100, sessionStart);
             orderStore.seed(PROFILE, sessionOrder);
@@ -217,9 +176,7 @@ class PageSummaryDataSourceTest {
         @Test
         @DisplayName("Recent OrderPlaced overlay within 2,500ms cache grace remains protected")
         void overlayWithinCacheGraceRemainsProtected() {
-            long now = System.currentTimeMillis();
-            clockMs.set(now);
-
+            long now = clock.millis();
             String productId = "BOOSTER_COOKIE";
 
             BazaarDataRegistry.getOrCreate(productId).updateOverlay(
@@ -242,13 +199,10 @@ class PageSummaryDataSourceTest {
         @Test
         @DisplayName("Pre-session resumed order requires ProvenAbsent before inferring fill")
         void preSessionOrderRequiresProvenAbsentToInferFill() {
-            if (TimeUtil.getModInitEpochMs() == 0L) {
-                TimeUtil.ON_INIT.onModuleInit();
-            }
+            MinecraftTestSupport.ensureSessionTimerStarted();
             long sessionStart = TimeUtil.getModInitEpochMs();
-            long now = sessionStart + 10_000L;
+            clock.set(Instant.ofEpochMilli(sessionStart + 10_000L));
             long preSessionTs = sessionStart - 60_000L;
-            clockMs.set(now);
 
             String productId = "RECOMBOBULATOR_3000";
 
@@ -265,7 +219,6 @@ class PageSummaryDataSourceTest {
             Order absentOrder = OrderFixtures.buyOrder(productId, 9.0, 100, preSessionTs);
             orderStore.seed(PROFILE, presentOrder, absentOrder);
 
-            // 1 bid level (< 7) -> exhaustive coverage: 10.0 is Present (volume dropped 100 -> 40), 9.0 is ProvenAbsent.
             ItemInfo buyItem = ItemInfoFixtures.itemInfo(
                     15, "Create Buy Order",
                     "- 10.0 coins each | 40x in 1 order");
@@ -289,19 +242,17 @@ class PageSummaryDataSourceTest {
         }
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
-
     private void invokePageSummary(String productId, ItemInfo buyItem, ItemInfo sellItem) {
         ProductInfo productInfo = ProductInfo.fromProductId(productId).orElseThrow();
         StubContainer container = StubContainer.chest(4);
         container.put(ProductLayouts.Page.ITEM_DISPLAY, ItemInfoFixtures.itemStack(productInfo.getName()));
         container.put(ProductLayouts.Page.CREATE_BUY_ORDER, withItemType(buyItem.itemStack(), Items.FILLED_MAP));
         container.put(ProductLayouts.Page.CREATE_SELL_OFFER, withItemType(sellItem.itemStack(), Items.MAP));
-        ContainerScreen screen = container.asContainerScreen();
+        ContainerScreen containerScreen = container.asContainerScreen();
         ContainerLoadedEvent event = container.loadedEvent(
-                screen, BazaarScreenType.PRODUCT_PAGE, "Bazaar ➜ " + productInfo.getName());
+                containerScreen, BazaarScreenType.PRODUCT_PAGE, "Bazaar ➜ " + productInfo.getName());
 
-        screenFixture.setCurrentScreen(screen, BazaarScreenType.PRODUCT_PAGE);
+        screen.setCurrentScreen(containerScreen, BazaarScreenType.PRODUCT_PAGE);
         eventBus.post(event);
     }
 

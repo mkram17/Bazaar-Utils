@@ -71,11 +71,6 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
         return this;
     }
 
-    public @NotNull ItemModifiersRegistryFixture clearModifiedItems() {
-        ItemModifiers.MODIFIED_ITEMS.clear();
-        return this;
-    }
-
     // ── JUnit Callbacks ───────────────────────────────────────────────────
 
     @Override

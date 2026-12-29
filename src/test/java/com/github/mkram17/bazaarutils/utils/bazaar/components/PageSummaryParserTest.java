@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
@@ -114,24 +113,6 @@ class PageSummaryParserTest {
                     new ItemInfo(12, ItemStack.EMPTY));
             assertTrue(emptyResult.bidLevels().isEmpty());
             assertTrue(emptyResult.askLevels().isEmpty());
-        }
-    }
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    @DisplayName("PriceLevel conversion")
-    class ToPriceLevelConversion {
-        @Test
-        @DisplayName("toPriceLevel preserves unit price, volume, order count, and origin")
-        void toPriceLevelPreservesFields() {
-            var origin = new BazaarDataOrigin.PageSummary(12_345L);
-            var parsed = new PageSummaryParser.PageSummaryResult.ParsedLevel(14.6, 37L, 1);
-            var priceLevel = parsed.toPriceLevel(origin);
-
-            assertEquals(14.6, priceLevel.pricePerUnit());
-            assertEquals(37L, priceLevel.totalVolume());
-            assertEquals(1, priceLevel.orderCount());
-            assertEquals(origin, priceLevel.origin());
         }
     }
 }

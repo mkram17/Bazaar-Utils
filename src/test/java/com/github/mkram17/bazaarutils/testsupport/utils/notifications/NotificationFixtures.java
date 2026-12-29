@@ -260,21 +260,6 @@ public final class NotificationFixtures {
             return this;
         }
 
-        public @NotNull OrderRuleBuilder soundId(@NotNull String id) {
-            rule.soundId = id;
-            return this;
-        }
-
-        public @NotNull OrderRuleBuilder soundVolume(float volume) {
-            rule.soundVolume = volume;
-            return this;
-        }
-
-        public @NotNull OrderRuleBuilder soundPitch(float pitch) {
-            rule.soundPitch = pitch;
-            return this;
-        }
-
         public @NotNull OrderNotificationRule build() {
             return rule;
         }

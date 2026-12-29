@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Root {@code /bazaarutils} ({@code /bu}) command mounting every injected {@link BazaarUtilsCommand}. */
@@ -28,6 +29,13 @@ public final class RootCommand implements OnModuleInit {
         this.childrenByParent = BazaarUtilsCommand.indexChildren(commands);
     }
 
+    public @NotNull List<BazaarUtilsCommand> commands() {
+        List<BazaarUtilsCommand> all = new ArrayList<>(topLevelCommands.size() + childrenByParent.size());
+        all.addAll(topLevelCommands);
+        all.addAll(childrenByParent.values());
+        return List.copyOf(all);
+    }
+
     @Override
     public void onModuleInit() {
         BUConfig.DEVELOPER_MODE_TOGGLE.addListener((previous, next) -> refreshCommands());
@@ -40,7 +48,7 @@ public final class RootCommand implements OnModuleInit {
         });
     }
 
-    private @NotNull LiteralArgumentBuilder<FabricClientCommandSource> buildRootLiteral(@NotNull String name) {
+    @NotNull LiteralArgumentBuilder<FabricClientCommandSource> buildRootLiteral(@NotNull String name) {
         LiteralArgumentBuilder<FabricClientCommandSource> literal = ClientCommands.literal(name);
 
         for (BazaarUtilsCommand command : topLevelCommands) {

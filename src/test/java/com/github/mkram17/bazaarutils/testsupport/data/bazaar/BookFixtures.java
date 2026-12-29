@@ -146,11 +146,6 @@ public final class BookFixtures {
             return this;
         }
 
-        public @NotNull ProductBookBuilder pageAt(long ts) {
-            this.origin = new BazaarDataOrigin.PageSummary(ts);
-            return this;
-        }
-
         public @NotNull ProductBookBuilder origin(@NotNull BazaarDataOrigin.Snapshot origin) {
             this.origin = origin;
             return this;
@@ -163,11 +158,6 @@ public final class BookFixtures {
 
         public @NotNull ProductBookBuilder bid(double price, long vol, int count) {
             this.bids.add(new RawLevel(price, vol, count));
-            return this;
-        }
-
-        public @NotNull ProductBookBuilder coverage(@NotNull BookCoverage coverage) {
-            this.explicitCoverage = coverage;
             return this;
         }
 

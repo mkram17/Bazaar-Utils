@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.testsupport.data.bazaar;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
+import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.mockito.AdditionalAnswers;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.mockito.quality.Strictness;
 
 import java.util.Collections;
 import java.util.Set;
@@ -44,7 +46,10 @@ public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEac
     public void start() {
         if (registryMock != null) return;
 
-        MockedStatic<BazaarDataRegistry> mock = Mockito.mockStatic(BazaarDataRegistry.class);
+        MockedStatic<BazaarDataRegistry> mock = Mockito.mockStatic(
+                BazaarDataRegistry.class,
+                Mockito.withSettings().strictness(Strictness.LENIENT));
+        this.registryMock = mock;
         try {
             mock.when(() -> BazaarDataRegistry.getOrCreate(Mockito.anyString()))
                     .thenAnswer(AdditionalAnswers.answer(this::getOrCreateProduct));
@@ -52,9 +57,9 @@ public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEac
                     .thenAnswer(AdditionalAnswers.answer(this::getProduct));
             mock.when(BazaarDataRegistry::productIds)
                     .thenAnswer(invocation -> productIds());
-            this.registryMock = mock;
         } catch (Throwable failure) {
-            mock.close();
+            this.registryMock = null;
+            if (!mock.isClosed()) mock.close();
             throw failure;
         }
     }
@@ -65,10 +70,6 @@ public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEac
 
     public @Nullable ProductData productData(@NotNull String productId) {
         return getProduct(productId);
-    }
-
-    public @NotNull Set<String> productIds() {
-        return Collections.unmodifiableSet(registry.keySet());
     }
 
     public void clear() {
@@ -93,9 +94,7 @@ public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEac
         MockedStatic<BazaarDataRegistry> mock = registryMock;
         registryMock = null;
         try {
-            if (mock != null) {
-                mock.close();
-            }
+            FixtureCleanup.closeSafely(mock);
         } finally {
             PriceLevel.OWNERSHIP_BASIS.reset();
             PriceLevel.EQUALITY_BASIS.reset();
@@ -104,6 +103,10 @@ public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEac
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────
+
+    private @NotNull Set<String> productIds() {
+        return Collections.unmodifiableSet(registry.keySet());
+    }
 
     private @NotNull ProductData getOrCreateProduct(@NotNull String productId) {
         return registry.computeIfAbsent(productId, ProductData::new);

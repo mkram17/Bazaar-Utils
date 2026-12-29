@@ -7,7 +7,6 @@ import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.RestrictionAssertions;
 import com.github.mkram17.bazaarutils.testsupport.config.features.gui.InventoryConfigFixture;
@@ -33,18 +32,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
@@ -52,13 +47,13 @@ import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("integration")
 @Tag("headless-runtime")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("InstantSellRestrictions & SellSacksRestrictions")
 class SellRestrictionsTest {
     private static final Set<BazaarScreenType> ALLOWED_SCREENS = Set.of(
@@ -73,9 +68,13 @@ class SellRestrictionsTest {
 
     @Order(2)
     @RegisterExtension
-    final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
+    final MarketDataFixture market = MarketDataFixture.extension();
 
     @Order(3)
+    @RegisterExtension
+    final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
+
+    @Order(4)
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
@@ -94,63 +93,22 @@ class SellRestrictionsTest {
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
 
-    private @Nullable MarketDataFixture market;
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
-
-    @BeforeAll
-    void setUpMarket() {
-        MinecraftTestSupport.bootstrap();
-        market = new MarketDataFixture();
-    }
-
-    @AfterAll
-    void tearDownMarket() {
-        if (market != null) {
-            market.close();
-            market = null;
-        }
-    }
-
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Enablement and screen constraints")
     class EnablementAndScreenConstraints {
-        @ParameterizedTest(name = "toggle={0}, targets={1} -> instantSell={2}, sellSacks={3}")
-        @CsvSource(delimiter = '|', value = {
-                "false | NONE                  | false | false",
-                "false | BOTH                  | false | false",
-                "true  | NONE                  | false | false",
-                "true  | INSTANT_SELL          | true  | false",
-                "true  | SELL_SACKS            | false | true",
-                "true  | BOTH                  | true  | true",
-                "true  | COOP_ORDERS           | false | false",
-                "true  | ALL                   | true  | true"
-        })
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("featurePresetCases")
         @DisplayName("requires both master toggle and feature target selection")
-        void requiresBothMasterToggleAndTarget(
-                boolean toggle,
-                String targetPreset,
-                boolean expectedInstantSell,
-                boolean expectedSellSacks
-        ) {
-            RestrictionFeature[] features = switch (targetPreset) {
-                case "NONE" -> new RestrictionFeature[0];
-                case "INSTANT_SELL" -> new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL};
-                case "SELL_SACKS" -> new RestrictionFeature[]{RestrictionFeature.SELL_SACKS};
-                case "BOTH" -> new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS};
-                case "COOP_ORDERS" -> new RestrictionFeature[]{RestrictionFeature.COOP_ORDERS};
-                case "ALL" -> RestrictionFeature.values();
-                default -> throw new IllegalArgumentException(targetPreset);
-            };
-            config.setRestrictionsEnabled(toggle).enableFeatures(features);
+        void requiresBothMasterToggleAndTarget(FeaturePresetCase testCase) {
+            config.setRestrictionsEnabled(testCase.toggle()).enableFeatures(testCase.features());
 
             var instantSell = eventBus.register(new InstantSellRestrictions());
             var sellSacks = eventBus.register(new SellSacksRestrictions());
 
-            assertEquals(expectedInstantSell, instantSell.isEnabled());
-            assertEquals(expectedSellSacks, sellSacks.isEnabled());
+            assertEquals(testCase.expectedInstantSell(), instantSell.isEnabled());
+            assertEquals(testCase.expectedSellSacks(), sellSacks.isEnabled());
         }
 
         @ParameterizedTest(name = "{0}")
@@ -166,10 +124,36 @@ class SellRestrictionsTest {
             assertEquals(expected, instantSell.screenConstraints().matches(context));
             assertEquals(expected, sellSacks.screenConstraints().matches(context));
         }
+
+        static Stream<FeaturePresetCase> featurePresetCases() {
+            return Stream.of(
+                    new FeaturePresetCase("toggle=false, none", false, new RestrictionFeature[0], false, false),
+                    new FeaturePresetCase("toggle=false, both", false,
+                            new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS}, false, false),
+                    new FeaturePresetCase("toggle=true, none", true, new RestrictionFeature[0], false, false),
+                    new FeaturePresetCase("toggle=true, INSTANT_SELL", true, new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL}, true, false),
+                    new FeaturePresetCase("toggle=true, SELL_SACKS", true, new RestrictionFeature[]{RestrictionFeature.SELL_SACKS}, false, true),
+                    new FeaturePresetCase("toggle=true, both", true,
+                            new RestrictionFeature[]{RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS}, true, true),
+                    new FeaturePresetCase("toggle=true, COOP_ORDERS", true, new RestrictionFeature[]{RestrictionFeature.COOP_ORDERS}, false, false),
+                    new FeaturePresetCase("toggle=true, all", true, RestrictionFeature.values(), true, true));
+        }
+
+        record FeaturePresetCase(
+                String label,
+                boolean toggle,
+                RestrictionFeature[] features,
+                boolean expectedInstantSell,
+                boolean expectedSellSacks
+        ) {
+            @Override
+            public String toString() {
+                return label;
+            }
+        }
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Multi-screen SellablePageLayout resolution")
     class LayoutResolutionAcrossScreens {
         @RegisterExtension
@@ -203,7 +187,7 @@ class SellRestrictionsTest {
                     : eventBus.register(new SellSacksRestrictions());
 
             StubContainer container = StubContainer.chest(testCase.rows())
-                    .put(testCase.expectedSlot(), testCase.buttonStack());
+                    .put(testCase.expectedSlot(), testCase.buttonStack().get());
             ContainerScreen screen = container.asContainerScreen();
             var context = screenFixture.setCurrentScreen(screen, testCase.screenType());
             eventBus.post(container.loadedEvent(screen, testCase.screenType(), "Bazaar ➜ Test"));
@@ -247,30 +231,30 @@ class SellRestrictionsTest {
             assertTrue(sellSacks.getState().isEmpty());
         }
 
-        Stream<LayoutCase> layoutCases() {
+        static Stream<LayoutCase> layoutCases() {
             return Stream.of(
                     new LayoutCase("INSTANT_SELL on MAIN_PAGE (Sell Inventory Now)", RestrictionTarget.INSTANT_SELL,
-                            BazaarScreenType.MAIN_PAGE, 6, 47, RestrictionFixtures.instantSellChest()),
+                            BazaarScreenType.MAIN_PAGE, 6, 47, RestrictionFixtures::instantSellChest),
                     new LayoutCase("INSTANT_SELL on MAIN_PAGE (Sell Essence Now)", RestrictionTarget.INSTANT_SELL,
-                            BazaarScreenType.MAIN_PAGE, 6, 47, RestrictionFixtures.instantSellEssenceChest()),
+                            BazaarScreenType.MAIN_PAGE, 6, 47, RestrictionFixtures::instantSellEssenceChest),
                     new LayoutCase("SELL_SACKS on MAIN_PAGE", RestrictionTarget.SELL_SACKS,
-                            BazaarScreenType.MAIN_PAGE, 6, 48, RestrictionFixtures.sellSacksCauldron()),
+                            BazaarScreenType.MAIN_PAGE, 6, 48, RestrictionFixtures::sellSacksCauldron),
                     new LayoutCase("INSTANT_SELL on SEARCH_PAGE", RestrictionTarget.INSTANT_SELL,
-                            BazaarScreenType.SEARCH_PAGE, 6, 47, RestrictionFixtures.instantSellChest()),
+                            BazaarScreenType.SEARCH_PAGE, 6, 47, RestrictionFixtures::instantSellChest),
                     new LayoutCase("SELL_SACKS on SEARCH_PAGE", RestrictionTarget.SELL_SACKS,
-                            BazaarScreenType.SEARCH_PAGE, 6, 48, RestrictionFixtures.sellSacksCauldron()),
+                            BazaarScreenType.SEARCH_PAGE, 6, 48, RestrictionFixtures::sellSacksCauldron),
                     new LayoutCase("INSTANT_SELL on PRODUCTS_CATALOG_PAGE (54 slots)", RestrictionTarget.INSTANT_SELL,
-                            BazaarScreenType.PRODUCTS_CATALOG_PAGE, 6, 47, RestrictionFixtures.instantSellChest()),
+                            BazaarScreenType.PRODUCTS_CATALOG_PAGE, 6, 47, RestrictionFixtures::instantSellChest),
                     new LayoutCase("SELL_SACKS on PRODUCTS_CATALOG_PAGE (54 slots)", RestrictionTarget.SELL_SACKS,
-                            BazaarScreenType.PRODUCTS_CATALOG_PAGE, 6, 51, RestrictionFixtures.sellSacksCauldron()),
+                            BazaarScreenType.PRODUCTS_CATALOG_PAGE, 6, 51, RestrictionFixtures::sellSacksCauldron),
                     new LayoutCase("INSTANT_SELL on PRODUCTS_CATALOG_PAGE (45 slots)", RestrictionTarget.INSTANT_SELL,
-                            BazaarScreenType.PRODUCTS_CATALOG_PAGE, 5, 38, RestrictionFixtures.instantSellChest()),
+                            BazaarScreenType.PRODUCTS_CATALOG_PAGE, 5, 38, RestrictionFixtures::instantSellChest),
                     new LayoutCase("SELL_SACKS on PRODUCTS_CATALOG_PAGE (45 slots)", RestrictionTarget.SELL_SACKS,
-                            BazaarScreenType.PRODUCTS_CATALOG_PAGE, 5, 42, RestrictionFixtures.sellSacksCauldron()),
+                            BazaarScreenType.PRODUCTS_CATALOG_PAGE, 5, 42, RestrictionFixtures::sellSacksCauldron),
                     new LayoutCase("INSTANT_SELL on PRODUCT_PAGE", RestrictionTarget.INSTANT_SELL,
-                            BazaarScreenType.PRODUCT_PAGE, 4, 11, RestrictionFixtures.productSellInstantlyHopper()),
+                            BazaarScreenType.PRODUCT_PAGE, 4, 11, RestrictionFixtures::productSellInstantlyHopper),
                     new LayoutCase("SELL_SACKS on PRODUCT_PAGE", RestrictionTarget.SELL_SACKS,
-                            BazaarScreenType.PRODUCT_PAGE, 4, 29, RestrictionFixtures.sellSacksCauldron()));
+                            BazaarScreenType.PRODUCT_PAGE, 4, 29, RestrictionFixtures::sellSacksCauldron));
         }
 
         record LayoutCase(
@@ -279,7 +263,7 @@ class SellRestrictionsTest {
                 BazaarScreenType screenType,
                 int rows,
                 int expectedSlot,
-                ItemStack buttonStack
+                Supplier<ItemStack> buttonStack
         ) {
             @Override
             public String toString() {
@@ -309,9 +293,7 @@ class SellRestrictionsTest {
                     .setStringRules(
                             RestrictionFixtures.named("Mithril").targets(RestrictionTarget.SELL_SACKS).build());
 
-            // High value low volume Mithril: triggers InstantSell PRICE rule only (not SellSacks volume/name if InstantSell).
             sellableApi.instantSell(RestrictionFixtures.order("Mithril", "MITHRIL", 50.0, 10));
-            // Low value low volume Gold: triggers neither SellSacks rule.
             sellableApi.sellSacks(RestrictionFixtures.order("Gold", "GOLD", 1.0, 10));
 
             var instantSell = eventBus.register(new InstantSellRestrictions());
@@ -342,7 +324,6 @@ class SellRestrictionsTest {
                     .setNumericRules(sharedPriceRule, otherVolumeRule)
                     .setStringRules(nameOnlyRule);
 
-            // Both order (total 500 > 100) and OtherItems (total 400 > 100, volume 250 > 200) match sharedPriceRule.
             OrderInfo expensiveOrder = RestrictionFixtures.order("Diamond", "DIAMOND", 50.0, 10);
             sellableApi.instantSell(List.of(expensiveOrder), RestrictionFixtures.otherItems(250, 400.0));
             sellableApi.sellSacks(List.of(), RestrictionFixtures.otherItems(250, 400.0));
@@ -358,7 +339,6 @@ class SellRestrictionsTest {
             var context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.MAIN_PAGE, "Bazaar ➜ Main"));
 
-            // InstantSell: sharedPriceRule appears once, followed by otherVolumeRule; nameOnlyRule ignored.
             assertEquals(
                     List.of("PRICE > 100.0", "VOLUME > 200.0"),
                     instantSell.getState().orElseThrow().triggeredRestrictors().stream()
@@ -376,7 +356,6 @@ class SellRestrictionsTest {
                     instantDebug, 1, "Instant Sell Restrictions: blocking (1/4)", true,
                     List.of("Rule: PRICE > 100.0", "Rule: VOLUME > 200.0"));
 
-            // SellSacks: OtherItems matches both numeric rules and ignores StringRestrictionControl("Other items").
             Slot sacksSlot = container.slot(screen, 48);
             assertEquals(Result.CANCELLED, sellSacks.onClick(sacksSlot.getItem(), container.preClick(screen, context, sacksSlot)));
             assertEquals(
@@ -435,7 +414,6 @@ class SellRestrictionsTest {
             assertTrue(SellableAPI.InstantSell.hasResult());
             assertTrue(SellableAPI.SellSacks.hasResult());
 
-            // Clicking Instant Sell through ItemModifiers blocks on Enchanted Mithril without touching Sell Sacks.
             Slot instantSlot = container.slot(screen, 47);
             ContainerActionEvent.Pre instantPre1 = container.preClick(screen, context, instantSlot);
             eventBus.post(instantPre1);
@@ -446,7 +424,6 @@ class SellRestrictionsTest {
                     "Sell protected by rules: PRICE > 10000.0 (Safety Clicks Left: 1)",
                     playerChat.infoMessages().getFirst().text());
 
-            // Clicking Sell Sacks through ItemModifiers blocks on OtherItems without touching Instant Sell.
             Slot sacksSlot = container.slot(screen, 48);
             ContainerActionEvent.Pre sacksPre1 = container.preClick(screen, context, sacksSlot);
             eventBus.post(sacksPre1);
@@ -457,7 +434,6 @@ class SellRestrictionsTest {
                     "Sell sacks protected by rules: PRICE > 15000.0 (Safety Clicks Left: 1)",
                     playerChat.infoMessages().get(1).text());
 
-            // Disabling SELL_SACKS lets Sell Sacks clicks through real ItemModifiers dispatch while Instant Sell still cancels.
             config.enableFeatures(RestrictionFeature.INSTANT_SELL);
             assertFalse(sellSacks.isEnabled());
             assertTrue(instantSell.isEnabled());

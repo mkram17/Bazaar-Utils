@@ -91,6 +91,10 @@ public class ItemModifiers implements OnModuleInit {
         this.injectedModifiers = List.copyOf(modifiers);
     }
 
+    public @NotNull List<AbstractItemModifier> modifiers() {
+        return injectedModifiers;
+    }
+
     @Override
     public void onModuleInit() {
         MODIFIERS = ImmutableList.sortedCopyOf(

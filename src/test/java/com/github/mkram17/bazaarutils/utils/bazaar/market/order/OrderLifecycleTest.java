@@ -6,7 +6,6 @@ import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
@@ -14,9 +13,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
 import java.util.OptionalInt;
@@ -25,7 +24,6 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("Order lifecycle, matching priority, refunds, occupancy, and attribution")
 class OrderLifecycleTest {
     private static final long SEVEN_DAYS_MS = 7L * 24L * 3_600_000L;
@@ -33,14 +31,13 @@ class OrderLifecycleTest {
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeAll
-    void bootstrap() {
+    static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Status transitions and expiry")
     class StatusTransitionsAndExpiry {
         @Test
@@ -116,7 +113,6 @@ class OrderLifecycleTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Matching engine fill priority")
     class MatchingEngineFillPriority {
         @Test
@@ -170,7 +166,6 @@ class OrderLifecycleTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Order refund unit solving")
     class OrderRefundSolving {
         @ParameterizedTest(name = "{0} refundItems={1} -> expected={2}")
@@ -219,7 +214,6 @@ class OrderLifecycleTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Quantities, open occupancy, and actionability")
     class OccupancyAndActionability {
         @Test
@@ -279,7 +273,6 @@ class OrderLifecycleTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Co-op attribution model")
     class CoopAttributionModel {
         @Test
@@ -298,16 +291,11 @@ class OrderLifecycleTest {
             assertTrue(OrderAttribution.CoopPeer.UNKNOWN.isConfirmedPeer());
         }
 
-        @ParameterizedTest(name = "byLine={0}, self={1}, coop={2} -> {3}")
-        @CsvSource(delimiter = '|', nullValues = {"<null>"}, ignoreLeadingAndTrailingWhitespace = false, value = {
-                "bob|Bob|false|SELF_IN_COOP",
-                "Alice|Bob|false|PEER:Alice",
-                "<null>|Bob|false|SELF",
-                "  |Bob|true|SELF_IN_COOP"
-        })
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("byLineCases")
         @DisplayName("resolves Placed-by lore lines into Self, SelfInCoop, or CoopPeer")
-        void resolvesByLines(@Nullable String byLine, String selfName, boolean isCoop, String expectedToken) {
-            assertEquals(attributionFromToken(expectedToken), OrderAttribution.fromByLine(byLine, selfName, isCoop));
+        void resolvesByLines(ByLineCase testCase) {
+            assertEquals(testCase.expected(), OrderAttribution.fromByLine(testCase.byLine(), testCase.selfName(), testCase.isCoop()));
         }
 
         @Test
@@ -317,50 +305,68 @@ class OrderLifecycleTest {
             assertThrows(IllegalArgumentException.class, () -> OrderAttribution.CoopPeer.of("  "));
         }
 
-        @ParameterizedTest(name = "{0} compatibleWith {1} -> {2}")
-        @CsvSource(delimiter = '|', value = {
-                "SELF         | SELF_IN_COOP | true",
-                "SELF_IN_COOP | SELF         | true",
-                "UNKNOWN_PEER | PEER:Alice   | true",
-                "PEER:Alice   | UNKNOWN_PEER | true",
-                "PEER:Alice   | PEER:alice   | true",
-                "PEER:Alice   | PEER:Charlie | false",
-                "SELF         | UNKNOWN_PEER | false",
-                "SELF_IN_COOP | PEER:Alice   | false"
-        })
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("compatibilityCases")
         @DisplayName("checks attribution compatibility symmetrically")
-        void checksAttributionCompatibility(String leftToken, String rightToken, boolean expectedCompatible) {
-            OrderAttribution left = attributionFromToken(leftToken);
-            OrderAttribution right = attributionFromToken(rightToken);
-            assertEquals(expectedCompatible, left.compatibleWith(right));
+        void checksAttributionCompatibility(CompatibilityCase testCase) {
+            assertEquals(testCase.expectedCompatible(), testCase.left().compatibleWith(testCase.right()));
         }
 
-        @ParameterizedTest(name = "{0} reconciledWith {1} -> {2}")
-        @CsvSource(delimiter = '|', value = {
-                "SELF         | SELF_IN_COOP | SELF_IN_COOP",
-                "SELF_IN_COOP | SELF         | SELF_IN_COOP",
-                "UNKNOWN_PEER | PEER:Alice   | PEER:Alice",
-                "PEER:Alice   | UNKNOWN_PEER | PEER:Alice"
-        })
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("reconciliationCases")
         @DisplayName("reconciles compatible attributions monotonically toward more specific context")
-        void reconcilesAttributionMonotonically(String leftToken, String rightToken, String expectedToken) {
-            OrderAttribution left = attributionFromToken(leftToken);
-            OrderAttribution right = attributionFromToken(rightToken);
-            assertEquals(attributionFromToken(expectedToken), left.reconciledWith(right));
+        void reconcilesAttributionMonotonically(ReconciliationCase testCase) {
+            assertEquals(testCase.expected(), testCase.left().reconciledWith(testCase.right()));
         }
 
-        private OrderAttribution attributionFromToken(String token) {
-            return switch (token) {
-                case "SELF" -> OrderAttribution.Self.INSTANCE;
-                case "SELF_IN_COOP" -> OrderAttribution.SelfInCoop.INSTANCE;
-                case "UNKNOWN_PEER" -> OrderAttribution.CoopPeer.UNKNOWN;
-                default -> {
-                    if (token.startsWith("PEER:")) {
-                        yield OrderAttribution.CoopPeer.of(token.substring("PEER:".length()));
-                    }
-                    throw new IllegalArgumentException("Unknown attribution token: " + token);
-                }
-            };
+        static Stream<ByLineCase> byLineCases() {
+            return Stream.of(
+                    new ByLineCase("case-insensitive self match -> SelfInCoop", "bob", "Bob", false, OrderAttribution.SelfInCoop.INSTANCE),
+                    new ByLineCase("distinct username -> CoopPeer", "Alice", "Bob", false, OrderAttribution.CoopPeer.of("Alice")),
+                    new ByLineCase("null line outside co-op -> Self", null, "Bob", false, OrderAttribution.Self.INSTANCE),
+                    new ByLineCase("blank line in co-op -> SelfInCoop", "  ", "Bob", true, OrderAttribution.SelfInCoop.INSTANCE));
+        }
+
+        static Stream<CompatibilityCase> compatibilityCases() {
+            OrderAttribution self = OrderAttribution.Self.INSTANCE;
+            OrderAttribution selfInCoop = OrderAttribution.SelfInCoop.INSTANCE;
+            OrderAttribution unknownPeer = OrderAttribution.CoopPeer.UNKNOWN;
+            OrderAttribution alice = OrderAttribution.CoopPeer.of("Alice");
+            OrderAttribution aliceLower = OrderAttribution.CoopPeer.of("alice");
+            OrderAttribution charlie = OrderAttribution.CoopPeer.of("Charlie");
+            return Stream.of(
+                    new CompatibilityCase("Self <-> SelfInCoop", self, selfInCoop, true),
+                    new CompatibilityCase("SelfInCoop <-> Self", selfInCoop, self, true),
+                    new CompatibilityCase("UnknownPeer <-> Alice", unknownPeer, alice, true),
+                    new CompatibilityCase("Alice <-> UnknownPeer", alice, unknownPeer, true),
+                    new CompatibilityCase("Alice <-> alice", alice, aliceLower, true),
+                    new CompatibilityCase("Alice <-> Charlie", alice, charlie, false),
+                    new CompatibilityCase("Self <-> UnknownPeer", self, unknownPeer, false),
+                    new CompatibilityCase("SelfInCoop <-> Alice", selfInCoop, alice, false));
+        }
+
+        static Stream<ReconciliationCase> reconciliationCases() {
+            OrderAttribution self = OrderAttribution.Self.INSTANCE;
+            OrderAttribution selfInCoop = OrderAttribution.SelfInCoop.INSTANCE;
+            OrderAttribution unknownPeer = OrderAttribution.CoopPeer.UNKNOWN;
+            OrderAttribution alice = OrderAttribution.CoopPeer.of("Alice");
+            return Stream.of(
+                    new ReconciliationCase("Self + SelfInCoop -> SelfInCoop", self, selfInCoop, selfInCoop),
+                    new ReconciliationCase("SelfInCoop + Self -> SelfInCoop", selfInCoop, self, selfInCoop),
+                    new ReconciliationCase("UnknownPeer + Alice -> Alice", unknownPeer, alice, alice),
+                    new ReconciliationCase("Alice + UnknownPeer -> Alice", alice, unknownPeer, alice));
+        }
+
+        record ByLineCase(String label, @Nullable String byLine, String selfName, boolean isCoop, OrderAttribution expected) {
+            @Override public String toString() { return label; }
+        }
+
+        record CompatibilityCase(String label, OrderAttribution left, OrderAttribution right, boolean expectedCompatible) {
+            @Override public String toString() { return label; }
+        }
+
+        record ReconciliationCase(String label, OrderAttribution left, OrderAttribution right, OrderAttribution expected) {
+            @Override public String toString() { return label; }
         }
     }
 }

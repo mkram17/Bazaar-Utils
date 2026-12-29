@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.mockito.Mockito;
 
 import java.util.List;
 import java.util.Set;
@@ -49,12 +48,15 @@ class FillInferenceTest {
     @RegisterExtension
     final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
+    @org.junit.jupiter.api.Order(3)
     @RegisterExtension
     final BazaarDataRegistryFixture registry = BazaarDataRegistryFixture.extension();
 
+    @org.junit.jupiter.api.Order(4)
     @RegisterExtension
     final OrderResolutionAuditFixture audit = OrderResolutionAuditFixture.extension(() -> 1_000_000_000L);
 
+    @org.junit.jupiter.api.Order(5)
     @RegisterExtension
     final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
 

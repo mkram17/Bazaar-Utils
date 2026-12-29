@@ -3,12 +3,12 @@ package com.github.mkram17.bazaarutils.events.minecraft;
 import com.github.mkram17.bazaarutils.mixin.AccessorAbstractContainerScreen;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientReflection;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenScoped;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.InteractionSource;
@@ -31,15 +31,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
-import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +45,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -58,6 +56,9 @@ import static org.mockito.Mockito.*;
 class ContainerActionEventPipelineTest {
     @RegisterExtension
     final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
+
+    @RegisterExtension
+    final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
@@ -71,15 +72,6 @@ class ContainerActionEventPipelineTest {
     @Nested
     @DisplayName("Pre and Post event contracts")
     class PreAndPostEventContracts {
-        @Test
-        @DisplayName("enforces cancellability and ScreenScoped hierarchy invariants")
-        void enforcesTypeContracts() {
-            assertTrue(SkyBlockEvent.Cancellable.class.isAssignableFrom(ContainerActionEvent.Pre.class));
-            assertFalse(SkyBlockEvent.Cancellable.class.isAssignableFrom(ContainerActionEvent.Post.class));
-            assertTrue(ScreenScoped.class.isAssignableFrom(ContainerActionEvent.class));
-            assertTrue(ScreenScoped.class.isAssignableFrom(ContainerLoadedEvent.class));
-        }
-
         @Test
         @DisplayName("returns false on empty bus and stops downstream listeners when cancelled")
         void cancellationStopsDownstreamListeners() {
@@ -369,7 +361,6 @@ class ContainerActionEventPipelineTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("dispatchProgrammatic guards and routing")
     class ProgrammaticDispatch {
         @Test
@@ -387,7 +378,7 @@ class ContainerActionEventPipelineTest {
             LocalPlayer player = mockPlayer(menu);
             Gui gui = mock(Gui.class);
             when(gui.screen()).thenReturn(screen);
-            Minecraft client = mock(Minecraft.class);
+            Minecraft client = minecraft.client();
             client.gameMode = gameMode;
             client.player = player;
             MinecraftClientReflection.setClientGui(client, gui);
@@ -399,10 +390,7 @@ class ContainerActionEventPipelineTest {
             }).when((AccessorAbstractContainerScreen) screen)
                     .bazaarutils$invokeSlotClicked(eq(targetSlot), eq(5), eq(0), eq(ContainerInput.PICKUP));
 
-            try (MockedStatic<Minecraft> minecraft = Mockito.mockStatic(Minecraft.class)) {
-                minecraft.when(Minecraft::getInstance).thenReturn(client);
-                ContainerActionDispatcher.dispatchProgrammatic(11, 5, ContainerAction.LEFT);
-            }
+            ContainerActionDispatcher.dispatchProgrammatic(11, 5, ContainerAction.LEFT);
 
             assertEquals(InteractionSource.PROGRAMMATIC, observedSource.get());
             verify(gameMode, never()).handleContainerInput(anyInt(), anyInt(), anyInt(), any(), any());
@@ -417,7 +405,7 @@ class ContainerActionEventPipelineTest {
             LocalPlayer player = mockPlayer(menu);
             Gui gui = mock(Gui.class);
             when(gui.screen()).thenReturn(null);
-            Minecraft client = mock(Minecraft.class);
+            Minecraft client = minecraft.client();
             client.gameMode = gameMode;
             client.player = player;
             MinecraftClientReflection.setClientGui(client, gui);
@@ -428,13 +416,10 @@ class ContainerActionEventPipelineTest {
                 return null;
             }).when(gameMode).handleContainerInput(11, 4, 1, ContainerInput.PICKUP, player);
 
-            try (MockedStatic<Minecraft> minecraft = Mockito.mockStatic(Minecraft.class)) {
-                minecraft.when(Minecraft::getInstance).thenReturn(client);
-                ContainerActionDispatcher.dispatchProgrammatic(11, 4, ContainerAction.RIGHT);
+            ContainerActionDispatcher.dispatchProgrammatic(11, 4, ContainerAction.RIGHT);
 
-                MinecraftClientReflection.setClientGui(client, null);
-                ContainerActionDispatcher.dispatchProgrammatic(11, 4, ContainerAction.RIGHT);
-            }
+            MinecraftClientReflection.setClientGui(client, null);
+            ContainerActionDispatcher.dispatchProgrammatic(11, 4, ContainerAction.RIGHT);
 
             assertEquals(InteractionSource.PROGRAMMATIC, observedSource.get());
             verify(gameMode, times(2)).handleContainerInput(11, 4, 1, ContainerInput.PICKUP, player);
@@ -447,27 +432,25 @@ class ContainerActionEventPipelineTest {
             ChestMenu menu = container.screen().playerInventory(StubContainer.stubPlayerInventory()).containerId(11).carried(ItemStack.EMPTY).build().getMenu();
             MultiPlayerGameMode gameMode = mock(MultiPlayerGameMode.class);
             LocalPlayer player = mockPlayer(menu);
-            Minecraft client = mock(Minecraft.class);
+            Minecraft client = minecraft.client();
             client.gameMode = gameMode;
             client.player = player;
             MinecraftClientReflection.setClientGui(client, mock(Gui.class));
 
-            try (MockedStatic<Minecraft> minecraft = Mockito.mockStatic(Minecraft.class)) {
-                minecraft.when(Minecraft::getInstance).thenReturn(null);
-                ContainerActionDispatcher.dispatchProgrammatic(11, 0, ContainerAction.LEFT);
+            minecraft.detachClient();
+            ContainerActionDispatcher.dispatchProgrammatic(11, 0, ContainerAction.LEFT);
 
-                minecraft.when(Minecraft::getInstance).thenReturn(client);
-                ContainerActionDispatcher.dispatchProgrammatic(99, 0, ContainerAction.LEFT);
-                ContainerActionDispatcher.dispatchProgrammatic(11, -1, ContainerAction.LEFT);
-                ContainerActionDispatcher.dispatchProgrammatic(11, menu.slots.size(), ContainerAction.LEFT);
+            minecraft.setClient(client);
+            ContainerActionDispatcher.dispatchProgrammatic(99, 0, ContainerAction.LEFT);
+            ContainerActionDispatcher.dispatchProgrammatic(11, -1, ContainerAction.LEFT);
+            ContainerActionDispatcher.dispatchProgrammatic(11, menu.slots.size(), ContainerAction.LEFT);
 
-                client.gameMode = null;
-                ContainerActionDispatcher.dispatchProgrammatic(11, 0, ContainerAction.LEFT);
+            client.gameMode = null;
+            ContainerActionDispatcher.dispatchProgrammatic(11, 0, ContainerAction.LEFT);
 
-                client.gameMode = gameMode;
-                client.player = null;
-                ContainerActionDispatcher.dispatchProgrammatic(11, 0, ContainerAction.LEFT);
-            }
+            client.gameMode = gameMode;
+            client.player = null;
+            ContainerActionDispatcher.dispatchProgrammatic(11, 0, ContainerAction.LEFT);
 
             verifyNoInteractions(gameMode);
         }
@@ -479,15 +462,12 @@ class ContainerActionEventPipelineTest {
             StubContainer container = StubContainer.chest(3);
             ChestMenu menu = container.screen().playerInventory(StubContainer.stubPlayerInventory()).containerId(11).carried(ItemStack.EMPTY).build().getMenu();
             MultiPlayerGameMode gameMode = mock(MultiPlayerGameMode.class);
-            Minecraft client = mock(Minecraft.class);
+            Minecraft client = minecraft.client();
             client.gameMode = gameMode;
             client.player = mockPlayer(menu);
             MinecraftClientReflection.setClientGui(client, mock(Gui.class));
 
-            try (MockedStatic<Minecraft> minecraft = Mockito.mockStatic(Minecraft.class)) {
-                minecraft.when(Minecraft::getInstance).thenReturn(client);
-                ContainerActionDispatcher.dispatchProgrammatic(11, AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, unsafe);
-            }
+            ContainerActionDispatcher.dispatchProgrammatic(11, AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, unsafe);
 
             verifyNoInteractions(gameMode);
         }
@@ -504,18 +484,15 @@ class ContainerActionEventPipelineTest {
 
             Gui gui = mock(Gui.class);
             when(gui.screen()).thenReturn(screen);
-            Minecraft client = mock(Minecraft.class);
+            Minecraft client = minecraft.client();
             client.gameMode = mock(MultiPlayerGameMode.class);
             client.player = mockPlayer(menu);
             MinecraftClientReflection.setClientGui(client, gui);
 
-            try (MockedStatic<Minecraft> minecraft = Mockito.mockStatic(Minecraft.class)) {
-                minecraft.when(Minecraft::getInstance).thenReturn(client);
-                ContainerActionDispatcher.dispatchProgrammatic(
-                        11, AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, ContainerAction.LEFT);
-                ContainerActionDispatcher.dispatchProgrammatic(
-                        11, AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, ContainerAction.DROP_ONE);
-            }
+            ContainerActionDispatcher.dispatchProgrammatic(
+                    11, AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, ContainerAction.LEFT);
+            ContainerActionDispatcher.dispatchProgrammatic(
+                    11, AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, ContainerAction.DROP_ONE);
 
             verify((AccessorAbstractContainerScreen) screen).bazaarutils$invokeSlotClicked(
                     isNull(), eq(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE), eq(0), eq(ContainerInput.PICKUP));
@@ -523,7 +500,7 @@ class ContainerActionEventPipelineTest {
                     isNull(), eq(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE), eq(0), eq(ContainerInput.THROW));
         }
 
-        Stream<ContainerAction> unsafeOutsideActions() {
+        static Stream<ContainerAction> unsafeOutsideActions() {
             return Stream.of(
                     ContainerAction.SWAP_OFFHAND,
                     new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(0)),

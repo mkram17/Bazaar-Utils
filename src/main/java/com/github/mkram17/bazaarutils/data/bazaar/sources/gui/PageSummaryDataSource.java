@@ -24,16 +24,27 @@ import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 
 import java.util.List;
 import java.util.OptionalDouble;
+import java.util.function.LongSupplier;
 
 @DataSource
 public final class PageSummaryDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PageSummaryDataSource.class);
 
+    private final @NotNull LongSupplier clock;
+
+    public PageSummaryDataSource() {
+        this(System::currentTimeMillis);
+    }
+
+    PageSummaryDataSource(@NotNull LongSupplier clock) {
+        this.clock = clock;
+    }
+
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.PRODUCT_PAGE)
     private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
-        var origin = new BazaarDataOrigin.PageSummary(System.currentTimeMillis());
+        var origin = new BazaarDataOrigin.PageSummary(clock.getAsLong());
 
         ScreenContext context = event.asContext();
 

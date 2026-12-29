@@ -54,8 +54,7 @@ public class MethodEquals<O, T> implements ConfigCondition {
         return instance
                 .filter(type::isInstance)
                 .map(type::cast)
-                .map(accessor)
-                .map(v -> Objects.equals(expected, v))
+                .map(owner -> Objects.equals(expected, accessor.apply(owner)))
                 .orElse(true);
     }
 }

@@ -2,7 +2,6 @@ package com.github.mkram17.bazaarutils.core.module;
 
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.testsupport.core.module.BootstrapPlanFixtures;
-import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
@@ -97,20 +96,6 @@ class BazaarUtilsModuleManagerTest {
             manager.activate(InitPhase.PRE_INIT);
 
             assertEquals(List.of("create:PRE_INIT", "init:PRE_INIT"), calls);
-        }
-
-        @Test
-        void exposesPlanSummaryDirectly() {
-            BootstrapSummary summary = new BootstrapSummary(
-                    ImmutableMap.of(InitPhase.PRE_INIT, 2, InitPhase.MAIN, 5, InitPhase.LATE_INIT, 1),
-                    ImmutableMap.of("BazaarUtilsModule", 8),
-                    ImmutableMap.of(String.class, 3)
-            );
-            ModuleBootstrapPlan plan = BootstrapPlanFixtures.plan().summary(summary).build();
-            BazaarUtilsModuleManager manager = new BazaarUtilsModuleManager(plan, Mockito.mock(EventBus.class));
-
-            assertSame(summary, manager.summary());
-            assertEquals(8, manager.summary().totalBindings());
         }
 
         @Test

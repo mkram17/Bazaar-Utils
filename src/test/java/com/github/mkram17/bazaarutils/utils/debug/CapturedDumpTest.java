@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
-import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
@@ -11,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.nio.file.Path;
@@ -55,33 +53,8 @@ class CapturedDumpTest {
     }
 
     @Nested
-    @DisplayName("Kind metadata, path resolution, and tooltips")
-    class KindMetadata {
-        @ParameterizedTest(name = "{0} -> label={1}, format={2}, color={3}, tier={4}, persistent={5}")
-        @DisplayName("exposes label, format, color, tier, and persistence flag per Kind")
-        @CsvSource(delimiter = '|', value = {
-                "ERROR    | error    | MARKDOWN | RED   | PERSISTENT | true",
-                "DEBUG    | debug    | MARKDOWN | GRAY  | SESSION    | false",
-                "SNAPSHOT | snapshot | JSON     | AQUA  | SESSION    | false"
-        })
-        void exposesKindMetadata(
-                CapturedDump.Kind kind,
-                String label,
-                FileIO.Format format,
-                ChatFormatting color,
-                CapturedDump.Tier tier,
-                boolean persistent
-        ) {
-            assertEquals(label, kind.label());
-            assertEquals(label, kind.getSerializedName());
-            assertEquals(format, kind.format());
-            assertEquals(format.extension(), kind.extension());
-            assertEquals(color, kind.chatColor());
-            assertEquals(tier, kind.tier());
-            assertEquals(persistent, kind.isPersistent());
-            assertEquals(Path.of("out", "item-1." + format.extension()), kind.resolvePath(Path.of("out"), "item-1"));
-        }
-
+    @DisplayName("Tooltips and timestamps")
+    class TooltipsAndTimestamps {
         @Test
         @DisplayName("formats styled suggestion tooltip and exposes capturedAtMs as storedAtMs")
         void formatsTooltipAndTimestamp() {

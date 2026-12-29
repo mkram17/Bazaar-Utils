@@ -18,11 +18,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,9 +37,9 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
+@Tag("integration")
+@Tag("headless-runtime")
 @DisplayName("PagedProfileStorage — multi-profile cached storage and retention policies")
-@ExtendWith(MockitoExtension.class)
 class PagedProfileStorageTest {
     private static final Codec<List<String>> LIST_CODEC = Codec.STRING.listOf()
             .xmap(ArrayList::new, List::copyOf);
@@ -79,13 +78,45 @@ class PagedProfileStorageTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @DisplayName("RetentionPolicy validation")
+    @DisplayName("StoragePolicy and RetentionPolicy contracts")
     class RetentionPolicyValidation {
         @ParameterizedTest(name = "maxEntries={0}")
         @DisplayName("Bounded retention rejects zero and negative capacities")
         @ValueSource(longs = {0L, -1L, -50L})
         void boundedRejectsNonPositiveCapacity(long badMaxEntries) {
             assertThrows(IllegalArgumentException.class, () -> new RetentionPolicy.Bounded(badMaxEntries));
+        }
+
+        @Test
+        @DisplayName("enforces bounded int overflow and FAIL_FAST / QUARANTINE recovery contracts")
+        void retentionPolicyAndCorruptionPolicyEnforceContracts(@TempDir Path dir) throws IOException {
+            RetentionPolicy.Bounded bounded = RetentionPolicy.bounded(12L);
+            assertEquals(12, bounded.maxEntriesInt());
+            assertThrows(IllegalArgumentException.class, () -> RetentionPolicy.bounded(Long.MAX_VALUE).maxEntriesInt());
+
+            StoragePolicy policy = StoragePolicy.LAZY_DEFAULT
+                    .withRetention(bounded)
+                    .withCorruption(CorruptionPolicy.FAIL_FAST);
+            assertEquals(LoadPolicy.LAZY, policy.load());
+            assertEquals(CorruptionPolicy.FAIL_FAST, policy.corruption());
+
+            Path badFailFast = dir.resolve("bad-ff.json");
+            Files.writeString(badFailFast, "{corrupt", StandardCharsets.UTF_8);
+            RuntimeException cause = new RuntimeException("parse boom");
+            IllegalStateException thrown = assertThrows(
+                    IllegalStateException.class,
+                    () -> CorruptionPolicy.FAIL_FAST.recover(badFailFast, cause, () -> "fallback"));
+            assertSame(cause, thrown.getCause());
+            assertTrue(Files.exists(badFailFast));
+
+            Path badQuarantine = dir.resolve("bad-q.json");
+            Files.writeString(badQuarantine, "{corrupt", StandardCharsets.UTF_8);
+            String recovered = CorruptionPolicy.QUARANTINE.recover(badQuarantine, cause, () -> "fallback");
+            assertEquals("fallback", recovered);
+            assertFalse(Files.exists(badQuarantine));
+            try (var files = Files.list(dir)) {
+                assertTrue(files.anyMatch(p -> p.getFileName().toString().startsWith("bad-q.json.corrupt-")));
+            }
         }
     }
 

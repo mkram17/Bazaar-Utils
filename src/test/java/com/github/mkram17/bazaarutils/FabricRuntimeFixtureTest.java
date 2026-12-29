@@ -1,8 +1,9 @@
-package com.github.mkram17.bazaarutils.testsupport;
+package com.github.mkram17.bazaarutils;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
+import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
+import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import org.junit.jupiter.api.DisplayName;

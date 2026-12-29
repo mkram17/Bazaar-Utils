@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
-import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.google.common.base.Preconditions;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,14 +67,5 @@ public class FieldEquals<T> implements ConfigCondition {
             } catch (NoSuchFieldException ignored) {}
         }
         return null;
-    }
-
-    @Nullable
-    private static Object safeGet(Field field, Object instance) {
-        try {
-            return field.get(instance);
-        } catch (IllegalAccessException e) {
-            return null;
-        }
     }
 }
