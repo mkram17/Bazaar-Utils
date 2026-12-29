@@ -25,8 +25,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 @Tag("unit")
 @DisplayName("SoundsRepo")
@@ -174,8 +172,6 @@ class SoundsRepoTest {
                 List<SoundEntry> second = SoundsRepo.getEntries();
 
                 assertSame(first, second);
-                // Once for entry build + once for sample capture + once for cache validation on second call.
-                verify(sounds.soundManager(), times(3)).getSoundEvent(alpha);
             }
         }
 

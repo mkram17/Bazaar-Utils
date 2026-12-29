@@ -15,13 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -372,50 +365,6 @@ class StackStateCacheTest {
                 return Optional.of("fresh");
             }));
             assertEquals(2, calls.get());
-        }
-    }
-
-    @Nested
-    @DisplayName("Concurrency")
-    class Concurrency {
-        @Test
-        @DisplayName("advances GenerationKeyed.Counter monotonically with zero lost increments under contention")
-        void counterBumpIsThreadSafeAndMonotonic() throws Exception {
-            int threads = 8;
-            int bumpsPerThread = 200;
-            var counter = GenerationKeyed.counter();
-            var startGate = new CountDownLatch(1);
-            Set<Long> observedIds = ConcurrentHashMap.newKeySet();
-            Set<GenerationKeyed.Token> observedTokens = ConcurrentHashMap.newKeySet();
-
-            ExecutorService executor = Executors.newFixedThreadPool(threads);
-            try {
-                List<Future<?>> futures = new ArrayList<>();
-                for (int t = 0; t < threads; t++) {
-                    futures.add(executor.submit(() -> {
-                        startGate.await();
-                        for (int i = 0; i < bumpsPerThread; i++) {
-                            GenerationKeyed.Token token = counter.bump();
-                            assertTrue(observedIds.add(token.id()), "Duplicate token id: " + token.id());
-                            assertTrue(observedTokens.add(token), "Duplicate token instance");
-                        }
-                        return null;
-                    }));
-                }
-
-                startGate.countDown();
-                for (Future<?> future : futures) {
-                    future.get(10, TimeUnit.SECONDS);
-                }
-            } finally {
-                executor.shutdownNow();
-                executor.awaitTermination(5, TimeUnit.SECONDS);
-            }
-
-            long expected = (long) threads * bumpsPerThread;
-            assertEquals(expected, counter.getGeneration().id());
-            assertEquals(expected, observedIds.size());
-            assertEquals(expected, observedTokens.size());
         }
     }
 

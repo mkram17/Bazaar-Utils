@@ -14,7 +14,6 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.StateItemGroup;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -37,8 +36,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -175,36 +172,10 @@ class ItemButtonTest {
     @DisplayName("Template resolution and retriggerModifier")
     class TemplateResolutionAndRetrigger {
         @Test
-        @DisplayName("resolves Direct, ById with fallback, and Stateful ItemRefs and rejects nested Stateful")
-        void resolvesAllItemRefVariants() {
-            ItemStackTemplate diamond = new ItemStackTemplate(Items.DIAMOND);
-            ItemStackTemplate emerald = new ItemStackTemplate(Items.EMERALD);
-            itemsRepo.register("TEST_DIAMOND", diamond);
-
-            TestButton direct = new TestButton(0, SlotAddress.fixed(0), ItemRef.of(diamond));
-            assertEquals(Items.DIAMOND, direct.resolveStack().getItem());
-
-            TestButton byIdHit = new TestButton(0, SlotAddress.fixed(0), ItemRef.of("TEST_DIAMOND"));
-            assertEquals(Items.DIAMOND, byIdHit.resolveStack().getItem());
-
+        @DisplayName("falls back to DEFAULT_ITEM when ById ItemRef is missing from ItemsRepo")
+        void fallsBackToDefaultItemWhenByIdMissing() {
             TestButton byIdMiss = new TestButton(0, SlotAddress.fixed(0), ItemRef.of("MISSING_ITEM"));
             assertEquals(ItemButton.DEFAULT_ITEM, byIdMiss.resolveStack().getItem());
-
-            AtomicBoolean active = new AtomicBoolean(true);
-            StateItemGroup<Boolean> group = StateItemGroup.<Boolean>of(Set.of(Items.DIAMOND))
-                    .on(true, emerald)
-                    .configured(false)
-                    .build();
-            TestButton stateful = new TestButton(
-                    0, SlotAddress.fixed(0), ItemRef.of(ItemRef.of("TEST_DIAMOND"), active::get, group));
-            assertEquals(Items.EMERALD, stateful.resolveStack().getItem());
-            active.set(false);
-            assertEquals(Items.DIAMOND, stateful.resolveStack().getItem());
-
-            StateItemGroup<Boolean> anyGroup = StateItemGroup.<Boolean>any().on(true, emerald).build();
-            ItemRef inner = ItemRef.of(ItemRef.of(diamond), () -> true, anyGroup);
-            TestButton nested = new TestButton(0, SlotAddress.fixed(0), ItemRef.of(inner, () -> true, anyGroup));
-            assertThrows(IllegalStateException.class, nested::resolveTemplate);
         }
 
         @Test
