@@ -139,7 +139,7 @@ public final class FabricEnvironment {
 
         private static @NotNull Path resolveConfigDirOrTemp() {
             try {
-                return getConfigDir();
+                return FabricLoader.getInstance().getConfigDir();
             } catch (IllegalStateException | NullPointerException | LinkageError ignored) {
                 return Path.of(System.getProperty("java.io.tmpdir", "/tmp"));
             }
