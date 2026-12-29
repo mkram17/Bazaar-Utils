@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.repolib.api.RepoAPI;
 import tech.thatgravyboat.repolib.api.RepoStatus;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -20,7 +21,8 @@ public interface OnRepoReady {
     void onRepoReady(@NotNull RepoStatus status);
 
     static boolean isReady() {
-        return Dispatcher.READY.get();
+        Dispatcher active = Dispatcher.activeDispatcher;
+        return active != null && active.isReady();
     }
 
     /**
@@ -32,17 +34,23 @@ public interface OnRepoReady {
     final class Dispatcher implements OnModuleInit {
         private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OnRepoReady.class);
 
-        private static final AtomicBoolean SCHEDULED = new AtomicBoolean(false);
-        private static final AtomicBoolean READY = new AtomicBoolean(false);
+        private static volatile @Nullable Dispatcher activeDispatcher;
 
+        private final AtomicBoolean scheduled = new AtomicBoolean(false);
+        private final AtomicBoolean ready = new AtomicBoolean(false);
         private final List<OnRepoReady> repoReadyHooks;
 
         public Dispatcher(@NotNull List<OnRepoReady> repoReadyHooks) {
             this.repoReadyHooks = List.copyOf(repoReadyHooks);
         }
 
+        public boolean isReady() {
+            return ready.get();
+        }
+
         @Override
         public void onModuleInit() {
+            activeDispatcher = this;
             BazaarUtils.EVENT_BUS.register(new RepoEventBridge(this));
             if (RepoAPI.isInitialized()) {
                 scheduleOnClientThread(RepoStatus.SUCCESS);
@@ -50,12 +58,12 @@ public interface OnRepoReady {
         }
 
         private void scheduleOnClientThread(@NotNull RepoStatus status) {
-            if (!SCHEDULED.compareAndSet(false, true)) {
+            if (!scheduled.compareAndSet(false, true)) {
                 return;
             }
 
             Runnable action = () -> {
-                READY.set(true);
+                ready.set(true);
                 for (OnRepoReady hook : repoReadyHooks) {
                     try {
                         hook.onRepoReady(status);
