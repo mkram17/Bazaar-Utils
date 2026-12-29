@@ -1,14 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
-import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.BazaarConversionsFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
+import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.ProductInfoFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -16,7 +16,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,14 +26,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -54,11 +50,15 @@ class BazaarInventoryLookupTest {
     @RegisterExtension
     final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
 
+    @Order(4)
+    @RegisterExtension
+    final BazaarConversionsFixture conversions = BazaarConversionsFixture.extension();
+
+    @Order(5)
+    @RegisterExtension
+    final ProductInfoFixture productInfo = ProductInfoFixture.extension();
+
     private Inventory playerInventory;
-
-    private MockedStatic<ProductInfo> productInfoMock;
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeAll
     static void bootstrap() {
@@ -67,32 +67,18 @@ class BazaarInventoryLookupTest {
 
     @BeforeEach
     void setUp() {
-        BazaarConversionsTestBridge.seedDefaults(Map.of(
+        conversions.seedDefaults(Map.of(
                 "MITHRIL", "Mithril",
                 "GOLD_INGOT", "Gold Ingot"));
+        productInfo.register("MITHRIL", "Mithril")
+                .register("GOLD_INGOT", "Gold Ingot")
+                .delegateItemStackToDisplayName();
+
         playerInventory = StubContainer.stubPlayerInventory();
         LocalPlayer player = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
         when(player.getInventory()).thenReturn(playerInventory);
         profileSession.setLocalPlayer(player);
-
-        productInfoMock = Mockito.mockStatic(ProductInfo.class);
-        productInfoMock.when(() -> ProductInfo.fromItemStack(any(ItemStack.class))).thenAnswer(invocation -> {
-            ItemStack stack = invocation.getArgument(0, ItemStack.class);
-            if (stack.isEmpty()) return Optional.empty();
-            return ProductInfo.fromDisplayName(stack.getHoverName().getString());
-        });
-        productInfoMock.when(() -> ProductInfo.fromDisplayName(any(String.class))).thenCallRealMethod();
     }
-
-    @AfterEach
-    void tearDown() {
-        if (productInfoMock != null) {
-            productInfoMock.close();
-            productInfoMock = null;
-        }
-    }
-
-    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("findScreenSlotByProductId")
@@ -146,10 +132,9 @@ class BazaarInventoryLookupTest {
             profileSession.setLocalPlayer(null);
             assertTrue(BazaarInventoryLookup.findScreenSlotByProductId("MITHRIL").isEmpty());
 
-            // Verify null Minecraft.getInstance() guard cleanly via closing ProfileSessionFixture temporarily.
             profileSession.close();
-            try (MockedStatic<Minecraft> minecraft = Mockito.mockStatic(Minecraft.class)) {
-                minecraft.when(Minecraft::getInstance).thenReturn(null);
+            try (MinecraftClientFixture minecraft = new MinecraftClientFixture()) {
+                minecraft.detachClient();
                 assertTrue(BazaarInventoryLookup.findScreenSlotByProductId("MITHRIL").isEmpty());
             }
         }

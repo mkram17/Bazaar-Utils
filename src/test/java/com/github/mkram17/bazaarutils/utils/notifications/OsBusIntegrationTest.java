@@ -1,12 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.notifications;
 
-import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.features.notification.order.OrderNotificationTopic;
+import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
@@ -14,7 +14,6 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
 
-import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
@@ -22,7 +21,6 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("NotificationBus.OsBus native delivery")
 class OsBusIntegrationTest {
     private static final NotificationSubject SUBJECT = NotificationFixtures.subject(OrderNotificationTopic.OUTBID)
@@ -30,13 +28,14 @@ class OsBusIntegrationTest {
             .label("os-bus-subject")
             .build();
 
-    // ── Tests ─────────────────────────────────────────────────────────────
+    @RegisterExtension
+    final DirectWorkerExecutorFixture worker = DirectWorkerExecutorFixture.extension();
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("sanitizationCases")
     @DisplayName("sanitizes quotes, backticks, and title newlines and maps urgency to TinyFileDialogs icon type")
     void sanitizesAndMapsUrgency(SanitizationCase testCase) throws Exception {
-        NotificationBus.OsBus bus = newSynchronousOsBus();
+        NotificationBus.OsBus bus = new NotificationBus.OsBus();
         AtomicReference<String[]> capturedArgs = new AtomicReference<>();
 
         withTinyFdMock(invocation -> {
@@ -57,7 +56,7 @@ class OsBusIntegrationTest {
     @Test
     @DisplayName("catches native TinyFileDialogs errors without propagating off the executor")
     void catchesNativeErrorsSafely() throws Exception {
-        NotificationBus.OsBus bus = newSynchronousOsBus();
+        NotificationBus.OsBus bus = new NotificationBus.OsBus();
         AtomicBoolean invoked = new AtomicBoolean();
 
         withTinyFdMock(invocation -> {
@@ -67,9 +66,7 @@ class OsBusIntegrationTest {
         assertTrue(invoked.get(), "Expected OsBus task to run on executor");
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
-
-    Stream<SanitizationCase> sanitizationCases() {
+    static Stream<SanitizationCase> sanitizationCases() {
         return Stream.of(
                 new SanitizationCase(
                         "LOW strips quotes and backticks -> info",
@@ -101,13 +98,6 @@ class OsBusIntegrationTest {
         );
     }
 
-    private static NotificationBus.OsBus newSynchronousOsBus() {
-        try (MockedStatic<BazaarUtilsWorkerExecutor> worker = Mockito.mockStatic(BazaarUtilsWorkerExecutor.class)) {
-            worker.when(BazaarUtilsWorkerExecutor::newSequentialIo).thenReturn((Executor) Runnable::run);
-            return new NotificationBus.OsBus();
-        }
-    }
-
     private static void withTinyFdMock(Answer<Integer> answer, ThrowingRunnable action) throws Exception {
         try (MockedStatic<TinyFileDialogs> tinyfd = Mockito.mockStatic(TinyFileDialogs.class)) {
             tinyfd.when(() -> TinyFileDialogs.tinyfd_notifyPopup(
@@ -116,8 +106,6 @@ class OsBusIntegrationTest {
             action.run();
         }
     }
-
-    // ── Nested Types ──────────────────────────────────────────────────────
 
     record SanitizationCase(
             String label,
