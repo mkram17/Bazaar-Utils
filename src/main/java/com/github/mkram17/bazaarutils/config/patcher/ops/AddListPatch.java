@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.config.patcher.ops;
 
 import com.github.mkram17.bazaarutils.config.patcher.Patch;
-import com.github.mkram17.bazaarutils.utils.JsonUtils;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecKey;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.google.gson.JsonArray;
@@ -23,7 +23,7 @@ public record AddListPatch(@NotNull String path, @NotNull List<JsonElement> inse
 
     @Override
     public void patch(JsonObject json) {
-        JsonElement parent = JsonUtils.getPath(json, path.substring(0, path.lastIndexOf('.')));
+        JsonElement parent = JsonIO.getPath(json, path.substring(0, path.lastIndexOf('.')));
 
         String field = path.substring(path.lastIndexOf('.') + 1);
 

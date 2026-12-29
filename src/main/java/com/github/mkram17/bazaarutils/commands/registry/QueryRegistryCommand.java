@@ -10,6 +10,8 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceTypeCodec;
+import com.github.mkram17.bazaarutils.utils.minecraft.commands.EnumArgument;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IterableSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -21,7 +23,6 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -54,20 +55,19 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
                                 entry -> formatProductTooltip(entry.getKey(), entry.getValue())
                         ).escaped())
                         .executes(context -> printBook(context, PriceType.INSTABUY, 1, DEFAULT_LEVELS))
-                        .then(ClientCommands.argument("pricetype", StringArgumentType.word())
-                                .suggests(IterableSuggestionProvider.of(
-                                        () -> List.of("instabuy", "instasell"),
-                                        typeToken -> typeToken,
-                                        typeToken -> "instabuy".equals(typeToken)
-                                                ? Component.literal("Sell offers (instant-buy side)").withStyle(ChatFormatting.GRAY)
-                                                : Component.literal("Buy orders (instant-sell side)").withStyle(ChatFormatting.GRAY)
-                                ))
-                                .executes(context -> {
-                                    PriceType type = parsePriceType(context);
-                                    if (type == null) return 0;
-
-                                    return printBook(context, type, 1, DEFAULT_LEVELS);
-                                })
+                        .then(ClientCommands.argument(
+                                        "pricetype",
+                                        EnumArgument.of(
+                                                PriceTypeCodec.CODEC,
+                                                PriceType::values,
+                                                priceType -> priceType == PriceType.INSTABUY
+                                                        ? Component.literal("Sell offers (instant-buy side)").withStyle(ChatFormatting.GRAY)
+                                                        : Component.literal("Buy orders (instant-sell side)").withStyle(ChatFormatting.GRAY)))
+                                .executes(context -> printBook(
+                                        context,
+                                        EnumArgument.get(context, "pricetype", PriceType.class),
+                                        1,
+                                        DEFAULT_LEVELS))
                                 .then(ClientCommands.argument("range", StringArgumentType.word())
                                         .suggests(IterableSuggestionProvider.of(
                                                 () -> List.of("1..5", "1..10", "3..7"),
@@ -79,8 +79,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
                                                 }
                                         ))
                                         .executes(context -> {
-                                            PriceType type = parsePriceType(context);
-                                            if (type == null) return 0;
+                                            PriceType type = EnumArgument.get(context, "pricetype", PriceType.class);
 
                                             String rawRange = StringArgumentType.getString(context, "range");
                                             Optional<LevelRange> rangeOpt = parseRange(rawRange);
@@ -218,18 +217,5 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
         } catch (NumberFormatException ignored) {
             return Optional.empty();
         }
-    }
-
-    private static @Nullable PriceType parsePriceType(@NotNull CommandContext<FabricClientCommandSource> context) {
-        String raw = StringArgumentType.getString(context, "pricetype");
-        return switch (raw.toLowerCase(Locale.ROOT)) {
-            case "instabuy" -> PriceType.INSTABUY;
-            case "instasell" -> PriceType.INSTASELL;
-            default -> {
-                PlayerChat.warn("Invalid price type: '" + raw + "' (expected instabuy or instasell)");
-
-                yield null;
-            }
-        };
     }
 }

@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientJoin;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStarted;
@@ -17,11 +17,14 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.update.install.UpdateInstaller;
 import com.github.mkram17.bazaarutils.utils.update.source.UpdateHttpClient;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModMetadata;
@@ -148,7 +151,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     /** Updates persisted {@link MetadataConfig} version metadata and significant-upgrade flag. */
     public void updateModProperties() {
-        ModMetadata metadata = BazaarUtilsEnvironment.modContainer().getMetadata();
+        ModMetadata metadata = FabricEnvironment.self().metadata().orElseThrow();
 
         CustomValue updateNotesValue = metadata.getCustomValue("latestMinorUpdateNotes");
         if (updateNotesValue != null) {
@@ -205,12 +208,11 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                         state.set(new State.Failed(message, clock.instant()));
                         PlayerChat.errorSilent(
                                 LOG,
-                                "update-check",
+                                ErrorSource.of("update/manager/check", TOPIC),
                                 "Update check failed unexpectedly",
                                 cause,
                                 ErrorReport.create()
-                                        .field("manual", manual)
-                                        .attach(DebugDumpTopic.UPDATES));
+                                        .field("manual", manual));
                         created.complete(new CheckOutcome.Failed(message));
                     }
                 });
@@ -253,9 +255,12 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     // ── Diagnostics ───────────────────────────────────────────────────────
 
+    public static final @NotNull DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("system/updates", "Updates");
+
     @DebugDump
     public static @NotNull DebugDumpEntry debugDump(@NotNull UpdateManager manager) {
-        return DebugDumpTopic.UPDATES.live(dump -> {
+        return DebugDumpEntry.live(TOPIC, dump -> {
             VersionSupport.Installation install = manager.installation();
             UpdateChannel channelOverride = Debug.CHANNEL_OVERRIDE.get();
             UpdateRelease.SourceId sourceOverride = Debug.SOURCE_OVERRIDE.get();
@@ -273,7 +278,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                             install.originKind(),
                             install.isInstallable()))
                     .field("Location", install.jarPath() != null
-                            ? ErrorReport.sanitizePath(install.jarPath())
+                            ? FabricEnvironment.sanitizePath(install.jarPath())
                             : Objects.requireNonNullElse(install.nonInstallableReason(), "unavailable"))
                     .field("Channel", "effective=%s (configured=%s, override=%s)".formatted(
                             manager.effectiveChannel(),
@@ -576,8 +581,8 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     private static @NotNull Throwable unwrap(@NotNull Throwable throwable) {
         Throwable current = throwable;
         while (current.getCause() != null
-                && (current instanceof java.util.concurrent.CompletionException
-                || current instanceof java.util.concurrent.ExecutionException)) {
+                && (current instanceof CompletionException
+                || current instanceof ExecutionException)) {
             current = current.getCause();
         }
         return current;
@@ -654,7 +659,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         ) implements State {
             @Override
             public @NotNull String describe() {
-                return "Staged: " + release.describe() + " -> " + ErrorReport.sanitizePath(targetJar);
+                return "Staged: " + release.describe() + " -> " + FabricEnvironment.sanitizePath(targetJar);
             }
         }
 

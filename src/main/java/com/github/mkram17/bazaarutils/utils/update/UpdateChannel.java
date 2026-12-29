@@ -1,7 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
-import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
+import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
+import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import net.fabricmc.loader.api.SemanticVersion;
+import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,7 +18,7 @@ import java.util.Set;
  *
  * <p>{@link #AUTO} derives the effective channel from the installed mod version's prerelease key.
  */
-public enum UpdateChannel implements Translatable {
+public enum UpdateChannel implements TranslatableEnum {
     AUTO,
     STABLE,
     BETA,
@@ -27,8 +29,8 @@ public enum UpdateChannel implements Translatable {
     private static final Set<Tier> ALPHA_TIERS = Collections.unmodifiableSet(EnumSet.allOf(Tier.class));
 
     @Override
-    public String getTranslationKey() {
-        return "bazaarutils.update.channel." + name().toLowerCase(Locale.ROOT) + ".label";
+    public @NotNull String translationPrefix() {
+        return "bazaarutils.update.channel";
     }
 
     /** Resolves {@link #AUTO} against {@code installedVersion}; explicit channels return themselves. */
@@ -58,11 +60,21 @@ public enum UpdateChannel implements Translatable {
     /**
      * Stability classification for a concrete release, ordered from most stable to least stable.
      */
-    public enum Tier {
+    public enum Tier implements StringRepresentable {
         STABLE,
         RC,
         BETA,
         ALPHA;
+
+        public static final @NotNull StringRepresentable.EnumCodec<Tier> CODEC =
+                CodecUtils.stringRepresentableCodec(Tier::values);
+
+        private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
+
+        @Override
+        public @NotNull String getSerializedName() {
+            return serializedName;
+        }
 
         /**
          * Classifies a {@link SemanticVersion} from its prerelease key.
@@ -96,12 +108,10 @@ public enum UpdateChannel implements Translatable {
             if (versionType == null || versionType.isBlank()) {
                 return semverTier;
             }
-            Tier platformTier = switch (versionType.trim().toLowerCase(Locale.ROOT)) {
-                case "release" -> STABLE;
-                case "beta" -> BETA;
-                case "alpha" -> ALPHA;
-                default -> ALPHA;
-            };
+            String normalized = versionType.trim().toLowerCase(Locale.ROOT);
+            Tier platformTier = "release".equals(normalized)
+                    ? STABLE
+                    : CODEC.byName(normalized, ALPHA);
             return moreConservative(semverTier, platformTier);
         }
 

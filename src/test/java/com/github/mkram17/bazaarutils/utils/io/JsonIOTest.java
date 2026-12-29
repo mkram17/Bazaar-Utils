@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.utils.storage;
+package com.github.mkram17.bazaarutils.utils.io;
 
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPositio
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.junit.jupiter.api.DisplayName;
@@ -30,9 +31,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@DisplayName("JsonStorageIO")
+@DisplayName("JsonIO")
 @ExtendWith(MockitoExtension.class)
-class JsonStorageIOTest {
+class JsonIOTest {
     @Nested
     @DisplayName("Atomic writes")
     class AtomicWrites {
@@ -42,7 +43,7 @@ class JsonStorageIOTest {
             Path nested = dir.resolve("nested/sub/data.json");
             String payload = "{\"greeting\":\"héllo — Bazaar\"}";
 
-            JsonStorageIO.writeStringAtomic(nested, payload);
+            FileIO.writeStringAtomic(nested, payload);
 
             assertEquals(payload, Files.readString(nested, StandardCharsets.UTF_8));
             try (var siblings = Files.list(nested.getParent())) {
@@ -56,7 +57,7 @@ class JsonStorageIOTest {
             Path blockingDir = dir.resolve("blocked");
             Files.createDirectories(blockingDir.resolve("keep"));
 
-            assertThrows(IOException.class, () -> JsonStorageIO.writeStringAtomic(blockingDir, "{\"ok\":true}"));
+            assertThrows(IOException.class, () -> FileIO.writeStringAtomic(blockingDir, "{\"ok\":true}"));
 
             try (var rootFiles = Files.list(dir)) {
                 List<Path> temps = rootFiles
@@ -77,9 +78,9 @@ class JsonStorageIOTest {
         @DisplayName("runs sequential v0 -> v1 -> v2 codec migrations in order")
         void runsSequentialMigrationChainInOrder(@TempDir Path dir) throws IOException {
             Path file = dir.resolve("migrated.json");
-            JsonStorageIO.writeAtomic(file, 0, TestSchemaFixture.codecFor(0), new MigratedModel("Mithril", 0));
+            JsonIO.writeAtomic(file, 0, TestSchemaFixture.codecFor(0), new MigratedModel("Mithril", 0));
 
-            JsonStorageIO.ReadResult<MigratedModel> migrated = JsonStorageIO.readAndMigrate(
+            JsonIO.ReadResult<MigratedModel> migrated = JsonIO.readAndMigrate(
                     file,
                     2,
                     version -> TestSchemaFixture.observedCodecFor(version, observer));
@@ -101,14 +102,14 @@ class JsonStorageIOTest {
         @DisplayName("reports migrated=false when reading a file already at target version")
         void reportsNotMigratedAtCurrentVersion(@TempDir Path dir) throws IOException {
             Path upToDateFile = dir.resolve("current.json");
-            JsonStorageIO.writeAtomic(
+            JsonIO.writeAtomic(
                     upToDateFile,
                     2,
                     TestSchemaFixture.codecFor(2),
                     new MigratedModel("Gold", 2));
 
-            JsonStorageIO.ReadResult<MigratedModel> current =
-                    JsonStorageIO.readAndMigrate(upToDateFile, 2, TestSchemaFixture::codecFor);
+            JsonIO.ReadResult<MigratedModel> current =
+                    JsonIO.readAndMigrate(upToDateFile, 2, TestSchemaFixture::codecFor);
 
             assertFalse(current.migrated());
             assertEquals(2, current.fileVersion());
@@ -126,7 +127,7 @@ class JsonStorageIOTest {
             Files.writeString(futureFile, "{\"@bazaarutils:version\": 5, \"@bazaarutils:data\": {}}", StandardCharsets.UTF_8);
 
             assertThrows(IllegalStateException.class,
-                    () -> JsonStorageIO.readAndMigrate(futureFile, 2, TestSchemaFixture::codecFor));
+                    () -> JsonIO.readAndMigrate(futureFile, 2, TestSchemaFixture::codecFor));
         }
 
         @Test
@@ -136,7 +137,7 @@ class JsonStorageIOTest {
             Files.writeString(arrayFile, "[1, 2, 3]", StandardCharsets.UTF_8);
 
             assertThrows(IllegalStateException.class,
-                    () -> JsonStorageIO.readAndMigrate(arrayFile, 2, TestSchemaFixture::codecFor));
+                    () -> JsonIO.readAndMigrate(arrayFile, 2, TestSchemaFixture::codecFor));
         }
 
         @Test
@@ -146,7 +147,7 @@ class JsonStorageIOTest {
             Files.writeString(missingData, "{\"@bazaarutils:version\": 1}", StandardCharsets.UTF_8);
 
             assertThrows(IllegalStateException.class,
-                    () -> JsonStorageIO.readAndMigrate(missingData, 2, TestSchemaFixture::codecFor));
+                    () -> JsonIO.readAndMigrate(missingData, 2, TestSchemaFixture::codecFor));
         }
 
         @Test
@@ -156,7 +157,7 @@ class JsonStorageIOTest {
             Files.writeString(missingVersion, "{\"@bazaarutils:data\": {}}", StandardCharsets.UTF_8);
 
             assertThrows(IllegalStateException.class,
-                    () -> JsonStorageIO.readAndMigrate(missingVersion, 2, TestSchemaFixture::codecFor));
+                    () -> JsonIO.readAndMigrate(missingVersion, 2, TestSchemaFixture::codecFor));
         }
     }
 
@@ -170,7 +171,7 @@ class JsonStorageIOTest {
             byte[] rawBytes = "not valid json\u0000raw".getBytes(StandardCharsets.UTF_8);
             Files.write(corrupt, rawBytes);
 
-            JsonStorageIO.quarantine(corrupt);
+            JsonIO.INSTANCE.quarantine(corrupt);
 
             assertFalse(Files.exists(corrupt));
             List<Path> backups;
@@ -182,7 +183,7 @@ class JsonStorageIOTest {
             assertEquals(1, backups.size());
             assertArrayEquals(rawBytes, Files.readAllBytes(backups.getFirst()));
 
-            JsonStorageIO.quarantine(dir.resolve("absent.json"));
+            JsonIO.INSTANCE.quarantine(dir.resolve("absent.json"));
             try (var files = Files.list(dir)) {
                 assertEquals(1, files.count());
             }
@@ -254,13 +255,39 @@ class JsonStorageIOTest {
             Path ordersFile = dir.resolve("user-orders.json");
             Codec<List<Order>> listCodec = Codec.list(Order.CODEC);
 
-            JsonStorageIO.writeAtomic(ordersFile, 1, listCodec, orders);
-            JsonStorageIO.ReadResult<List<Order>> loaded =
-                    JsonStorageIO.readAndMigrate(ordersFile, 1, version -> listCodec);
+            JsonIO.writeAtomic(ordersFile, 1, listCodec, orders);
+            JsonIO.ReadResult<List<Order>> loaded =
+                    JsonIO.readAndMigrate(ordersFile, 1, version -> listCodec);
 
             assertFalse(loaded.migrated());
             assertEquals(1, loaded.fileVersion());
             assertEquals(orders, loaded.value());
+        }
+    }
+
+    @Nested
+    @DisplayName("JSON path navigation")
+    class PathNavigation {
+        @Test
+        @DisplayName("navigates existing paths, returns null on missing/non-object, and creates intermediate objects")
+        void navigatesAndCreatesNestedObjects() {
+            JsonObject root = new JsonObject();
+            assertSame(root, JsonIO.getPath(root, null));
+            assertSame(root, JsonIO.getPath(root, ""));
+            assertSame(root, JsonIO.getOrCreatePath(root, null));
+            assertSame(root, JsonIO.getOrCreatePath(root, ""));
+
+            JsonObject leaf = JsonIO.getOrCreatePath(root, "a.b.c");
+            leaf.addProperty("value", 42);
+
+            assertSame(leaf, JsonIO.getPath(root, "a.b.c"));
+            assertEquals(42, JsonIO.getPath(root, "a.b.c.value").getAsInt());
+            assertNull(JsonIO.getPath(root, "a.b.c.value.deeper"));
+            assertNull(JsonIO.getPath(root, "a.missing.c"));
+
+            JsonObject replaced = JsonIO.getOrCreatePath(root, "a.b.c.value.sub");
+            assertNotNull(replaced);
+            assertTrue(JsonIO.getPath(root, "a.b.c.value").isJsonObject());
         }
     }
 

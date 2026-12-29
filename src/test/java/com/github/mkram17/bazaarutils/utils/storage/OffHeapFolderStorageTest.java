@@ -1,12 +1,11 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
+import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -123,7 +122,7 @@ class OffHeapFolderStorageTest {
                 return new TestEntry(id, ts, path);
             };
 
-            var storage = OffHeapFolderStorage.persistent("test", dir, 3, parser);
+            var storage = OffHeapFolderStorage.persistent("test", dir, 3, FileIO.Format.MARKDOWN, parser);
             TestEntry live = storage.store(entry(dir, "live", 400L), "live-content");
             storage.flush();
 
@@ -135,24 +134,6 @@ class OffHeapFolderStorageTest {
             assertEquals("mid-2", storage.readContent(storage.get("p2").orElseThrow()).orElseThrow());
             assertEquals("new-3", storage.readContent(storage.get("p3").orElseThrow()).orElseThrow());
             assertEquals("live-content", storage.readContent(live).orElseThrow());
-        }
-    }
-
-    @Nested
-    @DisplayName("Filename sanitization")
-    class FilenameSanitization {
-        @ParameterizedTest(name = "sanitizeFilenameSegment({0}) -> {1}")
-        @DisplayName("normalizes raw segment or returns fallback when blank or punctuation-only")
-        @CsvSource(delimiter = '|', nullValues = {"<null>"}, value = {
-                "<null>         | fallback",
-                "'   '          | fallback",
-                "'---'          | fallback",
-                "'!!!'          | fallback",
-                "'My File!@#'   | my-file",
-                "'--ABC_1.2--'  | abc_1.2"
-        })
-        void sanitizesFilenameSegments(String raw, String expected) {
-            assertEquals(expected, OffHeapFolderStorage.sanitizeFilenameSegment(raw, "fallback"));
         }
     }
 

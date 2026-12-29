@@ -10,9 +10,9 @@ import org.jetbrains.annotations.NotNull;
 
 public interface ScreenConstrained {
 
-    ScreenMatcher<BazaarScreenType> screenConstraints();
+    @NotNull ScreenMatcher<BazaarScreenType> screenConstraints();
 
-    default BazaarScreenType[] getTargetScreens() {
+    default @NotNull BazaarScreenType @NotNull [] getTargetScreens() {
         return new BazaarScreenType[0];
     }
 

@@ -3,8 +3,11 @@ package com.github.mkram17.bazaarutils.data.stored;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
-import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
+import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
+import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
+import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -30,16 +33,20 @@ import java.util.regex.Pattern;
 public final class ErrorReportStorage implements OnModuleInit {
     public static final int CAPACITY = 32;
 
-    private static final String MARKDOWN_EXTENSION = ".md";
-    private static final DateTimeFormatter TIMESTAMP_FORMAT =
+    private static final @NotNull DateTimeFormatter TIMESTAMP_FORMAT =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT);
-    private static final Pattern TIMESTAMPED_STEM =
+    private static final @NotNull Pattern TIMESTAMPED_STEM =
             Pattern.compile("^(.+)-(\\d{8}-\\d{6})(?:-(\\d+))?$");
 
-    private static final Object ID_ALLOCATION_LOCK = new Object();
-    private static final Path DIRECTORY = OffHeapFolderStorage.modConfigDir().resolve("errors");
-    private static final OffHeapFolderStorage<CapturedDump> STORAGE =
-            OffHeapFolderStorage.persistent("error-report", DIRECTORY, CAPACITY, ErrorReportStorage::parsePersistedEntry);
+    private static final @NotNull Object ID_ALLOCATION_LOCK = new Object();
+    private static final @NotNull Path DIRECTORY = FabricEnvironment.getModConfigDirOrTemp().resolve("errors");
+    private static final @NotNull OffHeapFolderStorage<CapturedDump> STORAGE = OffHeapFolderStorage.persistent(
+            "error-report",
+            DIRECTORY,
+            CAPACITY,
+            FileIO.Format.MARKDOWN,
+            ErrorReportStorage::parsePersistedEntry
+    );
 
     @Override
     public void onModuleInit() {
@@ -55,22 +62,21 @@ public final class ErrorReportStorage implements OnModuleInit {
     }
 
     public static @NotNull CapturedDump store(
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @NotNull String summary,
             @NotNull String fencedMarkdown
     ) {
         synchronized (ID_ALLOCATION_LOCK) {
             long now = System.currentTimeMillis();
-            String safeKey = CapturedDump.sanitizeSourceKey(sourceKey);
             String stamp = TIMESTAMP_FORMAT.format(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()));
-            String id = allocateUniqueId(safeKey + "-" + stamp);
-            Path filePath = DIRECTORY.resolve(id + MARKDOWN_EXTENSION);
+            String id = allocateUniqueId(sourceKey.fileStem() + "-" + stamp);
+            Path filePath = Kind.ERROR.resolvePath(DIRECTORY, id);
 
             CapturedDump entry = new CapturedDump(
                     id,
                     Kind.ERROR,
-                    safeKey,
-                    CapturedDump.truncateSummary(summary),
+                    sourceKey,
+                    summary,
                     now,
                     fencedMarkdown.length(),
                     filePath
@@ -100,6 +106,8 @@ public final class ErrorReportStorage implements OnModuleInit {
         return STORAGE.containsId(id);
     }
 
+    // ── Internal Helpers ──────────────────────────────────────────────────────
+
     private static @NotNull String allocateUniqueId(@NotNull String baseId) {
         if (!isIdTaken(baseId)) {
             return baseId;
@@ -114,24 +122,23 @@ public final class ErrorReportStorage implements OnModuleInit {
     }
 
     private static boolean isIdTaken(@NotNull String candidate) {
-        return containsId(candidate) || Files.exists(DIRECTORY.resolve(candidate + MARKDOWN_EXTENSION));
+        return containsId(candidate) || Files.exists(Kind.ERROR.resolvePath(DIRECTORY, candidate));
     }
 
     private static @Nullable CapturedDump parsePersistedEntry(@NotNull Path filePath) {
-        String fileName = filePath.getFileName().toString();
-        if (!fileName.endsWith(MARKDOWN_EXTENSION)) return null;
+        Optional<String> stemOpt = FileIO.Format.MARKDOWN.stripExtension(filePath);
+        if (stemOpt.isEmpty()) return null;
 
-        String stem = fileName.substring(0, fileName.length() - MARKDOWN_EXTENSION.length());
-        String sourceKey = CapturedDump.sanitizeSourceKey(stem);
-        long capturedAtMs = OffHeapFolderStorage.lastModifiedSafe(filePath);
-
+        String stem = stemOpt.get();
         Matcher matcher = TIMESTAMPED_STEM.matcher(stem);
-        if (matcher.matches()) {
-            sourceKey = CapturedDump.sanitizeSourceKey(matcher.group(1));
-            capturedAtMs = parseTimestampMs(matcher.group(2), capturedAtMs);
-        }
+        if (!matcher.matches()) return null;
 
-        int sizeBytes = (int) Math.min(Integer.MAX_VALUE, OffHeapFolderStorage.fileSizeSafe(filePath));
+        String keyStem = DiagnosticKey.sanitizeSegment(matcher.group(1), "");
+        if (keyStem.isEmpty()) return null;
+
+        DiagnosticKey sourceKey = DiagnosticKey.persisted(keyStem);
+        long capturedAtMs = parseTimestampMs(matcher.group(2), FileIO.lastModifiedOrZero(filePath));
+        int sizeBytes = (int) Math.min(Integer.MAX_VALUE, FileIO.fileSizeOrZero(filePath));
 
         return new CapturedDump(
                 stem,

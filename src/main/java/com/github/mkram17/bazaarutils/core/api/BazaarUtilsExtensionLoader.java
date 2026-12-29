@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.core.api;
 
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsExtension;
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsExtensionContext;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStarted;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
@@ -47,7 +47,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
     @Override
     public void onModuleInit() {
         List<EntrypointContainer<BazaarUtilsExtension>> containers =
-                BazaarUtilsEnvironment.entrypoints(
+                FabricEnvironment.getEntrypoints(
                         BazaarUtilsExtension.ENTRYPOINT_KEY,
                         BazaarUtilsExtension.class
                 );

@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.core.compat;
 
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -38,7 +38,7 @@ public final class CompatRegistry implements OnModuleInit {
 
     public CompatRegistry() {
         this.preloadedEntries = null;
-        this.versionLookup = BazaarUtilsEnvironment::modVersion;
+        this.versionLookup = modId -> FabricEnvironment.getMod(modId).version();
     }
 
     CompatRegistry(

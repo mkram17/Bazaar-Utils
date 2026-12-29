@@ -1,13 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.notifications;
 
 import com.github.mkram17.bazaarutils.core.Describable;
+import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Notification topic emitted across the mod.
  * Feature domains define their own topic enums implementing this interface.
  */
-public interface NotificationTopic extends Describable {
+public interface NotificationTopic extends Describable, StringRepresentable {
     /** Stable dot-delimited identifier for config persistence and debug dumps (e.g. {@code "order.outbid"}). */
     @NotNull String id();
 
@@ -25,6 +26,11 @@ public interface NotificationTopic extends Describable {
      */
     default boolean supersedes(@NotNull NotificationTopic prior) {
         return false;
+    }
+
+    @Override
+    default @NotNull String getSerializedName() {
+        return id();
     }
 
     @Override

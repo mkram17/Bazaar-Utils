@@ -1,16 +1,17 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
-import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.io.FileIO;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
-import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
-import com.github.mkram17.bazaarutils.utils.storage.RetentionPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.google.common.cache.*;
 import com.google.common.util.concurrent.Striped;
@@ -51,13 +52,15 @@ import java.util.stream.Stream;
  * holding the identity's striped lock so encoding can never race with in-place mutation.
  *
  * <p>Each file records its own schema version and is migrated forward one step at a time on
- * load via {@link JsonStorageIO#readAndMigrate}. Corrupted or future-version files are
+ * load via {@link JsonIO#readAndMigrate}. Corrupted or future-version files are
  * handled per {@link StoragePolicy.CorruptionPolicy}.
  */
-public final class PagedProfileStorage<T> {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PagedProfileStorage.class);
+public final class PagedProfileStorage<T> implements FlushableIO {
+    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PagedProfileStorage.class);
+    private final @NotNull ErrorSource.Scope errors =
+            ErrorSource.scopeIds("storage/profile/paged", DebugDumpTopic.id("data/profile"));
 
-    private static final Set<PagedProfileStorage<?>> INSTANCES = ConcurrentHashMap.newKeySet();
+    private static final @NotNull Set<PagedProfileStorage<?>> INSTANCES = ConcurrentHashMap.newKeySet();
 
     @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
     public static final class Listener {
@@ -69,19 +72,18 @@ public final class PagedProfileStorage<T> {
     }
 
     @BazaarUtilsBinding
-    public static final OnClientStopping ON_STOPPING =
-            ignored -> JsonStorageIO.flushSafely(LOG, "PagedProfileStorage", PagedProfileStorage::flushAll, true);
+    public static final @NotNull FlushableIO ON_STOPPING = FlushableIO.of("PagedProfileStorage", PagedProfileStorage::flushAll);
 
     private final int version;
-    private final String fileName;
-    private final Supplier<@NotNull T> defaultValue;
-    private final Function<Integer, Codec<T>> codec;
-    private final StoragePolicy policy;
+    private final @NotNull String fileName;
+    private final @NotNull Supplier<@NotNull T> defaultValue;
+    private final @NotNull Function<Integer, Codec<T>> codec;
+    private final @NotNull StoragePolicy policy;
 
-    private final LoadingCache<ProfileIdentity, T> cache;
-    private final Set<ProfileIdentity> knownIdentities = ConcurrentHashMap.newKeySet();
-    private final Set<ProfileIdentity> dirty = ConcurrentHashMap.newKeySet();
-    private final Striped<Lock> locks = Striped.lock(64);
+    private final @NotNull LoadingCache<ProfileIdentity, T> cache;
+    private final @NotNull Set<ProfileIdentity> knownIdentities = ConcurrentHashMap.newKeySet();
+    private final @NotNull Set<ProfileIdentity> dirty = ConcurrentHashMap.newKeySet();
+    private final @NotNull Striped<Lock> locks = Striped.lock(64);
 
     /**
      * @param version      current schema version; {@code codec} must be able to decode
@@ -128,7 +130,7 @@ public final class PagedProfileStorage<T> {
         };
 
         CacheBuilder<ProfileIdentity, T> builder = CacheBuilder.newBuilder().removalListener(removalListener);
-        if (policy.retention() instanceof RetentionPolicy.Bounded(long maxEntries)) {
+        if (policy.retention() instanceof StoragePolicy.RetentionPolicy.Bounded(long maxEntries)) {
             builder.maximumSize(maxEntries);
         }
 
@@ -157,13 +159,12 @@ public final class PagedProfileStorage<T> {
 
                         PlayerChat.error(
                                 LOG,
-                                "paged-profile-storage-warm-failed",
+                                errors.of("warm"),
                                 "Failed to load " + fileName + " for profile " + identity,
                                 exception,
                                 ErrorReport.create()
                                         .field("fileName", fileName)
-                                        .field("identity", identity.toString())
-                                        .attach(DebugDumpTopic.PROFILE));
+                                        .field("identity", identity.toString()));
                     }
                 }
             });
@@ -175,9 +176,19 @@ public final class PagedProfileStorage<T> {
         this(0, fileName, defaultValue, ignoredVersion -> codec, StoragePolicy.DEFAULT);
     }
 
+    @Override
+    public @NotNull String ioName() {
+        return fileName;
+    }
+
+    @Override
+    public void flush() {
+        flushNow();
+    }
+
     /** Flushes every live instance's dirty entries. Synchronous — see the class doc for why. */
     public static void flushAll() {
-        for (var instance : List.copyOf(INSTANCES)) instance.flushNow();
+        for (var instance : List.copyOf(INSTANCES)) instance.flush();
     }
 
     /** Returns the currently cached value for {@code identity} without triggering disk I/O or mutation. */
@@ -295,13 +306,12 @@ public final class PagedProfileStorage<T> {
         } catch (IOException exception) {
             PlayerChat.errorSilent(
                     LOG,
-                    "paged-profile-storage-scan-failed:" + fileName,
+                    errors.of("scan").with(fileName),
                     "Failed to list known identities for " + fileName,
                     exception,
                     ErrorReport.create()
                             .field("fileName", fileName)
-                            .field("path", ErrorReport.sanitizePath(DataStorage.DEFAULT_PATH))
-                            .attach(DebugDumpTopic.PROFILE));
+                            .field("path", DataStorage.DEFAULT_PATH));
 
             return Set.of();
         }
@@ -319,7 +329,7 @@ public final class PagedProfileStorage<T> {
 
         try (Stream<Path> profileDirs = Files.list(playerDir)) {
             return profileDirs.filter(Files::isDirectory)
-                    .filter(profileDir -> Files.exists(profileDir.resolve(fileName + ".json")))
+                    .filter(profileDir -> Files.exists(FileIO.Format.JSON.resolve(profileDir, fileName)))
                     .map(profileDir -> profileDir.getFileName().toString())
                     .filter(name -> !name.isBlank())
                     .map(name -> new ProfileIdentity(playerUuid, name))
@@ -331,10 +341,11 @@ public final class PagedProfileStorage<T> {
     }
 
     private @NotNull Path pathFor(@NotNull ProfileIdentity identity) {
-        return DataStorage.DEFAULT_PATH
-                .resolve(identity.playerUuid().toString())
-                .resolve(identity.profileName())
-                .resolve(fileName + ".json");
+        return FileIO.Format.JSON.resolve(
+                DataStorage.DEFAULT_PATH
+                        .resolve(identity.playerUuid().toString())
+                        .resolve(identity.profileName()),
+                fileName);
     }
 
     /**
@@ -347,28 +358,21 @@ public final class PagedProfileStorage<T> {
         if (!Files.exists(path)) return defaultValue.get();
 
         try {
-            var result = JsonStorageIO.readAndMigrate(path, version, codec);
+            var result = JsonIO.readAndMigrate(path, version, codec);
             if (result.migrated()) dirty.add(identity);
 
             return result.value();
         } catch (Exception exception) {
             PlayerChat.error(
                     LOG,
-                    "paged-profile-storage-load-failed",
+                    errors.of("load"),
                     "Failed to load " + fileName + " for profile " + identity,
                     exception,
                     ErrorReport.create()
                             .field("fileName", fileName)
-                            .field("identity", identity.toString())
-                            .attach(DebugDumpTopic.PROFILE));
+                            .field("identity", identity.toString()));
 
-            if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST) {
-                throw new IllegalStateException("Refusing to silently discard unreadable data at " + path, exception);
-            }
-
-            JsonStorageIO.quarantine(path);
-
-            return defaultValue.get();
+            return policy.corruption().recover(path, exception, defaultValue);
         }
     }
 
@@ -402,22 +406,21 @@ public final class PagedProfileStorage<T> {
         Path path = pathFor(identity);
 
         try {
-            JsonStorageIO.writeAtomic(path, version, codec.apply(version), value);
+            JsonIO.writeAtomic(path, version, codec.apply(version), value);
             LOG.debug("Saved {} for {}", fileName, identity);
 
             return true;
         } catch (Exception exception) {
             PlayerChat.errorThrottled(
                     LOG,
-                    "paged-profile-storage-save-failed:" + fileName + ":" + identity,
+                    errors.of("save").with(fileName, identity.toString()),
                     Duration.ofSeconds(60),
                     "Failed to write " + fileName + " for " + identity + " — your progress may not be saved",
                     exception,
                     ErrorReport.create()
                             .field("fileName", fileName)
                             .field("identity", identity.toString())
-                            .field("path", ErrorReport.sanitizePath(path))
-                            .attach(DebugDumpTopic.PROFILE));
+                            .field("path", path));
 
             return false;
         }

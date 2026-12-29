@@ -2,10 +2,15 @@ package com.github.mkram17.bazaarutils.utils.notifications;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
+import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,6 +20,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -28,6 +34,8 @@ import java.util.stream.Collectors;
 public final class NotificationDispatcher {
     public static final int TRACE_HISTORY_CAPACITY = 64;
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(NotificationDispatcher.class);
+    private final @NotNull ErrorSource.Scope errors =
+            ErrorSource.scopeIds("notifications/dispatcher", DebugDumpTopic.id("system/notifications"));
 
     /** Immutable audit record for a single {@link NotificationArtifact} dispatch pass. */
     public record Trace(
@@ -36,13 +44,20 @@ public final class NotificationDispatcher {
             @NotNull NotificationBatchBuffer.FlushReason flushReason,
             int batchSize,
             @NotNull List<BusOutcome> outcomes
-    ) implements Describable {
-        public enum OutcomeStatus {
+    ) implements Describable, Debuggable.Item {
+        public enum OutcomeStatus implements StringRepresentable {
             DELIVERED,
             SKIPPED_CONDITION,
             SKIPPED_NO_PAYLOAD,
             SKIPPED_NO_BUS,
-            FAILED
+            FAILED;
+
+            private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
+
+            @Override
+            public @NotNull String getSerializedName() {
+                return serializedName;
+            }
         }
 
         public record BusOutcome(
@@ -52,7 +67,7 @@ public final class NotificationDispatcher {
         ) implements Describable {
             @Override
             public @NotNull String describe() {
-                String base = status.name().toLowerCase();
+                String base = status.getSerializedName();
                 if (detail == null || detail.isBlank()) {
                     return base;
                 }
@@ -69,7 +84,21 @@ public final class NotificationDispatcher {
             String summary = outcomes.stream()
                     .map(outcome -> outcome.busType().id() + "=" + outcome.describe())
                     .collect(Collectors.joining(", "));
-            return topic.id() + "[batch=" + batchSize + ", flush=" + flushReason.name().toLowerCase() + "] -> " + summary;
+            return topic.id() + "[batch=" + batchSize + ", flush=" + flushReason.getSerializedName() + "] -> " + summary;
+        }
+
+        @Override
+        public @NotNull Object debugHeader() {
+            return "[%s] %s".formatted(TimeUtil.formatTimestampWithAge(dispatchedAt.toEpochMilli()), topic.id());
+        }
+
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            item.field("batchSize", batchSize)
+                    .field("flushReason", flushReason);
+            for (BusOutcome outcome : outcomes) {
+                item.field(outcome.busType().id(), outcome.describe());
+            }
         }
     }
 
@@ -91,7 +120,7 @@ public final class NotificationDispatcher {
         if (previous != null) {
             PlayerChat.errorSilent(
                     LOG,
-                    "notification-bus-duplicate:" + bus.type().id(),
+                    errors.of("bus_duplicate").with(bus.type()),
                     "Duplicate NotificationBus for " + bus.type().id()
                             + ": keeping " + previous.getClass().getSimpleName()
                             + ", ignoring " + bus.getClass().getSimpleName(),
@@ -99,8 +128,7 @@ public final class NotificationDispatcher {
                     ErrorReport.create()
                             .field("busType", bus.type().id())
                             .field("existing", previous.getClass().getSimpleName())
-                            .field("ignored", bus.getClass().getSimpleName())
-                            .attach(DebugDumpTopic.NOTIFICATIONS));
+                            .field("ignored", bus.getClass().getSimpleName()));
             return;
         }
 
@@ -224,18 +252,17 @@ public final class NotificationDispatcher {
             totalFailed.incrementAndGet();
             PlayerChat.error(
                     LOG,
-                    "notification-bus-deliver:" + bus.type().id(),
+                    errors.of("bus_deliver").with(bus.type()),
                     "Notification bus " + bus.type().id() + " failed for " + subject.describe(),
                     exception,
                     ErrorReport.create()
                             .field("busType", bus.type().id())
                             .field("topic", subject.topic().id())
-                            .field("subject", subject.describe())
-                            .attach(DebugDumpTopic.NOTIFICATIONS));
+                            .field("subject", subject.describe()));
             return new Trace.BusOutcome(
                     bus.type(),
                     Trace.OutcomeStatus.FAILED,
-                    exception.getClass().getSimpleName() + ": " + exception.getMessage()
+                    Describable.formatThrowable(exception)
             );
         }
     }

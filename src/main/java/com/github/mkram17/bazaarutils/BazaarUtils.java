@@ -2,11 +2,11 @@ package com.github.mkram17.bazaarutils;
 
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
+import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.api.BazaarUtilsApiProvider;
-import com.github.mkram17.bazaarutils.core.api.ExtensionStatus;
 import com.github.mkram17.bazaarutils.core.compat.CompatRegistry;
-import com.github.mkram17.bazaarutils.core.compat.CompatStatus;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRepoReady;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModuleManager;
 import com.github.mkram17.bazaarutils.core.module.BootstrapSummary;
@@ -30,10 +30,9 @@ import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Client entrypoint bootstrapping {@code @BazaarUtilsModule} instances through a phased
@@ -70,13 +69,16 @@ public class BazaarUtils implements ClientModInitializer {
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
-    @DebugDump
+    public static final @NotNull DebugDumpTopic GENERAL_TOPIC =
+            DebugDumpTopic.of("system/general", "General");
+
+    @DebugDump(priority = Priority.FIRST)
     public static @NotNull DebugDumpEntry generalDump(@NotNull CompatRegistry compatRegistry) {
-        return DebugDumpTopic.GENERAL.live(dump -> {
-            String modVersion = BazaarUtilsEnvironment.modVersionString(MOD_ID);
-            String mcVersion = BazaarUtilsEnvironment.modVersionString("minecraft");
-            String loaderVersion = BazaarUtilsEnvironment.modVersionString("fabricloader");
-            String sbapiVersion = BazaarUtilsEnvironment.modVersionString("skyblock-api");
+        return DebugDumpEntry.live(GENERAL_TOPIC, dump -> {
+            String modVersion = FabricEnvironment.self().versionString();
+            String mcVersion = FabricEnvironment.getMod("minecraft").versionString();
+            String loaderVersion = FabricEnvironment.getMod("fabricloader").versionString();
+            String sbapiVersion = FabricEnvironment.getMod("skyblock-api").versionString();
 
             String playerName = McPlayer.INSTANCE.getName();
             if (playerName == null || playerName.isBlank()) playerName = "<none>";
@@ -93,11 +95,16 @@ public class BazaarUtils implements ClientModInitializer {
                     ItemsRepo.isInHypixelSession(),
                     ItemsRepo.resolvedCacheSize());
 
-            List<String> overrides = new ArrayList<>(DeveloperTools.activeOverrides());
-            if (Boolean.getBoolean(BazaarUtilsLogger.DEBUG_LOG_PROPERTY)) {
-                overrides.add("-D" + BazaarUtilsLogger.DEBUG_LOG_PROPERTY + "=true");
-            }
-            String overridesSummary = overrides.isEmpty() ? "none" : String.join(", ", overrides);
+            Stream<String> devOverrides = DeveloperTools.overrides()
+                    .filter(DeveloperTools.EntryState::isActive)
+                    .map(DeveloperTools.EntryState::describe);
+            Stream<String> jvmDebugFlag = Boolean.getBoolean(BazaarUtilsLogger.DEBUG_LOG_PROPERTY)
+                    ? Stream.of("-D" + BazaarUtilsLogger.DEBUG_LOG_PROPERTY + "=true")
+                    : Stream.empty();
+            String overridesSummary = Stream.concat(devOverrides, jvmDebugFlag)
+                    .collect(Collectors.collectingAndThen(
+                            Collectors.joining(", "),
+                            joined -> joined.isEmpty() ? "none" : joined));
 
             Map<InitPhase, Integer> phaseCounts = MODULE_MANAGER.phaseCounts();
             BootstrapSummary summary = MODULE_MANAGER.summary();
@@ -110,24 +117,8 @@ public class BazaarUtils implements ClientModInitializer {
                             phaseCounts.getOrDefault(InitPhase.LATE_INIT, 0),
                             summary.totalBindings());
 
-            String compatSummary = compatRegistry.statuses().entrySet().stream()
-                    .map(entry -> entry.getKey() + "=" + switch (entry.getValue()) {
-                        case CompatStatus.Active active -> "Active(" + active.modId() + " " + active.detectedVersion().getFriendlyString() + ")";
-                        case CompatStatus.ModAbsent absent -> "ModAbsent(" + absent.modId() + ")";
-                        case CompatStatus.VersionMismatch mismatch -> "VersionMismatch(" + mismatch.modId() + " "
-                                + mismatch.detectedVersion().getFriendlyString() + " !~ " + mismatch.expectedRange() + ")";
-                        case CompatStatus.Failed failed -> "Failed(" + failed.modId() + ": " + failed.reason() + ")";
-                    })
-                    .collect(Collectors.joining(", "));
-            if (compatSummary.isEmpty()) compatSummary = "none";
-
-            String extensionsSummary = BazaarUtilsApiProvider.extensionStatuses().entrySet().stream()
-                    .map(entry -> entry.getKey() + "=" + switch (entry.getValue()) {
-                        case ExtensionStatus.Loaded loaded -> "Loaded(" + loaded.className() + ")";
-                        case ExtensionStatus.Failed failed -> "Failed(" + failed.stage() + ": " + failed.reason() + ")";
-                    })
-                    .collect(Collectors.joining(", "));
-            if (extensionsSummary.isEmpty()) extensionsSummary = "none";
+            String compatSummary = formatStatusMap(compatRegistry.statuses());
+            String extensionsSummary = formatStatusMap(BazaarUtilsApiProvider.extensionStatuses());
 
             dump.field("Timestamp", Instant.now())
                     .field("Version", "%s (MC %s, Fabric %s, SBAPI %s)".formatted(modVersion, mcVersion, loaderVersion, sbapiVersion))
@@ -139,6 +130,14 @@ public class BazaarUtils implements ClientModInitializer {
                     .field("Conversions", conversionsSummary)
                     .field("ItemsRepo", itemsRepoSummary)
                     .field("Dev Overrides", overridesSummary);
-        });
+        }).includeInErrorReports();
+    }
+
+    private static @NotNull String formatStatusMap(@NotNull Map<String, ? extends Describable> statuses) {
+        if (statuses.isEmpty()) return "none";
+
+        return statuses.entrySet().stream()
+                .map(entry -> entry.getKey() + "=" + entry.getValue().describe())
+                .collect(Collectors.joining(", "));
     }
 }

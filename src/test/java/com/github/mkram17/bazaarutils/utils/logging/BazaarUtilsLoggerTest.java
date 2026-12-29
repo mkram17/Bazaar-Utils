@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.logging;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -23,6 +24,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.Logger;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -145,7 +147,7 @@ class BazaarUtilsLoggerTest {
             when(delegate.isInfoEnabled()).thenReturn(true);
             var log = logger("Orders", true, new AtomicBoolean(false));
 
-            DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(PromotedLogLevel.DEBUG));
+            DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(BazaarUtilsLogger.PromotedLogLevel.DEBUG));
             assertTrue(log.isDebugEnabled());
             assertFalse(log.isTraceEnabled());
             log.debug("d1");
@@ -155,7 +157,7 @@ class BazaarUtilsLoggerTest {
 
             clearInvocations(delegate);
 
-            DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(PromotedLogLevel.TRACE));
+            DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(BazaarUtilsLogger.PromotedLogLevel.TRACE));
             assertFalse(log.isDebugEnabled());
             assertTrue(log.isTraceEnabled());
             log.debug("d2");
@@ -294,22 +296,28 @@ class BazaarUtilsLoggerTest {
             Describable orderDesc = () -> "order#42";
             Instant ts = Instant.ofEpochMilli(1_700_000_000_000L);
             Component styled = Component.literal("Bazaar").withStyle(ChatFormatting.GREEN);
+            Path samplePath = Path.of("config/bazaarutils/data.json");
+            Throwable inner = new IllegalArgumentException("bad input");
             Throwable cause = new IllegalStateException("timeout");
 
-            log.info("d={} t={} c={} e={} o={} n={}",
+            log.info("d={} t={} c={} p={} x={} e={} o={} n={}",
                     orderDesc,
                     ts,
                     styled,
+                    samplePath,
+                    inner,
                     Optional.empty(),
                     Optional.of(orderDesc),
                     null,
                     cause);
 
             verify(delegate).info(
-                    eq("<Args> d={} t={} c={} e={} o={} n={}"),
+                    eq("<Args> d={} t={} c={} p={} x={} e={} o={} n={}"),
                     eq("order#42"),
                     eq(TimeUtil.formatLocalTime(1_700_000_000_000L)),
                     eq("Bazaar"),
+                    eq(FabricEnvironment.sanitizePath(samplePath)),
+                    eq("IllegalArgumentException: bad input"),
                     eq("<empty>"),
                     eq("order#42"),
                     isNull(),

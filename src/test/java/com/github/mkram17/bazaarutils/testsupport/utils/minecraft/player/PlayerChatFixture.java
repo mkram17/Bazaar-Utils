@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player;
 
+import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -121,19 +122,19 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
         assertTrue(errors.isEmpty(), () -> "Expected no PlayerChat errors but recorded: " + errors);
     }
 
-    public @NotNull ErrorCall assertError(@NotNull String sourceKey) {
+    public @NotNull ErrorCall assertError(@NotNull DiagnosticKey sourceKey) {
         return errors.stream()
-                .filter(call -> call.sourceKey().equals(sourceKey))
+                .filter(call -> call.sourceKey().sameKeyAs(sourceKey))
                 .findFirst()
-                .orElseGet(() -> fail("Expected PlayerChat error with sourceKey '" + sourceKey + "' but recorded: " + errors));
+                .orElseGet(() -> fail("Expected PlayerChat error with sourceKey '" + sourceKey.describe() + "' but recorded: " + errors));
     }
 
-    public @NotNull ErrorCall assertError(@NotNull ErrorKind kind, @NotNull String sourceKey) {
+    public @NotNull ErrorCall assertError(@NotNull ErrorKind kind, @NotNull DiagnosticKey sourceKey) {
         return errors.stream()
-                .filter(call -> call.kind() == kind && call.sourceKey().equals(sourceKey))
+                .filter(call -> call.kind() == kind && call.sourceKey().sameKeyAs(sourceKey))
                 .findFirst()
                 .orElseGet(() -> fail(
-                        "Expected PlayerChat " + kind + " error with sourceKey '" + sourceKey + "' but recorded: " + errors));
+                        "Expected PlayerChat " + kind + " error with sourceKey '" + sourceKey.describe() + "' but recorded: " + errors));
     }
 
     public @NotNull MockedStatic<PlayerChat> mock() {
@@ -226,12 +227,12 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
         });
 
         mock.when(() -> PlayerChat.error(
-                any(BazaarUtilsLogger.class), anyString(), anyString(), nullable(Throwable.class)))
+                any(BazaarUtilsLogger.class), any(), anyString(), nullable(Throwable.class)))
                 .thenAnswer(invocation -> {
                     errors.add(new ErrorCall(
                             ErrorKind.ERROR,
                             invocation.getArgument(0, BazaarUtilsLogger.class),
-                            invocation.getArgument(1, String.class),
+                            invocation.getArgument(1),
                             null,
                             invocation.getArgument(2, String.class),
                             invocation.getArgument(3, Throwable.class),
@@ -240,12 +241,12 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
                 });
 
         mock.when(() -> PlayerChat.error(
-                any(BazaarUtilsLogger.class), anyString(), anyString(), any(ErrorReport.class)))
+                any(BazaarUtilsLogger.class), any(), anyString(), any(ErrorReport.class)))
                 .thenAnswer(invocation -> {
                     errors.add(new ErrorCall(
                             ErrorKind.ERROR,
                             invocation.getArgument(0, BazaarUtilsLogger.class),
-                            invocation.getArgument(1, String.class),
+                            invocation.getArgument(1),
                             null,
                             invocation.getArgument(2, String.class),
                             null,
@@ -254,13 +255,13 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
                 });
 
         mock.when(() -> PlayerChat.error(
-                any(BazaarUtilsLogger.class), anyString(), anyString(),
+                any(BazaarUtilsLogger.class), any(), anyString(),
                 nullable(Throwable.class), nullable(ErrorReport.class)))
                 .thenAnswer(invocation -> {
                     errors.add(new ErrorCall(
                             ErrorKind.ERROR,
                             invocation.getArgument(0, BazaarUtilsLogger.class),
-                            invocation.getArgument(1, String.class),
+                            invocation.getArgument(1),
                             null,
                             invocation.getArgument(2, String.class),
                             invocation.getArgument(3, Throwable.class),
@@ -269,12 +270,12 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
                 });
 
         mock.when(() -> PlayerChat.errorSilent(
-                any(BazaarUtilsLogger.class), anyString(), anyString(), nullable(Throwable.class)))
+                any(BazaarUtilsLogger.class), any(), anyString(), nullable(Throwable.class)))
                 .thenAnswer(invocation -> {
                     errors.add(new ErrorCall(
                             ErrorKind.SILENT,
                             invocation.getArgument(0, BazaarUtilsLogger.class),
-                            invocation.getArgument(1, String.class),
+                            invocation.getArgument(1),
                             null,
                             invocation.getArgument(2, String.class),
                             invocation.getArgument(3, Throwable.class),
@@ -283,13 +284,13 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
                 });
 
         mock.when(() -> PlayerChat.errorSilent(
-                any(BazaarUtilsLogger.class), anyString(), anyString(),
+                any(BazaarUtilsLogger.class), any(), anyString(),
                 nullable(Throwable.class), nullable(ErrorReport.class)))
                 .thenAnswer(invocation -> {
                     errors.add(new ErrorCall(
                             ErrorKind.SILENT,
                             invocation.getArgument(0, BazaarUtilsLogger.class),
-                            invocation.getArgument(1, String.class),
+                            invocation.getArgument(1),
                             null,
                             invocation.getArgument(2, String.class),
                             invocation.getArgument(3, Throwable.class),
@@ -298,13 +299,13 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
                 });
 
         mock.when(() -> PlayerChat.errorThrottled(
-                any(BazaarUtilsLogger.class), anyString(), any(Duration.class),
+                any(BazaarUtilsLogger.class), any(), any(Duration.class),
                 anyString(), nullable(Throwable.class)))
                 .thenAnswer(invocation -> {
                     errors.add(new ErrorCall(
                             ErrorKind.THROTTLED,
                             invocation.getArgument(0, BazaarUtilsLogger.class),
-                            invocation.getArgument(1, String.class),
+                            invocation.getArgument(1),
                             invocation.getArgument(2, Duration.class),
                             invocation.getArgument(3, String.class),
                             invocation.getArgument(4, Throwable.class),
@@ -313,13 +314,13 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
                 });
 
         mock.when(() -> PlayerChat.errorThrottled(
-                any(BazaarUtilsLogger.class), anyString(), any(Duration.class),
+                any(BazaarUtilsLogger.class), any(), any(Duration.class),
                 anyString(), nullable(Throwable.class), nullable(ErrorReport.class)))
                 .thenAnswer(invocation -> {
                     errors.add(new ErrorCall(
                             ErrorKind.THROTTLED,
                             invocation.getArgument(0, BazaarUtilsLogger.class),
-                            invocation.getArgument(1, String.class),
+                            invocation.getArgument(1),
                             invocation.getArgument(2, Duration.class),
                             invocation.getArgument(3, String.class),
                             invocation.getArgument(4, Throwable.class),
@@ -359,7 +360,7 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
     public record ErrorCall(
             @NotNull ErrorKind kind,
             @NotNull BazaarUtilsLogger logger,
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @Nullable Duration interval,
             @NotNull String message,
             @Nullable Throwable cause,

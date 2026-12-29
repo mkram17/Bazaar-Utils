@@ -13,6 +13,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
@@ -126,8 +127,14 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
+    public static final @NotNull DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("data/api", "API & Market Poller");
+
+    private static final @NotNull ErrorSource.Scope ERRORS =
+            ErrorSource.scope("data/book/remote/fetcher", TOPIC);
+
     @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.API.live(dump -> {
+    public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
         boolean paused = BazaarApiFetcherSettings.isPollingPaused();
         long baseIntervalMs = BazaarApiFetcherSettings.getBaseIntervalMs();
         long postOffsetMs = BazaarApiFetcherSettings.getPostOffsetMs();
@@ -205,10 +212,10 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
             PlayerChat.error(
                     LOG,
-                    "bazaar-api-fetch-unexpected",
+                    ERRORS.of("fetch_unexpected"),
                     "Unexpected error in Bazaar API fetch loop — retrying",
                     throwable,
-                    ErrorReport.withTopics(DebugDumpTopic.API));
+                    ErrorReport.create());
 
             scheduleFailureRetry();
         }
@@ -277,10 +284,10 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         if (pastThreshold && failureBannerEmitted.compareAndSet(false, true)) {
             PlayerChat.error(
                     LOG,
-                    "bazaar-api-fetch",
+                    ERRORS.of("fetch"),
                     "API fetch has failed " + failureCount + " times in a row — price data is stale",
                     cause,
-                    ErrorReport.withTopics(DebugDumpTopic.API));
+                    ErrorReport.create());
         } else {
             LOG.warnThrottled(
                     pastThreshold ? "fetch-failure-ongoing" : "fetch-failure",

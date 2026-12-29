@@ -2,12 +2,14 @@ package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import net.fabricmc.loader.api.SemanticVersion;
+import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -56,11 +58,12 @@ public record UpdateRelease(
 
     // ── Nested Types ──────────────────────────────────────────────────────
 
-    public enum SourceId implements Describable {
+    public enum SourceId implements Describable, StringRepresentable {
         MODRINTH("Modrinth"),
         GITHUB("GitHub");
 
-        private final String displayName;
+        private final @NotNull String displayName;
+        private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
 
         SourceId(@NotNull String displayName) {
             this.displayName = displayName;
@@ -69,6 +72,11 @@ public record UpdateRelease(
         @Override
         public @NotNull String describe() {
             return displayName;
+        }
+
+        @Override
+        public @NotNull String getSerializedName() {
+            return serializedName;
         }
     }
 
@@ -84,17 +92,22 @@ public record UpdateRelease(
             @NotNull String hex
     ) {}
 
-    public enum Algorithm {
+    public enum Algorithm implements StringRepresentable {
         SHA_512("SHA-512"),
         SHA_256("SHA-256");
 
-        private final String jcaName;
+        private final @NotNull String jcaName;
 
         Algorithm(@NotNull String jcaName) {
             this.jcaName = jcaName;
         }
 
         public @NotNull String jcaName() {
+            return jcaName;
+        }
+
+        @Override
+        public @NotNull String getSerializedName() {
             return jcaName;
         }
     }

@@ -1,24 +1,22 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
+import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -40,17 +38,18 @@ import java.util.stream.Stream;
  * housekeeping never races with concurrent writes, and {@code pendingWrites} is registered before
  * any entry becomes visible in the index.
  */
-public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OffHeapFolderStorage.class);
+public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> implements FlushableIO {
+    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OffHeapFolderStorage.class);
     private static final long PENDING_IO_WAIT_SECONDS = 2L;
-    private static final Set<OffHeapFolderStorage<?>> PERSISTENT_INSTANCES = ConcurrentHashMap.newKeySet();
+    private static final @NotNull Set<OffHeapFolderStorage<?>> PERSISTENT_INSTANCES = ConcurrentHashMap.newKeySet();
 
     /**
      * Highest-priority shutdown listener so {@link OnClientStopping.Dispatcher}'s reverse-order
-     * shutdown drains persistent off-heap folders strictly last with {@code captureReport = false}.
+     * shutdown drains persistent off-heap folders strictly last with {@code captureShutdownErrors = false}.
      */
     @BazaarUtilsBinding(priority = Priority.FIRST)
-    public static final OnClientStopping ON_STOPPING = ignored -> JsonStorageIO.flushSafely(LOG, "OffHeapFolderStorage", OffHeapFolderStorage::flushAllPersistent, false);
+    public static final @NotNull FlushableIO ON_STOPPING =
+            FlushableIO.of("off-heap-storage", false, OffHeapFolderStorage::flushAllPersistent);
 
     public interface Entry {
         @NotNull String id();
@@ -58,6 +57,10 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
         long storedAtMs();
 
         @NotNull Path filePath();
+
+        default @NotNull FileIO.Format format() {
+            return FileIO.Format.fromPath(filePath()).orElse(FileIO.Format.MARKDOWN);
+        }
     }
 
     @FunctionalInterface
@@ -65,37 +68,57 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
         @Nullable E parse(@NotNull Path filePath);
     }
 
-    private final String label;
-    private final Path directory;
-    private final int capacity;
-    @Nullable private final PersistedFileParser<E> persistedFileParser;
-    private final Executor executor;
+    /** Algebraic persistence mode replacing nullable parser mode flags. */
+    public sealed interface PersistenceMode<E extends Entry>
+            permits PersistenceMode.Ephemeral, PersistenceMode.Persistent {
+        record Ephemeral<E extends Entry>() implements PersistenceMode<E> {}
 
-    private final Object initLock = new Object();
+        record Persistent<E extends Entry>(
+                @NotNull FileIO.Format format,
+                @NotNull PersistedFileParser<E> parser
+        ) implements PersistenceMode<E> {}
+    }
+
+    private final @NotNull String label;
+    private final @NotNull Path directory;
+    private final @NotNull StoragePolicy.RetentionPolicy.Bounded retention;
+    private final int capacity;
+    private final @NotNull PersistenceMode<E> mode;
+    private final @NotNull Executor executor;
+
+    private final @NotNull Object initLock = new Object();
     private volatile boolean initialized;
 
-    private final Object indexLock = new Object();
-    private final LinkedHashMap<String, E> index;
-    private final ConcurrentHashMap<String, CompletableFuture<Boolean>> pendingWrites = new ConcurrentHashMap<>();
+    private final @NotNull Object indexLock = new Object();
+    private final @NotNull LinkedHashMap<String, E> index;
+    private final @NotNull ConcurrentHashMap<String, CompletableFuture<Boolean>> pendingWrites = new ConcurrentHashMap<>();
 
     private OffHeapFolderStorage(
             @NotNull String label,
             @NotNull Path directory,
-            int capacity,
-            @Nullable PersistedFileParser<E> persistedFileParser
+            @NotNull StoragePolicy.RetentionPolicy.Bounded retention,
+            @NotNull PersistenceMode<E> mode
     ) {
-        if (capacity <= 0) {
-            throw new IllegalArgumentException("Folder storage capacity must be positive: " + capacity);
-        }
         this.label = label;
         this.directory = directory;
-        this.capacity = capacity;
-        this.persistedFileParser = persistedFileParser;
+        this.retention = retention;
+        this.capacity = retention.maxEntriesInt();
+        this.mode = mode;
         this.index = new LinkedHashMap<>(capacity + 1, 0.75f, false);
         this.executor = BazaarUtilsWorkerExecutor.newSequentialIo();
-        if (persistedFileParser != null) {
+        if (mode instanceof PersistenceMode.Persistent<E>) {
             PERSISTENT_INSTANCES.add(this);
         }
+    }
+
+    @Override
+    public @NotNull String ioName() {
+        return label;
+    }
+
+    @Override
+    public boolean captureShutdownErrors() {
+        return false;
     }
 
     /** Synchronously flushes every persistent {@link OffHeapFolderStorage} instance within a bounded timeout. */
@@ -110,53 +133,39 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
             @NotNull Path directory,
             int capacity
     ) {
-        return new OffHeapFolderStorage<>(label, directory, capacity, null);
+        return ephemeral(label, directory, StoragePolicy.RetentionPolicy.bounded(capacity));
+    }
+
+    public static <E extends Entry> @NotNull OffHeapFolderStorage<E> ephemeral(
+            @NotNull String label,
+            @NotNull Path directory,
+            @NotNull StoragePolicy.RetentionPolicy.Bounded retention
+    ) {
+        return new OffHeapFolderStorage<>(label, directory, retention, new PersistenceMode.Ephemeral<>());
     }
 
     public static <E extends Entry> @NotNull OffHeapFolderStorage<E> persistent(
             @NotNull String label,
             @NotNull Path directory,
             int capacity,
-            @NotNull PersistedFileParser<E> persistedFileParser
+            @NotNull FileIO.Format format,
+            @NotNull PersistedFileParser<E> parser
     ) {
-        return new OffHeapFolderStorage<>(label, directory, capacity, persistedFileParser);
+        return persistent(label, directory, StoragePolicy.RetentionPolicy.bounded(capacity), format, parser);
     }
 
-    public static @NotNull Path modConfigDir() {
-        return BazaarUtilsEnvironment.modConfigDirOrTemp();
+    public static <E extends Entry> @NotNull OffHeapFolderStorage<E> persistent(
+            @NotNull String label,
+            @NotNull Path directory,
+            @NotNull StoragePolicy.RetentionPolicy.Bounded retention,
+            @NotNull FileIO.Format format,
+            @NotNull PersistedFileParser<E> parser
+    ) {
+        return new OffHeapFolderStorage<>(label, directory, retention, new PersistenceMode.Persistent<>(format, parser));
     }
 
-    public static @NotNull String sanitizeFilenameSegment(@Nullable String raw, @NotNull String fallback) {
-        if (raw == null || raw.isBlank()) return fallback;
-
-        String cleaned = raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]+", "-");
-        cleaned = cleaned.replaceAll("^-+|-+$", "");
-
-        return cleaned.isEmpty() ? fallback : cleaned;
-    }
-
-    public static long lastModifiedSafe(@NotNull Path path) {
-        try {
-            return Files.getLastModifiedTime(path).toMillis();
-        } catch (IOException ignored) {
-            return 0L;
-        }
-    }
-
-    public static long fileSizeSafe(@NotNull Path path) {
-        try {
-            return Files.size(path);
-        } catch (IOException ignored) {
-            return 0L;
-        }
-    }
-
-    public static void deleteQuietly(@NotNull Path path) {
-        try {
-            Files.deleteIfExists(path);
-        } catch (IOException exception) {
-            LOG.debug("Failed to delete stored file {}", path, exception);
-        }
+    public @NotNull StoragePolicy.RetentionPolicy.Bounded retention() {
+        return retention;
     }
 
     public @NotNull Path directory() {
@@ -170,7 +179,12 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
         synchronized (initLock) {
             if (initialized) return;
             initialized = true;
-            executor.execute(persistedFileParser == null ? this::sweepStaleFiles : this::indexPersistedFiles);
+            executor.execute(() -> {
+                switch (mode) {
+                    case PersistenceMode.Ephemeral<E> ignored -> sweepStaleFiles();
+                    case PersistenceMode.Persistent<E> persistent -> indexPersistedFiles(persistent);
+                }
+            });
         }
     }
 
@@ -205,7 +219,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
                 boolean written = false;
                 try {
                     written = writeEntryIfActive(entry, content);
-                    evictedPaths.forEach(OffHeapFolderStorage::deleteQuietly);
+                    evictedPaths.forEach(FileIO::deleteQuietly);
                 } finally {
                     writeFuture.complete(written);
                     pendingWrites.remove(entry.id(), writeFuture);
@@ -264,25 +278,18 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
             }
         }
 
-        try {
-            if (!Files.isRegularFile(entry.filePath())) {
-                return Optional.empty();
-            }
-            return Optional.of(Files.readString(entry.filePath(), StandardCharsets.UTF_8));
-        } catch (IOException exception) {
-            LOG.warn("Failed to read {} {} from {}", label, entry.id(), entry.filePath(), exception);
-            return Optional.empty();
-        }
+        return entry.format().io().readString(entry.filePath());
     }
 
     /** Synchronously waits for queued I/O and in-flight writes to finish on disk within a bounded timeout. */
+    @Override
     public void flush() {
         if (!initialized && pendingWrites.isEmpty()) return;
 
         long deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(PENDING_IO_WAIT_SECONDS);
         while (true) {
             if (!pendingWrites.isEmpty()) {
-                var inFlight = pendingWrites.values().toArray(CompletableFuture[]::new);
+                var inFlight = pendingWrites.values().toArray(new CompletableFuture<?>[0]);
                 if (!awaitBounded(CompletableFuture.allOf(inFlight), remainingNanos(deadlineNanos), "flushing pending writes")) {
                     return;
                 }
@@ -344,7 +351,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
         }
 
         try {
-            JsonStorageIO.writeStringAtomic(entry.filePath(), content);
+            entry.format().io().writeAtomic(entry.filePath(), content);
             return true;
         } catch (IOException exception) {
             LOG.warn("Failed to persist {} {} to {}", label, entry.id(), entry.filePath(), exception);
@@ -356,11 +363,11 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
     }
 
     private void clearDiskFiles(@NotNull List<Path> indexedPaths) {
-        indexedPaths.forEach(OffHeapFolderStorage::deleteQuietly);
+        indexedPaths.forEach(FileIO::deleteQuietly);
 
         if (Files.isDirectory(directory)) {
             try (Stream<Path> files = Files.list(directory)) {
-                files.filter(Files::isRegularFile).forEach(OffHeapFolderStorage::deleteQuietly);
+                files.filter(Files::isRegularFile).forEach(FileIO::deleteQuietly);
             } catch (IOException exception) {
                 LOG.debug("Failed to clear {} directory {}", label, directory, exception);
             }
@@ -378,20 +385,21 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
         if (Files.isDirectory(directory)) {
             try (Stream<Path> files = Files.list(directory)) {
                 files.filter(path -> Files.isRegularFile(path) && !activeFiles.contains(path))
-                        .forEach(OffHeapFolderStorage::deleteQuietly);
+                        .forEach(FileIO::deleteQuietly);
             } catch (IOException exception) {
                 LOG.debug("Failed to sweep stale {} files in {}", label, directory, exception);
             }
         }
     }
 
-    private void indexPersistedFiles() {
-        if (persistedFileParser == null || !Files.isDirectory(directory)) return;
+    private void indexPersistedFiles(@NotNull PersistenceMode.Persistent<E> persistent) {
+        if (!Files.isDirectory(directory)) return;
 
         List<Path> existingFiles;
         try (Stream<Path> files = Files.list(directory)) {
             existingFiles = files
                     .filter(Files::isRegularFile)
+                    .filter(persistent.format()::matches)
                     .toList();
         } catch (IOException exception) {
             LOG.debug("Failed to index persisted {} files in {}", label, directory, exception);
@@ -400,7 +408,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
 
         List<E> parsedEntries = new ArrayList<>(existingFiles.size());
         for (Path filePath : existingFiles) {
-            E parsed = persistedFileParser.parse(filePath);
+            E parsed = persistent.parser().parse(filePath);
             if (parsed != null) {
                 parsedEntries.add(parsed);
             }
@@ -422,7 +430,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> {
             evictedPaths = collectOverflowEvictions();
         }
 
-        evictedPaths.forEach(OffHeapFolderStorage::deleteQuietly);
+        evictedPaths.forEach(FileIO::deleteQuietly);
     }
 
     private @NotNull List<Path> collectOverflowEvictions() {

@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.google.common.collect.ImmutableMap;
@@ -105,7 +106,7 @@ public final class BazaarConversions implements GenerationKeyed {
         } catch (Exception exception) {
             PlayerChat.error(
                     LOG,
-                    "bazaar-conversions-load",
+                    ErrorSource.of("data/conversions/load"),
                     "Failed to load resource cache — most features will not work. Try /bu updateresources or restart the game",
                     exception,
                     ErrorReport.create().field("entryCount", resourceJson.size()));

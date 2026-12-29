@@ -3,8 +3,9 @@ package com.github.mkram17.bazaarutils.utils.storage.profile;
 import com.github.mkram17.bazaarutils.core.module.RegistrationScope;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
-import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -261,7 +262,7 @@ class ProfileStorageTest {
             activePlayerUuid.set(playerUuid);
             Path targetPath = storagePath(playerUuid, "Coconut", "migrated_note");
 
-            JsonStorageIO.writeAtomic(targetPath, 0, noteCodec(0), new VersionedNote("legacy", 0));
+            JsonIO.writeAtomic(targetPath, 0, noteCodec(0), new VersionedNote("legacy", 0));
 
             var storage = new ProfileStorage<>(1, () -> new VersionedNote("default", 1), "migrated_note", ProfileStorageTest::noteCodec);
             switchProfile("Coconut");
@@ -272,7 +273,7 @@ class ProfileStorageTest {
             assertEquals(1, loaded.schemaRev());
 
             ProfileStorage.flushAll();
-            var reRead = JsonStorageIO.readAndMigrate(targetPath, 1, ProfileStorageTest::noteCodec);
+            var reRead = JsonIO.readAndMigrate(targetPath, 1, ProfileStorageTest::noteCodec);
             assertFalse(reRead.migrated());
             assertEquals(new VersionedNote("legacy-migrated", 1), reRead.value());
         }
@@ -295,7 +296,7 @@ class ProfileStorageTest {
             List<String> loaded = storage.get();
             assertEquals(List.of("recovered-default"), loaded);
 
-            var error = playerChat.assertError("profile-storage-load-failed");
+            var error = playerChat.assertError(ErrorSource.of("storage/profile/load"));
             assertEquals("Failed to load saved data for profile Papaya (corrupt_list)", error.message());
             assertNotNull(error.cause());
             assertNotNull(error.report());

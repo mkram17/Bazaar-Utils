@@ -5,10 +5,12 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
+import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
@@ -31,7 +33,7 @@ import java.util.function.Predicate;
  * rapid repeat observations) so {@link #RECONCILED_TTL_MS} acts strictly as a
  * garbage-collection ceiling.
  */
-public final class OrderRequestBuffer {
+public final class OrderRequestBuffer implements Debuggable {
     public static final long PENDING_TTL_MS = 6_000L;
     public static final long RECONCILED_TTL_MS = 3_000L;
     public static final int MAX_ENTRIES = 64;
@@ -360,87 +362,33 @@ public final class OrderRequestBuffer {
     }
 
     /** Atomically prunes and writes live pending, live tombstones, and recent outcomes to {@code dump}. */
-    public synchronized void appendDebug(@NotNull DebugBuilder dump) {
+    @Override
+    public synchronized void writeDebug(@NotNull DebugBuilder dump) {
         long now = clock.getAsLong();
         prune(now);
 
-        int pendingCount = pending.values().stream().mapToInt(Deque::size).sum();
-        int tombstoneCount = reconciled.values().stream().mapToInt(Deque::size).sum();
+        List<LivePendingItem> livePending = new ArrayList<>();
+        pending.forEach((profile, deque) -> {
+            for (PendingEntry entry : deque) {
+                livePending.add(new LivePendingItem(profile, entry, now));
+            }
+        });
+
+        List<LiveTombstoneItem> liveTombstones = new ArrayList<>();
+        reconciled.forEach((profile, deque) -> {
+            for (Tombstone tombstone : deque) {
+                liveTombstones.add(new LiveTombstoneItem(profile, tombstone, now));
+            }
+        });
 
         dump.section("Live Now", section -> {
-            section.field("pending", pendingCount);
-            section.field("tombstones", tombstoneCount);
+            section.field("pending", livePending.size());
+            section.field("tombstones", liveTombstones.size());
         });
 
-        if (pendingCount > 0) {
-            dump.list("Live Pending", "none", list -> pending.forEach((profile, deque) -> {
-                for (PendingEntry pendingEntry : deque) {
-                    long ageMs = Math.max(0L, now - pendingEntry.submittedAt());
-                    long remainingTtlMs = Math.max(0L, PENDING_TTL_MS - ageMs);
-                    list.item("[%s] %s".formatted(pendingEntry.request().shortId(), pendingEntry.request().describe()), item -> {
-                        item.field("profile", profile.profileName());
-                        item.field("submitted", "%s (age=%dms, ttlLeft=%dms)".formatted(
-                                TimeUtil.formatLocalTime(pendingEntry.submittedAt()),
-                                ageMs,
-                                remainingTtlMs));
-                    });
-                }
-            }));
-        }
-
-        if (tombstoneCount > 0) {
-            dump.list("Live Tombstones", "none", list -> reconciled.forEach((profile, deque) -> {
-                for (Tombstone tombstone : deque) {
-                    long ageMs = Math.max(0L, now - tombstone.reconciledAtMs());
-                    long remainingTtlMs = Math.max(0L, RECONCILED_TTL_MS - ageMs);
-                    list.item("[%s] %s".formatted(tombstone.request().shortId(), tombstone.request().describe()), item -> {
-                        item.field("profile", profile.profileName());
-                        item.field("winner", tombstone.by().sourceLabel(tombstone.source()));
-                        item.field("reconciled", "%s (age=%dms, ttlLeft=%dms)".formatted(
-                                TimeUtil.formatLocalTime(tombstone.reconciledAtMs()),
-                                ageMs,
-                                remainingTtlMs));
-                    });
-                }
-            }));
-        }
-
-        dump.list("Recent Outcomes (newest -> oldest)", outcomes.snapshot(), (list, outcome) -> {
-            String finishedAt = TimeUtil.formatTimestampWithAge(outcome.finishedAtMs());
-            String header = "[%s] [%s] %s".formatted(finishedAt, outcome.request().shortId(), outcome.request().describe());
-            list.item(header, item -> {
-                switch (outcome.kind()) {
-                    case OutcomeKind.Reconciled reconciledOutcome -> {
-                        item.field("outcome", "reconciled");
-                        item.field("submitted", "%s (latency=%dms)".formatted(
-                                TimeUtil.formatLocalTime(outcome.submittedAtMs()), reconciledOutcome.elapsedMs()));
-                        item.field("winner", reconciledOutcome.winnerSource());
-                        if (reconciledOutcome.siblingSource() != null && reconciledOutcome.siblingDeltaMs() != null) {
-                            item.field("sibling", "%s (+%dms)".formatted(
-                                    reconciledOutcome.siblingSource(), reconciledOutcome.siblingDeltaMs()));
-                        }
-                    }
-                    case OutcomeKind.Aborted abortedOutcome -> {
-                        item.field("outcome", "aborted");
-                        item.field("submitted", "%s (latency=%dms)".formatted(
-                                TimeUtil.formatLocalTime(outcome.submittedAtMs()), abortedOutcome.elapsedMs()));
-                        if (abortedOutcome.reason() != null && !abortedOutcome.reason().isBlank()) {
-                            item.field("reason", abortedOutcome.reason());
-                        }
-                    }
-                    case OutcomeKind.Discarded discardedOutcome -> {
-                        item.field("outcome", "discarded");
-                        item.field("submitted", "%s (latency=%dms)".formatted(
-                                TimeUtil.formatLocalTime(outcome.submittedAtMs()), discardedOutcome.elapsedMs()));
-                    }
-                    case OutcomeKind.Expired expiredOutcome -> {
-                        item.field("outcome", "expired");
-                        item.field("submitted", "%s (ttl=%dms)".formatted(
-                                TimeUtil.formatLocalTime(outcome.submittedAtMs()), expiredOutcome.ttlMs()));
-                    }
-                }
-            });
-        });
+        dump.listIfNonEmpty("Live Pending", livePending);
+        dump.listIfNonEmpty("Live Tombstones", liveTombstones);
+        dump.list("Recent Outcomes (newest -> oldest)", outcomes.snapshot());
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
@@ -531,8 +479,7 @@ public final class OrderRequestBuffer {
         ) implements Lookup<R> {}
 
         record None<R extends OrderRequest<?>>() implements Lookup<R> {
-            @SuppressWarnings("rawtypes")
-            public static final None INSTANCE = new None<>();
+            public static final @NotNull None<?> INSTANCE = new None<>();
         }
 
         @SuppressWarnings("unchecked")
@@ -553,25 +500,147 @@ public final class OrderRequestBuffer {
             long submittedAtMs,
             long finishedAtMs,
             @NotNull OutcomeKind kind
-    ) {}
+    ) implements Debuggable.Item {
+        @Override
+        public @NotNull Object debugHeader() {
+            return "[%s] [%s] %s".formatted(
+                    TimeUtil.formatTimestampWithAge(finishedAtMs),
+                    request.shortId(),
+                    request.describe());
+        }
 
-    public sealed interface OutcomeKind
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            item.field("outcome", kind.label())
+                    .field("submitted", "%s (%s)".formatted(TimeUtil.formatLocalTime(submittedAtMs), kind.timingSummary()))
+                    .embed(kind);
+        }
+    }
+
+    public sealed interface OutcomeKind extends Debuggable
             permits OutcomeKind.Reconciled, OutcomeKind.Aborted, OutcomeKind.Discarded, OutcomeKind.Expired {
+        @NotNull String label();
+
+        @NotNull String timingSummary();
+
+        @Override
+        default void writeDebug(@NotNull DebugBuilder out) {
+            switch (this) {
+                case Reconciled reconciled -> {
+                    out.field("winner", reconciled.winnerSource());
+                    if (reconciled.siblingSource() != null && reconciled.siblingDeltaMs() != null) {
+                        out.field("sibling", "%s (+%dms)".formatted(reconciled.siblingSource(), reconciled.siblingDeltaMs()));
+                    }
+                }
+                case Aborted aborted -> {
+                    if (aborted.reason() != null && !aborted.reason().isBlank()) {
+                        out.field("reason", aborted.reason());
+                    }
+                }
+                case Discarded _, Expired _ -> {}
+            }
+        }
+
         record Reconciled(
                 @NotNull String winnerSource,
                 long elapsedMs,
                 @Nullable String siblingSource,
                 @Nullable Long siblingDeltaMs
-        ) implements OutcomeKind {}
+        ) implements OutcomeKind {
+            @Override
+            public @NotNull String label() {
+                return "reconciled";
+            }
 
-        record Aborted(@Nullable String reason, long elapsedMs) implements OutcomeKind {}
+            @Override
+            public @NotNull String timingSummary() {
+                return "latency=" + elapsedMs + "ms";
+            }
+        }
 
-        record Discarded(long elapsedMs) implements OutcomeKind {}
+        record Aborted(@Nullable String reason, long elapsedMs) implements OutcomeKind {
+            @Override
+            public @NotNull String label() {
+                return "aborted";
+            }
 
-        record Expired(long ttlMs) implements OutcomeKind {}
+            @Override
+            public @NotNull String timingSummary() {
+                return "latency=" + elapsedMs + "ms";
+            }
+        }
+
+        record Discarded(long elapsedMs) implements OutcomeKind {
+            @Override
+            public @NotNull String label() {
+                return "discarded";
+            }
+
+            @Override
+            public @NotNull String timingSummary() {
+                return "latency=" + elapsedMs + "ms";
+            }
+        }
+
+        record Expired(long ttlMs) implements OutcomeKind {
+            @Override
+            public @NotNull String label() {
+                return "expired";
+            }
+
+            @Override
+            public @NotNull String timingSummary() {
+                return "ttl=" + ttlMs + "ms";
+            }
+        }
     }
 
     public record ClearCounts(int pending, int tombstones) {}
 
     private record PendingEntry(@NotNull OrderRequest<?> request, long submittedAt) {}
+
+    private record LivePendingItem(
+            @NotNull ProfileKey profile,
+            @NotNull PendingEntry entry,
+            long nowMs
+    ) implements Debuggable.Item {
+        @Override
+        public @NotNull Object debugHeader() {
+            return "[%s] %s".formatted(entry.request().shortId(), entry.request().describe());
+        }
+
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            long ageMs = Math.max(0L, nowMs - entry.submittedAt());
+            long remainingTtlMs = Math.max(0L, PENDING_TTL_MS - ageMs);
+            item.field("profile", profile.profileName())
+                    .field("submitted", "%s (age=%dms, ttlLeft=%dms)".formatted(
+                            TimeUtil.formatLocalTime(entry.submittedAt()),
+                            ageMs,
+                            remainingTtlMs));
+        }
+    }
+
+    private record LiveTombstoneItem(
+            @NotNull ProfileKey profile,
+            @NotNull Tombstone tombstone,
+            long nowMs
+    ) implements Debuggable.Item {
+        @Override
+        public @NotNull Object debugHeader() {
+            return "[%s] %s".formatted(tombstone.request().shortId(), tombstone.request().describe());
+        }
+
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            long ageMs = Math.max(0L, nowMs - tombstone.reconciledAtMs());
+            long remainingTtlMs = Math.max(0L, RECONCILED_TTL_MS - ageMs);
+            item.field("profile", profile.profileName())
+                    .field("winner", tombstone.by().sourceLabel(tombstone.source()))
+                    .field("reconciled", "%s (age=%dms, ttlLeft=%dms)".formatted(
+                            TimeUtil.formatLocalTime(tombstone.reconciledAtMs()),
+                            ageMs,
+                            remainingTtlMs));
+        }
+    }
 }

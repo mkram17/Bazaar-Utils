@@ -31,6 +31,7 @@ final class CodecModel {
 
     static final String DFU_CODEC = "com.mojang.serialization.Codec";
     static final String DFU_MAP_CODEC = "com.mojang.serialization.MapCodec";
+    static final String MC_STRING_REPRESENTABLE = "net.minecraft.util.StringRepresentable";
 
     private CodecModel() {}
 
@@ -81,7 +82,8 @@ final class CodecModel {
             TypeElement element,
             String fqcn,
             String companionFqcn,
-            boolean isPublic
+            boolean isPublic,
+            boolean stringRepresentable
     ) implements GeneratedDescriptor {}
 
     record DispatchLeaf(

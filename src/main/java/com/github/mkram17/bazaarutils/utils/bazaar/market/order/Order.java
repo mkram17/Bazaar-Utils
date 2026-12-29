@@ -4,11 +4,14 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
+import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.mojang.serialization.Codec;
 import org.jetbrains.annotations.NotNull;
 
@@ -44,7 +47,7 @@ public record Order(
         long lastUpdatedAt,
         @NotNull OrderAttribution attribution,
         @NotNull Optional<Long> expiresAt
-) implements Describable {
+) implements Describable, Debuggable.Item {
     /** Standard Hypixel Bazaar order lifetime: 7 days in milliseconds. */
     public static final long ORDER_EXPIRY_MS = 7L * 24 * 3_600_000L;
 
@@ -539,6 +542,30 @@ public record Order(
 
     public @NotNull String shortId() {
         return id().toString().substring(0, 6);
+    }
+
+    @Override
+    public @NotNull Object debugHeader() {
+        return "#%s %s %s @%s".formatted(
+                shortId(),
+                productId(),
+                side(),
+                price().describe()
+        );
+    }
+
+    @Override
+    public void writeDebug(@NotNull DebugBuilder out) {
+        out.field("fill", "%s/%dx (claimed=%d, unclaimed=%d)".formatted(
+                progress().describe(),
+                originalAmount(),
+                claimedAmount(),
+                unclaimedFilled()
+        ));
+        out.field("slot", slotPosition().token());
+        out.field("attrib", attribution().token());
+        out.field("status", status().describe());
+        expiresAt().ifPresent(expiresAtMs -> out.field("expires", TimeUtil.formatLocalTime(expiresAtMs)));
     }
 
     @Override

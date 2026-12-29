@@ -1,114 +1,96 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
-import com.github.mkram17.bazaarutils.utils.BoundedHistory;
+import com.github.mkram17.bazaarutils.BazaarUtils;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
-import java.util.Optional;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Compile-time registry of {@code /bu debug} topics and {@link ErrorReport} attachments.
- * Declaration order defines the canonical order in {@code /bu debug} bundles.
+ * Open, {@link Identifier}-backed descriptor for {@code /bu debug} topics and
+ * {@link ErrorReport} attachments.
+ *
+ * <p>Modules declare their own {@code public static final DebugDumpTopic} constants and register
+ * them via {@link DebugDump}; {@code DebugDumps} enforces uniqueness, reserved IDs, and
+ * group-prefix collision safety at collection time.
  */
-public enum DebugDumpTopic {
-    GENERAL(null, "general", "General", true, false),
-    API(null, "api", "API & Market Poller", true, false),
-    PROFILE(null, "profile", "Profile", true, false),
-    TAX(null, "tax", "Tax", true, false),
-    SCREEN_HISTORY("screen", "history", "Screen: History", true, true),
-    REQUESTS(null, "requests", "Request Buffer", true, false),
-    RESOLUTION(null, "resolution", "Order Resolution & Synthesis", true, false),
-    NOTIFICATIONS(null, "notifications", "Notifications", true, false),
-    UPDATES(null, "updates", "Updates", true, false),
-    SCREEN_ORDERS("screen", "orders", "Screen: Orders", false, false),
-    SCREEN_SELLABLE("screen", "sellable", "Screen: Sellable", false, false);
+public record DebugDumpTopic(
+        @NotNull Identifier id,
+        @NotNull String displayTitle,
+        boolean bundled
+) implements DiagnosticKey.Of<DiagnosticKey.Role.Dump> {
+    public DebugDumpTopic {
+        DiagnosticKey.validateNamespacedPath(id);
+        if (displayTitle.isBlank()) {
+            throw new IllegalArgumentException("DebugDumpTopic displayTitle must not be blank for " + id);
+        }
+    }
 
-    private final @Nullable String group;
-    private final @NotNull String leaf;
-    private final @NotNull String displayTitle;
-    private final @NotNull String documentTitle;
-    private final @NotNull String key;
-    private final @NotNull String commandPath;
-    private final boolean bundled;
-    private final boolean groupDefault;
+    // ── Factories ─────────────────────────────────────────────────────────────
 
-    DebugDumpTopic(
-            @Nullable String group,
-            @NotNull String leaf,
-            @NotNull String displayTitle,
-            boolean bundled,
-            boolean groupDefault
-    ) {
-        this.group = group;
-        this.leaf = leaf;
-        this.displayTitle = displayTitle;
-        this.documentTitle = "Bazaar Utils - " + displayTitle;
-        this.key = group != null ? group + ":" + leaf : leaf;
-        this.commandPath = group != null ? "/bu debug " + group + " " + leaf : "/bu debug " + leaf;
-        this.bundled = bundled;
-        this.groupDefault = groupDefault;
+    public static @NotNull Identifier id(@NotNull String path) {
+        return DiagnosticKey.validateNamespacedPath(Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, path));
+    }
+
+    public static @NotNull DebugDumpTopic of(@NotNull String path, @NotNull String displayTitle) {
+        return of(id(path), displayTitle, true);
+    }
+
+    public static @NotNull DebugDumpTopic of(@NotNull String path, @NotNull String displayTitle, boolean bundled) {
+        return of(id(path), displayTitle, bundled);
+    }
+
+    public static @NotNull DebugDumpTopic of(@NotNull Identifier id, @NotNull String displayTitle) {
+        return of(id, displayTitle, true);
+    }
+
+    public static @NotNull DebugDumpTopic of(@NotNull Identifier id, @NotNull String displayTitle, boolean bundled) {
+        return new DebugDumpTopic(id, displayTitle, bundled);
     }
 
     // ── Metadata ──────────────────────────────────────────────────────────────
 
-    public @Nullable String group() {
-        return group;
+    /** Canonical slash-delimited key (e.g. {@code "system/general"} or {@code "screen/orders"}). */
+    public @NotNull String key() {
+        return id.getPath();
     }
 
+    /** Final path segment (e.g. {@code "orders"} for {@code bazaarutils:screen/orders}). */
     public @NotNull String leaf() {
-        return leaf;
-    }
-
-    public @NotNull String displayTitle() {
-        return displayTitle;
+        String path = id.getPath();
+        int slash = path.lastIndexOf('/');
+        return slash >= 0 ? path.substring(slash + 1) : path;
     }
 
     /** Default root header title for documents produced for this topic (e.g. {@code "Bazaar Utils - General"}). */
     public @NotNull String documentTitle() {
-        return documentTitle;
+        return "Bazaar Utils - " + displayTitle;
     }
 
-    /** Canonical colon-delimited key (e.g. {@code "general"} or {@code "screen:orders"}). */
-    public @NotNull String key() {
-        return key;
-    }
-
-    /** Full slash command path (e.g. {@code "/bu debug screen orders"}). */
+    /** Full slash command path (e.g. {@code "/bu debug bazaarutils:screen/orders"}). */
     public @NotNull String commandPath() {
-        return commandPath;
-    }
-
-    public boolean isGrouped() {
-        return group != null;
+        return "/bu debug " + id;
     }
 
     public boolean isBundled() {
         return bundled;
     }
 
-    public boolean isGroupDefault() {
-        return groupDefault;
+    /** Every ancestor group prefix derived from {@link #id()} (e.g. {@code bazaarutils:a/b/c} → {@code [bazaarutils:a, bazaarutils:a/b]}). */
+    public @NotNull List<Identifier> groupPrefixes() {
+        String path = id.getPath();
+        List<Identifier> prefixes = new ArrayList<>();
+        int slash = path.indexOf('/');
+        while (slash > 0) {
+            prefixes.add(Identifier.fromNamespaceAndPath(id.getNamespace(), path.substring(0, slash)));
+            slash = path.indexOf('/', slash + 1);
+        }
+        return List.copyOf(prefixes);
     }
 
-    // ── Entry Factories ───────────────────────────────────────────────────────
-
-    public @NotNull DebugDumpEntry live(@NotNull Consumer<DebugBuilder> writer) {
-        return new DebugDumpEntry.Live(this, writer);
-    }
-
-    public @NotNull DebugDumpEntry live(@NotNull String title, @NotNull Consumer<DebugBuilder> writer) {
-        return new DebugDumpEntry.Live(this, dump -> {
-            dump.title(title);
-            writer.accept(dump);
-        });
-    }
-
-    public <S extends DebugScreenSnapshot> @NotNull DebugDumpEntry keyedScreen(
-            @NotNull BoundedHistory.KeyedView<String, S> history,
-            @NotNull Supplier<Optional<S>> activeSnapshot
-    ) {
-        return new DebugDumpEntry.KeyedScreen<>(this, history, activeSnapshot);
+    @Override
+    public @NotNull String toString() {
+        return throttleKey();
     }
 }

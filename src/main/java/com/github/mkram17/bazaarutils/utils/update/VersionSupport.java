@@ -2,8 +2,7 @@ package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Describable;
-import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.Version;
@@ -219,7 +218,7 @@ public final class VersionSupport {
         @Override
         public @NotNull String describe() {
             String location = jarPath != null
-                    ? ErrorReport.sanitizePath(jarPath)
+                    ? FabricEnvironment.sanitizePath(jarPath)
                     : (nonInstallableReason != null ? nonInstallableReason : originKind.name());
             return modId + " " + modVersion.getFriendlyString()
                     + " (mc=" + minecraftVersion.getFriendlyString()
@@ -228,15 +227,13 @@ public final class VersionSupport {
 
         /** Reads the live Fabric installation defensively so headless test mocks never throw. */
         public static @NotNull Installation current() {
-            ModContainer modContainer = BazaarUtilsEnvironment.modContainer();
-            SemanticVersion modVersion = toSemanticModVersion(
-                    modContainer.getMetadata() != null ? modContainer.getMetadata().getVersion() : null
-            );
-            SemanticVersion mcVersion = BazaarUtilsEnvironment.modVersion("minecraft")
+            FabricEnvironment.Mod self = FabricEnvironment.self();
+            SemanticVersion modVersion = toSemanticModVersion(self.version().orElse(null));
+            SemanticVersion mcVersion = FabricEnvironment.getMod("minecraft").version()
                     .map(VersionSupport::toSemanticMcVersion)
                     .orElse(FALLBACK_VERSION);
 
-            return fromOrigin(BazaarUtils.MOD_ID, modVersion, mcVersion, modContainer.getOrigin());
+            return fromOrigin(BazaarUtils.MOD_ID, modVersion, mcVersion, self.origin().orElse(null));
         }
 
         static @NotNull Installation fromOrigin(

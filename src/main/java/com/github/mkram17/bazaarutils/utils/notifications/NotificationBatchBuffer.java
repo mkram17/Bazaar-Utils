@@ -2,10 +2,15 @@ package com.github.mkram17.bazaarutils.utils.notifications;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
+import com.github.mkram17.bazaarutils.utils.TimeUtil;
+import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
 
 import java.time.Clock;
@@ -14,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
@@ -47,10 +53,22 @@ public final class NotificationBatchBuffer {
             @NotNull Instant openedAt,
             @NotNull Instant lastUpdatedAt,
             int subjectCount
-    ) implements Describable {
+    ) implements Describable, Debuggable.Item {
         @Override
         public @NotNull String describe() {
             return topic.id() + "(" + batchKey + ", count=" + subjectCount + ", " + policy.describe() + ")";
+        }
+
+        @Override
+        public @NotNull Object debugHeader() {
+            return describe();
+        }
+
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            item.field("openedAt", TimeUtil.formatTimestampWithAge(openedAt.toEpochMilli()))
+                    .field("lastUpdatedAt", TimeUtil.formatTimestampWithAge(lastUpdatedAt.toEpochMilli()))
+                    .field("subjects", subjectCount);
         }
     }
 
@@ -60,10 +78,21 @@ public final class NotificationBatchBuffer {
             @NotNull NotificationTopic topic,
             @NotNull String subject,
             @NotNull String condition
-    ) implements Describable {
+    ) implements Describable, Debuggable.Item {
         @Override
         public @NotNull String describe() {
             return topic.id() + "(" + subject + ", condition=" + condition + ")";
+        }
+
+        @Override
+        public @NotNull Object debugHeader() {
+            return "[%s] %s".formatted(TimeUtil.formatTimestampWithAge(skippedAt.toEpochMilli()), topic.id());
+        }
+
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            item.field("subject", subject)
+                    .field("condition", condition);
         }
     }
 
@@ -73,12 +102,19 @@ public final class NotificationBatchBuffer {
             @NotNull FlushReason reason
     ) {}
 
-    public enum FlushReason {
+    public enum FlushReason implements StringRepresentable {
         IMMEDIATE,
         MAX_BATCH_SIZE,
         WINDOW_ELAPSED,
         MAX_WAIT_ELAPSED,
-        FORCED
+        FORCED;
+
+        private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
+
+        @Override
+        public @NotNull String getSerializedName() {
+            return serializedName;
+        }
     }
 
     private record BatchSlot(
@@ -344,14 +380,13 @@ public final class NotificationBatchBuffer {
                 NotificationTopic topic = entry.window().route.topic();
                 PlayerChat.error(
                         LOG,
-                        "notification-render:" + topic.id(),
+                        ErrorSource.ofIds("notifications/batch/render", DebugDumpTopic.id("system/notifications")).with(topic),
                         "Failed to render batched notification for " + topic.id(),
                         exception,
                         ErrorReport.create()
                                 .field("topic", topic.id())
-                                .field("reason", entry.reason().name().toLowerCase())
-                                .field("subjectCount", entry.window().subjectCount())
-                                .attach(DebugDumpTopic.NOTIFICATIONS));
+                                .field("reason", entry.reason())
+                                .field("subjectCount", entry.window().subjectCount()));
             }
         }
         return ready;

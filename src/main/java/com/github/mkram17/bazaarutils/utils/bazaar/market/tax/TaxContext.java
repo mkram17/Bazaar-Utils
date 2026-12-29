@@ -112,8 +112,11 @@ public class TaxContext {
             "Overrides Derpy 4x Bazaar tax detection."
     );
 
+    public static final @NotNull DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("data/tax", "Tax");
+
     @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.TAX.live(dump -> {
+    public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
         Boolean quadCached = cachedQuadTaxes;
         boolean quadLive = MayorPerks.INSTANCE.getQUAD_TAXES().getActive();
         Boolean quadOverride = QUAD_TAXES_OVERRIDE.get();

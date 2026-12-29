@@ -6,11 +6,10 @@ import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.ScreenConstrained;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
-import com.github.mkram17.bazaarutils.data.stored.SessionDumpStorage;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
-import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
@@ -21,7 +20,6 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderDumpFormatter;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
@@ -31,20 +29,18 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
-import com.github.mkram17.bazaarutils.utils.debug.DebugScreenSnapshot;
+import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import com.mojang.blaze3d.platform.InputConstants;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
-import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenKeyPressedEvent;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.util.ArrayList;
@@ -136,7 +132,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     @Override
-    public ScreenMatcher<BazaarScreenType> screenConstraints() {
+    public @NotNull ScreenMatcher<BazaarScreenType> screenConstraints() {
         return SCREENS;
     }
 
@@ -157,20 +153,6 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
         STATE.clearAll();
     }
 
-    @Subscription
-    @OnlyOnSkyBlock
-    @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onDumpHotkey(@NotNull ScreenKeyPressedEvent.Pre event) {
-        if (event.getKey() != InputConstants.KEY_F9 || !ORDERS_SCREEN_DUMP.get()) return;
-
-        event.cancel();
-        SessionDumpStorage.copySnapshot(
-                DebugDumpTopic.SCREEN_ORDERS,
-                RenderedOrdersAPICodec.OrdersSnapshot.CODEC,
-                STATE.captureActiveSnapshot()
-        );
-    }
-
     // ── Debug ─────────────────────────────────────────────────────────────────
 
     @DeveloperTool
@@ -179,11 +161,13 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             "Enables pressing F9 on the Orders screen to copy a JSON snapshot to the clipboard."
     );
 
+    public static final @NotNull DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("screen/orders", "Screen: Orders", false);
+
     @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.SCREEN_ORDERS.keyedScreen(
-            STATE.snapshots(),
-            STATE::captureActiveSnapshot
-    );
+    public static final DebugDumpEntry DUMP = DebugDumpEntry
+            .keyedScreen(TOPIC, STATE.snapshots(), STATE::captureActiveSnapshot)
+            .withSnapshotExport(SCREENS, RenderedOrdersAPICodec.OrdersSnapshot.CODEC, ORDERS_SCREEN_DUMP);
 
     // ── State & Snapshots ─────────────────────────────────────────────────────
 
@@ -388,11 +372,13 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
                         .field("replacement", collision.replacement())
                         .field("visibleActionableCount", visibleActionableCount)
                         .field("totalOrdersCount", orders.size())
-                        .field("latestScreenId", latestScreenId != null ? latestScreenId : "none")
-                        .attach(DebugDumpTopic.RESOLUTION, DebugDumpTopic.REQUESTS);
+                        .field("latestScreenId", latestScreenId != null ? latestScreenId : "none");
                 PlayerChat.error(
                         LOG,
-                        "rendered-orders-slot-collision",
+                        ErrorSource.of(
+                                "data/orders/rendered/slot_collision",
+                                OrderResolutionAudit.TOPIC,
+                                OrderRequestAPI.TOPIC),
                         "Duplicate Orders screen slot collision detected at slot #" + collision.slot(),
                         report);
             }
@@ -450,7 +436,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             @Nullable Long expiresAt,
             int contributorCount,
             boolean contributorsTruncated
-    ) {
+    ) implements Debuggable.Item {
         public static @NotNull ParsedEntrySnapshot from(@NotNull ParsedPageOrder entry) {
             Integer slotIndex = entry.item() != null ? entry.item().slotIndex() : null;
 
@@ -464,6 +450,27 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
                     entry.expiresAt().orElse(null),
                     entry.contributors().contributions().size(),
                     entry.contributors().truncated());
+        }
+
+        @Override
+        public @NotNull Object debugHeader() {
+            return "slot %d: %s %s @%s".formatted(
+                    slot,
+                    info.productId(),
+                    info.side(),
+                    info.price().describe());
+        }
+
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            item.field("fill", "%s/%dx".formatted(fill.describe(), info.volume()))
+                    .field("claimable", claimable.describe())
+                    .field("attrib", attribution.token())
+                    .field("status", observedStatus.describe())
+                    .field("contributors", contributorCount + (contributorsTruncated ? "+" : ""));
+            if (expiresAt != null) {
+                item.field("expires", TimeUtil.formatLocalTime(expiresAt));
+            }
         }
     }
 
@@ -501,7 +508,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             @DefaultEmpty @NotNull List<Order> offScreenOrders,
             @NotNull List<ParsedEntrySnapshot> parsedEntries,
             @NotNull List<RequestSnapshot> pendingRequests
-    ) implements DebugScreenSnapshot {
+    ) implements Debuggable.ScreenSnapshot {
         public OrdersSnapshot {
             bySlot = Map.copyOf(bySlot);
             offScreenOrders = List.copyOf(offScreenOrders);
@@ -515,50 +522,56 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
         }
 
         @Override
-        public void appendTo(@NotNull DebugBuilder dump) {
-            List<Map.Entry<Integer, Order>> sortedSlots = bySlot.entrySet().stream()
+        public void writeDebug(@NotNull DebugBuilder dump) {
+            List<OrderSlotItem> renderedItems = bySlot.entrySet().stream()
                     .sorted(Map.Entry.comparingByKey())
+                    .map(entry -> new OrderSlotItem("slot " + entry.getKey(), entry.getValue()))
+                    .toList();
+            List<OrderSlotItem> offScreenItems = offScreenOrders.stream()
+                    .map(order -> new OrderSlotItem(order.slotPosition().token(), order))
                     .toList();
             List<ParsedEntrySnapshot> sortedParsed = parsedEntries.stream()
                     .sorted(Comparator.comparingInt(ParsedEntrySnapshot::slot))
+                    .toList();
+            List<PendingRequestItem> pendingItems = pendingRequests.stream()
+                    .map(request -> new PendingRequestItem(request, capturedAtMs))
                     .toList();
 
             dump.field("Screen", "[%s] \"%s\"".formatted(screenId, title))
                     .timestamp("Captured", capturedAtMs)
                     .field("Profile", profileName != null ? profileName : "<none>")
-                    .list("Rendered Slots (" + bySlot.size() + ")", sortedSlots, (list, entry) ->
-                            list.item("slot %d: %s".formatted(entry.getKey(), OrderDumpFormatter.orderHeader(entry.getValue())),
-                                    item -> OrderDumpFormatter.appendFields(item, entry.getValue())));
+                    .list("Rendered Slots (" + bySlot.size() + ")", renderedItems)
+                    .listIfNonEmpty("Off-Screen Orders (" + offScreenOrders.size() + ")", offScreenItems)
+                    .list("Parsed Entries (" + parsedEntries.size() + ")", sortedParsed)
+                    .list("Pending Requests at Load (" + pendingRequests.size() + ")", pendingItems);
+        }
+    }
 
-            if (!offScreenOrders.isEmpty()) {
-                dump.list("Off-Screen Orders (" + offScreenOrders.size() + ")", offScreenOrders, (list, order) ->
-                        list.item("%s: %s".formatted(OrderDumpFormatter.formatSlotValue(order.slotPosition()), OrderDumpFormatter.orderHeader(order)),
-                                item -> OrderDumpFormatter.appendFields(item, order)));
-            }
+    private record OrderSlotItem(@NotNull String prefix, @NotNull Order order) implements Debuggable.Item {
+        @Override
+        public @NotNull Object debugHeader() {
+            return prefix + ": " + order.debugHeader();
+        }
 
-            dump.list("Parsed Entries (" + parsedEntries.size() + ")", sortedParsed, (list, entry) -> {
-                String header = "slot %d: %s %s @%s".formatted(
-                        entry.slot(),
-                        entry.info().productId(),
-                        entry.info().side(),
-                        entry.info().price().describe());
-                list.item(header, item -> {
-                    item.field("fill", "%s/%dx".formatted(entry.fill().describe(), entry.info().volume()));
-                    item.field("claimable", entry.claimable().describe());
-                    item.field("attrib", OrderDumpFormatter.formatAttribValue(entry.attribution()));
-                    item.field("status", entry.observedStatus().describe());
-                    item.field("contributors", entry.contributorCount() + (entry.contributorsTruncated() ? "+" : ""));
-                    if (entry.expiresAt() != null) {
-                        item.field("expires", TimeUtil.formatLocalTime(entry.expiresAt()));
-                    }
-                });
-            });
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            order.writeDebug(item);
+        }
+    }
 
-            dump.list("Pending Requests at Load (" + pendingRequests.size() + ")", pendingRequests, (list, request) -> {
-                long ageMs = Math.max(0L, capturedAtMs - request.timestamp());
-                list.item(request.describe(), item ->
-                        item.field("submitted", "%s (%dms before load)".formatted(TimeUtil.formatLocalTime(request.timestamp()), ageMs)));
-            });
+    private record PendingRequestItem(
+            @NotNull RequestSnapshot request,
+            long capturedAtMs
+    ) implements Debuggable.Item {
+        @Override
+        public @NotNull Object debugHeader() {
+            return request.describe();
+        }
+
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            long ageMs = Math.max(0L, capturedAtMs - request.timestamp());
+            item.field("submitted", "%s (%dms before load)".formatted(TimeUtil.formatLocalTime(request.timestamp()), ageMs));
         }
     }
 }

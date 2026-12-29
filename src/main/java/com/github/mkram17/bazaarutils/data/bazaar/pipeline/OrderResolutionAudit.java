@@ -9,10 +9,11 @@ import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderDumpFormatter;
+import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
+import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -96,10 +97,13 @@ public final class OrderResolutionAudit {
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
+    public static final @NotNull DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("orders/resolution", "Order Resolution & Synthesis");
+
     @DebugDump
-    public static final DebugDumpEntry DUMP = DebugDumpTopic.RESOLUTION.live(dump -> {
+    public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
         OrderResolutionAudit audit = current();
-        dump.title(DebugDumpTopic.RESOLUTION.documentTitle() + " (last " + audit.capacity + ")");
+        dump.subtitle("(last " + audit.capacity + ")");
 
         Optional<Order> focused = HandledOrderAPI.get();
         Optional<TransactionConfirmationParser.ParsedConfirmation.Submitted> confirm = TransactionAPI.get();
@@ -110,20 +114,7 @@ public final class OrderResolutionAudit {
             });
         }
 
-        dump.list("Recent Resolutions (newest -> oldest)", audit.recentEntries(), (list, entry) -> {
-            String timestamp = TimeUtil.formatTimestampWithAge(entry.timestampMs());
-            String header = "[%s] %s -> %s".formatted(timestamp, entry.source(), entry.summary());
-            list.item(header, item -> {
-                item.field("profile", entry.profileName());
-                item.field("path", entry.path());
-                if (entry.order() != null) {
-                    OrderDumpFormatter.appendEntry(item, entry.order());
-                }
-                if (entry.secondaryOrder() != null) {
-                    item.section("newSell", section -> OrderDumpFormatter.appendEntry(section, entry.secondaryOrder()));
-                }
-            });
-        });
+        dump.list("Recent Resolutions (newest -> oldest)", audit.recentEntries());
     });
 
     // ── Internal Operations ───────────────────────────────────────────────────
@@ -199,7 +190,25 @@ public final class OrderResolutionAudit {
             @NotNull String path,
             @Nullable Order order,
             @Nullable Order secondaryOrder
-    ) {}
+    ) implements Debuggable.Item {
+        @Override
+        public @NotNull Object debugHeader() {
+            return "[%s] %s -> %s".formatted(TimeUtil.formatTimestampWithAge(timestampMs), source, summary);
+        }
+
+        @Override
+        public void writeDebug(@NotNull DebugBuilder item) {
+            item.field("profile", profileName)
+                    .field("path", path);
+            if (order != null) {
+                item.field("order", order.debugHeader()).embed(order);
+            }
+            if (secondaryOrder != null) {
+                item.section("newSell", section ->
+                        section.field("order", secondaryOrder.debugHeader()).embed(secondaryOrder));
+            }
+        }
+    }
 
     /** Staged multi-phase batch bound to the owning {@link OrderResolutionAudit}; flush strictly post-commit. */
     public final class Batch {

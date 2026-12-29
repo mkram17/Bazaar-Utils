@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import lombok.Getter;
+import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
@@ -23,7 +23,7 @@ import java.util.Objects;
  *       same {@link Method} and the same {@link Side} (exact side+method equality).</li>
  * </ul>
  */
-public final class TransactionType {
+public final class TransactionType implements StringRepresentable {
 
     public static final TransactionType SELL_OFFER = new TransactionType(Side.SELL, Method.ORDER);
 
@@ -33,10 +33,9 @@ public final class TransactionType {
 
     public static final TransactionType INSTANT_BUY = new TransactionType(Side.BUY, Method.INSTANT);
 
-    public static final Codec<TransactionType> CODEC = Codec.STRING.comapFlatMap(
-            TransactionType::fromCodecName,
-            TransactionType::codecName
-    );
+    private static final TransactionType[] VALUES = {BUY_ORDER, SELL_OFFER, INSTANT_BUY, INSTANT_SELL};
+
+    public static final Codec<TransactionType> CODEC = StringRepresentable.fromValues(() -> VALUES);
 
     @Getter
     private final @NotNull PriceType priceType;
@@ -136,20 +135,11 @@ public final class TransactionType {
         return method + " " + side;
     }
 
-    private @NotNull String codecName() {
+    @Override
+    public @NotNull String getSerializedName() {
         return switch (method) {
             case ORDER -> side == Side.BUY ? "BUY_ORDER" : "SELL_OFFER";
             case INSTANT -> side == Side.BUY ? "INSTANT_BUY" : "INSTANT_SELL";
-        };
-    }
-
-    private static @NotNull DataResult<TransactionType> fromCodecName(@NotNull String raw) {
-        return switch (raw) {
-            case "BUY_ORDER" -> DataResult.success(BUY_ORDER);
-            case "SELL_OFFER" -> DataResult.success(SELL_OFFER);
-            case "INSTANT_BUY" -> DataResult.success(INSTANT_BUY);
-            case "INSTANT_SELL" -> DataResult.success(INSTANT_SELL);
-            default -> DataResult.error(() -> "Unknown TransactionType: " + raw);
         };
     }
 

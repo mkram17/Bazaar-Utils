@@ -1,16 +1,19 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
 import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
+import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.io.FileIO;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
-import com.github.mkram17.bazaarutils.utils.storage.JsonStorageIO;
+import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.mojang.serialization.Codec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -33,10 +36,12 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-public class ProfileStorage<T> {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ProfileStorage.class);
+public class ProfileStorage<T> implements FlushableIO {
+    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ProfileStorage.class);
+    private final @NotNull ErrorSource.Scope errors =
+            ErrorSource.scopeIds("storage/profile", DebugDumpTopic.id("data/profile"));
 
-    private static final Set<ProfileStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
+    private static final @NotNull Set<ProfileStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
 
     @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
     public static final class Listener {
@@ -54,16 +59,16 @@ public class ProfileStorage<T> {
     }
 
     @BazaarUtilsBinding
-    public static final OnClientStopping ON_STOPPING =
-            ignored -> JsonStorageIO.flushSafely(LOG, "ProfileStorage", ProfileStorage::flushAll, true);
+    public static final @NotNull FlushableIO ON_STOPPING = FlushableIO.of("ProfileStorage", ProfileStorage::flushAll);
 
     @Nullable
     private static volatile String currentProfile = null;
 
     private final int version;
-    private final Supplier<@NotNull T> defaultData;
-    private final String fileName;
-    private final Function<Integer, Codec<T>> codec;
+    private final @NotNull Supplier<@NotNull T> defaultData;
+    private final @NotNull String fileName;
+    private final @NotNull Function<Integer, Codec<T>> codec;
+    private final @NotNull StoragePolicy policy;
 
     @Nullable private volatile Slot<T> slot;
     /** Client-thread re-entrancy guard for {@link #load()} calls made by codecs that read this storage while decoding. */
@@ -73,21 +78,47 @@ public class ProfileStorage<T> {
     /** Receives data that is about to stop being the active slot, while it is still reachable. */
     @Nullable private final Consumer<T> onUnload;
 
-    public ProfileStorage(int version, Supplier<@NotNull T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec, @Nullable Consumer<T> onLoad, @Nullable Consumer<T> onUnload) {
+    public ProfileStorage(
+            int version,
+            @NotNull Supplier<@NotNull T> defaultData,
+            @NotNull String fileName,
+            @NotNull Function<Integer, Codec<T>> codec,
+            @Nullable Consumer<T> onLoad,
+            @Nullable Consumer<T> onUnload,
+            @NotNull StoragePolicy policy
+    ) {
         this.version = version;
         this.defaultData = defaultData;
         this.fileName = fileName;
         this.codec = codec;
+        this.policy = policy;
         this.onLoad = onLoad;
         this.onUnload = onUnload;
     }
 
+    public ProfileStorage(int version, @NotNull Supplier<@NotNull T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec, @Nullable Consumer<T> onLoad, @Nullable Consumer<T> onUnload) {
+        this(version, defaultData, fileName, codec, onLoad, onUnload, StoragePolicy.LAZY_DEFAULT);
+    }
+
     public ProfileStorage(int version, @NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec) {
-        this(version, defaultData, fileName, codec, null, null);
+        this(version, defaultData, fileName, codec, null, null, StoragePolicy.LAZY_DEFAULT);
     }
 
     public ProfileStorage(@NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Codec<T> codec) {
-        this(0, defaultData, fileName, ignoredVersion -> codec, null, null);
+        this(0, defaultData, fileName, ignoredVersion -> codec, null, null, StoragePolicy.LAZY_DEFAULT);
+    }
+
+    @Override
+    public @NotNull String ioName() {
+        return fileName;
+    }
+
+    @Override
+    public void flush() {
+        if (!REQUIRES_SAVE.remove(this)) return;
+        if (!saveToSystem()) {
+            REQUIRES_SAVE.add(this);
+        }
     }
 
     /**
@@ -99,10 +130,7 @@ public class ProfileStorage<T> {
         if (REQUIRES_SAVE.isEmpty()) return;
 
         for (ProfileStorage<?> storage : List.copyOf(REQUIRES_SAVE)) {
-            if (!REQUIRES_SAVE.remove(storage)) continue;
-            if (!storage.saveToSystem()) {
-                REQUIRES_SAVE.add(storage);
-            }
+            storage.flush();
         }
     }
 
@@ -161,14 +189,13 @@ public class ProfileStorage<T> {
         } catch (IOException exception) {
             PlayerChat.error(
                     LOG,
-                    "profile-storage-delete-failed",
+                    errors.of("delete"),
                     "Failed to delete " + DataStorage.DEFAULT_PATH.relativize(current.path()),
                     exception,
                     ErrorReport.create()
                             .field("profile", current.profile())
                             .field("fileName", fileName)
-                            .field("path", ErrorReport.sanitizePath(current.path()))
-                            .attach(DebugDumpTopic.PROFILE));
+                            .field("path", current.path()));
         } finally {
             replaceSlot(null);
         }
@@ -205,13 +232,12 @@ public class ProfileStorage<T> {
         loading = true;
 
         try {
-            Path path = DataStorage.DEFAULT_PATH
-                    .resolve(playerUuid.toString())
-                    .resolve(profile)
-                    .resolve(fileName + ".json");
+            Path path = FileIO.Format.JSON.resolve(
+                    DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()).resolve(profile),
+                    fileName);
 
             if (!Files.exists(path)) {
-                Files.createDirectories(path.getParent());
+                FileIO.ensureDirectory(path.getParent());
                 LOG.debug("No existing data for profile={} file={} — initialising defaults", profile, fileName);
 
                 replaceSlot(new Slot<>(defaultData.get(), path, playerUuid, profile));
@@ -219,7 +245,7 @@ public class ProfileStorage<T> {
             } else {
                 try {
                     // readAndMigrate runs before replaceSlot so a decode failure leaves the outgoing data in place.
-                    var result = JsonStorageIO.readAndMigrate(path, this.version, codec);
+                    var result = JsonIO.readAndMigrate(path, this.version, codec);
 
                     replaceSlot(new Slot<>(result.value(), path, playerUuid, profile));
                     if (result.migrated()) save();
@@ -227,32 +253,32 @@ public class ProfileStorage<T> {
                 } catch (Exception exception) {
                     PlayerChat.error(
                             LOG,
-                            "profile-storage-load-failed",
+                            errors.of("load"),
                             "Failed to load saved data for profile " + profile + " (" + fileName + ")",
                             exception,
                             ErrorReport.create()
                                     .field("profile", profile)
-                                    .field("fileName", fileName)
-                                    .attach(DebugDumpTopic.PROFILE));
+                                    .field("fileName", fileName));
 
-                    // Never silently overwrite data we could not read — keep it around so it can be recovered.
-                    JsonStorageIO.quarantine(path);
+                    // Never silently overwrite data we could not read — recover according to StoragePolicy.
+                    T recovered = policy.corruption().recover(path, exception, defaultData);
 
-                    replaceSlot(new Slot<>(defaultData.get(), path, playerUuid, profile));
+                    replaceSlot(new Slot<>(recovered, path, playerUuid, profile));
                     saveToSystem();
                 }
             }
+        } catch (IllegalStateException failFast) {
+            throw failFast;
         } catch (Exception exception) {
             // Leaves the slot untouched so the next get() retries instead of latching onto stale/absent data.
             PlayerChat.error(
                     LOG,
-                    "profile-storage-resolve-failed",
+                    errors.of("resolve"),
                     "Failed to resolve profile data for " + profile + " (" + fileName + ")",
                     exception,
                     ErrorReport.create()
                             .field("profile", profile)
-                            .field("fileName", fileName)
-                            .attach(DebugDumpTopic.PROFILE));
+                            .field("fileName", fileName));
         } finally {
             loading = false;
         }
@@ -263,22 +289,21 @@ public class ProfileStorage<T> {
         if (current == null) return true;
 
         try {
-            JsonStorageIO.writeAtomic(current.path(), version, codec.apply(version), current.data());
+            JsonIO.writeAtomic(current.path(), version, codec.apply(version), current.data());
             LOG.debug("Saved {} for profile={}", fileName, current.profile());
 
             return true;
         } catch (Exception exception) {
             PlayerChat.errorThrottled(
                     LOG,
-                    "profile-storage-save-failed:" + fileName + ":" + current.profile(),
+                    errors.of("save").with(fileName, current.profile()),
                     Duration.ofSeconds(60),
                     "Failed to write " + fileName + " for profile " + current.profile() + " — your progress may not be saved",
                     exception,
                     ErrorReport.create()
                             .field("profile", current.profile())
                             .field("fileName", fileName)
-                            .field("path", ErrorReport.sanitizePath(current.path()))
-                            .attach(DebugDumpTopic.PROFILE));
+                            .field("path", current.path()));
 
             return false;
         }

@@ -1,14 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item.modifier;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
-import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
+import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
-import java.util.Locale;
 
-public enum ModifyIndicator implements Translatable {
+public enum ModifyIndicator implements TranslatableEnum {
     PREFIX,
     SUFFIX,
     LORE,
@@ -16,8 +16,8 @@ public enum ModifyIndicator implements Translatable {
     DISABLED;
 
     @Override
-    public String getTranslationKey() {
-        return "bazaarutils.modifier.indicator." + name().toLowerCase(Locale.ROOT) + ".label";
+    public @NotNull String translationPrefix() {
+        return "bazaarutils.modifier.indicator";
     }
 
     public sealed interface IndicatorPlacement permits

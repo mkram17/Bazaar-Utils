@@ -105,6 +105,9 @@ public final class NotificationEngine implements OnModuleInit, OnClientStopping 
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
+    public static final @NotNull DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("system/notifications", "Notifications");
+
     @DebugDump
     public static final DebugDumpEntry DUMP = STATE.dumpEntry();
 
@@ -197,57 +200,24 @@ public final class NotificationEngine implements OnModuleInit, OnClientStopping 
         }
 
         public @NotNull DebugDumpEntry dumpEntry() {
-            return DebugDumpTopic.NOTIFICATIONS.live(
-                    DebugDumpTopic.NOTIFICATIONS.documentTitle() + " (last " + NotificationDispatcher.TRACE_HISTORY_CAPACITY + ")",
-                    dump -> {
+            return DebugDumpEntry
+                    .live(TOPIC, dump -> {
                         List<NotificationBatchBuffer.Window> activeWindows = buffer.activeWindows();
-                        List<NotificationBatchBuffer.AdmissionSkip> admissionSkips = buffer.recentAdmissionSkips();
                         dump.field("Buses", dispatcher.registeredBusTypes().stream()
-                                .map(NotificationBusType::id)
-                                .collect(Collectors.joining(", ")));
-                        dump.field("Active Windows", activeWindows.size());
-                        dump.field("Totals", "dispatched=%d, delivered=%d, skipped=%d, failed=%d, admissionSkipped=%d".formatted(
-                                dispatcher.totalDispatched(),
-                                dispatcher.totalDelivered(),
-                                dispatcher.totalSkipped(),
-                                dispatcher.totalFailed(),
-                                buffer.totalAdmissionSkipped()));
-
-                        if (!activeWindows.isEmpty()) {
-                            dump.list("Active Batch Windows", activeWindows, (list, window) ->
-                                    list.item(window.describe(), item -> {
-                                        item.field("openedAt", TimeUtil.formatTimestampWithAge(window.openedAt().toEpochMilli()));
-                                        item.field("lastUpdatedAt", TimeUtil.formatTimestampWithAge(window.lastUpdatedAt().toEpochMilli()));
-                                        item.field("subjects", window.subjectCount());
-                                    }));
-                        }
-
-                        if (!admissionSkips.isEmpty()) {
-                            dump.list("Recent Admission Skips (newest -> oldest)", admissionSkips, (list, skip) -> {
-                                String header = "[%s] %s".formatted(
-                                        TimeUtil.formatTimestampWithAge(skip.skippedAt().toEpochMilli()),
-                                        skip.topic().id());
-                                list.item(header, item -> {
-                                    item.field("subject", skip.subject());
-                                    item.field("condition", skip.condition());
-                                });
-                            });
-                        }
-
-                        dump.list("Recent Dispatches (newest -> oldest)", dispatcher.recentTraces(), (list, trace) -> {
-                            String header = "[%s] %s".formatted(
-                                    TimeUtil.formatTimestampWithAge(trace.dispatchedAt().toEpochMilli()),
-                                    trace.topic().id());
-                            list.item(header, item -> {
-                                item.field("batchSize", trace.batchSize());
-                                item.field("flushReason", trace.flushReason().name().toLowerCase());
-                                for (NotificationDispatcher.Trace.BusOutcome outcome : trace.outcomes()) {
-                                    item.field(outcome.busType().id(), outcome.describe());
-                                }
-                            });
-                        });
-                    }
-            );
+                                        .map(NotificationBusType::id)
+                                        .collect(Collectors.joining(", ")))
+                                .field("Active Windows", activeWindows.size())
+                                .field("Totals", "dispatched=%d, delivered=%d, skipped=%d, failed=%d, admissionSkipped=%d".formatted(
+                                        dispatcher.totalDispatched(),
+                                        dispatcher.totalDelivered(),
+                                        dispatcher.totalSkipped(),
+                                        dispatcher.totalFailed(),
+                                        buffer.totalAdmissionSkipped()))
+                                .listIfNonEmpty("Active Batch Windows", activeWindows)
+                                .listIfNonEmpty("Recent Admission Skips (newest -> oldest)", buffer.recentAdmissionSkips())
+                                .list("Recent Dispatches (newest -> oldest)", dispatcher.recentTraces());
+                    })
+                    .withSubtitle("(last " + NotificationDispatcher.TRACE_HISTORY_CAPACITY + ")");
         }
     }
 }

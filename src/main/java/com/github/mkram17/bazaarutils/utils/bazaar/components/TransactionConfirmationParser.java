@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
+import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
@@ -36,6 +37,8 @@ import java.util.regex.Pattern;
  */
 public final class TransactionConfirmationParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TransactionConfirmationParser.class);
+    private static final @NotNull ErrorSource.Scope ERRORS =
+            ErrorSource.scopeIds("parsers/confirmation", DebugDumpTopic.id("screen/history"));
 
     /** "Price per unit: 3.8 coins" / "Price per unit: -1.0 coins" — signed pre-tax unit price. */
     private static final Pattern PRICE_PATTERN = Pattern.compile("Price per unit: (?<price>-?[\\d,.]+) coins");
@@ -409,15 +412,14 @@ public final class TransactionConfirmationParser {
 
             PlayerChat.error(
                     LOG,
-                    "transaction-confirmation-parse-miss",
+                    ERRORS.of("miss"),
                     "Failed to parse " + side + " confirmation lore",
                     ErrorReport.create()
                             .field("side", side)
                             .field("price", priceStr)
                             .field("volume", volumeStr)
                             .field("product", product)
-                            .item("Confirm Item", confirmItem.slotIndex(), confirmItem.itemStack())
-                            .attach(DebugDumpTopic.SCREEN_HISTORY));
+                            .item("Confirm Item", confirmItem.slotIndex(), confirmItem.itemStack()));
 
             return ParsedConfirmation.Malformed.INSTANCE;
         }
@@ -456,7 +458,7 @@ public final class TransactionConfirmationParser {
 
             PlayerChat.error(
                     LOG,
-                    "transaction-confirmation-parse-arithmetic",
+                    ERRORS.of("arithmetic"),
                     "Failed to parse numeric values in " + side + " confirmation lore",
                     exception,
                     ErrorReport.create()
@@ -464,8 +466,7 @@ public final class TransactionConfirmationParser {
                             .field("product", product)
                             .field("price", priceStr)
                             .field("volume", volumeStr)
-                            .item("Confirm Item", confirmItem.slotIndex(), confirmItem.itemStack())
-                            .attach(DebugDumpTopic.SCREEN_HISTORY));
+                            .item("Confirm Item", confirmItem.slotIndex(), confirmItem.itemStack()));
 
             return ParsedConfirmation.Malformed.INSTANCE;
         }

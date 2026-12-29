@@ -290,7 +290,7 @@ class SellableApiTest {
             try (MockedStatic<ContainerManager> manager = Mockito.mockStatic(ContainerManager.class)) {
                 manager.when(ContainerManager::getTitle).thenReturn(Optional.of("Bazaar ➜ Mithril"));
                 snapshot = keyed.activeSnapshot().get().orElseThrow();
-                body = DebugBuilder.build("Sellable", snapshot::appendTo).toPlainBody();
+                body = DebugBuilder.build("Sellable", snapshot).toPlainBody();
             }
             AuditAssertions.assertDumpContains(
                     body,

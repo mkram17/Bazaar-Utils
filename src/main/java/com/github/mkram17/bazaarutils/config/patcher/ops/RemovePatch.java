@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.config.patcher.ops;
 
 import com.github.mkram17.bazaarutils.config.patcher.Patch;
-import com.github.mkram17.bazaarutils.utils.JsonUtils;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecKey;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.google.gson.JsonElement;
@@ -23,7 +23,7 @@ public record RemovePatch(@NotNull String path) implements Patch {
         String parent = path.contains(".") ? path.substring(0, path.lastIndexOf('.')) : "";
         String name = path.substring(path.lastIndexOf('.') + 1);
 
-        JsonElement obj = JsonUtils.getPath(json, parent);
+        JsonElement obj = JsonIO.getPath(json, parent);
 
         if (obj != null && obj.isJsonObject()) {
             obj.getAsJsonObject().remove(name);

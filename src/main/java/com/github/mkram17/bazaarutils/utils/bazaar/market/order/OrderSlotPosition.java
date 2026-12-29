@@ -76,13 +76,17 @@ public sealed interface OrderSlotPosition extends Describable permits
         return this instanceof OnScreen(int slot) ? OptionalInt.of(slot) : OptionalInt.empty();
     }
 
+    default @NotNull String token() {
+        return switch (this) {
+            case OnScreen(int slot) -> "on-screen[pos=" + slot + "]";
+            case OffScreen(int logicalPos) -> "off-screen[pos=" + logicalPos + "]";
+            case Unknown _ -> "unknown";
+            case Terminal _ -> "terminal";
+        };
+    }
+
     @Override
     default @NotNull String describe() {
-        return switch (this) {
-            case OnScreen(int slot) -> "slot=on-screen[pos=" + slot + "]";
-            case OffScreen(int logicalPos) -> "slot=off-screen[pos=" + logicalPos + "]";
-            case Unknown ignored -> "slot=unknown";
-            case Terminal ignored -> "slot=terminal";
-        };
+        return "slot=" + token();
     }
 }

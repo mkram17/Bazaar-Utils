@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.config.patcher;
 
-import com.github.mkram17.bazaarutils.core.BazaarUtilsEnvironment;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -26,7 +26,7 @@ public final class ConfigPatches {
     private ConfigPatches() {}
 
     public static @Nullable Map<Integer, UnaryOperator<JsonObject>> loadPatches() {
-        Path patchDir = BazaarUtilsEnvironment.modContainer().findPath("repo/patches").orElse(null);
+        Path patchDir = FabricEnvironment.self().findPath("repo/patches").orElse(null);
 
         if (patchDir == null || !Files.exists(patchDir)) {
             return Map.of();

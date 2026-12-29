@@ -17,7 +17,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextDisplayWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
-import com.teamresourceful.resourcefulconfig.api.types.info.Translatable;
+import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -41,13 +41,13 @@ import java.util.function.Supplier;
 @BazaarUtilsModule
 public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidgets {
     /** Which flank of the Bazaar GUI the list is anchored to. */
-    public enum Side implements Translatable {
+    public enum Side implements TranslatableEnum {
         LEFT,
         RIGHT;
 
         @Override
-        public String getTranslationKey() {
-            return "bazaarutils.overlays.user_orders.side." + name().toLowerCase(Locale.ROOT) + ".label";
+        public @NotNull String translationPrefix() {
+            return "bazaarutils.overlays.user_orders.side";
         }
     }
 

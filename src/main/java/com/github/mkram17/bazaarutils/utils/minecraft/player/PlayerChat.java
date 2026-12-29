@@ -4,8 +4,10 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.data.stored.ErrorReportStorage;
-import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.KeyedThrottle;
+import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
+import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
@@ -34,17 +36,17 @@ import java.util.Objects;
 import java.util.Set;
 
 public final class PlayerChat {
-    public static final URI DISCORD_URI = URI.create(BazaarUtils.DISCORD_LINK);
+    public static final @NotNull URI DISCORD_URI = URI.create(BazaarUtils.DISCORD_LINK);
 
-    public static final Component DISCORD_TEXT = Component.literal("Discord server")
+    public static final @NotNull Component DISCORD_TEXT = Component.literal("Discord server")
             .withStyle(style -> style
                     .withBold(true)
                     .withClickEvent(new ClickEvent.OpenUrl(DISCORD_URI))
                     .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to join the Discord!"))));
 
-    public static final URI CHANGELOG_URI = URI.create(BazaarUtils.CHANGELOG_LINK);
+    public static final @NotNull URI CHANGELOG_URI = URI.create(BazaarUtils.CHANGELOG_LINK);
 
-    public static final Component CHANGELOG_TEXT = Component.literal("Click To See Changelog")
+    public static final @NotNull Component CHANGELOG_TEXT = Component.literal("Click To See Changelog")
             .withStyle(style -> style
                     .withBold(true)
                     .applyFormat(ChatFormatting.GREEN)
@@ -52,23 +54,23 @@ public final class PlayerChat {
                     .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to see the changelog"))));
 
     private static final int RETRY_DELAY_TICKS = 100;
-    private static final Duration ERROR_BANNER_COOLDOWN = Duration.ofSeconds(10);
-    private static final Duration ERROR_REPORT_WINDOW = Duration.ofSeconds(30);
+    private static final @NotNull Duration ERROR_BANNER_COOLDOWN = Duration.ofSeconds(10);
+    private static final @NotNull Duration ERROR_REPORT_WINDOW = Duration.ofSeconds(30);
     private static final int MAX_REPORTS_PER_KEY_PER_WINDOW = 4;
     private static final int MAX_TRACKED_COOLDOWNS = 256;
     private static final int MAX_PENDING_ERRORS = 64;
     private static final int MAX_MESSAGE_RETRY_ATTEMPTS = 6;
 
     @DeveloperTool
-    public static final DebugToggle DISABLE_ERRORS_NOTIFICATIONS = DeveloperTools.toggle(
+    public static final @NotNull DebugToggle DISABLE_ERRORS_NOTIFICATIONS = DeveloperTools.toggle(
             "observability/notifications_disable_errors",
             "Suppresses error notification banners in chat (errors are still logged)."
     );
 
-    private static final Dispatcher DEFAULT = new Dispatcher(Ticker.systemTicker());
+    private static final @NotNull Dispatcher DEFAULT = new Dispatcher(Ticker.systemTicker());
 
     @BazaarUtilsBinding
-    public static final OnClientStopping ON_STOPPING = ignored -> {
+    public static final @NotNull OnClientStopping ON_STOPPING = ignored -> {
         DEFAULT.pendingErrors.clear();
         DEFAULT.errorRetryScheduled = false;
     };
@@ -125,7 +127,7 @@ public final class PlayerChat {
 
     public static void error(
             @NotNull BazaarUtilsLogger log,
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @NotNull String message,
             @Nullable Throwable cause) {
         DEFAULT.error(log, sourceKey, message, cause);
@@ -133,7 +135,7 @@ public final class PlayerChat {
 
     public static void error(
             @NotNull BazaarUtilsLogger log,
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @NotNull String message,
             @NotNull ErrorReport report) {
         DEFAULT.error(log, sourceKey, message, report);
@@ -141,7 +143,7 @@ public final class PlayerChat {
 
     public static void error(
             @NotNull BazaarUtilsLogger log,
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @NotNull String message,
             @Nullable Throwable cause,
             @Nullable ErrorReport report) {
@@ -150,7 +152,7 @@ public final class PlayerChat {
 
     public static void errorSilent(
             @NotNull BazaarUtilsLogger log,
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @NotNull String message,
             @Nullable Throwable cause) {
         DEFAULT.errorSilent(log, sourceKey, message, cause);
@@ -158,7 +160,7 @@ public final class PlayerChat {
 
     public static void errorSilent(
             @NotNull BazaarUtilsLogger log,
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @NotNull String message,
             @Nullable Throwable cause,
             @Nullable ErrorReport report) {
@@ -167,7 +169,7 @@ public final class PlayerChat {
 
     public static void errorThrottled(
             @NotNull BazaarUtilsLogger log,
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @NotNull Duration interval,
             @NotNull String message,
             @Nullable Throwable cause) {
@@ -176,7 +178,7 @@ public final class PlayerChat {
 
     public static void errorThrottled(
             @NotNull BazaarUtilsLogger log,
-            @NotNull String sourceKey,
+            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
             @NotNull Duration interval,
             @NotNull String message,
             @Nullable Throwable cause,
@@ -185,20 +187,19 @@ public final class PlayerChat {
     }
 
     static final class Dispatcher {
-        private final Ticker ticker;
-        private final LoadingCache<String, ThrottleState> throttledMessages = CacheBuilder.newBuilder()
-                .maximumSize(MAX_TRACKED_COOLDOWNS)
-                .build(CacheLoader.from(ignored -> new ThrottleState()));
-        private final LoadingCache<String, ReportCaptureWindow> reportCaptureWindows = CacheBuilder.newBuilder()
+        private final @NotNull Ticker ticker;
+        private final @NotNull KeyedThrottle<String> chatThrottles;
+        private final @NotNull KeyedThrottle<DiagnosticKey.Of<DiagnosticKey.Role.Error>> errorThrottles;
+        private final @NotNull LoadingCache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, ReportCaptureWindow> reportCaptureWindows = CacheBuilder.newBuilder()
                 .maximumSize(MAX_TRACKED_COOLDOWNS)
                 .build(CacheLoader.from(ignored -> new ReportCaptureWindow()));
 
         // Accessed strictly inside client.execute(...) / tick callbacks on the client thread.
-        private final Cache<String, Boolean> errorCooldowns;
-        private final Map<String, PendingError> pendingErrors =
+        private final @NotNull Cache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, Boolean> errorCooldowns;
+        private final @NotNull Map<DiagnosticKey.Of<DiagnosticKey.Role.Error>, PendingError> pendingErrors =
                 new LinkedHashMap<>(MAX_PENDING_ERRORS + 1, 0.75f, false) {
                     @Override
-                    protected boolean removeEldestEntry(Map.Entry<String, PendingError> eldest) {
+                    protected boolean removeEldestEntry(@NotNull Map.Entry<DiagnosticKey.Of<DiagnosticKey.Role.Error>, PendingError> eldest) {
                         return size() > MAX_PENDING_ERRORS;
                     }
                 };
@@ -206,6 +207,8 @@ public final class PlayerChat {
 
         Dispatcher(@NotNull Ticker ticker) {
             this.ticker = ticker;
+            this.chatThrottles = new KeyedThrottle<>(MAX_TRACKED_COOLDOWNS, ticker);
+            this.errorThrottles = new KeyedThrottle<>(MAX_TRACKED_COOLDOWNS, ticker);
             this.errorCooldowns = newCooldownCache(ticker);
         }
 
@@ -238,11 +241,10 @@ public final class PlayerChat {
                 @NotNull String key,
                 @NotNull Duration interval,
                 @NotNull String message) {
-            int suppressed = tryAcquireThrottle(key, interval);
-            if (suppressed < 0) return;
-
-            log.warn(suppressed > 0 ? message + " (+" + suppressed + " suppressed)" : message);
-            warn(message);
+            chatThrottles.tryAcquire(key, interval).ifAllowed(allowed -> {
+                log.warn(allowed.annotate(message));
+                warn(message);
+            });
         }
 
         void command(@NotNull MutableComponent message, @NotNull String command) {
@@ -260,23 +262,22 @@ public final class PlayerChat {
                 @NotNull Duration interval,
                 @NotNull MutableComponent message,
                 @NotNull String command) {
-            if (tryAcquireThrottle(key, interval) < 0) return;
-
-            command(message, command);
+            if (chatThrottles.tryAcquire(key, interval).isAllowed()) {
+                command(message, command);
+            }
         }
 
         void resetThrottle(@NotNull String key) {
-            throttledMessages.invalidate(key);
+            chatThrottles.reset(key);
         }
 
         long lastThrottledAtMs(@NotNull String key) {
-            ThrottleState state = throttledMessages.getIfPresent(key);
-            return state == null ? 0L : state.lastEmitWallMs();
+            return chatThrottles.lastAllowedWallMs(key);
         }
 
         void error(
                 @NotNull BazaarUtilsLogger log,
-                @NotNull String sourceKey,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
                 @NotNull String message,
                 @Nullable Throwable cause) {
             emitError(log, sourceKey, message, cause, ErrorReport.create(), true);
@@ -284,7 +285,7 @@ public final class PlayerChat {
 
         void error(
                 @NotNull BazaarUtilsLogger log,
-                @NotNull String sourceKey,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
                 @NotNull String message,
                 @NotNull ErrorReport report) {
             emitError(log, sourceKey, message, null, report, true);
@@ -292,7 +293,7 @@ public final class PlayerChat {
 
         void error(
                 @NotNull BazaarUtilsLogger log,
-                @NotNull String sourceKey,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
                 @NotNull String message,
                 @Nullable Throwable cause,
                 @Nullable ErrorReport report) {
@@ -301,7 +302,7 @@ public final class PlayerChat {
 
         void errorSilent(
                 @NotNull BazaarUtilsLogger log,
-                @NotNull String sourceKey,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
                 @NotNull String message,
                 @Nullable Throwable cause) {
             emitError(log, sourceKey, message, cause, ErrorReport.create(), false);
@@ -309,7 +310,7 @@ public final class PlayerChat {
 
         void errorSilent(
                 @NotNull BazaarUtilsLogger log,
-                @NotNull String sourceKey,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
                 @NotNull String message,
                 @Nullable Throwable cause,
                 @Nullable ErrorReport report) {
@@ -318,7 +319,7 @@ public final class PlayerChat {
 
         void errorThrottled(
                 @NotNull BazaarUtilsLogger log,
-                @NotNull String sourceKey,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
                 @NotNull Duration interval,
                 @NotNull String message,
                 @Nullable Throwable cause) {
@@ -327,23 +328,18 @@ public final class PlayerChat {
 
         void errorThrottled(
                 @NotNull BazaarUtilsLogger log,
-                @NotNull String sourceKey,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
                 @NotNull Duration interval,
                 @NotNull String message,
                 @Nullable Throwable cause,
                 @Nullable ErrorReport report) {
-            int suppressed = tryAcquireThrottle(sourceKey, interval);
-            if (suppressed < 0) return;
-
-            String loggedMessage = suppressed > 0
-                    ? message + " (+" + suppressed + " suppressed)"
-                    : message;
-            emitError(log, sourceKey, loggedMessage, message, cause, report, true);
+            errorThrottles.tryAcquire(sourceKey, interval).ifAllowed(allowed ->
+                    emitError(log, sourceKey, allowed.annotate(message), message, cause, report, true));
         }
 
         private void emitError(
                 @NotNull BazaarUtilsLogger log,
-                @NotNull String sourceKey,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
                 @NotNull String message,
                 @Nullable Throwable cause,
                 @Nullable ErrorReport report,
@@ -353,7 +349,7 @@ public final class PlayerChat {
 
         private void emitError(
                 @NotNull BazaarUtilsLogger log,
-                @NotNull String sourceKey,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
                 @NotNull String logMessage,
                 @NotNull String bannerMessage,
                 @Nullable Throwable cause,
@@ -394,6 +390,20 @@ public final class PlayerChat {
             }
         }
 
+        private @Nullable String captureErrorReport(
+                @NotNull BazaarUtilsLogger log,
+                @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
+                @NotNull String message,
+                @Nullable Throwable cause,
+                @NotNull ErrorReport report) {
+            try {
+                return ErrorReportStorage.store(sourceKey, message, report.render(sourceKey, message, cause)).id();
+            } catch (Exception exception) {
+                log.warn("Failed to capture diagnostic error report for {}", sourceKey.describe(), exception);
+                return null;
+            }
+        }
+
         private void sendToPlayer(@NotNull Component message) {
             sendToPlayer(message, MAX_MESSAGE_RETRY_ATTEMPTS);
         }
@@ -411,7 +421,7 @@ public final class PlayerChat {
             });
         }
 
-        void sendErrorMessage(@NotNull String sourceKey, @NotNull Component banner) {
+        void sendErrorMessage(@NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey, @NotNull Component banner) {
             Minecraft client = Minecraft.getInstance();
             if (client == null) return;
 
@@ -436,7 +446,7 @@ public final class PlayerChat {
             }
         }
 
-        private boolean tryAcquireErrorCooldown(@NotNull String sourceKey) {
+        private boolean tryAcquireErrorCooldown(@NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey) {
             return errorCooldowns.asMap().putIfAbsent(sourceKey, Boolean.TRUE) == null;
         }
 
@@ -459,11 +469,6 @@ public final class PlayerChat {
             for (PendingError entry : queued) {
                 client.player.sendSystemMessage(entry.banner());
             }
-        }
-
-        private int tryAcquireThrottle(@NotNull String key, @NotNull Duration interval) {
-            return throttledMessages.getUnchecked(key)
-                    .tryAcquire(ticker.read(), Math.max(0L, interval.toNanos()));
         }
     }
 
@@ -491,23 +496,7 @@ public final class PlayerChat {
         return banner;
     }
 
-    private static @Nullable String captureErrorReport(
-            @NotNull BazaarUtilsLogger log,
-            @NotNull String sourceKey,
-            @NotNull String message,
-            @Nullable Throwable cause,
-            @Nullable ErrorReport report) {
-        if (report == null) return null;
-
-        try {
-            return ErrorReportStorage.store(sourceKey, message, report.render(sourceKey, message, cause)).id();
-        } catch (Exception exception) {
-            log.warn("Failed to capture diagnostic error report for {}", sourceKey, exception);
-            return null;
-        }
-    }
-
-    private static @NotNull Cache<String, Boolean> newCooldownCache(@NotNull Ticker ticker) {
+    private static @NotNull Cache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, Boolean> newCooldownCache(@NotNull Ticker ticker) {
         return CacheBuilder.newBuilder()
                 .maximumSize(MAX_TRACKED_COOLDOWNS)
                 .expireAfterWrite(ERROR_BANNER_COOLDOWN)
@@ -524,7 +513,7 @@ public final class PlayerChat {
         private long windowStartNanos;
         private boolean initialized;
         private int capturedCount;
-        private final Set<String> seenSignatures = new HashSet<>();
+        private final @NotNull Set<String> seenSignatures = new HashSet<>();
         private @Nullable String lastDumpId;
 
         synchronized boolean tryAcquire(long nowNanos, long windowNanos, @NotNull String signature) {
@@ -554,29 +543,5 @@ public final class PlayerChat {
         }
     }
 
-    private static final class ThrottleState {
-        private long lastEmitNanos;
-        private volatile long lastEmitWallMs;
-        private boolean initialized;
-        private int suppressed;
-
-        synchronized int tryAcquire(long nowNanos, long intervalNanos) {
-            if (!initialized || (nowNanos - lastEmitNanos) >= intervalNanos) {
-                initialized = true;
-                lastEmitNanos = nowNanos;
-                lastEmitWallMs = System.currentTimeMillis();
-                int count = suppressed;
-                suppressed = 0;
-                return count;
-            }
-            suppressed++;
-            return -1;
-        }
-
-        long lastEmitWallMs() {
-            return lastEmitWallMs;
-        }
-    }
-
-    private record PendingError(@NotNull String sourceKey, @NotNull Component banner) {}
+    private record PendingError(@NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey, @NotNull Component banner) {}
 }

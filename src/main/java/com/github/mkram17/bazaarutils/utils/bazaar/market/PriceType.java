@@ -1,15 +1,25 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Locale;
 
 /**
  * Bazaar API price buckets used to quote the current market side.
  */
 @GenerateCodec
-public enum PriceType {
+public enum PriceType implements StringRepresentable {
     INSTABUY,
     INSTASELL;
+
+    private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
+
+    @Override
+    public @NotNull String getSerializedName() {
+        return serializedName;
+    }
 
     /**
      * Returns the opposite market side.
