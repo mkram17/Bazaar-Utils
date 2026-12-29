@@ -10,7 +10,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOr
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.FillBreakdown;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.BazaarNumberFormat;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
@@ -248,7 +249,7 @@ public final class PageOrderParser {
         int claimableAmount;
         FillBreakdown contributors;
         @Nullable ExpiryObservation parsedExpiry;
-        @Nullable AbbreviationScale filledScale;
+        @Nullable NumberScale filledScale;
         boolean claimConfirmsFullFill;
 
         try {
@@ -261,11 +262,11 @@ public final class PageOrderParser {
 
             int filledAmount = resolveScreenFill(filledStr, fullyFilled, totalAmount);
             filledScale = filledStr != null && !fullyFilled
-                    ? AbbreviationScale.fromSuffix(filledStr)
+                    ? NumberScale.fromSuffix(filledStr)
                     : null;
             int rawClaimable = resolveRawClaimableUnits(side, key, claimStr, price);
-            AbbreviationScale claimScale = claimStr != null
-                    ? AbbreviationScale.fromSuffix(claimStr.replace(",", ""))
+            NumberScale claimScale = claimStr != null
+                    ? NumberScale.fromSuffix(claimStr.replace(",", ""))
                     : null;
             int clampedClaimable = Math.min(rawClaimable, totalAmount);
 
@@ -378,7 +379,7 @@ public final class PageOrderParser {
         }
 
         String cleanToken = claimStr.replace(",", "");
-        AbbreviationScale scale = AbbreviationScale.fromSuffix(cleanToken);
+        NumberScale scale = NumberScale.fromSuffix(cleanToken);
         if (side == TransactionType.Side.BUY) {
             return scale == null
                     ? UnitCount.exact(claimableAmount)
@@ -441,7 +442,7 @@ public final class PageOrderParser {
         if (fullyFilled) return totalAmount;
         if (filledStr == null) return 0;
 
-        return Math.clamp(AbbreviationScale.parseInt(filledStr), 0, totalAmount);
+        return Math.clamp(BazaarNumberFormat.parseInt(filledStr), 0, totalAmount);
     }
 
     /**
@@ -457,7 +458,7 @@ public final class PageOrderParser {
     private static int resolveRawClaimableUnits(@NotNull TransactionType.Side side, @NotNull ProfileKey key, @Nullable String claimStr, double pricePerItem) {
         if (claimStr == null) return 0;
 
-        double parsed = AbbreviationScale.parseDouble(claimStr);
+        double parsed = BazaarNumberFormat.parseDouble(claimStr);
         if (side == TransactionType.Side.BUY) {
             return (int) Math.clamp(Math.round(parsed), 0L, Integer.MAX_VALUE);
         }

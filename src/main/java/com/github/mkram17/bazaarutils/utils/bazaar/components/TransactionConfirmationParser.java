@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.BazaarNumberFormat;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
@@ -357,21 +357,22 @@ public final class TransactionConfirmationParser {
         String input = Util.stripFormatCodes(lines[0]).trim();
         if (input.isEmpty()) return ParsedFlipPrice.Empty.INSTANCE;
 
-        try {
-            double raw = AbbreviationScale.parseDouble(input);
-            if (!Double.isFinite(raw) || raw < PriceInfo.MINIMUM_PRICE) {
-                return new ParsedFlipPrice.Malformed(input);
-            }
-
-            double truncated = PriceInfo.truncateNum(raw);
-            return PriceInfo.isValidHypixelPrice(truncated)
-                    ? new ParsedFlipPrice.Valid(truncated)
-                    : new ParsedFlipPrice.Malformed(input);
-        } catch (NumberFormatException ignored) {
+        OptionalDouble parsed = BazaarNumberFormat.tryParseDouble(input);
+        if (parsed.isEmpty()) {
             LOG.trace("Captured non-numeric flip sign input '{}'", input);
 
             return new ParsedFlipPrice.Malformed(input);
         }
+
+        double raw = parsed.getAsDouble();
+        if (!Double.isFinite(raw) || raw < PriceInfo.MINIMUM_PRICE) {
+            return new ParsedFlipPrice.Malformed(input);
+        }
+
+        double truncated = PriceInfo.truncateNum(raw);
+        return PriceInfo.isValidHypixelPrice(truncated)
+                ? new ParsedFlipPrice.Valid(truncated)
+                : new ParsedFlipPrice.Malformed(input);
     }
 
     private static @Nullable ParsedConfirmation parseInternal(@Nullable ItemInfo confirmItem, @NotNull TransactionType.Side side, @NotNull Pattern amountPattern) {

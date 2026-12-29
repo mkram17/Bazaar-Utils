@@ -1,7 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.core.Describable;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.BazaarNumberFormat;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
 import com.mojang.datafixers.util.Either;
@@ -67,9 +68,9 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
         }
 
         int nominal = wireNominal(amount, wireToken);
-        AbbreviationScale scale = scaleFor(nominal, wireToken);
-        int min = Math.min(amount, clampSub(nominal, scale.halfStep()));
-        int max = Math.max(amount, clampAdd(nominal, Math.max(0L, scale.step() - 1L)));
+        NumberScale scale = scaleFor(nominal, wireToken);
+        int min = Math.min(amount, clampSub(nominal, BazaarNumberFormat.halfStep(scale)));
+        int max = Math.max(amount, clampAdd(nominal, Math.max(0L, BazaarNumberFormat.step(scale) - 1L)));
 
         return of(amount, min, max);
     }
@@ -81,7 +82,7 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
     public static @NotNull UnitCount fromCoinWire(
             int amount,
             double pricePostTax,
-            @Nullable AbbreviationScale coinScale) {
+            @Nullable NumberScale coinScale) {
         if (amount < 0) {
             throw new IllegalArgumentException("Coin wire UnitCount amount must be non-negative: " + amount);
         }
@@ -89,8 +90,8 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
             throw new IllegalArgumentException("pricePostTax must be finite and positive: " + pricePostTax);
         }
 
-        double coinHalfStep = coinScale != null ? coinScale.halfStep() : UNABBREVIATED_COIN_HALF_STEP;
-        double coinStep = coinScale != null ? coinScale.step() : UNABBREVIATED_COIN_STEP;
+        double coinHalfStep = coinScale != null ? BazaarNumberFormat.halfStep(coinScale) : UNABBREVIATED_COIN_HALF_STEP;
+        double coinStep = coinScale != null ? BazaarNumberFormat.step(coinScale) : UNABBREVIATED_COIN_STEP;
         long unitHalfStep = Math.max(1L, (long) Math.ceil(coinHalfStep / pricePostTax));
         long unitStep = Math.max(1L, (long) Math.ceil(coinStep / pricePostTax));
 
@@ -221,18 +222,13 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
 
     // ── Private wire helpers ─────────────────────────────────────────────────
 
-    private static @NotNull AbbreviationScale scaleFor(int amount, @Nullable String wireToken) {
-        AbbreviationScale fromToken = AbbreviationScale.fromSuffix(wireToken);
-        return fromToken != null ? fromToken : AbbreviationScale.forMagnitude(amount);
+    private static @NotNull NumberScale scaleFor(int amount, @Nullable String wireToken) {
+        NumberScale fromToken = NumberScale.fromSuffix(wireToken);
+        return fromToken != null ? fromToken : NumberScale.forMagnitude(amount);
     }
 
     private static int wireNominal(int amount, @Nullable String wireToken) {
-        if (wireToken == null || wireToken.isEmpty()) return amount;
-        try {
-            return AbbreviationScale.parseInt(wireToken);
-        } catch (NumberFormatException ignored) {
-            return amount;
-        }
+        return BazaarNumberFormat.tryParseInt(wireToken).orElse(amount);
     }
 
     private static int clampSub(int amount, long delta) {

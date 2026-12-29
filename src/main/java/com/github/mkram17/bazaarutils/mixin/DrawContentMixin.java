@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.mixin;
 
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import net.minecraft.client.gui.Font;
@@ -44,9 +44,8 @@ public abstract class DrawContentMixin {
                 return customData;
             }
 
-            if (dataSize >= AbbreviationScale.THOUSAND.divisor()) {
-                AbbreviationScale scale = AbbreviationScale.forMagnitude(dataSize);
-                return (((long) dataSize) / scale.divisor()) + String.valueOf(Character.toLowerCase(scale.suffix()));
+            if (dataSize >= NumberScale.THOUSAND.divisor()) {
+                return NumberScale.formatCompact((long) dataSize);
             }
 
             return customData;

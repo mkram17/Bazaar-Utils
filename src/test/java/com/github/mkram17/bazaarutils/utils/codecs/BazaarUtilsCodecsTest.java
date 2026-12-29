@@ -14,8 +14,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgradesCodec;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemListCodec;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScale;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.AbbreviationScaleCodec;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
+import com.github.mkram17.bazaarutils.utils.NumberScaleCodec;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceTypeCodec;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
@@ -297,8 +297,8 @@ class BazaarUtilsCodecsTest {
 
             assertEquals(PlayerAccountUpgrades.BazaarFlipper.SECOND_TIER,
                     roundTrip(PlayerAccountUpgradesCodec.BazaarFlipper.CODEC, PlayerAccountUpgrades.BazaarFlipper.SECOND_TIER));
-            assertEquals(AbbreviationScale.MILLION,
-                    roundTrip(AbbreviationScaleCodec.CODEC, AbbreviationScale.MILLION));
+            assertEquals(NumberScale.MILLION,
+                    roundTrip(NumberScaleCodec.CODEC, NumberScale.MILLION));
             assertEquals(PriceType.INSTASELL,
                     roundTrip(PriceTypeCodec.CODEC, PriceType.INSTASELL));
             assertEquals(PriceType.INSTABUY,
