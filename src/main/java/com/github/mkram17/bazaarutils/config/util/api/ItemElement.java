@@ -4,78 +4,27 @@ import com.github.mkram17.bazaarutils.config.util.api.annotations.ItemTag;
 
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
-import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigEntry;
+import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigFieldBackedValueEntry;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import com.teamresourceful.resourcefulconfig.api.types.options.EntryType;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.reflect.Field;
-import java.util.function.Predicate;
-
 @NullMarked
-public final class ItemElement implements ResourcefulConfigEntryElement {
-    private final ResourcefulConfigEntryElement delegate;
-    private final String tag;
-
-    private ItemElement(ResourcefulConfigEntryElement delegate, String tag) {
-        this.delegate = delegate;
-        this.tag = tag;
-    }
-
+public record ItemElement(
+        ResourcefulConfigValueEntry valueEntry,
+        String tag
+) implements ValueElement {
     public static @Nullable ItemElement wrap(ResourcefulConfigElement element) {
-        if (!(element instanceof ResourcefulConfigEntryElement entry)) return null;
-        if (!(entry.entry() instanceof ResourcefulConfigValueEntry value)) return null;
-        if (value.type() != EntryType.STRING) return null;
+        if (!(element instanceof ResourcefulConfigEntryElement entryElement)
+                || !(entryElement.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed)
+                || backed.type() != EntryType.STRING) {
+            return null;
+        }
 
-        Field field = ConfigEntryFields.resolveField(entry);
-        if (field == null) return null;
+        ItemTag annotation = backed.field().getAnnotation(ItemTag.class);
+        String tag = annotation != null ? annotation.value() : "";
 
-        String tag = field.isAnnotationPresent(ItemTag.class) ? field.getAnnotation(ItemTag.class).value() : "";
-
-        return new ItemElement(entry, tag);
-    }
-
-    public String tag() {
-        return tag;
-    }
-
-    public ResourcefulConfigValueEntry valueEntry() {
-        return (ResourcefulConfigValueEntry) delegate.entry();
-    }
-
-    public Component title() {
-        return delegate.entry().options().title().toComponent();
-    }
-
-    public Component description() {
-        return delegate.entry().options().comment().toComponent();
-    }
-
-    @Override
-    public ResourcefulConfigEntry entry() {
-        return delegate.entry();
-    }
-
-    @Override
-    public String id() {
-        return delegate.id();
-    }
-
-    @Override
-    public Identifier renderer() {
-        return delegate.renderer();
-    }
-
-    @Override
-    public boolean isHidden() {
-        return delegate.isHidden();
-    }
-
-    @Override
-    public boolean search(Predicate<String> predicate) {
-        return delegate.search(predicate);
+        return new ItemElement(backed, tag);
     }
 }

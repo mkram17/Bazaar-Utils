@@ -20,7 +20,6 @@
   ],
   "mixins": [
     "accessors.SkyBlockBazaarReplyAccessor",
-    "compat.resourcefulconfig.JavaConfigParserMixin",
-    "compat.resourcefulconfig.ObservableConfigRefreshMixin"
+    "compat.resourcefulconfig.JavaConfigParserMixin"
   ]
 }
