@@ -10,7 +10,7 @@ import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-@Category(value = "overlays_config")
+@Category(OverlaysConfig.ID)
 @ConfigInfo(
         title = "Overlays Config",
         titleTranslation = "bazaarutils.config.overlays.category.label",
@@ -18,7 +18,10 @@ import org.jspecify.annotations.NullMarked;
         descriptionTranslation = "bazaarutils.config.overlays.category.hint",
         icon = "sidebar"
 )
-public class OverlaysConfig {
+public final class OverlaysConfig {
+    private OverlaysConfig() {}
+
+    public static final String ID = "overlays_config";
     @ConfigEntry(
             id = "bazaar_limits_visualizer",
             translation = "bazaarutils.config.overlays.bazaar_limits.enabled.label"

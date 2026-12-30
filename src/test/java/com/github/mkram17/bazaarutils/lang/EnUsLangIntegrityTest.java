@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.lang;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.features.chat.UselessBazaarNotificationsRemover;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionFeature;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
@@ -105,7 +105,7 @@ class EnUsLangIntegrityTest {
     @BeforeAll
     static void bootstrapMinecraft() {
         MinecraftTestSupport.bootstrap();
-        configKeyScan = scanConfigTree(BUConfig.class);
+        configKeyScan = scanConfigTree(BazaarUtilsConfig.class);
     }
 
     @Test

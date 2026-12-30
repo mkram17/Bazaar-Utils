@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * User-selectable update channel stored in {@code BUConfig}.
+ * User-selectable update channel stored in {@code BazaarUtilsConfig}.
  *
  * <p>{@link #AUTO} derives the effective channel from the installed mod version's prerelease key.
  */

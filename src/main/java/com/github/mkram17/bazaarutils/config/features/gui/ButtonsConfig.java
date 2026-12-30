@@ -30,7 +30,7 @@ import java.util.stream.Stream;
 
 @NullMarked
 @Category(
-        value = "buttons_config",
+        value = ButtonsConfig.ID,
         categories = {
                 ButtonsConfig.BookmarksConfig.class,
                 ButtonsConfig.HelpersConfig.class
@@ -44,6 +44,9 @@ import java.util.stream.Stream;
         icon = "pointer"
 )
 public final class ButtonsConfig {
+    private ButtonsConfig() {}
+
+    public static final String ID = "buttons_config";
 
     @ConfigEntry(
             id = "open_settings",
@@ -80,13 +83,16 @@ public final class ButtonsConfig {
     )
     public static final SmallContainerButton CANCEL_ORDER_AND_SEARCH = new SmallContainerButton(false, 25);
 
-    @Category(value = "bookmarks")
+    @Category(BookmarksConfig.ID)
     @ConfigInfo(
             title = "Bookmarks",
             titleTranslation = "bazaarutils.config.buttons.bookmarks.category.label",
             icon = "bookmark"
     )
     public static final class BookmarksConfig {
+        private BookmarksConfig() {}
+
+        public static final String ID = "bookmarks";
 
         @ConfigEntry(
                 id = "open_bookmark",
@@ -110,12 +116,15 @@ public final class ButtonsConfig {
         public static final Runnable RESET_BOOKMARKS_BUTTON = BookmarksStorage::clear;
     }
 
-    @Category(value = "helpers")
+    @Category(HelpersConfig.ID)
     @ConfigInfo(
             title = "Input Helpers",
             titleTranslation = "bazaarutils.config.buttons.helpers.category.label"
     )
     public static final class HelpersConfig {
+        private HelpersConfig() {}
+
+        public static final String ID = "helpers";
         @ConfigEntry(
                 id = "instant_buy_amount",
                 translation = "bazaarutils.config.buttons.helpers.buy.instant_buy_amount.label"

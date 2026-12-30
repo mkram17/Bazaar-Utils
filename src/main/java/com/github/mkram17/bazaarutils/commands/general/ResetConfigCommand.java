@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.commands.general;
 
 import com.github.mkram17.bazaarutils.commands.RootCommand;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -48,7 +48,7 @@ public final class ResetConfigCommand implements RootCommand.Child {
     }
 
     private int reset(CommandContext<FabricClientCommandSource> context) {
-        ConfigUtil.resetToDefaults();
+        BazaarUtilsConfig.resetToDefaults();
 
         PlayerChat.info(Component.literal("Settings reset to defaults.").withStyle(ChatFormatting.GREEN));
 

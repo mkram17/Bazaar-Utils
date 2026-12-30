@@ -12,7 +12,7 @@ import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-@Category(value = "chat_config")
+@Category(ChatConfig.ID)
 @ConfigInfo(
         title = "Chat Config",
         titleTranslation = "bazaarutils.config.chat.category.label",
@@ -21,6 +21,9 @@ import org.jspecify.annotations.NullMarked;
         icon = "keyboard"
 )
 public final class ChatConfig {
+    private ChatConfig() {}
+
+    public static final String ID = "chat_config";
 
     @ConfigEntry(
             id = "useless_bazaar_notifications_remover",

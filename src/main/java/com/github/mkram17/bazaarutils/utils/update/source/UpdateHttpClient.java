@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.update.source;
 
+import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
@@ -79,7 +80,7 @@ public final class UpdateHttpClient {
     }
 
     public static String defaultUserAgent(String modVersion) {
-        return "Bazaar-Utils/" + modVersion + " (https://github.com/mkram17/Bazaar-Utils)";
+        return "Bazaar-Utils/" + modVersion + " (" + BazaarUtils.GITHUB_LINK + ")";
     }
 
     public CompletableFuture<String> getJson(

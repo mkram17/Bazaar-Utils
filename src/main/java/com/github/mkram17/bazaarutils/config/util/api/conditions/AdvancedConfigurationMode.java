@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 
 import org.jspecify.annotations.NullMarked;
 
@@ -15,6 +15,6 @@ import java.util.Optional;
 public final class AdvancedConfigurationMode implements ConfigCondition {
     @Override
     public boolean shouldShow(Optional<?> instance) {
-        return BUConfig.ADVANCED_CONFIGURATION_TOGGLE.get();
+        return BazaarUtilsConfig.ADVANCED_CONFIGURATION_TOGGLE.get();
     }
 }

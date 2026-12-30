@@ -1,14 +1,21 @@
 package com.github.mkram17.bazaarutils.config.hidden;
 
+import com.github.mkram17.bazaarutils.config.util.api.annotations.PreserveOnReset;
+
 import com.teamresourceful.resourcefulconfig.api.annotations.Category;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-@Category("metadata_config")
+@Category(MetadataConfig.ID)
 @ConfigOption.Hidden
+@PreserveOnReset
 public final class MetadataConfig {
+    private MetadataConfig() {}
+
+    public static final String ID = "metadata_config";
+
     @ConfigEntry(id = "mod_version")
     @ConfigOption.Hidden
     public static String MOD_VERSION = "";

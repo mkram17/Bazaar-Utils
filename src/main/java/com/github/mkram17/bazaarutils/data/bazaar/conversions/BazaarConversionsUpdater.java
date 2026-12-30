@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
@@ -296,9 +296,9 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
 
         Minecraft client = Minecraft.getInstance();
         if (client.isSameThread()) {
-            ConfigUtil.scheduleConfigSave();
+            BazaarUtilsConfig.scheduleSave();
         } else {
-            client.execute(ConfigUtil::scheduleConfigSave);
+            client.execute(BazaarUtilsConfig::scheduleSave);
         }
     }
 }

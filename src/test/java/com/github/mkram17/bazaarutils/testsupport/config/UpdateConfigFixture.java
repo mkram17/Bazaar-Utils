@@ -10,12 +10,12 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 /**
- * Dual-mode fixture snapshotting and restoring {@code BUConfig} update fields (via
- * {@link BUConfigFixture}), {@link MetadataConfig} version tracking fields, and
+ * Dual-mode fixture snapshotting and restoring {@code BazaarUtilsConfig} update fields (via
+ * {@link BazaarUtilsConfigFixture}), {@link MetadataConfig} version tracking fields, and
  * {@link UpdateManager.Debug} overrides.
  */
 public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
-    private final BUConfigFixture configFixture = BUConfigFixture.extension();
+    private final BazaarUtilsConfigFixture configFixture = BazaarUtilsConfigFixture.extension();
 
     private String prevModVersion;
     private String prevUpdateNotes;

@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.features.chat;
 
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientJoin;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
@@ -37,7 +37,7 @@ public final class JoinMessages implements OnClientJoin {
         TickScheduler.schedule(100, () -> PlayerChat.info(DISCORD_MESSAGE));
 
         MetadataConfig.IS_FIRST_LOAD = false;
-        ConfigUtil.scheduleConfigSave();
+        BazaarUtilsConfig.scheduleSave();
     }
 
     private void sendSignificantUpdateMessages() {
@@ -46,6 +46,6 @@ public final class JoinMessages implements OnClientJoin {
         TickScheduler.schedule(41, () -> PlayerChat.info(PlayerChat.CHANGELOG_TEXT));
 
         MetadataConfig.SIGNIFICANT_VERSION_UPGRADE = false;
-        ConfigUtil.scheduleConfigSave();
+        BazaarUtilsConfig.scheduleSave();
     }
 }

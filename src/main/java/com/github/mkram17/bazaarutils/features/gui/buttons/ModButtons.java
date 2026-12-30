@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.features.gui.buttons;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
@@ -78,7 +78,7 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
                 currentButtonY,
                 config.size, config.size,
                 SLOT_SETTINGS_BUTTON_TEXTURES,
-                (widget) -> ConfigUtil.openGUI(),
+                (widget) -> BazaarUtilsConfig.open(),
                 ItemStack.EMPTY,
                 Component.literal("Bazaar Utils Settings")
         );

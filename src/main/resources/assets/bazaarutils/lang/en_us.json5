@@ -253,12 +253,14 @@
         },
       },
 
-      // --- Root page (BUConfig) ---
+      // --- Root page (BazaarUtilsConfig) ---
       "general.{}": {
         "info.{}": {
           "title": "Bazaar Utils",
           "description": "A QOL mod for Hypixel SkyBlock focused on the Bazaar.",
+          "links.discord": "Discord",
           "links.modrinth": "Modrinth",
+          "links.github": "GitHub"
         },
         "separator.{}": {
           "label": "Welcome to Bazaar Utils!",

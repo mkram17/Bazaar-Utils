@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.config.util.api;
 
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigShowIfEvaluator;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 
@@ -60,6 +61,7 @@ public final class ConfigRegistrar {
                     .flatMap(value -> value.observable().stream())
                     .forEach(observable -> observable.addListener((previous, current) -> {
                         if (!Objects.equals(previous, current)) {
+                            BazaarUtilsConfig.notifyChanged();
                             ConfigShowIfEvaluator.refreshOpenConfigScreen();
                         }
                     }));

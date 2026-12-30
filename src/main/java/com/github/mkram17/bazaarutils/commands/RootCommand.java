@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.commands;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
@@ -38,7 +37,7 @@ public final class RootCommand implements OnModuleInit {
 
     @Override
     public void onModuleInit() {
-        BUConfig.DEVELOPER_MODE_TOGGLE.addListener((previous, next) -> refreshCommands());
+        BazaarUtilsConfig.DEVELOPER_MODE_TOGGLE.addListener((previous, next) -> refreshCommands());
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(buildRootLiteral(COMMAND_NAME));
@@ -56,7 +55,7 @@ public final class RootCommand implements OnModuleInit {
         }
 
         return literal.executes(context -> {
-            ConfigUtil.openGUI();
+            BazaarUtilsConfig.open();
 
             return 1;
         });

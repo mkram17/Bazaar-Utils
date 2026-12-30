@@ -1,8 +1,9 @@
 package com.github.mkram17.bazaarutils.commands;
 
-import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
+import com.github.mkram17.bazaarutils.commands.activity.ActivityCommands;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.config.BazaarUtilsConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 
@@ -24,7 +25,6 @@ import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
 
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -130,6 +130,18 @@ class CommandHierarchyTest {
             assertEquals(1, dispatcher.execute("gated", source));
             assertTrue(executed.get());
         }
+
+        @Test
+        void activityCommandsRegistrationFollowsDeveloperMode() {
+            ActivityCommands commands = new ActivityCommands(List.of());
+            try (BazaarUtilsConfigFixture config = new BazaarUtilsConfigFixture()) {
+                config.setDeveloperMode(false);
+                assertFalse(commands.shouldRegister());
+
+                config.setDeveloperMode(true);
+                assertTrue(commands.shouldRegister());
+            }
+        }
     }
 
     @Nested
@@ -173,12 +185,13 @@ class CommandHierarchyTest {
             dispatcher.register(root.buildRootLiteral("bu"));
 
             FabricClientCommandSource source = Mockito.mock(FabricClientCommandSource.class);
-            try (MockedStatic<ConfigPatches> patches = Mockito.mockStatic(ConfigPatches.class);
-                 MockedStatic<ConfigUtil> configUtil = Mockito.mockStatic(ConfigUtil.class)) {
-                patches.when(ConfigPatches::loadPatches).thenReturn(Map.of());
+            try (MockedStatic<BazaarUtilsConfig> config = Mockito.mockStatic(
+                    BazaarUtilsConfig.class,
+                    Mockito.withSettings().defaultAnswer(Mockito.CALLS_REAL_METHODS))) {
+                config.when(BazaarUtilsConfig::open).thenAnswer(invocation -> null);
                 assertEquals(1, dispatcher.execute("bazaarutils", source));
                 assertEquals(1, dispatcher.execute("bu", source));
-                configUtil.verify(ConfigUtil::openGUI, Mockito.times(2));
+                config.verify(BazaarUtilsConfig::open, Mockito.times(2));
             }
         }
 

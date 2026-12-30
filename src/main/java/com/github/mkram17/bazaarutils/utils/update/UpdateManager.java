@@ -1,8 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientJoin;
@@ -117,7 +116,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             return;
         }
 
-        checkForUpdates(false, BUConfig.AUTOMATIC_UPDATES_TOGGLE);
+        checkForUpdates(false, BazaarUtilsConfig.AUTOMATIC_UPDATES_TOGGLE.get());
     }
 
     @Override
@@ -144,7 +143,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     public UpdateChannel configuredChannel() {
         UpdateChannel override = Debug.CHANNEL_OVERRIDE.get();
-        return override != null ? override : Objects.requireNonNullElse(BUConfig.UPDATE_CHANNEL, UpdateChannel.AUTO);
+        return override != null ? override : Objects.requireNonNullElse(BazaarUtilsConfig.UPDATE_CHANNEL, UpdateChannel.AUTO);
     }
 
     public UpdateChannel effectiveChannel() {
@@ -171,7 +170,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             MetadataConfig.SIGNIFICANT_VERSION_UPGRADE = true;
         }
 
-        ConfigUtil.scheduleConfigSave();
+        BazaarUtilsConfig.scheduleSave();
     }
 
     /**
@@ -293,7 +292,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                             manager.effectiveChannel(),
                             manager.configuredChannel(),
                             channelOverride != null ? channelOverride : "none"))
-                    .field("Auto-Update", BUConfig.AUTOMATIC_UPDATES_TOGGLE)
+                    .field("Auto-Update", BazaarUtilsConfig.AUTOMATIC_UPDATES_TOGGLE.get())
                     .field("Sources", sourcesText)
                     .field("State", manager.state().describe());
         });
@@ -816,7 +815,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         @DeveloperTool
         public static final DebugSelect<UpdateChannel> CHANNEL_OVERRIDE = DeveloperTools.nullableSelect(
                 "update/channel_override",
-                "Overrides BUConfig.UPDATE_CHANNEL for update checks.",
+                "Overrides BazaarUtilsConfig.UPDATE_CHANNEL for update checks.",
                 UpdateChannel.class
         );
 
