@@ -223,7 +223,6 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
                 Mockito.withSettings().strictness(Strictness.LENIENT));
         try {
             mock.when(ScreenManager::getInstance).thenAnswer(invocation -> managerRef.get());
-            mock.when(() -> ScreenManager.screenId(Mockito.any())).thenCallRealMethod();
             return mock;
         } catch (Throwable failure) {
             if (!mock.isClosed()) mock.close();

@@ -186,7 +186,7 @@ public final class SellableAPI implements ScreenConstrained {
                 .orElse(null);
         if (context == null) return Optional.empty();
 
-        String screenId = ScreenManager.screenId(context.screen());
+        String screenId = context.id();
         if (SNAPSHOTS.find(screenId).isEmpty()) return Optional.empty();
 
         String screenType = context.type().map(ScreenType::name).orElse(null);

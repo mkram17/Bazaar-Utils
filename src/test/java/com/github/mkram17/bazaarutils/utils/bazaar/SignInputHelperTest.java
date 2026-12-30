@@ -3,7 +3,8 @@ package com.github.mkram17.bazaarutils.utils.bazaar;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
-import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
+import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.RestrictionAssertions;
 import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.LocaleFixture;
@@ -22,7 +23,6 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.sign.SignManager;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.sign.SignManagerTestBridge;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
@@ -32,7 +32,7 @@ import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
@@ -52,31 +52,44 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
-@Tag("unit")
+@Tag("integration")
+@Tag("headless-runtime")
 @DisplayName("SignInputHelper")
 class SignInputHelperTest {
     @Order(1)
     @RegisterExtension
-    final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
+    final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
 
     @Order(2)
     @RegisterExtension
-    final PlayerControllerFixture playerController = PlayerControllerFixture.extension();
+    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
 
     @Order(3)
     @RegisterExtension
+    final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
+
+    @Order(4)
+    @RegisterExtension
+    final PlayerControllerFixture playerController = PlayerControllerFixture.extension();
+
+    @Order(5)
+    @RegisterExtension
     final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
 
+    // ── Lifecycle ─────────────────────────────────────────────────────────
 
-    @BeforeAll
-    static void bootstrap() {
-        MinecraftTestSupport.bootstrap();
+    @BeforeEach
+    void registerSignManager() {
+        SignManager.cancelPending();
+        eventBus.register(new SignManager());
     }
 
     @AfterEach
     void clearPendingSigns() {
-        SignManagerTestBridge.clearPending();
+        SignManager.cancelPending();
     }
+
+    // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("ResolvedInput formatting")
@@ -172,13 +185,13 @@ class SignInputHelperTest {
                 assertEquals(Result.CONSUMED, helper.onButtonClicked(ContainerAction.LEFT));
                 assertEquals(1, playerController.playedSoundHolders().size());
                 manager.verifyNoInteractions();
-                assertEquals(0, SignManager.pendingCount());
+                assertTrue(SignManager.pendingLayout().isEmpty());
             }
         }
 
         @Test
-        @DisplayName("clicks trigger slot, queues SignLayout handler, sets sign text with closeAfter=true, and resets state on sign open")
-        void clicksTriggerQueuesSignAndSetsText() {
+        @DisplayName("clicks trigger slot, arms SignLayout handler, sets sign text with closeAfter=true, and resets state on sign open")
+        void clicksTriggerArmsSignAndSetsText() {
             StubContainer container = StubContainer.chest(4).put(16, ItemInfoFixtures.itemStack(Items.OAK_SIGN, "Custom Amount"));
             ContainerScreen screen = container.asContainerScreen();
             screenFixture.setCurrentScreen(screen, BazaarScreenType.BUY_ORDER_AMOUNT);
@@ -189,28 +202,30 @@ class SignInputHelperTest {
 
             try (MockedStatic<ContainerManager> manager = Mockito.mockStatic(ContainerManager.class);
                  MockedStatic<SignManager> signManager = Mockito.mockStatic(SignManager.class, Mockito.CALLS_REAL_METHODS)) {
+                AtomicReference<SignEditScreen> targetSign = new AtomicReference<>();
                 AtomicReference<String> typedText = new AtomicReference<>();
                 AtomicReference<Boolean> closeAfter = new AtomicReference<>();
-                signManager.when(() -> SignManager.setSignText(Mockito.anyString(), Mockito.anyBoolean()))
-                        .thenAnswer(inv -> {
-                            typedText.set(inv.getArgument(0, String.class));
-                            closeAfter.set(inv.getArgument(1, Boolean.class));
+                signManager.when(() -> SignManager.setSignText(Mockito.any(), Mockito.anyString(), Mockito.anyBoolean()))
+                        .thenAnswer(invocation -> {
+                            targetSign.set(invocation.getArgument(0, SignEditScreen.class));
+                            typedText.set(invocation.getArgument(1, String.class));
+                            closeAfter.set(invocation.getArgument(2, Boolean.class));
                             return null;
                         });
 
                 assertEquals(Result.CONSUMED, helper.onButtonClicked(ContainerAction.LEFT));
                 manager.verify(() -> ContainerManager.leftClick(16));
-                assertEquals(1, SignManager.pendingCount());
+                assertEquals(Optional.of(BuyOrderLayouts.CustomAmountSign.INSTANCE), SignManager.pendingLayout());
 
                 SignEditScreen sign = mock(SignEditScreen.class);
-                SignManagerTestBridge.dispatch(
-                        new SignOpenEvent(sign),
-                        new ScreenContext(sign, BazaarScreenType.BUY_ORDER_CUSTOM_AMOUNT_INPUT));
+                eventBus.post(new SignOpenEvent(
+                        sign, new ScreenContext(sign, BazaarScreenType.BUY_ORDER_CUSTOM_AMOUNT_INPUT)));
 
+                assertSame(sign, targetSign.get());
                 assertEquals("64.5", typedText.get());
                 assertEquals(Boolean.TRUE, closeAfter.get());
                 assertTrue(helper.getState().isEmpty());
-                assertEquals(0, SignManager.pendingCount());
+                assertTrue(SignManager.pendingLayout().isEmpty());
             }
         }
     }

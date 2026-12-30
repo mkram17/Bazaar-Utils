@@ -13,7 +13,6 @@
     "accessors.ToastInstanceAccessor",
     "compat.resourcefulconfig.OptionsMixin",
     "events.AbstractContainerScreenMixin",
-    "events.AbstractSignEditScreenMixin",
     "events.GuiMixin",
     "events.MultiPlayerGameModeMixin",
     "features.GuiGraphicsExtractorMixin",

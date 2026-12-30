@@ -1,194 +1,203 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.sign;
 
 import com.github.mkram17.bazaarutils.core.Priority;
-import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SignLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
+import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
-import java.util.Iterator;
+import java.time.Duration;
 import java.util.Optional;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.Function;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
-public class SignManager {
+/**
+ * Coordinates one-shot actions on the next opening {@link SignEditScreen} and writes/closes sign
+ * screens bound directly to their {@link SignEditScreen} instance.
+ *
+ * <p>At most one pending sign action exists at a time (last-write-wins): Minecraft can only open
+ * one sign screen at a time, and any new trigger supersedes a prior one. The pending slot is
+ * cleared immediately on sign open (whether matched, mismatched, or throwing), on navigating to
+ * any non-sign screen, on profile change or server disconnect, and after {@link #HANDLER_TTL_NANOS}
+ * as a backstop if the player closes the triggering container and walks away.
+ */
+@BazaarUtilsModule
+public final class SignManager {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SignManager.class);
+
     private static final @NotNull ErrorSource.Scope ERRORS =
             ErrorSource.scopeIds("gui/sign", DebugDumpTopic.id("screen/history"));
-    /**
-     * How long a queued handler stays eligible for the next sign.
-     *
-     * <p>Expiry rather than clearing on container close: the chest closing is the same server-side
-     * transition that opens the sign, so a close-triggered clear races the very sign open it is
-     * meant to serve. SkyblockAPI posts {@code ContainerCloseEvent} a tick behind the clientbound
-     * close packet, which usually puts it after the sign open — but only usually.
-     */
-    private static final long HANDLER_TTL_MILLIS = 5_000L;
-
-    /** Handlers queued for the next matching sign open; drained by {@link SignQueueDispatcher} in order. */
-    private static final Queue<PendingHandler> PENDING = new ConcurrentLinkedQueue<>();
 
     /**
-     * Queues a handler for the next sign that matches {@code expectedLayout}. Non-matching
-     * signs leave this handler queued until a matching sign opens or {@link #HANDLER_TTL_MILLIS}
-     * elapses. Return {@link Result#CONSUMED} once you've claimed the sign so nothing else queued
-     * fires on it.
+     * Backstop TTL if the player closes the triggering container ({@code next == null}) without
+     * opening another screen. Clearing on {@code next == null} is avoided because a container-close
+     * packet can precede the sign-open packet it is meant to serve.
      */
-    public static void runOnNextSignOpen(
+    private static final long HANDLER_TTL_NANOS = Duration.ofSeconds(5).toNanos();
+
+    private static final AtomicReference<@Nullable PendingSign> PENDING = new AtomicReference<>();
+
+    /**
+     * Arms a one-shot callback for the next {@link SignEditScreen} that matches
+     * {@code expectedLayout}, replacing any previously armed action.
+     */
+    public static void onNextSignOpen(
             @NotNull SignLayout<?> expectedLayout,
-            @NotNull Function<SignOpenEvent, Result> handler) {
-        PENDING.removeIf(PendingHandler::isExpired);
-        PENDING.add(PendingHandler.of(expectedLayout, handler));
+            @NotNull Consumer<SignEditScreen> onOpen) {
+        PENDING.set(PendingSign.of(expectedLayout, onOpen));
     }
 
-    public static int pendingCount() {
-        return (int) PENDING.stream().filter(handler -> !handler.isExpired()).count();
+    /** Clears any armed pending sign action. */
+    public static void cancelPending() {
+        PENDING.set(null);
     }
 
-    /** Updates four sign lines on the client thread, retrying briefly if no sign is available. */
-    public static void setSignText(@NotNull String text, boolean closeAfter) {
-        setSignTextInternal(text, closeAfter, 5);
+    /** Returns the layout of the currently armed, unexpired pending sign action, if any. */
+    public static @NotNull Optional<SignLayout<?>> pendingLayout() {
+        PendingSign current = PENDING.get();
+        if (current == null) return Optional.empty();
+        if (current.isExpired()) {
+            PENDING.compareAndSet(current, null);
+            return Optional.empty();
+        }
+        return Optional.of(current.expectedLayout());
     }
 
-    public static void closeSign() {
+    /**
+     * Writes up to four newline-delimited lines synchronously onto {@code sign}, restoring its
+     * active cursor row, and optionally schedules {@link #closeSign(SignEditScreen)}.
+     */
+    public static void setSignText(@NotNull SignEditScreen sign, @NotNull String text, boolean closeAfter) {
         try {
-            LOG.debug("Closing sign");
+            AbstractSignEditScreenAccessor accessor = (AbstractSignEditScreenAccessor) sign;
+            String[] lines = text.split("\n", 4);
+            int originalRow = accessor.bazaarutils$getLine();
 
-            syncSignScreen();
+            for (int i = 0; i < 4; i++) {
+                accessor.bazaarutils$setLine(i);
+                accessor.bazaarutils$setMessage(i < lines.length ? lines[i] : "");
+            }
 
-            ScreenManager.getInstance().current()
-                    .map(ScreenContext::screen)
-                    .ifPresentOrElse(
-                            screen -> Minecraft.getInstance().execute(screen::onClose),
-                            () -> LOG.warn("Error closing sign: not in a sign screen")
-                    );
-        } catch (Exception e) {
+            accessor.bazaarutils$setLine(originalRow);
+
+            if (closeAfter) {
+                closeSign(sign);
+            }
+        } catch (Exception exception) {
             PlayerChat.error(
                     LOG,
-                    ERRORS.of("close"),
-                    "Unknown error while closing sign",
-                    e,
-                    ErrorReport.create());
+                    ERRORS.of("set_text"),
+                    "Error executing sign text update",
+                    exception,
+                    ErrorReport.create().field("text", text).field("closeAfter", closeAfter));
         }
     }
 
-    static void dispatch(@NotNull SignOpenEvent event, @NotNull ScreenContext context) {
-        Iterator<PendingHandler> iterator = PENDING.iterator();
-        while (iterator.hasNext()) {
-            PendingHandler pending = iterator.next();
-            if (pending.isExpired()) {
-                iterator.remove();
-                continue;
-            }
-            if (!pending.expectedLayout().matches(context)) {
-                continue;
-            }
-
-            iterator.remove();
-            if (!pending.handler().apply(event).propagate()) {
-                // Claiming the sign also discards the rest: they were queued for a different one.
-                PENDING.clear();
-                break;
-            }
-        }
-    }
-
-    static void clearPending() {
-        PENDING.clear();
-    }
-
-    private static void setSignTextInternal(@NotNull String text, boolean closeAfter, int attemptsLeft) {
-        if (attemptsLeft <= 0) {
-            LOG.warn("Failed to set sign text: max attempts reached.");
-
-            return;
-        }
-
-        Minecraft.getInstance().execute(() -> {
-            syncSignScreen();
-
-            Optional<ScreenContext> context = ScreenManager.getInstance().current();
-
-            if (context.isEmpty() || !(context.get().screen() instanceof SignEditScreen)) {
-                TickScheduler.schedule(4, () -> setSignTextInternal(text, closeAfter, attemptsLeft - 1));
+    /**
+     * Schedules {@link SignEditScreen#onClose()} on the next client event-loop turn, guarded by
+     * identity against {@code sign} so it neither re-enters screen-open dispatch nor closes a
+     * different sign.
+     */
+    public static void closeSign(@NotNull SignEditScreen sign) {
+        try {
+            Minecraft client = Minecraft.getInstance();
+            if (client == null) {
+                LOG.warn("Error closing sign: client unavailable");
 
                 return;
             }
 
-            try {
-                AbstractSignEditScreenAccessor signScreen = (AbstractSignEditScreenAccessor) context.get().screen();
-                String[] lines = text.split("\n", 4);
-                int originalRow = signScreen.bazaarutils$getLine();
-
-                for (int i = 0; i < 4; i++) {
-                    signScreen.bazaarutils$setLine(i);
-                    signScreen.bazaarutils$setMessage(i < lines.length ? lines[i] : "");
+            LOG.debug("Scheduling close for sign {}", ScreenContext.idOf(sign));
+            client.schedule(() -> {
+                if (client.gui != null && client.gui.screen() == sign) {
+                    sign.onClose();
                 }
-
-                signScreen.bazaarutils$setLine(originalRow);
-
-                if (closeAfter) closeSign();
-            } catch (Exception exception) {
-                PlayerChat.error(
-                        LOG,
-                        ERRORS.of("set_text"),
-                        "Error executing sign text update",
-                        exception,
-                        ErrorReport.create().field("text", text).field("closeAfter", closeAfter));
-            }
-        });
-    }
-
-    private static void syncSignScreen() {
-        ScreenManager.getScreen(SignEditScreen.class).ifPresent(live -> {
-            boolean outOfSync = ScreenManager.getInstance().current()
-                    .map(context -> context.screen() != live)
-                    .orElse(true);
-
-            if (outOfSync) ScreenManager.getInstance().setCurrentScreen(live);
-        });
-    }
-
-    private record PendingHandler(
-            @NotNull SignLayout<?> expectedLayout,
-            @NotNull Function<SignOpenEvent, Result> handler,
-            long expiresAtMillis) {
-        static @NotNull PendingHandler of(
-                @NotNull SignLayout<?> expectedLayout,
-                @NotNull Function<SignOpenEvent, Result> handler) {
-            return new PendingHandler(expectedLayout, handler, System.currentTimeMillis() + HANDLER_TTL_MILLIS);
-        }
-
-        boolean isExpired() {
-            return System.currentTimeMillis() > expiresAtMillis;
+            });
+        } catch (Exception exception) {
+            PlayerChat.error(
+                    LOG,
+                    ERRORS.of("close"),
+                    "Unknown error while closing sign",
+                    exception,
+                    ErrorReport.create());
         }
     }
 
-    @BazaarUtilsModule
-    public static final class SignQueueDispatcher {
+    // ── Event Lifecycle ───────────────────────────────────────────────────────
 
-        @Subscription(priority = Priority.FIRST)
-        private void onSignOpen(@NotNull SignOpenEvent event) {
-            ScreenContext context = ScreenManager.getInstance()
+    @Subscription(priority = Priority.NORMAL)
+    private void onScreenChange(@NotNull ScreenChangeEvent.Pre event) {
+        Screen next = event.getNewScreen();
+        if (next != null && !(next instanceof SignEditScreen)) {
+            PENDING.set(null);
+        }
+    }
+
+    @Subscription(priority = Priority.FIRST)
+    private void onSignOpen(@NotNull SignOpenEvent event) {
+        PendingSign pending = PENDING.getAndSet(null);
+        if (pending == null || pending.isExpired()) {
+            return;
+        }
+
+        ScreenContext context = event.getScreenContext();
+        if (context == null) {
+            context = ScreenManager.getInstance()
                     .find(event.getScreen())
                     .orElseGet(() -> new ScreenContext(
                             event.getScreen(),
                             ScreenManager.matchType(event.getScreen()).orElse(null)));
-            dispatch(event, context);
+        }
+
+        if (!pending.expectedLayout().matches(context)) {
+            LOG.debug("Discarded pending sign action for {} — opened sign matched {}",
+                    pending.expectedLayout().getScreen().name(),
+                    context.type().map(Object::toString).orElse("unmatched"));
+
+            return;
+        }
+
+        pending.onOpen().accept(event.getScreen());
+    }
+
+    @Subscription(priority = Priority.FIRST)
+    private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+        PENDING.set(null);
+    }
+
+    @Subscription(priority = Priority.HIGH)
+    private void onServerDisconnect(@NotNull ServerDisconnectEvent ignored) {
+        PENDING.set(null);
+    }
+
+    private record PendingSign(
+            @NotNull SignLayout<?> expectedLayout,
+            @NotNull Consumer<SignEditScreen> onOpen,
+            long expiresAtNanos) {
+        static @NotNull PendingSign of(
+                @NotNull SignLayout<?> expectedLayout,
+                @NotNull Consumer<SignEditScreen> onOpen) {
+            return new PendingSign(expectedLayout, onOpen, System.nanoTime() + HANDLER_TTL_NANOS);
+        }
+
+        boolean isExpired() {
+            return System.nanoTime() - expiresAtNanos > 0L;
         }
     }
 }

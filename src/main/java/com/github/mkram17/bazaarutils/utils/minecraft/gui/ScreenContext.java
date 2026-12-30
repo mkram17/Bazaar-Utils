@@ -20,6 +20,14 @@ public final class ScreenContext {
         return screen;
     }
 
+    public @NotNull String id() {
+        return idOf(screen);
+    }
+
+    public static @NotNull String idOf(@NotNull Screen screen) {
+        return String.format("%08x", System.identityHashCode(screen));
+    }
+
     public @NotNull Optional<ScreenType> type() {
         return Optional.ofNullable(type);
     }
