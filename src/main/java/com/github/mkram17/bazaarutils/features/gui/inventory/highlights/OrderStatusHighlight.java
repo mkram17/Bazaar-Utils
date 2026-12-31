@@ -37,6 +37,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 
 @ItemModifier
 public class OrderStatusHighlight implements LoreModifier, SlotHighlight, DebuggableItemModifier {
@@ -79,8 +80,9 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     }
 
     @Override
-    public Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot) {
-        return resolve(stack, slot).flatMap(ResolvedOrder::highlight).map(HighlightState::color);
+    public OptionalInt highlightColor(ItemStack stack, @Nullable Slot slot) {
+        var highlight = resolve(stack, slot).flatMap(ResolvedOrder::highlight).orElse(null);
+        return highlight != null ? OptionalInt.of(highlight.color()) : OptionalInt.empty();
     }
 
     @Override

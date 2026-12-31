@@ -21,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -138,18 +139,18 @@ public final class StubModifier implements AbstractItemModifier {
     }
 
     @Override
-    public @NotNull Optional<Integer> borderColor(@NotNull ItemStack stack, @Nullable Slot slot) {
-        return Optional.ofNullable(borderColor);
+    public @NotNull OptionalInt borderColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+        return borderColor != null ? OptionalInt.of(borderColor) : OptionalInt.empty();
     }
 
     @Override
-    public @NotNull Optional<Integer> backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
-        return Optional.ofNullable(backgroundColor);
+    public @NotNull OptionalInt backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+        return backgroundColor != null ? OptionalInt.of(backgroundColor) : OptionalInt.empty();
     }
 
     @Override
-    public @NotNull Optional<Integer> foregroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
-        return Optional.ofNullable(foregroundColor);
+    public @NotNull OptionalInt foregroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+        return foregroundColor != null ? OptionalInt.of(foregroundColor) : OptionalInt.empty();
     }
 
     @Override

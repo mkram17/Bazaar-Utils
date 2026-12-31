@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import java.util.Optional;
+import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,13 +26,13 @@ class SlotHighlightTest {
     @EnumSource(SlotHighlight.HighlightStyle.class)
     @DisplayName("routes highlight color strictly to the configured channel")
     void routesColorToConfiguredChannel(SlotHighlight.HighlightStyle style) {
-        SlotHighlight highlight = stub(style, Optional.of(HIGHLIGHT_COLOR));
+        SlotHighlight highlight = stub(style, OptionalInt.of(HIGHLIGHT_COLOR));
 
-        assertEquals(style == SlotHighlight.HighlightStyle.BACKGROUND ? Optional.of(HIGHLIGHT_COLOR) : Optional.empty(),
+        assertEquals(style == SlotHighlight.HighlightStyle.BACKGROUND ? OptionalInt.of(HIGHLIGHT_COLOR) : OptionalInt.empty(),
                 highlight.backgroundColor(null, null));
-        assertEquals(style == SlotHighlight.HighlightStyle.FOREGROUND ? Optional.of(HIGHLIGHT_COLOR) : Optional.empty(),
+        assertEquals(style == SlotHighlight.HighlightStyle.FOREGROUND ? OptionalInt.of(HIGHLIGHT_COLOR) : OptionalInt.empty(),
                 highlight.foregroundColor(null, null));
-        assertEquals(style == SlotHighlight.HighlightStyle.BORDER ? Optional.of(HIGHLIGHT_COLOR) : Optional.empty(),
+        assertEquals(style == SlotHighlight.HighlightStyle.BORDER ? OptionalInt.of(HIGHLIGHT_COLOR) : OptionalInt.empty(),
                 highlight.borderColor(null, null));
     }
 
@@ -40,14 +40,14 @@ class SlotHighlightTest {
     @EnumSource(SlotHighlight.HighlightStyle.class)
     @DisplayName("returns empty on all channels when highlightColor is empty")
     void returnsEmptyWhenColorAbsent(SlotHighlight.HighlightStyle style) {
-        SlotHighlight highlight = stub(style, Optional.empty());
+        SlotHighlight highlight = stub(style, OptionalInt.empty());
 
         assertTrue(highlight.backgroundColor(null, null).isEmpty());
         assertTrue(highlight.foregroundColor(null, null).isEmpty());
         assertTrue(highlight.borderColor(null, null).isEmpty());
     }
 
-    private static SlotHighlight stub(SlotHighlight.HighlightStyle style, Optional<Integer> color) {
+    private static SlotHighlight stub(SlotHighlight.HighlightStyle style, OptionalInt color) {
         return new SlotHighlight() {
             @Override
             public boolean isEnabled() {
@@ -65,7 +65,7 @@ class SlotHighlightTest {
             }
 
             @Override
-            public Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot) {
+            public OptionalInt highlightColor(ItemStack stack, @Nullable Slot slot) {
                 return color;
             }
 

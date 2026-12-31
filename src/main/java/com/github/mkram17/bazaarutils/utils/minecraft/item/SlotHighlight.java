@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Sub-interface for modifiers whose only visual effect is colourizing the slot.
@@ -32,22 +32,22 @@ public interface SlotHighlight extends AbstractItemModifier {
         return ModifyIndicator.IndicatorPlacement.NAME_PREFIX;
     }
 
-    Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot);
+    OptionalInt highlightColor(ItemStack stack, @Nullable Slot slot);
 
     HighlightStyle getHighlightStyle();
 
     @Override
-    default Optional<Integer> backgroundColor(ItemStack stack, @Nullable Slot slot) {
-        return getHighlightStyle() == HighlightStyle.BACKGROUND ? highlightColor(stack, slot) : Optional.empty();
+    default OptionalInt backgroundColor(ItemStack stack, @Nullable Slot slot) {
+        return getHighlightStyle() == HighlightStyle.BACKGROUND ? highlightColor(stack, slot) : OptionalInt.empty();
     }
 
     @Override
-    default Optional<Integer> foregroundColor(ItemStack stack, @Nullable Slot slot) {
-        return getHighlightStyle() == HighlightStyle.FOREGROUND ? highlightColor(stack, slot) : Optional.empty();
+    default OptionalInt foregroundColor(ItemStack stack, @Nullable Slot slot) {
+        return getHighlightStyle() == HighlightStyle.FOREGROUND ? highlightColor(stack, slot) : OptionalInt.empty();
     }
 
     @Override
-    default Optional<Integer> borderColor(ItemStack stack, @Nullable Slot slot) {
-        return getHighlightStyle() == HighlightStyle.BORDER ? highlightColor(stack, slot) : Optional.empty();
+    default OptionalInt borderColor(ItemStack stack, @Nullable Slot slot) {
+        return getHighlightStyle() == HighlightStyle.BORDER ? highlightColor(stack, slot) : OptionalInt.empty();
     }
 }

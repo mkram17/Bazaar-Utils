@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalInt;
 
 @ItemModifier
 public class InstantSellHighlight implements SlotHighlight, DebuggableItemModifier {
@@ -56,8 +56,8 @@ public class InstantSellHighlight implements SlotHighlight, DebuggableItemModifi
     }
 
     @Override
-    public Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot) {
-        return Optional.of(InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_COLOR);
+    public OptionalInt highlightColor(ItemStack stack, @Nullable Slot slot) {
+        return OptionalInt.of(InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_COLOR);
     }
 
     @Override

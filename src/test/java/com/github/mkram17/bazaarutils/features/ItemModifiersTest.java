@@ -69,6 +69,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
@@ -801,8 +802,8 @@ class ItemModifiersTest {
                     seenContext.set(context);
                     return true;
                 }
-                @Override public @NotNull Optional<Integer> backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
-                    return Optional.of(0xFF123456);
+                @Override public @NotNull OptionalInt backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+                    return OptionalInt.of(0xFF123456);
                 }
             };
         }
