@@ -121,7 +121,7 @@ class ItemModifiersTest {
         LocalPlayer player = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
         when(player.getInventory()).thenReturn(playerInventory);
         profileSession.setLocalPlayer(player);
-        eventBus.register(new ItemModifiers(List.of()));
+        eventBus.register(new ItemModifiers(List.of(), List.of()));
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────

@@ -338,7 +338,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
                             BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE)));
             ordersOnlyDisabled.enabled = false;
 
-            eventBus.register(new ItemModifiers(List.of()));
+            eventBus.register(new ItemModifiers(List.of(), List.of()));
             modifierRegistry.setStaticModifiers(mainOnlyEnabled, ordersOnlyDisabled);
 
             loadContainer(scene);

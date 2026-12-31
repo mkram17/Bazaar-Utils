@@ -308,7 +308,7 @@ class OrderCoopHighlightTest {
         @Test
         @DisplayName("gives Priority.HIGH OrderCoopHighlight first-wins on shared channel while preserving status lore and SelfInCoop styling")
         void prioritizesCoopHighlightOnSharedChannelWithoutAffectingSelfOrLore() {
-            eventBus.register(new ItemModifiers(List.of()));
+            eventBus.register(new ItemModifiers(List.of(), List.of()));
             OrderStatusHighlight statusHighlight = new OrderStatusHighlight();
             // Register OrderStatusHighlight as static and OrderCoopHighlight dynamically to exercise priority sorting.
             modifierRegistry.setStaticModifiers(statusHighlight);
