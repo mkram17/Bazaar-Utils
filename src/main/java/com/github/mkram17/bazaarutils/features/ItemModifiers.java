@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractContainerScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -206,6 +207,8 @@ public class ItemModifiers implements OnModuleInit {
             if (result.acted()) applied.add(modifier);
             if (!result.propagate()) break;
         }
+
+        if (BUConfig.MODIFY_INDICATOR == ModifyIndicator.DISABLED) return;
 
         List<AbstractItemModifier> standardModifiers = modifiersFor(stack);
         if (applied.isEmpty() && standardModifiers.isEmpty()) return;
@@ -530,6 +533,19 @@ public class ItemModifiers implements OnModuleInit {
 
     private static @NotNull TooltipTarget resolveTooltipTarget(@NotNull ItemStack stack, @Nullable ScreenContext context) {
         if (context != null && context.screen() instanceof AbstractContainerScreen<?> containerScreen) {
+            if (containerScreen instanceof AbstractContainerScreenAccessor accessor) {
+                Slot hovered = accessor.bazaarutils$getHoveredSlot();
+                if (hovered != null && hovered.hasItem()) {
+                    ItemStack item = hovered.getItem();
+                    if (item == stack || VisualItemAccessorKt.getVisualItem(item) == stack) {
+                        SlotZone zone = SlotZone.of(hovered, hovered.index);
+                        if (zone.isSlot()) {
+                            return new TooltipTarget(zone, hovered, item);
+                        }
+                    }
+                }
+            }
+
             for (Slot slot : containerScreen.getMenu().slots) {
                 if (!slot.hasItem()) continue;
 

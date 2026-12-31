@@ -24,6 +24,9 @@ public interface AbstractContainerScreenAccessor {
     @Accessor("topPos")
     int bazaarutils$getTopPos();
 
+    @Accessor("hoveredSlot")
+    @Nullable Slot bazaarutils$getHoveredSlot();
+
     @Invoker("slotClicked")
     void bazaarutils$invokeSlotClicked(@Nullable Slot slot, int slotId, int button, @NotNull ContainerInput actionType);
 }
