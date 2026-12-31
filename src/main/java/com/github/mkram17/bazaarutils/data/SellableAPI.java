@@ -37,6 +37,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.google.common.collect.MapMaker;
+import it.unimi.dsi.fastutil.objects.Reference2IntMap;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -51,7 +53,6 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -200,7 +201,8 @@ public final class SellableAPI implements ScreenConstrained {
     private static @NotNull List<TargetEntry> captureTargets(@NotNull Map<ItemStack, TransactionType> targets) {
         if (targets.isEmpty()) return List.of();
 
-        IdentityHashMap<ItemStack, Integer> slotByStack = new IdentityHashMap<>();
+        Reference2IntMap<ItemStack> slotByStack = new Reference2IntOpenHashMap<>();
+        slotByStack.defaultReturnValue(-1);
         var player = Minecraft.getInstance().player;
         if (player != null) {
             var inventory = player.getInventory();
@@ -218,7 +220,7 @@ public final class SellableAPI implements ScreenConstrained {
             TransactionType txType = entry.getValue();
             if (stack == null || txType == null) continue;
 
-            int slot = slotByStack.getOrDefault(stack, -1);
+            int slot = slotByStack.getInt(stack);
             String productId = ProductInfo.fromItemStack(stack).map(ProductInfo::getProductId).orElse("UNKNOWN");
             String displayName = Util.stripFormatCodes(stack.getHoverName().getString());
             captured.add(new TargetEntry(slot, productId, displayName, stack.getCount(), txType));

@@ -41,6 +41,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -627,7 +628,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         if (entries.isEmpty()) return new ProductMatch(productId, storedById, projectedById, Map.of(), Int2ObjectMaps.emptyMap());
 
         var bySlot = entries.stream().sorted(Comparator.comparingInt(entry -> entry.item().slotIndex())).toList();
-        var slotRank = new IdentityHashMap<ParsedPageOrder, Integer>(bySlot.size());
+        var slotRank = new Reference2IntOpenHashMap<ParsedPageOrder>(bySlot.size());
         for (int i = 0; i < bySlot.size(); i++) slotRank.put(bySlot.get(i), i);
 
         var sorted = entries.stream()
@@ -656,7 +657,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
                 observedById.put(candidate.id(), reconciled);
             } else {
-                long placedAt = resolvePlacedAt(entry, origin, bySlot.size() - 1 - slotRank.get(entry));
+                long placedAt = resolvePlacedAt(entry, origin, bySlot.size() - 1 - slotRank.getInt(entry));
                 Order synthesized = buildObservedOrder(entry, placedAt, entry.expiresAt(), origin);
                 observedById.put(synthesized.id(), synthesized);
             }
