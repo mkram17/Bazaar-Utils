@@ -95,6 +95,27 @@ class CommandSuggestionProviderTest {
     @DisplayName("Layered suggestion provider")
     class LayeredProvider {
         @Test
+        @DisplayName("returns empty suggestions when constructed with no providers")
+        void returnsEmptyWhenNoProviders() throws CommandSyntaxException {
+            var layered = LayeredSuggestionProvider.of();
+
+            var result = layered.getSuggestions(null, new SuggestionsBuilder("/bu ", 4)).join();
+
+            assertTrue(result.isEmpty());
+        }
+
+        @Test
+        @DisplayName("delegates directly to a single provider without wrapping its future")
+        void delegatesDirectlyForSingleProvider() throws CommandSyntaxException {
+            var direct = new SuggestionsBuilder("/bu ", 4).suggest("orders").buildFuture();
+            var layered = LayeredSuggestionProvider.of((context, builder) -> direct);
+
+            var returned = layered.getSuggestions(null, new SuggestionsBuilder("/bu ", 4));
+
+            assertSame(direct, returned);
+        }
+
+        @Test
         @DisplayName("merges suggestions from child providers at the builder start offset")
         void mergesSuggestionsAtBuilderStartOffset() throws CommandSyntaxException {
             var p1 = IterableSuggestionProvider.of(() -> List.of("alpha", "gamma"), Function.identity());

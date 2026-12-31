@@ -34,15 +34,21 @@ public final class LayeredSuggestionProvider implements CommandSuggestionProvide
             CommandContext<FabricClientCommandSource> context,
             SuggestionsBuilder builder
     ) throws CommandSyntaxException {
+        if (providers.isEmpty()) return Suggestions.empty();
+        if (providers.size() == 1) return providers.getFirst().getSuggestions(context, builder);
+
         List<CompletableFuture<Suggestions>> futures = new ArrayList<>(providers.size());
         for (SuggestionProvider<FabricClientCommandSource> provider : providers) {
             futures.add(provider.getSuggestions(context, builder.createOffset(builder.getStart())));
         }
 
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
-                .thenApply(ignored -> Suggestions.merge(
-                        builder.getInput(),
-                        futures.stream().map(CompletableFuture::join).toList()
-                ));
+                .thenApply(ignored -> {
+                    List<Suggestions> results = new ArrayList<>(futures.size());
+                    for (CompletableFuture<Suggestions> future : futures) {
+                        results.add(future.join());
+                    }
+                    return Suggestions.merge(builder.getInput(), results);
+                });
     }
 }
