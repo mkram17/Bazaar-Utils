@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.processor.module.BindingModel.ExplicitDepe
 import com.google.common.graph.EndpointPair;
 import com.google.common.graph.Graphs;
 import com.google.common.graph.MutableGraph;
+import org.jspecify.annotations.NullMarked;
 
 import javax.annotation.processing.Messager;
 import javax.tools.Diagnostic;
@@ -21,6 +22,7 @@ import java.util.PriorityQueue;
 import java.util.Set;
 
 /** Guava DAG validation (Tarjan SCC cycles, transitive phase monotonicity, redundant edges) and Kahn sort. */
+@NullMarked
 final class BindingGraphValidator {
     private final Messager messager;
 
@@ -114,7 +116,7 @@ final class BindingGraphValidator {
             BindingNode current = ready.poll();
             sorted.add(current);
             for (BindingNode successor : graph.successors(current)) {
-                int updated = remainingInDegree.compute(successor, (ignored, count) -> count - 1);
+                int updated = remainingInDegree.merge(successor, -1, Integer::sum);
                 if (updated == 0) {
                     ready.add(successor);
                 }

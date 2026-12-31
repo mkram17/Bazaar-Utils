@@ -12,8 +12,8 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
 import java.util.Optional;
@@ -32,6 +32,7 @@ import java.util.OptionalInt;
  *       {@link InteractionSource#EXTERNAL} dispatches uniformly.</li>
  * </ul>
  */
+@NullMarked
 public abstract sealed class ContainerActionEvent extends SkyBlockEvent implements ScreenScoped
         permits ContainerActionEvent.Pre, ContainerActionEvent.Post {
     private final @Nullable ScreenContext screenContext;
@@ -45,9 +46,9 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
         return screenContext;
     }
 
-    public abstract @NotNull ContainerInteraction getInteraction();
+    public abstract ContainerInteraction getInteraction();
 
-    public @NotNull ContainerAction getAction() {
+    public ContainerAction getAction() {
         return getInteraction().action();
     }
 
@@ -59,15 +60,15 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
         return getInteraction().slotId();
     }
 
-    public @NotNull SlotZone getZone() {
+    public SlotZone getZone() {
         return getInteraction().zone();
     }
 
-    public @NotNull ItemStack getItem() {
+    public ItemStack getItem() {
         return getInteraction().item();
     }
 
-    public @NotNull InteractionSource getSource() {
+    public InteractionSource getSource() {
         return getInteraction().source();
     }
 
@@ -75,11 +76,11 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
         return getInteraction().doubleClickBurst();
     }
 
-    public @NotNull OptionalInt getContainerSlot() {
+    public OptionalInt getContainerSlot() {
         return getInteraction().containerSlot();
     }
 
-    public @NotNull Optional<ItemInfo> toItemInfo() {
+    public Optional<ItemInfo> toItemInfo() {
         return getInteraction().toItemInfo();
     }
 
@@ -89,21 +90,21 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
      */
     @Getter
     public static final class Pre extends ContainerActionEvent implements SkyBlockEvent.Cancellable {
-        private final @NotNull AbstractContainerScreen<?> screen;
-        private final @NotNull ContainerInteraction original;
-        private @NotNull ContainerInteraction interaction;
+        private final AbstractContainerScreen<?> screen;
+        private final ContainerInteraction original;
+        private ContainerInteraction interaction;
 
         public Pre(
-                @NotNull AbstractContainerScreen<?> screen,
+                AbstractContainerScreen<?> screen,
                 @Nullable ScreenContext screenContext,
-                @NotNull ContainerInteraction interaction) {
+                ContainerInteraction interaction) {
             super(screenContext);
             this.screen = screen;
             this.original = interaction;
             this.interaction = interaction;
         }
 
-        public void remap(@NotNull ContainerAction newAction) {
+        public void remap(ContainerAction newAction) {
             this.interaction = this.interaction.withAction(newAction);
         }
 
@@ -115,7 +116,7 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
             this.interaction = this.interaction.withSlot(resolveSlot(screen, newMenuSlotId), newMenuSlotId);
         }
 
-        public void remap(int newMenuSlotId, @NotNull ContainerAction newAction) {
+        public void remap(int newMenuSlotId, ContainerAction newAction) {
             remapSlot(newMenuSlotId);
             remap(newAction);
         }
@@ -124,7 +125,7 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
             return !this.interaction.equals(this.original);
         }
 
-        private static @Nullable Slot resolveSlot(@NotNull AbstractContainerScreen<?> screen, int menuSlotId) {
+        private static @Nullable Slot resolveSlot(AbstractContainerScreen<?> screen, int menuSlotId) {
             if (menuSlotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE) {
                 return null;
             }
@@ -142,9 +143,9 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
      */
     @Getter
     public static final class Post extends ContainerActionEvent {
-        private final @NotNull ContainerInteraction interaction;
+        private final ContainerInteraction interaction;
 
-        public Post(@Nullable ScreenContext screenContext, @NotNull ContainerInteraction interaction) {
+        public Post(@Nullable ScreenContext screenContext, ContainerInteraction interaction) {
             super(screenContext);
             this.interaction = interaction;
         }

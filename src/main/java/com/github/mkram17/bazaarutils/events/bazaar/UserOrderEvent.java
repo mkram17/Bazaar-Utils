@@ -6,7 +6,7 @@ import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import lombok.Getter;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
 /**
@@ -21,6 +21,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
  * profile," so the same event can now legitimately be fired for a known
  * position other than whichever one is being played.
  */
+@NullMarked
 public sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScoped permits
         UserOrderEvent.Placed,
         UserOrderEvent.PartiallyFilled,
@@ -31,22 +32,20 @@ public sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScope
         UserOrderEvent.Flipped {
     /** The order's state after the change this event reports. */
     @Getter
-    @NotNull
     private final Order order;
 
     /** Which profile's storage this mutation happened in. */
     @Getter
-    @NotNull
     private final ProfileKey profileKey;
 
-    protected UserOrderEvent(@NotNull Order order, @NotNull ProfileKey profileKey) {
+    protected UserOrderEvent(Order order, ProfileKey profileKey) {
         this.order = order;
         this.profileKey = profileKey;
     }
 
     /** A new order entered storage — either placed by the player or synthesized from an untracked observation. */
     public static final class Placed extends UserOrderEvent {
-        public Placed(@NotNull Order order, @NotNull ProfileKey profileKey) {
+        public Placed(Order order, ProfileKey profileKey) {
             super(order, profileKey);
         }
     }
@@ -57,7 +56,7 @@ public sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScope
         @Getter
         private final int filledDelta;
 
-        public PartiallyFilled(@NotNull Order order, int filledDelta, @NotNull ProfileKey profileKey) {
+        public PartiallyFilled(Order order, int filledDelta, ProfileKey profileKey) {
             super(order, profileKey);
             this.filledDelta = filledDelta;
         }
@@ -65,7 +64,7 @@ public sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScope
 
     /** An order finished filling — {@link Order#status()} is {@link OrderStatus.Filled}. */
     public static final class Filled extends UserOrderEvent {
-        public Filled(@NotNull Order order, @NotNull ProfileKey profileKey) {
+        public Filled(Order order, ProfileKey profileKey) {
             super(order, profileKey);
         }
     }
@@ -82,7 +81,7 @@ public sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScope
         @Getter
         private final int claimedDelta;
 
-        public Claimed(@NotNull Order order, int claimedDelta, @NotNull ProfileKey profileKey) {
+        public Claimed(Order order, int claimedDelta, ProfileKey profileKey) {
             super(order, profileKey);
             this.claimedDelta = claimedDelta;
         }
@@ -90,7 +89,7 @@ public sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScope
 
     /** An order was cancelled and left storage. */
     public static final class Cancelled extends UserOrderEvent {
-        public Cancelled(@NotNull Order order, @NotNull ProfileKey profileKey) {
+        public Cancelled(Order order, ProfileKey profileKey) {
             super(order, profileKey);
         }
     }
@@ -102,7 +101,7 @@ public sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScope
      * or to post the filled unclaimed volume to the other side of the book.
      */
     public static final class Expired extends UserOrderEvent {
-        public Expired(@NotNull Order order, @NotNull ProfileKey profileKey) {
+        public Expired(Order order, ProfileKey profileKey) {
             super(order, profileKey);
         }
     }
@@ -116,14 +115,13 @@ public sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScope
     public static final class Flipped extends UserOrderEvent {
         /** The sell offer synthesized from the flip's proceeds. */
         @Getter
-        @NotNull
         private final Order newOrder;
 
         /**
          * @param flipped  the buy order, already reflecting the claim the flip performed
          * @param newOrder the sell offer placed with the claimed proceeds
          */
-        public Flipped(@NotNull Order flipped, @NotNull Order newOrder, @NotNull ProfileKey profileKey) {
+        public Flipped(Order flipped, Order newOrder, ProfileKey profileKey) {
             super(flipped, profileKey);
             this.newOrder = newOrder;
         }

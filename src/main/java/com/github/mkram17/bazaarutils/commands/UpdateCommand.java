@@ -11,10 +11,11 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /** Client command ({@code /bu update [check|install|status]}) backed by {@link UpdateManager}. */
 @Command
+@NullMarked
 public final class UpdateCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "update";
@@ -23,15 +24,15 @@ public final class UpdateCommand implements BazaarUtilsCommand {
     public final Component description = Component.literal("Checks for, inspects, or installs Bazaar Utils updates.")
             .withStyle(ChatFormatting.GRAY);
 
-    private final @NotNull UpdateManager updateManager;
+    private final UpdateManager updateManager;
 
-    public UpdateCommand(@NotNull UpdateManager updateManager) {
+    public UpdateCommand(UpdateManager updateManager) {
         this.updateManager = updateManager;
     }
 
     @Override
-    public @NotNull LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(
-            @NotNull LiteralArgumentBuilder<FabricClientCommandSource> base
+    public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(
+            LiteralArgumentBuilder<FabricClientCommandSource> base
     ) {
         return base
                 .executes(context -> runCheck())

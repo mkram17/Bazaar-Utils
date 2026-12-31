@@ -5,8 +5,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,8 +17,9 @@ import java.util.List;
  * <p>Direct children of {@code /bu} return {@code null} from {@link #parentCommand()};
  * nested commands return their parent command's class.
  */
+@NullMarked
 public interface BazaarUtilsCommand {
-    @NotNull String getCommandName();
+    String getCommandName();
 
     default @Nullable Class<? extends BazaarUtilsCommand> parentCommand() {
         Command annotation = getClass().getAnnotation(Command.class);
@@ -37,22 +38,22 @@ public interface BazaarUtilsCommand {
         return true;
     }
 
-    default @NotNull Component getDescription() {
+    default Component getDescription() {
         return Component.empty();
     }
 
-    default @NotNull List<String> getAliases() {
+    default List<String> getAliases() {
         return List.of();
     }
 
-    default @NotNull LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(
-            @NotNull LiteralArgumentBuilder<FabricClientCommandSource> base
+    default LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(
+            LiteralArgumentBuilder<FabricClientCommandSource> base
     ) {
         return base;
     }
 
-    default @NotNull List<LiteralArgumentBuilder<FabricClientCommandSource>> getCommandBuilders(
-            @NotNull ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> childrenByParent
+    default List<LiteralArgumentBuilder<FabricClientCommandSource>> getCommandBuilders(
+            ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> childrenByParent
     ) {
         List<LiteralArgumentBuilder<FabricClientCommandSource>> builders = new ArrayList<>();
         List<BazaarUtilsCommand> subcommands = childrenByParent.get(getClass());
@@ -66,10 +67,10 @@ public interface BazaarUtilsCommand {
         return builders;
     }
 
-    private @NotNull LiteralArgumentBuilder<FabricClientCommandSource> buildLiteral(
-            @NotNull String name,
-            @NotNull List<BazaarUtilsCommand> subcommands,
-            @NotNull ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> childrenByParent
+    private LiteralArgumentBuilder<FabricClientCommandSource> buildLiteral(
+            String name,
+            List<BazaarUtilsCommand> subcommands,
+            ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> childrenByParent
     ) {
         LiteralArgumentBuilder<FabricClientCommandSource> literal = ClientCommands.literal(name);
 
@@ -83,14 +84,14 @@ public interface BazaarUtilsCommand {
         return built.requires(source -> shouldRegister() && customRequirement.test(source));
     }
 
-    static @NotNull List<BazaarUtilsCommand> topLevel(@NotNull List<BazaarUtilsCommand> allCommands) {
+    static List<BazaarUtilsCommand> topLevel(List<BazaarUtilsCommand> allCommands) {
         return allCommands.stream()
                 .filter(command -> command.parentCommand() == null)
                 .toList();
     }
 
-    static @NotNull ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> indexChildren(
-            @NotNull List<BazaarUtilsCommand> allCommands
+    static ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> indexChildren(
+            List<BazaarUtilsCommand> allCommands
     ) {
         ImmutableListMultimap.Builder<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> builder =
                 ImmutableListMultimap.builder();

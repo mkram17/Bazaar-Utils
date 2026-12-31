@@ -12,6 +12,8 @@ import com.github.mkram17.bazaarutils.processor.module.BindingModel.Phase;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.ResolvedBindingAnnotation;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.SingleBinding;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.StaticMethodBinding;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import javax.annotation.processing.Messager;
 import javax.lang.model.element.AnnotationMirror;
@@ -39,6 +41,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Extracts, validates, and resolves {@code @BazaarUtilsBinding} stereotypes, declarations, and parameters. */
+@NullMarked
 final class BindingExtractor {
     private static final String SUBSCRIPTION_ANNOTATION = "tech.thatgravyboat.skyblockapi.api.events.base.Subscription";
     private static final int MAX_STEREOTYPE_DEPTH = 4;
@@ -61,7 +64,7 @@ final class BindingExtractor {
         this.messager = messager;
     }
 
-    BindingSpec resolveStereotypeSpec(TypeElement annType, Set<String> visited, int depth) {
+    @Nullable BindingSpec resolveStereotypeSpec(TypeElement annType, Set<String> visited, int depth) {
         if (depth > MAX_STEREOTYPE_DEPTH || !visited.add(annType.getQualifiedName().toString())) {
             return null;
         }
@@ -89,7 +92,7 @@ final class BindingExtractor {
         return null;
     }
 
-    ResolvedBindingAnnotation resolveElementBinding(
+    @Nullable ResolvedBindingAnnotation resolveElementBinding(
             Element target,
             Map<TypeElement, BindingSpec> discoveredBindingAnnotations
     ) {
@@ -127,7 +130,7 @@ final class BindingExtractor {
         return matches.getFirst();
     }
 
-    BindingNode extractNode(Element target, ResolvedBindingAnnotation resolved) {
+    @Nullable BindingNode extractNode(Element target, ResolvedBindingAnnotation resolved) {
         String stereotypeName = resolveStereotypeName(resolved.mirror());
         return switch (target.getKind()) {
             case CLASS -> validateClassBinding((TypeElement) target, resolved.spec(), stereotypeName);
@@ -143,7 +146,7 @@ final class BindingExtractor {
         };
     }
 
-    ParamBinding resolveParameter(
+    @Nullable ParamBinding resolveParameter(
             BindingNode consumer,
             VariableElement param,
             List<BindingNode> allNodes,
@@ -284,7 +287,7 @@ final class BindingExtractor {
         return new BindingSpec(phase, priority, dependsOnBinaryNames, contractFqcn);
     }
 
-    private ClassBinding validateClassBinding(TypeElement typeElement, BindingSpec spec, String stereotypeName) {
+    private @Nullable ClassBinding validateClassBinding(TypeElement typeElement, BindingSpec spec, @Nullable String stereotypeName) {
         if (typeElement.getModifiers().contains(Modifier.ABSTRACT)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@BazaarUtilsBinding class requires a concrete class", typeElement);
 
@@ -387,7 +390,7 @@ final class BindingExtractor {
         );
     }
 
-    private FieldBinding validateFieldBinding(VariableElement field, BindingSpec spec, String stereotypeName) {
+    private @Nullable FieldBinding validateFieldBinding(VariableElement field, BindingSpec spec, @Nullable String stereotypeName) {
         if (!AptUtils.isPublicStaticFinal(field)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Field binding " + field.getSimpleName() + " must be public static final", field);
 
@@ -438,7 +441,7 @@ final class BindingExtractor {
         );
     }
 
-    private BindingNode validateMethodBinding(ExecutableElement method, BindingSpec spec, String stereotypeName) {
+    private @Nullable BindingNode validateMethodBinding(ExecutableElement method, BindingSpec spec, @Nullable String stereotypeName) {
         Set<Modifier> mods = method.getModifiers();
         if (!mods.contains(Modifier.PUBLIC)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Method binding " + method.getSimpleName() + " must be public", method);
@@ -618,7 +621,7 @@ final class BindingExtractor {
         return types.isAssignable(types.erasure(candidateType), types.erasure(targetType));
     }
 
-    private static String resolveStereotypeName(AnnotationMirror mirror) {
+    private static @Nullable String resolveStereotypeName(AnnotationMirror mirror) {
         if (!(mirror.getAnnotationType().asElement() instanceof TypeElement annType)) {
             return null;
         }

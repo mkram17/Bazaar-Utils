@@ -9,8 +9,10 @@ import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NullMarked;
 
 @Command(parent = DeveloperCommands.class)
+@NullMarked
 public final class ScreenDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter

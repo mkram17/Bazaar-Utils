@@ -10,13 +10,14 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Root {@code /bazaarutils} ({@code /bu}) command mounting every injected {@link BazaarUtilsCommand}. */
 @BazaarUtilsModule
+@NullMarked
 public final class RootCommand implements OnModuleInit {
     private static final String COMMAND_NAME = "bazaarutils";
     private static final List<String> ALIASES = List.of("bu");
@@ -24,12 +25,12 @@ public final class RootCommand implements OnModuleInit {
     private final List<BazaarUtilsCommand> topLevelCommands;
     private final ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> childrenByParent;
 
-    public RootCommand(@NotNull List<BazaarUtilsCommand> commands) {
+    public RootCommand(List<BazaarUtilsCommand> commands) {
         this.topLevelCommands = BazaarUtilsCommand.topLevel(commands);
         this.childrenByParent = BazaarUtilsCommand.indexChildren(commands);
     }
 
-    public @NotNull List<BazaarUtilsCommand> commands() {
+    public List<BazaarUtilsCommand> commands() {
         List<BazaarUtilsCommand> all = new ArrayList<>(topLevelCommands.size() + childrenByParent.size());
         all.addAll(topLevelCommands);
         all.addAll(childrenByParent.values());
@@ -48,7 +49,7 @@ public final class RootCommand implements OnModuleInit {
         });
     }
 
-    @NotNull LiteralArgumentBuilder<FabricClientCommandSource> buildRootLiteral(@NotNull String name) {
+    LiteralArgumentBuilder<FabricClientCommandSource> buildRootLiteral(String name) {
         LiteralArgumentBuilder<FabricClientCommandSource> literal = ClientCommands.literal(name);
 
         for (BazaarUtilsCommand command : topLevelCommands) {

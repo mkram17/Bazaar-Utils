@@ -1,5 +1,8 @@
 package com.github.mkram17.bazaarutils.processor.common;
 
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
@@ -23,13 +26,14 @@ import java.util.Locale;
 import java.util.Set;
 
 /** Shared element, type-rendering, annotation-value, and escaping helpers for Bazaar Utils annotation processors. */
+@NullMarked
 public final class AptUtils {
-    public static final String JETBRAINS_NOT_NULL = "org.jetbrains.annotations.NotNull";
+    public static final String JSPECIFY_NULL_MARKED = "org.jspecify.annotations.NullMarked";
     private static final String JAVA_LANG_OBJECT = "java.lang.Object";
 
     private AptUtils() {}
 
-    public static AnnotationMirror findAnnotation(Element element, String targetFqcn) {
+    public static @Nullable AnnotationMirror findAnnotation(Element element, String targetFqcn) {
         for (AnnotationMirror mirror : element.getAnnotationMirrors()) {
             if (mirror.getAnnotationType().asElement() instanceof TypeElement typeElement
                     && typeElement.getQualifiedName().contentEquals(targetFqcn)) {
@@ -40,7 +44,7 @@ public final class AptUtils {
         return null;
     }
 
-    public static Object getAttrValue(AnnotationMirror mirror, String attrName, Object fallback, Elements elements) {
+    public static @Nullable Object getAttrValue(@Nullable AnnotationMirror mirror, String attrName, @Nullable Object fallback, Elements elements) {
         if (mirror == null) {
             return fallback;
         }

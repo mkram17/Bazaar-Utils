@@ -1,5 +1,8 @@
 package com.github.mkram17.bazaarutils.processor.module;
 
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
@@ -11,6 +14,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /** Immutable model records shared across the {@code processor.module} pipeline. */
+@NullMarked
 final class BindingModel {
     static final String BINDING_ANNOTATION = "com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding";
     static final String MODULE_ANNOTATION = "com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule";
@@ -36,7 +40,7 @@ final class BindingModel {
             this.factoryMethod = factoryMethod;
         }
 
-        static Phase parse(String name) {
+        static @Nullable Phase parse(String name) {
             for (Phase phase : values()) {
                 if (phase.name().equals(name)) {
                     return phase;
@@ -86,7 +90,7 @@ final class BindingModel {
 
         boolean hasEventBusSubscriptions();
 
-        String stereotypeName();
+        @Nullable String stereotypeName();
 
         default boolean emitModuleEntry() {
             return this instanceof ClassBinding || implementsOnModuleInit() || hasEventBusSubscriptions();
@@ -105,7 +109,7 @@ final class BindingModel {
             ExecutableElement constructor,
             boolean implementsOnModuleInit,
             boolean hasEventBusSubscriptions,
-            String stereotypeName
+            @Nullable String stereotypeName
     ) implements BindingNode {
         @Override
         public String label() {
@@ -124,7 +128,7 @@ final class BindingModel {
             List<String> dependsOnBinaryNames,
             boolean implementsOnModuleInit,
             boolean hasEventBusSubscriptions,
-            String stereotypeName
+            @Nullable String stereotypeName
     ) implements BindingNode {
         @Override
         public String label() {
@@ -143,7 +147,7 @@ final class BindingModel {
             List<String> dependsOnBinaryNames,
             boolean implementsOnModuleInit,
             boolean hasEventBusSubscriptions,
-            String stereotypeName
+            @Nullable String stereotypeName
     ) implements BindingNode {
         @Override
         public String label() {
@@ -162,7 +166,7 @@ final class BindingModel {
             List<String> dependsOnBinaryNames,
             boolean implementsOnModuleInit,
             boolean hasEventBusSubscriptions,
-            String stereotypeName
+            @Nullable String stereotypeName
     ) implements BindingNode {
         @Override
         public String label() {

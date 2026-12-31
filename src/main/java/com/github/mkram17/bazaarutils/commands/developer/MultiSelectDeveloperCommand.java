@@ -13,12 +13,13 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 @Command(parent = DeveloperCommands.class)
+@NullMarked
 public final class MultiSelectDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter
@@ -55,7 +56,7 @@ public final class MultiSelectDeveloperCommand implements BazaarUtilsCommand {
         );
     }
 
-    private int toggleItem(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int toggleItem(CommandContext<FabricClientCommandSource> context) {
         DebugMultiSelect<?> multi = DevEntryArgument.getMultiSelect(context, "entry");
 
         String rawItem = StringArgumentType.getString(context, "item");
@@ -86,7 +87,7 @@ public final class MultiSelectDeveloperCommand implements BazaarUtilsCommand {
         return 1;
     }
 
-    private int clearItems(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int clearItems(CommandContext<FabricClientCommandSource> context) {
         DebugMultiSelect<?> multi = DevEntryArgument.getMultiSelect(context, "entry");
 
         multi.set(List.of());
@@ -99,7 +100,7 @@ public final class MultiSelectDeveloperCommand implements BazaarUtilsCommand {
         return 1;
     }
 
-    private int resetItems(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int resetItems(CommandContext<FabricClientCommandSource> context) {
         DebugMultiSelect<?> multi = DevEntryArgument.getMultiSelect(context, "entry");
 
         multi.reset();

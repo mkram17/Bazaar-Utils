@@ -10,8 +10,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
+import org.jspecify.annotations.NullMarked;
 
 @Command
+@NullMarked
 public final class DiscordCommand implements BazaarUtilsCommand {
 
     @Getter

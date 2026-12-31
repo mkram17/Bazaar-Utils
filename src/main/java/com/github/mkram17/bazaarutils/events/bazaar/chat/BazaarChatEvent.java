@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.events.bazaar.chat;
 
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
 import java.util.Optional;
@@ -19,6 +19,7 @@ import java.util.Optional;
  * and {@code chat.market}
  * ({@link com.github.mkram17.bazaarutils.events.bazaar.chat.market.InstantDealChatEvent}).
  */
+@NullMarked
 public abstract class BazaarChatEvent extends SkyBlockEvent {
     /**
      * Wall-clock epoch milliseconds at which this message was received by the chat handler.
@@ -39,7 +40,7 @@ public abstract class BazaarChatEvent extends SkyBlockEvent {
      * The original Minecraft chat {@link Component} that produced this event, if dispatched from
      * live chat (empty when parsed headlessly via {@link BazaarChatHandler#parse(String, long)}).
      */
-    public @NotNull Optional<Component> component() {
+    public Optional<Component> component() {
         return Optional.ofNullable(component);
     }
 
@@ -52,7 +53,7 @@ public abstract class BazaarChatEvent extends SkyBlockEvent {
         this.chatSuppressed = true;
     }
 
-    void attachComponent(@NotNull Component component) {
+    void attachComponent(Component component) {
         this.component = component;
     }
 

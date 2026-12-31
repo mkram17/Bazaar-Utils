@@ -9,11 +9,12 @@ import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
 @Command
+@NullMarked
 public final class DeveloperCommands implements BazaarUtilsCommand {
 
     @Getter
@@ -30,7 +31,7 @@ public final class DeveloperCommands implements BazaarUtilsCommand {
         return base.executes(this::toggleDeveloperMode);
     }
 
-    private int toggleDeveloperMode(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int toggleDeveloperMode(CommandContext<FabricClientCommandSource> context) {
         boolean next = !BUConfig.DEVELOPER_MODE_TOGGLE.get();
         BUConfig.DEVELOPER_MODE_TOGGLE.accept(next);
 

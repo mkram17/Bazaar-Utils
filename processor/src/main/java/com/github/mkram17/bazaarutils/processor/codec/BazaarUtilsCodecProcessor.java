@@ -13,6 +13,7 @@ import com.google.common.graph.GraphBuilder;
 import com.google.common.graph.Graphs;
 import com.google.common.graph.ImmutableGraph;
 import com.google.common.graph.MutableGraph;
+import org.jspecify.annotations.NullMarked;
 
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.Filer;
@@ -43,12 +44,18 @@ import java.util.TreeMap;
  * Compile-time annotation processor generating 1-to-1 {@code <Root>Codec.java} companion classes
  * in the same package as each {@code @GenerateCodec} or {@code @GenerateDispatchCodec} declaration.
  */
+@NullMarked
 @SupportedSourceVersion(SourceVersion.RELEASE_25)
 public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
+    @SuppressWarnings("NotNullFieldNotInitialized")
     private Elements elements;
+    @SuppressWarnings("NotNullFieldNotInitialized")
     private Types types;
+    @SuppressWarnings("NotNullFieldNotInitialized")
     private Filer filer;
+    @SuppressWarnings("NotNullFieldNotInitialized")
     private Messager messager;
+    @SuppressWarnings("NotNullFieldNotInitialized")
     private CodecDescriptorParser parser;
     private boolean emitted;
 

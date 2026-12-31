@@ -10,8 +10,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.Slot;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
 import java.util.List;
@@ -23,6 +23,7 @@ import java.util.Optional;
  * Slot lists retain empty slots and separate container slots from player-inventory slots.
  */
 @Getter
+@NullMarked
 public final class ContainerLoadedEvent extends SkyBlockEvent implements ScreenScoped {
     /**
      * The container that is being displayed.
@@ -34,7 +35,7 @@ public final class ContainerLoadedEvent extends SkyBlockEvent implements ScreenS
     /**
      * The resolved {@link ScreenType} for this container, or empty if unrecognised.
      */
-    public @NotNull Optional<ScreenType> getType() {
+    public Optional<ScreenType> getType() {
         return Optional.ofNullable(type);
     }
 
@@ -64,21 +65,21 @@ public final class ContainerLoadedEvent extends SkyBlockEvent implements ScreenS
     private List<Slot> playerSlots;
 
     @Override
-    public @NotNull ScreenContext getScreenContext() {
+    public ScreenContext getScreenContext() {
         return asContext();
     }
 
-    public @NotNull ScreenContext asContext() {
+    public ScreenContext asContext() {
         return new ScreenContext(screen, type);
     }
 
     public ContainerLoadedEvent(
-            @NotNull AbstractContainerScreen<ChestMenu> screen,
+            AbstractContainerScreen<ChestMenu> screen,
             @Nullable ScreenType type,
-            @NotNull Container container,
-            @NotNull Component titleComponent,
-            @NotNull List<Slot> containerSlots,
-            @NotNull List<Slot> playerSlots) {
+            Container container,
+            Component titleComponent,
+            List<Slot> containerSlots,
+            List<Slot> playerSlots) {
         this.screen = screen;
         this.type = type;
         this.container = container;

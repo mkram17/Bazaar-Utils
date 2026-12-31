@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.events.predicates;
 import com.github.mkram17.bazaarutils.core.ScreenConstrained;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import org.jspecify.annotations.NullMarked;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -35,6 +36,7 @@ import java.lang.annotation.Target;
  * the order {@code useConstraintsInterface} &gt; {@code any} &gt; {@code value}, silently ignoring
  * the others.</p>
  */
+@NullMarked
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface OnlyBazaarScreen {

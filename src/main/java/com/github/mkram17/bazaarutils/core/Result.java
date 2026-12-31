@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.core;
 
+import org.jspecify.annotations.NullMarked;
+
 /**
  * Represents the outcome of a single handler's execution within an ordered pipeline.
  *
@@ -22,6 +24,7 @@ package com.github.mkram17.bazaarutils.core;
  *   <tr><td>CANCELLED</td>  <td>false</td><td>false</td> <td>Vetoes further execution without acting.</td></tr>
  * </table>
  */
+@NullMarked
 public record Result(boolean acted, boolean propagate) {
 
     /** This handler did nothing; pass context to the next handler unchanged. */

@@ -3,13 +3,14 @@ package com.github.mkram17.bazaarutils.events.bazaar.chat.market;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch.ChatMatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.regex.Pattern;
 
 /**
  * Raw Hypixel Bazaar instant-execution chat events (book-walking deals with no tracked order).
  */
+@NullMarked
 public abstract sealed class InstantDealChatEvent extends BazaarChatEvent
         permits InstantDealChatEvent.InstantBuy,
         InstantDealChatEvent.InstantSell {
@@ -21,7 +22,7 @@ public abstract sealed class InstantDealChatEvent extends BazaarChatEvent
         super(receivedAt);
     }
 
-    public static void register(@NotNull BazaarChatDispatch.Builder dispatch) {
+    public static void register(BazaarChatDispatch.Builder dispatch) {
         dispatch
                 .on("Bought", INSTANT_BUY, InstantBuy::new)
                 .on("Sold", INSTANT_SELL, InstantSell::new);
@@ -35,21 +36,21 @@ public abstract sealed class InstantDealChatEvent extends BazaarChatEvent
      */
     public static final class InstantBuy extends InstantDealChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         /** Total paid across matched sell levels. No tax. */
         public final double totalCoins;
 
         public final int amount;
 
-        public InstantBuy(long receivedAt, @NotNull String product, double totalCoins, int amount) {
+        public InstantBuy(long receivedAt, String product, double totalCoins, int amount) {
             super(receivedAt);
             this.product = product;
             this.totalCoins = totalCoins;
             this.amount = amount;
         }
 
-        private InstantBuy(@NotNull ChatMatch match) {
+        private InstantBuy(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.decimal("coins"), match.integer("amount"));
         }
     }
@@ -64,21 +65,21 @@ public abstract sealed class InstantDealChatEvent extends BazaarChatEvent
      */
     public static final class InstantSell extends InstantDealChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         /** Post-tax total received. Bazaar sell tax has already been deducted. */
         public final double totalCoins;
 
         public final int amount;
 
-        public InstantSell(long receivedAt, @NotNull String product, double totalCoins, int amount) {
+        public InstantSell(long receivedAt, String product, double totalCoins, int amount) {
             super(receivedAt);
             this.product = product;
             this.totalCoins = totalCoins;
             this.amount = amount;
         }
 
-        private InstantSell(@NotNull ChatMatch match) {
+        private InstantSell(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.decimal("coins"), match.integer("amount"));
         }
     }

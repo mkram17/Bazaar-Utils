@@ -25,6 +25,7 @@ repositories {
 }
 
 dependencies {
+    compileOnly("org.jspecify:jspecify:1.0.0")
     implementation("com.google.guava:guava:33.4.0-jre")
     implementation("net.fabricmc:fabric-loader:${rootProject.property("deps.fabricLoaderVersion")}")
 

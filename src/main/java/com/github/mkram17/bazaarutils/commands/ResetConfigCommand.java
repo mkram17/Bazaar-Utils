@@ -10,13 +10,14 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Restores every setting to its default. The bare command only warns — the reset needs the explicit
  * {@code confirm} argument, which the warning offers as a clickable.
  */
 @Command
+@NullMarked
 public final class ResetConfigCommand implements BazaarUtilsCommand {
 
     private static final String CONFIRM = "confirm";
@@ -34,7 +35,7 @@ public final class ResetConfigCommand implements BazaarUtilsCommand {
                 .then(ClientCommands.literal(CONFIRM).executes(this::reset));
     }
 
-    private int warn(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int warn(CommandContext<FabricClientCommandSource> context) {
         MutableComponent message = Component.literal("This resets every Bazaar Utils setting to its default. ")
                 .withStyle(ChatFormatting.WHITE)
                 .append(Component.literal("Click here to confirm.").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
@@ -44,7 +45,7 @@ public final class ResetConfigCommand implements BazaarUtilsCommand {
         return 1;
     }
 
-    private int reset(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int reset(CommandContext<FabricClientCommandSource> context) {
         ConfigUtil.resetToDefaults();
 
         PlayerChat.info(Component.literal("Settings reset to defaults.").withStyle(ChatFormatting.GREEN));

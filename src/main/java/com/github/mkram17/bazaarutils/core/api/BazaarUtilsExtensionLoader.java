@@ -14,7 +14,7 @@ import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.minecraft.IdentifierException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,6 +29,7 @@ import java.util.function.BooleanSupplier;
  * Discovers and initializes {@code "bazaarutils:v1"} Fabric extension entrypoints
  * in deterministic {@code (priority, modId, className)} order.
  */
+@NullMarked
 @BazaarUtilsModule(phase = InitPhase.LATE_INIT, priority = Priority.LAST)
 public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientStarted, OnClientStopping {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarUtilsExtensionLoader.class);
@@ -38,7 +39,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
             .thenComparing(LoadedExtension::modId)
             .thenComparing(loaded -> loaded.extension().getClass().getName());
 
-    private final @NotNull BazaarUtilsApiProvider.State apiState;
+    private final BazaarUtilsApiProvider.State apiState;
     private final Object callbackLock = new Object();
     private final List<Runnable> clientReadyCallbacks = new ArrayList<>();
     private final List<Runnable> clientStoppingCallbacks = new ArrayList<>();
@@ -49,7 +50,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
         this(BazaarUtilsApiProvider.GLOBAL);
     }
 
-    BazaarUtilsExtensionLoader(@NotNull BazaarUtilsApiProvider.State apiState) {
+    BazaarUtilsExtensionLoader(BazaarUtilsApiProvider.State apiState) {
         this.apiState = apiState;
     }
 
@@ -136,7 +137,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
     }
 
     @Override
-    public void onClientStarted(@NotNull Minecraft client) {
+    public void onClientStarted(Minecraft client) {
         List<Runnable> toRun;
         synchronized (callbackLock) {
             clientStarted = true;
@@ -148,7 +149,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
     }
 
     @Override
-    public void onClientStopping(@NotNull Minecraft client) {
+    public void onClientStopping(Minecraft client) {
         List<Runnable> toRun;
         synchronized (callbackLock) {
             clientStopping = true;
@@ -159,7 +160,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
         runCallbacks(toRun, "onClientStopping");
     }
 
-    private static void runCallbacks(@NotNull List<Runnable> callbacks, @NotNull String hookName) {
+    private static void runCallbacks(List<Runnable> callbacks, String hookName) {
         for (Runnable callback : callbacks) {
             try {
                 callback.run();
@@ -169,10 +170,10 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
         }
     }
 
-    private static @NotNull String uniqueStatusKey(
-            @NotNull Map<String, ExtensionStatus> statuses,
-            @NotNull String modId,
-            @NotNull String displayName
+    private static String uniqueStatusKey(
+            Map<String, ExtensionStatus> statuses,
+            String modId,
+            String displayName
     ) {
         String baseKey = modId + "/" + displayName;
         if (!statuses.containsKey(baseKey)) {
@@ -187,21 +188,21 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
         return baseKey + "#" + suffix;
     }
 
-    private static @NotNull String simpleClassName(@NotNull String className) {
+    private static String simpleClassName(String className) {
         int lastDot = className.lastIndexOf('.');
         return lastDot >= 0 ? className.substring(lastDot + 1) : className;
     }
 
-    private static @NotNull String formatReason(@NotNull Throwable failure) {
+    private static String formatReason(Throwable failure) {
         return failure.getClass().getSimpleName()
                 + (failure.getMessage() != null ? ": " + failure.getMessage() : "");
     }
 
-    private @NotNull BazaarUtilsExtensionContext createContext(
-            @NotNull String modId,
-            @NotNull List<Runnable> stagedReadyCallbacks,
-            @NotNull List<Runnable> stagedStoppingCallbacks,
-            @NotNull AtomicReference<RegistrationState> state
+    private BazaarUtilsExtensionContext createContext(
+            String modId,
+            List<Runnable> stagedReadyCallbacks,
+            List<Runnable> stagedStoppingCallbacks,
+            AtomicReference<RegistrationState> state
     ) {
         return new BazaarUtilsExtensionContext() {
             @Override
@@ -269,8 +270,8 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
     }
 
     private record LoadedExtension(
-            @NotNull String modId,
-            @NotNull BazaarUtilsExtension extension,
+            String modId,
+            BazaarUtilsExtension extension,
             int priority
     ) {}
 }

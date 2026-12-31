@@ -5,13 +5,14 @@ import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
+@NullMarked
 @FunctionalInterface
 public interface OnClientJoin {
-    void onClientJoin(@NotNull Minecraft client);
+    void onClientJoin(Minecraft client);
 
     /** Bridges Fabric {@link ClientPlayConnectionEvents#JOIN} onto all {@link OnClientJoin} hooks. */
     @BazaarUtilsModule(phase = InitPhase.LATE_INIT)
@@ -20,7 +21,7 @@ public interface OnClientJoin {
 
         private final List<OnClientJoin> joinHooks;
 
-        public Dispatcher(@NotNull List<OnClientJoin> joinHooks) {
+        public Dispatcher(List<OnClientJoin> joinHooks) {
             this.joinHooks = List.copyOf(joinHooks);
         }
 

@@ -1,12 +1,13 @@
 package com.github.mkram17.bazaarutils.core.module;
 
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /** Immutable descriptor emitted by {@code BazaarUtilsBootstrapPlan} for a single module instance. */
+@NullMarked
 public record ModuleEntry(
-        @NotNull Object instance,
+        Object instance,
         @Nullable OnModuleInit initHook,
         boolean hasEventBusSubscriptions
 ) {}

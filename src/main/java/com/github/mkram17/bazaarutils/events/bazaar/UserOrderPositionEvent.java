@@ -6,8 +6,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import lombok.Getter;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
 /**
@@ -26,29 +26,26 @@ import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
  *
  * @see UserOrderHandler
  */
+@NullMarked
 @Getter
 public class UserOrderPositionEvent extends SkyBlockEvent implements ProfileScoped {
     /** The order this transition concerns. */
-    @NotNull
     private final Order order;
 
     /** The order's standing as of this observation. */
-    @NotNull
     private final PricingPosition.PositionContext current;
 
     /** The order's standing as of the previous observation, or {@code null} if this is the first. */
-    @Nullable
-    private final PricingPosition.PositionContext previous;
+    private final PricingPosition.@Nullable PositionContext previous;
 
     /** Which profile this order belongs to. */
-    @NotNull
     private final ProfileKey profileKey;
 
     public UserOrderPositionEvent(
-            @NotNull ProfileKey profileKey,
-            @NotNull Order order,
-            @NotNull PricingPosition.PositionContext current,
-            @Nullable PricingPosition.PositionContext previous) {
+            ProfileKey profileKey,
+            Order order,
+            PricingPosition.PositionContext current,
+            PricingPosition.@Nullable PositionContext previous) {
         this.profileKey = profileKey;
         this.order = order;
         this.current = current;

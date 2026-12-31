@@ -5,15 +5,16 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * General shutdown-flushable IO contract extending {@link OnClientStopping}.
  * Config, JSON storages, and persistent off-heap folders bind instances directly via
  * {@code @BazaarUtilsBinding} without any central coordinator module.
  */
+@NullMarked
 public interface FlushableIO extends OnClientStopping {
-    @NotNull String ioName();
+    String ioName();
 
     void flush();
 
@@ -26,7 +27,7 @@ public interface FlushableIO extends OnClientStopping {
         return true;
     }
 
-    default void flushSafely(@NotNull BazaarUtilsLogger log) {
+    default void flushSafely(BazaarUtilsLogger log) {
         try {
             flush();
         } catch (Exception exception) {
@@ -44,22 +45,22 @@ public interface FlushableIO extends OnClientStopping {
     }
 
     @Override
-    default void onClientStopping(@NotNull Minecraft client) {
+    default void onClientStopping(Minecraft client) {
         flushSafely(BazaarUtilsLogger.of(ioName()));
     }
 
-    static @NotNull FlushableIO of(@NotNull String ioName, @NotNull Runnable flusher) {
+    static FlushableIO of(String ioName, Runnable flusher) {
         return of(ioName, true, flusher);
     }
 
-    static @NotNull FlushableIO of(
-            @NotNull String ioName,
+    static FlushableIO of(
+            String ioName,
             boolean captureShutdownErrors,
-            @NotNull Runnable flusher
+            Runnable flusher
     ) {
         return new FlushableIO() {
             @Override
-            public @NotNull String ioName() {
+            public String ioName() {
                 return ioName;
             }
 
@@ -74,7 +75,7 @@ public interface FlushableIO extends OnClientStopping {
             }
 
             @Override
-            public @NotNull String toString() {
+            public String toString() {
                 return "FlushableIO[" + ioName + "]";
             }
         };

@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.core.module;
 
+import org.jspecify.annotations.NullMarked;
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -13,6 +15,7 @@ import java.lang.annotation.Target;
  * <p>Uses {@link RetentionPolicy#CLASS} so downstream source sets (such as {@code src/compat/*})
  * can inspect stereotype meta-annotations during compilation without runtime reflection overhead.
  */
+@NullMarked
 @Retention(RetentionPolicy.CLASS)
 @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD, ElementType.ANNOTATION_TYPE})
 public @interface BazaarUtilsBinding {

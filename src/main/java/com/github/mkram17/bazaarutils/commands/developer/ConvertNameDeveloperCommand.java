@@ -15,11 +15,12 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Map;
 
 @Command(parent = DeveloperCommands.class)
+@NullMarked
 public final class ConvertNameDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter
@@ -45,7 +46,7 @@ public final class ConvertNameDeveloperCommand implements BazaarUtilsCommand {
                 .executes(this::convertNameToId));
     }
 
-    private int convertNameToId(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int convertNameToId(CommandContext<FabricClientCommandSource> context) {
         String name = StringArgumentType.getString(context, "item name").replace('_', ' ');
 
         ProductInfo.fromDisplayName(name).ifPresentOrElse(

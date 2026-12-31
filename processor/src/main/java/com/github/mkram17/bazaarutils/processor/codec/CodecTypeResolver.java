@@ -6,6 +6,8 @@ import com.github.mkram17.bazaarutils.processor.codec.CodecModel.ResolvedExpr;
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
 import com.google.common.collect.Sets;
 import com.google.common.graph.ImmutableGraph;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import javax.annotation.processing.Messager;
 import javax.lang.model.element.Element;
@@ -24,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Resolves field/value/key types into DFU {@code Codec} expressions targeting 1-to-1 {@code *Codec} companions. */
+@NullMarked
 final class CodecTypeResolver {
     private final Elements elements;
     private final Types types;
@@ -51,13 +54,13 @@ final class CodecTypeResolver {
         this.companionFqcns = companionFqcns;
     }
 
-    ResolvedExpr resolveFieldCodec(
+    @Nullable ResolvedExpr resolveFieldCodec(
             FieldSpec field,
             String ownerFqcn,
             String ownerPkg,
-            ImmutableGraph<String> depClosure
+            @Nullable ImmutableGraph<String> depClosure
     ) {
-        TypeMirror targetType = field.isOptionalField() ? field.optionalInnerType() : field.type();
+        TypeMirror targetType = field.optionalInnerType() != null ? field.optionalInnerType() : field.type();
         if (!field.namedCodec().isEmpty()) {
             IncludedEntry entry = namedCodecs.get(field.namedCodec());
             if (entry == null) {
@@ -110,12 +113,12 @@ final class CodecTypeResolver {
         return false;
     }
 
-    private ResolvedExpr resolveValueCodec(
+    private @Nullable ResolvedExpr resolveValueCodec(
             TypeMirror type,
             String ownerFqcn,
             String ownerPkg,
             Element anchor,
-            ImmutableGraph<String> depClosure
+            @Nullable ImmutableGraph<String> depClosure
     ) {
         String key = AptUtils.canonicalTypeKey(type, types);
 
@@ -227,7 +230,7 @@ final class CodecTypeResolver {
         return null;
     }
 
-    private ResolvedExpr resolveKeyCodec(TypeMirror keyType, String ownerPkg, Element anchor) {
+    private @Nullable ResolvedExpr resolveKeyCodec(TypeMirror keyType, String ownerPkg, Element anchor) {
         String key = AptUtils.canonicalTypeKey(keyType, types);
 
         // Prefer explicit @IncludedCodec(keyable = true) before built-in defaults.

@@ -16,11 +16,12 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
 @Command(parent = OrdersCommands.class)
+@NullMarked
 public final class RemoveOrderCommand implements BazaarUtilsCommand {
 
     @Getter
@@ -36,7 +37,7 @@ public final class RemoveOrderCommand implements BazaarUtilsCommand {
                 .executes(this::removeByIndex));
     }
 
-    private int removeByIndex(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int removeByIndex(CommandContext<FabricClientCommandSource> context) {
         int index = IntegerArgumentType.getInteger(context, "index");
 
         ProfileKey key = ProfileKey.requireProfile("RemoveOrderCommand");

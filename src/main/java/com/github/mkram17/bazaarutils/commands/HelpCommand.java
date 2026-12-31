@@ -8,13 +8,14 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Lists all registered {@code /bu} commands. */
 @Command
+@NullMarked
 public final class HelpCommand implements BazaarUtilsCommand {
     private static final String COMMAND_NAME = "help";
     private static final Component DESCRIPTION = Component.literal("Lists all available commands.").withStyle(ChatFormatting.GRAY);
@@ -22,12 +23,12 @@ public final class HelpCommand implements BazaarUtilsCommand {
     private final List<BazaarUtilsCommand> topLevelCommands;
     private final ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> childrenByParent;
 
-    public HelpCommand(@NotNull List<BazaarUtilsCommand> commands) {
+    public HelpCommand(List<BazaarUtilsCommand> commands) {
         this.topLevelCommands = BazaarUtilsCommand.topLevel(commands);
         this.childrenByParent = BazaarUtilsCommand.indexChildren(commands);
     }
 
-    public @NotNull List<BazaarUtilsCommand> commands() {
+    public List<BazaarUtilsCommand> commands() {
         List<BazaarUtilsCommand> all = new ArrayList<>(topLevelCommands.size() + childrenByParent.size());
         all.addAll(topLevelCommands);
         all.addAll(childrenByParent.values());
@@ -35,23 +36,23 @@ public final class HelpCommand implements BazaarUtilsCommand {
     }
 
     @Override
-    public @NotNull String getCommandName() {
+    public String getCommandName() {
         return COMMAND_NAME;
     }
 
     @Override
-    public @NotNull Component getDescription() {
+    public Component getDescription() {
         return DESCRIPTION;
     }
 
     @Override
-    public @NotNull LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(
-            @NotNull LiteralArgumentBuilder<FabricClientCommandSource> base
+    public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(
+            LiteralArgumentBuilder<FabricClientCommandSource> base
     ) {
         return base.executes(this::execute);
     }
 
-    private int execute(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int execute(CommandContext<FabricClientCommandSource> context) {
         MutableComponent message = Component.literal("BazaarUtils Commands\n").withStyle(ChatFormatting.GOLD);
 
         message.append(Component.literal("---------------------\n").withStyle(ChatFormatting.DARK_GRAY));
@@ -73,7 +74,7 @@ public final class HelpCommand implements BazaarUtilsCommand {
         return 1;
     }
 
-    private void appendCommand(@NotNull MutableComponent message, @NotNull BazaarUtilsCommand command, @NotNull String path) {
+    private void appendCommand(MutableComponent message, BazaarUtilsCommand command, String path) {
         String fullPath = path + " " + command.getCommandName();
 
         message.append(Component.literal(fullPath).withStyle(ChatFormatting.GREEN));
