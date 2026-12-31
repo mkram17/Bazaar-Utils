@@ -491,7 +491,7 @@ class OrderCoopRestrictionsTest {
 
             eventBus.register(new OrdersScreenDataSource());
             OrderCoopRestrictions restrictions = eventBus.register(new OrderCoopRestrictions());
-            eventBus.register(new ItemModifiers(List.of()));
+            eventBus.register(new ItemModifiers(List.of(), List.of()));
             eventBus.register(new OrderClaimCapture());
             eventBus.register(new HandledOrderAPI());
 

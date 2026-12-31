@@ -387,7 +387,7 @@ class SellRestrictionsTest {
                     .setStringRules();
 
             eventBus.register(new SellableAPI());
-            eventBus.register(new ItemModifiers(List.of()));
+            eventBus.register(new ItemModifiers(List.of(), List.of()));
             var instantSell = eventBus.register(new InstantSellRestrictions());
             var sellSacks = eventBus.register(new SellSacksRestrictions());
             modifierRegistry.setStaticModifiers(instantSell, sellSacks);

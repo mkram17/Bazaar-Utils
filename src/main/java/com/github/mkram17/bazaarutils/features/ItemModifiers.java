@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.features;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.core.ToggleableFeature;
@@ -8,6 +9,7 @@ import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
+import com.github.mkram17.bazaarutils.mixins.accessors.AbstractContainerScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -19,6 +21,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifierSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.MapMaker;
@@ -54,7 +57,6 @@ import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -81,15 +83,19 @@ public class ItemModifiers implements OnModuleInit {
     public static final ConcurrentMap<ItemStack, List<AbstractItemModifier>> MODIFIED_ITEMS =
             new MapMaker().weakKeys().concurrencyLevel(1).makeMap();
 
-    private static final Set<AbstractItemModifier> DYNAMIC_MODIFIERS =
-            Collections.newSetFromMap(new MapMaker().weakKeys().concurrencyLevel(1).makeMap());
-
-    private static volatile List<AbstractItemModifier> MODIFIERS = List.of();
+    private static volatile ImmutableList<AbstractItemModifier> MODIFIERS = ImmutableList.of();
+    private static volatile ImmutableList<ItemModifierSource> DYNAMIC_SOURCES = ImmutableList.of();
+    private static volatile ModifierSnapshot SNAPSHOT = ModifierSnapshot.EMPTY;
 
     private final List<AbstractItemModifier> injectedModifiers;
+    private final List<ItemModifierSource> injectedSources;
 
-    public ItemModifiers(@NotNull List<AbstractItemModifier> modifiers) {
+    public ItemModifiers(
+            @NotNull List<AbstractItemModifier> modifiers,
+            @NotNull List<ItemModifierSource> dynamicSources
+    ) {
         this.injectedModifiers = List.copyOf(modifiers);
+        this.injectedSources = List.copyOf(dynamicSources);
     }
 
     public @NotNull List<AbstractItemModifier> modifiers() {
@@ -101,8 +107,11 @@ public class ItemModifiers implements OnModuleInit {
         MODIFIERS = ImmutableList.sortedCopyOf(
                 Comparator.comparingInt(AbstractItemModifier::getPriority),
                 injectedModifiers);
+        DYNAMIC_SOURCES = ImmutableList.copyOf(injectedSources);
+        SNAPSHOT = ModifierSnapshot.build(MODIFIERS, DYNAMIC_SOURCES);
 
-        LOG.info("ItemModifiers initialized — {} modifiers registered", MODIFIERS.size());
+        LOG.info("ItemModifiers initialized — {} modifiers, {} dynamic sources registered",
+                MODIFIERS.size(), DYNAMIC_SOURCES.size());
     }
 
     @Subscription
@@ -207,6 +216,8 @@ public class ItemModifiers implements OnModuleInit {
             if (!result.propagate()) break;
         }
 
+        if (BUConfig.MODIFY_INDICATOR == ModifyIndicator.DISABLED) return;
+
         List<AbstractItemModifier> standardModifiers = modifiersFor(stack);
         if (applied.isEmpty() && standardModifiers.isEmpty()) return;
 
@@ -290,14 +301,6 @@ public class ItemModifiers implements OnModuleInit {
 
     public static boolean isDebugTooltipEnabled() {
         return DEBUG_TOOLTIP.get();
-    }
-
-    public static void registerDynamic(@NotNull AbstractItemModifier modifier) {
-        DYNAMIC_MODIFIERS.add(modifier);
-    }
-
-    public static void unregisterDynamic(@NotNull AbstractItemModifier modifier) {
-        DYNAMIC_MODIFIERS.remove(modifier);
     }
 
     public static void clear(@NotNull ItemStack stack) {
@@ -444,13 +447,45 @@ public class ItemModifiers implements OnModuleInit {
     }
 
     private static @NotNull List<AbstractItemModifier> allModifiers() {
-        if (DYNAMIC_MODIFIERS.isEmpty()) return MODIFIERS;
+        ImmutableList<ItemModifierSource> sources = DYNAMIC_SOURCES;
+        if (sources.isEmpty()) return MODIFIERS;
 
-        List<AbstractItemModifier> combined = new ArrayList<>(MODIFIERS.size() + DYNAMIC_MODIFIERS.size());
-        combined.addAll(MODIFIERS);
-        combined.addAll(DYNAMIC_MODIFIERS);
-        combined.sort(Comparator.comparingInt(AbstractItemModifier::getPriority));
-        return combined;
+        ModifierSnapshot current = SNAPSHOT;
+        if (current.matches(sources)) return current.sorted();
+
+        ModifierSnapshot rebuilt = ModifierSnapshot.build(MODIFIERS, sources);
+        SNAPSHOT = rebuilt;
+        return rebuilt.sorted();
+    }
+
+    private record ModifierSnapshot(
+            @NotNull GenerationKeyed.Token[] tokens,
+            @NotNull ImmutableList<AbstractItemModifier> sorted
+    ) {
+        static final ModifierSnapshot EMPTY = new ModifierSnapshot(new GenerationKeyed.Token[0], ImmutableList.of());
+
+        boolean matches(@NotNull List<ItemModifierSource> sources) {
+            if (tokens.length != sources.size()) return false;
+            for (int i = 0; i < tokens.length; i++) {
+                if (tokens[i] != sources.get(i).getGeneration()) return false;
+            }
+            return true;
+        }
+
+        static @NotNull ModifierSnapshot build(
+                @NotNull ImmutableList<AbstractItemModifier> staticModifiers,
+                @NotNull List<ItemModifierSource> sources
+        ) {
+            GenerationKeyed.Token[] captured = new GenerationKeyed.Token[sources.size()];
+            List<AbstractItemModifier> combined = new ArrayList<>(staticModifiers);
+            for (int i = 0; i < sources.size(); i++) {
+                ItemModifierSource source = sources.get(i);
+                captured[i] = source.getGeneration();
+                combined.addAll(source.activeModifiers());
+            }
+            combined.sort(Comparator.comparingInt(AbstractItemModifier::getPriority));
+            return new ModifierSnapshot(captured, ImmutableList.copyOf(combined));
+        }
     }
 
     private static void reapplySlots(@NotNull List<Slot> slots, @Nullable ScreenContext context) {
@@ -530,6 +565,19 @@ public class ItemModifiers implements OnModuleInit {
 
     private static @NotNull TooltipTarget resolveTooltipTarget(@NotNull ItemStack stack, @Nullable ScreenContext context) {
         if (context != null && context.screen() instanceof AbstractContainerScreen<?> containerScreen) {
+            if (containerScreen instanceof AbstractContainerScreenAccessor accessor) {
+                Slot hovered = accessor.bazaarutils$getHoveredSlot();
+                if (hovered != null && hovered.hasItem()) {
+                    ItemStack item = hovered.getItem();
+                    if (item == stack || VisualItemAccessorKt.getVisualItem(item) == stack) {
+                        SlotZone zone = SlotZone.of(hovered, hovered.index);
+                        if (zone.isSlot()) {
+                            return new TooltipTarget(zone, hovered, item);
+                        }
+                    }
+                }
+            }
+
             for (Slot slot : containerScreen.getMenu().slots) {
                 if (!slot.hasItem()) continue;
 
