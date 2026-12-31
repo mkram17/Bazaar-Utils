@@ -9,6 +9,9 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import lombok.Getter;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
@@ -18,7 +21,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +35,7 @@ import java.util.Optional;
 public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(MultiRestrictionHelper.class);
 
-    private transient Map<Integer, TrackedItem> trackedBySlot = Map.of();
+    private transient Int2ObjectMap<TrackedItem> trackedBySlot = Int2ObjectMaps.emptyMap();
 
     @Getter
     private transient Map<ItemInfo, List<RestrictionControl<?>>> computedRestrictions = Map.of();
@@ -63,7 +65,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
             return;
         }
 
-        Map<Integer, TrackedItem> bySlot = new HashMap<>();
+        Int2ObjectOpenHashMap<TrackedItem> bySlot = new Int2ObjectOpenHashMap<>(computed.size());
         Map<ItemInfo, List<RestrictionControl<?>>> snapshot = new LinkedHashMap<>();
 
         for (Map.Entry<ItemInfo, List<RestrictionControl<?>>> entry : computed.entrySet()) {
@@ -194,7 +196,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
     }
 
     private void clearTrackedRestrictions() {
-        trackedBySlot = Map.of();
+        trackedBySlot = Int2ObjectMaps.emptyMap();
         computedRestrictions = Map.of();
     }
 

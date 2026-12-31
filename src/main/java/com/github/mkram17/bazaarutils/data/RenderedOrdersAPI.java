@@ -36,6 +36,9 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -45,7 +48,6 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -74,7 +76,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
     }
 
     /** Returns the unmodifiable slot → order map for the open Orders page, or the live projected layout while closed. */
-    public static @NotNull Map<Integer, Order> bySlot() {
+    public static @NotNull Int2ObjectMap<Order> bySlot() {
         return STATE.bySlot();
     }
 
@@ -191,12 +193,12 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             return Optional.ofNullable(bySlot().get(slot));
         }
 
-        public @NotNull Map<Integer, Order> bySlot() {
+        public @NotNull Int2ObjectMap<Order> bySlot() {
             FrozenPage page = frozen.get();
             if (page != null) return page.bySlot();
 
             LiveView live = liveView();
-            return live != null ? live.bySlot() : Map.of();
+            return live != null ? live.bySlot() : Int2ObjectMaps.emptyMap();
         }
 
         public @NotNull List<Order> orders() {
@@ -242,7 +244,9 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
                 @NotNull String title
         ) {
             String cleanTitle = Util.stripFormatCodes(title);
-            Map<Integer, Order> slotCopy = Map.copyOf(onScreenBySlot);
+            Int2ObjectMap<Order> slotCopy = onScreenBySlot.isEmpty()
+                    ? Int2ObjectMaps.emptyMap()
+                    : Int2ObjectMaps.unmodifiable(new Int2ObjectOpenHashMap<>(onScreenBySlot));
             List<Order> orderCopy = List.copyOf(orders);
             List<ParsedEntrySnapshot> parsedCopy = parsedEntries.stream()
                     .sorted(Comparator.comparingInt(ParsedEntrySnapshot::slot))
@@ -333,7 +337,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
         }
 
         private static @NotNull SlotIndexResult indexVisible(@NotNull List<Order> orders) {
-            Map<Integer, Order> map = new HashMap<>();
+            Int2ObjectOpenHashMap<Order> map = new Int2ObjectOpenHashMap<>();
             List<SlotCollision> collisions = null;
 
             for (Order order : orders) {
@@ -348,7 +352,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             }
 
             return new SlotIndexResult(
-                    Map.copyOf(map),
+                    map.isEmpty() ? Int2ObjectMaps.emptyMap() : Int2ObjectMaps.unmodifiable(map),
                     collisions == null ? List.of() : List.copyOf(collisions));
         }
 
@@ -404,7 +408,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
                 @NotNull GenerationKeyed.Token generation,
                 @NotNull String screenId,
                 @NotNull String title,
-                @NotNull Map<Integer, Order> bySlot,
+                @NotNull Int2ObjectMap<Order> bySlot,
                 @NotNull List<Order> orders,
                 @NotNull ProfileKey key,
                 @NotNull List<ParsedEntrySnapshot> parsedEntries,
@@ -415,13 +419,13 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
                 @NotNull GenerationKeyed.Token generation,
                 long storageVersion,
                 @NotNull ProfileKey key,
-                @NotNull Map<Integer, Order> bySlot,
+                @NotNull Int2ObjectMap<Order> bySlot,
                 @NotNull List<Order> orders
         ) {}
 
         private record SlotCollision(int slot, @NotNull Order existing, @NotNull Order replacement) {}
 
-        private record SlotIndexResult(@NotNull Map<Integer, Order> bySlot, @NotNull List<SlotCollision> collisions) {}
+        private record SlotIndexResult(@NotNull Int2ObjectMap<Order> bySlot, @NotNull List<SlotCollision> collisions) {}
     }
 
     /** Codec-serializable view of one {@link ParsedPageOrder} observed on the Orders page. */
@@ -524,7 +528,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
         @Override
         public void writeDebug(@NotNull DebugBuilder dump) {
             List<OrderSlotItem> renderedItems = bySlot.entrySet().stream()
-                    .sorted(Map.Entry.comparingByKey())
+                    .sorted(Comparator.comparingInt(Map.Entry::getKey))
                     .map(entry -> new OrderSlotItem("slot " + entry.getKey(), entry.getValue()))
                     .toList();
             List<OrderSlotItem> offScreenItems = offScreenOrders.stream()
