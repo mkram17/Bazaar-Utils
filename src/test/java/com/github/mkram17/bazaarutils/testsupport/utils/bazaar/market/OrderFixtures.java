@@ -11,7 +11,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 /** Fluent builders and immutable wither helpers for {@link Order} test fixtures. */
@@ -149,7 +149,7 @@ public final class OrderFixtures {
         private long placedAt;
         private @Nullable Long lastUpdatedAt;
         private @NotNull OrderAttribution attribution = OrderAttribution.Self.INSTANCE;
-        private @NotNull Optional<Long> expiresAt = Optional.empty();
+        private @NotNull OptionalLong expiresAt = OptionalLong.empty();
 
         private Builder(@NotNull String productId, @NotNull TransactionType.Side side) {
             this.productId = productId;
@@ -281,11 +281,11 @@ public final class OrderFixtures {
         }
 
         public @NotNull Builder expiresAt(long expiresAt) {
-            this.expiresAt = Optional.of(expiresAt);
+            this.expiresAt = OptionalLong.of(expiresAt);
             return this;
         }
 
-        public @NotNull Builder expiresAt(@NotNull Optional<Long> expiresAt) {
+        public @NotNull Builder expiresAt(@NotNull OptionalLong expiresAt) {
             this.expiresAt = expiresAt;
             return this;
         }

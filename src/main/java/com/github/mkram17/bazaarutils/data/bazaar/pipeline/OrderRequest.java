@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 /**
@@ -252,7 +253,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     origin.timestamp(),
                     origin.timestamp(),
                     attribution,
-                    Optional.of(expiresAt));
+                    OptionalLong.of(expiresAt));
 
             int resting = (int) (volume - crossed);
             BookMutation<O> mutation = knownPrice
@@ -540,7 +541,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     origin.timestamp(),
                     origin.timestamp(),
                     attribution,
-                    Optional.of(expiresAt));
+                    OptionalLong.of(expiresAt));
         }
 
         /**

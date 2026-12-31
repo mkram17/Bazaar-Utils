@@ -16,6 +16,7 @@ import org.junit.jupiter.api.TestInstance;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -76,7 +77,7 @@ class ParsedPageOrderTest {
             assertEquals(1_499, trunc.fillCeiling());
             assertEquals(99, trunc.fillTolerance());
             assertTrue(trunc.expired());
-            assertEquals(Optional.of(500L), trunc.expiresAt());
+            assertEquals(OptionalLong.of(500L), trunc.expiresAt());
 
             var exact = ParsedPageOrderFixtures.buy("MITHRIL").slot(19).name("Mithril").price(10.0).volume(500).filled(200).claimable(100).build();
             assertTrue(exact.fillIsExact());

@@ -19,6 +19,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -46,7 +47,7 @@ public record Order(
         long placedAt,
         long lastUpdatedAt,
         @NotNull OrderAttribution attribution,
-        @NotNull Optional<Long> expiresAt
+        @NotNull OptionalLong expiresAt
 ) implements Describable, Debuggable.Item {
     /** Standard Hypixel Bazaar order lifetime: 7 days in milliseconds. */
     public static final long ORDER_EXPIRY_MS = 7L * 24 * 3_600_000L;
@@ -399,7 +400,7 @@ public record Order(
     public @NotNull Order withExpiresAt(long timestamp) {
         return new Order(id, productId, side, price, originalAmount,
                 progress, slotPosition, status,
-                placedAt, lastUpdatedAt, attribution, Optional.of(timestamp));
+                placedAt, lastUpdatedAt, attribution, OptionalLong.of(timestamp));
     }
 
     /**
