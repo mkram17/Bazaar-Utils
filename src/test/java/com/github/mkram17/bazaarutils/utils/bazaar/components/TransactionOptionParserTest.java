@@ -14,7 +14,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Locale;
-import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -52,7 +53,7 @@ class TransactionOptionParserTest {
                     ? ItemInfoFixtures.itemStack("Fill my inventory!")
                     : ItemInfoFixtures.itemStack("Fill my inventory!", loreLine);
 
-            assertEquals(Optional.ofNullable(expected), TransactionOptionParser.findOptionAmount(stack));
+            assertEquals(expected != null ? OptionalDouble.of(expected) : OptionalDouble.empty(), TransactionOptionParser.findOptionAmount(stack));
         }
 
         @Test
@@ -62,9 +63,9 @@ class TransactionOptionParserTest {
             try {
                 Locale.setDefault(Locale.GERMANY);
                 ItemStack stack = ItemInfoFixtures.itemStack("Fill my inventory!", "Amount: 1,234.5x");
-                assertEquals(Optional.of(1234.5), TransactionOptionParser.findOptionAmount(stack));
+                assertEquals(OptionalDouble.of(1234.5), TransactionOptionParser.findOptionAmount(stack));
                 ItemStack limitStack = ItemInfoFixtures.itemStack("Custom Amount", "Buy up to 71,680x.");
-                assertEquals(Optional.of(71_680), TransactionOptionParser.findBuyOrderAmountLimit(limitStack));
+                assertEquals(OptionalInt.of(71_680), TransactionOptionParser.findBuyOrderAmountLimit(limitStack));
             } finally {
                 Locale.setDefault(previous);
             }
@@ -85,7 +86,7 @@ class TransactionOptionParserTest {
         @DisplayName("parses valid purchase limits requiring the trailing period")
         void parsesPurchaseLimits(String loreLine, Integer expected) {
             ItemStack stack = ItemInfoFixtures.itemStack("Custom Amount", loreLine);
-            assertEquals(Optional.ofNullable(expected), TransactionOptionParser.findBuyOrderAmountLimit(stack));
+            assertEquals(expected != null ? OptionalInt.of(expected) : OptionalInt.empty(), TransactionOptionParser.findBuyOrderAmountLimit(stack));
         }
     }
 }

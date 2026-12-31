@@ -10,6 +10,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -51,27 +53,29 @@ public final class LoreParser {
         return Long.parseLong(Util.removeFormatting(raw));
     }
 
-    public static @NotNull Optional<Double> matchDouble(@NotNull ItemStack stack, @NotNull Pattern pattern, @NotNull String group, @NotNull String errorContext) {
-        return matchGroup(stack, pattern, group).flatMap(raw -> {
-            try {
-                return Optional.of(parseDouble(raw));
-            } catch (NumberFormatException e) {
-                LOG.warn("Failed to parse double from lore ({}): '{}' | lore=\"{}\"", errorContext, raw, joined(stack), e);
+    public static @NotNull OptionalDouble matchDouble(@NotNull ItemStack stack, @NotNull Pattern pattern, @NotNull String group, @NotNull String errorContext) {
+        String raw = matchGroup(stack, pattern, group).orElse(null);
+        if (raw == null) return OptionalDouble.empty();
 
-                return Optional.empty();
-            }
-        });
+        try {
+            return OptionalDouble.of(parseDouble(raw));
+        } catch (NumberFormatException e) {
+            LOG.warn("Failed to parse double from lore ({}): '{}' | lore=\"{}\"", errorContext, raw, joined(stack), e);
+
+            return OptionalDouble.empty();
+        }
     }
 
-    public static @NotNull Optional<Integer> matchInt(@NotNull ItemStack stack, @NotNull Pattern pattern, @NotNull String group, @NotNull String errorContext) {
-        return matchGroup(stack, pattern, group).flatMap(raw -> {
-            try {
-                return Optional.of(parseInt(raw));
-            } catch (NumberFormatException e) {
-                LOG.warn("Failed to parse int from lore ({}): '{}' | lore=\"{}\"", errorContext, raw, joined(stack), e);
+    public static @NotNull OptionalInt matchInt(@NotNull ItemStack stack, @NotNull Pattern pattern, @NotNull String group, @NotNull String errorContext) {
+        String raw = matchGroup(stack, pattern, group).orElse(null);
+        if (raw == null) return OptionalInt.empty();
 
-                return Optional.empty();
-            }
-        });
+        try {
+            return OptionalInt.of(parseInt(raw));
+        } catch (NumberFormatException e) {
+            LOG.warn("Failed to parse int from lore ({}): '{}' | lore=\"{}\"", errorContext, raw, joined(stack), e);
+
+            return OptionalInt.empty();
+        }
     }
 }

@@ -31,8 +31,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 
 public final class SearchBookmarkWidget {
     public static final Identifier DEFAULT_WIDGET_TEXTURE = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/bookmark_widget_base");
@@ -106,10 +106,10 @@ public final class SearchBookmarkWidget {
     public static void onWidgetLeftClick(@NotNull Bookmark bookmark) {
         PlayerController.playSound(ItemButton.DEFAULT_CLICK_SOUND);
 
-        Optional<Integer> inventorySlot = BazaarInventoryLookup.findScreenSlotByProductId(bookmark.productId());
+        OptionalInt inventorySlot = BazaarInventoryLookup.findScreenSlotByProductId(bookmark.productId());
 
         if (inventorySlot.isPresent()) {
-            ContainerManager.leftClick(inventorySlot.get());
+            ContainerManager.leftClick(inventorySlot.getAsInt());
             return;
         }
 

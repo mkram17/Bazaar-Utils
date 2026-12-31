@@ -113,14 +113,17 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
 
     @Override
     protected OptionalInt computeMaxValue(TransactionAmount.TransactionState state) {
-        return OptionalInt.of(InstantLayouts.Buy.INSTANCE.resolve(state.context(), InstantLayouts.Buy.FILL_INVENTORY_SIGN)
-                .map(ItemInfo::itemStack)
-                .flatMap(TransactionOptionParser::findOptionAmount)
-                .map(value -> (int) Math.floor(value))
-                .orElseGet(() -> BazaarInventoryLookup.remainingInventoryCapacity(
-                        state.playerInventory(),
-                        state.productItem().itemStack(),
-                        state.productInfo().getProductId())));
+        ItemInfo sign = InstantLayouts.Buy.INSTANCE.resolve(state.context(), InstantLayouts.Buy.FILL_INVENTORY_SIGN).orElse(null);
+        if (sign != null) {
+            var optionAmount = TransactionOptionParser.findOptionAmount(sign.itemStack());
+            if (optionAmount.isPresent()) {
+                return OptionalInt.of((int) Math.floor(optionAmount.getAsDouble()));
+            }
+        }
+        return OptionalInt.of(BazaarInventoryLookup.remainingInventoryCapacity(
+                state.playerInventory(),
+                state.productItem().itemStack(),
+                state.productInfo().getProductId()));
     }
 
     @Override
