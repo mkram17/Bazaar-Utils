@@ -37,6 +37,11 @@ import com.google.common.collect.MapDifference;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Multimaps;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -152,7 +157,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 .toList();
 
         // Whole-screen slot map and active layout snapshot assembled from Phase 0–1 outputs.
-        var onScreenBySlotBuilder = new HashMap<Integer, Order>(projection.settledOnScreenBySlot());
+        var onScreenBySlotBuilder = new Int2ObjectOpenHashMap<Order>(projection.settledOnScreenBySlot());
         var observedIds = new HashSet<UUID>();
         var layoutContext = new ArrayList<Order>(storage.size() + parsed.size());
         layoutContext.addAll(projection.settledAdditions());
@@ -167,7 +172,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         }
         layoutContext.addAll(Maps.filterKeys(projection.projectedById(), id -> !observedIds.contains(id)).values());
 
-        Map<Integer, Order> onScreenBySlot = Map.copyOf(onScreenBySlotBuilder);
+        Int2ObjectMap<Order> onScreenBySlot = onScreenBySlotBuilder.isEmpty()
+                ? Int2ObjectMaps.emptyMap()
+                : Int2ObjectMaps.unmodifiable(onScreenBySlotBuilder);
         List<Order> immutableLayoutContext = List.copyOf(layoutContext);
 
         // ── Phase 2–3 for every touched product ──────────────────────────────
@@ -180,10 +187,13 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         List<Order> finalOrders = committed != null ? committed : storage;
 
         Map<UUID, Order> finalById = Maps.uniqueIndex(finalOrders, Order::id);
-        Map<Integer, Order> finalOnScreenBySlot = Map.copyOf(
-                Maps.filterValues(
-                        Maps.transformValues(onScreenBySlot, order -> finalById.get(order.id())),
-                        order -> order != null && order.isActionable()));
+        var finalOnScreenBySlot = new Int2ObjectOpenHashMap<Order>(onScreenBySlot.size());
+        for (var entry : Int2ObjectMaps.fastIterable(onScreenBySlot)) {
+            Order resolved = finalById.get(entry.getValue().id());
+            if (resolved != null && resolved.isActionable()) {
+                finalOnScreenBySlot.put(entry.getIntKey(), resolved);
+            }
+        }
 
         List<RenderedOrdersAPI.ParsedEntrySnapshot> parsedSnapshots = parsed.stream()
                 .map(RenderedOrdersAPI.ParsedEntrySnapshot::from)
@@ -289,7 +299,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             @NotNull ImmutableListMultimap<String, Order> deferredByProduct,
             @NotNull ImmutableListMultimap<String, SettledRequest> settledByProduct,
             @NotNull Map<UUID, OrderRequest.Claim> onScreenClaimsByOrderId,
-            @NotNull Map<Integer, Order> settledOnScreenBySlot,
+            @NotNull Int2ObjectMap<Order> settledOnScreenBySlot,
             @NotNull List<Order> settledAdditions
     ) {
         private record VanishedFlip(@NotNull OrderRequest.Flip request, @NotNull Order liveBuy) {}
@@ -330,7 +340,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             if (pendingRequests.isEmpty()) {
                 return new BufferProjection(
                         Map.copyOf(Maps.filterValues(storedById, Order::isActionable)),
-                        ImmutableListMultimap.of(), ImmutableListMultimap.of(), Map.of(), Map.of(), List.of());
+                        ImmutableListMultimap.of(), ImmutableListMultimap.of(), Map.of(), Int2ObjectMaps.emptyMap(), List.of());
             }
 
             var workingActive = new LinkedHashMap<UUID, Order>();
@@ -339,7 +349,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             var deferredRaw = new ArrayList<Order>();
             var settled = ImmutableListMultimap.<String, SettledRequest>builder();
             var onScreenClaims = new HashMap<UUID, OrderRequest.Claim>();
-            var settledOnScreenBySlot = new HashMap<Integer, Order>();
+            var settledOnScreenBySlot = new Int2ObjectOpenHashMap<Order>();
             var settledAdditions = new ArrayList<Order>();
             var vanishedFlips = new ArrayList<VanishedFlip>();
             var pendingPlaces = new ArrayList<OrderRequest.Place>();
@@ -479,7 +489,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                     deferred.build(),
                     settled.build(),
                     Map.copyOf(onScreenClaims),
-                    Map.copyOf(settledOnScreenBySlot),
+                    settledOnScreenBySlot.isEmpty() ? Int2ObjectMaps.emptyMap() : Int2ObjectMaps.unmodifiable(settledOnScreenBySlot),
                     List.copyOf(settledAdditions));
         }
 
@@ -490,7 +500,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 @NotNull PriceInfo price,
                 @NotNull Collection<Order> workingActive,
                 @NotNull List<ParsedPageOrder> parsed,
-                @NotNull Set<Integer> claimedSlots,
+                @NotNull IntSet claimedSlots,
                 @NotNull RenderScopes scopes) {
             var entries = parsed.stream()
                     .filter(entry -> !claimedSlots.contains(entry.item().slotIndex()))
@@ -590,7 +600,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             @NotNull Map<UUID, Order> storedById,
             @NotNull Map<UUID, Order> projectedById,
             @NotNull Map<UUID, Order> observedById,
-            @NotNull Map<Integer, Order> observedBySlot
+            @NotNull Int2ObjectMap<Order> observedBySlot
     ) {
         @NotNull MapDifference<UUID, Order> diff() {
             return Maps.difference(projectedById, observedById);
@@ -615,10 +625,10 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             @NotNull BazaarDataOrigin.OrdersScreen origin) {
         Map<UUID, Order> storedById = Maps.uniqueIndex(stored, Order::id);
         Map<UUID, Order> projectedById = Maps.uniqueIndex(projected, Order::id);
-        if (entries.isEmpty()) return new ProductMatch(productId, storedById, projectedById, Map.of(), Map.of());
+        if (entries.isEmpty()) return new ProductMatch(productId, storedById, projectedById, Map.of(), Int2ObjectMaps.emptyMap());
 
         var bySlot = entries.stream().sorted(Comparator.comparingInt(entry -> entry.item().slotIndex())).toList();
-        var slotRank = new IdentityHashMap<ParsedPageOrder, Integer>(bySlot.size());
+        var slotRank = new Reference2IntOpenHashMap<ParsedPageOrder>(bySlot.size());
         for (int i = 0; i < bySlot.size(); i++) slotRank.put(bySlot.get(i), i);
 
         var sorted = entries.stream()
@@ -647,7 +657,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
                 observedById.put(candidate.id(), reconciled);
             } else {
-                long placedAt = resolvePlacedAt(entry, origin, bySlot.size() - 1 - slotRank.get(entry));
+                long placedAt = resolvePlacedAt(entry, origin, bySlot.size() - 1 - slotRank.getInt(entry));
                 Order synthesized = buildObservedOrder(entry, placedAt, entry.expiresAt(), origin);
                 observedById.put(synthesized.id(), synthesized);
             }
@@ -821,14 +831,14 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         return base - staggerOffset;
     }
 
-    private static @NotNull Map<Integer, Order> indexBySlot(@NotNull Map<UUID, Order> observedById) {
-        var bySlot = new HashMap<Integer, Order>(observedById.size());
+    private static @NotNull Int2ObjectMap<Order> indexBySlot(@NotNull Map<UUID, Order> observedById) {
+        var bySlot = new Int2ObjectOpenHashMap<Order>(observedById.size());
 
         for (var order : observedById.values()) {
             if (order.slotPosition() instanceof OrderSlotPosition.OnScreen(int slot)) bySlot.put(slot, order);
         }
 
-        return Map.copyOf(bySlot);
+        return bySlot.isEmpty() ? Int2ObjectMaps.emptyMap() : Int2ObjectMaps.unmodifiable(bySlot);
     }
 
     // ── Phase 2–3: Pure per-product diff & staging ───────────────────────────
@@ -837,7 +847,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             @NotNull ProfileKey key,
             @NotNull ProductMatch match,
             @NotNull BufferProjection projection,
-            @NotNull Map<Integer, Order> onScreenBySlot,
+            @NotNull Int2ObjectMap<Order> onScreenBySlot,
             @NotNull List<Order> layoutContext,
             @NotNull BazaarDataOrigin.OrdersScreen origin,
             @NotNull RenderScopes scopes) {

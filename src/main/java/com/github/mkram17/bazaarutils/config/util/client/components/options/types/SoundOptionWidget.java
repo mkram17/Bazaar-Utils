@@ -15,6 +15,8 @@ import com.teamresourceful.resourcefulconfig.client.components.base.ListWidget;
 import com.teamresourceful.resourcefulconfig.client.components.options.text.TextBox;
 import com.teamresourceful.resourcefulconfig.client.screens.base.CloseableScreen;
 import com.teamresourceful.resourcefulconfig.client.utils.ListenableState;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -31,7 +33,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -141,24 +142,23 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             }
 
             int preservedScroll = soundList.currentScroll();
-            Map<String, Integer> headerOffsets = populateList(null);
+            Object2IntMap<String> headerOffsets = populateList(null);
 
             if (snapToHeader) {
-                Integer headerOffset = headerOffsets.get(categoryKey);
-                soundList.scrollToPixel(headerOffset != null ? headerOffset : 0);
+                soundList.scrollToPixel(headerOffsets.getOrDefault(categoryKey, 0));
             } else {
                 soundList.scrollToPixel(preservedScroll);
             }
         }
 
-        private @NotNull Map<String, Integer> populateList(@Nullable Identifier scrollTargetId) {
+        private @NotNull Object2IntMap<String> populateList(@Nullable Identifier scrollTargetId) {
             soundList.clear();
 
             Map<String, List<SoundEntry>> grouped = groupByCategory(filteredSounds);
             Identifier currentId = SoundsRepo.resolve(source.getter.get());
             Set<String> collapsedSet = activeCollapsedSet();
 
-            Map<String, Integer> headerOffsets = new HashMap<>();
+            Object2IntMap<String> headerOffsets = new Object2IntOpenHashMap<>();
             int cursorY = 0;
             int targetRowY = -1;
 
