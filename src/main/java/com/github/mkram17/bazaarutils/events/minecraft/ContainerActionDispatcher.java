@@ -19,8 +19,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.function.Consumer;
 
 /**
@@ -30,7 +28,7 @@ import java.util.function.Consumer;
  */
 public final class ContainerActionDispatcher {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ContainerActionDispatcher.class);
-    private static final ThreadLocal<Deque<DispatchScope>> SCOPE_STACK = ThreadLocal.withInitial(ArrayDeque::new);
+    private static final ScopedValue<DispatchScope> CURRENT_SCOPE = ScopedValue.newInstance();
 
     private ContainerActionDispatcher() {}
 
@@ -168,36 +166,15 @@ public final class ContainerActionDispatcher {
     }
 
     static void withScope(@NotNull InteractionSource source, boolean doubleClickBurst, @NotNull Runnable body) {
-        Deque<DispatchScope> stack = SCOPE_STACK.get();
-        stack.push(new DispatchScope(source, doubleClickBurst));
-        try {
-            body.run();
-        } finally {
-            stack.pop();
-            if (stack.isEmpty()) {
-                SCOPE_STACK.remove();
-            }
-        }
+        ScopedValue.where(CURRENT_SCOPE, new DispatchScope(source, doubleClickBurst)).run(body);
     }
 
     static @NotNull InteractionSource currentSource(@NotNull InteractionSource fallback) {
-        Deque<DispatchScope> stack = SCOPE_STACK.get();
-        DispatchScope top = stack.peek();
-        if (top != null) {
-            return top.source();
-        }
-        SCOPE_STACK.remove();
-        return fallback;
+        return CURRENT_SCOPE.isBound() ? CURRENT_SCOPE.get().source() : fallback;
     }
 
     static boolean isInDoubleClickBurst() {
-        Deque<DispatchScope> stack = SCOPE_STACK.get();
-        DispatchScope top = stack.peek();
-        if (top != null) {
-            return top.doubleClickBurst();
-        }
-        SCOPE_STACK.remove();
-        return false;
+        return CURRENT_SCOPE.isBound() && CURRENT_SCOPE.get().doubleClickBurst();
     }
 
     private record DispatchScope(@NotNull InteractionSource source, boolean doubleClickBurst) {}
