@@ -6,6 +6,8 @@ import com.github.mkram17.bazaarutils.processor.codec.CodecModel.FieldSpec;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.IncludedEntry;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.RecordDescriptor;
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import javax.annotation.processing.Messager;
 import javax.lang.model.element.AnnotationMirror;
@@ -32,6 +34,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Validates and parses {@code @IncludedCodec}, {@code @GenerateCodec}, and {@code @GenerateDispatchCodec} declarations. */
+@NullMarked
 final class CodecDescriptorParser {
     private static final int MAX_RECORD_COMPONENTS = 16;
 
@@ -55,7 +58,7 @@ final class CodecDescriptorParser {
         this.messager = messager;
     }
 
-    IncludedEntry validateIncludedField(VariableElement field) {
+    @Nullable IncludedEntry validateIncludedField(VariableElement field) {
         if (!AptUtils.isPublicStaticFinal(field)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@IncludedCodec field " + field.getSimpleName() + " must be public static final", field);
 
@@ -100,7 +103,7 @@ final class CodecDescriptorParser {
         return new IncludedEntry(fieldExpr, valueTypeKey, isMapCodec, keyable, named);
     }
 
-    RecordDescriptor describeRecord(
+    @Nullable RecordDescriptor describeRecord(
             TypeElement typeElement,
             String fqcn,
             String companionFqcn,
@@ -195,7 +198,7 @@ final class CodecDescriptorParser {
         return hasErrors ? null : new RecordDescriptor(typeElement, fqcn, companionFqcn, isPublic, inline, null, null, fields);
     }
 
-    DispatchDescriptor describeDispatch(
+    @Nullable DispatchDescriptor describeDispatch(
             TypeElement dispatchType,
             String fqcn,
             String companionFqcn,
@@ -302,7 +305,7 @@ final class CodecDescriptorParser {
         return hasErrors ? null : new DispatchDescriptor(dispatchType, fqcn, companionFqcn, isPublic, discriminatorField, isExplicit, leaves);
     }
 
-    private RecordDescriptor describeRecordWithCreator(
+    private @Nullable RecordDescriptor describeRecordWithCreator(
             TypeElement recordType,
             String fqcn,
             String companionFqcn,
@@ -385,9 +388,9 @@ final class CodecDescriptorParser {
                 : new RecordDescriptor(recordType, fqcn, companionFqcn, isPublic, false, null, creator.getSimpleName().toString(), fields);
     }
 
-    private FieldSpec describeField(
+    private @Nullable FieldSpec describeField(
             Element anchor,
-            Element fallbackAnchor,
+            @Nullable Element fallbackAnchor,
             String name,
             String getterName,
             TypeMirror type,
@@ -449,7 +452,7 @@ final class CodecDescriptorParser {
 
     private static final String INVALID_DEFAULT = "<invalid>";
 
-    private String resolveDefaultExpr(
+    private @Nullable String resolveDefaultExpr(
             Element defaultSource,
             Element anchor,
             TypeMirror type,
@@ -512,7 +515,8 @@ final class CodecDescriptorParser {
                     ? AptUtils.getAttrValue(mirror, "value", 0L, elements) + "L"
                     : INVALID_DEFAULT;
             case CodecModel.DEFAULT_DOUBLE -> requirePrimitiveOrBox(type, TypeKind.DOUBLE, "java.lang.Double", "@DefaultDouble requires double/Double on " + fieldRef, anchor)
-                    ? formatDoubleLiteral(((Number) AptUtils.getAttrValue(mirror, "value", 0.0, elements)).doubleValue())
+                    && AptUtils.getAttrValue(mirror, "value", 0.0, elements) instanceof Number number
+                    ? formatDoubleLiteral(number.doubleValue())
                     : INVALID_DEFAULT;
             case CodecModel.DEFAULT_BOOLEAN -> requirePrimitiveOrBox(type, TypeKind.BOOLEAN, "java.lang.Boolean", "@DefaultBoolean requires boolean/Boolean on " + fieldRef, anchor)
                     ? String.valueOf(AptUtils.getAttrValue(mirror, "value", false, elements))
@@ -608,7 +612,7 @@ final class CodecDescriptorParser {
         return true;
     }
 
-    private String findInstanceFieldExpr(TypeElement typeElement) {
+    private @Nullable String findInstanceFieldExpr(TypeElement typeElement) {
         for (VariableElement field : ElementFilter.fieldsIn(typeElement.getEnclosedElements())) {
             if (field.getSimpleName().contentEquals("INSTANCE")
                     && AptUtils.isPublicStaticFinal(field)

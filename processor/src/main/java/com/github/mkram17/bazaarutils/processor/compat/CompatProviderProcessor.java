@@ -3,6 +3,8 @@ package com.github.mkram17.bazaarutils.processor.compat;
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.Filer;
@@ -38,6 +40,7 @@ import java.util.TreeSet;
  * parsing) and emits per-provider {@code CompatEntry} classes across rounds, writing the merged
  * {@code META-INF/services/com.github.mkram17.bazaarutils.core.compat.CompatEntry} manifest on the final round.
  */
+@NullMarked
 @SupportedSourceVersion(SourceVersion.RELEASE_25)
 public final class CompatProviderProcessor extends AbstractProcessor {
     private static final String COMPAT_ANNOTATION = "com.github.mkram17.bazaarutils.core.compat.CompatProvider";
@@ -46,9 +49,13 @@ public final class CompatProviderProcessor extends AbstractProcessor {
     private static final String COMPAT_PREDICATES_CLASS = "com.github.mkram17.bazaarutils.core.compat.CompatVersionPredicates";
     private static final String COMPAT_SERVICE_FILE = "META-INF/services/" + COMPAT_ENTRY_INTERFACE;
 
+    @SuppressWarnings("NotNullFieldNotInitialized")
     private Elements elements;
+    @SuppressWarnings("NotNullFieldNotInitialized")
     private Types types;
+    @SuppressWarnings("NotNullFieldNotInitialized")
     private Filer filer;
+    @SuppressWarnings("NotNullFieldNotInitialized")
     private Messager messager;
     private final Set<String> generatedEntryFqcns = new TreeSet<>();
     private final List<Element> originatingElements = new ArrayList<>();
@@ -90,7 +97,7 @@ public final class CompatProviderProcessor extends AbstractProcessor {
     }
 
     private void processCompatProviders(Set<? extends Element> annotatedElements) {
-        boolean hasJetBrainsNotNull = elements.getTypeElement(AptUtils.JETBRAINS_NOT_NULL) != null;
+        boolean hasJSpecifyNullMarked = elements.getTypeElement(AptUtils.JSPECIFY_NULL_MARKED) != null;
 
         for (Element rawElement : annotatedElements) {
             if (!(rawElement instanceof TypeElement typeElement)) {
@@ -99,7 +106,7 @@ public final class CompatProviderProcessor extends AbstractProcessor {
                 continue;
             }
 
-            String entryFqcn = processSingleCompatProvider(typeElement, hasJetBrainsNotNull);
+            String entryFqcn = processSingleCompatProvider(typeElement, hasJSpecifyNullMarked);
             if (entryFqcn == null) {
                 hasErrors = true;
                 continue;
@@ -134,7 +141,7 @@ public final class CompatProviderProcessor extends AbstractProcessor {
         }
     }
 
-    private String processSingleCompatProvider(TypeElement typeElement, boolean hasJetBrainsNotNull) {
+    private @Nullable String processSingleCompatProvider(TypeElement typeElement, boolean hasJSpecifyNullMarked) {
         if (typeElement.getKind() != ElementKind.CLASS || typeElement.getModifiers().contains(Modifier.ABSTRACT)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@CompatProvider requires a concrete class", typeElement);
 
@@ -185,10 +192,10 @@ public final class CompatProviderProcessor extends AbstractProcessor {
         }
 
         AnnotationMirror mirror = AptUtils.findAnnotation(typeElement, COMPAT_ANNOTATION);
-        String modId = (String) AptUtils.getAttrValue(mirror, "modId", "", elements);
-        String versionRange = (String) AptUtils.getAttrValue(mirror, "versionRange", "*", elements);
-        int priority = (Integer) AptUtils.getAttrValue(mirror, "priority", 0, elements);
-        TypeMirror serviceType = (TypeMirror) AptUtils.getAttrValue(mirror, "service", null, elements);
+        String modId = AptUtils.getStringAttr(typeElement, COMPAT_ANNOTATION, "modId", "", elements);
+        String versionRange = AptUtils.getStringAttr(typeElement, COMPAT_ANNOTATION, "versionRange", "*", elements);
+        int priority = AptUtils.getAttrValue(mirror, "priority", 0, elements) instanceof Integer value ? value : 0;
+        TypeMirror serviceType = AptUtils.getAttrValue(mirror, "service", null, elements) instanceof TypeMirror value ? value : null;
 
         if (modId.isBlank()) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@CompatProvider modId must not be blank", typeElement);
@@ -250,7 +257,6 @@ public final class CompatProviderProcessor extends AbstractProcessor {
         String entryFqcn = pkgName.isEmpty() ? entrySimpleName : pkgName + "." + entrySimpleName;
         String implFqcn = typeElement.getQualifiedName().toString();
         String serviceFqcn = serviceElement.getQualifiedName().toString();
-        String notNull = hasJetBrainsNotNull ? "@NotNull " : "";
 
         StringBuilder source = new StringBuilder();
         if (!pkgName.isEmpty()) {
@@ -261,23 +267,27 @@ public final class CompatProviderProcessor extends AbstractProcessor {
         source.append("import ").append(COMPAT_FACTORY_INTERFACE).append(";\n");
         source.append("import ").append(COMPAT_PREDICATES_CLASS).append(";\n");
         source.append("import net.fabricmc.loader.api.metadata.version.VersionPredicate;\n");
-        if (hasJetBrainsNotNull) {
-            source.append("import ").append(AptUtils.JETBRAINS_NOT_NULL).append(";\n");
+        if (hasJSpecifyNullMarked) {
+            source.append("import ").append(AptUtils.JSPECIFY_NULL_MARKED).append(";\n");
         }
 
         source.append("\n/** Generated by CompatProviderProcessor — do not edit manually. */\n");
+        if (hasJSpecifyNullMarked) {
+            source.append("@NullMarked\n");
+        }
+
         source.append("public final class ").append(entrySimpleName)
                 .append(" implements CompatEntry<").append(serviceFqcn).append("> {\n");
         source.append("    private static final VersionPredicate VERSION_RANGE = CompatVersionPredicates.parse(\"")
                 .append(AptUtils.escapeJava(versionRange)).append("\");\n\n");
 
         source.append("    @Override\n");
-        source.append("    public ").append(notNull).append("String modId() {\n");
+        source.append("    public String modId() {\n");
         source.append("        return \"").append(AptUtils.escapeJava(modId)).append("\";\n");
         source.append("    }\n\n");
 
         source.append("    @Override\n");
-        source.append("    public ").append(notNull).append("VersionPredicate versionRange() {\n");
+        source.append("    public VersionPredicate versionRange() {\n");
         source.append("        return VERSION_RANGE;\n");
         source.append("    }\n\n");
 
@@ -287,24 +297,24 @@ public final class CompatProviderProcessor extends AbstractProcessor {
         source.append("    }\n\n");
 
         source.append("    @Override\n");
-        source.append("    public ").append(notNull).append("String implementationName() {\n");
+        source.append("    public String implementationName() {\n");
         source.append("        return \"").append(AptUtils.escapeJava(implFqcn)).append("\";\n");
         source.append("    }\n\n");
 
         source.append("    @Override\n");
-        source.append("    public ").append(notNull).append("Class<").append(serviceFqcn).append("> type() {\n");
+        source.append("    public Class<").append(serviceFqcn).append("> type() {\n");
         source.append("        return ").append(serviceFqcn).append(".class;\n");
         source.append("    }\n\n");
 
         source.append("    @Override\n");
-        source.append("    public ").append(notNull).append("CompatFactory<").append(serviceFqcn).append("> factory() {\n");
+        source.append("    public CompatFactory<").append(serviceFqcn).append("> factory() {\n");
         source.append("        return Holder.INSTANCE;\n");
         source.append("    }\n\n");
 
         source.append("    private static final class Holder implements CompatFactory<").append(serviceFqcn).append("> {\n");
         source.append("        private static final Holder INSTANCE = new Holder();\n\n");
         source.append("        @Override\n");
-        source.append("        public ").append(notNull).append(serviceFqcn).append(" create() {\n");
+        source.append("        public ").append(serviceFqcn).append(" create() {\n");
         source.append("            return new ").append(implFqcn).append("();\n");
         source.append("        }\n");
         source.append("    }\n");

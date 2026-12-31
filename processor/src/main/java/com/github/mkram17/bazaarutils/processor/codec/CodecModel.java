@@ -1,5 +1,8 @@
 package com.github.mkram17.bazaarutils.processor.codec;
 
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
@@ -8,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 /** Immutable model records shared by {@link BazaarUtilsCodecProcessor}, {@link CodecTypeResolver}, and {@link CodecCompanionEmitter}. */
+@NullMarked
 final class CodecModel {
     static final String CODECS_PKG = "com.github.mkram17.bazaarutils.utils.codecs";
     static final String ANN_PKG = CODECS_PKG + ".annotations";
@@ -52,8 +56,8 @@ final class CodecModel {
             boolean nullable,
             boolean isJavaOptional,
             boolean isOptionalLong,
-            TypeMirror optionalInnerType,
-            String defaultExpr,
+            @Nullable TypeMirror optionalInnerType,
+            @Nullable String defaultExpr,
             String namedCodec,
             Element anchor
     ) {
@@ -78,8 +82,8 @@ final class CodecModel {
             String companionFqcn,
             boolean isPublic,
             boolean inline,
-            String unitExpr,
-            String creatorMethodName,
+            @Nullable String unitExpr,
+            @Nullable String creatorMethodName,
             List<FieldSpec> fields
     ) implements GeneratedDescriptor {}
 
