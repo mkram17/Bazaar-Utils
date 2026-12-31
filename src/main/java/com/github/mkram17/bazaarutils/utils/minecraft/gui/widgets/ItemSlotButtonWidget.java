@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.NonNull;
 
-public class ItemSlotButtonWidget extends ImageButton {
+public class ItemSlotButtonWidget extends ImageButton implements BazaarUtilsWidget {
     private final ItemStack itemStack;
 
     public ItemSlotButtonWidget(int x, int y, int width, int height, WidgetSprites textures, OnPress onPress, ItemStack itemStack, MutableComponent tooltip) {

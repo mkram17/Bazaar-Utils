@@ -61,9 +61,7 @@ public class WidgetManager {
         if (!(screen instanceof ScreenAccessor accessor)) return;
 
         screen.children().stream()
-                .filter(element -> element instanceof ItemSlotButtonWidget
-                        || element instanceof TextDisplayWidget
-                        || element instanceof LogoDisplayWidget)
+                .filter(BazaarUtilsWidget.class::isInstance)
                 .toList()
                 .forEach(accessor::bazaarutils$removeWidget);
     }

@@ -15,7 +15,7 @@ import org.jspecify.annotations.NonNull;
  *
  * <p>Non-interactive; it exists to be positioned and drawn, not clicked.
  */
-public class LogoDisplayWidget extends AbstractWidget {
+public class LogoDisplayWidget extends AbstractWidget implements BazaarUtilsWidget {
     private static final int GAP = 4;
 
     private final Identifier sprite;

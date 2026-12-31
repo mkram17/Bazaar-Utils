@@ -3,8 +3,8 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -12,15 +12,9 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-public class TextDisplayWidget extends AbstractWidget {
-    public enum Alignment {
-        LEFT,
-        CENTER,
-        RIGHT
-    }
-
+public class TextDisplayWidget extends AbstractWidget implements BazaarUtilsWidget {
     private final Supplier<Component> text;
-    private final Alignment alignment;
+    private final TextAlignment alignment;
     private CachedWidth cachedWidth = CachedWidth.EMPTY;
 
     /**
@@ -29,18 +23,18 @@ public class TextDisplayWidget extends AbstractWidget {
      * {@link Component} freezes for as long as the screen stays open — use this constructor when the
      * text is derived from data that updates underneath an open screen.
      */
-    public TextDisplayWidget(int x, int y, int width, int height, Supplier<Component> text, Alignment alignment) {
+    public TextDisplayWidget(int x, int y, int width, int height, Supplier<Component> text, TextAlignment alignment) {
         super(x, y, width, height, text.get());
         this.text = text;
         this.alignment = alignment;
     }
 
-    public TextDisplayWidget(int x, int y, int width, int height, Component text, Alignment alignment) {
+    public TextDisplayWidget(int x, int y, int width, int height, Component text, TextAlignment alignment) {
         this(x, y, width, height, () -> text, alignment);
     }
 
     public TextDisplayWidget(int x, int y, int width, int height, Component text) {
-        this(x, y, width, height, text, Alignment.LEFT);
+        this(x, y, width, height, text, TextAlignment.LEFT);
     }
 
     @Override
@@ -49,17 +43,13 @@ public class TextDisplayWidget extends AbstractWidget {
         Component current = text.get();
 
         int textY = this.getY() + (this.height - textRenderer.lineHeight) / 2;
-        int textX = switch (alignment) {
-            case LEFT -> this.getX();
-            case CENTER -> {
-                this.cachedWidth = this.cachedWidth.resolve(textRenderer, current);
-                yield this.getX() + (this.width - this.cachedWidth.width()) / 2;
-            }
-            case RIGHT -> {
-                this.cachedWidth = this.cachedWidth.resolve(textRenderer, current);
-                yield this.getX() + this.width - this.cachedWidth.width();
-            }
-        };
+        int textX;
+        if (alignment.needsWidth()) {
+            this.cachedWidth = this.cachedWidth.resolve(textRenderer, current);
+            textX = alignment.alignX(this.getX(), this.width, this.cachedWidth.width());
+        } else {
+            textX = this.getX();
+        }
 
         graphics.text(textRenderer, current, textX, textY, 0xFFFFFFFF, false);
     }
