@@ -51,6 +51,7 @@ final class OrderToastHolder implements ToastHolder {
     private final @NotNull Component title;
     private final @NotNull Component body;
     private final @NotNull ToastIcon itemIcon;
+    private final @NotNull ToastProgress progress;
 
     OrderToastHolder(
             @NotNull OrderNotificationSubject lead,
@@ -77,6 +78,9 @@ final class OrderToastHolder implements ToastHolder {
         this.title = OrderNotificationRenderer.formatToastTitle(lead, distinctCount);
         this.body = OrderNotificationRenderer.formatToastBody(lead, distinctCount);
         this.itemIcon = ToastIcon.byItemId(lead.order().productId());
+        this.progress = ToastProgress.countdown(
+                ToastTheme.argbOf(OrderNotificationRenderer.topicColor(lead.topic()), ToastProgress.DEFAULT_BAR_COLOR)
+        );
     }
 
     int distinctOrderCount() {
@@ -109,8 +113,7 @@ final class OrderToastHolder implements ToastHolder {
 
     @Override
     public @NotNull ToastProgress getProgress() {
-        int color = ToastTheme.argbOf(OrderNotificationRenderer.topicColor(lead.topic()), ToastProgress.DEFAULT_BAR_COLOR);
-        return ToastProgress.countdown(color);
+        return progress;
     }
 
     @Override

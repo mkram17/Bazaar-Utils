@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -57,7 +58,7 @@ public record ToastTheme(
     /** Converts a {@link ChatFormatting} color into an opaque ARGB integer, falling back to {@code fallback}. */
     public static int argbOf(@Nullable ChatFormatting formatting, int fallback) {
         TextColor color = formatting != null ? TextColor.fromLegacyFormat(formatting) : null;
-        return color != null ? (0xFF000000 | color.getValue()) : fallback;
+        return color != null ? ARGB.opaque(color.getValue()) : fallback;
     }
 
     @Override

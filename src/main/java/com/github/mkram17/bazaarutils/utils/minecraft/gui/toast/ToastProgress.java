@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.toast;
 
 import com.github.mkram17.bazaarutils.core.Describable;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.DoubleSupplier;
@@ -49,7 +50,7 @@ public sealed interface ToastProgress extends Describable
     }
 
     private static int opaque(int color) {
-        return (color & 0xFF000000) == 0 ? (0xFF000000 | color) : color;
+        return ARGB.alpha(color) == 0 ? ARGB.opaque(color) : color;
     }
 
     record None() implements ToastProgress {

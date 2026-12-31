@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.toast;
 
+import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,6 +13,8 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -59,6 +62,8 @@ public final class ToastBanner implements Toast {
     private @NotNull BannerGeometry geometry;
     private @NotNull CachedTitle cachedTitle = CachedTitle.EMPTY;
     private @NotNull CachedBody cachedBody = CachedBody.EMPTY;
+    private @NotNull CachedIcon cachedIcon = CachedIcon.EMPTY;
+    private @NotNull CachedIcon cachedBadge = CachedIcon.EMPTY;
 
     private long lastChangedAt;
     private long lastElapsedMs;
@@ -224,7 +229,7 @@ public final class ToastBanner implements Toast {
         if (badge.isPresent()) {
             graphics.pose().pushMatrix();
             graphics.pose().scale(BADGE_SCALE, BADGE_SCALE);
-            badge.render(graphics, BADGE_X, BADGE_Y, lastElapsedMs);
+            this.cachedBadge = renderIconSlot(graphics, badge, BADGE_X, BADGE_Y, this.cachedBadge);
             graphics.pose().popMatrix();
         }
         if (!icon.isPresent()) {
@@ -235,7 +240,25 @@ public final class ToastBanner implements Toast {
                 ? (height - PROGRESS_BAR_OFFSET_BOTTOM)
                 : height;
         int iconY = Math.max(0, (usableHeight - icon.height()) / 2);
-        icon.render(graphics, PADDING_X, iconY, lastElapsedMs);
+        this.cachedIcon = renderIconSlot(graphics, icon, PADDING_X, iconY, this.cachedIcon);
+    }
+
+    private @NotNull CachedIcon renderIconSlot(
+            @NotNull GuiGraphicsExtractor graphics,
+            @NotNull ToastIcon icon,
+            int x,
+            int y,
+            @NotNull CachedIcon cached
+    ) {
+        if (icon instanceof ToastIcon.Item(ItemRef ref)) {
+            CachedIcon resolved = cached.resolve(ref);
+            if (!resolved.stack().isEmpty()) {
+                graphics.fakeItem(resolved.stack(), x, y);
+            }
+            return resolved;
+        }
+        icon.render(graphics, x, y, lastElapsedMs);
+        return cached;
     }
 
     private void renderText(@NotNull GuiGraphicsExtractor graphics, @NotNull Font font, @NotNull ToastTheme theme) {
@@ -331,7 +354,7 @@ public final class ToastBanner implements Toast {
         int textHeight = bodyLines.size() <= 1
                 ? SLOT_HEIGHT
                 : PADDING_Y + bodyLines.size() * LINE_STEP + font.lineHeight + CONTENT_BOTTOM_PADDING;
-        int height = Math.min(Math.max(SLOT_HEIGHT, Math.max(iconMinHeight, textHeight)), maxHeight);
+        int height = Math.clamp(Math.max(iconMinHeight, textHeight), SLOT_HEIGHT, maxHeight);
 
         BannerGeometry measuredGeometry = new BannerGeometry(textLeft, width, height, true);
         int finalTextWidth = measuredGeometry.availableTextWidth();
@@ -442,6 +465,21 @@ public final class ToastBanner implements Toast {
                 return this;
             }
             return new CachedBody(nextSource, nextMaxWidth, nextMaxLines, wrapBodyLines(font, nextSource, nextMaxWidth, nextMaxLines));
+        }
+    }
+
+    private record CachedIcon(@Nullable ItemStackTemplate template, @NotNull ItemStack stack) {
+        static final @NotNull CachedIcon EMPTY = new CachedIcon(null, ItemStack.EMPTY);
+
+        @NotNull CachedIcon resolve(@NotNull ItemRef ref) {
+            ItemStackTemplate nextTemplate = ref.resolveTemplate().orElse(null);
+            if (nextTemplate == null) {
+                return EMPTY;
+            }
+            if (nextTemplate == template) {
+                return this;
+            }
+            return new CachedIcon(nextTemplate, nextTemplate.create());
         }
     }
 
