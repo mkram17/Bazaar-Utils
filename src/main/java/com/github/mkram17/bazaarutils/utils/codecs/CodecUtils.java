@@ -7,20 +7,19 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
-import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.MapLike;
 import com.mojang.serialization.RecordBuilder;
 import com.mojang.serialization.codecs.KeyDispatchCodec;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
 
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -70,29 +69,11 @@ public final class CodecUtils {
     );
 
     @IncludedCodec
-    public static final @NotNull Codec<JsonElement> JSON_ELEMENT = new Codec<>() {
-        @Override
-        public <T> @NotNull DataResult<T> encode(@NotNull JsonElement input, @NotNull DynamicOps<T> ops, @NotNull T prefix) {
-            return DataResult.success(JsonOps.INSTANCE.convertTo(ops, input));
-        }
-
-        @Override
-        public <T> @NotNull DataResult<Pair<JsonElement, T>> decode(@NotNull DynamicOps<T> ops, @NotNull T input) {
-            return DataResult.success(Pair.of(ops.convertTo(JsonOps.INSTANCE, input), ops.empty()));
-        }
-    };
+    public static final @NotNull Codec<JsonElement> JSON_ELEMENT = ExtraCodecs.JSON;
 
     @IncludedCodec
-    public static final Codec<ZonedDateTime> ZONED_DATE_TIME = Codec.STRING.comapFlatMap(
-            raw -> {
-                try {
-                    return DataResult.success(ZonedDateTime.parse(raw, ISO_ZONED_FORMATTER));
-                } catch (DateTimeParseException exception) {
-                    return DataResult.error(() -> "Invalid ISO zoned date-time '" + raw + "': " + exception.getMessage());
-                }
-            },
-            ISO_ZONED_FORMATTER::format
-    );
+    public static final Codec<ZonedDateTime> ZONED_DATE_TIME =
+            ExtraCodecs.temporalCodec(ISO_ZONED_FORMATTER).xmap(ZonedDateTime::from, Function.identity());
 
     @IncludedCodec
     public static final Codec<InclusiveRange<Integer>> INT_RANGE = InclusiveRange.INT;
