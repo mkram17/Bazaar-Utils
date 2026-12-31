@@ -315,6 +315,30 @@ class BazaarUtilsLoggerTest {
                     isNull(),
                     same(cause));
         }
+
+        @Test
+        @DisplayName("defers Supplier arguments when disabled and recursively normalizes when enabled")
+        void defersSupplierArgumentsAndNormalizesRecursively() {
+            when(delegate.isDebugEnabled()).thenReturn(false);
+            when(delegate.isInfoEnabled()).thenReturn(false);
+            var log = logger("Lazy", true, new AtomicBoolean(false));
+            var invocations = new AtomicInteger();
+
+            log.debug("skipped {}", BazaarUtilsLogger.lazy(() -> {
+                invocations.incrementAndGet();
+                return (Describable) () -> "order#99";
+            }));
+            assertEquals(0, invocations.get());
+
+            when(delegate.isDebugEnabled()).thenReturn(true);
+            log.debug("resolved {}", BazaarUtilsLogger.lazy(() -> {
+                invocations.incrementAndGet();
+                return (Describable) () -> "order#99";
+            }));
+
+            assertEquals(1, invocations.get());
+            verify(delegate).debug("<Lazy> resolved {}", new Object[] { "order#99" });
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────

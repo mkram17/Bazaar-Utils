@@ -55,6 +55,11 @@ public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
         return DefaultBazaarUtilsLogger.getPromotedLevels();
     }
 
+    /** Wraps an expensive log argument so it is only evaluated and normalized when the target level is enabled. */
+    static @NotNull Supplier<?> lazy(@NotNull Supplier<?> supplier) {
+        return supplier;
+    }
+
     @NotNull BazaarUtilsLogger child(@NotNull String scope);
 
     @NotNull BazaarUtilsLogger child(@NotNull String scope, @NotNull BooleanSupplier extraPromotion);
