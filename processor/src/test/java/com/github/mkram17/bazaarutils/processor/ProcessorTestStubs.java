@@ -269,6 +269,17 @@ public final class ProcessorTestStubs {
                         }
                         """),
                 JavaFileObjects.forSourceString(
+                        "net.minecraft.util.ExtraCodecs",
+                        """
+                        package net.minecraft.util;
+                        import com.mojang.serialization.MapCodec;
+                        import java.util.Optional;
+                        import java.util.OptionalLong;
+                        public final class ExtraCodecs {
+                            public static MapCodec<OptionalLong> asOptionalLong(MapCodec<Optional<Long>> codec) { return null; }
+                        }
+                        """),
+                JavaFileObjects.forSourceString(
                         "com.github.mkram17.bazaarutils.utils.codecs.CodecUtils",
                         """
                         package com.github.mkram17.bazaarutils.utils.codecs;

@@ -179,10 +179,10 @@ final class CodecDescriptorParser {
                 continue;
             }
 
-            if (inline && (spec.nullable() || spec.isJavaOptional() || spec.defaultExpr() != null)) {
+            if (inline && (spec.nullable() || spec.isOptionalField() || spec.defaultExpr() != null)) {
                 messager.printMessage(
                         Diagnostic.Kind.ERROR,
-                        "@GenerateCodec(inline = true) does not allow @Nullable, Optional<T>, or @Default* on "
+                        "@GenerateCodec(inline = true) does not allow @Nullable, Optional<T>, OptionalLong, or @Default* on "
                                 + fqcn + "." + spec.name(),
                         comp);
                 hasErrors = true;
@@ -417,27 +417,34 @@ final class CodecDescriptorParser {
         }
 
         boolean isJavaOptional = false;
+        boolean isOptionalLong = false;
         TypeMirror optionalInner = null;
-        if (type instanceof DeclaredType declared
-                && declared.asElement() instanceof TypeElement rawElement
-                && declared.getTypeArguments().size() == 1
-                && "java.util.Optional".equals(rawElement.getQualifiedName().toString())) {
-            isJavaOptional = true;
-            optionalInner = declared.getTypeArguments().getFirst();
+        if (type instanceof DeclaredType declared && declared.asElement() instanceof TypeElement rawElement) {
+            String rawFqcn = rawElement.getQualifiedName().toString();
+            if ("java.util.Optional".equals(rawFqcn) && declared.getTypeArguments().size() == 1) {
+                isJavaOptional = true;
+                optionalInner = declared.getTypeArguments().getFirst();
+            } else if ("java.util.OptionalLong".equals(rawFqcn)) {
+                isOptionalLong = true;
+                optionalInner = elements.getTypeElement("java.lang.Long").asType();
+            }
         }
 
-        if (nullable && isJavaOptional) {
-            messager.printMessage(Diagnostic.Kind.ERROR, "@Nullable cannot be combined with Optional<T> on " + recordFqcn + "." + name, anchor);
+        if (nullable && (isJavaOptional || isOptionalLong)) {
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "@Nullable cannot be combined with " + (isOptionalLong ? "OptionalLong" : "Optional<T>") + " on " + recordFqcn + "." + name,
+                    anchor);
             return null;
         }
 
         Element defaultSource = hasAnyDefault(anchor) ? anchor : (fallbackAnchor != null ? fallbackAnchor : anchor);
-        String defaultExpr = resolveDefaultExpr(defaultSource, anchor, type, recordFqcn, name, nullable, isJavaOptional);
+        String defaultExpr = resolveDefaultExpr(defaultSource, anchor, type, recordFqcn, name, nullable, isJavaOptional || isOptionalLong);
         if (INVALID_DEFAULT.equals(defaultExpr)) {
             return null;
         }
 
-        return new FieldSpec(name, getterName, jsonKey, type, primitiveGetter, nullable, isJavaOptional, optionalInner, defaultExpr, namedCodec, anchor);
+        return new FieldSpec(name, getterName, jsonKey, type, primitiveGetter, nullable, isJavaOptional, isOptionalLong, optionalInner, defaultExpr, namedCodec, anchor);
     }
 
     private static final String INVALID_DEFAULT = "<invalid>";
@@ -479,7 +486,7 @@ final class CodecDescriptorParser {
         if (!found.isEmpty() && (nullable || isJavaOptional)) {
             messager.printMessage(
                     Diagnostic.Kind.ERROR,
-                    found.getFirst() + " cannot be combined with @Nullable or Optional<T> on " + recordFqcn + "." + fieldName,
+                    found.getFirst() + " cannot be combined with @Nullable, Optional<T>, or OptionalLong on " + recordFqcn + "." + fieldName,
                     anchor);
 
             return INVALID_DEFAULT;

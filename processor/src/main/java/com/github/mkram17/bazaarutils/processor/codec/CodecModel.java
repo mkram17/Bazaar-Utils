@@ -51,11 +51,16 @@ final class CodecModel {
             boolean primitiveGetter,
             boolean nullable,
             boolean isJavaOptional,
+            boolean isOptionalLong,
             TypeMirror optionalInnerType,
             String defaultExpr,
             String namedCodec,
             Element anchor
-    ) {}
+    ) {
+        boolean isOptionalField() {
+            return isJavaOptional || isOptionalLong;
+        }
+    }
 
     sealed interface GeneratedDescriptor permits RecordDescriptor, EnumDescriptor, DispatchDescriptor {
         TypeElement element();
