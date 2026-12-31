@@ -3,19 +3,23 @@ package com.github.mkram17.bazaarutils.features.gui.overlays;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
+import com.github.mkram17.bazaarutils.events.bazaar.UserOrderPositionEvent;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextDisplayWidget;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextAlignment;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextColumnWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import net.minecraft.ChatFormatting;
@@ -26,12 +30,12 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
@@ -56,12 +60,14 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
     private static final int SPACING = 4;
     private static final int MAX_NAME_LENGTH = 14;
 
-    /** An order paired with its current competitive standing, computed once per widget rebuild. */
+    private final GenerationKeyed.Counter positionGeneration = GenerationKeyed.counter();
+
+    /** An order paired with its current competitive standing, computed on generation change. */
     private record Tracked(@NotNull Order order, @Nullable PricingPosition position) {
         /** {@code position} is only meaningful while the order still rests in the book; {@code null} otherwise. */
-        static @Nullable Tracked of(@NotNull Order order, @NotNull List<Order> userOrders) {
+        static @NotNull Tracked of(@NotNull Order order, @NotNull List<Order> userOrders, boolean selfOutbid) {
             PricingPosition position = order.isOpen()
-                    ? order.position(userOrders, InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE).orElse(null)
+                    ? order.position(userOrders, selfOutbid).orElse(null)
                     : null;
 
             return new Tracked(order, position);
@@ -71,7 +77,12 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
     /** Needs attention first: outbid, then anything with goods waiting, then closest to filling. */
     private static final Comparator<Tracked> BY_URGENCY =
             Comparator.<Tracked>comparingInt(UserOrdersOverlay::rank)
-                    .thenComparing(Comparator.<Tracked>comparingDouble(t -> fillFraction(t.order())).reversed());
+                    .thenComparing(Comparator.<Tracked>comparingDouble(tracked -> fillFraction(tracked.order())).reversed());
+
+    @Subscription
+    private void onOrderPosition(@NotNull UserOrderPositionEvent event) {
+        positionGeneration.bump();
+    }
 
     @Override
     public boolean isEnabled() {
@@ -90,41 +101,46 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         var profileKey = ProfileKey.current();
         if (profileKey.isEmpty()) return Collections.emptyList();
 
-        List<Order> userOrders = UserOrdersStorage.active(profileKey.get());
-        if (userOrders.isEmpty()) return Collections.emptyList();
+        ProfileKey key = profileKey.get();
+        int maxRows = Math.max(1, OverlaysConfig.USER_ORDERS_OVERLAY_MAX_ROWS);
 
-        List<Tracked> orders = userOrders.stream().map(o -> Tracked.of(o, userOrders)).sorted(BY_URGENCY).toList();
-
-        int shown = Math.min(orders.size(), Math.max(1, OverlaysConfig.USER_ORDERS_OVERLAY_MAX_ROWS));
-        int hidden = orders.size() - shown;
-        int total = orders.size();
+        Supplier<List<Component>> lines = Generation.of(UserOrdersStorage::generation)
+                .and(positionGeneration)
+                .and(() -> InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE)
+                .memoize(() -> buildLines(key, maxRows));
 
         int x = originX(dimensions.get());
         int y = dimensions.get().y() + SPACING;
+        TextAlignment alignment = OverlaysConfig.USER_ORDERS_OVERLAY_SIDE == Side.LEFT
+                ? TextAlignment.RIGHT
+                : TextAlignment.LEFT;
 
-        TextDisplayWidget.Alignment alignment = OverlaysConfig.USER_ORDERS_OVERLAY_SIDE == Side.LEFT
-                ? TextDisplayWidget.Alignment.RIGHT
-                : TextDisplayWidget.Alignment.LEFT;
-
-        List<TextDisplayWidget> widgets = new ArrayList<>();
-        widgets.add(row(x, y, alignment, () -> header(total)));
-
-        for (int i = 0; i < shown; i++) {
-            Tracked tracked = orders.get(i);
-
-            widgets.add(row(x, y + (i + 1) * LINE_HEIGHT, alignment, () -> describe(tracked)));
-        }
-
-        if (hidden > 0) {
-            widgets.add(row(x, y + (shown + 1) * LINE_HEIGHT, alignment,
-                    () -> Component.literal("… +" + hidden + " more").withStyle(ChatFormatting.DARK_GRAY)));
-        }
-
-        return widgets;
+        return List.of(new TextColumnWidget(x, y, OVERLAY_WIDTH, LINE_HEIGHT, lines, alignment));
     }
 
-    private static @NotNull TextDisplayWidget row(int x, int y, @NotNull TextDisplayWidget.Alignment alignment, @NotNull Supplier<Component> text) {
-        return new TextDisplayWidget(x, y, OVERLAY_WIDTH, LINE_HEIGHT, text, alignment);
+    private static @NotNull List<Component> buildLines(@NotNull ProfileKey profileKey, int maxRows) {
+        List<Order> userOrders = UserOrdersStorage.active(profileKey);
+        if (userOrders.isEmpty()) return List.of();
+
+        boolean selfOutbid = InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE;
+        List<Tracked> orders = userOrders.stream()
+                .map(order -> Tracked.of(order, userOrders, selfOutbid))
+                .sorted(BY_URGENCY)
+                .toList();
+
+        int shown = Math.min(orders.size(), maxRows);
+        int hidden = orders.size() - shown;
+        int total = orders.size();
+
+        List<Component> lines = new ArrayList<>(1 + shown + (hidden > 0 ? 1 : 0));
+        lines.add(header(total));
+        for (int i = 0; i < shown; i++) {
+            lines.add(describe(orders.get(i)));
+        }
+        if (hidden > 0) {
+            lines.add(Component.literal("… +" + hidden + " more").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        return List.copyOf(lines);
     }
 
     private static int originX(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
