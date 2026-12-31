@@ -418,6 +418,7 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
     static @Nullable Object normalizeArg(@Nullable Object arg) {
         return switch (arg) {
             case null -> null;
+            case Supplier<?> supplier -> normalizeArg(supplier.get());
             case Describable describable -> describable.describe();
             case StringRepresentable representable -> representable.getSerializedName();
             case Path path -> FabricEnvironment.sanitizePath(path);
