@@ -3,8 +3,8 @@ package com.github.mkram17.bazaarutils.events.bazaar.remote;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
 import lombok.Getter;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
 
@@ -19,6 +19,7 @@ import java.util.Map;
  * {@code timestamp} ({@code lastUpdated} from the API reply). Identical consecutive snapshots
  * are suppressed at the fetcher — if this event fires, at least one product changed.
  */
+@NullMarked
 public class ApiSnapshotEvent extends SkyBlockEvent {
     @Getter
     private final Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> snapshot;
@@ -27,8 +28,8 @@ public class ApiSnapshotEvent extends SkyBlockEvent {
     private final BazaarDataOrigin.ApiSnapshot origin;
 
     public ApiSnapshotEvent(
-            @NotNull Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> snapshot,
-            @NotNull BazaarDataOrigin.ApiSnapshot origin) {
+            Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> snapshot,
+            BazaarDataOrigin.ApiSnapshot origin) {
         this.snapshot = snapshot;
         this.origin = origin;
     }

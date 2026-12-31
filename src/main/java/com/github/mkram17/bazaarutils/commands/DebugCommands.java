@@ -24,7 +24,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -35,23 +35,24 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @Command
+@NullMarked
 public final class DebugCommands implements BazaarUtilsCommand {
     @Getter
-    public final @NotNull String commandName = "debug";
+    public final String commandName = "debug";
 
     @Getter
-    public final @NotNull Component description = Component.literal("Prints diagnostic snapshots for support triage.")
+    public final Component description = Component.literal("Prints diagnostic snapshots for support triage.")
             .withStyle(ChatFormatting.GRAY);
 
-    private final @NotNull DebugDumps debugDumps;
+    private final DebugDumps debugDumps;
 
-    public DebugCommands(@NotNull DebugDumps debugDumps) {
+    public DebugCommands(DebugDumps debugDumps) {
         this.debugDumps = debugDumps;
     }
 
     @Override
-    public @NotNull LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(
-            @NotNull LiteralArgumentBuilder<FabricClientCommandSource> base
+    public LiteralArgumentBuilder<FabricClientCommandSource> getCommandBuilder(
+            LiteralArgumentBuilder<FabricClientCommandSource> base
     ) {
         base.executes(context -> {
             List<DebugDocument> bundled = debugDumps.bundled().stream()
@@ -96,10 +97,10 @@ public final class DebugCommands implements BazaarUtilsCommand {
         return base;
     }
 
-    private static <S extends Debuggable.ScreenSnapshot> @NotNull CompletableFuture<Suggestions> suggestScreenIds(
-            @NotNull DebugDumpEntry.KeyedScreen<S> keyed,
-            @NotNull CommandContext<FabricClientCommandSource> context,
-            @NotNull SuggestionsBuilder builder
+    private static <S extends Debuggable.ScreenSnapshot> CompletableFuture<Suggestions> suggestScreenIds(
+            DebugDumpEntry.KeyedScreen<S> keyed,
+            CommandContext<FabricClientCommandSource> context,
+            SuggestionsBuilder builder
     ) {
         long nowMs = System.currentTimeMillis();
         return IterableSuggestionProvider.of(
@@ -112,7 +113,7 @@ public final class DebugCommands implements BazaarUtilsCommand {
         ).getSuggestions(context, builder);
     }
 
-    private @NotNull LiteralArgumentBuilder<FabricClientCommandSource> buildCopySubcommand() {
+    private LiteralArgumentBuilder<FabricClientCommandSource> buildCopySubcommand() {
         return ClientCommands.literal("copy")
                 .executes(context -> {
                     debugDumps.latestCapturedDump().ifPresentOrElse(
@@ -142,30 +143,30 @@ public final class DebugCommands implements BazaarUtilsCommand {
 
     /** Algebraic target accepted by {@code /bu debug <target>}. */
     public sealed interface Target permits Target.Entry, Target.Group {
-        @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Dump> key();
+        DiagnosticKey.Of<DiagnosticKey.Role.Dump> key();
 
-        @NotNull String tooltip();
+        String tooltip();
 
-        record Entry(@NotNull DebugDumpEntry entry) implements Target {
+        record Entry(DebugDumpEntry entry) implements Target {
             @Override
-            public @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Dump> key() {
+            public DiagnosticKey.Of<DiagnosticKey.Role.Dump> key() {
                 return entry.topic();
             }
 
             @Override
-            public @NotNull String tooltip() {
+            public String tooltip() {
                 return entry.topic().displayTitle();
             }
         }
 
-        record Group(@NotNull DebugDumps.DebugGroup group) implements Target {
+        record Group(DebugDumps.DebugGroup group) implements Target {
             @Override
-            public @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Dump> key() {
+            public DiagnosticKey.Of<DiagnosticKey.Role.Dump> key() {
                 return group.key();
             }
 
             @Override
-            public @NotNull String tooltip() {
+            public String tooltip() {
                 if (group.bundledEntries().isEmpty()) {
                     return group.displayTitle() + " (no bundled topics)";
                 }
@@ -183,16 +184,16 @@ public final class DebugCommands implements BazaarUtilsCommand {
      * and auto-derived {@link DebugDumps.DebugGroup}s, mirroring {@code DevEntryArgument}.
      */
     public static final class TargetArgument implements ArgumentType<Target> {
-        private static final @NotNull Collection<String> EXAMPLES = List.of(
+        private static final Collection<String> EXAMPLES = List.of(
                 "bazaarutils:system/general",
                 "bazaarutils:orders",
                 "system/general",
                 "orders"
         );
 
-        private final @NotNull IdentifierArgument<Target> delegate;
+        private final IdentifierArgument<Target> delegate;
 
-        private TargetArgument(@NotNull DebugDumps debugDumps) {
+        private TargetArgument(DebugDumps debugDumps) {
             List<Target> allTargets = buildAllTargets(debugDumps);
             this.delegate = IdentifierArgument.<Target>of(
                             id -> debugDumps.byId(id)
@@ -205,33 +206,33 @@ public final class DebugCommands implements BazaarUtilsCommand {
                     .withExamples(EXAMPLES);
         }
 
-        public static @NotNull TargetArgument of(@NotNull DebugDumps debugDumps) {
+        public static TargetArgument of(DebugDumps debugDumps) {
             return new TargetArgument(debugDumps);
         }
 
-        public static @NotNull Target get(@NotNull CommandContext<?> context, @NotNull String name) {
+        public static Target get(CommandContext<?> context, String name) {
             return context.getArgument(name, Target.class);
         }
 
         @Override
-        public @NotNull Target parse(@NotNull StringReader reader) throws CommandSyntaxException {
+        public Target parse(StringReader reader) throws CommandSyntaxException {
             return delegate.parse(reader);
         }
 
         @Override
-        public <S> @NotNull CompletableFuture<Suggestions> listSuggestions(
-                @NotNull CommandContext<S> context,
-                @NotNull SuggestionsBuilder builder
+        public <S> CompletableFuture<Suggestions> listSuggestions(
+                CommandContext<S> context,
+                SuggestionsBuilder builder
         ) {
             return delegate.listSuggestions(context, builder);
         }
 
         @Override
-        public @NotNull Collection<String> getExamples() {
+        public Collection<String> getExamples() {
             return delegate.getExamples();
         }
 
-        private static @NotNull List<Target> buildAllTargets(@NotNull DebugDumps debugDumps) {
+        private static List<Target> buildAllTargets(DebugDumps debugDumps) {
             List<Target> targets = new ArrayList<>();
             for (DebugDumps.DebugGroup group : debugDumps.groups()) {
                 targets.add(new Target.Group(group));

@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch.ChatMatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.regex.Pattern;
 
@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
  * <p>Each subtype preserves distinct buy-order vs. sell-offer semantics (including which
  * totals are pre-tax vs. post-tax) so consuming data sources do not re-derive those properties.
  */
+@NullMarked
 public abstract sealed class OrderChatEvent extends BazaarChatEvent
         permits OrderChatEvent.BuyOrderCreated,
         OrderChatEvent.SellOfferCreated,
@@ -39,7 +40,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
         super(receivedAt);
     }
 
-    public static void register(@NotNull BazaarChatDispatch.Builder dispatch) {
+    public static void register(BazaarChatDispatch.Builder dispatch) {
         dispatch
                 .on("Order", BUY_ORDER_FLIPPED, BuyOrderFlipped::new)
                 .on("Buy", BUY_ORDER_CREATED, BuyOrderCreated::new)
@@ -65,21 +66,21 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      */
     public static final class BuyOrderCreated extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         /** Total coins committed. No tax. Subject to rounding for large orders. */
         public final double totalCoins;
 
         public final int amount;
 
-        public BuyOrderCreated(long receivedAt, @NotNull String product, double totalCoins, int amount) {
+        public BuyOrderCreated(long receivedAt, String product, double totalCoins, int amount) {
             super(receivedAt);
             this.product = product;
             this.totalCoins = totalCoins;
             this.amount = amount;
         }
 
-        private BuyOrderCreated(@NotNull ChatMatch match) {
+        private BuyOrderCreated(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.decimal("price"), match.integer("amount"));
         }
     }
@@ -97,21 +98,21 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      */
     public static final class SellOfferCreated extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         /** Post-tax total as reported by Hypixel. */
         public final double totalCoins;
 
         public final int amount;
 
-        public SellOfferCreated(long receivedAt, @NotNull String product, double totalCoins, int amount) {
+        public SellOfferCreated(long receivedAt, String product, double totalCoins, int amount) {
             super(receivedAt);
             this.product = product;
             this.totalCoins = totalCoins;
             this.amount = amount;
         }
 
-        private SellOfferCreated(@NotNull ChatMatch match) {
+        private SellOfferCreated(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.decimal("price"), match.integer("amount"));
         }
     }
@@ -131,7 +132,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.refundedCoins = refundedCoins;
         }
 
-        private BuyOrderCancelled(@NotNull ChatMatch match) {
+        private BuyOrderCancelled(ChatMatch match) {
             this(match.receivedAt(), match.decimal("coins"));
         }
     }
@@ -144,18 +145,18 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      */
     public static final class SellOfferCancelled extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         /** Items returned; equals the unfilled remainder of the cancelled sell offer. */
         public final int amount;
 
-        public SellOfferCancelled(long receivedAt, @NotNull String product, int amount) {
+        public SellOfferCancelled(long receivedAt, String product, int amount) {
             super(receivedAt);
             this.product = product;
             this.amount = amount;
         }
 
-        private SellOfferCancelled(@NotNull ChatMatch match) {
+        private SellOfferCancelled(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"));
         }
     }
@@ -168,7 +169,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      */
     public static final class BuyOrderFilled extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         /** Original order volume. Price is not present in this message. */
         public final int amount;
@@ -176,14 +177,14 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
         /** {@code true} when Hypixel emitted the {@code "Your co-op Buy Order ..."} variant placed by a co-op peer. */
         public final boolean coopPeer;
 
-        public BuyOrderFilled(long receivedAt, @NotNull String product, int amount, boolean coopPeer) {
+        public BuyOrderFilled(long receivedAt, String product, int amount, boolean coopPeer) {
             super(receivedAt);
             this.product = product;
             this.amount = amount;
             this.coopPeer = coopPeer;
         }
 
-        private BuyOrderFilled(@NotNull ChatMatch match) {
+        private BuyOrderFilled(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.flag("coop"));
         }
     }
@@ -196,7 +197,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      */
     public static final class SellOfferFilled extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         /** Original order volume. Price is not present in this message. */
         public final int amount;
@@ -204,14 +205,14 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
         /** {@code true} when Hypixel emitted the {@code "Your co-op Sell Offer ..."} variant placed by a co-op peer. */
         public final boolean coopPeer;
 
-        public SellOfferFilled(long receivedAt, @NotNull String product, int amount, boolean coopPeer) {
+        public SellOfferFilled(long receivedAt, String product, int amount, boolean coopPeer) {
             super(receivedAt);
             this.product = product;
             this.amount = amount;
             this.coopPeer = coopPeer;
         }
 
-        private SellOfferFilled(@NotNull ChatMatch match) {
+        private SellOfferFilled(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.flag("coop"));
         }
     }
@@ -226,7 +227,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      */
     public static final class BuyOrderClaimed extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         public final int amount;
 
@@ -236,7 +237,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
         /** Per-unit price as formatted by Hypixel (whole-coin rounded at/above 10,000). Authoritative for order matching via {@code PriceInfo.displayed}. */
         public final double pricePerUnit;
 
-        public BuyOrderClaimed(long receivedAt, @NotNull String product, int amount, double totalCoins, double pricePerUnit) {
+        public BuyOrderClaimed(long receivedAt, String product, int amount, double totalCoins, double pricePerUnit) {
             super(receivedAt);
             this.product = product;
             this.amount = amount;
@@ -244,7 +245,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.pricePerUnit = pricePerUnit;
         }
 
-        private BuyOrderClaimed(@NotNull ChatMatch match) {
+        private BuyOrderClaimed(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.decimal("coins"), match.decimal("price"));
         }
     }
@@ -260,7 +261,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      */
     public static final class SellOfferClaimed extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         public final int amount;
 
@@ -270,7 +271,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
         /** Pre-tax listed price per unit as formatted by Hypixel (whole-coin rounded at/above 10,000). Match via {@code PriceInfo.displayed}. */
         public final double pricePerUnit;
 
-        public SellOfferClaimed(long receivedAt, @NotNull String product, int amount, double totalCoins, double pricePerUnit) {
+        public SellOfferClaimed(long receivedAt, String product, int amount, double totalCoins, double pricePerUnit) {
             super(receivedAt);
             this.product = product;
             this.amount = amount;
@@ -278,7 +279,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.pricePerUnit = pricePerUnit;
         }
 
-        private SellOfferClaimed(@NotNull ChatMatch match) {
+        private SellOfferClaimed(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.decimal("coins"), match.decimal("price"));
         }
     }
@@ -294,7 +295,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
      */
     public static final class BuyOrderFlipped extends OrderChatEvent {
         /** Display name as it appears in chat; not yet resolved to a product ID. */
-        public final @NotNull String product;
+        public final String product;
 
         public final int amount;
 
@@ -305,14 +306,14 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
          */
         public final double totalProfit;
 
-        public BuyOrderFlipped(long receivedAt, @NotNull String product, int amount, double totalProfit) {
+        public BuyOrderFlipped(long receivedAt, String product, int amount, double totalProfit) {
             super(receivedAt);
             this.product = product;
             this.amount = amount;
             this.totalProfit = totalProfit;
         }
 
-        private BuyOrderFlipped(@NotNull ChatMatch match) {
+        private BuyOrderFlipped(ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.decimal("profit"));
         }
     }

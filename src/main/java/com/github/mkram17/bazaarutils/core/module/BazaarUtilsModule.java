@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.core.module;
 
+import org.jspecify.annotations.NullMarked;
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -13,6 +15,7 @@ import java.lang.annotation.Target;
  * pure field assignments; runtime side effects belong in
  * {@link com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit}.
  */
+@NullMarked
 @BazaarUtilsBinding
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.TYPE)

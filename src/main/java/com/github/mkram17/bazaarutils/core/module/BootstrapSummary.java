@@ -1,13 +1,14 @@
 package com.github.mkram17.bazaarutils.core.module;
 
 import com.google.common.collect.ImmutableMap;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /** Compile-time topology summary emitted on {@code BazaarUtilsBootstrapPlan}. */
+@NullMarked
 public record BootstrapSummary(
-        @NotNull ImmutableMap<InitPhase, Integer> bindingsByPhase,
-        @NotNull ImmutableMap<String, Integer> stereotypeCounts,
-        @NotNull ImmutableMap<Class<?>, Integer> injectedListCounts
+        ImmutableMap<InitPhase, Integer> bindingsByPhase,
+        ImmutableMap<String, Integer> stereotypeCounts,
+        ImmutableMap<Class<?>, Integer> injectedListCounts
 ) {
     public static final BootstrapSummary EMPTY =
             new BootstrapSummary(ImmutableMap.of(), ImmutableMap.of(), ImmutableMap.of());

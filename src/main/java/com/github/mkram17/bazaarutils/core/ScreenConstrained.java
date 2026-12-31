@@ -5,14 +5,15 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 public interface ScreenConstrained {
 
-    @NotNull ScreenMatcher<BazaarScreenType> screenConstraints();
+    ScreenMatcher<BazaarScreenType> screenConstraints();
 
-    default @NotNull BazaarScreenType @NotNull [] getTargetScreens() {
+    default BazaarScreenType[] getTargetScreens() {
         return new BazaarScreenType[0];
     }
 
@@ -32,7 +33,7 @@ public interface ScreenConstrained {
         return screenConstraints().matches(context);
     }
 
-    default boolean inCorrectScreen(@NotNull ContainerLoadedEvent event) {
+    default boolean inCorrectScreen(ContainerLoadedEvent event) {
         return appliesToScreen(event.asContext());
     }
 

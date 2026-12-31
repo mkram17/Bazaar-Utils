@@ -19,17 +19,18 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @BazaarUtilsModule
+@NullMarked
 public final class ContainerLoadedHandler {
 
     @Subscription(priority = Priority.FIRST)
-    private void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
+    private void onScreenInitialized(ScreenInitializedEvent event) {
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> container)) return;
         if (!(container.getMenu() instanceof ChestMenu chest)) return;
 
@@ -79,7 +80,7 @@ public final class ContainerLoadedHandler {
         TickScheduler.schedule(1, checkGuiLoaded);
     }
 
-    private static boolean isItemLoading(@NotNull Container inventory) {
+    private static boolean isItemLoading(Container inventory) {
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack item = inventory.getItem(i);
             if (item.isEmpty()) continue;

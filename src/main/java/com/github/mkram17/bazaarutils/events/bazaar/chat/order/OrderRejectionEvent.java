@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.events.bazaar.chat.order;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch.ChatMatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.regex.Pattern;
 
@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
  * {@link Cancel}, {@link DailyLimitReached}) are abstract sealed classes rather than interfaces
  * because SkyblockAPI's EventBus walks {@code clazz.superclass} only when dispatching events.
  */
+@NullMarked
 public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
         permits OrderRejectionEvent.Placement,
         OrderRejectionEvent.Flip,
@@ -45,18 +46,18 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
     private static final Pattern DAILY_LIMIT_SELL_ITEMS_VALUE = Pattern.compile("^You reached the daily limit in items value that you may sell on the bazaar!$");
     private static final Pattern ORDER_NOT_FOUND = Pattern.compile("^Couldn't find that order!$");
 
-    public final @NotNull String message;
+    public final String message;
 
-    protected OrderRejectionEvent(long receivedAt, @NotNull String message) {
+    protected OrderRejectionEvent(long receivedAt, String message) {
         super(receivedAt);
         this.message = message;
     }
 
-    OrderRejectionEvent(@NotNull ChatMatch match) {
+    OrderRejectionEvent(ChatMatch match) {
         this(match.receivedAt(), match.message());
     }
 
-    public static void register(@NotNull BazaarChatDispatch.Builder dispatch) {
+    public static void register(BazaarChatDispatch.Builder dispatch) {
         dispatch
                 .on("Your", PLACEMENT_PRICE_NOT_COMPETITIVE, Placement.PriceNotCompetitive::new)
                 .on("Your", PLACEMENT_OVERBIDDING, Placement.Overbidding::new)
@@ -86,54 +87,54 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             Placement.NotEnoughCoins,
             Placement.MaxOrdersReached {
 
-        protected Placement(long receivedAt, @NotNull String message) {
+        protected Placement(long receivedAt, String message) {
             super(receivedAt, message);
         }
 
-        Placement(@NotNull ChatMatch match) {
+        Placement(ChatMatch match) {
             super(match);
         }
 
         /** "[Bazaar] Your price isn't competitive enough with the best order/offer's price." */
         public static final class PriceNotCompetitive extends Placement {
-            public PriceNotCompetitive(long receivedAt, @NotNull String message) {
+            public PriceNotCompetitive(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private PriceNotCompetitive(@NotNull ChatMatch match) {
+            private PriceNotCompetitive(ChatMatch match) {
                 super(match);
             }
         }
 
         /** "[Bazaar] Your price is way over the best order/offer's price" */
         public static final class Overbidding extends Placement {
-            public Overbidding(long receivedAt, @NotNull String message) {
+            public Overbidding(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private Overbidding(@NotNull ChatMatch match) {
+            private Overbidding(ChatMatch match) {
                 super(match);
             }
         }
 
         /** "[Bazaar] This price doesn't work." */
         public static final class InvalidPrice extends Placement {
-            public InvalidPrice(long receivedAt, @NotNull String message) {
+            public InvalidPrice(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private InvalidPrice(@NotNull ChatMatch match) {
+            private InvalidPrice(ChatMatch match) {
                 super(match);
             }
         }
 
         /** "[Bazaar] You cannot afford this quantity at this price!" (Buy orders only.) */
         public static final class NotEnoughCoins extends Placement {
-            public NotEnoughCoins(long receivedAt, @NotNull String message) {
+            public NotEnoughCoins(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private NotEnoughCoins(@NotNull ChatMatch match) {
+            private NotEnoughCoins(ChatMatch match) {
                 super(match);
             }
         }
@@ -142,12 +143,12 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
         public static final class MaxOrdersReached extends Placement {
             public final int limit;
 
-            public MaxOrdersReached(long receivedAt, @NotNull String message, int limit) {
+            public MaxOrdersReached(long receivedAt, String message, int limit) {
                 super(receivedAt, message);
                 this.limit = limit;
             }
 
-            private MaxOrdersReached(@NotNull ChatMatch match) {
+            private MaxOrdersReached(ChatMatch match) {
                 this(match.receivedAt(), match.message(), match.integer("limit"));
             }
         }
@@ -159,11 +160,11 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             Flip.Overbidding,
             Flip.InvalidPrice {
 
-        protected Flip(long receivedAt, @NotNull String message) {
+        protected Flip(long receivedAt, String message) {
             super(receivedAt, message);
         }
 
-        Flip(@NotNull ChatMatch match) {
+        Flip(ChatMatch match) {
             super(match);
         }
 
@@ -172,35 +173,35 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             public final double attemptedPrice;
             public final double oldPrice;
 
-            public PriceTooLow(long receivedAt, @NotNull String message, double attemptedPrice, double oldPrice) {
+            public PriceTooLow(long receivedAt, String message, double attemptedPrice, double oldPrice) {
                 super(receivedAt, message);
                 this.attemptedPrice = attemptedPrice;
                 this.oldPrice = oldPrice;
             }
 
-            private PriceTooLow(@NotNull ChatMatch match) {
+            private PriceTooLow(ChatMatch match) {
                 this(match.receivedAt(), match.message(), match.decimal("price"), match.decimal("oldPrice"));
             }
         }
 
         /** "[Bazaar] You are overbidding too much!" */
         public static final class Overbidding extends Flip {
-            public Overbidding(long receivedAt, @NotNull String message) {
+            public Overbidding(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private Overbidding(@NotNull ChatMatch match) {
+            private Overbidding(ChatMatch match) {
                 super(match);
             }
         }
 
         /** "[Bazaar] Couldn't parse that price!" */
         public static final class InvalidPrice extends Flip {
-            public InvalidPrice(long receivedAt, @NotNull String message) {
+            public InvalidPrice(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private InvalidPrice(@NotNull ChatMatch match) {
+            private InvalidPrice(ChatMatch match) {
                 super(match);
             }
         }
@@ -213,54 +214,54 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             Claim.NothingToClaim,
             Claim.ErrorClaiming {
 
-        protected Claim(long receivedAt, @NotNull String message) {
+        protected Claim(long receivedAt, String message) {
             super(receivedAt, message);
         }
 
-        Claim(@NotNull ChatMatch match) {
+        Claim(ChatMatch match) {
             super(match);
         }
 
         /** "[Bazaar] You don't have the space required to claim that!" */
         public static final class NotEnoughSpace extends Claim {
-            public NotEnoughSpace(long receivedAt, @NotNull String message) {
+            public NotEnoughSpace(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private NotEnoughSpace(@NotNull ChatMatch match) {
+            private NotEnoughSpace(ChatMatch match) {
                 super(match);
             }
         }
 
         /** "[Bazaar] Your Sacks are full!" */
         public static final class SacksFull extends Claim {
-            public SacksFull(long receivedAt, @NotNull String message) {
+            public SacksFull(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private SacksFull(@NotNull ChatMatch match) {
+            private SacksFull(ChatMatch match) {
                 super(match);
             }
         }
 
         /** "[Bazaar] Somehow, there was nothing to claim!" / "[Bazaar] There is nothing to claim!" */
         public static final class NothingToClaim extends Claim {
-            public NothingToClaim(long receivedAt, @NotNull String message) {
+            public NothingToClaim(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private NothingToClaim(@NotNull ChatMatch match) {
+            private NothingToClaim(ChatMatch match) {
                 super(match);
             }
         }
 
         /** "[Bazaar] There was an error claiming that order!" */
         public static final class ErrorClaiming extends Claim {
-            public ErrorClaiming(long receivedAt, @NotNull String message) {
+            public ErrorClaiming(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private ErrorClaiming(@NotNull ChatMatch match) {
+            private ErrorClaiming(ChatMatch match) {
                 super(match);
             }
         }
@@ -271,32 +272,32 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             permits Cancel.UnclaimedGoods,
             Cancel.AlreadyCancelled {
 
-        protected Cancel(long receivedAt, @NotNull String message) {
+        protected Cancel(long receivedAt, String message) {
             super(receivedAt, message);
         }
 
-        Cancel(@NotNull ChatMatch match) {
+        Cancel(ChatMatch match) {
             super(match);
         }
 
         /** "[Bazaar] You have goods to claim on this order!" */
         public static final class UnclaimedGoods extends Cancel {
-            public UnclaimedGoods(long receivedAt, @NotNull String message) {
+            public UnclaimedGoods(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private UnclaimedGoods(@NotNull ChatMatch match) {
+            private UnclaimedGoods(ChatMatch match) {
                 super(match);
             }
         }
 
         /** "[Bazaar] Apparently, this order is already cancelled! Weird!" */
         public static final class AlreadyCancelled extends Cancel {
-            public AlreadyCancelled(long receivedAt, @NotNull String message) {
+            public AlreadyCancelled(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private AlreadyCancelled(@NotNull ChatMatch match) {
+            private AlreadyCancelled(ChatMatch match) {
                 super(match);
             }
         }
@@ -307,32 +308,32 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             permits DailyLimitReached.BuyCoins,
             DailyLimitReached.SellItemsValue {
 
-        protected DailyLimitReached(long receivedAt, @NotNull String message) {
+        protected DailyLimitReached(long receivedAt, String message) {
             super(receivedAt, message);
         }
 
-        DailyLimitReached(@NotNull ChatMatch match) {
+        DailyLimitReached(ChatMatch match) {
             super(match);
         }
 
         /** "[Bazaar] You reached the daily limit of coins you may create orders for on the Bazaar!" */
         public static final class BuyCoins extends DailyLimitReached {
-            public BuyCoins(long receivedAt, @NotNull String message) {
+            public BuyCoins(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private BuyCoins(@NotNull ChatMatch match) {
+            private BuyCoins(ChatMatch match) {
                 super(match);
             }
         }
 
         /** "[Bazaar] You reached the daily limit in items value that you may sell on the bazaar!" */
         public static final class SellItemsValue extends DailyLimitReached {
-            public SellItemsValue(long receivedAt, @NotNull String message) {
+            public SellItemsValue(long receivedAt, String message) {
                 super(receivedAt, message);
             }
 
-            private SellItemsValue(@NotNull ChatMatch match) {
+            private SellItemsValue(ChatMatch match) {
                 super(match);
             }
         }
@@ -340,11 +341,11 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
 
     /** "[Bazaar] Couldn't find that order!" */
     public static final class OrderNotFound extends OrderRejectionEvent {
-        public OrderNotFound(long receivedAt, @NotNull String message) {
+        public OrderNotFound(long receivedAt, String message) {
             super(receivedAt, message);
         }
 
-        private OrderNotFound(@NotNull ChatMatch match) {
+        private OrderNotFound(ChatMatch match) {
             super(match);
         }
     }

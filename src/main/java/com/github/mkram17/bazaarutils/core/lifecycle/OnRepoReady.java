@@ -5,8 +5,8 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.repolib.api.RepoAPI;
 import tech.thatgravyboat.repolib.api.RepoStatus;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -16,9 +16,10 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Invoked on the Minecraft client thread once SkyBlockAPI's repo finishes initializing (or catch-up if already ready). */
+@NullMarked
 @FunctionalInterface
 public interface OnRepoReady {
-    void onRepoReady(@NotNull RepoStatus status);
+    void onRepoReady(RepoStatus status);
 
     static boolean isReady() {
         Dispatcher active = Dispatcher.activeDispatcher;
@@ -40,7 +41,7 @@ public interface OnRepoReady {
         private final AtomicBoolean ready = new AtomicBoolean(false);
         private final List<OnRepoReady> repoReadyHooks;
 
-        public Dispatcher(@NotNull List<OnRepoReady> repoReadyHooks) {
+        public Dispatcher(List<OnRepoReady> repoReadyHooks) {
             this.repoReadyHooks = List.copyOf(repoReadyHooks);
         }
 
@@ -57,7 +58,7 @@ public interface OnRepoReady {
             }
         }
 
-        private void scheduleOnClientThread(@NotNull RepoStatus status) {
+        private void scheduleOnClientThread(RepoStatus status) {
             if (!scheduled.compareAndSet(false, true)) {
                 return;
             }
@@ -86,12 +87,12 @@ public interface OnRepoReady {
         private static final class RepoEventBridge {
             private final Dispatcher dispatcher;
 
-            private RepoEventBridge(@NotNull Dispatcher dispatcher) {
+            private RepoEventBridge(Dispatcher dispatcher) {
                 this.dispatcher = dispatcher;
             }
 
             @Subscription
-            public void onRepoStatus(@NotNull RepoEvent.Status event) {
+            public void onRepoStatus(RepoEvent.Status event) {
                 if (event.getStatus() != RepoStatus.SUCCESS) {
                     LOG.warn("SkyblockAPI repo did not load successfully (status: {}); continuing with repo-ready hooks anyway.",
                             event.getStatus());

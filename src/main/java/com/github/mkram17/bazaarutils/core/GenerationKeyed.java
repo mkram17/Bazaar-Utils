@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.core;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -9,11 +9,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * Implementors can back this with a plain {@code @Getter private GenerationKeyed.Token generation = Token.initial();}
  * field (single-threaded) or a thread-safe {@link Counter} via {@link #counter()}.
  */
+@NullMarked
 @FunctionalInterface
 public interface GenerationKeyed {
-    @NotNull Token getGeneration();
+    Token getGeneration();
 
-    static @NotNull Counter counter() {
+    static Counter counter() {
         return new Counter();
     }
 
@@ -28,11 +29,11 @@ public interface GenerationKeyed {
             this.id = id;
         }
 
-        public static @NotNull Token initial() {
+        public static Token initial() {
             return new Token(0L);
         }
 
-        public @NotNull Token next() {
+        public Token next() {
             return new Token(id + 1L);
         }
 
@@ -49,12 +50,12 @@ public interface GenerationKeyed {
     final class Counter implements GenerationKeyed {
         private final AtomicReference<Token> current = new AtomicReference<>(Token.initial());
 
-        public @NotNull Token bump() {
+        public Token bump() {
             return current.updateAndGet(Token::next);
         }
 
         @Override
-        public @NotNull Token getGeneration() {
+        public Token getGeneration() {
             return current.get();
         }
     }

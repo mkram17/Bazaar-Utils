@@ -1,9 +1,10 @@
 package com.github.mkram17.bazaarutils.core.module;
 
+import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.List;
  * <p>Performs zero runtime reflection or {@code instanceof} scanning: generated
  * {@link ModuleBootstrapPlan} binds {@code OnModuleInit} and EventBus metadata at compile time.
  */
+@NullMarked
 public final class BazaarUtilsModuleManager {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarUtilsModuleManager.class);
 
@@ -24,7 +26,7 @@ public final class BazaarUtilsModuleManager {
     private final EventBus eventBus;
     private final EnumMap<InitPhase, PhaseState> phaseStates = new EnumMap<>(InitPhase.class);
 
-    public BazaarUtilsModuleManager(@NotNull ModuleBootstrapPlan plan, @NotNull EventBus eventBus) {
+    public BazaarUtilsModuleManager(ModuleBootstrapPlan plan, EventBus eventBus) {
         this.plan = plan;
         this.eventBus = eventBus;
         for (InitPhase phase : InitPhase.values()) {
@@ -38,26 +40,26 @@ public final class BazaarUtilsModuleManager {
      * unregisters listeners registered during the failing phase in reverse order, records
      * {@link PhaseState.Failed}, and rethrows the original failure.
      */
-    public synchronized void activate(@NotNull InitPhase first, @NotNull InitPhase... rest) {
+    public synchronized void activate(InitPhase first, InitPhase... rest) {
         activatePhase(first);
         for (InitPhase phase : rest) {
             activatePhase(phase);
         }
     }
 
-    public @NotNull BootstrapSummary summary() {
+    public BootstrapSummary summary() {
         return plan.summary();
     }
 
-    public synchronized @NotNull PhaseState phaseState(@NotNull InitPhase phase) {
+    public synchronized PhaseState phaseState(InitPhase phase) {
         return phaseStates.get(phase);
     }
 
-    public synchronized boolean isPhaseActive(@NotNull InitPhase phase) {
+    public synchronized boolean isPhaseActive(InitPhase phase) {
         return phaseStates.get(phase) instanceof PhaseState.Active;
     }
 
-    public synchronized @NotNull ImmutableMap<InitPhase, Integer> phaseCounts() {
+    public synchronized ImmutableMap<InitPhase, Integer> phaseCounts() {
         ImmutableMap.Builder<InitPhase, Integer> counts = ImmutableMap.builder();
         for (InitPhase phase : InitPhase.values()) {
             int count = phaseStates.get(phase) instanceof PhaseState.Active active ? active.entries().size() : 0;
@@ -78,7 +80,7 @@ public final class BazaarUtilsModuleManager {
         return total;
     }
 
-    private void activatePhase(@NotNull InitPhase phase) {
+    private void activatePhase(InitPhase phase) {
         if (phaseStates.get(phase) instanceof PhaseState.Active) {
             return;
         }
@@ -99,8 +101,9 @@ public final class BazaarUtilsModuleManager {
         try {
             ImmutableList<ModuleEntry> entries = ImmutableList.copyOf(plan.createPhase(phase));
             for (ModuleEntry entry : entries) {
-                if (entry.initHook() != null) {
-                    entry.initHook().onModuleInit();
+                OnModuleInit initHook = entry.initHook();
+                if (initHook != null) {
+                    initHook.onModuleInit();
                 }
 
                 if (entry.hasEventBusSubscriptions()) {
@@ -129,8 +132,8 @@ public final class BazaarUtilsModuleManager {
     public sealed interface PhaseState permits PhaseState.Pending, PhaseState.Active, PhaseState.Failed {
         record Pending() implements PhaseState {}
 
-        record Active(@NotNull ImmutableList<ModuleEntry> entries) implements PhaseState {}
+        record Active(ImmutableList<ModuleEntry> entries) implements PhaseState {}
 
-        record Failed(@NotNull Throwable cause) implements PhaseState {}
+        record Failed(Throwable cause) implements PhaseState {}
     }
 }

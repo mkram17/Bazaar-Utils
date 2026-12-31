@@ -11,16 +11,17 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenScoped;
 import kotlin.jvm.functions.Function2;
 import net.minecraft.client.gui.screens.Screen;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventPredicateProvider;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
 import java.lang.reflect.Method;
 
+@NullMarked
 public class BazaarScreenEventPredicateProvider implements EventPredicateProvider {
     @Override
-    public Function2<SkyBlockEvent, Object, Boolean> getPredicate(Method method) {
+    public @Nullable Function2<SkyBlockEvent, Object, Boolean> getPredicate(Method method) {
         if (!method.isAnnotationPresent(OnlyBazaarScreen.class)) return null;
 
         OnlyBazaarScreen annotation = method.getAnnotation(OnlyBazaarScreen.class);
@@ -67,7 +68,7 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
      * one. Only {@link ScreenChangeEvent} carries that, and its {@code oldScreen} {@link Screen}
      * is resolved to the entry {@link ScreenManager} recorded for that instance.
      */
-    private static @Nullable ScreenContext resolveContext(@NotNull SkyBlockEvent event, boolean previous) {
+    private static @Nullable ScreenContext resolveContext(SkyBlockEvent event, boolean previous) {
         if (previous) {
             if (!(event instanceof ScreenChangeEvent sce)) return null;
 
@@ -81,7 +82,7 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
         return ScreenManager.getInstance().currentOrNull();
     }
 
-    private static @NotNull ScreenConstrained resolveConstrained(@NotNull Method method) {
+    private static ScreenConstrained resolveConstrained(Method method) {
         Object instance = RegistrationScope.current()
                 .map(RegistrationScope::getInstance)
                 .orElseThrow(() -> new IllegalStateException(
@@ -97,7 +98,7 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
         return sc;
     }
 
-    private static @NotNull String qualifiedName(@NotNull Method method) {
+    private static String qualifiedName(Method method) {
         return method.getDeclaringClass().getName() + "#" + method.getName();
     }
 }

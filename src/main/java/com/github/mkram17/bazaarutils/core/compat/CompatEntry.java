@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.core.compat;
 
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Metadata and lazy factory descriptor for a single optional-mod compatibility provider.
@@ -9,16 +9,17 @@ import org.jetbrains.annotations.NotNull;
  * <p>Generated per {@link CompatProvider} in {@code compat/<mod>/}
  * and discovered via {@link java.util.ServiceLoader}.
  */
+@NullMarked
 public interface CompatEntry<S> {
-    @NotNull String modId();
+    String modId();
 
-    @NotNull VersionPredicate versionRange();
+    VersionPredicate versionRange();
 
     int priority();
 
-    @NotNull String implementationName();
+    String implementationName();
 
-    @NotNull Class<S> type();
+    Class<S> type();
 
-    @NotNull CompatFactory<S> factory();
+    CompatFactory<S> factory();
 }

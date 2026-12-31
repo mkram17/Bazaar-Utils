@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.events.bazaar.chat;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 import java.util.function.Function;
@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
  * Guava {@link ImmutableListMultimap} for O(1) bucket lookup; tokenless rules fall back to
  * linear evaluation.
  */
+@NullMarked
 public final class BazaarChatDispatch {
     static final String BAZAAR_PREFIX = "[Bazaar] ";
 
@@ -25,13 +26,13 @@ public final class BazaarChatDispatch {
     private final ImmutableList<Entry> fallback;
 
     private BazaarChatDispatch(
-            @NotNull ImmutableListMultimap<String, Entry> byFirstToken,
-            @NotNull ImmutableList<Entry> fallback) {
+            ImmutableListMultimap<String, Entry> byFirstToken,
+            ImmutableList<Entry> fallback) {
         this.byFirstToken = byFirstToken;
         this.fallback = fallback;
     }
 
-    static @NotNull Builder builder() {
+    static Builder builder() {
         return new Builder();
     }
 
@@ -39,7 +40,7 @@ public final class BazaarChatDispatch {
      * Parses a format-stripped chat message into the first matching {@link BazaarChatEvent},
      * or {@link Optional#empty()} if it is not a recognized {@code [Bazaar] } message.
      */
-    @NotNull Optional<BazaarChatEvent> parse(@NotNull String strippedMessage, long receivedAt) {
+    Optional<BazaarChatEvent> parse(String strippedMessage, long receivedAt) {
         if (!strippedMessage.startsWith(BAZAAR_PREFIX)) {
             return Optional.empty();
         }
@@ -62,7 +63,7 @@ public final class BazaarChatDispatch {
         return Optional.empty();
     }
 
-    private static @NotNull String extractFirstToken(@NotNull String body) {
+    private static String extractFirstToken(String body) {
         int spaceIndex = body.indexOf(' ');
         return spaceIndex < 0 ? body : body.substring(0, spaceIndex);
     }
@@ -70,10 +71,10 @@ public final class BazaarChatDispatch {
     /** Captures a successful regex match with typed group extractors backed by {@link LoreParser}. */
     public static final class ChatMatch {
         private final long receivedAt;
-        private final @NotNull String message;
-        private final @NotNull Matcher matcher;
+        private final String message;
+        private final Matcher matcher;
 
-        ChatMatch(long receivedAt, @NotNull String message, @NotNull Matcher matcher) {
+        ChatMatch(long receivedAt, String message, Matcher matcher) {
             this.receivedAt = receivedAt;
             this.message = message;
             this.matcher = matcher;
@@ -83,36 +84,36 @@ public final class BazaarChatDispatch {
             return receivedAt;
         }
 
-        public @NotNull String message() {
+        public String message() {
             return message;
         }
 
-        public @NotNull String text(@NotNull String group) {
+        public String text(String group) {
             return matcher.group(group).trim();
         }
 
-        public int integer(@NotNull String group) {
+        public int integer(String group) {
             return LoreParser.parseInt(matcher.group(group));
         }
 
-        public double decimal(@NotNull String group) {
+        public double decimal(String group) {
             return LoreParser.parseDouble(matcher.group(group));
         }
 
-        public boolean flag(@NotNull String group) {
+        public boolean flag(String group) {
             return matcher.group(group) != null;
         }
     }
 
     @FunctionalInterface
     interface Registrar {
-        void register(@NotNull Builder dispatch);
+        void register(Builder dispatch);
     }
 
-    private record Entry(@NotNull Pattern pattern, @NotNull Function<ChatMatch, ? extends BazaarChatEvent> parser) {
-        @NotNull Optional<BazaarChatEvent> tryMatch(
-                @NotNull String body,
-                @NotNull String rawMessage,
+    private record Entry(Pattern pattern, Function<ChatMatch, ? extends BazaarChatEvent> parser) {
+        Optional<BazaarChatEvent> tryMatch(
+                String body,
+                String rawMessage,
                 long receivedAt) {
             Matcher matcher = pattern.matcher(body);
             if (!matcher.find()) return Optional.empty();
@@ -126,27 +127,27 @@ public final class BazaarChatDispatch {
 
         private Builder() {}
 
-        @NotNull Builder include(@NotNull Registrar registrar) {
+        Builder include(Registrar registrar) {
             registrar.register(this);
             return this;
         }
 
-        public <E extends BazaarChatEvent> @NotNull Builder on(
-                @NotNull String firstToken,
-                @NotNull Pattern pattern,
-                @NotNull Function<ChatMatch, E> parser) {
+        public <E extends BazaarChatEvent> Builder on(
+                String firstToken,
+                Pattern pattern,
+                Function<ChatMatch, E> parser) {
             byFirstToken.put(firstToken, new Entry(pattern, parser));
             return this;
         }
 
-        public <E extends BazaarChatEvent> @NotNull Builder on(
-                @NotNull Pattern pattern,
-                @NotNull Function<ChatMatch, E> parser) {
+        public <E extends BazaarChatEvent> Builder on(
+                Pattern pattern,
+                Function<ChatMatch, E> parser) {
             fallback.add(new Entry(pattern, parser));
             return this;
         }
 
-        @NotNull BazaarChatDispatch build() {
+        BazaarChatDispatch build() {
             return new BazaarChatDispatch(byFirstToken.build(), fallback.build());
         }
     }

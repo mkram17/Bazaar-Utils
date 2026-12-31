@@ -15,8 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 
 import java.util.function.Consumer;
@@ -26,6 +26,7 @@ import java.util.function.Consumer;
  * {@code AbstractContainerScreen#slotClicked}, {@code MultiPlayerGameMode#handleContainerInput},
  * and programmatic dispatches from {@code ContainerManager}.
  */
+@NullMarked
 public final class ContainerActionDispatcher {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ContainerActionDispatcher.class);
     private static final ScopedValue<DispatchScope> CURRENT_SCOPE = ScopedValue.newInstance();
@@ -33,29 +34,29 @@ public final class ContainerActionDispatcher {
     private ContainerActionDispatcher() {}
 
     /** Marks vanilla shift-double-click burst invocations while preserving any enclosing source (default {@link InteractionSource#USER}). */
-    public static void inDoubleClickBurst(@NotNull Runnable body) {
+    public static void inDoubleClickBurst(Runnable body) {
         withScope(currentSource(InteractionSource.USER), true, body);
     }
 
     /** Fires {@link ContainerActionEvent.Pre} and invokes {@code proceed} with the (possibly remapped) interaction if not cancelled. */
     public static void handleScreenClick(
-            @NotNull AbstractContainerScreen<?> screen,
+            AbstractContainerScreen<?> screen,
             @Nullable Slot slot,
             int slotId,
             int button,
-            @NotNull ContainerInput input,
-            @NotNull Consumer<ContainerInteraction> proceed) {
+            ContainerInput input,
+            Consumer<ContainerInteraction> proceed) {
         handleScreenClick(BazaarUtils.EVENT_BUS, screen, slot, slotId, button, input, proceed);
     }
 
     static void handleScreenClick(
-            @NotNull EventBus bus,
-            @NotNull AbstractContainerScreen<?> screen,
+            EventBus bus,
+            AbstractContainerScreen<?> screen,
             @Nullable Slot slot,
             int slotId,
             int button,
-            @NotNull ContainerInput input,
-            @NotNull Consumer<ContainerInteraction> proceed) {
+            ContainerInput input,
+            Consumer<ContainerInteraction> proceed) {
         int effectiveSlotId = slot != null ? slot.index : slotId;
         InteractionSource source = currentSource(InteractionSource.USER);
         boolean burst = isInDoubleClickBurst();
@@ -76,17 +77,17 @@ public final class ContainerActionDispatcher {
             int containerId,
             int slotNum,
             int buttonNum,
-            @NotNull ContainerInput input,
+            ContainerInput input,
             @Nullable Player player) {
         handleContainerInput(BazaarUtils.EVENT_BUS, containerId, slotNum, buttonNum, input, player);
     }
 
     static void handleContainerInput(
-            @NotNull EventBus bus,
+            EventBus bus,
             int containerId,
             int slotNum,
             int buttonNum,
-            @NotNull ContainerInput input,
+            ContainerInput input,
             @Nullable Player player) {
         if (player == null || player.containerMenu == null || containerId != player.containerMenu.containerId) {
             return;
@@ -113,7 +114,7 @@ public final class ContainerActionDispatcher {
      * is still open so both {@link ContainerActionEvent.Pre} and {@link ContainerActionEvent.Post} observe
      * it; falls back to {@code MultiPlayerGameMode#handleContainerInput} otherwise.
      */
-    public static void dispatchProgrammatic(int expectedContainerId, int slotIndex, @NotNull ContainerAction action) {
+    public static void dispatchProgrammatic(int expectedContainerId, int slotIndex, ContainerAction action) {
         Minecraft client = Minecraft.getInstance();
         if (client == null) {
             LOG.debug("Dropped programmatic click (container={}, slot={}, action={}) — client unavailable",
@@ -165,11 +166,11 @@ public final class ContainerActionDispatcher {
         }
     }
 
-    static void withScope(@NotNull InteractionSource source, boolean doubleClickBurst, @NotNull Runnable body) {
+    static void withScope(InteractionSource source, boolean doubleClickBurst, Runnable body) {
         ScopedValue.where(CURRENT_SCOPE, new DispatchScope(source, doubleClickBurst)).run(body);
     }
 
-    static @NotNull InteractionSource currentSource(@NotNull InteractionSource fallback) {
+    static InteractionSource currentSource(InteractionSource fallback) {
         return CURRENT_SCOPE.isBound() ? CURRENT_SCOPE.get().source() : fallback;
     }
 
@@ -177,5 +178,5 @@ public final class ContainerActionDispatcher {
         return CURRENT_SCOPE.isBound() && CURRENT_SCOPE.get().doubleClickBurst();
     }
 
-    private record DispatchScope(@NotNull InteractionSource source, boolean doubleClickBurst) {}
+    private record DispatchScope(InteractionSource source, boolean doubleClickBurst) {}
 }

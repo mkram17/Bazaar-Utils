@@ -12,7 +12,7 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.chat.ChatReceivedEvent;
@@ -28,6 +28,7 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  * {@link BazaarChatDispatch}, and posts the resulting {@link BazaarChatEvent}
  * with no further interpretation.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class BazaarChatHandler {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarChatHandler.class);
@@ -40,13 +41,13 @@ public final class BazaarChatHandler {
             .build();
 
     /** Pure parsing entry point for tests and offline verification (no EventBus side effects). */
-    public static @NotNull Optional<BazaarChatEvent> parse(@NotNull String strippedMessage, long receivedAt) {
+    public static Optional<BazaarChatEvent> parse(String strippedMessage, long receivedAt) {
         return DISPATCH.parse(strippedMessage, receivedAt);
     }
 
     @Subscription(priority = Priority.HIGHEST)
     @OnlyOnSkyBlock
-    private void onChat(@NotNull ChatReceivedEvent.Pre event) {
+    private void onChat(ChatReceivedEvent.Pre event) {
         String message = Util.stripFormatCodes(event.getComponent().getString());
         if (!message.startsWith(BazaarChatDispatch.BAZAAR_PREFIX)) return;
 

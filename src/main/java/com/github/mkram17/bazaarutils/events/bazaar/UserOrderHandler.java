@@ -9,8 +9,8 @@ import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -26,6 +26,7 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  * notion of which profile is "active," every check runs across every known profile's own
  * orders, not just whichever one happens to be played.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class UserOrderHandler {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(UserOrderHandler.class);
@@ -34,17 +35,17 @@ public final class UserOrderHandler {
     private final Map<ProfileKey, Map<UUID, PricingPosition.PositionContext>> lastKnown = new HashMap<>();
 
     @Subscription(priority = Priority.HIGHEST)
-    public void onDataUpdate(@NotNull BazaarDataUpdateEvent event) {
+    public void onDataUpdate(BazaarDataUpdateEvent event) {
         checkAllProfiles(Set.of(event.getProductId()));
     }
 
     @Subscription(priority = Priority.HIGHEST)
-    public void onBatchUpdate(@NotNull BazaarDataBatchUpdateEvent event) {
+    public void onBatchUpdate(BazaarDataBatchUpdateEvent event) {
         checkAllProfiles(event.getChangedProductIds());
     }
 
     /** Runs {@link #checkPositions} against every profile {@link UserOrdersStorage} currently knows about. */
-    private void checkAllProfiles(@NotNull Set<String> changeset) {
+    private void checkAllProfiles(Set<String> changeset) {
         UserOrdersStorage.allKnown().forEach((key, storage) -> checkPositions(key, storage, changeset));
     }
 
@@ -53,7 +54,7 @@ public final class UserOrderHandler {
      * then prunes {@code lastKnown}'s entries for this profile down to orders still open —
      * removing empty profile maps so stale/idle profiles don't accumulate empty buckets.
      */
-    private void checkPositions(@NotNull ProfileKey key, @NotNull List<Order> storage, @NotNull Set<String> changeset) {
+    private void checkPositions(ProfileKey key, List<Order> storage, Set<String> changeset) {
         List<Order> affected = storage.stream()
                 .filter(Order::isOpen)
                 .filter(order -> changeset.contains(order.productId()))
@@ -87,7 +88,7 @@ public final class UserOrderHandler {
      * {@link UserOrderPositionEvent} if it differs from the last known value for this
      * profile.
      */
-    private void checkOrder(@NotNull ProfileKey key, @NotNull Order order, @NotNull List<Order> userOrders, @NotNull Map<UUID, PricingPosition.PositionContext> known) {
+    private void checkOrder(ProfileKey key, Order order, List<Order> userOrders, Map<UUID, PricingPosition.PositionContext> known) {
         var current = order.positionContext(userOrders).orElse(null);
         if (current == null) {
             LOG.warnOnce("missing-market-data:" + order.productId(), "{} — no market data, position check skipped", order);

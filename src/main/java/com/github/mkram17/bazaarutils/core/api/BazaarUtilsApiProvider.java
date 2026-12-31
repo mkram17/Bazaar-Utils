@@ -3,22 +3,23 @@ package com.github.mkram17.bazaarutils.core.api;
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsAPI;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Map;
 import java.util.Set;
 
 /** Internal {@link java.util.ServiceLoader} implementation backing {@link BazaarUtilsAPI#getInstance()}. */
+@NullMarked
 public final class BazaarUtilsApiProvider implements BazaarUtilsAPI {
     static final State GLOBAL = new State();
 
-    private final @NotNull State state;
+    private final State state;
 
     public BazaarUtilsApiProvider() {
         this(GLOBAL);
     }
 
-    BazaarUtilsApiProvider(@NotNull State state) {
+    BazaarUtilsApiProvider(State state) {
         this.state = state;
     }
 
@@ -26,11 +27,11 @@ public final class BazaarUtilsApiProvider implements BazaarUtilsAPI {
         GLOBAL.markInitialized();
     }
 
-    static void recordExtensions(@NotNull Map<String, ExtensionStatus> statuses) {
+    static void recordExtensions(Map<String, ExtensionStatus> statuses) {
         GLOBAL.recordExtensions(statuses);
     }
 
-    public static @NotNull Map<String, ExtensionStatus> extensionStatuses() {
+    public static Map<String, ExtensionStatus> extensionStatuses() {
         return GLOBAL.extensionStatuses();
     }
 
@@ -45,7 +46,7 @@ public final class BazaarUtilsApiProvider implements BazaarUtilsAPI {
     }
 
     @Override
-    public @NotNull Set<String> loadedExtensionModIds() {
+    public Set<String> loadedExtensionModIds() {
         return state.loadedExtensionModIds();
     }
 
@@ -58,7 +59,7 @@ public final class BazaarUtilsApiProvider implements BazaarUtilsAPI {
             initialized = true;
         }
 
-        void recordExtensions(@NotNull Map<String, ExtensionStatus> statuses) {
+        void recordExtensions(Map<String, ExtensionStatus> statuses) {
             ImmutableMap<String, ExtensionStatus> immutableStatuses = ImmutableMap.copyOf(statuses);
             ImmutableSet.Builder<String> loadedModIds = ImmutableSet.builder();
             for (ExtensionStatus status : immutableStatuses.values()) {
@@ -75,11 +76,11 @@ public final class BazaarUtilsApiProvider implements BazaarUtilsAPI {
             return initialized;
         }
 
-        @NotNull Set<String> loadedExtensionModIds() {
+        Set<String> loadedExtensionModIds() {
             return loadedExtensionModIds;
         }
 
-        @NotNull Map<String, ExtensionStatus> extensionStatuses() {
+        Map<String, ExtensionStatus> extensionStatuses() {
             return extensionStatuses;
         }
     }

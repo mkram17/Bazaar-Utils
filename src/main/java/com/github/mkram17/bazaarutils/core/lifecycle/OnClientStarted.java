@@ -5,13 +5,14 @@ import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
+@NullMarked
 @FunctionalInterface
 public interface OnClientStarted {
-    void onClientStarted(@NotNull Minecraft client);
+    void onClientStarted(Minecraft client);
 
     /** Bridges Fabric {@link ClientLifecycleEvents#CLIENT_STARTED} onto all {@link OnClientStarted} hooks. */
     @BazaarUtilsModule(phase = InitPhase.LATE_INIT)
@@ -20,11 +21,11 @@ public interface OnClientStarted {
 
         private final List<OnClientStarted> startHooks;
 
-        public Dispatcher(@NotNull List<OnClientStarted> startHooks) {
+        public Dispatcher(List<OnClientStarted> startHooks) {
             this.startHooks = List.copyOf(startHooks);
         }
 
-        public @NotNull List<OnClientStarted> startHooks() {
+        public List<OnClientStarted> startHooks() {
             return startHooks;
         }
 
@@ -33,7 +34,7 @@ public interface OnClientStarted {
             ClientLifecycleEvents.CLIENT_STARTED.register(this::dispatch);
         }
 
-        void dispatch(@NotNull Minecraft client) {
+        void dispatch(Minecraft client) {
             for (OnClientStarted hook : startHooks) {
                 try {
                     hook.onClientStarted(client);

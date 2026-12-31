@@ -23,7 +23,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Locale;
@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @Command(parent = RegistryCommands.class)
+@NullMarked
 public final class QueryRegistryCommand implements BazaarUtilsCommand {
 
     @Getter
@@ -98,7 +99,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
         );
     }
 
-    private static @NotNull Component formatProductTooltip(@NotNull String productId, @NotNull String displayName) {
+    private static Component formatProductTooltip(String productId, String displayName) {
         return BazaarDataQuery.product(productId)
                 .map(book -> {
                     var buyPrice = book.side(PriceType.INSTABUY).bestPrice();
@@ -114,7 +115,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
                 .orElseGet(() -> Component.literal(displayName).withStyle(ChatFormatting.GRAY));
     }
 
-    private static int printBook(@NotNull CommandContext<FabricClientCommandSource> context, @NotNull PriceType type, int from, int to) {
+    private static int printBook(CommandContext<FabricClientCommandSource> context, PriceType type, int from, int to) {
         String productId = StringArgumentType.getString(context, "productId").toUpperCase(Locale.ROOT);
 
         var bookOpt = BazaarDataQuery.product(productId);
@@ -148,7 +149,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
         return 1;
     }
 
-    private static @NotNull Component formatSummary(@NotNull ProductData.Summary summary) {
+    private static Component formatSummary(ProductData.Summary summary) {
         return Component.literal("QuickStatus: ").withStyle(ChatFormatting.DARK_GRAY)
                 .append(Component.literal(Describable.formatPrice(summary.weightedPrice()) + "w ").withStyle(ChatFormatting.GOLD))
                 .append(Component.literal("| vol ").withStyle(ChatFormatting.GRAY))
@@ -159,7 +160,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
                 .append(Component.literal(String.format(Locale.US, "%,d", summary.movingWeek())).withStyle(ChatFormatting.AQUA));
     }
 
-    private static @NotNull Component formatLevel(int position, @NotNull LevelReconciliation reconciliation) {
+    private static Component formatLevel(int position, LevelReconciliation reconciliation) {
         double price = reconciliation.pricePerUnit();
         PriceLevel<?> prevailing = reconciliation.prevailing();
         LevelReconciliation.Layer layer = reconciliation.prevailingLayer(prevailing);
@@ -198,7 +199,7 @@ public final class QueryRegistryCommand implements BazaarUtilsCommand {
      * Parses a range string into a clamped {@link LevelRange} in {@code [1, MAX_LEVELS]}.
      * Accepts: "3..10", "..5", "3..", "5". Returns empty on malformed input.
      */
-    private static @NotNull Optional<LevelRange> parseRange(@NotNull String raw) {
+    private static Optional<LevelRange> parseRange(String raw) {
         try {
             if (raw.contains("..")) {
                 String[] parts = raw.split("\\.\\.", -1);

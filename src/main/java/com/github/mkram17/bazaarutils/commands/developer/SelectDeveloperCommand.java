@@ -14,13 +14,14 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Objects;
 
 @Command(parent = DeveloperCommands.class)
+@NullMarked
 public final class SelectDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter
@@ -68,7 +69,7 @@ public final class SelectDeveloperCommand implements BazaarUtilsCommand {
         );
     }
 
-    private int execute(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int execute(CommandContext<FabricClientCommandSource> context) {
         DebugSelect<?> select = DevEntryArgument.getSelect(context, "entry");
 
         String rawValue = StringArgumentType.getString(context, "value").trim();

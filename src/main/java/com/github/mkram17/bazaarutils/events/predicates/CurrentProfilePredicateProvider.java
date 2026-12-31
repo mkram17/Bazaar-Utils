@@ -2,6 +2,8 @@ package com.github.mkram17.bazaarutils.events.predicates;
 
 import com.github.mkram17.bazaarutils.data.stored.ProfileScoped;
 import kotlin.jvm.functions.Function2;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventPredicateProvider;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
@@ -9,9 +11,10 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
+@NullMarked
 public class CurrentProfilePredicateProvider implements EventPredicateProvider {
     @Override
-    public Function2<SkyBlockEvent, Object, Boolean> getPredicate(Method method) {
+    public @Nullable Function2<SkyBlockEvent, Object, Boolean> getPredicate(Method method) {
         if (!method.isAnnotationPresent(OnlyCurrentProfile.class)) return null;
 
         Class<?>[] params = method.getParameterTypes();

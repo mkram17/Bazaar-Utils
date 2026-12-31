@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.events.bazaar.data;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import lombok.Getter;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
 /**
@@ -12,16 +12,15 @@ import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
  * <p>Subscribers that maintain derived state (order competitive position, price suggestions)
  * should recompute in response to this event rather than caching pre-computed conclusions across book updates.
  */
+@NullMarked
 public class BazaarDataUpdateEvent extends SkyBlockEvent {
     @Getter
-    @NotNull
     private final String productId;
 
     @Getter
-    @NotNull
     private final BazaarDataOrigin origin;
 
-    public BazaarDataUpdateEvent(@NotNull String productId, @NotNull BazaarDataOrigin origin) {
+    public BazaarDataUpdateEvent(String productId, BazaarDataOrigin origin) {
         this.productId = productId;
         this.origin = origin;
     }

@@ -12,13 +12,14 @@ import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 @Command
+@NullMarked
 public final class OrdersCommands implements BazaarUtilsCommand {
 
     @Getter
@@ -31,7 +32,7 @@ public final class OrdersCommands implements BazaarUtilsCommand {
      * Resolves a tracked order by its list index, notifying the player and returning empty when the
      * index is out of range instead of throwing an {@link IndexOutOfBoundsException}.
      */
-    public static @NotNull Optional<Order> orderAt(int index, @NotNull ProfileKey key) {
+    public static Optional<Order> orderAt(int index, ProfileKey key) {
         List<Order> orders = UserOrdersStorage.orders(key);
 
         if (index < 0 || index >= orders.size()) {
@@ -43,7 +44,7 @@ public final class OrdersCommands implements BazaarUtilsCommand {
         return Optional.of(orders.get(index));
     }
 
-    public static @NotNull CommandSuggestionProvider suggestOrderIndices() {
+    public static CommandSuggestionProvider suggestOrderIndices() {
         return new CommandSuggestionProvider() {
             @Override
             public CompletableFuture<Suggestions> getSuggestions(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {

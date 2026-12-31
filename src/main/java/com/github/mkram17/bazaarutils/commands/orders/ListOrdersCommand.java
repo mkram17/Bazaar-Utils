@@ -15,9 +15,10 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 @Command(parent = OrdersCommands.class)
+@NullMarked
 public final class ListOrdersCommand implements BazaarUtilsCommand {
 
     @Getter
@@ -31,7 +32,7 @@ public final class ListOrdersCommand implements BazaarUtilsCommand {
         return base.executes(this::queryAll);
     }
 
-    private int queryAll(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int queryAll(CommandContext<FabricClientCommandSource> context) {
         ProfileKey key = ProfileKey.requireProfile("ListOrdersCommand");
         if (key == null) return 0;
 

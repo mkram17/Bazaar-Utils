@@ -6,9 +6,11 @@ import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import org.jspecify.annotations.NullMarked;
 
 @Command
 @Deprecated
+@NullMarked
 public final class DeprecatedCustomOrdersCommand implements BazaarUtilsCommand {
 
     @Getter

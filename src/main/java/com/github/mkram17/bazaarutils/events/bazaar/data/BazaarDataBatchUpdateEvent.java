@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.events.bazaar.data;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import lombok.Getter;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 
 import java.util.Set;
@@ -16,22 +16,21 @@ import java.util.Set;
  *
  * <p>Use {@link #affects(String)} before doing per-product work.
  */
+@NullMarked
 public class BazaarDataBatchUpdateEvent extends SkyBlockEvent {
     @Getter
-    @NotNull
     private final @Unmodifiable Set<String> changedProductIds;
 
     @Getter
-    @NotNull
     private final BazaarDataOrigin origin;
 
-    public BazaarDataBatchUpdateEvent(@NotNull Set<String> changedProductIds, @NotNull BazaarDataOrigin origin) {
+    public BazaarDataBatchUpdateEvent(Set<String> changedProductIds, BazaarDataOrigin origin) {
         this.changedProductIds = Set.copyOf(changedProductIds);
         this.origin = origin;
     }
 
     /** Convenience — returns true if this product was affected. */
-    public boolean affects(@NotNull String productId) {
+    public boolean affects(String productId) {
         return changedProductIds.contains(productId);
     }
 }

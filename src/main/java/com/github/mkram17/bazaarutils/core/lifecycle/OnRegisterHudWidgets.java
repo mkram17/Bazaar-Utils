@@ -4,18 +4,19 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.minecraft.client.gui.components.AbstractWidget;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Supplies fresh {@link AbstractWidget} instances each time a screen initializes its widgets. */
+@NullMarked
 @FunctionalInterface
 public interface OnRegisterHudWidgets {
-    @NotNull List<? extends AbstractWidget> createWidgets();
+    List<? extends AbstractWidget> createWidgets();
 
     /** Materializes fresh {@link AbstractWidget} instances from every registered provider with per-provider error isolation. */
-    static @NotNull List<AbstractWidget> materializeWidgets() {
+    static List<AbstractWidget> materializeWidgets() {
         List<AbstractWidget> widgets = new ArrayList<>();
         for (OnRegisterHudWidgets provider : Dispatcher.activeProviders) {
             try {
@@ -32,11 +33,11 @@ public interface OnRegisterHudWidgets {
     @BazaarUtilsModule(phase = InitPhase.LATE_INIT)
     final class Dispatcher implements OnModuleInit {
         private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OnRegisterHudWidgets.class);
-        private static volatile @NotNull List<OnRegisterHudWidgets> activeProviders = List.of();
+        private static volatile List<OnRegisterHudWidgets> activeProviders = List.of();
 
         private final List<OnRegisterHudWidgets> providers;
 
-        public Dispatcher(@NotNull List<OnRegisterHudWidgets> providers) {
+        public Dispatcher(List<OnRegisterHudWidgets> providers) {
             this.providers = List.copyOf(providers);
         }
 

@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.core.module;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
@@ -12,12 +12,13 @@ import java.util.Optional;
  * are built synchronously — lets providers like {@code ToggleableFeaturePredicateProvider}
  * close over the actual concrete subclass instance (e.g. {@code RestrictionHelper} subclasses).
  */
+@NullMarked
 public final class RegistrationScope {
     private static final ScopedValue<RegistrationScope> CURRENT = ScopedValue.newInstance();
 
     private final Object instance;
 
-    private RegistrationScope(@NotNull Object instance) {
+    private RegistrationScope(Object instance) {
         this.instance = instance;
     }
 
@@ -25,15 +26,15 @@ public final class RegistrationScope {
      * Binds {@code instance} as the active scope for the duration of {@code action}.
      * Nested calls automatically restore the enclosing scope on exit.
      */
-    public static void wrap(@NotNull Object instance, @NotNull Runnable action) {
+    public static void wrap(Object instance, Runnable action) {
         ScopedValue.where(CURRENT, new RegistrationScope(instance)).run(action);
     }
 
-    public static @NotNull Optional<RegistrationScope> current() {
+    public static Optional<RegistrationScope> current() {
         return CURRENT.isBound() ? Optional.of(CURRENT.get()) : Optional.empty();
     }
 
-    public @NotNull Object getInstance() {
+    public Object getInstance() {
         return instance;
     }
 }

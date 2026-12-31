@@ -5,14 +5,15 @@ import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
 /** Dispatched in reverse initialization order so {@code PRE_INIT} storage flushes last. */
+@NullMarked
 @FunctionalInterface
 public interface OnClientStopping {
-    void onClientStopping(@NotNull Minecraft client);
+    void onClientStopping(Minecraft client);
 
     /** Bridges Fabric {@link ClientLifecycleEvents#CLIENT_STOPPING} onto all {@link OnClientStopping} hooks in reverse order. */
     @BazaarUtilsModule(phase = InitPhase.LATE_INIT)
@@ -21,11 +22,11 @@ public interface OnClientStopping {
 
         private final List<OnClientStopping> stopHooks;
 
-        public Dispatcher(@NotNull List<OnClientStopping> stopHooks) {
+        public Dispatcher(List<OnClientStopping> stopHooks) {
             this.stopHooks = List.copyOf(stopHooks).reversed();
         }
 
-        public @NotNull List<OnClientStopping> stopHooks() {
+        public List<OnClientStopping> stopHooks() {
             return stopHooks;
         }
 
@@ -34,7 +35,7 @@ public interface OnClientStopping {
             ClientLifecycleEvents.CLIENT_STOPPING.register(this::dispatch);
         }
 
-        void dispatch(@NotNull Minecraft client) {
+        void dispatch(Minecraft client) {
             for (OnClientStopping hook : stopHooks) {
                 try {
                     hook.onClientStopping(client);

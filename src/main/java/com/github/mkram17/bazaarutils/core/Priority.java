@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.core;
 
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 /**
@@ -14,6 +15,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
  * others, without coordinating magic numbers. Named tiers cover the common cases;
  * raw integers are for fine-grained relative ordering only.
  */
+@NullMarked
 public final class Priority {
     /** Runs before anything else in the pipeline. Use for bootstrap/safety guards. */
     public static final int FIRST = Integer.MIN_VALUE;

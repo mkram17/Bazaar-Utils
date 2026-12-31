@@ -11,10 +11,11 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
-import org.jetbrains.annotations.NotNull;
 
 @Command(parent = DeveloperCommands.class)
+@NullMarked
 public final class ToggleDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter
@@ -33,7 +34,7 @@ public final class ToggleDeveloperCommand implements BazaarUtilsCommand {
         return base.then(ClientCommands.argument("entry", DevEntryArgument.toggles()).executes(this::execute));
     }
 
-    private int execute(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int execute(CommandContext<FabricClientCommandSource> context) {
         DebugToggle toggle = DevEntryArgument.getToggle(context, "entry");
 
         toggle.toggle();

@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.events.minecraft;
 
+
+import org.jspecify.annotations.NullMarked;
 import lombok.Getter;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
@@ -10,6 +12,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
  * @see SignEditScreen
  * @see com.github.mkram17.bazaarutils.mixins.events.AbstractSignEditScreenMixin
  */
+@NullMarked
 public final class SignOpenEvent extends SkyBlockEvent {
     /**
      * The sign editing screen being opened.

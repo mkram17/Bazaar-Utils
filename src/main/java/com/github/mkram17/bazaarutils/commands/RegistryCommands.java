@@ -3,8 +3,10 @@ package com.github.mkram17.bazaarutils.commands;
 import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NullMarked;
 
 @Command
+@NullMarked
 public final class RegistryCommands implements BazaarUtilsCommand {
 
     @Getter

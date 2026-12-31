@@ -19,12 +19,13 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 import java.util.OptionalDouble;
 
 @Command(parent = OrdersCommands.class)
+@NullMarked
 public final class QueryOutdatedCommand implements BazaarUtilsCommand {
 
     @Getter
@@ -38,7 +39,7 @@ public final class QueryOutdatedCommand implements BazaarUtilsCommand {
         return base.executes(this::queryOutdated);
     }
 
-    private int queryOutdated(@NotNull CommandContext<FabricClientCommandSource> context) {
+    private int queryOutdated(CommandContext<FabricClientCommandSource> context) {
         ProfileKey key = ProfileKey.requireProfile("QueryOutdatedCommand");
         if (key == null) return 0;
 

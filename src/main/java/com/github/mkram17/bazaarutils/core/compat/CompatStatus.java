@@ -3,9 +3,10 @@ package com.github.mkram17.bazaarutils.core.compat;
 import com.github.mkram17.bazaarutils.core.Describable;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /** Algebraic status of a registered {@link CompatEntry} for diagnostics and {@code /bu debug}. */
+@NullMarked
 public sealed interface CompatStatus extends Describable
         permits CompatStatus.Active,
                 CompatStatus.ModAbsent,
@@ -13,7 +14,7 @@ public sealed interface CompatStatus extends Describable
                 CompatStatus.Failed {
 
     @Override
-    default @NotNull String describe() {
+    default String describe() {
         return switch (this) {
             case Active active -> "Active(" + active.modId() + " " + active.detectedVersion().getFriendlyString() + ")";
             case ModAbsent absent -> "ModAbsent(" + absent.modId() + ")";
@@ -23,15 +24,15 @@ public sealed interface CompatStatus extends Describable
         };
     }
 
-    record Active(@NotNull String modId, @NotNull Version detectedVersion) implements CompatStatus {}
+    record Active(String modId, Version detectedVersion) implements CompatStatus {}
 
-    record ModAbsent(@NotNull String modId) implements CompatStatus {}
+    record ModAbsent(String modId) implements CompatStatus {}
 
     record VersionMismatch(
-            @NotNull String modId,
-            @NotNull Version detectedVersion,
-            @NotNull VersionPredicate expectedRange
+            String modId,
+            Version detectedVersion,
+            VersionPredicate expectedRange
     ) implements CompatStatus {}
 
-    record Failed(@NotNull String modId, @NotNull String reason) implements CompatStatus {}
+    record Failed(String modId, String reason) implements CompatStatus {}
 }

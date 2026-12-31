@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.core;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.google.common.util.concurrent.MoreExecutors;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -21,6 +21,7 @@ import java.util.concurrent.ScheduledExecutorService;
  *       shutdown hooks (such as {@code OffHeapFolderStorage}) can still persist and drain final error reports.</li>
  * </ul>
  */
+@NullMarked
 public final class BazaarUtilsWorkerExecutor {
     private static final ScheduledExecutorService SHARED_EXECUTOR = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "BazaarUtils-Worker");
@@ -38,16 +39,16 @@ public final class BazaarUtilsWorkerExecutor {
 
     private BazaarUtilsWorkerExecutor() {}
 
-    public static @NotNull ScheduledExecutorService shared() {
+    public static ScheduledExecutorService shared() {
         return SHARED_EXECUTOR;
     }
 
-    public static @NotNull ExecutorService io() {
+    public static ExecutorService io() {
         return IO_EXECUTOR;
     }
 
     /** Returns a FIFO sequential executor backed by the shared virtual-thread {@link #io()} lane. */
-    public static @NotNull Executor newSequentialIo() {
+    public static Executor newSequentialIo() {
         return MoreExecutors.newSequentialExecutor(IO_EXECUTOR);
     }
 }
