@@ -13,6 +13,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextAlignment;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextDisplayWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -121,7 +122,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
         int x = dimensions.x();
         int y = dimensions.y() - spacing - OVERLAY_HEIGHT;
 
-        return new TextDisplayWidget(x, y, OVERLAY_WIDTH, TEXT_HEIGHT, message, TextDisplayWidget.Alignment.LEFT);
+        return new TextDisplayWidget(x, y, OVERLAY_WIDTH, TEXT_HEIGHT, message, TextAlignment.LEFT);
     }
 
     private static @NotNull TextDisplayWidget createTimeUntilResetWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions, int spacing) {
@@ -140,7 +141,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
         int x = dimensions.x();
         int y = dimensions.y() - spacing - OVERLAY_HEIGHT + TEXT_HEIGHT + LINE_GAP;
 
-        return new TextDisplayWidget(x, y, OVERLAY_WIDTH, TEXT_HEIGHT, timeText, TextDisplayWidget.Alignment.LEFT);
+        return new TextDisplayWidget(x, y, OVERLAY_WIDTH, TEXT_HEIGHT, timeText, TextAlignment.LEFT);
     }
 
     private static double getTotalOrderedCoins() {

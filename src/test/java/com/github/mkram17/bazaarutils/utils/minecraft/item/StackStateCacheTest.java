@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
@@ -174,8 +175,8 @@ class StackStateCacheTest {
         @DisplayName("invalidates when GenerationKeyed counter bumps and short-circuits constant()")
         void counterAndConstantGenerations() {
             var counter = GenerationKeyed.counter();
-            var constant = StackStateCache.Generation.constant();
-            var keyed = StackStateCache.Generation.of(counter);
+            var constant = Generation.constant();
+            var keyed = Generation.of(counter);
 
             assertSame(keyed, constant.and(keyed));
             assertSame(keyed, keyed.and(constant));
@@ -199,7 +200,7 @@ class StackStateCacheTest {
         @DisplayName("tracks BooleanSupplier, equals-based value, identity-based ref, and custom Equivalence")
         void supportsBooleanValueIdentityAndCustomEquivalence() {
             var flag = new AtomicBoolean(false);
-            var boolCache = StackStateCache.<Integer>of(StackStateCache.Generation.of(flag::get));
+            var boolCache = StackStateCache.<Integer>of(Generation.of(flag::get));
             var boolCalls = new AtomicInteger();
             ItemStack stack = realStack("Item");
             assertEquals(Optional.of(1), boolCache.get(stack, itemStack -> Optional.of(boolCalls.incrementAndGet())));
@@ -207,7 +208,7 @@ class StackStateCacheTest {
             assertEquals(Optional.of(2), boolCache.get(stack, itemStack -> Optional.of(boolCalls.incrementAndGet())));
 
             var valueRef = new AtomicReference<>(new String("abc"));
-            var valueCache = StackStateCache.<Integer>of(StackStateCache.Generation.ofValue(valueRef::get));
+            var valueCache = StackStateCache.<Integer>of(Generation.ofValue(valueRef::get));
             var valueCalls = new AtomicInteger();
             assertEquals(Optional.of(1), valueCache.get(stack, itemStack -> Optional.of(valueCalls.incrementAndGet())));
             valueRef.set(new String("abc"));
@@ -220,7 +221,7 @@ class StackStateCacheTest {
             String refA = new String("abc");
             String refB = new String("abc");
             var idRef = new AtomicReference<>(refA);
-            var idCache = StackStateCache.<Integer>of(StackStateCache.Generation.ofIdentity(idRef::get));
+            var idCache = StackStateCache.<Integer>of(Generation.ofIdentity(idRef::get));
             var idCalls = new AtomicInteger();
             assertEquals(Optional.of(1), idCache.get(stack, itemStack -> Optional.of(idCalls.incrementAndGet())));
             idRef.set(refB);
@@ -238,7 +239,7 @@ class StackStateCacheTest {
                 }
             };
             var eqRef = new AtomicReference<>("Alpha");
-            var eqCache = StackStateCache.<Integer>of(StackStateCache.Generation.of(eqRef::get, caseInsensitive));
+            var eqCache = StackStateCache.<Integer>of(Generation.of(eqRef::get, caseInsensitive));
             var eqCalls = new AtomicInteger();
             assertEquals(Optional.of(1), eqCache.get(stack, itemStack -> Optional.of(eqCalls.incrementAndGet())));
             eqRef.set("ALPHA");
@@ -260,8 +261,8 @@ class StackStateCacheTest {
             var label = new AtomicReference<>("v1");
 
             // Balanced (a.and(b)).and(c.and(d)) exercises both first- and second-operand flattening branches.
-            var left = StackStateCache.Generation.of(counterA).and(counterB);
-            var right = StackStateCache.Generation.of(flag::get).and(StackStateCache.Generation.ofValue(label::get));
+            var left = Generation.of(counterA).and(counterB);
+            var right = Generation.of(flag::get).and(Generation.ofValue(label::get));
             var balanced = left.and(right);
 
             Object captured = balanced.capture();
@@ -365,6 +366,64 @@ class StackStateCacheTest {
                 return Optional.of("fresh");
             }));
             assertEquals(2, calls.get());
+        }
+    }
+
+    @Nested
+    @DisplayName("Generation.memoize")
+    class MemoizedSuppliers {
+        @Test
+        @DisplayName("returns exact cached instance on hits and recomputes when any composite generation advances")
+        void memoizesAndInvalidatesOnCompositeChange() {
+            var orders = GenerationKeyed.counter();
+            var positions = GenerationKeyed.counter();
+            var toggle = new AtomicBoolean(false);
+            var calls = new AtomicInteger();
+
+            var memoized = Generation.of(orders)
+                    .and(positions)
+                    .and(toggle::get)
+                    .memoize(() -> List.of("v" + calls.incrementAndGet()));
+
+            List<String> first = memoized.get();
+            assertEquals(List.of("v1"), first);
+            assertSame(first, memoized.get());
+            assertEquals(1, calls.get());
+
+            orders.bump();
+            List<String> second = memoized.get();
+            assertEquals(List.of("v2"), second);
+            assertSame(second, memoized.get());
+
+            positions.bump();
+            assertEquals(List.of("v3"), memoized.get());
+
+            toggle.set(true);
+            assertEquals(List.of("v4"), memoized.get());
+            assertEquals(4, calls.get());
+        }
+
+        @Test
+        @DisplayName("captures stamp before compute so mid-compute bump revalidates next call and constant() runs once")
+        void midComputeBumpAndConstantMemoize() {
+            var counter = GenerationKeyed.counter();
+            var calls = new AtomicInteger();
+            var racing = Generation.of(counter).memoize(() -> {
+                int n = calls.incrementAndGet();
+                if (n == 1) counter.bump();
+                return "run-" + n;
+            });
+
+            assertEquals("run-1", racing.get());
+            assertEquals("run-2", racing.get());
+            assertEquals("run-2", racing.get());
+            assertEquals(2, calls.get());
+
+            var constCalls = new AtomicInteger();
+            var constantMemo = Generation.constant().memoize(() -> "once-" + constCalls.incrementAndGet());
+            assertEquals("once-1", constantMemo.get());
+            assertEquals("once-1", constantMemo.get());
+            assertEquals(1, constCalls.get());
         }
     }
 

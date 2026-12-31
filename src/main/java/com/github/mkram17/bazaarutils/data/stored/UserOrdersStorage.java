@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.data.stored;
 
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -11,7 +12,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  */
 public final class UserOrdersStorage {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(UserOrdersStorage.class);
-    private static final AtomicLong VERSION = new AtomicLong();
+    private static final GenerationKeyed.Counter GENERATION = GenerationKeyed.counter();
 
     private UserOrdersStorage() {}
 
@@ -38,9 +38,14 @@ public final class UserOrdersStorage {
             StoragePolicy.DEFAULT
     );
 
+    /** Monotonically advanced generation token on every {@link #apply} commit. */
+    public static @NotNull GenerationKeyed.Token generation() {
+        return GENERATION.getGeneration();
+    }
+
     /** Monotonically incremented on every {@link #apply} commit. */
     public static long version() {
-        return VERSION.get();
+        return GENERATION.getGeneration().id();
     }
 
     /** Returns an immutable snapshot of every stored order for this profile. */
@@ -89,7 +94,7 @@ public final class UserOrdersStorage {
             result.addAll(current);
         });
 
-        VERSION.incrementAndGet();
+        GENERATION.bump();
         return List.copyOf(result);
     }
 
