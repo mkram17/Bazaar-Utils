@@ -5,46 +5,39 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import lombok.AllArgsConstructor;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
+import java.util.PriorityQueue;
 
 /** Schedules actions to run on client end-of-tick after a tick delay. */
 public final class TickScheduler {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TickScheduler.class);
 
-    private static final LinkedList<ScheduledTask> tasks = new LinkedList<>();
+    private static final PriorityQueue<ScheduledTask> tasks = new PriorityQueue<>();
+    private static long currentTick = 0L;
+    private static long nextSeq = 0L;
 
     @BazaarUtilsBinding
     public static final OnModuleInit ON_INIT = () -> ClientTickEvents.END_CLIENT_TICK.register(TickScheduler::onClientTick);
 
     private TickScheduler() {}
 
-    private static void onClientTick(@NotNull Minecraft client) {
-        List<Runnable> actionsToRun = null;
+    static void onClientTick(@NotNull Minecraft client) {
+        List<Runnable> actionsToRun;
 
         synchronized (tasks) {
-            if (tasks.isEmpty()) return;
+            currentTick++;
+            if (tasks.isEmpty() || tasks.peek().runAtTick() > currentTick) return;
 
-            Iterator<ScheduledTask> iterator = tasks.iterator();
-            while (iterator.hasNext()) {
-                ScheduledTask task = iterator.next();
-                task.ticksLeft--;
-                if (task.ticksLeft <= 0) {
-                    if (actionsToRun == null) actionsToRun = new ArrayList<>();
-                    actionsToRun.add(task.action);
-                    iterator.remove();
-                }
+            actionsToRun = new ArrayList<>();
+            while (!tasks.isEmpty() && tasks.peek().runAtTick() <= currentTick) {
+                actionsToRun.add(tasks.poll().action());
             }
         }
-
-        if (actionsToRun == null) return;
 
         for (Runnable action : actionsToRun) {
             try {
@@ -59,16 +52,20 @@ public final class TickScheduler {
         }
     }
 
-    @AllArgsConstructor
-    private static class ScheduledTask {
-        int ticksLeft;
-        Runnable action;
-    }
-
     /** Queues an action for END_CLIENT_TICK on the client thread; delays are ticks, not milliseconds. */
     public static void schedule(int ticks, @NotNull Runnable action) {
         synchronized (tasks) {
-            tasks.add(new ScheduledTask(ticks, action));
+            long runAtTick = currentTick + Math.max(1, ticks);
+            tasks.add(new ScheduledTask(runAtTick, nextSeq++, action));
+        }
+    }
+
+    private record ScheduledTask(long runAtTick, long seq, @NotNull Runnable action)
+            implements Comparable<ScheduledTask> {
+        @Override
+        public int compareTo(@NotNull ScheduledTask other) {
+            int byTick = Long.compare(this.runAtTick, other.runAtTick);
+            return byTick != 0 ? byTick : Long.compare(this.seq, other.seq);
         }
     }
 }
