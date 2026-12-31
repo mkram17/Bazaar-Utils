@@ -7,7 +7,9 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.function.Supplier;
 
 public class TextDisplayWidget extends AbstractWidget {
@@ -19,6 +21,7 @@ public class TextDisplayWidget extends AbstractWidget {
 
     private final Supplier<Component> text;
     private final Alignment alignment;
+    private CachedWidth cachedWidth = CachedWidth.EMPTY;
 
     /**
      * Resolves its text every frame. {@link WidgetManager} only rebuilds widgets on
@@ -47,9 +50,15 @@ public class TextDisplayWidget extends AbstractWidget {
 
         int textY = this.getY() + (this.height - textRenderer.lineHeight) / 2;
         int textX = switch (alignment) {
-            case LEFT   -> this.getX();
-            case CENTER -> this.getX() + (this.width - textRenderer.width(current)) / 2;
-            case RIGHT  -> this.getX() + this.width - textRenderer.width(current);
+            case LEFT -> this.getX();
+            case CENTER -> {
+                this.cachedWidth = this.cachedWidth.resolve(textRenderer, current);
+                yield this.getX() + (this.width - this.cachedWidth.width()) / 2;
+            }
+            case RIGHT -> {
+                this.cachedWidth = this.cachedWidth.resolve(textRenderer, current);
+                yield this.getX() + this.width - this.cachedWidth.width();
+            }
         };
 
         graphics.text(textRenderer, current, textX, textY, 0xFFFFFFFF, false);
@@ -57,4 +66,15 @@ public class TextDisplayWidget extends AbstractWidget {
 
     @Override
     protected void updateWidgetNarration(NarrationElementOutput builder) {}
+
+    private record CachedWidth(@Nullable Component source, @Nullable Font font, int width) {
+        static final CachedWidth EMPTY = new CachedWidth(null, null, 0);
+
+        CachedWidth resolve(Font nextFont, Component nextSource) {
+            if ((nextSource == source || Objects.equals(nextSource, source)) && nextFont == font) {
+                return this;
+            }
+            return new CachedWidth(nextSource, nextFont, nextFont.width(nextSource));
+        }
+    }
 }
