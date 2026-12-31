@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
@@ -51,7 +52,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     private static final EnumSet<SlotZone> SLOT_ZONES = EnumSet.of(SlotZone.TOP_CONTAINER);
 
     private final StackStateCache<ResolvedOrder> cache = StackStateCache.of(
-            StackStateCache.Generation.of(RenderedOrdersAPI::generation)
+            Generation.of(RenderedOrdersAPI::generation)
                     .and(() -> InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE));
 
     @Override
