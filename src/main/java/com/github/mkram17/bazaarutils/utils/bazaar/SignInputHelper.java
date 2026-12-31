@@ -4,7 +4,6 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigu
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AllOf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.MethodEquals;
-import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -68,12 +67,12 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
             return;
         }
 
+        String formatted = input.get().format();
         ContainerManager.leftClick(state.inputSign().slotIndex());
 
-        SignManager.runOnNextSignOpen(layout.getSignLayout(), _ -> {
-            SignManager.setSignText(input.get().format(), true);
+        SignManager.onNextSignOpen(layout.getSignLayout(), sign -> {
+            SignManager.setSignText(sign, formatted, true);
             resetState.run();
-            return Result.CONSUMED;
         });
     }
 

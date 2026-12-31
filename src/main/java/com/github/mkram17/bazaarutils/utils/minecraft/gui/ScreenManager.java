@@ -1,10 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 
+import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
+import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
@@ -118,10 +120,6 @@ public class ScreenManager implements OnModuleInit {
         return Optional.ofNullable(fallback);
     }
 
-    public static @NotNull String screenId(@NotNull Screen screen) {
-        return String.format("%08x", System.identityHashCode(screen));
-    }
-
     @Override
     public void onModuleInit() {
         BazaarScreenType.registerAll();
@@ -161,8 +159,19 @@ public class ScreenManager implements OnModuleInit {
 
     @Subscription(priority = Priority.LAST)
     private void onScreenChangePost(@NotNull ScreenChangeEvent.Post event) {
-        if (event.getNewScreen() == null) {
+        Screen next = event.getNewScreen();
+        if (next == null) {
             this.lastClosed = null;
+
+            return;
+        }
+
+        if (next instanceof SignEditScreen sign
+                && getScreen(SignEditScreen.class).map(active -> active == sign).orElse(false)) {
+            ScreenContext context = this.find(sign)
+                    .orElseGet(() -> new ScreenContext(sign, matcher.apply(sign).orElse(null)));
+
+            new SignOpenEvent(sign, context).post(BazaarUtils.EVENT_BUS);
         }
     }
 
@@ -197,7 +206,7 @@ public class ScreenManager implements OnModuleInit {
     }
 
     public @NotNull Optional<String> currentScreenId() {
-        return current().map(context -> String.format("%08x", System.identityHashCode(context.screen())));
+        return current().map(ScreenContext::id);
     }
 
     public @NotNull String getBreadcrumb() {
@@ -302,6 +311,9 @@ public class ScreenManager implements OnModuleInit {
 
     public static <T extends Screen> @NotNull Optional<T> getScreen(@NotNull Class<T> type) {
         Minecraft client = Minecraft.getInstance();
+        if (client == null || client.gui == null) {
+            return Optional.empty();
+        }
 
         return type.isInstance(client.gui.screen())
                 ? Optional.of(type.cast(client.gui.screen()))

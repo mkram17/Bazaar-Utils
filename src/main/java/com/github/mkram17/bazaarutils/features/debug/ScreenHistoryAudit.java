@@ -47,13 +47,13 @@ public final class ScreenHistoryAudit {
         if (next == null) {
             if (prev == null) return;
 
-            String prevId = ScreenManager.screenId(prev);
+            String prevId = ScreenContext.idOf(prev);
             RECENT_HISTORY.find(prevId)
                     .ifPresent(summary -> lastClosedSummary = summary);
             return;
         }
 
-        String nextId = ScreenManager.screenId(next);
+        String nextId = ScreenContext.idOf(next);
         boolean alreadyRecorded = RECENT_HISTORY.latest()
                 .map(summary -> summary.id().equals(nextId))
                 .orElse(false);
@@ -78,7 +78,7 @@ public final class ScreenHistoryAudit {
                 .flatMap(ScreenContext::type)
                 .orElse(null);
 
-        String screenId = ScreenManager.screenId(screen);
+        String screenId = ScreenContext.idOf(screen);
         String title = Util.stripFormatCodes(event.getTitle());
 
         boolean updated = RECENT_HISTORY.update(
@@ -111,7 +111,7 @@ public final class ScreenHistoryAudit {
             String activeField = "%s | Expecting Follow-Up: %s".formatted(
                     activeContext.map(screenCtx -> "%s (%s)".formatted(
                             screenCtx.type().map(ScreenType::name).orElse("unmatched"),
-                            ScreenManager.screenId(screenCtx.screen()))).orElse("none"),
+                            screenCtx.id())).orElse("none"),
                     manager.isExpectingServerFollowUp());
             dump.field("Active", activeField);
         }
@@ -135,7 +135,9 @@ public final class ScreenHistoryAudit {
             dump.field("Last Closed", "none");
         }
         dump.field("Last Container Cache", containerText)
-                .field("Sign Queue", SignManager.pendingCount() + " pending")
+                .field("Pending Sign", SignManager.pendingLayout()
+                        .map(layout -> layout.getScreen().name())
+                        .orElse("none"))
                 .list("History (newest -> oldest)", RECENT_HISTORY.snapshot(), (list, summary) -> {
                     ActionLink inspect = context.inspectCommand(summary.id())
                             .map(command -> ActionLink.runCommand("[inspect]", command, "Click to run " + command))
