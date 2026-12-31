@@ -331,7 +331,7 @@ public final class ToastBanner implements Toast {
         int textHeight = bodyLines.size() <= 1
                 ? SLOT_HEIGHT
                 : PADDING_Y + bodyLines.size() * LINE_STEP + font.lineHeight + CONTENT_BOTTOM_PADDING;
-        int height = Math.min(Math.max(SLOT_HEIGHT, Math.max(iconMinHeight, textHeight)), maxHeight);
+        int height = Math.clamp(Math.max(iconMinHeight, textHeight), SLOT_HEIGHT, maxHeight);
 
         BannerGeometry measuredGeometry = new BannerGeometry(textLeft, width, height, true);
         int finalTextWidth = measuredGeometry.availableTextWidth();
