@@ -147,6 +147,9 @@ public final class ItemsRepo implements OnRepoReady {
     public static @Nullable ItemStackTemplate resolveTemplate(@Nullable String rawId) {
         if (rawId == null || rawId.isEmpty()) return null;
 
+        ItemStackTemplate cached = RESOLVED_CACHE.get(rawId);
+        if (cached != null) return cached;
+
         return RESOLVED_CACHE.computeIfAbsent(rawId, id -> {
             if (SKYBLOCK_REPO_READY) {
                 ItemStack result = SkyBlockItemsRepo.INSTANCE.getItemStack(id);
