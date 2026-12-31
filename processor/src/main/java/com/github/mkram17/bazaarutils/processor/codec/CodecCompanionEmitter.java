@@ -41,7 +41,8 @@ final class CodecCompanionEmitter {
         CODEC("com.mojang.serialization.Codec"),
         DATA_RESULT("com.mojang.serialization.DataResult"),
         MAP_CODEC("com.mojang.serialization.MapCodec"),
-        RECORD_CODEC_BUILDER("com.mojang.serialization.codecs.RecordCodecBuilder");
+        RECORD_CODEC_BUILDER("com.mojang.serialization.codecs.RecordCodecBuilder"),
+        EXTRA_CODECS("net.minecraft.util.ExtraCodecs");
 
         final String fqcn;
 
@@ -249,21 +250,28 @@ final class CodecCompanionEmitter {
                 FieldSpec field = fields.get(index);
                 ResolvedExpr codecExpr = resolver.resolveFieldCodec(field, rec.fqcn(), ownerPkg, depClosure);
                 String fieldKey = AptUtils.escapeJava(field.jsonKey());
-                source.append(indent).append("        ").append(codecExpr.expr());
-                if (field.isJavaOptional()) {
-                    source.append(".optionalFieldOf(\"").append(fieldKey).append("\")")
-                            .append(".forGetter(").append(rec.fqcn()).append("::").append(field.getterName()).append(")");
-                } else if (field.nullable()) {
-                    String optFactory = field.primitiveGetter() ? "java.util.Optional.of(" : "java.util.Optional.ofNullable(";
-                    source.append(".optionalFieldOf(\"").append(fieldKey).append("\")")
-                            .append(".forGetter(recordValue -> ").append(optFactory)
-                            .append("recordValue.").append(field.getterName()).append("()))");
-                } else if (field.defaultExpr() != null) {
-                    source.append(".optionalFieldOf(\"").append(fieldKey).append("\", ").append(field.defaultExpr()).append(")")
+                if (field.isOptionalLong()) {
+                    imports.add(DfuImport.EXTRA_CODECS);
+                    source.append(indent).append("        ExtraCodecs.asOptionalLong(").append(codecExpr.expr())
+                            .append(".optionalFieldOf(\"").append(fieldKey).append("\"))")
                             .append(".forGetter(").append(rec.fqcn()).append("::").append(field.getterName()).append(")");
                 } else {
-                    source.append(".fieldOf(\"").append(fieldKey).append("\")")
-                            .append(".forGetter(").append(rec.fqcn()).append("::").append(field.getterName()).append(")");
+                    source.append(indent).append("        ").append(codecExpr.expr());
+                    if (field.isJavaOptional()) {
+                        source.append(".optionalFieldOf(\"").append(fieldKey).append("\")")
+                                .append(".forGetter(").append(rec.fqcn()).append("::").append(field.getterName()).append(")");
+                    } else if (field.nullable()) {
+                        String optFactory = field.primitiveGetter() ? "java.util.Optional.of(" : "java.util.Optional.ofNullable(";
+                        source.append(".optionalFieldOf(\"").append(fieldKey).append("\")")
+                                .append(".forGetter(recordValue -> ").append(optFactory)
+                                .append("recordValue.").append(field.getterName()).append("()))");
+                    } else if (field.defaultExpr() != null) {
+                        source.append(".optionalFieldOf(\"").append(fieldKey).append("\", ").append(field.defaultExpr()).append(")")
+                                .append(".forGetter(").append(rec.fqcn()).append("::").append(field.getterName()).append(")");
+                    } else {
+                        source.append(".fieldOf(\"").append(fieldKey).append("\")")
+                                .append(".forGetter(").append(rec.fqcn()).append("::").append(field.getterName()).append(")");
+                    }
                 }
 
                 source.append(index + 1 < fields.size() ? ",\n" : "\n");

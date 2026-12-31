@@ -24,6 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 @ItemModifier
 public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier {
@@ -63,10 +64,10 @@ public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier
     }
 
     @Override
-    public Optional<Integer> highlightColor(ItemStack stack, @Nullable Slot slot) {
+    public OptionalInt highlightColor(ItemStack stack, @Nullable Slot slot) {
         return isCoopPeerOrder(stack, slot)
-                ? Optional.of(InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_COLOR)
-                : Optional.empty();
+                ? OptionalInt.of(InventoryConfig.Highlights.ORDER_COOP_HIGHLIGHT_COLOR)
+                : OptionalInt.empty();
     }
 
     @Override

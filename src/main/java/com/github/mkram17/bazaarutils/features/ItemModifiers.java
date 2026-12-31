@@ -62,6 +62,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
@@ -371,9 +372,9 @@ public class ItemModifiers implements OnModuleInit {
             DataMarker.put(props, DataMarker.BACKGROUND, modifier.backgroundItem(stack, slot).orElse(null));
             DataMarker.put(props, DataMarker.NAME, modifier.nameOverride(stack, slot).orElse(null));
             DataMarker.put(props, DataMarker.COUNT, modifier.itemCountOverride(stack, slot).orElse(null));
-            DataMarker.put(props, DataMarker.BORDER_COLOR, modifier.borderColor(stack, slot).orElse(null));
-            DataMarker.put(props, DataMarker.BG_COLOR, modifier.backgroundColor(stack, slot).orElse(null));
-            DataMarker.put(props, DataMarker.FG_COLOR, modifier.foregroundColor(stack, slot).orElse(null));
+            DataMarker.put(props, DataMarker.BORDER_COLOR, modifier.borderColor(stack, slot));
+            DataMarker.put(props, DataMarker.BG_COLOR, modifier.backgroundColor(stack, slot));
+            DataMarker.put(props, DataMarker.FG_COLOR, modifier.foregroundColor(stack, slot));
 
             modifier.patchComponents(stack, slot).ifPresent(patch ->
                     patch.entrySet().forEach(entry -> entry.getValue().ifPresent(value -> {
@@ -576,6 +577,14 @@ public class ItemModifiers implements OnModuleInit {
             if (value == null || map.containsKey(key)) return false;
 
             map.put(key, value);
+
+            return true;
+        }
+
+        static boolean put(@NotNull Map<DataMarker<?>, Object> map, @NotNull DataMarker<Integer> key, @NotNull OptionalInt value) {
+            if (value.isEmpty() || map.containsKey(key)) return false;
+
+            map.put(key, value.getAsInt());
 
             return true;
         }

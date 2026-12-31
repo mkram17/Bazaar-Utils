@@ -57,7 +57,7 @@ final class CodecTypeResolver {
             String ownerPkg,
             ImmutableGraph<String> depClosure
     ) {
-        TypeMirror targetType = field.isJavaOptional() ? field.optionalInnerType() : field.type();
+        TypeMirror targetType = field.isOptionalField() ? field.optionalInnerType() : field.type();
         if (!field.namedCodec().isEmpty()) {
             IncludedEntry entry = namedCodecs.get(field.namedCodec());
             if (entry == null) {

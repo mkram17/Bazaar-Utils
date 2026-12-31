@@ -36,7 +36,7 @@ import org.mockito.Mockito;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -115,7 +115,7 @@ class OrderStatusHighlightTest {
             Result result = modifier.modifyLore(stack, lore, null, slot, context);
 
             if (testCase.expectedApplies()) {
-                assertEquals(Optional.of(testCase.expectedColor()), modifier.highlightColor(stack, slot));
+                assertEquals(OptionalInt.of(testCase.expectedColor()), modifier.highlightColor(stack, slot));
                 assertEquals(Result.HANDLED, result);
                 assertEquals("BUY Mithril", lore.get(0).getString());
                 assertEquals(testCase.expectedLabel(), lore.get(1).getString());
@@ -197,7 +197,7 @@ class OrderStatusHighlightTest {
             screenFixture.resetLookupCounts();
 
             assertTrue(modifier.appliesTo(stack, slot, context));
-            assertEquals(Optional.of(SETTLED_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(SETTLED_COLOR), modifier.highlightColor(stack, slot));
             assertEquals(Result.HANDLED, modifier.modifyLore(stack, new ArrayList<>(List.of(Component.literal("BUY Mithril"))), null, slot, context));
             assertTrue(modifier.appliesToDebug(stack, slot, context));
             assertEquals(Result.HANDLED, modifier.appendDebugTooltip(stack, new ArrayList<>(List.of(Component.literal("BUY Mithril"))), slot, context));
@@ -215,11 +215,11 @@ class OrderStatusHighlightTest {
             screenFixture.bindRenderedOrder(ORDER_SLOT, primary);
             screenFixture.bindRenderedOrder(11, sibling);
 
-            assertEquals(Optional.of(COMPETITIVE_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(COMPETITIVE_COLOR), modifier.highlightColor(stack, slot));
 
             // Flipping selfOutbid invalidates cache and changes COMPETITIVE -> MATCHED.
             config.setOrderStatusSelfOutbid(true);
-            assertEquals(Optional.of(MATCHED_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(MATCHED_COLOR), modifier.highlightColor(stack, slot));
 
             // Same id + same status + same selfOutbid with bumped generation carries forward highlight while refreshing Order in debug tooltip.
             Order updatedClaim = OrderFixtures.buy("MITHRIL")
@@ -229,12 +229,12 @@ class OrderStatusHighlightTest {
             BookFixtures.product("MITHRIL").apiAt(2_000L).bid(99.0, 64, 1).seed();
             screenFixture.bindRenderedOrder(ORDER_SLOT, updatedClaim);
             // Because id, status, and selfOutbid are unchanged, highlight carries forward as MATCHED instead of recomputing OUTBID.
-            assertEquals(Optional.of(MATCHED_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(MATCHED_COLOR), modifier.highlightColor(stack, slot));
 
             // Status transition (Set -> Filled) forces recomputation to SETTLED_COLOR.
             Order filledSameId = OrderFixtures.buy("MITHRIL").price(10.0).amount(64).placedAt(1_000L).filledAt(3_000L).build().withId(primary.id());
             screenFixture.bindRenderedOrder(ORDER_SLOT, filledSameId);
-            assertEquals(Optional.of(SETTLED_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(SETTLED_COLOR), modifier.highlightColor(stack, slot));
         }
     }
 

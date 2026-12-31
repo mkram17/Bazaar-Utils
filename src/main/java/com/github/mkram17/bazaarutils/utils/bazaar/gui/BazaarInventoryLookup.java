@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Bazaar-domain inventory lookup helpers (kept out of {@code utils.minecraft}
@@ -18,36 +18,37 @@ import java.util.Optional;
 public final class BazaarInventoryLookup {
     private BazaarInventoryLookup() {}
 
-    public static @NotNull Optional<Integer> findScreenSlotByProductId(@NotNull String productId) {
-        return ScreenManager.getInstance()
+    public static @NotNull OptionalInt findScreenSlotByProductId(@NotNull String productId) {
+        ContainerScreen screen = ScreenManager.getInstance()
                 .current()
                 .flatMap(context -> context.as(ContainerScreen.class))
-                .flatMap(screen -> {
-                    var client = Minecraft.getInstance();
-                    var player = client != null ? client.player : null;
-                    if (player == null) return Optional.empty();
-                    int containerSize = screen.getMenu().getContainer().getContainerSize();
-                    List<ItemStack> mainStacks = player.getInventory().getNonEquipmentItems();
+                .orElse(null);
+        if (screen == null) return OptionalInt.empty();
 
-                    for (int i = 0; i < mainStacks.size(); i++) {
-                        ItemStack stack = mainStacks.get(i);
+        var client = Minecraft.getInstance();
+        var player = client != null ? client.player : null;
+        if (player == null) return OptionalInt.empty();
+        int containerSize = screen.getMenu().getContainer().getContainerSize();
+        List<ItemStack> mainStacks = player.getInventory().getNonEquipmentItems();
 
-                        boolean matches = !stack.isEmpty()
-                                && ProductInfo.fromItemStack(stack)
-                                .map(info -> info.getProductId().equals(productId))
-                                .orElse(false);
+        for (int i = 0; i < mainStacks.size(); i++) {
+            ItemStack stack = mainStacks.get(i);
 
-                        if (!matches) continue;
+            boolean matches = !stack.isEmpty()
+                    && ProductInfo.fromItemStack(stack)
+                    .map(info -> info.getProductId().equals(productId))
+                    .orElse(false);
 
-                        int screenSlot = (i < 9)
-                                ? containerSize + 27 + i
-                                : containerSize + (i - 9);
+            if (!matches) continue;
 
-                        return Optional.of(screenSlot);
-                    }
+            int screenSlot = (i < 9)
+                    ? containerSize + 27 + i
+                    : containerSize + (i - 9);
 
-                    return Optional.empty();
-                });
+            return OptionalInt.of(screenSlot);
+        }
+
+        return OptionalInt.empty();
     }
 
     /**

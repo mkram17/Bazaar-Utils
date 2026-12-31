@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -148,7 +149,7 @@ class OrderCoopHighlightTest {
 
             assertEquals(testCase.expectedHighlighted(), modifier.appliesTo(stack, slot, context));
             assertEquals(
-                    testCase.expectedHighlighted() ? Optional.of(COOP_COLOR) : Optional.empty(),
+                    testCase.expectedHighlighted() ? OptionalInt.of(COOP_COLOR) : OptionalInt.empty(),
                     modifier.highlightColor(stack, slot));
         }
 
@@ -201,14 +202,14 @@ class OrderCoopHighlightTest {
             screenFixture.bindRenderedOrder(ORDER_SLOT, peer);
             screenFixture.resetLookupCounts();
 
-            assertEquals(Optional.of(COOP_COLOR), modifier.borderColor(stack, slot));
+            assertEquals(OptionalInt.of(COOP_COLOR), modifier.borderColor(stack, slot));
             assertTrue(modifier.backgroundColor(stack, slot).isEmpty());
 
             config.setOrderCoopHighlightColor(ALT_COOP_COLOR)
                     .setOrderCoopHighlightStyle(SlotHighlight.HighlightStyle.FOREGROUND);
 
-            assertEquals(Optional.of(ALT_COOP_COLOR), modifier.highlightColor(stack, slot));
-            assertEquals(Optional.of(ALT_COOP_COLOR), modifier.foregroundColor(stack, slot));
+            assertEquals(OptionalInt.of(ALT_COOP_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(ALT_COOP_COLOR), modifier.foregroundColor(stack, slot));
             assertTrue(modifier.borderColor(stack, slot).isEmpty());
             assertTrue(modifier.backgroundColor(stack, slot).isEmpty());
             assertEquals(1, screenFixture.orderLookupCount());
@@ -235,8 +236,8 @@ class OrderCoopHighlightTest {
             screenFixture.resetLookupCounts();
 
             assertTrue(modifier.appliesTo(stack, peerSlot, context));
-            assertEquals(Optional.of(COOP_COLOR), modifier.highlightColor(stack, peerSlot));
-            assertEquals(Optional.of(COOP_COLOR), modifier.borderColor(stack, peerSlot));
+            assertEquals(OptionalInt.of(COOP_COLOR), modifier.highlightColor(stack, peerSlot));
+            assertEquals(OptionalInt.of(COOP_COLOR), modifier.borderColor(stack, peerSlot));
             assertTrue(modifier.backgroundColor(stack, peerSlot).isEmpty());
             assertTrue(modifier.foregroundColor(stack, peerSlot).isEmpty());
             assertEquals(1, screenFixture.orderLookupCount());
@@ -261,7 +262,7 @@ class OrderCoopHighlightTest {
 
             screenFixture.bindRenderedOrder(ORDER_SLOT, peer);
             assertTrue(modifier.appliesTo(stack, slot, context));
-            assertEquals(Optional.of(COOP_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(COOP_COLOR), modifier.highlightColor(stack, slot));
 
             screenFixture.bindRenderedOrder(ORDER_SLOT, selfInCoop);
             assertFalse(modifier.appliesTo(stack, slot, context));
@@ -279,7 +280,7 @@ class OrderCoopHighlightTest {
             RenderedOrdersAPI.projectRemoval(profileSession.requireActiveProfile(), selfEarlier.id());
             assertEquals(Optional.of(peerLater.id()), RenderedOrdersAPI.get(ORDER_SLOT).map(Order::id));
             assertTrue(modifier.appliesTo(stack, slot, context));
-            assertEquals(Optional.of(COOP_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(COOP_COLOR), modifier.highlightColor(stack, slot));
         }
 
         @Test
@@ -292,7 +293,7 @@ class OrderCoopHighlightTest {
             orderStore.seed(profileSession.requireActiveProfile(), peer);
 
             assertTrue(modifier.appliesTo(stack, slot, context));
-            assertEquals(Optional.of(COOP_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(COOP_COLOR), modifier.highlightColor(stack, slot));
 
             Order selfInCoop = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).slot(ORDER_SLOT).placedAt(1_000L).selfInCoop().build();
             screenFixture.bindRenderedOrder(ORDER_SLOT, selfInCoop);

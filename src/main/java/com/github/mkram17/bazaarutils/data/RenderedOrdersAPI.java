@@ -447,7 +447,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
                     entry.claimable(),
                     entry.attribution(),
                     entry.observedStatus(),
-                    entry.expiresAt().orElse(null),
+                    entry.expiresAt().isPresent() ? entry.expiresAt().getAsLong() : null,
                     entry.contributors().contributions().size(),
                     entry.contributors().truncated());
         }

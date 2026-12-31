@@ -10,6 +10,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 
 /**
  * Pairs a resolved {@link OrderInfo} with its screen-observed fill, claim, and expiry state.
@@ -79,8 +80,8 @@ public record ParsedPageOrder(
     /** Screen-observed expiry timestamp paired with the precision of the lore token it came from. */
     public record ExpiryObservation(long expiresAt, @NotNull ExpiryPrecision precision) {}
 
-    public @NotNull Optional<Long> expiresAt() {
-        return expiry.map(ExpiryObservation::expiresAt);
+    public @NotNull OptionalLong expiresAt() {
+        return expiry.isPresent() ? OptionalLong.of(expiry.get().expiresAt()) : OptionalLong.empty();
     }
 
     public int filledAmount() {

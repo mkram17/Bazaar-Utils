@@ -19,6 +19,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 // Adapted from https://github.com/meowdding/SkyOcean/blob/main/src/main/kotlin/me/owdding/skyocean/features/item/modifier/ItemModifier.kt
 
@@ -59,16 +60,16 @@ public interface AbstractItemModifier extends ToggleableFeature, ScreenConstrain
         return Optional.empty();
     }
 
-    default @NotNull Optional<Integer> borderColor(@NotNull ItemStack stack, @Nullable Slot slot) {
-        return Optional.empty();
+    default @NotNull OptionalInt borderColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+        return OptionalInt.empty();
     }
 
-    default @NotNull Optional<Integer> backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
-        return Optional.empty();
+    default @NotNull OptionalInt backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+        return OptionalInt.empty();
     }
 
-    default @NotNull Optional<Integer> foregroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
-        return Optional.empty();
+    default @NotNull OptionalInt foregroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+        return OptionalInt.empty();
     }
 
     default @NotNull Optional<DataComponentPatch> patchComponents(@NotNull ItemStack stack, @Nullable Slot slot) {

@@ -28,7 +28,7 @@ import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 @DataSource
@@ -126,7 +126,7 @@ public final class OrderFilledDataSource implements BazaarDataSource {
                     new OrderStatus.Filled(origin.timestamp()),
                     origin.timestamp(), origin.timestamp(),
                     fillAttribution,
-                    Optional.of(expiresAt));
+                    OptionalLong.of(expiresAt));
 
             if (coopPeer) {
                 LOG.debug("Synthesized filled co-op peer order (untracked, price unknown): {}", synthesized);

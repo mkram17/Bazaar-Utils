@@ -305,6 +305,26 @@ class BazaarUtilsCodecProcessorTest {
             assertTrue(objs.contains("optionalFieldOf(\"tags\", java.util.Set.of())"));
             assertTrue(objs.contains("optionalFieldOf(\"scores\", java.util.Map.of())"));
         }
+
+        @Test
+        void emitsExtraCodecsAsOptionalLongForOptionalLongFields() throws IOException {
+            Compilation compilation = compile(
+                    JavaFileObjects.forSourceString(
+                            "test.TimedEntry",
+                            """
+                            package test;
+                            import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+                            import java.util.OptionalLong;
+                            @GenerateCodec
+                            public record TimedEntry(String id, OptionalLong expiresAt) {}
+                            """)
+            );
+
+            assertThat(compilation).succeededWithoutWarnings();
+            String code = ProcessorTestStubs.generatedSource(compilation, "test.TimedEntryCodec");
+            assertTrue(code.contains("import net.minecraft.util.ExtraCodecs;"));
+            assertTrue(code.contains("ExtraCodecs.asOptionalLong(Codec.LONG.optionalFieldOf(\"expiresAt\")).forGetter(test.TimedEntry::expiresAt)"));
+        }
     }
 
     @Nested
@@ -463,6 +483,12 @@ class BazaarUtilsCodecProcessorTest {
                             JavaFileObjects.forSourceString(
                                     "test.NullOpt",
                                     "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec; import org.jetbrains.annotations.Nullable; import java.util.Optional; @GenerateCodec public record NullOpt(@Nullable Optional<String> note) {}")),
+                    new ErrorCase(
+                            "@Nullable combined with OptionalLong",
+                            "@Nullable cannot be combined with OptionalLong",
+                            JavaFileObjects.forSourceString(
+                                    "test.NullOptLong",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec; import org.jetbrains.annotations.Nullable; import java.util.OptionalLong; @GenerateCodec public record NullOptLong(@Nullable OptionalLong expiresAt) {}")),
                     new ErrorCase(
                             "invalid @IncludedCodec without @GenerateCodec",
                             "must have type Codec<T> or MapCodec<T>",

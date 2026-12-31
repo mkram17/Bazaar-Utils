@@ -531,7 +531,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
         private static @NotNull Order materializePlaced(
                 @NotNull ParsedPageOrder entry, long placedAt, @NotNull BazaarDataOrigin.OrdersScreen origin) {
-            return buildObservedOrder(entry, placedAt, Optional.of(placedAt + Order.ORDER_EXPIRY_MS), origin);
+            return buildObservedOrder(entry, placedAt, OptionalLong.of(placedAt + Order.ORDER_EXPIRY_MS), origin);
         }
 
         private static boolean matchesSignature(
@@ -737,15 +737,16 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         OrderStatus reconciledStatus = found.status().reconciledWith(
                 found.progress(), reconciledProgress, found.originalAmount(), entry.expired(), origin.observedAt());
 
-        Optional<Long> reconciledExpiresAt = entry.expiry()
-                .filter(obs -> found.expiresAt().isEmpty()
-                        || (obs.precision() != ParsedPageOrder.ExpiryPrecision.EXPIRED
-                        && Math.abs(obs.expiresAt() - found.expiresAt().get()) > obs.precision().windowMs()))
-                .map(ParsedPageOrder.ExpiryObservation::expiresAt)
-                .or(found::expiresAt);
+        OptionalLong reconciledExpiresAt = found.expiresAt();
+        var obs = entry.expiry().orElse(null);
+        if (obs != null && (found.expiresAt().isEmpty()
+                || (obs.precision() != ParsedPageOrder.ExpiryPrecision.EXPIRED
+                && Math.abs(obs.expiresAt() - found.expiresAt().getAsLong()) > obs.precision().windowMs()))) {
+            reconciledExpiresAt = OptionalLong.of(obs.expiresAt());
+        }
 
         long reconciledPlacedAt = (entry.expiresAt().isPresent() && found.expiresAt().isEmpty())
-                ? entry.expiresAt().get() - Order.ORDER_EXPIRY_MS : found.placedAt();
+                ? entry.expiresAt().getAsLong() - Order.ORDER_EXPIRY_MS : found.placedAt();
         OrderAttribution reconciledAttribution = found.attribution().reconciledWith(entry.attribution());
         PriceInfo reconciledPrice = found.price().isExact() ? found.price() : entry.info().price();
 
@@ -770,7 +771,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     private static @NotNull Order buildObservedOrder(
-            @NotNull ParsedPageOrder entry, long placedAt, @NotNull Optional<Long> expiresAt, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+            @NotNull ParsedPageOrder entry, long placedAt, @NotNull OptionalLong expiresAt, @NotNull BazaarDataOrigin.OrdersScreen origin) {
         var info = entry.info();
 
         return new Order(
@@ -813,9 +814,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     private static long resolvePlacedAt(@NotNull ParsedPageOrder entry, @NotNull BazaarDataOrigin.OrdersScreen origin, long staggerOffset) {
-        long base = entry.expiresAt()
-                .map(expires -> expires - Order.ORDER_EXPIRY_MS)
-                .orElseGet(origin::observedAt);
+        long base = entry.expiresAt().isPresent()
+                ? entry.expiresAt().getAsLong() - Order.ORDER_EXPIRY_MS
+                : origin.observedAt();
 
         return base - staggerOffset;
     }

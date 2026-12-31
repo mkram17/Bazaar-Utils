@@ -4,7 +4,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.regex.Pattern;
 
 /**
@@ -16,12 +17,12 @@ public final class TransactionOptionParser {
 
     private TransactionOptionParser() {}
 
-    public static @NotNull Optional<Double> findOptionAmount(@NotNull ItemStack option) {
+    public static @NotNull OptionalDouble findOptionAmount(@NotNull ItemStack option) {
         String name = option.getCustomName() != null ? option.getCustomName().getString() : option.getHoverName().getString();
         return LoreParser.matchDouble(option, AMOUNT_PATTERN, "amount", "option amount on " + name);
     }
 
-    public static @NotNull Optional<Integer> findBuyOrderAmountLimit(@NotNull ItemStack inputSign) {
+    public static @NotNull OptionalInt findBuyOrderAmountLimit(@NotNull ItemStack inputSign) {
         String name = inputSign.getCustomName() != null ? inputSign.getCustomName().getString() : inputSign.getHoverName().getString();
         return LoreParser.matchInt(inputSign, PURCHASE_LIMIT_PATTERN, "amount", "buy order limit on " + name);
     }
