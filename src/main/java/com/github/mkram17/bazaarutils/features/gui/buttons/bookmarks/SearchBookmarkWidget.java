@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInventoryLookup;
@@ -33,11 +34,12 @@ import java.util.Collections;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.function.Supplier;
 
 @NullMarked
 public final class SearchBookmarkWidget {
-    public static final Identifier DEFAULT_WIDGET_TEXTURE = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/bookmark_widget_base");
-    public static final Identifier HOVER_WIDGET_TEXTURE = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/bookmark_widget_hover");
+    public static final Identifier DEFAULT_WIDGET_TEXTURE = Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "widget/bookmark_widget_base");
+    public static final Identifier HOVER_WIDGET_TEXTURE = Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "widget/bookmark_widget_hover");
 
     public static final WidgetSprites SLOT_BUTTON_TEXTURES = new WidgetSprites(DEFAULT_WIDGET_TEXTURE, HOVER_WIDGET_TEXTURE);
 
@@ -62,17 +64,9 @@ public final class SearchBookmarkWidget {
 
         for (Bookmark bookmark : bookmarks) {
             ItemStack configuredItem = bookmark.itemStack();
-
             final ItemStack itemForButton = (configuredItem == null) ? Items.BARRIER.getDefaultInstance() : configuredItem;
-            MutableComponent text = Component.literal(bookmark.name()).withStyle(ChatFormatting.BOLD);
-
-            OptionalDouble instaBuy = PriceInfo.marketPrice(bookmark.productId(), TransactionType.INSTANT_BUY);
-            OptionalDouble instaSell = PriceInfo.marketPrice(bookmark.productId(), TransactionType.INSTANT_SELL);
-
-            Style style = Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false);
-
-            text.append(Component.literal("\nInsta Buy: " + (instaBuy.isPresent() ? Util.getPrettyString(instaBuy.getAsDouble()) + " coins" : "N/A")).setStyle(style));
-            text.append(Component.literal("\nInsta Sell: " + (instaSell.isPresent() ? Util.getPrettyString(instaSell.getAsDouble()) + " coins" : "N/A")).setStyle(style));
+            Supplier<Component> liveTooltip = BazaarDataQuery.generation(bookmark.productId())
+                    .memoize(() -> buildTooltip(bookmark));
 
             ItemSlotButtonWidget button = new ItemSlotButtonWidget(
                     buttonX,
@@ -81,15 +75,14 @@ public final class SearchBookmarkWidget {
                     SLOT_BUTTON_TEXTURES,
                     (btn) -> {
                         if (Minecraft.getInstance().hasShiftDown()) {
-                            PlayerChat.info("Removed " + bookmark.name() + " bookmark from shift-click. Open Bazaar again to display changes.");
+                            PlayerChat.info("Removed " + bookmark.name() + " bookmark.");
                             onWidgetShiftClick(bookmark);
                         } else {
                             onWidgetLeftClick(bookmark);
                         }
-
                     },
                     itemForButton,
-                    text
+                    liveTooltip
             );
 
             widgets.add(button);
@@ -99,7 +92,20 @@ public final class SearchBookmarkWidget {
         return widgets;
     }
 
-    /** Deletes the stored bookmark; existing widgets remain until the screen is reopened. */
+    private static Component buildTooltip(Bookmark bookmark) {
+        MutableComponent text = Component.literal(bookmark.name()).withStyle(ChatFormatting.BOLD);
+
+        OptionalDouble instaBuy = PriceInfo.marketPrice(bookmark.productId(), TransactionType.INSTANT_BUY);
+        OptionalDouble instaSell = PriceInfo.marketPrice(bookmark.productId(), TransactionType.INSTANT_SELL);
+
+        Style style = Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false);
+
+        text.append(Component.literal("\nInsta Buy: " + (instaBuy.isPresent() ? Util.getPrettyString(instaBuy.getAsDouble()) + " coins" : "N/A")).setStyle(style));
+        text.append(Component.literal("\nInsta Sell: " + (instaSell.isPresent() ? Util.getPrettyString(instaSell.getAsDouble()) + " coins" : "N/A")).setStyle(style));
+        return text;
+    }
+
+    /** Deletes the stored bookmark; {@link BookmarksStorage#remove} triggers {@code WidgetManager.refresh()}. */
     public static void onWidgetShiftClick(Bookmark bookmark) {
         BookmarksStorage.remove(bookmark);
     }

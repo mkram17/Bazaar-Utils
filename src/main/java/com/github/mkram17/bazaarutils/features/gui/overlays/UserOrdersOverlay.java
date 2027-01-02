@@ -3,15 +3,13 @@ package com.github.mkram17.bazaarutils.features.gui.overlays;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
-import com.github.mkram17.bazaarutils.core.Generation;
-import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.bazaar.UserOrderPositionEvent;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -30,7 +28,6 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -62,9 +59,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
     private static final int SPACING = 4;
     private static final int MAX_NAME_LENGTH = 14;
 
-    private final GenerationKeyed.Counter positionGeneration = GenerationKeyed.counter();
-
-    /** An order paired with its current competitive standing, computed on generation change. */
+    /** An order paired with its current competitive standing, computed from the current order book. */
     private record Tracked(Order order, @Nullable PricingPosition position) {
         /** {@code position} is only meaningful while the order still rests in the book; {@code null} otherwise. */
         static Tracked of(Order order, List<Order> userOrders, boolean selfOutbid) {
@@ -79,12 +74,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
     /** Needs attention first: outbid, then anything with goods waiting, then closest to filling. */
     private static final Comparator<Tracked> BY_URGENCY =
             Comparator.<Tracked>comparingInt(UserOrdersOverlay::rank)
-                    .thenComparing(Comparator.<Tracked>comparingDouble(tracked -> fillFraction(tracked.order())).reversed());
-
-    @Subscription
-    private void onOrderPosition(UserOrderPositionEvent event) {
-        positionGeneration.bump();
-    }
+                    .thenComparing(Comparator.comparingDouble((Tracked tracked) -> fillFraction(tracked.order())).reversed());
 
     @Override
     public boolean isEnabled() {
@@ -106,10 +96,10 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         ProfileKey key = profileKey.get();
         int maxRows = Math.max(1, OverlaysConfig.USER_ORDERS_OVERLAY_MAX_ROWS);
 
-        Supplier<List<Component>> lines = Generation.of(UserOrdersStorage::generation)
-                .and(positionGeneration)
+        Supplier<List<Component>> lines = BazaarDataQuery.generation()
+                .and(UserOrdersStorage.generation())
                 .and(() -> InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE)
-                .memoize(() -> buildLines(key, maxRows));
+                .memoize(() -> buildLines(key, maxRows, InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE));
 
         int x = originX(dimensions.get());
         int y = dimensions.get().y() + SPACING;
@@ -120,11 +110,10 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         return List.of(new TextColumnWidget(x, y, OVERLAY_WIDTH, LINE_HEIGHT, lines, alignment));
     }
 
-    private static List<Component> buildLines(ProfileKey profileKey, int maxRows) {
+    private static List<Component> buildLines(ProfileKey profileKey, int maxRows, boolean selfOutbid) {
         List<Order> userOrders = UserOrdersStorage.active(profileKey);
         if (userOrders.isEmpty()) return List.of();
 
-        boolean selfOutbid = InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE;
         List<Tracked> orders = userOrders.stream()
                 .map(order -> Tracked.of(order, userOrders, selfOutbid))
                 .sorted(BY_URGENCY)

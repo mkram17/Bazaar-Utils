@@ -1,33 +1,72 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.WidgetSprites;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.ImageButton;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.jspecify.annotations.NonNull;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+import java.util.function.Supplier;
 
 @NullMarked
 public class ItemSlotButtonWidget extends ImageButton implements BazaarUtilsWidget {
     private final ItemStack itemStack;
+    private final Supplier<? extends Component> tooltipSupplier;
+    private @Nullable Component lastTooltip;
 
-    public ItemSlotButtonWidget(int x, int y, int width, int height, WidgetSprites textures, OnPress onPress, ItemStack itemStack, MutableComponent tooltip) {
-        super(x, y, width, height, textures, onPress, net.minecraft.network.chat.Component.empty());
+    public ItemSlotButtonWidget(
+            int x,
+            int y,
+            int width,
+            int height,
+            WidgetSprites textures,
+            OnPress onPress,
+            ItemStack itemStack,
+            MutableComponent tooltip
+    ) {
+        this(x, y, width, height, textures, onPress, itemStack, () -> tooltip);
+    }
+
+    public ItemSlotButtonWidget(
+            int x,
+            int y,
+            int width,
+            int height,
+            WidgetSprites textures,
+            OnPress onPress,
+            ItemStack itemStack,
+            Supplier<? extends Component> tooltipSupplier
+    ) {
+        super(x, y, width, height, textures, onPress, Component.empty());
+
         this.itemStack = itemStack;
-        this.setTooltip(Tooltip.create(tooltip));
+        this.tooltipSupplier = tooltipSupplier;
+
+        refreshTooltip();
     }
 
     @Override
-    public void extractContents(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        refreshTooltip();
         super.extractContents(graphics, mouseX, mouseY, delta);
 
-        if (this.itemStack != null && !this.itemStack.isEmpty()) {
+        if (!this.itemStack.isEmpty()) {
             int itemX = this.getX() + (this.width - 16) / 2;
             int itemY = this.getY() + (this.height - 16) / 2;
 
             graphics.item(this.itemStack, itemX, itemY);
+        }
+    }
+
+    private void refreshTooltip() {
+        Component current = tooltipSupplier.get();
+        if (current != lastTooltip) {
+            lastTooltip = current;
+            this.setTooltip(Tooltip.create(current));
         }
     }
 }

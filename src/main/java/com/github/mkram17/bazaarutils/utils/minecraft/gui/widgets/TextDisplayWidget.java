@@ -6,7 +6,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -26,7 +25,7 @@ public class TextDisplayWidget extends AbstractWidget implements BazaarUtilsWidg
      * text is derived from data that updates underneath an open screen.
      */
     public TextDisplayWidget(int x, int y, int width, int height, Supplier<Component> text, TextAlignment alignment) {
-        super(x, y, width, height, text.get());
+        super(x, y, width, height, Component.empty());
         this.text = text;
         this.alignment = alignment;
     }
@@ -40,7 +39,7 @@ public class TextDisplayWidget extends AbstractWidget implements BazaarUtilsWidg
     }
 
     @Override
-    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         Font textRenderer = Minecraft.getInstance().font;
         Component current = text.get();
 

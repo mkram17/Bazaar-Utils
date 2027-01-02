@@ -9,7 +9,10 @@ import org.jspecify.annotations.NullMarked;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Supplies fresh {@link AbstractWidget} instances each time a screen initializes its widgets. */
+/**
+ * Supplies fresh {@link AbstractWidget} instances each time a screen initializes or refreshes
+ * its widgets via {@code WidgetManager.refresh()}.
+ */
 @NullMarked
 @FunctionalInterface
 public interface OnRegisterHudWidgets {
