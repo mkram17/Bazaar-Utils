@@ -22,10 +22,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractWidget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
@@ -38,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -53,17 +56,11 @@ class BazaarLimitsVisualizerTest {
         long todayMs = FIXED_INSTANT.toEpochMilli();
 
         double total = BazaarLimitsVisualizer.DAILY_LIMIT_FOLD.apply(List.of(
-                // Personal buy order: 100 * 10 = 1,000
                 ActivityFixtures.buyOrder("DIAMOND").price(10.0).amount(100).placedAt(todayMs).buildBuy(),
-                // Self-in-coop sell offer: 200 * 5 = 1,000
                 ActivityFixtures.sellOffer("GOLD_INGOT").price(5.0).amount(200).selfInCoop().placedAt(todayMs).buildSell(),
-                // Co-op peer order: excluded (0)
                 ActivityFixtures.buyOrder("EMERALD").price(1_000.0).amount(100).coopPeer("Peer").placedAt(todayMs).buildBuy(),
-                // Unknown-price order: safely skipped (0)
                 ActivityFixtures.buyOrder("COAL").unknownPrice().amount(100).placedAt(todayMs).buildBuy(),
-                // Oversized instant buy: capped at Integer.MAX_VALUE
                 ActivityFixtures.instantBuy("HYPERION", 5_000_000_000.0, 1, todayMs),
-                // Instant sell: uses gross coins (987.5 / (1 - 0.0125) = 1,000.0)
                 ActivityFixtures.instantSell("WHEAT", 987.5, TaxRate.ofPercent(1.25), 100, todayMs)
         ));
 
@@ -71,18 +68,37 @@ class BazaarLimitsVisualizerTest {
         assertEquals(0.0, BazaarLimitsVisualizer.DAILY_LIMIT_FOLD.apply(List.of()));
     }
 
-    @ParameterizedTest(name = "used={0}, {1}h {2}m -> atLimit={3}, limit={5}, urgency={6}")
-    @CsvSource({
-            "1000.0,        12,  5, false, 14999999000.0, GREEN, GRAY,   12h 5m",
-            "1000.0,        10,  0, false, 14999999000.0, GREEN, GRAY,   10h 0m",
-            "14999999000.0,  9, 59, false,        1000.0, GREEN, YELLOW, 9h 59m",
-            "14999999000.0,  1,  0, false,        1000.0, GREEN, YELLOW, 1h 0m",
-            "15000000000.0,  0, 59, true,            0.0, RED,   RED,    0h 59m",
-            "16000000000.0,  0,  0, true,            0.0, RED,   RED,    0h 0m"
-    })
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("boundaryCases")
     @Tag("unit")
     @DisplayName("LimitSnapshot reports threshold, remaining coins, urgency color, and formatted duration at boundaries")
-    void limitSnapshotReportsBoundaryThresholdsAndUrgencyColors(
+    void limitSnapshotReportsBoundaryThresholdsAndUrgencyColors(BoundaryCase testCase) {
+        var snapshot = new BazaarLimitsVisualizer.LimitSnapshot(
+                testCase.usedCoins(),
+                BazaarLimitsVisualizer.COIN_LIMIT,
+                Duration.ofHours(testCase.hours()).plusMinutes(testCase.minutes())
+        );
+
+        assertEquals(testCase.expectedAtLimit(), snapshot.isAtLimit());
+        assertEquals(testCase.expectedRemaining(), snapshot.remainingCoins(), 0.01);
+        assertEquals(testCase.expectedLimitColor(), snapshot.limitColor());
+        assertEquals(testCase.expectedUrgencyColor(), snapshot.resetUrgencyColor());
+        assertEquals(testCase.expectedFormatted(), snapshot.formattedTimeUntilReset());
+    }
+
+    static Stream<BoundaryCase> boundaryCases() {
+        return Stream.of(
+                new BoundaryCase("below limit, >10h", 1_000.0, 12, 5, false, 14_999_999_000.0, ChatFormatting.GREEN, ChatFormatting.GRAY, "12h 5m"),
+                new BoundaryCase("below limit, exactly 10h", 1_000.0, 10, 0, false, 14_999_999_000.0, ChatFormatting.GREEN, ChatFormatting.GRAY, "10h 0m"),
+                new BoundaryCase("near limit, 9h59m", 14_999_999_000.0, 9, 59, false, 1_000.0, ChatFormatting.GREEN, ChatFormatting.YELLOW, "9h 59m"),
+                new BoundaryCase("near limit, 1h", 14_999_999_000.0, 1, 0, false, 1_000.0, ChatFormatting.GREEN, ChatFormatting.YELLOW, "1h 0m"),
+                new BoundaryCase("at limit, 59m", 15_000_000_000.0, 0, 59, true, 0.0, ChatFormatting.RED, ChatFormatting.RED, "0h 59m"),
+                new BoundaryCase("over limit, 0m", 16_000_000_000.0, 0, 0, true, 0.0, ChatFormatting.RED, ChatFormatting.RED, "0h 0m")
+        );
+    }
+
+    record BoundaryCase(
+            String label,
             double usedCoins,
             long hours,
             long minutes,
@@ -92,62 +108,57 @@ class BazaarLimitsVisualizerTest {
             ChatFormatting expectedUrgencyColor,
             String expectedFormatted
     ) {
-        var snapshot = new BazaarLimitsVisualizer.LimitSnapshot(
-                usedCoins,
-                BazaarLimitsVisualizer.COIN_LIMIT,
-                Duration.ofHours(hours).plusMinutes(minutes)
-        );
-
-        assertEquals(expectedAtLimit, snapshot.isAtLimit());
-        assertEquals(expectedRemaining, snapshot.remainingCoins(), 0.01);
-        assertEquals(expectedLimitColor, snapshot.limitColor());
-        assertEquals(expectedUrgencyColor, snapshot.resetUrgencyColor());
-        assertEquals(expectedFormatted, snapshot.formattedTimeUntilReset());
+        @Override
+        public String toString() {
+            return label;
+        }
     }
 
     @Nested
     @Tag("integration")
     @Tag("headless-runtime")
-    @DisplayName("snapshot and createWidgets")
-    class CreateWidgetsCompatClearance {
+    @DisplayName("Snapshot")
+    class SnapshotTests {
+        private final MutableClock clock = MutableClock.at(FIXED_INSTANT);
+
+        @Order(1)
+        @RegisterExtension
+        final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
+
+        @Order(2)
+        @RegisterExtension
+        final InMemoryActivityStore activityStore = InMemoryActivityStore.extension(clock, Duration.ofDays(14));
+
         @Test
         @DisplayName("snapshot folds only current-day activity and handles null profile")
         void snapshotFoldsOnlyCurrentDayActivityAndHandlesNullProfile() {
-            long todayStartMs = TimeUtil.lastBazaarLimitReset().toInstant().toEpochMilli();
+            long todayStartMs = TimeUtil.lastBazaarLimitReset(FIXED_INSTANT).toInstant().toEpochMilli();
             long todayMs = todayStartMs + 60_000L;
             long yesterdayMs = todayStartMs - 60_000L;
-            MutableClock clock = MutableClock.at(Instant.ofEpochMilli(todayMs + 1_000L));
+            clock.set(Instant.ofEpochMilli(todayMs + 1_000L));
 
-            try (FabricRuntimeFixture _ = new FabricRuntimeFixture();
-                 InMemoryActivityStore activityStore = new InMemoryActivityStore(clock, Duration.ofDays(14))) {
-                ProfileKey profile = RequestFixtures.profile("Tomato");
-                activityStore.seed(
-                        profile,
-                        ActivityFixtures.buyOrder("DIAMOND").price(10.0).amount(100).placedAt(todayMs).buildBuy(),
-                        ActivityFixtures.instantBuy("IRON_INGOT", 999_999.0, 10, yesterdayMs)
-                );
+            ProfileKey profile = RequestFixtures.profile("Tomato");
+            activityStore.seed(
+                    profile,
+                    ActivityFixtures.buyOrder("DIAMOND").price(10.0).amount(100).placedAt(todayMs).buildBuy(),
+                    ActivityFixtures.instantBuy("IRON_INGOT", 999_999.0, 10, yesterdayMs)
+            );
 
-                BazaarLimitsVisualizer visualizer = new BazaarLimitsVisualizer(
-                        CompatFixtures.registry(List.of(), Map.of()), clock);
-                ZonedDateTime now = ZonedDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+            BazaarLimitsVisualizer visualizer = new BazaarLimitsVisualizer(
+                    CompatFixtures.registry(List.of(), Map.of()), clock);
+            ZonedDateTime now = ZonedDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
 
-                var snapshot = visualizer.snapshot(profile, now);
-                assertEquals(1_000.0, snapshot.usedCoins(), 0.01);
+            assertEquals(1_000.0, visualizer.snapshot(profile, now).usedCoins(), 0.01);
+            assertEquals(0.0, visualizer.snapshot(null, now).usedCoins(), 0.01);
 
-                var nullProfileSnapshot = visualizer.snapshot(null, now);
-                assertEquals(0.0, nullProfileSnapshot.usedCoins(), 0.01);
-
-                // Advancing `now` past the next reset excludes the previous market day's activity.
-                ZonedDateTime nextDay = TimeUtil.getNextBazaarLimitReset(now.toInstant()).plusMinutes(5);
-                var nextDaySnapshot = visualizer.snapshot(profile, nextDay);
-                assertEquals(0.0, nextDaySnapshot.usedCoins(), 0.01);
-            }
+            ZonedDateTime nextDay = TimeUtil.getNextBazaarLimitReset(now.toInstant()).plusMinutes(5);
+            assertEquals(0.0, visualizer.snapshot(profile, nextDay).usedCoins(), 0.01);
         }
 
         @Test
         @DisplayName("snapshot clamps negative time-until-reset durations to zero")
         void snapshotClampsNegativeDurationToZero() {
-            MutableClock clock = MutableClock.at(FIXED_INSTANT);
+            clock.set(FIXED_INSTANT);
             ZonedDateTime now = ZonedDateTime.ofInstant(FIXED_INSTANT, ZoneOffset.UTC);
 
             try (MockedStatic<TimeUtil> timeUtil = Mockito.mockStatic(TimeUtil.class)) {
@@ -163,16 +174,36 @@ class BazaarLimitsVisualizerTest {
                 assertEquals(ChatFormatting.RED, snapshot.resetUrgencyColor());
             }
         }
+    }
+
+    @Nested
+    @Tag("integration")
+    @Tag("headless-runtime")
+    @DisplayName("CreateWidgets")
+    class CreateWidgetsTests {
+        private final MutableClock clock = MutableClock.at(FIXED_INSTANT);
+
+        @Order(1)
+        @RegisterExtension
+        final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
+
+        @Order(2)
+        @RegisterExtension
+        final TestEventBusFixture eventBus = TestEventBusFixture.extension();
+
+        @Order(3)
+        @RegisterExtension
+        final OverlaysConfigFixture overlays = OverlaysConfigFixture.extension();
+
+        @Order(4)
+        @RegisterExtension
+        final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
 
         @Test
         @DisplayName("createWidgets returns empty when disabled or screen dimensions are absent")
         void createWidgetsReturnsEmptyWhenDisabledOrDimensionsAbsent() {
-            MutableClock clock = MutableClock.at(FIXED_INSTANT);
-            try (FabricRuntimeFixture _ = new FabricRuntimeFixture();
-                 TestEventBusFixture _ = new TestEventBusFixture();
-                 OverlaysConfigFixture overlays = new OverlaysConfigFixture();
-                 MockedStatic<WidgetManager> widgetManager = Mockito.mockStatic(
-                         WidgetManager.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
+            try (MockedStatic<WidgetManager> widgetManager = Mockito.mockStatic(
+                    WidgetManager.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
                 BazaarLimitsVisualizer visualizer = new BazaarLimitsVisualizer(
                         CompatFixtures.registry(List.of(), Map.of()), clock);
 
@@ -189,22 +220,16 @@ class BazaarLimitsVisualizerTest {
         @Test
         @DisplayName("createWidgets applies default clearance or max active ContainerTopClearanceCompat")
         void bazaarLimitsVisualizerUsesDefaultClearanceOrActiveCompat() {
-            MutableClock clock = MutableClock.at(FIXED_INSTANT);
             UUID playerId = UUID.fromString("00000000-0000-0000-0000-000000000001");
-            try (FabricRuntimeFixture _ = new FabricRuntimeFixture();
-                 TestEventBusFixture _ = new TestEventBusFixture();
-                 OverlaysConfigFixture overlays = new OverlaysConfigFixture();
-                 MinecraftClientFixture minecraft = new MinecraftClientFixture();
-                 MockedStatic<WidgetManager> widgetManager = Mockito.mockStatic(
-                         WidgetManager.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
+            try (MockedStatic<WidgetManager> widgetManager = Mockito.mockStatic(
+                    WidgetManager.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
                 minecraft.withGameProfile(() -> playerId, () -> "TestPlayer");
                 overlays.setBazaarLimitsVisualizerEnabled(true);
                 widgetManager.when(() -> WidgetManager.getScreenDimensions(BazaarScreenType.MAIN_PAGE))
                         .thenReturn(Optional.of(new WidgetManager.ScreenWidgetDimensions(100, 120, 176)));
 
                 CompatRegistry emptyCompat = CompatFixtures.registry(List.of(), Map.of());
-                BazaarLimitsVisualizer defaultVisualizer = new BazaarLimitsVisualizer(emptyCompat, clock);
-                List<? extends AbstractWidget> defaultWidgets = defaultVisualizer.createWidgets();
+                List<? extends AbstractWidget> defaultWidgets = new BazaarLimitsVisualizer(emptyCompat, clock).createWidgets();
                 assertEquals(2, defaultWidgets.size());
                 assertEquals(120 - ContainerTopClearanceCompat.DEFAULT_CLEARANCE_PX - 20, defaultWidgets.getFirst().getY());
 
@@ -217,8 +242,7 @@ class BazaarLimitsVisualizerTest {
                         List.of(compatEntry),
                         Map.of("skyblocker", CompatFixtures.version("6.0.0"))
                 );
-                BazaarLimitsVisualizer compatVisualizer = new BazaarLimitsVisualizer(activeCompat, clock);
-                List<? extends AbstractWidget> compatWidgets = compatVisualizer.createWidgets();
+                List<? extends AbstractWidget> compatWidgets = new BazaarLimitsVisualizer(activeCompat, clock).createWidgets();
                 assertEquals(2, compatWidgets.size());
                 assertEquals(120 - 18 - 20, compatWidgets.getFirst().getY());
 
@@ -235,8 +259,7 @@ class BazaarLimitsVisualizerTest {
                                 "other_hud", CompatFixtures.version("1.0.0")
                         )
                 );
-                BazaarLimitsVisualizer multiVisualizer = new BazaarLimitsVisualizer(multiCompat, clock);
-                List<? extends AbstractWidget> multiWidgets = multiVisualizer.createWidgets();
+                List<? extends AbstractWidget> multiWidgets = new BazaarLimitsVisualizer(multiCompat, clock).createWidgets();
                 assertEquals(2, multiWidgets.size());
                 assertEquals(120 - 30 - 20, multiWidgets.getFirst().getY());
             }
