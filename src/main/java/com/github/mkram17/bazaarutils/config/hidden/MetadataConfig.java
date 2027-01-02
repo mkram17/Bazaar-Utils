@@ -15,7 +15,7 @@ public final class MetadataConfig {
 
     @ConfigEntry(id = "resources_sha")
     @ConfigOption.Hidden
-    public static String RESOURCES_SHA = "";
+    public static volatile String RESOURCES_SHA = "";
 
     @ConfigEntry(id = "is_first_load")
     @ConfigOption.Hidden
