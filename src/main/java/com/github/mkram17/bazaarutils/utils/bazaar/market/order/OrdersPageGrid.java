@@ -390,6 +390,17 @@ public final class OrdersPageGrid {
             };
         }
 
+        static RenderScope of(
+                TransactionType.Side side,
+                boolean reliable,
+                List<Order> visibleSideOrders,
+                int otherSideCount) {
+            return of(side, reliable, visibleSideOrders, otherSideCount,
+                    order -> isLayoutAnchored(order)
+                            ? new UpTo(side, order.productId(), order.pricePerItem(), order.isFilled())
+                            : null);
+        }
+
         static <T> RenderScope of(
                 TransactionType.Side side,
                 boolean reliable,
@@ -405,17 +416,6 @@ public final class OrdersPageGrid {
                     .max(Comparator.naturalOrder())
                     .<RenderScope>map(upTo -> upTo)
                     .orElse(None.INSTANCE);
-        }
-
-        static RenderScope of(
-                TransactionType.Side side,
-                boolean reliable,
-                List<Order> visibleSideOrders,
-                int otherSideCount) {
-            return of(side, reliable, visibleSideOrders, otherSideCount,
-                    order -> isLayoutAnchored(order)
-                            ? new UpTo(side, order.productId(), order.pricePerItem(), order.isFilled())
-                            : null);
         }
 
         record None() implements RenderScope {

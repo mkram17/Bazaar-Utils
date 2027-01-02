@@ -49,16 +49,21 @@ public final class CompatProviderProcessor extends AbstractProcessor {
     private static final String COMPAT_PREDICATES_CLASS = "com.github.mkram17.bazaarutils.core.compat.CompatVersionPredicates";
     private static final String COMPAT_SERVICE_FILE = "META-INF/services/" + COMPAT_ENTRY_INTERFACE;
 
-    @SuppressWarnings("NotNullFieldNotInitialized")
-    private Elements elements;
-    @SuppressWarnings("NotNullFieldNotInitialized")
-    private Types types;
-    @SuppressWarnings("NotNullFieldNotInitialized")
-    private Filer filer;
-    @SuppressWarnings("NotNullFieldNotInitialized")
-    private Messager messager;
     private final Set<String> generatedEntryFqcns = new TreeSet<>();
     private final List<Element> originatingElements = new ArrayList<>();
+
+    @SuppressWarnings("NotNullFieldNotInitialized")
+    private Elements elements;
+
+    @SuppressWarnings("NotNullFieldNotInitialized")
+    private Types types;
+
+    @SuppressWarnings("NotNullFieldNotInitialized")
+    private Filer filer;
+
+    @SuppressWarnings("NotNullFieldNotInitialized")
+    private Messager messager;
+
     private boolean hasErrors;
 
     @Override

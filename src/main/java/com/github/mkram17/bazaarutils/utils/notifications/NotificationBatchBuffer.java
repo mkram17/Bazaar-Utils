@@ -142,8 +142,8 @@ public final class NotificationBatchBuffer {
         final NotificationRoute route;
         final Renderer<S> renderer;
         final Instant openedAt;
-        Instant lastUpdatedAt;
         final Map<Object, S> subjectsByEntity = new LinkedHashMap<>();
+        Instant lastUpdatedAt;
 
         PendingWindow(
                 Object batchKey,

@@ -34,8 +34,8 @@ public final class CompatRegistry implements OnModuleInit {
             .thenComparing(CompatEntry::modId)
             .thenComparing(CompatEntry::implementationName);
 
-    private final Function<String, Optional<Version>> versionLookup;
     private final @Nullable Iterable<CompatEntry<?>> preloadedEntries;
+    private final Function<String, Optional<Version>> versionLookup;
     private ImmutableListMultimap<Class<?>, Object> activeByService = ImmutableListMultimap.of();
     private ImmutableMap<String, CompatStatus> statuses = ImmutableMap.of();
 

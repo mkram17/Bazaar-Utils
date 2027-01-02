@@ -198,8 +198,8 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
     public record ScheduledTask(int remainingTicks, @NotNull Runnable action) {}
 
     private static final class Entry {
-        private int remainingTicks;
         private final @NotNull Runnable action;
+        private int remainingTicks;
 
         private Entry(int remainingTicks, @NotNull Runnable action) {
             this.remainingTicks = remainingTicks;

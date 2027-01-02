@@ -20,13 +20,13 @@ public enum OrderNotificationTopic implements NotificationTopic, TranslatableEnu
     private final String id;
     private final NotificationCondition<BusPayload> condition;
 
-    OrderNotificationTopic(String id) {
-        this(id, NotificationCondition.always());
-    }
-
     OrderNotificationTopic(String id, NotificationCondition<BusPayload> condition) {
         this.id = id;
         this.condition = condition;
+    }
+
+    OrderNotificationTopic(String id) {
+        this(id, NotificationCondition.always());
     }
 
     public static OrderNotificationTopic fromPosition(PricingPosition position) {

@@ -161,17 +161,17 @@ public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
                     : List.of(new UserOrderEvent.Placed(resolved, key));
         }
 
+        /** @see #initialFillEvent(Order, ProfileKey) */
+        public @Nullable UserOrderEvent initialFillEvent(ProfileKey key) {
+            return OrderDelta.initialFillEvent(order, key);
+        }
+
         /**
          * Builds {@link UserOrderEvent.Filled} or {@link UserOrderEvent.PartiallyFilled}
          * using the post-reindex {@code resolvedOrder}, or {@code null} if unfilled.
          */
         public @Nullable UserOrderEvent initialFillEvent(Order resolvedOrder, ProfileKey key) {
             return OrderDelta.initialFillEvent(resolvedOrder, key);
-        }
-
-        /** @see #initialFillEvent(Order, ProfileKey) */
-        public @Nullable UserOrderEvent initialFillEvent(ProfileKey key) {
-            return OrderDelta.initialFillEvent(order, key);
         }
     }
 

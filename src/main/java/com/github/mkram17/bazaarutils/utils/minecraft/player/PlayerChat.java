@@ -518,10 +518,10 @@ public final class PlayerChat {
     }
 
     private static final class ReportCaptureWindow {
+        private final Set<String> seenSignatures = new HashSet<>();
         private long windowStartNanos;
         private boolean initialized;
         private int capturedCount;
-        private final Set<String> seenSignatures = new HashSet<>();
         private @Nullable String lastDumpId;
 
         synchronized boolean tryAcquire(long nowNanos, long windowNanos, String signature) {

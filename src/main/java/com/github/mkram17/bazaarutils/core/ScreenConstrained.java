@@ -33,11 +33,11 @@ public interface ScreenConstrained {
         return screenConstraints().matches(context);
     }
 
-    default boolean inCorrectScreen(ContainerLoadedEvent event) {
-        return appliesToScreen(event.asContext());
-    }
-
     default boolean inCorrectScreen() {
         return appliesToScreen(ScreenManager.getInstance().currentOrNull());
+    }
+
+    default boolean inCorrectScreen(ContainerLoadedEvent event) {
+        return appliesToScreen(event.asContext());
     }
 }

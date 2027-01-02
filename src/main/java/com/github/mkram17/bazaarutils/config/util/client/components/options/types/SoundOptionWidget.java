@@ -82,15 +82,12 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         private final SoundOptionWidget source;
         private final Consumer<String> setter;
         private final List<SoundEntry> allSounds;
-        private List<SoundEntry> filteredSounds;
-
         private final Set<String> collapsedCategories = new HashSet<>();
         private final Set<String> searchCollapsedCategories = new HashSet<>();
+        private List<SoundEntry> filteredSounds;
         private String activeSearchQuery = "";
-
         private @Nullable TextBox searchBox;
         private @Nullable SoundCategoryListWidget soundList;
-
         private @Nullable SoundInstance activePreview;
         private @Nullable Identifier activePreviewId;
 

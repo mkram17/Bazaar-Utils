@@ -61,6 +61,11 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
         return new ScreenMatcher<>(enumClass, included, EnumSet.noneOf(enumClass), false);
     }
 
+    public ScreenMatcher<T> except(T[] types) {
+        if (types.length == 0) return this;
+        return withExcluded(EnumSet.copyOf(Arrays.asList(types)));
+    }
+
     /**
      * Returns a new matcher that also excludes the given types.
      * Exclusions override inclusions and group membership.
@@ -71,11 +76,6 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
     @SafeVarargs
     public final ScreenMatcher<T> except(T first, T... rest) {
         return withExcluded(EnumSet.of(first, rest));
-    }
-
-    public ScreenMatcher<T> except(T[] types) {
-        if (types.length == 0) return this;
-        return withExcluded(EnumSet.copyOf(Arrays.asList(types)));
     }
 
     private ScreenMatcher<T> withExcluded(EnumSet<T> next) {
@@ -107,6 +107,15 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
     }
 
     /**
+     * Depth-based sibling of {@link #matchesPrevious(ScreenChangeEvent)}, not a substitute for it.
+     * Nothing is popped on close, so mid-transition the screen that just closed is still at depth
+     * 0 and this returns the screen behind it.
+     */
+    public boolean matchesPrevious() {
+        return matches(ScreenManager.getInstance().previous().orElse(null));
+    }
+
+    /**
      * Matches against the screen the player just left — {@link ScreenChangeEvent#getOldScreen()},
      * resolved to the entry {@link ScreenManager} recorded for that {@link Screen} instance while
      * it was open. Returns {@code false} when nothing was open before it, or when no entry
@@ -114,15 +123,6 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
      */
     public boolean matchesPrevious(ScreenChangeEvent event) {
         return matches(ScreenManager.getInstance().find(event.getOldScreen()).orElse(null));
-    }
-
-    /**
-     * Depth-based sibling of {@link #matchesPrevious(ScreenChangeEvent)}, not a substitute for it.
-     * Nothing is popped on close, so mid-transition the screen that just closed is still at depth
-     * 0 and this returns the screen behind it.
-     */
-    public boolean matchesPrevious() {
-        return matches(ScreenManager.getInstance().previous().orElse(null));
     }
 
     /** Defensive copy of included types; empty in any mode. */

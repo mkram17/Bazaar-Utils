@@ -58,14 +58,6 @@ final class OrderToastHolder implements ToastHolder {
     OrderToastHolder(
             OrderNotificationSubject lead,
             Set<UUID> orderIds,
-            Duration duration
-    ) {
-        this(lead, orderIds, duration, true, LocationAPI.INSTANCE::isOnSkyBlock);
-    }
-
-    OrderToastHolder(
-            OrderNotificationSubject lead,
-            Set<UUID> orderIds,
             Duration duration,
             boolean playVanillaSound,
             BooleanSupplier onSkyBlock
@@ -83,6 +75,14 @@ final class OrderToastHolder implements ToastHolder {
         this.progress = ToastProgress.countdown(
                 ToastTheme.argbOf(OrderNotificationRenderer.topicColor(lead.topic()), ToastProgress.DEFAULT_BAR_COLOR)
         );
+    }
+
+    OrderToastHolder(
+            OrderNotificationSubject lead,
+            Set<UUID> orderIds,
+            Duration duration
+    ) {
+        this(lead, orderIds, duration, true, LocationAPI.INSTANCE::isOnSkyBlock);
     }
 
     int distinctOrderCount() {

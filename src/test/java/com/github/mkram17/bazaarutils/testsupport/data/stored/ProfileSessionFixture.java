@@ -53,16 +53,16 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
     private @Nullable MockedStatic<Minecraft> minecraftMock;
     private @Nullable MinecraftClientFixture borrowedClientFixture;
 
-    public ProfileSessionFixture() {
-        this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true, null);
-    }
-
     public ProfileSessionFixture(@NotNull ProfileKey primaryProfile) {
         this(primaryProfile, true, null);
     }
 
     public ProfileSessionFixture(@NotNull MinecraftClientFixture clientFixture) {
         this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true, clientFixture);
+    }
+
+    public ProfileSessionFixture() {
+        this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true, null);
     }
 
     private ProfileSessionFixture(

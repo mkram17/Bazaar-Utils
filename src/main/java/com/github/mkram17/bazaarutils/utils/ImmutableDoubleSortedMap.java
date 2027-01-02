@@ -428,9 +428,8 @@ public final class ImmutableDoubleSortedMap<V> extends AbstractDouble2ObjectSort
     }
 
     private final class EntryIterator implements ObjectBidirectionalIterator<Double2ObjectMap.Entry<V>> {
-        private int cursor;
-
         private final @Nullable ReusableEntry<V> reusable;
+        private int cursor;
 
         EntryIterator(int startIndex, boolean fast) {
             this.cursor = startIndex;

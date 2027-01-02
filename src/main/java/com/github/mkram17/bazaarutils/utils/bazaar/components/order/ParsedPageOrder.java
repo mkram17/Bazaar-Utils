@@ -94,17 +94,17 @@ public record ParsedPageOrder(
         return claimable.amount();
     }
 
+    /** Filled − claimable, on the screen's own basis using this entry's parsed volume. */
+    public int screenClaimed() {
+        return screenClaimed(info.getVolume());
+    }
+
     /** Filled − claimable, on the screen's own basis clamped to {@code originalAmount}. */
     public int screenClaimed(int originalAmount) {
         int clampedFill = Math.min(fill.amount(), originalAmount);
         int clampedClaimable = Math.clamp(claimable.amount(), 0, clampedFill);
 
         return Math.max(0, clampedFill - clampedClaimable);
-    }
-
-    /** Filled − claimable, on the screen's own basis using this entry's parsed volume. */
-    public int screenClaimed() {
-        return screenClaimed(info.getVolume());
     }
 
     /**

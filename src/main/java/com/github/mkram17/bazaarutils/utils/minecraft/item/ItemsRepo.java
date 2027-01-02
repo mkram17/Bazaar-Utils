@@ -178,14 +178,14 @@ public final class ItemsRepo implements OnRepoReady {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
-    /** Returns all items matching a raw {@code @ItemTag} annotation value. */
-    public static List<ItemStack> getItems(@Nullable String filterRaw) {
-        return getItems(ItemFilter.parse(filterRaw));
-    }
-
     /** Returns all items (no filter). */
     public static List<ItemStack> getItems() {
         return getItems(new ItemFilter.All());
+    }
+
+    /** Returns all items matching a raw {@code @ItemTag} annotation value. */
+    public static List<ItemStack> getItems(@Nullable String filterRaw) {
+        return getItems(ItemFilter.parse(filterRaw));
     }
 
     /** Returns all items matching a pre-parsed {@link ItemFilter}. */

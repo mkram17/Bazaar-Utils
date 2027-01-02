@@ -45,10 +45,8 @@ public class SlotOptionWidget extends SelectorOptionWidget {
         private static final int SPACING = 2;
 
         private final SlotElement element;
-
-        private final Consumer<Integer> setter;
-
         private final int selectedSlot;
+        private final Consumer<Integer> setter;
 
         private final List<AbstractWidget> cellWidgets = new ArrayList<>();
 

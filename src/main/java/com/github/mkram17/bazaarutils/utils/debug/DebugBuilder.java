@@ -29,8 +29,8 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public final class DebugBuilder {
-    private String title;
     private final List<DebugDocument.Node> nodes = new ArrayList<>();
+    private String title;
 
     DebugBuilder(String title) {
         this.title = title;
@@ -220,15 +220,15 @@ public final class DebugBuilder {
         return this;
     }
 
+    public <T> DebugBuilder items(Collection<T> elements) {
+        return list("", "none", elements);
+    }
+
     public DebugBuilder items(
             String emptyPlaceholder,
             Consumer<ListBuilder> body
     ) {
         return list("", emptyPlaceholder, body);
-    }
-
-    public <T> DebugBuilder items(Collection<T> elements) {
-        return list("", "none", elements);
     }
 
     public <T> DebugBuilder items(
@@ -363,14 +363,14 @@ public final class DebugBuilder {
             return item(value, "", action);
         }
 
+        public ListBuilder item(@Nullable Object value, Debuggable children) {
+            return item(value, "", null, children);
+        }
+
         public ListBuilder item(@Nullable Object value, String suffix, DebugDocument.@Nullable ActionLink action) {
             items.add(new DebugDocument.Node.Item(normalizeValue(value, suffix), action, List.of()));
 
             return this;
-        }
-
-        public ListBuilder item(@Nullable Object value, Debuggable children) {
-            return item(value, "", null, children);
         }
 
         public ListBuilder item(

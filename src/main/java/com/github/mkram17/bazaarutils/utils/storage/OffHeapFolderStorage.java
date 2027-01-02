@@ -86,13 +86,11 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
     private final int capacity;
     private final PersistenceMode<E> mode;
     private final Executor executor;
-
     private final Object initLock = new Object();
-    private volatile boolean initialized;
-
     private final Object indexLock = new Object();
     private final LinkedHashMap<String, E> index;
     private final ConcurrentHashMap<String, CompletableFuture<Boolean>> pendingWrites = new ConcurrentHashMap<>();
+    private volatile boolean initialized;
 
     private OffHeapFolderStorage(
             String label,

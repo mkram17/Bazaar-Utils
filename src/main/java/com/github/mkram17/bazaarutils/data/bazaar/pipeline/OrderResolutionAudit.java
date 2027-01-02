@@ -41,14 +41,14 @@ public final class OrderResolutionAudit {
     private final BoundedHistory<Entry> history;
     private final LongSupplier clock;
 
-    private OrderResolutionAudit() {
-        this(CAPACITY, System::currentTimeMillis);
-    }
-
     public OrderResolutionAudit(int capacity, LongSupplier clock) {
         this.capacity = capacity;
         this.history = new BoundedHistory<>(capacity);
         this.clock = clock;
+    }
+
+    private OrderResolutionAudit() {
+        this(CAPACITY, System::currentTimeMillis);
     }
 
     // ── Public API ────────────────────────────────────────────────────────────

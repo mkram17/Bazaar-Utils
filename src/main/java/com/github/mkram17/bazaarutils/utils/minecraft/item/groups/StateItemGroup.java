@@ -51,16 +51,16 @@ public record StateItemGroup<S>(Set<Item> recognized, Map<S, StateItem> states) 
         return new Builder<>(recognized);
     }
 
-    public static <S> StateItemGroup<S> of(Set<Item> recognized, Map<S, StateItem> states) {
-        return new StateItemGroup<>(recognized, states);
-    }
-
     public static <S> StateItemGroup<S> of(Map<S, StateItem> states) {
         Set<Item> recognized = states.values().stream()
                 .filter(state -> state instanceof StateItem.Fixed)
                 .map(state -> ((StateItem.Fixed) state).template().typeHolder().value())
                 .collect(Collectors.toSet());
 
+        return new StateItemGroup<>(recognized, states);
+    }
+
+    public static <S> StateItemGroup<S> of(Set<Item> recognized, Map<S, StateItem> states) {
         return new StateItemGroup<>(recognized, states);
     }
 

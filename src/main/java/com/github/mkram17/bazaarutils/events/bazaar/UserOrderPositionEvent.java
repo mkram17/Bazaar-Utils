@@ -30,6 +30,9 @@ import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
 @NullMarked
 @Getter
 public class UserOrderPositionEvent extends SkyBlockEvent implements ProfileScoped {
+    /** Which profile this order belongs to. */
+    private final ProfileKey profileKey;
+
     /** The order this transition concerns. */
     private final Order order;
 
@@ -38,9 +41,6 @@ public class UserOrderPositionEvent extends SkyBlockEvent implements ProfileScop
 
     /** The order's standing as of the previous observation, or {@code null} if this is the first. */
     private final PricingPosition.@Nullable PositionContext previous;
-
-    /** Which profile this order belongs to. */
-    private final ProfileKey profileKey;
 
     public UserOrderPositionEvent(
             ProfileKey profileKey,

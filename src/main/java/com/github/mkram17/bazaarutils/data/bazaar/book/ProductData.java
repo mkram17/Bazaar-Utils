@@ -177,28 +177,6 @@ public final class ProductData implements ProductInfo {
     }
 
     /**
-     * Splices a market read into base (and atomically refreshes {@link Summary} when provided),
-     * retires superseded overlays, and evicts whatever unmentioned prices this read's coverage
-     * proves absent.
-     */
-    public <O extends BazaarDataOrigin.Snapshot> SpliceResult apply(
-            PriceType type,
-            List<PriceLevel<O>> incoming,
-            O origin,
-            BookCoverage coverage,
-            @Nullable Summary incomingSummary) {
-        while (true) {
-            Snapshot current = snapshotRef.get();
-
-            var spliced = current.side(type).apply(type, incoming, origin, coverage, incomingSummary);
-            var result = spliced.result();
-            if (snapshotRef.compareAndSet(current, current.with(type, spliced.side(), result.bookChanged()))) {
-                return result;
-            }
-        }
-    }
-
-    /**
      * Atomically splices a two-sided {@link ProductSnapshot} (asks, bids, both summaries, and
      * overlay retirement on both sides) in a single CAS.
      */
@@ -228,26 +206,23 @@ public final class ProductData implements ProductInfo {
     }
 
     /**
-     * Atomically evaluates {@code op} against the prevailing level at {@code price} on {@code type}'s
-     * side and, when {@code op} returns a non-null occupancy that differs from the seed, writes it
-     * into overlay under {@code origin}. Never touches base.
+     * Splices a market read into base (and atomically refreshes {@link Summary} when provided),
+     * retires superseded overlays, and evicts whatever unmentioned prices this read's coverage
+     * proves absent.
      */
-    public OverlayOutcome updateOverlay(
+    public <O extends BazaarDataOrigin.Snapshot> SpliceResult apply(
             PriceType type,
-            double price,
-            OverlayOp op,
-            BazaarDataOrigin.UserPositionEvent origin) {
+            List<PriceLevel<O>> incoming,
+            O origin,
+            BookCoverage coverage,
+            @Nullable Summary incomingSummary) {
         while (true) {
             Snapshot current = snapshotRef.get();
-            Side side = current.side(type);
 
-            var nextOverlay = side.overlay().toMutable();
-
-            var outcome = side.applyOverlay(nextOverlay, price, op, origin);
-            if (outcome != OverlayOutcome.CHANGED) return outcome;
-
-            if (snapshotRef.compareAndSet(current, current.withOverlay(type, nextOverlay, origin.timestamp()))) {
-                return OverlayOutcome.CHANGED;
+            var spliced = current.side(type).apply(type, incoming, origin, coverage, incomingSummary);
+            var result = spliced.result();
+            if (snapshotRef.compareAndSet(current, current.with(type, spliced.side(), result.bookChanged()))) {
+                return result;
             }
         }
     }
@@ -281,6 +256,31 @@ public final class ProductData implements ProductInfo {
 
             if (snapshotRef.compareAndSet(current, current.withOverlay(type, nextOverlay, origin.timestamp()))) {
                 return true;
+            }
+        }
+    }
+
+    /**
+     * Atomically evaluates {@code op} against the prevailing level at {@code price} on {@code type}'s
+     * side and, when {@code op} returns a non-null occupancy that differs from the seed, writes it
+     * into overlay under {@code origin}. Never touches base.
+     */
+    public OverlayOutcome updateOverlay(
+            PriceType type,
+            double price,
+            OverlayOp op,
+            BazaarDataOrigin.UserPositionEvent origin) {
+        while (true) {
+            Snapshot current = snapshotRef.get();
+            Side side = current.side(type);
+
+            var nextOverlay = side.overlay().toMutable();
+
+            var outcome = side.applyOverlay(nextOverlay, price, op, origin);
+            if (outcome != OverlayOutcome.CHANGED) return outcome;
+
+            if (snapshotRef.compareAndSet(current, current.withOverlay(type, nextOverlay, origin.timestamp()))) {
+                return OverlayOutcome.CHANGED;
             }
         }
     }

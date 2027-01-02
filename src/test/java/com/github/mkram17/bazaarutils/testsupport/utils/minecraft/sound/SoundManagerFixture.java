@@ -48,12 +48,12 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
     private @Nullable MockedStatic<Minecraft> minecraftStatic;
     private @Nullable MinecraftClientFixture borrowedClientFixture;
 
-    public SoundManagerFixture() {
-        this(true, null);
-    }
-
     public SoundManagerFixture(@NotNull MinecraftClientFixture clientFixture) {
         this(true, clientFixture);
+    }
+
+    public SoundManagerFixture() {
+        this(true, null);
     }
 
     private SoundManagerFixture(boolean startImmediately, @Nullable MinecraftClientFixture borrowedClientFixture) {

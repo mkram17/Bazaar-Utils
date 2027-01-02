@@ -62,12 +62,12 @@ public final class SlotProviders {
         return new StackBuilder(item, 1, null);
     }
 
-    public static StackBuilder stack(Item item, int count) {
-        return new StackBuilder(item, count, null);
-    }
-
     public static StackBuilder stack(ItemStack source) {
         return new StackBuilder(null, 1, source);
+    }
+
+    public static StackBuilder stack(Item item, int count) {
+        return new StackBuilder(item, count, null);
     }
 
     public static final class StackBuilder {

@@ -75,10 +75,10 @@ class UpdateManagerAndCommandTest {
     @RegisterExtension
     final TickSchedulerFixture ticks = TickSchedulerFixture.extension();
 
+    private final MutableClock clock = MutableClock.utc("2026-12-26T12:00:00Z");
+
     @TempDir
     Path tempDir;
-
-    private final MutableClock clock = MutableClock.utc("2026-12-26T12:00:00Z");
 
     // ── Tests ─────────────────────────────────────────────────────────────
 

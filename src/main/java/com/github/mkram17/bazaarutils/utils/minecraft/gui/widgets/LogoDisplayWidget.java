@@ -19,9 +19,9 @@ import org.jspecify.annotations.NullMarked;
 public class LogoDisplayWidget extends AbstractWidget implements BazaarUtilsWidget {
     private static final int GAP = 4;
 
+    private final int spriteSize;
     private final Identifier sprite;
     private final Component label;
-    private final int spriteSize;
 
     public LogoDisplayWidget(int x, int y, int spriteSize, Identifier sprite, Component label) {
         super(x, y, spriteSize + GAP + Minecraft.getInstance().font.width(label), spriteSize, label);

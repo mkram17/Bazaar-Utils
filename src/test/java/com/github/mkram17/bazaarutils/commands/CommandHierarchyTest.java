@@ -208,13 +208,13 @@ class CommandHierarchyTest {
         private final boolean enabled;
         private final Runnable onExecute;
 
-        private ChildCmd(boolean enabled) {
-            this(enabled, () -> {});
-        }
-
         private ChildCmd(boolean enabled, Runnable onExecute) {
             this.enabled = enabled;
             this.onExecute = onExecute;
+        }
+
+        private ChildCmd(boolean enabled) {
+            this(enabled, () -> {});
         }
 
         @Override

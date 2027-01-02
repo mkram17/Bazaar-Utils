@@ -268,15 +268,15 @@ public enum BazaarScreenType implements ScreenType {
         this.delegate = delegate;
     }
 
-    BazaarScreenType(ScreenType delegate) {
-        this.eager = false;
-        this.page = null;
-        this.delegate = delegate;
-    }
-
     BazaarScreenType(BazaarScreenType page, ScreenType delegate) {
         this.eager = false;
         this.page = page;
+        this.delegate = delegate;
+    }
+
+    BazaarScreenType(ScreenType delegate) {
+        this.eager = false;
+        this.page = null;
         this.delegate = delegate;
     }
 

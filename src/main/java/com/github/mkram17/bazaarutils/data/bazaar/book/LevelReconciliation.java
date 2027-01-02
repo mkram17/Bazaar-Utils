@@ -41,6 +41,15 @@ public record LevelReconciliation(
     public enum Layer { BASE, OVERLAY }
 
     /**
+     * The layer currently speaking for {@link #pricePerUnit}. Never
+     * {@code null}: the canonical constructor already rules out the one
+     * combination that would leave neither layer with an answer.
+     */
+    public PriceLevel<?> prevailing() {
+        return Objects.requireNonNull(prevailing(base, overlay));
+    }
+
+    /**
      * Returns whichever of {@code base}/{@code overlay} currently has
      * standing, or {@code null} when both are absent. {@link ProductData}
      * calls this form directly in a couple of places — seeding a write, and
@@ -62,13 +71,9 @@ public record LevelReconciliation(
         return base.origin().outranks(overlay.origin()) ? base : overlay;
     }
 
-    /**
-     * The layer currently speaking for {@link #pricePerUnit}. Never
-     * {@code null}: the canonical constructor already rules out the one
-     * combination that would leave neither layer with an answer.
-     */
-    public PriceLevel<?> prevailing() {
-        return Objects.requireNonNull(prevailing(base, overlay));
+    /** @see #prevailingLayer(PriceLevel) */
+    public Layer prevailingLayer() {
+        return prevailingLayer(prevailing());
     }
 
     /** Which layer {@code level} was drawn from. */
@@ -77,11 +82,6 @@ public record LevelReconciliation(
         if (level == overlay) return Layer.OVERLAY;
 
         throw new IllegalArgumentException("PriceLevel does not belong to this LevelReconciliation at price " + pricePerUnit);
-    }
-
-    /** @see #prevailingLayer(PriceLevel) */
-    public Layer prevailingLayer() {
-        return prevailingLayer(prevailing());
     }
 
     /** Returns {@code true} when the prevailing level carries volume worth trading against. */
@@ -99,6 +99,11 @@ public record LevelReconciliation(
         return Optional.ofNullable(tradableOrNull());
     }
 
+    /** @see #isVacated(PriceLevel) */
+    public boolean isVacated() {
+        return isVacated(prevailing());
+    }
+
     /**
      * Returns {@code true} when this price has been deliberately emptied by
      * the player's own confirmed activity: overlay currently prevails and
@@ -108,11 +113,6 @@ public record LevelReconciliation(
      */
     public boolean isVacated(PriceLevel<?> level) {
         return prevailingLayer(level) == Layer.OVERLAY && !level.hasLiquidity();
-    }
-
-    /** @see #isVacated(PriceLevel) */
-    public boolean isVacated() {
-        return isVacated(prevailing());
     }
 
     /**

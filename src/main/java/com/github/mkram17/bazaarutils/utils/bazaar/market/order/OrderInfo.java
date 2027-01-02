@@ -24,6 +24,11 @@ public record OrderInfo(
         int volume
 ) implements ProductInfo, Describable {
 
+    public static Optional<OrderInfo> of(Order order) {
+        return ProductInfo.fromProductId(order.productId())
+                .map(info -> new OrderInfo(info.getName(), order.productId(), order.side(), order.price(), order.originalAmount()));
+    }
+
     /**
      * Resolves {@code productDisplayName} to a product ID via {@link ProductInfo#fromDisplayName}
      * and constructs an instance using the canonical display name. Returns empty when unknown.
@@ -47,11 +52,6 @@ public record OrderInfo(
             int volume,
             boolean priceExact) {
         return new OrderInfo(name, productId, side, PriceInfo.of(pricePerItem, volume, priceExact), volume);
-    }
-
-    public static Optional<OrderInfo> of(Order order) {
-        return ProductInfo.fromProductId(order.productId())
-                .map(info -> new OrderInfo(info.getName(), order.productId(), order.side(), order.price(), order.originalAmount()));
     }
 
     @Override

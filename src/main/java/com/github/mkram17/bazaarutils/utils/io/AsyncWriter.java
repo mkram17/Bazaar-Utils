@@ -67,15 +67,6 @@ public final class AsyncWriter<T> {
     public AsyncWriter(
             FileIO io,
             Encoder<T> encoder,
-            Consumer<Path> onWriteSuccess,
-            BiConsumer<Path, Exception> onWriteFailure
-    ) {
-        this(io, encoder, DEFAULT_DEBOUNCE, onWriteSuccess, onWriteFailure);
-    }
-
-    public AsyncWriter(
-            FileIO io,
-            Encoder<T> encoder,
             Duration debounce,
             Consumer<Path> onWriteSuccess,
             BiConsumer<Path, Exception> onWriteFailure
@@ -86,6 +77,15 @@ public final class AsyncWriter<T> {
         this.sequentialLane = BazaarUtilsWorkerExecutor.newSequentialIo();
         this.onWriteSuccess = onWriteSuccess;
         this.onWriteFailure = onWriteFailure;
+    }
+
+    public AsyncWriter(
+            FileIO io,
+            Encoder<T> encoder,
+            Consumer<Path> onWriteSuccess,
+            BiConsumer<Path, Exception> onWriteFailure
+    ) {
+        this(io, encoder, DEFAULT_DEBOUNCE, onWriteSuccess, onWriteFailure);
     }
 
     /** Returns the backing {@link FileIO} format implementation. */

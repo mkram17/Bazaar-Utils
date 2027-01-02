@@ -72,23 +72,25 @@ public class ProfileStorage<T> implements FlushableIO {
     private static volatile @Nullable String currentProfile = null;
 
     private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
-
     private final int version;
     private final Supplier<T> defaultData;
     private final String fileName;
     private final Function<Integer, Codec<T>> codec;
+
+    /** Receives freshly loaded data once it is the active slot. */
+    private final @Nullable Consumer<T> onLoad;
+
+    /** Receives data that is about to stop being the active slot, while it is still reachable. */
+    private final @Nullable Consumer<T> onUnload;
+
     private final StoragePolicy policy;
     private final AsyncWriter<T> writer;
-
     private final Object updateLock = new Object();
 
     private volatile @Nullable Slot<T> slot;
+
     /** Re-entrancy guard for {@link #load()} calls made by codecs or lifecycle hooks that read this storage while loading. */
     private boolean loading = false;
-    /** Receives freshly loaded data once it is the active slot. */
-    private final @Nullable Consumer<T> onLoad;
-    /** Receives data that is about to stop being the active slot, while it is still reachable. */
-    private final @Nullable Consumer<T> onUnload;
 
     public ProfileStorage(
             int version,

@@ -100,14 +100,14 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             return of(totalVolume, totalVolume, totalVolume, orderCount);
         }
 
+        public static Occupancy of(UnitCount volume, int orderCount) {
+            return of(volume.min(), volume.amount(), volume.max(), orderCount);
+        }
+
         public static Occupancy of(long minVolume, long totalVolume, long maxVolume, int orderCount) {
             return (minVolume == 0L && totalVolume == 0L && maxVolume == 0L && orderCount == 0)
                     ? EMPTY
                     : new Occupancy(minVolume, totalVolume, maxVolume, orderCount);
-        }
-
-        public static Occupancy of(UnitCount volume, int orderCount) {
-            return of(volume.min(), volume.amount(), volume.max(), orderCount);
         }
 
         public boolean hasVolume() {
@@ -161,6 +161,11 @@ public record PriceLevel<O extends BazaarDataOrigin>(
                     Math.max(orderCount, other.orderCount));
         }
 
+        /** Componentwise {@code >=} check across both volume and order count. */
+        public boolean covers(Occupancy floor) {
+            return covers(floor, Basis.VOLUME_AND_COUNT);
+        }
+
         /** {@code true} when {@code this}'s upper envelope covers {@code floor} along every coordinate observed by {@code basis}. */
         public boolean covers(Occupancy floor, Basis basis) {
             return maxVolume >= floor.totalVolume
@@ -171,11 +176,6 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         public boolean covers(PriceLevel<?> level, Basis basis) {
             return maxVolume >= level.totalVolume()
                     && (basis == Basis.VOLUME_ONLY || orderCount >= level.orderCount());
-        }
-
-        /** Componentwise {@code >=} check across both volume and order count. */
-        public boolean covers(Occupancy floor) {
-            return covers(floor, Basis.VOLUME_AND_COUNT);
         }
 
         /** Folds {@code items} into a single {@link Occupancy} using the additive monoid. */

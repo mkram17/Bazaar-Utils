@@ -430,12 +430,12 @@ public final class OrderSettlement {
     }
 
     private static final class LevelAccumulator<O extends BazaarDataOrigin.UserPositionEvent> {
+        final Set<UUID> attributedOrders = new LinkedHashSet<>();
         long netVolumeDelta;
         int netCountDelta;
         long minResidual;
         long maxResidual;
         BookMutation<O> fallback = BookMutation.none();
-        final Set<UUID> attributedOrders = new LinkedHashSet<>();
 
         void addEnvelope(long minDelta, long maxDelta) {
             minResidual += minDelta;

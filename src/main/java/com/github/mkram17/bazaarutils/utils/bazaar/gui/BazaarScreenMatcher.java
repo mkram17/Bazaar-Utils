@@ -15,10 +15,6 @@ public final class BazaarScreenMatcher {
         return ScreenMatcher.any(BazaarScreenType.class);
     }
 
-    public static ScreenMatcher<BazaarScreenType> of(BazaarScreenType first, BazaarScreenType... rest) {
-        return ScreenMatcher.of(BazaarScreenType.class, EnumSet.of(first, rest));
-    }
-
     /**
      * Matcher over an explicit list of screens. An empty array yields a matcher that matches
      * nothing, mirroring the empty-input guard on {@link ScreenMatcher#except(Enum[])} —
@@ -29,5 +25,9 @@ public final class BazaarScreenMatcher {
         if (types.length == 0) return ScreenMatcher.of(BazaarScreenType.class, EnumSet.noneOf(BazaarScreenType.class));
 
         return ScreenMatcher.of(BazaarScreenType.class, EnumSet.copyOf(Arrays.asList(types)));
+    }
+
+    public static ScreenMatcher<BazaarScreenType> of(BazaarScreenType first, BazaarScreenType... rest) {
+        return ScreenMatcher.of(BazaarScreenType.class, EnumSet.of(first, rest));
     }
 }

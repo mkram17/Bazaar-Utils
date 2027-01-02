@@ -6,9 +6,9 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 @FunctionalInterface
 public interface SlotProvider {
-    ItemStack getStack(int slotIndex, int selectedSlotIndex);
-
     default ItemStack getStack(int slotIndex) {
         return getStack(slotIndex, -1);
     }
+
+    ItemStack getStack(int slotIndex, int selectedSlotIndex);
 }

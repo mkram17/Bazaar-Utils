@@ -131,17 +131,17 @@ public final class BazaarChatDispatch {
         }
 
         public <E extends BazaarChatEvent> Builder on(
-                String firstToken,
                 Pattern pattern,
                 Function<ChatMatch, E> parser) {
-            byFirstToken.put(firstToken, new Entry(pattern, parser));
+            fallback.add(new Entry(pattern, parser));
             return this;
         }
 
         public <E extends BazaarChatEvent> Builder on(
+                String firstToken,
                 Pattern pattern,
                 Function<ChatMatch, E> parser) {
-            fallback.add(new Entry(pattern, parser));
+            byFirstToken.put(firstToken, new Entry(pattern, parser));
             return this;
         }
 

@@ -35,6 +35,10 @@ public final class ItemInfoFixtures {
         return itemStack(Items.PAPER, customName, loreLines);
     }
 
+    public static @NotNull ItemStack itemStack(@Nullable Component customName, @NotNull List<Component> loreLines) {
+        return itemStack(Items.PAPER, customName, loreLines);
+    }
+
     public static @NotNull ItemStack itemStack(
             @NotNull Item itemType,
             @Nullable String customName,
@@ -46,10 +50,6 @@ public final class ItemInfoFixtures {
         Component name = customName != null ? Component.literal(customName) : null;
 
         return itemStack(itemType, name, lines);
-    }
-
-    public static @NotNull ItemStack itemStack(@Nullable Component customName, @NotNull List<Component> loreLines) {
-        return itemStack(Items.PAPER, customName, loreLines);
     }
 
     public static @NotNull ItemStack itemStack(

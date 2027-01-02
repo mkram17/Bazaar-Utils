@@ -61,14 +61,6 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
             Logger delegate,
             String scope,
             boolean devEnvironment,
-            BooleanSupplier localPromotion) {
-        this(delegate, scope, devEnvironment, localPromotion, Ticker.systemTicker());
-    }
-
-    DefaultBazaarUtilsLogger(
-            Logger delegate,
-            String scope,
-            boolean devEnvironment,
             BooleanSupplier localPromotion,
             LongSupplier nanoClock) {
         this(delegate, scope, devEnvironment, localPromotion, new Ticker() {
@@ -92,6 +84,14 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
         this.localPromotion = localPromotion;
         this.ticker = ticker;
         this.throttle = new KeyedThrottle<>(MAX_DEDUP_KEYS, ticker);
+    }
+
+    DefaultBazaarUtilsLogger(
+            Logger delegate,
+            String scope,
+            boolean devEnvironment,
+            BooleanSupplier localPromotion) {
+        this(delegate, scope, devEnvironment, localPromotion, Ticker.systemTicker());
     }
 
     static Set<PromotedLogLevel> getPromotedLevels() {

@@ -22,10 +22,6 @@ public final class KeyedThrottle<K> {
     private final LongSupplier wallClockMs;
     private final LoadingCache<K, Slot> slots;
 
-    public KeyedThrottle(int maxKeys, Ticker ticker) {
-        this(maxKeys, ticker, System::currentTimeMillis);
-    }
-
     public KeyedThrottle(int maxKeys, Ticker ticker, LongSupplier wallClockMs) {
         if (maxKeys <= 0) {
             throw new IllegalArgumentException("KeyedThrottle maxKeys must be positive: " + maxKeys);
@@ -36,6 +32,10 @@ public final class KeyedThrottle<K> {
         this.slots = CacheBuilder.newBuilder()
                 .maximumSize(maxKeys)
                 .build(CacheLoader.from(ignored -> new Slot()));
+    }
+
+    public KeyedThrottle(int maxKeys, Ticker ticker) {
+        this(maxKeys, ticker, System::currentTimeMillis);
     }
 
     public static <K> KeyedThrottle<K> system(int maxKeys) {

@@ -66,19 +66,6 @@ public final class StackStateCache<T> {
         return resolved;
     }
 
-    public <C> Optional<T> get(@Nullable ItemStack stack, C context, BiFunction<ItemStack, C, Optional<T>> resolver) {
-        if (stack == null || stack.isEmpty()) return Optional.empty();
-
-        Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
-
-        Object stamp = generation.capture();
-        Optional<T> resolved = normalize(resolver.apply(stack, context));
-        cache.put(stack, new Entry<>(stamp, resolved));
-
-        return resolved;
-    }
-
     public Optional<T> get(@Nullable ItemStack stack, Supplier<Optional<T>> resolver) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
@@ -87,6 +74,19 @@ public final class StackStateCache<T> {
 
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.get());
+        cache.put(stack, new Entry<>(stamp, resolved));
+
+        return resolved;
+    }
+
+    public <C> Optional<T> get(@Nullable ItemStack stack, C context, BiFunction<ItemStack, C, Optional<T>> resolver) {
+        if (stack == null || stack.isEmpty()) return Optional.empty();
+
+        Entry<T> cached = cache.get(stack);
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
+
+        Object stamp = generation.capture();
+        Optional<T> resolved = normalize(resolver.apply(stack, context));
         cache.put(stack, new Entry<>(stamp, resolved));
 
         return resolved;

@@ -34,19 +34,19 @@ public final class BookFixtures {
 
     public static <O extends BazaarDataOrigin> @NotNull PriceLevel<O> level(
             double price,
+            @NotNull PriceLevel.Occupancy occupancy,
+            @NotNull O origin
+    ) {
+        return PriceLevel.of(price, occupancy, origin);
+    }
+
+    public static <O extends BazaarDataOrigin> @NotNull PriceLevel<O> level(
+            double price,
             long vol,
             int count,
             @NotNull O origin
     ) {
         return new PriceLevel<>(price, vol, count, origin);
-    }
-
-    public static <O extends BazaarDataOrigin> @NotNull PriceLevel<O> level(
-            double price,
-            @NotNull PriceLevel.Occupancy occupancy,
-            @NotNull O origin
-    ) {
-        return PriceLevel.of(price, occupancy, origin);
     }
 
     public static @NotNull PriceLevel.Occupancy occupancy(long totalVol, int count) {

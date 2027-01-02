@@ -39,12 +39,12 @@ public record DebugDumpTopic(
         return of(id(path), displayTitle, true);
     }
 
-    public static DebugDumpTopic of(String path, String displayTitle, boolean bundled) {
-        return of(id(path), displayTitle, bundled);
-    }
-
     public static DebugDumpTopic of(Identifier id, String displayTitle) {
         return of(id, displayTitle, true);
+    }
+
+    public static DebugDumpTopic of(String path, String displayTitle, boolean bundled) {
+        return of(id(path), displayTitle, bundled);
     }
 
     public static DebugDumpTopic of(Identifier id, String displayTitle, boolean bundled) {

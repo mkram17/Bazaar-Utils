@@ -560,10 +560,6 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
         private boolean stateEnabled = true;
         private int preloadMatchSlot = -1;
 
-        private TestSingleRestrictionHelper(String name, int safetyClicks, List<RestrictionControl<?>> rules) {
-            this(name, safetyClicks, rules, BazaarScreenMatcher.of(BazaarScreenType.MAIN_PAGE));
-        }
-
         private TestSingleRestrictionHelper(
                 String name,
                 int safetyClicks,
@@ -574,6 +570,10 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
             this.safetyClicks = safetyClicks;
             this.rules = rules;
             this.matcher = matcher;
+        }
+
+        private TestSingleRestrictionHelper(String name, int safetyClicks, List<RestrictionControl<?>> rules) {
+            this(name, safetyClicks, rules, BazaarScreenMatcher.of(BazaarScreenType.MAIN_PAGE));
         }
 
         @Override

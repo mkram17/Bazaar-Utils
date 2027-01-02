@@ -140,11 +140,11 @@ public final class NotificationRoute implements Describable {
 
     public static final class Builder {
         private final NotificationTopic topic;
+        private final EnumSet<NotificationBusType> enabledBuses = EnumSet.noneOf(NotificationBusType.class);
+        private final Map<BusPayload.Key<?>, NotificationCondition<?>> busConditions = new LinkedHashMap<>();
         private Object routeKey;
         private BatchPolicy batchPolicy = BatchPolicy.immediate();
-        private final EnumSet<NotificationBusType> enabledBuses = EnumSet.noneOf(NotificationBusType.class);
         private NotificationCondition<BusPayload> routeCondition;
-        private final Map<BusPayload.Key<?>, NotificationCondition<?>> busConditions = new LinkedHashMap<>();
 
         private Builder(NotificationTopic topic) {
             this.topic = topic;

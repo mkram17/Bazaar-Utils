@@ -47,18 +47,18 @@ public final class RequestFixtures {
     }
 
     public static @NotNull OrderRequest.Place placeReq(
+            @NotNull TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation,
+            long ts
+    ) {
+        return place(confirmation).at(ts).build();
+    }
+
+    public static @NotNull OrderRequest.Place placeReq(
             @NotNull UUID id,
             long ts,
             @NotNull TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation
     ) {
         return place(confirmation).id(id).at(ts).build();
-    }
-
-    public static @NotNull OrderRequest.Place placeReq(
-            @NotNull TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation,
-            long ts
-    ) {
-        return place(confirmation).at(ts).build();
     }
 
     public static @NotNull OrderRequest.Cancel cancelReq(@NotNull Order target, long ts) {

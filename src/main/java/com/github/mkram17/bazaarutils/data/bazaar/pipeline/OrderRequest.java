@@ -234,6 +234,17 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     && info.volume() == volume;
         }
 
+        /** Screen-side composer for an observed newly placed order matching a pending placement request. */
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Place<O> compose(Order placedOrder) {
+            if (!placedOrder.hasKnownPrice()) return new OrderDelta.Place<>(placedOrder, BookMutation.none());
+
+            var type = TransactionType.of(placedOrder.side(), TransactionType.Method.ORDER).getPriceType();
+            var mutation = BookMutation.<O>place(type, placedOrder.pricePerItem(), placedOrder.unfilledAmount())
+                    .then(BookMutation.walkUpTo(type.opposite(), placedOrder.filledAmount(), placedOrder.pricePerItem()));
+
+            return new OrderDelta.Place<>(placedOrder, mutation);
+        }
+
         /**
          * Composes the initial {@link OrderDelta.Place} for a new order, estimating any
          * immediate crossed fill against the opposite book side and composing the matching
@@ -284,17 +295,6 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     : BookMutation.none();
 
             return new OrderDelta.Place<>(order, mutation);
-        }
-
-        /** Screen-side composer for an observed newly placed order matching a pending placement request. */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Place<O> compose(Order placedOrder) {
-            if (!placedOrder.hasKnownPrice()) return new OrderDelta.Place<>(placedOrder, BookMutation.none());
-
-            var type = TransactionType.of(placedOrder.side(), TransactionType.Method.ORDER).getPriceType();
-            var mutation = BookMutation.<O>place(type, placedOrder.pricePerItem(), placedOrder.unfilledAmount())
-                    .then(BookMutation.walkUpTo(type.opposite(), placedOrder.filledAmount(), placedOrder.pricePerItem()));
-
-            return new OrderDelta.Place<>(placedOrder, mutation);
         }
     }
 

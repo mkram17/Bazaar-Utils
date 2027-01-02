@@ -93,15 +93,6 @@ public sealed interface ItemRef {
         return new ById(id);
     }
 
-    @SafeVarargs
-    static <S> ItemRef of(
-            ItemRef source,
-            Supplier<S> state,
-            StateItemGroup<S>... groups
-    ) {
-        return new Stateful<>(Optional.of(source), state, List.of(groups));
-    }
-
     static <S> ItemRef of(Supplier<S> state, StateItemGroup<S> group) {
         return Stateful.of(state, List.of(group));
     }
@@ -109,5 +100,14 @@ public sealed interface ItemRef {
     @SafeVarargs
     static <S> ItemRef of(Supplier<S> state, StateItemGroup<S>... groups) {
         return Stateful.of(state, List.of(groups));
+    }
+
+    @SafeVarargs
+    static <S> ItemRef of(
+            ItemRef source,
+            Supplier<S> state,
+            StateItemGroup<S>... groups
+    ) {
+        return new Stateful<>(Optional.of(source), state, List.of(groups));
     }
 }

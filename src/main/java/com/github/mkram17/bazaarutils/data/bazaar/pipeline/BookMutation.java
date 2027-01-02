@@ -479,16 +479,16 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
         return new Splice<>(type, levels, null);
     }
 
+    /** @see #splice(PriceType, List) */
+    static <O extends BazaarDataOrigin.Snapshot> BookMutation<O> splice(TransactionType transaction, List<PriceLevel<O>> levels) {
+        return splice(transaction.getPriceType(), levels, null);
+    }
+
     static <O extends BazaarDataOrigin.Snapshot> BookMutation<O> splice(
             PriceType type,
             List<PriceLevel<O>> levels,
             ProductData.@Nullable Summary summary) {
         return new Splice<>(type, levels, summary);
-    }
-
-    /** @see #splice(PriceType, List) */
-    static <O extends BazaarDataOrigin.Snapshot> BookMutation<O> splice(TransactionType transaction, List<PriceLevel<O>> levels) {
-        return splice(transaction.getPriceType(), levels, null);
     }
 
     static <O extends BazaarDataOrigin.UserPositionEvent> BookMutation<O> reconcile(
@@ -532,6 +532,11 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             }
         }
 
+        /** @see #observe(PriceType, double) */
+        public LevelObservation observe(PriceGroup group) {
+            return observe(group.type(), group.price());
+        }
+
         public LevelObservation observe(PriceType type, double price) {
             if (book == null) return LevelObservation.Unknown.INSTANCE;
 
@@ -539,11 +544,6 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             if (level != null) return new LevelObservation.Present(level);
 
             return covers(type, price) ? LevelObservation.ProvenAbsent.INSTANCE : LevelObservation.Unknown.INSTANCE;
-        }
-
-        /** @see #observe(PriceType, double) */
-        public LevelObservation observe(PriceGroup group) {
-            return observe(group.type(), group.price());
         }
 
         public static MutationOutcome of(@Nullable ProductBook book) {
@@ -622,14 +622,14 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             return hasEvictions() || !touchedLevels.isEmpty();
         }
 
-        /** Whether any accumulated eviction claim proves {@code price} absent on {@code type}'s side. */
-        public boolean covers(PriceType type, double price) {
-            return (type == PriceType.INSTABUY ? instabuyCoverage : instasellCoverage).covers(type, price);
-        }
-
         /** @see #covers(PriceType, double) */
         public boolean covers(PriceGroup group) {
             return covers(group.type(), group.price());
+        }
+
+        /** Whether any accumulated eviction claim proves {@code price} absent on {@code type}'s side. */
+        public boolean covers(PriceType type, double price) {
+            return (type == PriceType.INSTABUY ? instabuyCoverage : instasellCoverage).covers(type, price);
         }
 
         /** Whether this outcome either covers {@code group} or directly mutated it for fill inference. */

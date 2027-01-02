@@ -45,6 +45,11 @@ public final class UpdateHttpClient {
         this(() -> defaultUserAgent(VersionSupport.Installation.current().modVersion().getFriendlyString()));
     }
 
+    UpdateHttpClient(HttpClient client, String userAgent) {
+        this.userAgentSupplier = () -> userAgent;
+        this.client = client;
+    }
+
     UpdateHttpClient(String userAgent) {
         this(() -> userAgent);
     }
@@ -52,11 +57,6 @@ public final class UpdateHttpClient {
     private UpdateHttpClient(Supplier<String> userAgentSupplier) {
         this.userAgentSupplier = userAgentSupplier;
         this.client = null;
-    }
-
-    UpdateHttpClient(HttpClient client, String userAgent) {
-        this.userAgentSupplier = () -> userAgent;
-        this.client = client;
     }
 
     private HttpClient client() {
