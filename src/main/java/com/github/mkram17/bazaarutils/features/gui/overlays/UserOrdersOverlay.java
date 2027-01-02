@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
@@ -187,7 +188,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         MutableComponent line = Component.literal(buying ? "BUY " : "SELL ")
                 .withStyle(buying ? ChatFormatting.GREEN : ChatFormatting.GOLD);
 
-        line.append(Component.literal(String.format("%,d", order.originalAmount()) + "x ").withStyle(ChatFormatting.DARK_GRAY));
+        line.append(Component.literal(String.format(Locale.US, "%,d", order.originalAmount()) + "x ").withStyle(ChatFormatting.DARK_GRAY));
 
         String name = ProductInfo.fromProductId(order.productId()).map(ProductInfo::getName).orElse(order.productId());
         line.append(Component.literal(shorten(name)).setStyle(styleOf(tracked)));
