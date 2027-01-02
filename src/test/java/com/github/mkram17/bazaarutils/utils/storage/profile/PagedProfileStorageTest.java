@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
+import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.io.JsonIO;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -57,9 +59,13 @@ class PagedProfileStorageTest {
 
     @Order(1)
     @RegisterExtension
-    final FabricRuntimeFixture fabricRuntime = FabricRuntimeFixture.extension();
+    final DirectWorkerExecutorFixture workerExecutor = DirectWorkerExecutorFixture.extension();
 
     @Order(2)
+    @RegisterExtension
+    final FabricRuntimeFixture fabricRuntime = FabricRuntimeFixture.extension();
+
+    @Order(3)
     @RegisterExtension
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 
@@ -140,23 +146,11 @@ class PagedProfileStorageTest {
         }
 
         @Test
-        @DisplayName("editIfChanged and replaceIfChanged mark dirty only when state actually changes")
+        @DisplayName("replaceIfChanged marks dirty only when state actually changes")
         void conditionalMutationsOnlyPersistWhenChanged() {
             String fileName = uniqueFileName("conditional_mutations");
-            ProfileIdentity unchangedEditId = newIdentity("Apple");
-            ProfileIdentity changedEditId = newIdentity("Banana");
             ProfileIdentity unchangedReplaceId = newIdentity("Cherry");
             ProfileIdentity changedReplaceId = newIdentity("Date");
-
-            var listStorage = new PagedProfileStorage<List<String>>(
-                    0, fileName + "_list", ArrayList::new, ignoredVersion -> LIST_CODEC, LAZY_QUARANTINE);
-
-            assertFalse(listStorage.editIfChanged(unchangedEditId, entries -> false));
-            assertTrue(listStorage.editIfChanged(changedEditId, entries -> entries.add("mutated")));
-            listStorage.flushNow();
-
-            assertFalse(Files.exists(storagePath(unchangedEditId, fileName + "_list")));
-            assertTrue(Files.exists(storagePath(changedEditId, fileName + "_list")));
 
             var recordStorage = new PagedProfileStorage<>(
                     0,
@@ -167,7 +161,7 @@ class PagedProfileStorageTest {
 
             assertFalse(recordStorage.replaceIfChanged(unchangedReplaceId, current -> new CounterRecord("init", 0)));
             assertTrue(recordStorage.replaceIfChanged(changedReplaceId, current -> new CounterRecord("next", current.count() + 1)));
-            recordStorage.flushNow();
+            recordStorage.flush();
 
             assertFalse(Files.exists(storagePath(unchangedReplaceId, fileName + "_rec")));
             assertTrue(Files.exists(storagePath(changedReplaceId, fileName + "_rec")));
@@ -209,7 +203,7 @@ class PagedProfileStorageTest {
     @DisplayName("Bounded retention eviction and global flush")
     class BoundedEvictionAndFlushing {
         @Test
-        @DisplayName("Bounded retention flushes dirty entry synchronously to disk when evicted by capacity")
+        @DisplayName("Bounded retention stages and flushes evicted dirty entry without losing state")
         void boundedRetentionFlushesDirtyEntryOnEviction() {
             String fileName = uniqueFileName("bounded_eviction");
             ProfileIdentity first = newIdentity("First");
@@ -220,13 +214,16 @@ class PagedProfileStorageTest {
             var storage = new PagedProfileStorage<>(
                     0, fileName, () -> new CounterRecord("default", 0), ignoredVersion -> COUNTER_CODEC, boundedPolicy);
 
+            workerExecutor.deferIo(true);
             storage.set(first, new CounterRecord("evicted-value", 99));
             assertFalse(Files.exists(storagePath(first, fileName)));
 
             storage.set(second, new CounterRecord("resident-value", 1));
 
-            assertTrue(Files.exists(storagePath(first, fileName)), "Evicted dirty entry must flush synchronously");
+            // Even before the async I/O lane drains, read-through pending preserves the evicted dirty value.
             assertEquals(new CounterRecord("evicted-value", 99), storage.get(first));
+            workerExecutor.runIoQueue();
+            assertTrue(Files.exists(storagePath(first, fileName)), "Evicted dirty entry must flush to disk");
         }
 
         @Test
@@ -255,7 +252,7 @@ class PagedProfileStorageTest {
     @DisplayName("Schema migration and corruption handling")
     class MigrationAndCorruptionPolicies {
         @Test
-        @DisplayName("Migrates older version on load and re-writes current schema on flushNow")
+        @DisplayName("Migrates older version on load and re-writes current schema on flush")
         void migratesOlderVersionAndPersistsOnFlush() throws IOException {
             String fileName = uniqueFileName("paged_migration");
             ProfileIdentity identity = newIdentity("Migrated");
@@ -272,7 +269,7 @@ class PagedProfileStorageTest {
 
             assertEquals(new CounterRecord("v0-tag-v1", 5), storage.get(identity));
 
-            storage.flushNow();
+            storage.flush();
             var reRead = JsonIO.readAndMigrate(path, 1, PagedProfileStorageTest::versionedCodec);
             assertFalse(reRead.migrated());
             assertEquals(new CounterRecord("v0-tag-v1", 5), reRead.value());

@@ -1,36 +1,43 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
+import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
-import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
-import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
-import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.io.AsyncWriter;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.io.JsonIO;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
-import com.google.common.cache.*;
+import com.google.common.cache.CacheBuilder;
+import com.google.common.cache.CacheLoader;
+import com.google.common.cache.LoadingCache;
+import com.google.common.cache.RemovalCause;
+import com.google.common.cache.RemovalListener;
 import com.google.common.util.concurrent.Striped;
 import com.mojang.serialization.Codec;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
-import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.*;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.Lock;
-import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -38,38 +45,26 @@ import java.util.stream.Stream;
 
 /**
  * Generic per-(player, profile) storage engine backed by a Guava {@link LoadingCache} and
- * one JSON file per identity on disk.
+ * {@link AsyncWriter} with one JSON file per identity on disk.
  *
- * <p>Reads are cache-first, loading from disk on first touch per identity. Writes are
- * deferred: {@link #set}/{@link #edit}/{@link #editIfChanged}/{@link #replaceIfChanged}
- * mark the identity dirty and leave the actual disk write to {@link #flushNow}, called
- * every 5 seconds by {@link Listener} across every live instance, on client shutdown via
- * {@link #ON_STOPPING}, or immediately if a dirty entry is evicted
- * from the cache before that.
- *
- * <p>Every flush — periodic, shutdown, or eviction-triggered — runs SYNCHRONOUSLY while
- * holding the identity's striped lock so encoding can never race with in-place mutation.
+ * <p>Reads are cache-first, falling through {@link AsyncWriter#readThroughPending(Path)}
+ * before touching disk so evicted dirty entries never lose state. Writes stage immutable
+ * references in O(1) into {@link AsyncWriter} without holding locks during JSON encoding
+ * or disk I/O, and drain synchronously on client shutdown via {@link #ON_STOPPING}.
  *
  * <p>Each file records its own schema version and is migrated forward one step at a time on
- * load via {@link JsonIO#readAndMigrate}. Corrupted or future-version files are
- * handled per {@link StoragePolicy.CorruptionPolicy}.
+ * load via {@link JsonIO#readAndMigrate}. Corrupted or future-version files are handled per
+ * {@link StoragePolicy.CorruptionPolicy}.
  */
 @NullMarked
 public final class PagedProfileStorage<T> implements FlushableIO {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PagedProfileStorage.class);
-    private final ErrorSource.Scope errors =
-            ErrorSource.scopeIds("storage/profile/paged", DebugDumpTopic.id("data/profile"));
+
+    private static final ErrorSource.Scope ERRORS = ErrorSource.scopeIds("storage/profile/paged", DebugDumpTopic.id("data/profile"));
+
+    private static final Duration DRAIN_TIMEOUT = Duration.ofSeconds(5);
 
     private static final Set<PagedProfileStorage<?>> INSTANCES = ConcurrentHashMap.newKeySet();
-
-    @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
-    public static final class Listener {
-        @Subscription
-        @TimePassed(duration = "5s")
-        private void onTick(TickEvent ignored) {
-            flushAll();
-        }
-    }
 
     @FlushableIO.Managed
     public static final FlushableIO ON_STOPPING = FlushableIO.of("PagedProfileStorage", PagedProfileStorage::flushAll);
@@ -80,9 +75,13 @@ public final class PagedProfileStorage<T> implements FlushableIO {
     private final Function<Integer, Codec<T>> codec;
     private final StoragePolicy policy;
 
+    private final AsyncWriter<T> writer;
+
     private final LoadingCache<ProfileIdentity, T> cache;
+
     private final Set<ProfileIdentity> knownIdentities = ConcurrentHashMap.newKeySet();
-    private final Set<ProfileIdentity> dirty = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<ProfileIdentity, CompletableFuture<@Nullable Void>> inflightPrefetches = new ConcurrentHashMap<>();
+
     private final Striped<Lock> locks = Striped.lock(64);
 
     /**
@@ -91,9 +90,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      * @param fileName     the JSON file name (without extension) written under each
      *                     identity's own directory
      * @param defaultValue supplies a fresh value for an identity with no persisted file, or
-     *                     one that failed to load under quarantine policy. If {@code T} is a
-     *                     mutable collection, this MUST supply a genuinely mutable instance
-     *                     (e.g. {@code ArrayList::new}, never {@code List::of}).
+     *                     one that failed to load under quarantine policy
      * @param codec        the {@link Codec} for a given schema version, used both to read
      *                     an existing file at its recorded version and to write at {@code version}
      * @param policy       retention, load timing, and corruption handling for this instance
@@ -105,69 +102,18 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         this.defaultValue = defaultValue;
         this.codec = codec;
         this.policy = policy;
-
-        RemovalListener<ProfileIdentity, T> removalListener = notification -> {
-            // A REPLACED cause fires on every ordinary update() too — the old value is
-            // being swapped for a newer one already in the cache, not lost. Only SIZE
-            // (capacity eviction) or EXPLICIT genuinely removes a value with nothing
-            // to replace it.
-            var cause = notification.getCause();
-            if (cause != RemovalCause.SIZE && cause != RemovalCause.EXPLICIT) return;
-
-            var identity = notification.getKey();
-            var value = notification.getValue();
-            if (identity == null || value == null) return;
-
-            Lock lock = locks.get(identity);
-            lock.lock();
-            try {
-                if (dirty.contains(identity) && saveToSystem(identity, value)) {
-                    dirty.remove(identity);
-                }
-            } finally {
-                lock.unlock();
-            }
-        };
-
-        CacheBuilder<ProfileIdentity, T> builder = CacheBuilder.newBuilder().removalListener(removalListener);
-        if (policy.retention() instanceof StoragePolicy.RetentionPolicy.Bounded(long maxEntries)) {
-            builder.maximumSize(maxEntries);
-        }
-
-        this.cache = builder.build(new CacheLoader<>() {
-            @Override
-            public T load(ProfileIdentity identity) {
-                return loadFromDisk(identity);
-            }
-        });
-
+        this.writer = JsonIO.asyncVersionedWriter(
+                version,
+                codec.apply(version),
+                path -> LOG.debug("Saved {} at {}", fileName, path),
+                this::reportSaveFailure
+        );
+        this.cache = buildCache();
         this.knownIdentities.addAll(scanDiskKeys());
         INSTANCES.add(this);
 
         if (policy.load() == StoragePolicy.LoadPolicy.EAGER) {
-            CompletableFuture.runAsync(() -> {
-                for (var identity : Set.copyOf(knownIdentities)) {
-                    try {
-                        cache.getUnchecked(identity);
-                    } catch (Exception exception) {
-                        if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST
-                                && exception.getCause() instanceof IllegalStateException) {
-                            LOG.debug("Skipping duplicate error banner for FAIL_FAST warm failure on {} ({})", fileName, identity);
-
-                            continue;
-                        }
-
-                        PlayerChat.error(
-                                LOG,
-                                errors.of("warm"),
-                                "Failed to load " + fileName + " for profile " + identity,
-                                exception,
-                                ErrorReport.create()
-                                        .field("fileName", fileName)
-                                        .field("identity", identity.toString()));
-                    }
-                }
-            });
+            warmEagerly();
         }
     }
 
@@ -176,29 +122,73 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         this(0, fileName, defaultValue, ignoredVersion -> codec, StoragePolicy.DEFAULT);
     }
 
+    // ── Public API ────────────────────────────────────────────────────────────
+
     @Override
     public String ioName() {
         return fileName;
     }
 
+    /** Synchronously drains every staged and in-flight write for this instance to disk. */
     @Override
     public void flush() {
-        flushNow();
+        writer.drainSync(DRAIN_TIMEOUT);
     }
 
-    /** Flushes every live instance's dirty entries. Synchronous — see the class doc for why. */
+    /** Synchronously drains all live instances' staged and in-flight writes. */
     public static void flushAll() {
         for (var instance : List.copyOf(INSTANCES)) instance.flush();
     }
 
     /** Returns the currently cached value for {@code identity} without triggering disk I/O or mutation. */
     public Optional<T> peek(ProfileIdentity identity) {
-        return Optional.ofNullable(cache.getIfPresent(identity));
+        T cached = cache.getIfPresent(identity);
+        if (cached != null) return Optional.of(cached);
+
+        return writer.peekPending(pathFor(identity));
+    }
+
+    /**
+     * Non-blocking lookup for UI/Render-thread readers: returns immediately if {@code identity}
+     * is cached or has a pending staged snapshot; otherwise schedules a single-flight background
+     * load on {@link BazaarUtilsWorkerExecutor#io()} that populates the cache asynchronously.
+     */
+    public Optional<T> peekOrPrefetch(ProfileIdentity identity) {
+        Optional<T> present = peek(identity);
+        if (present.isPresent()) return present;
+
+        knownIdentities.add(identity);
+
+        CompletableFuture<@Nullable Void> marker = new CompletableFuture<>();
+        if (inflightPrefetches.putIfAbsent(identity, marker) != null) {
+            return Optional.empty();
+        }
+
+        try {
+            BazaarUtilsWorkerExecutor.io().execute(() -> {
+                try {
+                    cache.getUnchecked(identity);
+                } catch (Exception exception) {
+                    LOG.warn("Failed to prefetch {} for {}", fileName, identity, exception);
+                } finally {
+                    inflightPrefetches.remove(identity, marker);
+                    marker.complete(null);
+                }
+            });
+        } catch (RuntimeException rejection) {
+            inflightPrefetches.remove(identity, marker);
+            marker.complete(null);
+
+            throw rejection;
+        }
+
+        return Optional.empty();
     }
 
     /** Returns the value for {@code identity}, loading from disk if not yet cached. */
     public T get(ProfileIdentity identity) {
         knownIdentities.add(identity);
+
         return cache.getUnchecked(identity);
     }
 
@@ -224,50 +214,33 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         return Set.copyOf(knownIdentities);
     }
 
-    /** Replaces this identity's value outright, unconditionally marking it dirty. */
+    /** Replaces this identity's value outright and stages an async write. */
     public void set(ProfileIdentity identity, T value) {
         Lock lock = locks.get(identity);
         lock.lock();
+
         try {
-            knownIdentities.add(identity);
-            cache.put(identity, value);
-            dirty.add(identity);
+            commit(identity, value);
         } finally {
             lock.unlock();
         }
     }
 
     /**
-     * Loads (if absent) this identity's value and hands it to {@code modifier} for IN-PLACE
-     * mutation, then unconditionally marks it dirty.
+     * Atomically computes and commits a replacement value for {@code identity} under its
+     * per-identity lock and staging an async write.
      */
-    public void edit(ProfileIdentity identity, Consumer<T> modifier) {
+    public T replace(ProfileIdentity identity, UnaryOperator<T> updater) {
         Lock lock = locks.get(identity);
         lock.lock();
+
         try {
             knownIdentities.add(identity);
-            T current = cache.getUnchecked(identity);
-            modifier.accept(current);
-            dirty.add(identity);
-        } finally {
-            lock.unlock();
-        }
-    }
 
-    /**
-     * Loads (if absent) this identity's value and hands it to {@code modifier} for conditional
-     * in-place mutation, marking the identity dirty only when {@code modifier} returns {@code true}.
-     */
-    public boolean editIfChanged(ProfileIdentity identity, Predicate<T> modifier) {
-        Lock lock = locks.get(identity);
-        lock.lock();
-        try {
-            knownIdentities.add(identity);
-            T current = cache.getUnchecked(identity);
-            if (!modifier.test(current)) return false;
+            T next = updater.apply(cache.getUnchecked(identity));
+            commit(identity, next);
 
-            dirty.add(identity);
-            return true;
+            return next;
         } finally {
             lock.unlock();
         }
@@ -275,24 +248,88 @@ public final class PagedProfileStorage<T> implements FlushableIO {
 
     /**
      * Atomically computes a replacement value for {@code identity} under its per-identity lock,
-     * updating the cache and marking dirty only if the returned value differs from the prior one
-     * per {@link Objects#equals}. Ideal for immutable {@code record} values.
+     * updating the cache and staging an async write only if the returned
+     * value differs from the prior one per {@link Objects#equals}. Ideal for immutable values.
      */
     public boolean replaceIfChanged(ProfileIdentity identity, UnaryOperator<T> updater) {
         Lock lock = locks.get(identity);
         lock.lock();
+
         try {
             knownIdentities.add(identity);
+
             T current = cache.getUnchecked(identity);
             T next = updater.apply(current);
             if (Objects.equals(current, next)) return false;
 
-            cache.put(identity, next);
-            dirty.add(identity);
+            commit(identity, next);
+
             return true;
         } finally {
             lock.unlock();
         }
+    }
+
+    // ── Internal Helpers ──────────────────────────────────────────────────────
+
+    private void commit(ProfileIdentity identity, T value) {
+        knownIdentities.add(identity);
+        cache.put(identity, value);
+        writer.stage(pathFor(identity), value);
+    }
+
+    private LoadingCache<ProfileIdentity, T> buildCache() {
+        RemovalListener<ProfileIdentity, T> removalListener = notification -> {
+            var cause = notification.getCause();
+            if (cause != RemovalCause.SIZE && cause != RemovalCause.EXPLICIT) return;
+
+            var identity = notification.getKey();
+            if (identity == null || notification.getValue() == null) return;
+
+            Path path = pathFor(identity);
+            if (writer.peekPending(path).isPresent()) {
+                // Flush the already-staged latest dirty snapshot off-thread so Bounded eviction
+                // never drops dirty state or clobbers a newer staged snapshot.
+                writer.flushPath(path);
+            }
+        };
+
+        CacheBuilder<ProfileIdentity, T> builder = CacheBuilder.newBuilder().removalListener(removalListener);
+        if (policy.retention() instanceof StoragePolicy.RetentionPolicy.Bounded(long maxEntries)) {
+            builder.maximumSize(maxEntries);
+        }
+
+        return builder.build(new CacheLoader<>() {
+            @Override
+            public T load(ProfileIdentity identity) {
+                return loadFromDisk(identity);
+            }
+        });
+    }
+
+    private void warmEagerly() {
+        CompletableFuture.runAsync(() -> {
+            for (var identity : Set.copyOf(knownIdentities)) {
+                try {
+                    cache.getUnchecked(identity);
+                } catch (Exception exception) {
+                    if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST && exception.getCause() instanceof IllegalStateException) {
+                        LOG.debug("Skipping duplicate error banner for FAIL_FAST warm failure on {} ({})", fileName, identity);
+
+                        continue;
+                    }
+
+                    PlayerChat.error(
+                            LOG,
+                            ERRORS.of("warm"),
+                            "Failed to load " + fileName + " for profile " + identity,
+                            exception,
+                            ErrorReport.create()
+                                    .field("fileName", fileName)
+                                    .field("identity", identity.toString()));
+                }
+            }
+        }, BazaarUtilsWorkerExecutor.io());
     }
 
     /** Walks the storage directory once at startup to discover all persisted identities for {@link #fileName}. */
@@ -306,7 +343,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         } catch (IOException exception) {
             PlayerChat.errorSilent(
                     LOG,
-                    errors.of("scan").with(fileName),
+                    ERRORS.of("scan").with(fileName),
                     "Failed to list known identities for " + fileName,
                     exception,
                     ErrorReport.create()
@@ -336,6 +373,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
                     .toList().stream();
         } catch (IOException exception) {
             LOG.warn("Failed to list profiles in {} for {}", playerDir, fileName, exception);
+
             return Stream.empty();
         }
     }
@@ -349,23 +387,30 @@ public final class PagedProfileStorage<T> implements FlushableIO {
     }
 
     /**
-     * Reads and decodes the file for {@code identity}, or returns a fresh default when no
-     * file exists. A read, decode, or future-version failure is handled per
-     * {@link StoragePolicy.CorruptionPolicy}.
+     * Reads through any staged/in-flight write first, then reads and decodes the file for
+     * {@code identity}, or returns a fresh default when no file exists.
      */
     private T loadFromDisk(ProfileIdentity identity) {
         Path path = pathFor(identity);
+
+        Optional<T> pending = writer.readThroughPending(path);
+        if (pending.isPresent()) {
+            return pending.get();
+        }
+
         if (!Files.exists(path)) return defaultValue.get();
 
         try {
             var result = JsonIO.readAndMigrate(path, version, codec);
-            if (result.migrated()) dirty.add(identity);
+            if (result.migrated()) {
+                writer.stage(path, result.value());
+            }
 
             return result.value();
         } catch (Exception exception) {
             PlayerChat.error(
                     LOG,
-                    errors.of("load"),
+                    ERRORS.of("load"),
                     "Failed to load " + fileName + " for profile " + identity,
                     exception,
                     ErrorReport.create()
@@ -376,53 +421,15 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         }
     }
 
-    /**
-     * Writes every currently-dirty identity for this instance to disk, synchronously under
-     * each identity's lock, clearing the dirty flag only when persistence succeeds.
-     */
-    public void flushNow() {
-        for (var identity : Set.copyOf(dirty)) {
-            Lock lock = locks.get(identity);
-            lock.lock();
-            try {
-                if (!dirty.contains(identity)) continue;
-
-                T value = cache.getIfPresent(identity);
-                if (value == null) {
-                    dirty.remove(identity);
-                    continue;
-                }
-
-                if (saveToSystem(identity, value)) {
-                    dirty.remove(identity);
-                }
-            } finally {
-                lock.unlock();
-            }
-        }
-    }
-
-    private boolean saveToSystem(ProfileIdentity identity, T value) {
-        Path path = pathFor(identity);
-
-        try {
-            JsonIO.writeAtomic(path, version, codec.apply(version), value);
-            LOG.debug("Saved {} for {}", fileName, identity);
-
-            return true;
-        } catch (Exception exception) {
-            PlayerChat.errorThrottled(
-                    LOG,
-                    errors.of("save").with(fileName, identity.toString()),
-                    Duration.ofSeconds(60),
-                    "Failed to write " + fileName + " for " + identity + " — your progress may not be saved",
-                    exception,
-                    ErrorReport.create()
-                            .field("fileName", fileName)
-                            .field("identity", identity.toString())
-                            .field("path", path));
-
-            return false;
-        }
+    private void reportSaveFailure(Path path, Exception exception) {
+        PlayerChat.errorThrottled(
+                LOG,
+                ERRORS.of("save").with(fileName, path.toString()),
+                Duration.ofSeconds(60),
+                "Failed to write " + fileName + " — your progress may not be saved",
+                exception,
+                ErrorReport.create()
+                        .field("fileName", fileName)
+                        .field("path", path));
     }
 }

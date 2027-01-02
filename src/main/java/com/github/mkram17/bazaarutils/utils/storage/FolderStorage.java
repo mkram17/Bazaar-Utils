@@ -3,7 +3,9 @@ package com.github.mkram17.bazaarutils.utils.storage;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
+import com.github.mkram17.bazaarutils.utils.io.AsyncWriter;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
@@ -13,33 +15,61 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
- * Folder-backed JSON storage managing one {@link DataStorage} per {@code <id>.json} file
- * under {@link DataStorage#DEFAULT_PATH}{@code /<folder>/}.
+ * Folder-backed versioned JSON storage backed by a single path-keyed {@link AsyncWriter},
+ * storing one {@code <id>.json} file per entry under {@link DataStorage#DEFAULT_PATH}{@code /<folder>/}.
+ *
+ * <p>Writes stage immutable snapshots in O(1) for debounced off-thread persistence and drain
+ * synchronously at client shutdown via {@link #ON_STOPPING} ({@code Priority.NORMAL}).
  */
 @NullMarked
 public class FolderStorage<T> implements FlushableIO {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FolderStorage.class);
-    private final ErrorSource.Scope errors = ErrorSource.scope("storage/folder");
+
+    private static final ErrorSource.Scope ERRORS = ErrorSource.scope("storage/folder");
+
+    private static final Duration DRAIN_TIMEOUT = Duration.ofSeconds(5);
+
+    private static final Set<FolderStorage<?>> INSTANCES = ConcurrentHashMap.newKeySet();
+
+    @FlushableIO.Managed
+    public static final FlushableIO ON_STOPPING = FlushableIO.of("FolderStorage", FolderStorage::flushAll);
 
     private final int version;
     private final String folder;
     private final Function<Integer, Codec<T>> codec;
-    private final Map<String, DataStorage<T>> storages = new LinkedHashMap<>();
     private final Path folderPath;
+    private final AsyncWriter<T> writer;
+
+    private final Object entriesLock = new Object();
+    private final Map<String, T> entries = new LinkedHashMap<>();
 
     public FolderStorage(int version, String folder, Function<Integer, Codec<T>> codec) {
         this.version = version;
         this.folder = folder;
         this.codec = codec;
         this.folderPath = DataStorage.DEFAULT_PATH.resolve(folder);
+        this.writer = JsonIO.asyncVersionedWriter(
+                version,
+                codec.apply(version),
+                savedPath -> LOG.debug("Saved {} (v{})", DataStorage.DEFAULT_PATH.relativize(savedPath), version),
+                this::reportSaveFailure
+        );
         load();
+        INSTANCES.add(this);
     }
 
     public FolderStorage(int version, String folder, Codec<T> codec) {
@@ -57,7 +87,14 @@ public class FolderStorage<T> implements FlushableIO {
 
     @Override
     public void flush() {
-        storages.values().forEach(DataStorage::flush);
+        writer.drainSync(DRAIN_TIMEOUT);
+    }
+
+    /** Synchronously drains all live {@link FolderStorage} instances to disk. */
+    public static void flushAll() {
+        for (FolderStorage<?> storage : List.copyOf(INSTANCES)) {
+            storage.flush();
+        }
     }
 
     public void add(T value) {
@@ -65,40 +102,73 @@ public class FolderStorage<T> implements FlushableIO {
     }
 
     public void set(String id, T value) {
-        // computeIfAbsent only seeds brand-new entries — existing entries keep whatever was
-        // loaded from disk, so set(value) must still run afterwards.
-        storages.computeIfAbsent(id, ignoredKey -> new DataStorage<>(
-                version,
-                () -> value,
-                folder + "/" + id,
-                codec
-        )).set(value);
+        synchronized (entriesLock) {
+            entries.put(id, value);
+            writer.stage(pathFor(id), value);
+        }
+    }
+
+    public T replace(String id, Supplier<T> defaultValue, UnaryOperator<T> updater) {
+        synchronized (entriesLock) {
+            T current = entries.get(id);
+            T next = updater.apply(current != null ? current : defaultValue.get());
+            entries.put(id, next);
+            writer.stage(pathFor(id), next);
+
+            return next;
+        }
+    }
+
+    public boolean replaceIfChanged(String id, Supplier<T> defaultValue, UnaryOperator<T> updater) {
+        synchronized (entriesLock) {
+            T current = entries.get(id);
+            T base = current != null ? current : defaultValue.get();
+            T next = updater.apply(base);
+            if (current != null && Objects.equals(current, next)) return false;
+
+            entries.put(id, next);
+            writer.stage(pathFor(id), next);
+
+            return true;
+        }
     }
 
     public @Nullable T get(String id) {
-        DataStorage<T> storage = storages.get(id);
-        return storage != null ? storage.get() : null;
+        synchronized (entriesLock) {
+            return entries.get(id);
+        }
     }
 
     public void remove(String id) {
-        DataStorage<T> storage = storages.remove(id);
-        if (storage != null) storage.delete();
+        synchronized (entriesLock) {
+            if (entries.remove(id) == null) return;
+
+            writer.delete(pathFor(id));
+        }
     }
 
     public Map<String, T> getAll() {
-        Map<String, T> result = new LinkedHashMap<>();
-        storages.forEach((key, storage) -> result.put(key, storage.get()));
-        return Collections.unmodifiableMap(result);
+        synchronized (entriesLock) {
+            return Collections.unmodifiableMap(new LinkedHashMap<>(entries));
+        }
     }
 
     public boolean contains(String id) {
-        return storages.containsKey(id);
+        synchronized (entriesLock) {
+            return entries.containsKey(id);
+        }
     }
 
     public void refresh() {
-        storages.values().forEach(DataStorage::cancelPendingSave);
-        storages.clear();
-        load();
+        synchronized (entriesLock) {
+            writer.cancelAll();
+            entries.clear();
+            load();
+        }
+    }
+
+    private Path pathFor(String id) {
+        return FileIO.Format.JSON.resolve(folderPath, id);
     }
 
     private void load() {
@@ -107,7 +177,7 @@ public class FolderStorage<T> implements FlushableIO {
         } catch (IOException e) {
             PlayerChat.error(
                     LOG,
-                    errors.of("mkdir").with(folder),
+                    ERRORS.of("mkdir").with(folder),
                     "Failed to create folder storage directory for " + folder,
                     e,
                     ErrorReport.create()
@@ -118,16 +188,11 @@ public class FolderStorage<T> implements FlushableIO {
 
         try (Stream<Path> files = Files.list(folderPath)) {
             files.filter(Files::isRegularFile)
-                    .forEach(file -> FileIO.Format.JSON.stripExtension(file).ifPresent(id -> {
-                        DataStorage<T> loaded = DataStorage.loadExisting(version, folder + "/" + id, codec);
-                        if (loaded != null) {
-                            storages.put(id, loaded);
-                        }
-                    }));
+                    .forEach(file -> FileIO.Format.JSON.stripExtension(file).ifPresent(id -> loadEntry(id, file)));
         } catch (IOException exception) {
             PlayerChat.error(
                     LOG,
-                    errors.of("list").with(folder),
+                    ERRORS.of("list").with(folder),
                     "Failed to list folder storage directory for " + folder,
                     exception,
                     ErrorReport.create()
@@ -136,6 +201,41 @@ public class FolderStorage<T> implements FlushableIO {
             return;
         }
 
-        LOG.debug("Loaded folder={} entries={}", folder, storages.size());
+        LOG.debug("Loaded folder={} entries={}", folder, entries.size());
+    }
+
+    private void loadEntry(String id, Path file) {
+        try {
+            var result = JsonIO.readAndMigrate(file, version, codec);
+            entries.put(id, result.value());
+            if (result.migrated()) {
+                writer.stage(file, result.value());
+            }
+        } catch (Exception e) {
+            String relPath = DataStorage.DEFAULT_PATH.relativize(file).toString();
+            PlayerChat.error(
+                    LOG,
+                    ERRORS.of("load"),
+                    "Failed to load " + relPath + ", ignoring corrupt file",
+                    e,
+                    ErrorReport.create()
+                            .field("folder", folder)
+                            .field("path", relPath));
+            FileIO.quarantineFile(file);
+        }
+    }
+
+    private void reportSaveFailure(Path failedPath, Exception exception) {
+        Path relPath = DataStorage.DEFAULT_PATH.relativize(failedPath);
+
+        PlayerChat.errorThrottled(
+                LOG,
+                ERRORS.of("save").with(relPath),
+                Duration.ofSeconds(60),
+                "Failed to save " + relPath + " — data may be lost",
+                exception,
+                ErrorReport.create()
+                        .field("folder", folder)
+                        .field("path", failedPath));
     }
 }
