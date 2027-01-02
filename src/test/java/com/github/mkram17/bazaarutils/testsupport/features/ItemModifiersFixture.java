@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -25,15 +25,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
 
 /**
- * Recording fixture isolating static {@link ItemModifiers#clear(ItemStack)},
- * {@link ItemModifiers#retrigger(Slot)}, and {@link ItemModifiers#tryModify} calls so tests can
- * verify ordering and live state at retrigger time.
+ * Recording fixture isolating static {@link ItemModifiers#clear(ItemStack)} and
+ * {@link ItemModifiers#tryModify} calls so tests can verify visual invalidation behavior.
  */
 public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final List<Event> events = new CopyOnWriteArrayList<>();
-    private final List<RetriggerAddressCall> retriggerAddressCalls = new CopyOnWriteArrayList<>();
-
-    private @Nullable Consumer<RetriggerCall> retriggerHook;
+    private final List<Consumer<AbstractItemModifier>> refreshListeners = new CopyOnWriteArrayList<>();
 
     private @Nullable MockedStatic<ItemModifiers> modifiersMock;
 
@@ -56,7 +53,6 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
     public void start() {
         if (modifiersMock != null) return;
         clear();
-        retriggerHook = null;
 
         MockedStatic<ItemModifiers> mock = Mockito.mockStatic(
                 ItemModifiers.class,
@@ -68,24 +64,6 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
                 events.add(call);
                 return null;
             });
-            mock.when(() -> ItemModifiers.retrigger(any(Slot.class))).thenAnswer(invocation -> {
-                RetriggerCall call = new RetriggerCall(invocation.getArgument(0, Slot.class));
-                events.add(call);
-                Consumer<RetriggerCall> hook = retriggerHook;
-                if (hook != null) {
-                    hook.accept(call);
-                }
-                return null;
-            });
-            mock.when(() -> ItemModifiers.retrigger(nullable(ScreenContext.class), any(SlotAddress.class)))
-                    .thenAnswer(invocation -> {
-                        RetriggerAddressCall call = new RetriggerAddressCall(
-                                invocation.getArgument(0, ScreenContext.class),
-                                invocation.getArgument(1, SlotAddress.class));
-                        retriggerAddressCalls.add(call);
-                        events.add(call);
-                        return null;
-                    });
             mock.when(() -> ItemModifiers.tryModify(
                             any(ItemStack.class),
                             any(SlotZone.class),
@@ -100,6 +78,20 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
                         events.add(call);
                         return null;
                     });
+            mock.when(() -> ItemModifiers.refresh(any(AbstractItemModifier.class)))
+                    .thenAnswer(invocation -> {
+                        AbstractItemModifier modifier = invocation.getArgument(0, AbstractItemModifier.class);
+                        events.add(new RefreshCall(modifier));
+                        for (Consumer<AbstractItemModifier> listener : refreshListeners) {
+                            listener.accept(modifier);
+                        }
+                        return null;
+                    });
+            mock.when(ItemModifiers::refreshAll)
+                    .thenAnswer(invocation -> {
+                        events.add(new RefreshAllCall());
+                        return null;
+                    });
         } catch (Throwable failure) {
             this.modifiersMock = null;
             if (!mock.isClosed()) mock.close();
@@ -107,22 +99,25 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
         }
     }
 
-    public @NotNull ItemModifiersFixture onRetrigger(@Nullable Consumer<RetriggerCall> callback) {
-        this.retriggerHook = callback;
-        return this;
-    }
-
     public @NotNull List<Event> events() {
         return List.copyOf(events);
     }
 
-    public @NotNull List<RetriggerAddressCall> retriggerAddressCalls() {
-        return List.copyOf(retriggerAddressCalls);
+    public @NotNull List<AbstractItemModifier> refreshedModifiers() {
+        return events.stream()
+                .filter(RefreshCall.class::isInstance)
+                .map(RefreshCall.class::cast)
+                .map(RefreshCall::modifier)
+                .toList();
+    }
+
+    public void onRefresh(@NotNull Consumer<AbstractItemModifier> listener) {
+        refreshListeners.add(listener);
     }
 
     public void clear() {
         events.clear();
-        retriggerAddressCalls.clear();
+        refreshListeners.clear();
     }
 
     public void assertNoInteractions() {
@@ -145,20 +140,15 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
     public void close() {
         MockedStatic<ItemModifiers> activeMock = modifiersMock;
         modifiersMock = null;
-        retriggerHook = null;
         clear();
         FixtureCleanup.closeSafely(activeMock);
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────
 
-    public sealed interface Event permits ClearCall, RetriggerCall, RetriggerAddressCall, TryModifyCall {}
+    public sealed interface Event permits ClearCall, TryModifyCall, RefreshCall, RefreshAllCall {}
 
     public record ClearCall(@NotNull ItemStack stack) implements Event {}
-
-    public record RetriggerCall(@NotNull Slot slot) implements Event {}
-
-    public record RetriggerAddressCall(@Nullable ScreenContext context, @NotNull SlotAddress address) implements Event {}
 
     public record TryModifyCall(
             @NotNull ItemStack stack,
@@ -166,4 +156,8 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
             @Nullable ScreenContext context,
             @Nullable Slot slot
     ) implements Event {}
+
+    public record RefreshCall(@NotNull AbstractItemModifier modifier) implements Event {}
+
+    public record RefreshAllCall() implements Event {}
 }

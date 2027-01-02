@@ -2,9 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
-import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
@@ -98,10 +96,6 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
         return onButtonClicked(event.getAction());
     }
 
-    default void retriggerModifier() {
-        ItemModifiers.retrigger(ScreenManager.getInstance().currentOrNull(), getSlotAddress());
-    }
-
     default ItemStack resolveStack() {
         return resolveTemplate().create();
     }
@@ -114,7 +108,8 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
         };
     }
 
-    private static ItemStackTemplate resolveId(String rawId) {
+    private static ItemStackTemplate resolveId(@Nullable String rawId) {
+        if (rawId == null) return DEFAULT_TEMPLATE;
         ItemStackTemplate resolved = ItemsRepo.resolveTemplate(rawId);
 
         return resolved != null ? resolved : DEFAULT_TEMPLATE;

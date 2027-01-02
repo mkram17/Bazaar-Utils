@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
+import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
@@ -15,8 +16,8 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
@@ -346,6 +347,31 @@ class OrderCoopHighlightTest {
             List<Component> peerTooltip = new ArrayList<>(List.of(Component.literal("SELL Mithril"), Component.literal("Body")));
             eventBus.post(new ItemTooltipEvent(peerReplacement.visual(), peerTooltip));
             assertTrue(peerTooltip.stream().anyMatch(line -> line.getString().equals("FILLED")));
+        }
+
+        @Test
+        @DisplayName("refreshes the shifted peer slot visual on terminal UserOrderEvent.Claimed")
+        void refreshesShiftedPeerVisualOnClaimedEvent() {
+            eventBus.register(new RenderedOrdersAPI());
+            eventBus.register(modifier);
+            eventBus.register(new ItemModifiers(List.of(), List.of()));
+            modifierRegistry.setStaticModifiers(modifier);
+
+            Order selfEarlier = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).slot(ORDER_SLOT).placedAt(1_000L).selfInCoop().build();
+            Order peerLater = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).slot(SECOND_SLOT).placedAt(2_000L).coopPeer("Mate").build();
+            screenFixture.bindRenderedOrders(Map.of(ORDER_SLOT, selfEarlier, SECOND_SLOT, peerLater));
+
+            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
+            assertTrue(visualItems.replacement(stack).isEmpty());
+
+            Order claimedSelf = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).fill(64).claimed(64)
+                    .slot(OrderSlotPosition.Terminal.INSTANCE)
+                    .status(new OrderStatus.Claimed(3_000L))
+                    .placedAt(1_000L).lastUpdatedAt(3_000L).selfInCoop().build()
+                    .withId(selfEarlier.id());
+            eventBus.post(new UserOrderEvent.Claimed(claimedSelf, 64, profileSession.requireActiveProfile()));
+
+            assertEquals(COOP_COLOR, visualItems.replacement(stack).orElseThrow().builder().getBorderColor());
         }
     }
 

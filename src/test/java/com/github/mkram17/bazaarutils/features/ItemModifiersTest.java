@@ -31,7 +31,6 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.InteractionSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
@@ -70,6 +69,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
@@ -749,63 +749,64 @@ class ItemModifiersTest {
     }
 
     @Nested
-    @DisplayName("retrigger overloads and explicit ScreenContext propagation")
-    class RetriggerOverloads {
+    @DisplayName("Direct modifier refresh")
+    class DirectModifierRefresh {
         @Test
-        @DisplayName("explicit ScreenContext overload forwards provided context without touching active screen")
-        void explicitContextOverloadForwardsProvidedContext() {
-            AtomicReference<ScreenContext> seenContext = new AtomicReference<>();
-            registry.setStaticModifiers(contextRecorder(seenContext));
-
-            ItemStack targetStack = ItemInfoFixtures.itemStack("Target");
-            ItemStack otherStack = ItemInfoFixtures.itemStack("Other");
-            StubContainer targetContainer = StubContainer.chest(3).put(11, targetStack);
-            ContainerScreen targetScreen = targetContainer.asContainerScreen(playerInventory);
-            ScreenContext explicitCtx = new ScreenContext(targetScreen, BazaarScreenType.ORDERS_PAGE);
-
-            StubContainer activeContainer = StubContainer.chest(3).put(11, otherStack);
-            ContainerScreen activeScreen = activeContainer.asContainerScreen(playerInventory);
-            screenFixture.setCurrentScreen(activeScreen, BazaarScreenType.MAIN_PAGE);
-
-            ItemModifiers.retrigger(explicitCtx, SlotAddress.fixed(11));
-
-            assertSame(explicitCtx, seenContext.get());
-            assertEquals(0xFF123456, visualItems.replacement(targetStack).orElseThrow().builder().getBackgroundColor());
-            assertTrue(visualItems.replacement(otherStack).isEmpty());
-        }
-
-        @Test
-        @DisplayName("single-slot overload uses active ScreenContext and skips empty slots")
-        void singleSlotOverloadUsesActiveScreenAndSkipsEmptySlots() {
-            AtomicReference<ScreenContext> seenContext = new AtomicReference<>();
-            registry.setStaticModifiers(contextRecorder(seenContext));
-
-            ItemStack otherStack = ItemInfoFixtures.itemStack("Other");
-            StubContainer activeContainer = StubContainer.chest(3).put(11, otherStack);
-            ContainerScreen activeScreen = activeContainer.asContainerScreen(playerInventory);
-            ScreenContext activeCtx = screenFixture.setCurrentScreen(activeScreen, BazaarScreenType.MAIN_PAGE);
-
-            ItemModifiers.retrigger(activeContainer.slot(activeScreen, 11));
-            assertSame(activeCtx, seenContext.get());
-            assertEquals(0xFF123456, visualItems.replacement(otherStack).orElseThrow().builder().getBackgroundColor());
-
-            seenContext.set(null);
-            ItemModifiers.retrigger(activeContainer.slot(activeScreen, 12));
-            assertNull(seenContext.get());
-        }
-
-        private AbstractItemModifier contextRecorder(AtomicReference<ScreenContext> seenContext) {
-            return new AbstractItemModifier() {
+        @DisplayName("re-stamps only affected slots on refresh(modifier), clears unmatched slots, no-ops without screen, and refreshes all")
+        void refreshesAffectedSlotsClearsUnmatchedAndSupportsRefreshAll() {
+            AtomicInteger color = new AtomicInteger(0xFF123456);
+            AtomicBoolean matchTarget = new AtomicBoolean(true);
+            AtomicInteger colorCalls = new AtomicInteger();
+            AbstractItemModifier tracked = new AbstractItemModifier() {
                 @Override public boolean isEnabled() { return true; }
                 @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
                 @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-                    seenContext.set(context);
-                    return true;
+                    return slot != null && slot.getContainerSlot() == 11 && matchTarget.get();
                 }
                 @Override public @NotNull OptionalInt backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
-                    return OptionalInt.of(0xFF123456);
+                    colorCalls.incrementAndGet();
+                    return OptionalInt.of(color.get());
                 }
             };
+            registry.setStaticModifiers(tracked);
+
+            ItemStack targetStack = ItemInfoFixtures.itemStack("Target");
+            ItemStack untouchedStack = ItemInfoFixtures.itemStack("Untouched");
+            StubContainer container = StubContainer.chest(3).put(11, targetStack).put(12, untouchedStack);
+            ContainerScreen screen = container.asContainerScreen(playerInventory);
+            screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+
+            eventBus.post(container.loadedEvent(screen, BazaarScreenType.MAIN_PAGE, "Bazaar ➜ Test"));
+            assertEquals(1, colorCalls.get());
+            assertEquals(0xFF123456, visualItems.replacement(targetStack).orElseThrow().builder().getBackgroundColor());
+            assertTrue(visualItems.replacement(untouchedStack).isEmpty());
+
+            // Refresh re-stamps only the matching slot.
+            color.set(0xFF654321);
+            ItemModifiers.refresh(tracked);
+            assertEquals(2, colorCalls.get());
+            assertEquals(0xFF654321, visualItems.replacement(targetStack).orElseThrow().builder().getBackgroundColor());
+            assertTrue(visualItems.replacement(untouchedStack).isEmpty());
+
+            // Previously applied slot is cleared when appliesTo flips to false.
+            matchTarget.set(false);
+            ItemModifiers.refresh(tracked);
+            assertTrue(visualItems.replacement(targetStack).isEmpty());
+            assertEquals(2, colorCalls.get());
+
+            // refreshAll re-evaluates all occupied slots.
+            matchTarget.set(true);
+            color.set(0xFFABCDEF);
+            ItemModifiers.refreshAll();
+            assertEquals(3, colorCalls.get());
+            assertEquals(0xFFABCDEF, visualItems.replacement(targetStack).orElseThrow().builder().getBackgroundColor());
+
+            // Without an open screen, refresh is a safe no-op.
+            screenFixture.clearCurrentScreen();
+            color.set(0xFF000000);
+            ItemModifiers.refresh(tracked);
+            ItemModifiers.refreshAll();
+            assertEquals(3, colorCalls.get());
         }
     }
 

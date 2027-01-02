@@ -173,29 +173,13 @@ class ItemButtonTest {
     }
 
     @Nested
-    @DisplayName("Template resolution and retriggerModifier")
-    class TemplateResolutionAndRetrigger {
+    @DisplayName("Template resolution")
+    class TemplateResolution {
         @Test
         @DisplayName("falls back to DEFAULT_ITEM when ById ItemRef is missing from ItemsRepo")
         void fallsBackToDefaultItemWhenByIdMissing() {
             TestButton byIdMiss = new TestButton(0, SlotAddress.fixed(0), ItemRef.of("MISSING_ITEM"));
             assertEquals(ItemButton.DEFAULT_ITEM, byIdMiss.resolveStack().getItem());
-        }
-
-        @Test
-        @DisplayName("delegates retriggerModifier to ItemModifiers.retrigger with current screen context and SlotAddress")
-        void delegatesRetriggerModifierWithContextAndAddress() {
-            StubContainer container = StubContainer.chest(3);
-            ScreenContext context = screenFixture.setCurrentScreen(container.asContainerScreen(), BazaarScreenType.BUY_ORDER_AMOUNT);
-            SlotAddress addr = SlotAddress.range(10, 11);
-            TestButton button = new TestButton(10, addr, ItemRef.of(new ItemStackTemplate(Items.STONE)));
-
-            button.retriggerModifier();
-
-            assertEquals(1, itemModifiers.retriggerAddressCalls().size());
-            var call = itemModifiers.retriggerAddressCalls().getFirst();
-            assertSame(context, call.context());
-            assertEquals(addr, call.address());
         }
     }
 
