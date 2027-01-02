@@ -5,8 +5,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
-import tech.thatgravyboat.skyblockapi.helpers.McClient;
 import org.jspecify.annotations.NullMarked;
+import tech.thatgravyboat.skyblockapi.helpers.McClient;
 
 import java.nio.file.Path;
 import java.util.Locale;
@@ -22,6 +22,7 @@ public final class ClipboardIO {
     public static boolean copy(String content) {
         try {
             McClient.INSTANCE.setClipboard(content);
+
             return true;
         } catch (OutOfMemoryError | RuntimeException failure) {
             return false;
@@ -46,6 +47,7 @@ public final class ClipboardIO {
         Component openFileLink = openFileLink(filePath);
         if (copied) {
             String summary = String.format(Locale.US, "Copied %s (%,d chars) to clipboard. ", label, content.length());
+
             PlayerChat.info(Component.literal(summary).append(openFileLink));
         } else {
             PlayerChat.info(Component.literal("Saved on disk: ").append(openFileLink));

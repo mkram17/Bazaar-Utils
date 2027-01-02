@@ -44,13 +44,17 @@ public final class UpdateCommand implements RootCommand.Child {
 
     private int runCheck() {
         PlayerChat.info("Checking for Bazaar Utils updates...");
+
         updateManager.checkForUpdates(true, false);
+
         return 1;
     }
 
     private int runInstall() {
         PlayerChat.info("Checking and preparing update...");
+
         updateManager.installAvailableUpdate();
+
         return 1;
     }
 
@@ -79,6 +83,7 @@ public final class UpdateCommand implements RootCommand.Child {
         }
 
         PlayerChat.info(message);
+
         return 1;
     }
 }

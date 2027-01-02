@@ -238,8 +238,10 @@ public final class DeveloperTools extends DevUtils {
                         String.valueOf(toggle.get()),
                         toggle.get() ? "[ON]" : "[OFF]",
                         toggle.get()));
+
                 case DebugSelect<?> select -> {
                     String value = Objects.requireNonNullElse(select.stateName(), "null");
+
                     yield Optional.of(new EntryState(
                             select.getLocation(),
                             select,
@@ -247,8 +249,10 @@ public final class DeveloperTools extends DevUtils {
                             "[current: " + value + "]",
                             !select.isDefaultState()));
                 }
+
                 case DebugMultiSelect<?> multi -> {
                     String serialized = multi.serialized();
+
                     yield Optional.of(new EntryState(
                             multi.getLocation(),
                             multi,
@@ -256,6 +260,7 @@ public final class DeveloperTools extends DevUtils {
                             "[active: " + (serialized.isEmpty() ? "none" : serialized) + "]",
                             !multi.isDefaultState()));
                 }
+
                 default -> Optional.empty();
             };
         }

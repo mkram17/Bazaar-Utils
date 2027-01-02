@@ -104,8 +104,10 @@ public final class QueryRegistryCommand implements RegistryCommands.Child {
                     if (buyPrice.isEmpty() && sellPrice.isEmpty()) {
                         return Component.literal(displayName).withStyle(ChatFormatting.GRAY);
                     }
+
                     String buyText = buyPrice.isPresent() ? Describable.formatPrice(buyPrice.getAsDouble()) : "—";
                     String sellText = sellPrice.isPresent() ? Describable.formatPrice(sellPrice.getAsDouble()) : "—";
+
                     return Component.literal(displayName + " · Buy " + buyText + " / Sell " + sellText)
                             .withStyle(ChatFormatting.GRAY);
                 })
@@ -211,6 +213,7 @@ public final class QueryRegistryCommand implements RegistryCommands.Child {
             }
 
             int level = Math.clamp(Integer.parseInt(raw), 1, MAX_LEVELS);
+
             return Optional.of(new LevelRange(level, level));
         } catch (NumberFormatException ignored) {
             return Optional.empty();

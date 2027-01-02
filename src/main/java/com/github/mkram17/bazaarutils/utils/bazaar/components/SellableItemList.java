@@ -54,12 +54,14 @@ public record SellableItemList(
         out.items("empty", list -> {
             for (OrderInfo item : items) {
                 double estTotal = item.volume() * item.getPricePerItem();
+
                 list.item("%s %dx@%s (%s coins)".formatted(
                         item.productId(),
                         item.volume(),
                         item.price().describe(),
                         Describable.formatPrice(estTotal)));
             }
+
             otherItems.ifPresent(other -> list.item("Other items: " + other.describe()));
         });
     }
@@ -77,8 +79,7 @@ public record SellableItemList(
      * Each sellable-item entry in instant-sell / sell-sacks lore:
      * {@code " 432x Fig Log for 1,296 coins"}
      */
-    private static final Pattern ITEM_LINE_PATTERN =
-            Pattern.compile("(?<volume>[\\d,]+)x (?<product>.+?) for (?<price>[\\d,.]+) coins");
+    private static final Pattern ITEM_LINE_PATTERN = Pattern.compile("(?<volume>[\\d,]+)x (?<product>.+?) for (?<price>[\\d,.]+) coins");
 
     /** Shared item-line parser used by both {@link InstantSellParser#parseInstantSellOrders} and {@link SellSacksParser#parseSackOrders}. */
     static SellableItemList parse(ItemInfo item, String logContext) {

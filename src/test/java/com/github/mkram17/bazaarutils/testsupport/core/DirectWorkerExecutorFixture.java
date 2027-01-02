@@ -13,6 +13,7 @@ import org.mockito.quality.Strictness;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -151,9 +152,9 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
         }
 
         @Override
-        public @NotNull java.util.List<Runnable> shutdownNow() {
+        public @NotNull List<Runnable> shutdownNow() {
             shutdown = true;
-            var remaining = java.util.List.copyOf(ioQueue);
+            var remaining = List.copyOf(ioQueue);
             ioQueue.clear();
             return remaining;
         }

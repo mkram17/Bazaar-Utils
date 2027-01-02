@@ -36,20 +36,27 @@ import java.util.Objects;
 @NullMarked
 public final class ToastBanner implements Toast {
     private static final int ICON_GAP = 6;
+
     private static final int PADDING_X = 8;
     private static final int PADDING_Y = 6;
+
     private static final int LINE_STEP = 11;
+
     private static final float BADGE_SCALE = 0.6f;
     private static final int BADGE_X = 3;
     private static final int BADGE_Y = 3;
+
     private static final int INITIAL_MAX_BODY_LINES = 2;
+
     private static final String ELLIPSIS = "...";
 
     private static final int PROGRESS_BAR_INSET_X = 3;
     private static final int PROGRESS_BAR_OFFSET_BOTTOM = 4;
     private static final int PROGRESS_BAR_HEIGHT = 1;
     private static final int PROGRESS_BAR_CLEARANCE = 2;
+
     private static final int CONTENT_BOTTOM_PADDING = Math.max(PADDING_Y, PROGRESS_BAR_OFFSET_BOTTOM + PROGRESS_BAR_CLEARANCE);
+
     private static final int PROGRESS_TRACK_COLOR = 0x66000000;
     private static final double PROGRESS_SMOOTHING_TAU_MS = 100.0;
 
@@ -61,6 +68,7 @@ public final class ToastBanner implements Toast {
 
     private ToastHolder holder;
     private BannerGeometry geometry;
+
     private CachedTitle cachedTitle = CachedTitle.EMPTY;
     private CachedBody cachedBody = CachedBody.EMPTY;
     private CachedIcon cachedIcon = CachedIcon.EMPTY;

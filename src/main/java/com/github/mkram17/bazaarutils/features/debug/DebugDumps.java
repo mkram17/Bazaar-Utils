@@ -340,6 +340,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             Identifier id = entry.topic().id();
             if (RESERVED_IDS.contains(id)) {
                 errors.add("Reserved DebugDumpEntry id " + id + " (from " + entry + ")");
+
                 continue;
             }
 
@@ -347,6 +348,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             if (previous != null) {
                 errors.add("Duplicate DebugDumpEntry for topic " + id
                         + " (kept " + previous + ", ignored " + entry + ")");
+
                 continue;
             }
 
@@ -361,8 +363,10 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             for (Identifier prefix : entry.topic().groupPrefixes()) {
                 if (RESERVED_IDS.contains(prefix)) {
                     errors.add("Reserved DebugGroup id " + prefix + " derived from " + entry);
+
                     continue;
                 }
+
                 groupMembers.computeIfAbsent(prefix, ignored -> new ArrayList<>()).add(entry);
             }
         }
@@ -436,6 +440,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         Optional<S> historical = keyed.history().latest();
         if (historical.isPresent()) {
             S snapshot = historical.get();
+
             return buildKeyedSnapshot(keyed, snapshot, "[" + keyed.history().keyOf(snapshot) + "]");
         }
 

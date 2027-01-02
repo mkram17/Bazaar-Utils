@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.update;
 
 import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
-import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.UpdateReleaseSource;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
@@ -21,12 +20,14 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -266,9 +267,9 @@ public final class UpdateFixtures {
         }
 
         public @NotNull ReleaseBuilder mcVersions(@NotNull String... mcVersions) {
-            this.mcVersions = java.util.Arrays.stream(mcVersions)
+            this.mcVersions = Arrays.stream(mcVersions)
                     .map(UpdateFixtures::semver)
-                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                    .collect(Collectors.toUnmodifiableSet());
             return this;
         }
 

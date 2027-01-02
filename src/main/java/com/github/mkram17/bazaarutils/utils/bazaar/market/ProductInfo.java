@@ -4,13 +4,12 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypeItemStackKt;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypes;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 
 /**

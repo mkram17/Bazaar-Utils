@@ -43,8 +43,8 @@ public record OrderNotificationSubject(
         if (!(incoming instanceof OrderNotificationSubject next)) {
             return incoming;
         }
-        if (this.topic == OrderNotificationTopic.PARTIALLY_FILLED
-                && next.topic == OrderNotificationTopic.PARTIALLY_FILLED) {
+
+        if (this.topic == OrderNotificationTopic.PARTIALLY_FILLED && next.topic == OrderNotificationTopic.PARTIALLY_FILLED) {
             return new OrderNotificationSubject(
                     next.topic,
                     next.order,
@@ -52,6 +52,7 @@ public record OrderNotificationSubject(
                     this.filledDelta + next.filledDelta
             );
         }
+
         return next;
     }
 

@@ -214,6 +214,7 @@ public final class SoundsRepo {
                 rawId,
                 fallback
         );
+
         return fallback;
     }
 
@@ -253,6 +254,7 @@ public final class SoundsRepo {
             }
             Snapshot rebuilt = buildFromSoundManager(soundManager, available, currentLanguage);
             cachedSnapshot = rebuilt;
+
             return rebuilt;
         }
 

@@ -315,4 +315,5 @@ public final class PriceLadder {
         }
 
         return OptionalDouble.of(Math.clamp((double) visible / summary.totalVolume(), 0.0, 1.0));
-    }}
+    }
+}

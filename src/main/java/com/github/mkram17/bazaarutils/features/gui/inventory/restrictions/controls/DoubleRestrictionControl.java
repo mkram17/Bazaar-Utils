@@ -12,8 +12,6 @@ import lombok.Setter;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 
-import java.util.Arrays;
-import java.util.Locale;
 
 @NullMarked
 @Getter

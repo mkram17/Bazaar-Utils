@@ -67,11 +67,14 @@ public final class PlayerController {
                 ToastHolder next = existing.holder().merge(holder).orElse(holder);
                 if (!next.isDeliverable()) {
                     existing.dismiss();
+
                     return;
                 }
+
                 if (existing.apply(next, next.resetTimerOnUpdate())) {
                     return;
                 }
+
                 toCreate = next;
             }
 

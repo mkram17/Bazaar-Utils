@@ -170,9 +170,11 @@ final class CompositeGeneration implements Generation {
     @Override
     public Object capture() {
         Object[] stamps = new Object[parts.length];
+
         for (int i = 0; i < parts.length; i++) {
             stamps[i] = parts[i].capture();
         }
+
         return stamps;
     }
 

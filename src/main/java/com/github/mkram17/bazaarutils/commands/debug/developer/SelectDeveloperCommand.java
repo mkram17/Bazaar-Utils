@@ -48,9 +48,11 @@ public final class SelectDeveloperCommand implements DeveloperCommands.Child {
                                                     ? Component.literal("current").withStyle(ChatFormatting.GREEN)
                                                     : null
                                     );
+
                                     var controlTokens = select.isNullable()
                                             ? List.of("reset", "null")
                                             : List.of("reset");
+
                                     var controlSuggestions = IterableSuggestionProvider.of(
                                             () -> controlTokens,
                                             token -> token,
@@ -83,6 +85,7 @@ public final class SelectDeveloperCommand implements DeveloperCommands.Child {
                 PlayerChat.warn("Invalid value '" + rawValue + "' for " + select.getLocation()
                         + " (valid: " + String.join(", ", select.states()) + ", reset"
                         + (select.isNullable() ? ", null" : "") + ")");
+
                 return 0;
             }
             select.setByName(matched);

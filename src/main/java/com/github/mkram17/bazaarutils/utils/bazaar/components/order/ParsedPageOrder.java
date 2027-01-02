@@ -82,7 +82,7 @@ public record ParsedPageOrder(
     public record ExpiryObservation(long expiresAt, ExpiryPrecision precision) {}
 
     public OptionalLong expiresAt() {
-        return expiry.isPresent() ? OptionalLong.of(expiry.get().expiresAt()) : OptionalLong.empty();
+        return expiry.map(obs -> OptionalLong.of(obs.expiresAt())).orElseGet(OptionalLong::empty);
     }
 
     public int filledAmount() {
@@ -97,6 +97,7 @@ public record ParsedPageOrder(
     public int screenClaimed(int originalAmount) {
         int clampedFill = Math.min(fill.amount(), originalAmount);
         int clampedClaimable = Math.clamp(claimable.amount(), 0, clampedFill);
+
         return Math.max(0, clampedFill - clampedClaimable);
     }
 
@@ -113,6 +114,7 @@ public record ParsedPageOrder(
         if (!claimIsExact() && claimable.contains(fill.amount(), fill.upperSlack())) {
             return 0;
         }
+
         return screenClaimed();
     }
 

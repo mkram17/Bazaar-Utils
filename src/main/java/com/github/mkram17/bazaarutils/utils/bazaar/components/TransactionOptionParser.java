@@ -13,18 +13,21 @@ import java.util.regex.Pattern;
  */
 @NullMarked
 public final class TransactionOptionParser {
-    private static final Pattern AMOUNT_PATTERN = Pattern.compile("Amount: (?<amount>[0-9,.]+)x");
-    private static final Pattern PURCHASE_LIMIT_PATTERN = Pattern.compile("Buy up to (?<amount>[0-9,.]+)x\\.");
-
     private TransactionOptionParser() {}
+
+    private static final Pattern AMOUNT_PATTERN = Pattern.compile("Amount: (?<amount>[0-9,.]+)x");
 
     public static OptionalDouble findOptionAmount(ItemStack option) {
         String name = option.getCustomName() != null ? option.getCustomName().getString() : option.getHoverName().getString();
+
         return LoreParser.matchDouble(option, AMOUNT_PATTERN, "amount", "option amount on " + name);
     }
 
+    private static final Pattern PURCHASE_LIMIT_PATTERN = Pattern.compile("Buy up to (?<amount>[0-9,.]+)x\\.");
+
     public static OptionalInt findBuyOrderAmountLimit(ItemStack inputSign) {
         String name = inputSign.getCustomName() != null ? inputSign.getCustomName().getString() : inputSign.getHoverName().getString();
+
         return LoreParser.matchInt(inputSign, PURCHASE_LIMIT_PATTERN, "amount", "buy order limit on " + name);
     }
 }

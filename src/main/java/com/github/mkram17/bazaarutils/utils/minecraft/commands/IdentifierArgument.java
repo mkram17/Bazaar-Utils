@@ -107,6 +107,7 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
         String raw = reader.getString().substring(start, reader.getCursor());
         if (raw.isEmpty()) {
             reader.setCursor(start);
+
             throw Identifier.ERROR_INVALID.createWithContext(reader);
         }
 
@@ -120,12 +121,14 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
 
         if (id == null) {
             reader.setCursor(start);
+
             throw Identifier.ERROR_INVALID.createWithContext(reader);
         }
 
         Optional<T> resolved = resolver.apply(id);
         if (resolved.isEmpty()) {
             reader.setCursor(start);
+
             throw unknownException.createWithContext(reader, id);
         }
 
@@ -147,6 +150,7 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
             if (SharedSuggestionProvider.matchesSubStr(remaining, full.toLowerCase(Locale.ROOT))
                     || SharedSuggestionProvider.matchesSubStr(remaining, path.toLowerCase(Locale.ROOT))) {
                 Message tooltip = tooltipMapper != null ? tooltipMapper.apply(candidate) : null;
+
                 if (tooltip != null) {
                     builder.suggest(full, tooltip);
                 } else {

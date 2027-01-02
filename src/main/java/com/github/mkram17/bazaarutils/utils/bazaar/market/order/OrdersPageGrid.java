@@ -136,8 +136,10 @@ public final class OrdersPageGrid {
         if (logicalPos < 0) {
             throw new IllegalArgumentException("logicalPos must be >= 0: " + logicalPos);
         }
+
         int row = FIRST_ROW + (logicalPos / COLS);
         int col = FIRST_COL + (logicalPos % COLS);
+
         return row * ROW_STRIDE + col;
     }
 
@@ -160,21 +162,23 @@ public final class OrdersPageGrid {
         sells.sort(BY_DISPLAY_ORDER);
         buys.sort(BY_DISPLAY_ORDER);
 
-        int sellCapacity = MAX_SIDE_CAPACITY;
         int buyOffset = sellRowsFor(sells.size()) * COLS;
 
         Map<UUID, OrderSlotPosition> computedById = HashMap.newHashMap(sells.size() + buys.size());
         for (int i = 0; i < sells.size(); i++) {
-            OrderSlotPosition pos = i < sellCapacity
+            OrderSlotPosition pos = i < MAX_SIDE_CAPACITY
                     ? new OrderSlotPosition.OnScreen(toScreenSlot(i))
                     : new OrderSlotPosition.OffScreen(i);
+
             computedById.put(sells.get(i).id(), pos);
         }
         for (int i = 0; i < buys.size(); i++) {
             int logical = buyOffset + i;
+
             OrderSlotPosition pos = logical < SCREEN_CAPACITY
                     ? new OrderSlotPosition.OnScreen(toScreenSlot(logical))
                     : new OrderSlotPosition.OffScreen(logical);
+
             computedById.put(buys.get(i).id(), pos);
         }
 
@@ -183,6 +187,7 @@ public final class OrdersPageGrid {
         for (Order order : orders) {
             if (order.isTerminal()) {
                 result.add(order);
+
                 continue;
             }
 
@@ -190,6 +195,7 @@ public final class OrdersPageGrid {
 
             if (!computed.equals(order.slotPosition())) {
                 movedCount++;
+
                 LOG.debug("reindex {} {} @{} filled={} {} → {}",
                         order.productId(), order.side(), order.price(),
                         order.isFilled(), order.slotPosition(), computed);
@@ -292,6 +298,7 @@ public final class OrdersPageGrid {
                             side,
                             order.productId(), order.pricePerItem(), order.isFilled(),
                             productId, pricePerItem, filled);
+
                     return keyCmp < 0 || (keyCmp == 0 && order.placedAt() < placedAt);
                 })
                 .count();

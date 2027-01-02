@@ -53,8 +53,10 @@ public record SlotRegion(
     @Override
     public boolean contains(int containerSlot, int containerSize) {
         if (containerSlot < 0 || containerSlot >= containerSize) return false;
+
         int row = containerSlot / ROW_STRIDE;
         int col = containerSlot % ROW_STRIDE;
+
         return row >= startRow
                 && row <= effectiveEndRow(containerSize)
                 && col >= startCol
@@ -64,8 +66,10 @@ public record SlotRegion(
     @Override
     public boolean matches(ContainerInteraction interaction) {
         if (!interaction.zone().isTopContainer() || interaction.slot() == null) return false;
+
         int containerSlot = interaction.slot().getContainerSlot();
         int containerSize = interaction.slot().container.getContainerSize();
+
         return contains(containerSlot, containerSize) && !interaction.item().isEmpty();
     }
 
@@ -75,6 +79,7 @@ public record SlotRegion(
 
     public int effectiveEndRow(int containerSize) {
         int totalRows = containerSize / ROW_STRIDE;
+
         return tailRelativeEndRow ? totalRows - 1 - endRowInclusive : endRowInclusive;
     }
 
@@ -82,21 +87,26 @@ public record SlotRegion(
         if (logicalIndex < 0) {
             throw new IllegalArgumentException("logicalIndex must be >= 0: " + logicalIndex);
         }
+
         int width = cols();
         int row = startRow + (logicalIndex / width);
         int col = startCol + (logicalIndex % width);
+
         return row * ROW_STRIDE + col;
     }
 
     public OptionalInt toLogicalIndex(int containerSlot, int containerSize) {
         if (!contains(containerSlot, containerSize)) return OptionalInt.empty();
+
         int row = containerSlot / ROW_STRIDE;
         int col = containerSlot % ROW_STRIDE;
+
         return OptionalInt.of((row - startRow) * cols() + (col - startCol));
     }
 
     public List<ItemInfo> items(Container container) {
         int containerSize = container.getContainerSize();
+
         int endRow = effectiveEndRow(containerSize);
         if (endRow < startRow) return List.of();
 
@@ -105,12 +115,14 @@ public record SlotRegion(
             for (int col = startCol; col <= endColInclusive; col++) {
                 int slot = row * ROW_STRIDE + col;
                 if (slot < 0 || slot >= containerSize) continue;
+
                 ItemStack stack = container.getItem(slot);
                 if (!stack.isEmpty()) {
                     out.add(new ItemInfo(slot, stack));
                 }
             }
         }
+
         return out;
     }
 }

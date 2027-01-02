@@ -50,6 +50,7 @@ public final class PageSummaryParser {
 
     private static List<PageSummaryResult.ParsedLevel> parsePriceLevels(ItemInfo item) {
         var levels = new ArrayList<PageSummaryResult.ParsedLevel>();
+
         for (Component line : LoreParser.lines(item.itemStack())) {
             String plain = Util.stripFormatCodes(line.getString()).trim();
             Matcher matcher = PRICE_LEVEL_PATTERN.matcher(plain);
@@ -72,6 +73,7 @@ public final class PageSummaryParser {
                                 .item("Summary Slot", item.slotIndex(), item.itemStack()));
             }
         }
+
         return List.copyOf(levels);
     }
 }

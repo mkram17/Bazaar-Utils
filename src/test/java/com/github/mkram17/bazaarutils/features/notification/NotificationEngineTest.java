@@ -27,6 +27,7 @@ import com.github.mkram17.bazaarutils.utils.notifications.NotificationArtifact;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBatchBuffer;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBus;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
+import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
 import net.minecraft.client.gui.Gui;
@@ -177,7 +178,7 @@ class NotificationEngineTest {
         NotificationRoute gatedRoute = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
                 .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 5))
                 .enableBus(NotificationBusType.CHAT)
-                .routeCondition(com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition.of("OrdersClosed", () -> false))
+                .routeCondition(NotificationCondition.of("OrdersClosed", () -> false))
                 .build();
         state.buffer().submit(testSubject("k-skip"), gatedRoute, chatRenderer("skip"));
 

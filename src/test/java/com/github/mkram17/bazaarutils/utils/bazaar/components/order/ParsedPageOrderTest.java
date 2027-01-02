@@ -2,8 +2,6 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components.order;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.components.order.ParsedPageOrderFixtures;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import org.junit.jupiter.api.BeforeAll;

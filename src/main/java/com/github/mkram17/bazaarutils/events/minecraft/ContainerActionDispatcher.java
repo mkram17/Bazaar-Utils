@@ -129,6 +129,7 @@ public final class ContainerActionDispatcher {
         if (liveMenu.containerId != expectedContainerId) {
             LOG.debug("Dropped programmatic click (expectedContainer={}, liveContainer={}, slot={}, action={}) — container mismatch",
                     expectedContainerId, liveMenu.containerId, slotIndex, action);
+
             return;
         }
 
@@ -137,6 +138,7 @@ public final class ContainerActionDispatcher {
         if (!isOutside && !inBounds) {
             LOG.debug("Dropped programmatic click (container={}, slot={}, size={}, action={}) — slot out of bounds",
                     expectedContainerId, slotIndex, liveMenu.slots.size(), action);
+
             return;
         }
 

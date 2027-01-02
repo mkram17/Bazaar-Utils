@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
@@ -333,12 +332,16 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                     if (error != null) {
                         Throwable cause = unwrap(error);
                         String reason = describeThrowable(cause);
+
                         LOG.warn("All update sources failed: {}", reason, cause);
                         state.set(new State.Failed(reason, clock.instant()));
+
                         if (manual) {
                             PlayerChat.warn("Update check failed: " + reason);
                         }
+
                         promise.complete(new CheckOutcome.Failed(reason));
+
                         return;
                     }
 
@@ -353,10 +356,13 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                     Instant now = clock.instant();
                     if (best.isEmpty()) {
                         state.set(new State.UpToDate(result.sourceId(), now));
+
                         if (manual) {
                             PlayerChat.info("Bazaar Utils is up to date (" + install.modVersion().getFriendlyString() + ").");
                         }
+
                         promise.complete(new CheckOutcome.UpToDate(result.sourceId()));
+
                         return;
                     }
 
@@ -392,6 +398,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             if (existing != null && !existing.isDone()) {
                 return existing;
             }
+
             if (inFlightInstall.compareAndSet(existing, created)) {
                 break;
             }
@@ -399,27 +406,34 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         created.whenComplete((ignored, error) -> inFlightInstall.compareAndSet(created, null));
 
         VersionSupport.Installation install = installationSupplier.get();
+
         boolean dryRun = Debug.DRY_RUN_INSTALL.get();
         boolean forceOutdated = Debug.ALWAYS_OUTDATED.get();
 
         if (release.artifact() == null) {
             InstallOutcome outcome = new InstallOutcome.NotInstallable("Release has no downloadable JAR asset");
+
             state.set(new State.Available(release, clock.instant()));
             deliverOrQueue(manual, buildAvailableNotice(release, "Auto-install skipped: " + outcome.describe()));
             created.complete(outcome);
+
             return created;
         }
 
         if (!dryRun && !install.isInstallable()) {
             String reason = Objects.requireNonNullElse(install.nonInstallableReason(), "Installation is not replaceable");
+
             InstallOutcome outcome = new InstallOutcome.NotInstallable(reason);
+
             state.set(new State.Available(release, clock.instant()));
             deliverOrQueue(manual, buildAvailableNotice(release, "Auto-install unavailable: " + reason));
             created.complete(outcome);
+
             return created;
         }
 
         state.set(new State.Downloading(release, clock.instant()));
+
         UpdateRelease.Artifact artifact = release.artifact();
         UpdateRelease.Algorithm digestAlgo = artifact.expectedDigest() != null
                 ? artifact.expectedDigest().algorithm()
@@ -430,9 +444,11 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             tempJar = Files.createTempFile("bazaarutils-update-", ".jar");
         } catch (IOException exception) {
             InstallOutcome outcome = new InstallOutcome.Failed("Failed to create temp download file: " + exception.getMessage());
+
             state.set(new State.Available(release, clock.instant()));
             deliverOrQueue(manual, buildAvailableNotice(release, "Download failed: " + exception.getMessage()));
             created.complete(outcome);
+
             return created;
         }
 
@@ -447,15 +463,21 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                 ))
                 .whenComplete((outcome, error) -> {
                     deleteQuietly(tempJar);
+
                     if (error != null) {
                         Throwable cause = unwrap(error);
+
                         String reason = describeThrowable(cause);
                         LOG.warn("Failed to download update {}", release.describe(), cause);
+
                         state.set(new State.Available(release, clock.instant()));
+
                         deliverOrQueue(manual, buildAvailableNotice(release, "Download failed: " + reason));
+
                         created.complete(new InstallOutcome.Failed(reason));
                     } else {
                         handleInstallOutcome(release, outcome, manual);
+
                         created.complete(outcome);
                     }
                 });

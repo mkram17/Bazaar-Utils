@@ -405,6 +405,7 @@ public final class PageOrderParser {
         for (String plain : plainLore) {
             if (!inBlock) {
                 inBlock = FILL_CONTRIBUTION_HEADER_PATTERN.matcher(plain).find();
+
                 continue;
             }
 
@@ -416,6 +417,7 @@ public final class PageOrderParser {
                 String label = entryMatcher.group("username").trim();
 
                 contributions.add(new FillBreakdown.Contribution(amount, label));
+
                 continue;
             }
 
@@ -431,6 +433,7 @@ public final class PageOrderParser {
             truncated = isEntry
                     || FILL_CONTRIBUTIONS_TRUNCATED_PATTERN.matcher(plain).find()
                     || unrecognizedBullet;
+
             break;
         }
 

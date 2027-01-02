@@ -54,9 +54,10 @@ public final class PlayerChat {
                     .withClickEvent(new ClickEvent.OpenUrl(CHANGELOG_URI))
                     .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to see the changelog"))));
 
-    private static final int RETRY_DELAY_TICKS = 100;
     private static final Duration ERROR_BANNER_COOLDOWN = Duration.ofSeconds(10);
     private static final Duration ERROR_REPORT_WINDOW = Duration.ofSeconds(30);
+
+    private static final int RETRY_DELAY_TICKS = 100;
     private static final int MAX_REPORTS_PER_KEY_PER_WINDOW = 4;
     private static final int MAX_TRACKED_COOLDOWNS = 256;
     private static final int MAX_PENDING_ERRORS = 64;
@@ -189,14 +190,17 @@ public final class PlayerChat {
 
     static final class Dispatcher {
         private final Ticker ticker;
+
         private final KeyedThrottle<String> chatThrottles;
         private final KeyedThrottle<DiagnosticKey.Of<DiagnosticKey.Role.Error>> errorThrottles;
+
         private final LoadingCache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, ReportCaptureWindow> reportCaptureWindows = CacheBuilder.newBuilder()
                 .maximumSize(MAX_TRACKED_COOLDOWNS)
                 .build(CacheLoader.from(ignored -> new ReportCaptureWindow()));
 
         // Accessed strictly inside client.execute(...) / tick callbacks on the client thread.
         private final Cache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, Boolean> errorCooldowns;
+
         private final Map<DiagnosticKey.Of<DiagnosticKey.Role.Error>, PendingError> pendingErrors =
                 new LinkedHashMap<>(MAX_PENDING_ERRORS + 1, 0.75f, false) {
                     @Override
@@ -204,6 +208,7 @@ public final class PlayerChat {
                         return size() > MAX_PENDING_ERRORS;
                     }
                 };
+
         private boolean errorRetryScheduled;
 
         Dispatcher(Ticker ticker) {

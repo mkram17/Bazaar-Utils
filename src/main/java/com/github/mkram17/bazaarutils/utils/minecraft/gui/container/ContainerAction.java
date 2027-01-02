@@ -264,6 +264,7 @@ public sealed interface ContainerAction
                         && AbstractContainerMenu.getQuickcraftMask(header, type) == button) {
                     yield new QuickCraft(DragPhase.values()[header], DragMode.values()[type]);
                 }
+
                 yield new Raw(input, button);
             }
         };

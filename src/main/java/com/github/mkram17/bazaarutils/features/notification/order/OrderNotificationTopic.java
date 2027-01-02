@@ -49,6 +49,7 @@ public enum OrderNotificationTopic implements NotificationTopic, TranslatableEnu
         if (!(prior instanceof OrderNotificationTopic other)) {
             return false;
         }
+
         return switch (this) {
             case COMPETITIVE, MATCHED, OUTBID -> other.isPosition() && other != this;
             case FILLED, EXPIRED -> other.isOpenOrder();

@@ -72,6 +72,7 @@ public record SoundCue(
             case SoundRef.Direct(Identifier id) -> id.toString();
             case SoundRef.ById(var rawId) -> String.valueOf(rawId.get());
         };
+
         return String.format(Locale.ROOT, "SoundCue[%s, source=%s, vol=%.2f, pitch=%.2f]", idDesc, source.name(), volume, pitch);
     }
 }

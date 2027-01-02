@@ -50,7 +50,7 @@ public final class OrderFlipCapture implements ScreenConstrained {
         return SCREENS;
     }
 
-    @Subscription(priority = Priority.NORMAL)
+    @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true, previous = true)
     private void onFlipPriceInputClosed(ScreenChangeEvent.Pre event) {

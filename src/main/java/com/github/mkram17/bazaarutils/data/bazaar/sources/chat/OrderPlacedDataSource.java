@@ -106,14 +106,14 @@ public final class OrderPlacedDataSource implements BazaarDataSource {
 
                 yield null;
             }
-            case OrderResolver.Resolution.Resolved<PriceInfo> r -> {
-                if (r.request() != null) {
-                    LOG.debug("Placement resolved via request [{}]: price={}", r.request(), r.value());
+            case OrderResolver.Resolution.Resolved<PriceInfo> result -> {
+                if (result.request() != null) {
+                    LOG.debug("Placement resolved via request [{}]: price={}", result.request(), result.value());
                 } else {
-                    LOG.debug("Placement resolved via fallback (no request): price={}", r.value());
+                    LOG.debug("Placement resolved via fallback (no request): price={}", result.value());
                 }
 
-                yield r;
+                yield result;
             }
         };
         if (resolved == null) return;
