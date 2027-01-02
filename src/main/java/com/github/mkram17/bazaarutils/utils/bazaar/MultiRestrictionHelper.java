@@ -89,7 +89,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
         if (LOG.isDebugEnabled()) {
             List<String> restricted = bySlot.values().stream()
                     .filter(TrackedItem::isRestricted)
-                    .map(t -> "slot " + t.item.slotIndex() + " -> " + t.triggeredRestrictors.stream()
+                    .map(tracked -> "slot " + tracked.item.slotIndex() + " -> " + tracked.triggeredRestrictors.stream()
                             .map(RestrictionControl::describeRule).toList())
                     .toList();
             LOG.debug("{}: loaded {} tracked slot(s), {} restricted{}",

@@ -65,7 +65,7 @@ public final class SearchBookmarkWidget {
 
         for (Bookmark bookmark : bookmarks) {
             ItemStack configuredItem = bookmark.itemStack();
-            final ItemStack itemForButton = (configuredItem == null) ? Items.BARRIER.getDefaultInstance() : configuredItem;
+            ItemStack itemForButton = (configuredItem == null) ? Items.BARRIER.getDefaultInstance() : configuredItem;
             Supplier<Component> liveTooltip = BazaarDataQuery.generation(bookmark.productId())
                     .memoize(() -> buildTooltip(bookmark));
 

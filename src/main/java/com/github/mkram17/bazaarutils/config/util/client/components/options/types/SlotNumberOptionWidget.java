@@ -19,8 +19,8 @@ public class SlotNumberOptionWidget extends NumberOptionWidget<Integer> implemen
                     element.valueEntry().setInt(value);
                     return true;
                 },
-                s -> {
-                    int value = Integer.parseInt(s);
+                input -> {
+                    int value = Integer.parseInt(input);
                     int max   = element.totalSlots() - 1;
                     if (value < 0 || value > max) throw new NumberFormatException();
 

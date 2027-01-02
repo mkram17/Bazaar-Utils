@@ -152,15 +152,15 @@ class StackStateCacheTest {
             var calls = new AtomicInteger();
             ItemStack stack = realStack("Generated");
 
-            assertEquals(Optional.of("v1"), cache.get(stack, s -> Optional.of("v" + calls.incrementAndGet())));
+            assertEquals(Optional.of("v1"), cache.get(stack, itemStack -> Optional.of("v" + calls.incrementAndGet())));
             assertTrue(cache.isCached(stack));
-            assertEquals(Optional.of("v1"), cache.get(stack, s -> Optional.of("v" + calls.incrementAndGet())));
+            assertEquals(Optional.of("v1"), cache.get(stack, itemStack -> Optional.of("v" + calls.incrementAndGet())));
             assertEquals(1, calls.get());
 
             counter.bump();
             assertFalse(cache.isCached(stack));
             assertEquals(Optional.empty(), cache.peek(stack));
-            assertEquals(Optional.of("v2"), cache.get(stack, s -> Optional.of("v" + calls.incrementAndGet())));
+            assertEquals(Optional.of("v2"), cache.get(stack, itemStack -> Optional.of("v" + calls.incrementAndGet())));
             assertEquals(2, calls.get());
         }
 

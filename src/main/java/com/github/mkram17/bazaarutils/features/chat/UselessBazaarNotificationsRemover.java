@@ -73,6 +73,6 @@ public class UselessBazaarNotificationsRemover implements ToggleableFeature {
     }
 
     private boolean isNotificationUseless(String message) {
-        return Arrays.stream(getExcludedNotifications()).anyMatch(n -> message.contains(n.getMessage()));
+        return Arrays.stream(getExcludedNotifications()).anyMatch(notification -> message.contains(notification.getMessage()));
     }
 }

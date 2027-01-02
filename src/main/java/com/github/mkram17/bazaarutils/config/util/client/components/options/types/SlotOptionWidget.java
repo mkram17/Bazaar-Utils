@@ -67,7 +67,7 @@ public class SlotOptionWidget extends SelectorOptionWidget {
             int startY = oy + PADDING;
 
             for (int slot = 0; slot < element.totalSlots(); slot++) {
-                final int s = slot;
+                int capturedSlot = slot;
                 int col = slot % element.cols();
                 int row = slot / element.cols();
                 ItemStack stack = element.provider().getStack(slot, selectedSlot);
@@ -78,7 +78,7 @@ public class SlotOptionWidget extends SelectorOptionWidget {
                         stack,
                         slot == selectedSlot,
                         () -> {
-                            setter.accept(s);
+                            setter.accept(capturedSlot);
                             onClose();
                         }
                 );

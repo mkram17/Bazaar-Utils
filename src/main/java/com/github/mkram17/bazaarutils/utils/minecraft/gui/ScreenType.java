@@ -44,7 +44,7 @@ public interface ScreenType extends Predicate<Screen> {
     }
 
     default ScreenType and(Predicate<? super Screen> other) {
-        return named(name(), s -> test(s) && other.test(s));
+        return named(name(), screen -> test(screen) && other.test(screen));
     }
 
     static Predicate<Screen> isContainer() {

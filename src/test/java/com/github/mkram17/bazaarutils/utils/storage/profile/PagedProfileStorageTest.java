@@ -125,7 +125,7 @@ class PagedProfileStorageTest {
             assertEquals("fallback", recovered);
             assertFalse(Files.exists(badQuarantine));
             try (var files = Files.list(dir)) {
-                assertTrue(files.anyMatch(p -> p.getFileName().toString().startsWith("bad-q.json.corrupt-")));
+                assertTrue(files.anyMatch(file -> file.getFileName().toString().startsWith("bad-q.json.corrupt-")));
             }
         }
     }

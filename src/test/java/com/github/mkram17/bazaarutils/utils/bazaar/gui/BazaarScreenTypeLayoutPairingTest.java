@@ -120,10 +120,8 @@ class BazaarScreenTypeLayoutPairingTest {
                             assertTrue(all.contains(t.getSignLayout()));
                         }
                     }
-                    case SignLayout<BazaarScreenType> sign -> {
-                        assertFalse(sign.getPromptLines().isEmpty(),
-                                () -> "SignLayout " + sign.getClass().getSimpleName() + " should declare promptLines");
-                    }
+                    case SignLayout<BazaarScreenType> sign -> assertFalse(sign.getPromptLines().isEmpty(),
+                            () -> "SignLayout " + sign.getClass().getSimpleName() + " should declare promptLines");
                 }
             }
         }

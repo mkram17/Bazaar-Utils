@@ -33,9 +33,9 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
         implements Comparable<ScreenMatcher<T>> {
 
     private static final Comparator<ScreenMatcher<?>> COMPARATOR = Comparator
-            .comparingInt((ScreenMatcher<?> m) -> m.anyMode ? 1 : 0)
-            .thenComparingInt(m -> m.included.size())
-            .thenComparingInt(m -> m.excluded.size());
+            .comparingInt((ScreenMatcher<?> matcher) -> matcher.anyMode ? 1 : 0)
+            .thenComparingInt(matcher -> matcher.included.size())
+            .thenComparingInt(matcher -> matcher.excluded.size());
 
     private final Class<T> enumClass;
     private final EnumSet<T> included;

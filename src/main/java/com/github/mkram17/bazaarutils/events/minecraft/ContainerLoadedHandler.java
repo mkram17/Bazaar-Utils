@@ -39,10 +39,10 @@ public final class ContainerLoadedHandler {
         AbstractContainerScreen<ChestMenu> typedScreen = (AbstractContainerScreen<ChestMenu>) container;
 
         // Use an AtomicInteger for mutable integer in lambda
-        final AtomicInteger attempts = new AtomicInteger(0);
-        final int MAX_ATTEMPTS = 50; // ~2.5 seconds timeout (50 * 1 tick)
+        AtomicInteger attempts = new AtomicInteger(0);
+        int maxAttempts = 50; // ~2.5 seconds timeout (50 * 1 tick)
 
-        final Minecraft client = Minecraft.getInstance();
+        Minecraft client = Minecraft.getInstance();
 
         // Define the check as a Runnable
         Runnable checkGuiLoaded = new Runnable() {
@@ -71,7 +71,7 @@ public final class ContainerLoadedHandler {
                     }
 
                     new ContainerLoadedEvent(typedScreen, type, inventory, container.getTitle(), List.copyOf(containerSlots), List.copyOf(playerSlots)).post(BazaarUtils.EVENT_BUS);
-                } else if (attempts.getAndIncrement() < MAX_ATTEMPTS) {
+                } else if (attempts.getAndIncrement() < maxAttempts) {
                     // GUI not loaded, schedule the check for the next tick
                     TickScheduler.schedule(1, this);
                 }

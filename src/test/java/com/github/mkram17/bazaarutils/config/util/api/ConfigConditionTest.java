@@ -284,7 +284,7 @@ class ConfigConditionTest {
             assertEquals("tagged_item", wrapped.id());
             assertEquals(rendererId, wrapped.renderer());
             assertTrue(wrapped.isHidden());
-            assertTrue(wrapped.search(s -> true));
+            assertTrue(wrapped.search(term -> true));
             assertEquals(Component.literal("Title"), wrapped.title());
             assertEquals(Component.literal("Comment"), wrapped.description());
         }

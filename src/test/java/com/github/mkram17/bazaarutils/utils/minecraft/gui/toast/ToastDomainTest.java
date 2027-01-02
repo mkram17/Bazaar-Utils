@@ -153,7 +153,7 @@ class ToastDomainTest {
 
             assertThrows(IllegalArgumentException.class, () -> ToastIcon.sprite(logo, 0, 16));
             assertThrows(IllegalArgumentException.class, () -> ToastIcon.sprite(logo, 16, -1));
-            assertThrows(IllegalArgumentException.class, () -> ToastIcon.custom("bad", 0, 8, (g, x, y, e) -> {}));
+            assertThrows(IllegalArgumentException.class, () -> ToastIcon.custom("bad", 0, 8, (graphics, x, y, elapsed) -> {}));
         }
 
         @Test

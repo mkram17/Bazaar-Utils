@@ -337,7 +337,7 @@ class PlayerChatTest {
             verifyNoInteractions(player);
 
             chat.error(recordingLogger.logger(), SOURCE_KEY, "Visible failure", cause);
-            verify(player, times(1)).sendSystemMessage(argThat(c -> c.getString().contains("Visible failure")));
+            verify(player, times(1)).sendSystemMessage(argThat(component -> component.getString().contains("Visible failure")));
         }
 
         @Test
