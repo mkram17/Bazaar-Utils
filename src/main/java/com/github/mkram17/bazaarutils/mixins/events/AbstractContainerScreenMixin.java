@@ -7,10 +7,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Intercepts screen-level container clicks on {@link AbstractContainerScreen} and routes them
@@ -39,22 +39,22 @@ public abstract class AbstractContainerScreenMixin {
             AbstractContainerScreen<?> instance,
             @Nullable Slot slot,
             int slotId,
-            int button,
-            ContainerInput actionType,
-            Operation<Void> original) {
-        ContainerActionDispatcher.inDoubleClickBurst(() -> original.call(instance, slot, slotId, button, actionType));
+            int buttonNum,
+            ContainerInput containerInput,
+            Operation<@Nullable Void> original) {
+        ContainerActionDispatcher.inDoubleClickBurst(() -> original.call(instance, slot, slotId, buttonNum, containerInput));
     }
 
     @WrapMethod(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V")
     private void bazaarutils$onSlotClicked(
             @Nullable Slot slot,
             int slotId,
-            int button,
-            ContainerInput actionType,
-            Operation<Void> original) {
+            int buttonNum,
+            ContainerInput containerInput,
+            Operation<@Nullable Void> original) {
         AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
 
-        ContainerActionDispatcher.handleScreenClick(screen, slot, slotId, button, actionType, interaction ->
+        ContainerActionDispatcher.handleScreenClick(screen, slot, slotId, buttonNum, containerInput, interaction ->
                 original.call(
                         interaction.slot(),
                         interaction.slotId(),

@@ -35,10 +35,10 @@ public abstract class ToastManagerMixin {
     )
     private boolean bazaarutils$shouldPlayToastSound(
             Toast.Visibility visibility,
-            SoundManager soundManager,
-            MutableBoolean soundPlayed,
-            @Coerce Object instance) {
-        if (instance instanceof ToastInstanceAccessor accessor
+            SoundManager manager,
+            MutableBoolean visibilityChangeSoundPlayed,
+            @Coerce Object toast) {
+        if (toast instanceof ToastInstanceAccessor accessor
                 && accessor.bazaarutils$getToast() instanceof ToastBanner banner) {
             return banner.playVanillaSound();
         }

@@ -429,7 +429,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] { AlwaysTrue.class, AlwaysTrue.class };
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] { AlwaysTrue.class, AlwaysTrue.class };
         }
     }
 
@@ -437,7 +437,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] { AlwaysTrue.class, AlwaysFalse.class };
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] { AlwaysTrue.class, AlwaysFalse.class };
         }
     }
 
@@ -445,7 +445,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[0];
+            return (Class<? extends ConfigCondition>[]) new Class<?>[0];
         }
     }
 
@@ -453,7 +453,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] { AlwaysFalse.class, AlwaysTrue.class };
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] { AlwaysFalse.class, AlwaysTrue.class };
         }
     }
 
@@ -461,7 +461,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] { AlwaysFalse.class, AlwaysFalse.class };
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] { AlwaysFalse.class, AlwaysFalse.class };
         }
     }
 
@@ -469,7 +469,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[0];
+            return (Class<? extends ConfigCondition>[]) new Class<?>[0];
         }
     }
 

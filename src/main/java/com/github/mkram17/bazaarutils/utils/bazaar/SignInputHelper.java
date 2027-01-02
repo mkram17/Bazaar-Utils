@@ -284,10 +284,8 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
             Optional<ItemInfo> inputSign = layout.resolveSignTrigger(context);
             if (inputSign.isEmpty()) return Optional.empty();
 
-            Optional<ProductInfo> productInfo = getItemProductInfo();
-            if (productInfo.isEmpty()) return Optional.empty();
-
-            return Optional.of(new TransactionState(key, productInfo.get(), inputSign.get(), context));
+            return getItemProductInfo()
+                    .map(productInfo -> new TransactionState(key, productInfo, inputSign.get(), context));
         }
 
         @Override
@@ -367,7 +365,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
                 @Override
                 @SuppressWarnings("unchecked")
                 protected Class<? extends ConfigCondition>[] conditions() {
-                    return new Class[] {
+                    return (Class<? extends ConfigCondition>[]) new Class<?>[] {
                             WhenCompetitivePosition.class,
                             AdvancedConfigurationMode.class
                     };

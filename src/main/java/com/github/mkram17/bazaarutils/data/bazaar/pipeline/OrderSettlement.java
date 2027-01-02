@@ -113,8 +113,10 @@ public final class OrderSettlement {
             List<ProductBatch<O>> batches,
             O origin) {
         var bookChangedProducts = new LinkedHashSet<String>();
+
         for (var batch : batches) {
             BookMutation<O> mutation = foldNominal(batch.deltas());
+
             boolean mutatedBook = !(mutation instanceof BookMutation.None)
                     && mutation.apply(batch.productId(), origin).changed();
             boolean raisedFloor = !(batch.floorMutation() instanceof BookMutation.None)
@@ -123,6 +125,7 @@ public final class OrderSettlement {
                 bookChangedProducts.add(batch.productId());
             }
         }
+
         return Set.copyOf(bookChangedProducts);
     }
 
@@ -178,7 +181,7 @@ public final class OrderSettlement {
         var applied = FillInference.applyAndSettle(key, inferenceOutcomes, origin, storageOp);
         List<Order> committed = applied.finalOrders(key);
 
-        var allChanged = new LinkedHashSet<String>(bookChangedProducts);
+        var allChanged = new LinkedHashSet<>(bookChangedProducts);
         allChanged.addAll(applied.settled().changedProducts());
 
         return new Result(

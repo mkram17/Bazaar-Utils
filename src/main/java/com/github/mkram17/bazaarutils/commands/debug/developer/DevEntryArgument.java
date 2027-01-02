@@ -32,7 +32,7 @@ public final class DevEntryArgument<E extends DebugEntry> implements ArgumentTyp
     private final IdentifierArgument<E> delegate;
 
     private DevEntryArgument(Supplier<Map<Identifier, E>> entriesSupplier) {
-        this.delegate = IdentifierArgument.<E>of(
+        this.delegate = IdentifierArgument.of(
                         id -> Optional.ofNullable(entriesSupplier.get().get(id)),
                         () -> entriesSupplier.get().values(),
                         DebugEntry::getLocation)
@@ -87,6 +87,7 @@ public final class DevEntryArgument<E extends DebugEntry> implements ArgumentTyp
         String text = DeveloperTools.EntryState.inspect(entry)
                 .map(DeveloperTools.EntryState::tooltip)
                 .orElseGet(() -> entry.hasDescription() ? entry.getDescription() : "");
+
         return text.isEmpty() ? null : () -> text;
     }
 

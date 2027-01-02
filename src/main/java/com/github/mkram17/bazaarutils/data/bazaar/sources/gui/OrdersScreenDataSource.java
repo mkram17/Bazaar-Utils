@@ -24,7 +24,6 @@ import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
@@ -157,7 +156,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 .toList();
 
         // Whole-screen slot map and active layout snapshot assembled from Phase 0–1 outputs.
-        var onScreenBySlotBuilder = new Int2ObjectOpenHashMap<Order>(projection.settledOnScreenBySlot());
+        var onScreenBySlotBuilder = new Int2ObjectOpenHashMap<>(projection.settledOnScreenBySlot());
         var observedIds = new HashSet<UUID>();
         var layoutContext = new ArrayList<Order>(storage.size() + parsed.size());
         layoutContext.addAll(projection.settledAdditions());
@@ -261,6 +260,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
                 case OrderDelta.Update<BazaarDataOrigin.OrdersScreen> update -> {
                     LOG.debug("Claimed via request [{}]: {}", request, update.after());
+
                     auditBatch.record(
                             key,
                             OrdersScreenDataSource.class,
@@ -273,6 +273,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                     String kind = swap.newSell().isVisible() ? "Flip swap" : "Off-screen flip swap";
 
                     LOG.debug("{} [{}]: {} → {}", kind, request, swap.buyAfter(), swap.newSell());
+
                     auditBatch.recordFlip(
                             key,
                             OrdersScreenDataSource.class,
@@ -337,8 +338,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                         ImmutableListMultimap.of(), ImmutableListMultimap.of(), Map.of(), Int2ObjectMaps.emptyMap(), List.of());
             }
 
-            var workingActive = new LinkedHashMap<UUID, Order>();
-            Maps.filterValues(storedById, Order::isActionable).forEach(workingActive::put);
+            var workingActive = new LinkedHashMap<UUID, Order>(Maps.filterValues(storedById, Order::isActionable));
 
             var deferredRaw = new ArrayList<Order>();
             var settled = ImmutableListMultimap.<String, SettledRequest>builder();
@@ -1233,8 +1233,8 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             long placed = deltas.stream().filter(it -> it instanceof OrderDelta.Place).count();
             long swapped = deltas.stream().filter(it -> it instanceof OrderDelta.Swap).count();
             long evicted = deltas.stream().filter(it -> it instanceof OrderDelta.Evict).count();
-            long expired = deltas.stream().filter(it -> it instanceof OrderDelta.Update update && update.after().hasExpired() && !update.before().hasExpired()).count();
-            long updated = deltas.stream().filter(it -> it instanceof OrderDelta.Update update && !(update.after().hasExpired() && !update.before().hasExpired())).count();
+            long expired = deltas.stream().filter(it -> it instanceof OrderDelta.Update<?> update && update.after().hasExpired() && !update.before().hasExpired()).count();
+            long updated = deltas.stream().filter(it -> it instanceof OrderDelta.Update<?> update && !(update.after().hasExpired() && !update.before().hasExpired())).count();
 
             LOG.debug("{} staged: Δ{} placed, Δ{} swapped, Δ{} evicted, Δ{} updated, Δ{} expired",
                     match.productId(), placed, swapped, evicted, updated, expired);

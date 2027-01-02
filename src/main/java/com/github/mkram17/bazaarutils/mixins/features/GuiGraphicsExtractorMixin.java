@@ -4,11 +4,11 @@ import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Overrides the {@code String} count text passed to {@link GuiGraphicsExtractor#itemCount} when an
@@ -28,11 +28,11 @@ public abstract class GuiGraphicsExtractorMixin {
             argsOnly = true
     )
     private @Nullable String bazaarutils$modifyStackCountString(
-            @Nullable String text,
+            @Nullable String countText,
             Font font,
-            ItemStack stack,
+            ItemStack itemStack,
             int x,
             int y) {
-        return CustomSize.resolve(stack, text);
+        return CustomSize.resolve(itemStack, countText);
     }
 }
