@@ -23,6 +23,8 @@ final class CodecModel {
     static final String INCLUDED_CODEC = ANN_PKG + ".IncludedCodec";
     static final String NAMED_CODEC = ANN_PKG + ".NamedCodec";
     static final String CODEC_CREATOR = ANN_PKG + ".CodecCreator";
+    static final String CODEC_DEFAULT = ANN_PKG + ".CodecDefault";
+    static final String USE_DEFAULT = ANN_PKG + ".UseDefault";
     static final String DEFAULT_INT = ANN_PKG + ".DefaultInt";
     static final String DEFAULT_LONG = ANN_PKG + ".DefaultLong";
     static final String DEFAULT_DOUBLE = ANN_PKG + ".DefaultDouble";

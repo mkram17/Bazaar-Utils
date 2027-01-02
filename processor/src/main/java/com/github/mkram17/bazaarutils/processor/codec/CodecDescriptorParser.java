@@ -45,7 +45,8 @@ final class CodecDescriptorParser {
             CodecModel.DEFAULT_BOOLEAN,
             CodecModel.DEFAULT_STRING,
             CodecModel.DEFAULT_ENUM,
-            CodecModel.DEFAULT_EMPTY
+            CodecModel.DEFAULT_EMPTY,
+            CodecModel.USE_DEFAULT
     );
 
     private final Elements elements;
@@ -120,7 +121,38 @@ final class CodecDescriptorParser {
             return null;
         }
 
+        List<VariableElement> defaultFields = ElementFilter.fieldsIn(typeElement.getEnclosedElements()).stream()
+                .filter(field -> AptUtils.findAnnotation(field, CodecModel.CODEC_DEFAULT) != null)
+                .toList();
+
+        if (defaultFields.size() > 1) {
+            messager.printMessage(Diagnostic.Kind.ERROR, "@GenerateCodec record " + fqcn + " may declare at most one @CodecDefault field", typeElement);
+            return null;
+        }
+
         ExecutableElement creator = creators.isEmpty() ? null : creators.getFirst();
+        VariableElement defaultField = defaultFields.isEmpty() ? null : defaultFields.getFirst();
+        String defaultInstanceExpr = null;
+        if (defaultField != null) {
+            if (inline) {
+                messager.printMessage(Diagnostic.Kind.ERROR, "@CodecDefault is not supported on @GenerateCodec(inline = true) record " + fqcn, defaultField);
+                return null;
+            }
+            if (rawComponents.isEmpty()) {
+                messager.printMessage(Diagnostic.Kind.ERROR, "@CodecDefault is not supported on 0-component record " + fqcn, defaultField);
+                return null;
+            }
+            Set<Modifier> defaultMods = defaultField.getModifiers();
+            if (!defaultMods.contains(Modifier.STATIC) || !defaultMods.contains(Modifier.FINAL) || defaultMods.contains(Modifier.PRIVATE)) {
+                messager.printMessage(Diagnostic.Kind.ERROR, "@CodecDefault field must be static final and non-private on " + fqcn, defaultField);
+                return null;
+            }
+            if (!types.isSameType(types.erasure(defaultField.asType()), types.erasure(typeElement.asType()))) {
+                messager.printMessage(Diagnostic.Kind.ERROR, "@CodecDefault field must have type " + fqcn, defaultField);
+                return null;
+            }
+            defaultInstanceExpr = fqcn + "." + defaultField.getSimpleName();
+        }
 
         if (inline) {
             if (creator != null) {
@@ -148,7 +180,7 @@ final class CodecDescriptorParser {
         }
 
         if (creator != null) {
-            return describeRecordWithCreator(typeElement, fqcn, companionFqcn, isPublic, rawComponents, creator);
+            return describeRecordWithCreator(typeElement, fqcn, companionFqcn, isPublic, rawComponents, creator, defaultInstanceExpr);
         }
 
         if (rawComponents.size() > MAX_RECORD_COMPONENTS) {
@@ -167,7 +199,7 @@ final class CodecDescriptorParser {
         for (RecordComponentElement comp : rawComponents) {
             FieldSpec spec = describeField(
                     comp, null, comp.getSimpleName().toString(), comp.getSimpleName().toString(),
-                    comp.asType(), comp.asType().getKind().isPrimitive(), fqcn);
+                    comp.asType(), comp.asType().getKind().isPrimitive(), fqcn, defaultInstanceExpr);
             if (spec == null) {
                 hasErrors = true;
                 continue;
@@ -311,7 +343,8 @@ final class CodecDescriptorParser {
             String companionFqcn,
             boolean isPublic,
             List<? extends RecordComponentElement> rawComponents,
-            ExecutableElement creator
+            ExecutableElement creator,
+            @Nullable String defaultInstanceExpr
     ) {
         Set<Modifier> mods = creator.getModifiers();
         if (!mods.contains(Modifier.STATIC) || mods.contains(Modifier.PRIVATE)) {
@@ -365,7 +398,7 @@ final class CodecDescriptorParser {
 
             FieldSpec spec = describeField(
                     param, matched, paramName, matched.getSimpleName().toString(),
-                    param.asType(), matched.asType().getKind().isPrimitive(), fqcn);
+                    param.asType(), matched.asType().getKind().isPrimitive(), fqcn, defaultInstanceExpr);
             if (spec == null) {
                 hasErrors = true;
                 continue;
@@ -395,7 +428,8 @@ final class CodecDescriptorParser {
             String getterName,
             TypeMirror type,
             boolean primitiveGetter,
-            String recordFqcn
+            String recordFqcn,
+            @Nullable String defaultInstanceExpr
     ) {
         String jsonKey = AptUtils.getStringAttr(anchor, CodecModel.FIELD_NAME, "value", "", elements);
         if (jsonKey.isEmpty() && fallbackAnchor != null) {
@@ -442,7 +476,7 @@ final class CodecDescriptorParser {
         }
 
         Element defaultSource = hasAnyDefault(anchor) ? anchor : (fallbackAnchor != null ? fallbackAnchor : anchor);
-        String defaultExpr = resolveDefaultExpr(defaultSource, anchor, type, recordFqcn, name, nullable, isJavaOptional || isOptionalLong);
+        String defaultExpr = resolveDefaultExpr(defaultSource, anchor, type, recordFqcn, name, getterName, defaultInstanceExpr, nullable, isJavaOptional || isOptionalLong);
         if (INVALID_DEFAULT.equals(defaultExpr)) {
             return null;
         }
@@ -458,6 +492,8 @@ final class CodecDescriptorParser {
             TypeMirror type,
             String recordFqcn,
             String fieldName,
+            String getterName,
+            @Nullable String defaultInstanceExpr,
             boolean nullable,
             boolean isJavaOptional
     ) {
@@ -475,7 +511,7 @@ final class CodecDescriptorParser {
                 continue;
             }
 
-            expr = formatDefaultValue(annFqcn, mirror, anchor, type, recordFqcn, fieldName);
+            expr = formatDefaultValue(annFqcn, mirror, anchor, type, recordFqcn, fieldName, getterName, defaultInstanceExpr);
             if (INVALID_DEFAULT.equals(expr)) {
                 return INVALID_DEFAULT;
             }
@@ -504,7 +540,9 @@ final class CodecDescriptorParser {
             Element anchor,
             TypeMirror type,
             String recordFqcn,
-            String fieldName
+            String fieldName,
+            String getterName,
+            @Nullable String defaultInstanceExpr
     ) {
         String fieldRef = recordFqcn + "." + fieldName;
         return switch (annFqcn) {
@@ -559,6 +597,17 @@ final class CodecDescriptorParser {
                     yield INVALID_DEFAULT;
                 }
             };
+            case CodecModel.USE_DEFAULT -> {
+                if (defaultInstanceExpr == null) {
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "@UseDefault on " + fieldRef + " requires a @CodecDefault static final field on " + recordFqcn,
+                            anchor);
+                    yield INVALID_DEFAULT;
+                }
+
+                yield defaultInstanceExpr + "." + getterName + "()";
+            }
             default -> INVALID_DEFAULT;
         };
     }

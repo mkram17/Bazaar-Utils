@@ -118,6 +118,28 @@ class BazaarUtilsCodecProcessorTest {
         }
 
         @Test
+        void supportsCodecDefaultTemplateWithUseDefault() throws IOException {
+            Compilation compilation = compile(
+                    JavaFileObjects.forSourceString("test.Tier", "package test; public enum Tier { NONE, MAX }"),
+                    JavaFileObjects.forSourceString(
+                            "test.ProfileFlags",
+                            """
+                            package test;
+                            import com.github.mkram17.bazaarutils.utils.codecs.annotations.*;
+                            @GenerateCodec
+                            public record ProfileFlags(boolean isCoop, @UseDefault Tier tier) {
+                                @CodecDefault
+                                public static final ProfileFlags DEFAULT = new ProfileFlags(false, Tier.NONE);
+                            }
+                            """)
+            );
+
+            assertThat(compilation).succeededWithoutWarnings();
+            String code = ProcessorTestStubs.generatedSource(compilation, "test.ProfileFlagsCodec");
+            assertTrue(code.contains("CodecUtils.enumCodec(test.Tier.class).optionalFieldOf(\"tier\", test.ProfileFlags.DEFAULT.tier())"));
+        }
+
+        @Test
         void supportsInlineRecordAndEnum() throws IOException {
             Compilation compilation = compile(
                     JavaFileObjects.forSourceString(
@@ -466,6 +488,23 @@ class BazaarUtilsCodecProcessorTest {
                             "Unknown enum constant 'BOGUS'",
                             JavaFileObjects.forSourceString("test.Mode", "package test; public enum Mode { FAST }"),
                             JavaFileObjects.forSourceString("test.Cfg", "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec public record Cfg(@DefaultEnum(\"BOGUS\") Mode mode) {}")),
+                    new ErrorCase(
+                            "@UseDefault without @CodecDefault",
+                            "requires a @CodecDefault static final field",
+                            JavaFileObjects.forSourceString("test.Mode", "package test; public enum Mode { FAST }"),
+                            JavaFileObjects.forSourceString("test.NoDefault", "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec public record NoDefault(@UseDefault Mode mode) {}")),
+                    new ErrorCase(
+                            "private @CodecDefault field",
+                            "@CodecDefault field must be static final and non-private",
+                            JavaFileObjects.forSourceString(
+                                    "test.PrivDefault",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec public record PrivDefault(@UseDefault int n) { @CodecDefault private static final PrivDefault DEFAULT = new PrivDefault(0); }")),
+                    new ErrorCase(
+                            "wrong-type @CodecDefault field",
+                            "@CodecDefault field must have type test.WrongDefault",
+                            JavaFileObjects.forSourceString(
+                                    "test.WrongDefault",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec public record WrongDefault(@UseDefault int n) { @CodecDefault static final String DEFAULT = \"bad\"; }")),
                     new ErrorCase(
                             "non-keyable map key",
                             "not keyable",

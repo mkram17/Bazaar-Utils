@@ -419,6 +419,22 @@ public final class ProcessorTestStubs {
                         import java.lang.annotation.*;
                         @Retention(RetentionPolicy.SOURCE) @Target({ElementType.RECORD_COMPONENT, ElementType.FIELD, ElementType.PARAMETER})
                         public @interface DefaultEmpty {}
+                        """),
+                JavaFileObjects.forSourceString(
+                        "com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecDefault",
+                        """
+                        package com.github.mkram17.bazaarutils.utils.codecs.annotations;
+                        import java.lang.annotation.*;
+                        @Retention(RetentionPolicy.SOURCE) @Target(ElementType.FIELD)
+                        public @interface CodecDefault {}
+                        """),
+                JavaFileObjects.forSourceString(
+                        "com.github.mkram17.bazaarutils.utils.codecs.annotations.UseDefault",
+                        """
+                        package com.github.mkram17.bazaarutils.utils.codecs.annotations;
+                        import java.lang.annotation.*;
+                        @Retention(RetentionPolicy.SOURCE) @Target({ElementType.RECORD_COMPONENT, ElementType.FIELD, ElementType.PARAMETER})
+                        public @interface UseDefault {}
                         """)
         );
     }
