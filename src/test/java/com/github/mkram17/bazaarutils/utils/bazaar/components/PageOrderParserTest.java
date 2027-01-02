@@ -12,7 +12,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,12 +52,12 @@ class PageOrderParserTest {
     void setUp() {
         BazaarConversionsTestBridge.seedDefaults(Map.of());
         profileSession.setFlipperTier(BazaarFlipper.NOT_UPGRADED);
-        TaxContext.QUAD_TAXES_OVERRIDE.set(false);
+        TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
     }
 
     @AfterEach
     void tearDown() {
-        TaxContext.QUAD_TAXES_OVERRIDE.reset();
+        TaxAPI.QUAD_TAXES_OVERRIDE.reset();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
@@ -227,7 +227,7 @@ class PageOrderParserTest {
         @Test
         @DisplayName("SELL abbreviated coins reverses Quad Taxes (4x = 5.0%)")
         void sellAbbreviatedCoinsReversesQuadTaxes() {
-            TaxContext.QUAD_TAXES_OVERRIDE.set(true);
+            TaxAPI.QUAD_TAXES_OVERRIDE.set(true);
             var item = ItemInfoFixtures.itemInfo(SELL_SLOT, "SELL Enchanted Coal",
                     "Offer amount: 2,000x",
                     "Filled: 1.0k/2.0k (50%)",

@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.bazaar.requests.OrderClaimCapture;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.gui.OrdersScreenDataSource;
@@ -35,7 +36,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerC
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -461,7 +461,7 @@ class OrderCoopRestrictionsTest {
         @BeforeEach
         void setUpPipelineEnv() {
             conversions.seedDefaults();
-            TaxContext.QUAD_TAXES_OVERRIDE.set(false);
+            TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
             Inventory playerInventory = StubContainer.stubPlayerInventory();
             LocalPlayer localPlayer = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
             when(localPlayer.getInventory()).thenReturn(playerInventory);
@@ -470,7 +470,7 @@ class OrderCoopRestrictionsTest {
 
         @AfterEach
         void tearDownPipelineEnv() {
-            TaxContext.QUAD_TAXES_OVERRIDE.reset();
+            TaxAPI.QUAD_TAXES_OVERRIDE.reset();
             eventBus.post(new ProfileChangeEvent("cleanup"));
         }
 

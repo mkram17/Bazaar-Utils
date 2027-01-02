@@ -26,7 +26,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -53,7 +53,7 @@ class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
 
     @AfterEach
     void resetTaxOverride() {
-        TaxContext.QUAD_TAXES_OVERRIDE.reset();
+        TaxAPI.QUAD_TAXES_OVERRIDE.reset();
     }
 
     @Nested
@@ -98,7 +98,7 @@ class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
         void rejectedDraftIgnoredAndFallsBack() {
             long t0 = BASE_TIME_MS;
             profile.setCoop(true);
-            TaxContext.QUAD_TAXES_OVERRIDE.set(false);
+            TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
             profile.setFlipperTier(BazaarFlipper.NOT_UPGRADED);
 
             String sellId = "ENCHANTED_SUGAR";
@@ -310,7 +310,7 @@ class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
             String normalId = "ENCHANTED_LAPIS_LAZULI";
             String normalName = "Enchanted Lapis Lazuli";
             conversions.seed(normalId, normalName);
-            TaxContext.QUAD_TAXES_OVERRIDE.set(false);
+            TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
 
             eventBus.post(new OrderChatEvent.SellOfferCreated(t0, normalName, 1_975.0, 100));
 
@@ -333,7 +333,7 @@ class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
             String quadId = "ENCHANTED_EMERALD";
             String quadName = "Enchanted Emerald";
             conversions.seed(quadId, quadName);
-            TaxContext.QUAD_TAXES_OVERRIDE.set(true);
+            TaxAPI.QUAD_TAXES_OVERRIDE.set(true);
 
             eventBus.post(new OrderChatEvent.SellOfferCreated(t0 + 10L, quadName, 1_900.0, 100));
 
@@ -360,7 +360,7 @@ class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
             String productName = "Enchanted Quartz";
             conversions.seed(productId, productName);
             profile.setFlipperTier(BazaarFlipper.NOT_UPGRADED);
-            TaxContext.QUAD_TAXES_OVERRIDE.set(false);
+            TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
 
             eventBus.post(new OrderChatEvent.SellOfferCreated(t0, productName, 1_900.0, 100));
 

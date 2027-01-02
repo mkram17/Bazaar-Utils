@@ -21,7 +21,6 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
@@ -281,7 +280,7 @@ public final class SellableAPI implements ScreenConstrained {
                     observedTax = parsed.observedTax().orElse(null);
                     if (observedTax != null) {
                         TaxRate capturedTax = observedTax;
-                        keyOpt.ifPresent(key -> TaxContext.reconcileObservedTax(capturedTax, key));
+                        keyOpt.ifPresent(key -> TaxAPI.reconcileObservedTax(capturedTax, key));
                     }
                     result = parsed.toSellableList();
                 } else {

@@ -17,7 +17,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerC
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
@@ -101,7 +100,7 @@ class SellableApiTest {
         products.forEach(productInfo::register);
         productInfo.delegateItemStackToDisplayName();
 
-        TaxContext.QUAD_TAXES_OVERRIDE.set(false);
+        TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
         playerInventory = StubContainer.stubPlayerInventory();
         LocalPlayer player = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
         when(player.getInventory()).thenReturn(playerInventory);
@@ -113,7 +112,7 @@ class SellableApiTest {
     @AfterEach
     void tearDown() {
         eventBus.post(new ProfileChangeEvent("cleanup"));
-        TaxContext.QUAD_TAXES_OVERRIDE.reset();
+        TaxAPI.QUAD_TAXES_OVERRIDE.reset();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────

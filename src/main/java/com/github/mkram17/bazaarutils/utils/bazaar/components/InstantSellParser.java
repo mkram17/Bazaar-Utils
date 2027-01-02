@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
@@ -169,7 +169,7 @@ public final class InstantSellParser {
                 } catch (IllegalArgumentException exception) {
                     PlayerChat.error(
                             LOG,
-                            ERRORS.of("tax", TaxContext.TOPIC),
+                            ERRORS.of("tax", TaxAPI.TOPIC),
                             "Failed to parse observed tax '" + taxStr + "' for '" + product + "'",
                             exception,
                             ErrorReport.create()
