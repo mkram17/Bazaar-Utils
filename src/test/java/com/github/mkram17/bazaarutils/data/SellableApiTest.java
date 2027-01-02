@@ -243,7 +243,7 @@ class SellableApiTest {
     @DisplayName("Cleanup and debug dump")
     class CleanupAndDebugDump {
         @Test
-        @DisplayName("renders SellableSnapshot fields and clears live state on ScreenChange and history on ProfileChange")
+        @DisplayName("renders SellableScreenSnapshot fields and clears live state on ScreenChange and history on ProfileChange")
         void rendersDumpAndClearsState() {
             ItemStack mithril = ItemInfoFixtures.itemStack("Mithril");
             playerInventory.setItem(0, mithril);
@@ -260,8 +260,8 @@ class SellableApiTest {
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.PRODUCT_PAGE, "Bazaar ➜ Mithril"));
 
             @SuppressWarnings("unchecked")
-            var keyed = (DebugDumpEntry.KeyedScreen<SellableAPI.SellableSnapshot>) SellableAPI.DUMP;
-            SellableAPI.SellableSnapshot snapshot;
+            var keyed = (DebugDumpEntry.KeyedScreen<SellableScreenSnapshot>) SellableAPI.DUMP;
+            SellableScreenSnapshot snapshot;
             String body;
             try (MockedStatic<ContainerManager> manager = Mockito.mockStatic(ContainerManager.class)) {
                 manager.when(ContainerManager::getTitle).thenReturn(Optional.of("Bazaar ➜ Mithril"));

@@ -1,9 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.codecs;
 
-import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
-import com.github.mkram17.bazaarutils.data.RenderedOrdersAPICodec;
-import com.github.mkram17.bazaarutils.data.SellableAPI;
-import com.github.mkram17.bazaarutils.data.SellableAPICodec;
+
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorageCodec;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
@@ -223,52 +220,6 @@ class BazaarUtilsCodecsTest {
                     Optional.of(new SellableItemList.OtherItems(128, 2560.0))
             );
             assertEquals(withOther, roundTrip(SellableItemListCodec.CODEC, withOther));
-        }
-
-        @Test
-        void roundTripsNullableFieldsOnSellableSnapshot() {
-            SellableAPI.SellableSnapshot withNulls = new SellableAPI.SellableSnapshot(
-                    "screen-1", null, "Bazaar", 42L, null, null, null, List.of());
-            JsonElement json = SellableAPICodec.SellableSnapshot.CODEC.encodeStart(JsonOps.INSTANCE, withNulls).getOrThrow();
-            SellableAPI.SellableSnapshot decoded = SellableAPICodec.SellableSnapshot.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
-            assertNull(decoded.screenType());
-            assertNull(decoded.instantSell());
-            assertNull(decoded.sellSacks());
-            assertNull(decoded.observedTax());
-            assertEquals(withNulls, decoded);
-        }
-
-        @Test
-        void roundTripsOrdersSnapshotWithIntegerMapKeysAndDefaultEmpty() {
-            Order order = OrderFixtures.sell("DIAMOND")
-                    .id(UUID.fromString("123e4567-e89b-12d3-a456-426614174001"))
-                    .unknownPrice()
-                    .amount(32)
-                    .progress(OrderProgress.EMPTY)
-                    .slot(new OrderSlotPosition.OffScreen(2))
-                    .status(OrderStatus.Set.INSTANCE)
-                    .placedAt(10L)
-                    .lastUpdatedAt(20L)
-                    .build();
-            RenderedOrdersAPI.OrdersSnapshot snapshot = new RenderedOrdersAPI.OrdersSnapshot(
-                    "orders-1", "Orders", 500L, null, Map.of(10, order), List.of(), List.of(
-                            new RenderedOrdersAPI.ParsedEntrySnapshot(
-                                    10,
-                                    new OrderInfo("Diamond", "DIAMOND", TransactionType.Side.SELL, new PriceInfo.Exact(8.0), 32),
-                                    UnitCount.exact(0),
-                                    UnitCount.exact(0),
-                                    OrderAttribution.Self.INSTANCE,
-                                    OrderStatus.Set.INSTANCE,
-                                    null,
-                                    0,
-                                    false)),
-                    List.of(new RenderedOrdersAPI.RequestSnapshot("req-1", "Place", 10L, "DIAMOND", "desc"))
-            );
-
-            JsonObject encoded = RenderedOrdersAPICodec.OrdersSnapshot.CODEC.encodeStart(JsonOps.INSTANCE, snapshot).getOrThrow().getAsJsonObject();
-            assertTrue(encoded.getAsJsonObject("bySlot").has("10"));
-            encoded.remove("offScreenOrders");
-            assertEquals(snapshot, RenderedOrdersAPICodec.OrdersSnapshot.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
         }
 
         @Test

@@ -17,11 +17,11 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.DefaultEmpty;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
@@ -57,16 +57,24 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * O(1) slot → order view of the Bazaar Orders page.
  *
- * <p>While the Orders page is open, {@link #update} seals a {@link State.FrozenPage} so background
- * fills, expiries, and co-op changes never mutate the rendered slot state (except explicit
- * claim removals via {@link #projectRemoval}). Leaving the Orders page or switching profiles
- * clears the frozen page, falling back to a lazy cached projection of {@link UserOrdersStorage}.
+ * <p>While the Orders page is open, {@link #update} seals a frozen page so background fills,
+ * expiries, and co-op changes never mutate the rendered slot state (except explicit terminal
+ * claim removals projected via {@link #onOrderClaimed}). Leaving the Orders page or switching
+ * profiles clears the frozen page, falling back to a lazy cached projection of
+ * {@link UserOrdersStorage}.
  */
 @NullMarked
 @BazaarUtilsModule(priority = Priority.HIGH)
 public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKeyed {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(RenderedOrdersAPI.class);
+
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
+
+    private static final ErrorSource SLOT_COLLISION_SOURCE = ErrorSource.of(
+            "data/orders/rendered/slot_collision",
+            OrderResolutionAudit.TOPIC,
+            OrderRequestAPI.TOPIC);
+
     private static final State STATE = new State();
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -114,8 +122,8 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             Map<Integer, Order> onScreenBySlot,
             List<Order> orders,
             ProfileKey key,
-            List<ParsedEntrySnapshot> parsedEntries,
-            List<RequestSnapshot> pendingRequests,
+            List<ParsedPageOrder> parsedEntries,
+            List<OrderRequest<?>> pendingRequests,
             String screenId,
             String title
     ) {
@@ -170,62 +178,37 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
     @DebugDump
     public static final DebugDumpEntry DUMP = DebugDumpEntry
             .keyedScreen(TOPIC, STATE.snapshots(), STATE::captureActiveSnapshot)
-            .withSnapshotExport(SCREENS, RenderedOrdersAPICodec.OrdersSnapshot.CODEC, ORDERS_SCREEN_DUMP);
+            .withSnapshotExport(SCREENS, OrdersScreenSnapshotCodec.CODEC, ORDERS_SCREEN_DUMP);
 
-    // ── State & Snapshots ─────────────────────────────────────────────────────
+    // ── State ─────────────────────────────────────────────────────────────────
 
     /**
      * Instantiable state backing {@link RenderedOrdersAPI}.
      *
-     * <p>Holds the sealed {@link FrozenPage} while the Orders page is open, falls back to a lazy
-     * cached projection of {@link UserOrdersStorage} while closed, and tracks recent screen snapshots.
+     * <p>Holds the sealed frozen page while the Orders page is open, falls back to a lazy
+     * {@link Generation}-memoized projection of {@link UserOrdersStorage} while closed,
+     * and tracks recent screen snapshots.
      */
     public static final class State implements GenerationKeyed {
         private static final GenerationKeyed.Token EMPTY_GENERATION = GenerationKeyed.Token.initial();
         private static final int SNAPSHOT_CAPACITY = 16;
 
+        private record LiveView(GenerationKeyed.Token generation, long storageVersion, PageView view) {}
+
         private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
+        private volatile GenerationKeyed.@Nullable Token frozenToken;
+
         private final AtomicReference<@Nullable FrozenPage> frozen = new AtomicReference<>();
         private final AtomicReference<@Nullable LiveView> liveCache = new AtomicReference<>();
-        private final BoundedHistory.Keyed<String, OrdersSnapshot> snapshots =
-                BoundedHistory.keyed(SNAPSHOT_CAPACITY, OrdersSnapshot::screenId);
 
-        public Optional<Order> get(int slot) {
-            return Optional.ofNullable(bySlot().get(slot));
-        }
-
-        public Int2ObjectMap<Order> bySlot() {
-            FrozenPage page = frozen.get();
-            if (page != null) return page.bySlot();
-
-            LiveView live = liveView();
-            return live != null ? live.bySlot() : Int2ObjectMaps.emptyMap();
-        }
-
-        public List<Order> orders() {
-            FrozenPage page = frozen.get();
-            if (page != null) return page.orders();
-
-            LiveView live = liveView();
-            return live != null ? live.orders() : List.of();
-        }
-
-        public Optional<ProfileKey> key() {
-            FrozenPage page = frozen.get();
-            if (page != null) return Optional.of(page.key());
-
-            LiveView live = liveView();
-            return live != null ? Optional.of(live.key()) : Optional.empty();
-        }
-
-        public boolean isOpen() {
-            return frozen.get() != null;
-        }
+        private final BoundedHistory.Keyed<String, OrdersScreenSnapshot> snapshots =
+                BoundedHistory.keyed(SNAPSHOT_CAPACITY, OrdersScreenSnapshot::screenId);
 
         public GenerationKeyed.Token generation() {
-            FrozenPage page = frozen.get();
-            if (page != null) return page.generation();
-
+            if (frozen.get() != null) {
+                GenerationKeyed.Token token = frozenToken;
+                if (token != null) return token;
+            }
             LiveView live = liveView();
             return live != null ? live.generation() : EMPTY_GENERATION;
         }
@@ -235,86 +218,94 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             return generation();
         }
 
+        public Optional<Order> get(int slot) {
+            return Optional.ofNullable(bySlot().get(slot));
+        }
+
+        public Int2ObjectMap<Order> bySlot() {
+            PageView view = activeView();
+            return view != null ? view.bySlot() : Int2ObjectMaps.emptyMap();
+        }
+
+        public List<Order> orders() {
+            PageView view = activeView();
+            return view != null ? view.orders() : List.of();
+        }
+
+        public Optional<ProfileKey> key() {
+            PageView view = activeView();
+
+            return view != null ? Optional.of(view.key()) : Optional.empty();
+        }
+
+        public boolean isOpen() {
+            return frozen.get() != null;
+        }
+
         public void update(
                 Map<Integer, Order> onScreenBySlot,
                 List<Order> orders,
                 ProfileKey key,
-                List<ParsedEntrySnapshot> parsedEntries,
-                List<RequestSnapshot> pendingRequests,
+                List<ParsedPageOrder> parsedEntries,
+                List<OrderRequest<?>> pendingRequests,
                 String screenId,
                 String title
         ) {
-            String cleanTitle = Util.stripFormatCodes(title);
-            Int2ObjectMap<Order> slotCopy = onScreenBySlot.isEmpty()
-                    ? Int2ObjectMaps.emptyMap()
-                    : Int2ObjectMaps.unmodifiable(new Int2ObjectOpenHashMap<>(onScreenBySlot));
-            List<Order> orderCopy = List.copyOf(orders);
-            List<ParsedEntrySnapshot> parsedCopy = parsedEntries.stream()
-                    .sorted(Comparator.comparingInt(ParsedEntrySnapshot::slot))
-                    .toList();
-            List<RequestSnapshot> requestCopy = List.copyOf(pendingRequests);
-
             FrozenPage next = new FrozenPage(
-                    generation.bump(),
-                    screenId,
-                    cleanTitle,
-                    slotCopy,
-                    orderCopy,
-                    key,
-                    parsedCopy,
-                    requestCopy);
+                    PageView.of(key, onScreenBySlot, orders),
+                    OrdersScreenSnapshot.LoadContext.of(screenId, title, parsedEntries, pendingRequests));
+
             frozen.set(next);
+            frozenToken = generation.bump();
 
-            snapshots.record(snapshotOf(next, System.currentTimeMillis()));
-
+            snapshots.record(next.snapshotNow());
             LOG.info("[{}] Orders screen [{}] \"{}\" — {} slot(s) confirmed ({} parsed, {} pending request(s))",
-                    key.profileName(), screenId, cleanTitle, slotCopy.size(), parsedCopy.size(), requestCopy.size());
+                    key.profileName(), screenId, next.context().title(), next.view().bySlot().size(),
+                    next.context().parsedEntries().size(), next.context().pendingRequests().size());
         }
 
         public void projectRemoval(ProfileKey key, UUID orderId) {
-            frozen.updateAndGet(page -> page != null && key.equals(page.key())
-                    ? withoutOrder(page, orderId)
-                    : page);
+            while (true) {
+                FrozenPage current = frozen.get();
+                if (current == null || !key.equals(current.view().key())) return;
+
+                FrozenPage updated = current.withoutOrder(orderId);
+                if (updated == current) return;
+
+                if (frozen.compareAndSet(current, updated)) {
+                    frozenToken = generation.bump();
+                    return;
+                }
+            }
         }
 
         public void clearFrozen() {
-            frozen.set(null);
+            if (frozen.getAndSet(null) != null) {
+                frozenToken = generation.bump();
+            }
         }
 
         public void clearAll() {
             frozen.set(null);
+            frozenToken = null;
             liveCache.set(null);
             snapshots.clear();
         }
 
-        public BoundedHistory.KeyedView<String, OrdersSnapshot> snapshots() {
+        BoundedHistory.KeyedView<String, OrdersScreenSnapshot> snapshots() {
             return snapshots.readOnly();
         }
 
-        public Optional<OrdersSnapshot> captureActiveSnapshot() {
+        Optional<OrdersScreenSnapshot> captureActiveSnapshot() {
             FrozenPage page = frozen.get();
-            return page != null
-                    ? Optional.of(snapshotOf(page, System.currentTimeMillis()))
-                    : Optional.empty();
+            return page != null ? Optional.of(page.snapshotNow()) : Optional.empty();
         }
 
-        private FrozenPage withoutOrder(FrozenPage page, UUID orderId) {
-            List<Order> remaining = page.orders().stream()
-                    .filter(order -> !order.id().equals(orderId))
-                    .toList();
-            if (remaining.size() == page.orders().size()) return page;
-
-            List<Order> reindexed = List.copyOf(OrdersPageGrid.reindexActive(remaining));
-            SlotIndexResult indexed = indexVisible(reindexed);
-            return new FrozenPage(
-                    generation.bump(),
-                    page.screenId(),
-                    page.title(),
-                    indexed.bySlot(),
-                    reindexed,
-                    page.key(),
-                    page.parsedEntries(),
-                    page.pendingRequests());
+        private @Nullable PageView activeView() {
+            FrozenPage page = frozen.get();
+            if (page != null) return page.view();
+            LiveView live = liveView();
+            return live != null ? live.view() : null;
         }
 
         private @Nullable LiveView liveView() {
@@ -323,19 +314,23 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
 
             long storageVersion = UserOrdersStorage.version();
             LiveView cached = liveCache.get();
-            if (cached != null && cached.storageVersion() == storageVersion && key.equals(cached.key())) {
+            if (cached != null && cached.storageVersion() == storageVersion && key.equals(cached.view().key())) {
                 return cached;
             }
 
             List<Order> orders = UserOrdersStorage.active(key);
             SlotIndexResult indexed = indexVisible(orders);
-            LiveView next = new LiveView(generation.bump(), storageVersion, key, indexed.bySlot(), orders);
+            PageView view = new PageView(key, indexed.bySlot(), orders);
+            LiveView next = new LiveView(generation.bump(), storageVersion, view);
             if (liveCache.compareAndSet(cached, next)) {
-                String latestScreenId = snapshots.latest().map(OrdersSnapshot::screenId).orElse(null);
-                reportCollisions(indexed.collisions(), key, orders, latestScreenId);
+                reportCollisions(indexed.collisions(), key, orders, snapshots.latest().map(OrdersScreenSnapshot::screenId).orElse(null));
             }
             return next;
         }
+
+        private record SlotCollision(int slot, Order existing, Order replacement) {}
+
+        private record SlotIndexResult(Int2ObjectMap<Order> bySlot, List<SlotCollision> collisions) {}
 
         private static SlotIndexResult indexVisible(List<Order> orders) {
             Int2ObjectOpenHashMap<Order> map = new Int2ObjectOpenHashMap<>();
@@ -359,79 +354,168 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
 
         private static void reportCollisions(
                 List<SlotCollision> collisions,
-                @Nullable ProfileKey key,
+                ProfileKey key,
                 List<Order> orders,
-                @Nullable String latestScreenId) {
+                @Nullable String latestScreenId
+        ) {
             if (collisions.isEmpty()) return;
 
-            long visibleActionableCount = orders.stream()
+            long visibleActionable = orders.stream()
                     .filter(order -> order.isActionable() && order.slotPosition().isVisible())
                     .count();
-            String profileName = key != null ? key.profileName() : "<none>";
+            String screenId = latestScreenId != null ? latestScreenId : "none";
 
             for (SlotCollision collision : collisions) {
                 ErrorReport report = ErrorReport.create()
                         .field("slot", collision.slot())
-                        .field("profile", profileName)
+                        .field("profile", key.profileName())
                         .field("existing", collision.existing())
                         .field("replacement", collision.replacement())
-                        .field("visibleActionableCount", visibleActionableCount)
+                        .field("visibleActionableCount", visibleActionable)
                         .field("totalOrdersCount", orders.size())
-                        .field("latestScreenId", latestScreenId != null ? latestScreenId : "none");
-                PlayerChat.error(
-                        LOG,
-                        ErrorSource.of(
-                                "data/orders/rendered/slot_collision",
-                                OrderResolutionAudit.TOPIC,
-                                OrderRequestAPI.TOPIC),
-                        "Duplicate Orders screen slot collision detected at slot #" + collision.slot(),
-                        report);
+                        .field("latestScreenId", screenId);
+                PlayerChat.error(LOG, SLOT_COLLISION_SOURCE,
+                        "Duplicate Orders screen slot collision detected at slot #" + collision.slot(), report);
             }
         }
 
-        private static OrdersSnapshot snapshotOf(FrozenPage page, long capturedAtMs) {
-            List<Order> offScreen = page.orders().stream()
-                    .filter(order -> !order.isVisible())
-                    .toList();
-
-            return new OrdersSnapshot(
-                    page.screenId(),
-                    page.title(),
-                    capturedAtMs,
-                    page.key().profileName(),
-                    page.bySlot(),
-                    offScreen,
-                    page.parsedEntries(),
-                    page.pendingRequests());
-        }
-
-        private record FrozenPage(
-                GenerationKeyed.Token generation,
-                String screenId,
-                String title,
-                Int2ObjectMap<Order> bySlot,
-                List<Order> orders,
-                ProfileKey key,
-                List<ParsedEntrySnapshot> parsedEntries,
-                List<RequestSnapshot> pendingRequests
-        ) {}
-
-        private record LiveView(
-                GenerationKeyed.Token generation,
-                long storageVersion,
+        private record PageView(
                 ProfileKey key,
                 Int2ObjectMap<Order> bySlot,
                 List<Order> orders
-        ) {}
+        ) {
+            static PageView of(
+                    ProfileKey key,
+                    Map<Integer, Order> onScreenBySlot,
+                    List<Order> orders
+            ) {
+                Int2ObjectMap<Order> slotCopy = onScreenBySlot.isEmpty()
+                        ? Int2ObjectMaps.emptyMap()
+                        : Int2ObjectMaps.unmodifiable(new Int2ObjectOpenHashMap<>(onScreenBySlot));
+                return new PageView(key, slotCopy, List.copyOf(orders));
+            }
 
-        private record SlotCollision(int slot, Order existing, Order replacement) {}
+            PageView withoutOrder(UUID orderId) {
+                List<Order> remaining = orders.stream()
+                        .filter(order -> !order.id().equals(orderId))
+                        .toList();
+                if (remaining.size() == orders.size()) return this;
 
-        private record SlotIndexResult(Int2ObjectMap<Order> bySlot, List<SlotCollision> collisions) {}
+                List<Order> reindexed = List.copyOf(OrdersPageGrid.reindexActive(remaining));
+
+                return new PageView(key, indexVisible(reindexed).bySlot(), reindexed);
+            }
+        }
+
+        private record FrozenPage(PageView view, OrdersScreenSnapshot.LoadContext context) {
+            FrozenPage withoutOrder(UUID orderId) {
+                PageView nextView = view.withoutOrder(orderId);
+
+                return nextView == view ? this : new FrozenPage(nextView, context);
+            }
+
+            OrdersScreenSnapshot snapshotNow() {
+                return OrdersScreenSnapshot.of(context, view.key(), view.bySlot(), view.orders(), System.currentTimeMillis());
+            }
+        }
+    }
+}
+
+// ── Debug Snapshot & Codec Types ──────────────────────────────────────────────
+
+@NullMarked
+@GenerateCodec
+record OrdersScreenSnapshot(
+        String screenId,
+        String title,
+        long capturedAtMs,
+        @Nullable String profileName,
+        Map<Integer, Order> bySlot,
+        @DefaultEmpty List<Order> offScreenOrders,
+        List<ParsedEntry> parsedEntries,
+        List<PendingRequest> pendingRequests
+) implements Debuggable.ScreenSnapshot {
+    OrdersScreenSnapshot {
+        bySlot = Map.copyOf(bySlot);
+        offScreenOrders = List.copyOf(offScreenOrders);
+        parsedEntries = parsedEntries.stream()
+                .sorted(Comparator.comparingInt(ParsedEntry::slot))
+                .toList();
+        pendingRequests = List.copyOf(pendingRequests);
+    }
+
+    static OrdersScreenSnapshot of(
+            LoadContext context,
+            ProfileKey key,
+            Map<Integer, Order> bySlot,
+            List<Order> orders,
+            long capturedAtMs
+    ) {
+        List<Order> offScreen = orders.stream()
+                .filter(order -> !order.isVisible())
+                .toList();
+
+        return new OrdersScreenSnapshot(
+                context.screenId(),
+                context.title(),
+                capturedAtMs,
+                key.profileName(),
+                bySlot,
+                offScreen,
+                context.parsedEntries(),
+                context.pendingRequests());
+    }
+
+    @Override
+    public String suggestionSummary() {
+        return "\"%s\" · %d slots".formatted(title, bySlot.size());
+    }
+
+    @Override
+    public void writeDebug(DebugBuilder dump) {
+        List<OrderSlotItem> renderedItems = bySlot.entrySet().stream()
+                .sorted(Comparator.comparingInt(Map.Entry::getKey))
+                .map(entry -> new OrderSlotItem("slot " + entry.getKey(), entry.getValue()))
+                .toList();
+        List<OrderSlotItem> offScreenItems = offScreenOrders.stream()
+                .map(order -> new OrderSlotItem(order.slotPosition().token(), order))
+                .toList();
+        List<PendingRequestItem> pendingItems = pendingRequests.stream()
+                .map(request -> new PendingRequestItem(request, capturedAtMs))
+                .toList();
+
+        dump.field("Screen", "[%s] \"%s\"".formatted(screenId, title))
+                .timestamp("Captured", capturedAtMs)
+                .field("Profile", profileName != null ? profileName : "<none>")
+                .list("Rendered Slots (" + bySlot.size() + ")", renderedItems)
+                .listIfNonEmpty("Off-Screen Orders (" + offScreenOrders.size() + ")", offScreenItems)
+                .list("Parsed Entries (" + parsedEntries.size() + ")", parsedEntries)
+                .list("Pending Requests at Load (" + pendingRequests.size() + ")", pendingItems);
+    }
+
+    record LoadContext(
+            String screenId,
+            String title,
+            List<ParsedEntry> parsedEntries,
+            List<PendingRequest> pendingRequests
+    ) {
+        static LoadContext of(
+                String screenId,
+                String title,
+                List<ParsedPageOrder> parsedEntries,
+                List<OrderRequest<?>> pendingRequests
+        ) {
+            return new LoadContext(
+                    screenId,
+                    Util.stripFormatCodes(title),
+                    parsedEntries.stream().map(ParsedEntry::from).toList(),
+                    pendingRequests.stream().map(PendingRequest::from).toList());
+        }
     }
 
     /** Codec-serializable view of one {@link ParsedPageOrder} observed on the Orders page. */
     @GenerateCodec
-    public record ParsedEntrySnapshot(
+    record ParsedEntry(
             int slot,
             OrderInfo info,
             UnitCount fill,
@@ -442,11 +526,9 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             int contributorCount,
             boolean contributorsTruncated
     ) implements Debuggable.Item {
-        public static ParsedEntrySnapshot from(ParsedPageOrder entry) {
-            Integer slotIndex = entry.item() != null ? entry.item().slotIndex() : null;
-
-            return new ParsedEntrySnapshot(
-                    slotIndex != null ? slotIndex : -1,
+        static ParsedEntry from(ParsedPageOrder entry) {
+            return new ParsedEntry(
+                    entry.item().slotIndex(),
                     entry.info(),
                     entry.fill(),
                     entry.claimable(),
@@ -481,15 +563,15 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
 
     /** Codec-serializable view of one pending {@link OrderRequest} at Orders page load. */
     @GenerateCodec
-    public record RequestSnapshot(
+    record PendingRequest(
             String id,
             String type,
             long timestamp,
             String productId,
             String description
     ) implements Describable {
-        public static RequestSnapshot from(OrderRequest<?> request) {
-            return new RequestSnapshot(
+        static PendingRequest from(OrderRequest<?> request) {
+            return new PendingRequest(
                     request.id().toString(),
                     request.getClass().getSimpleName(),
                     request.timestamp(),
@@ -500,55 +582,6 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
         @Override
         public String describe() {
             return "[%s] %s".formatted(id.length() >= 8 ? id.substring(0, 8) : id, description);
-        }
-    }
-
-    @GenerateCodec
-    public record OrdersSnapshot(
-            String screenId,
-            String title,
-            long capturedAtMs,
-            @Nullable String profileName,
-            Map<Integer, Order> bySlot,
-            @DefaultEmpty List<Order> offScreenOrders,
-            List<ParsedEntrySnapshot> parsedEntries,
-            List<RequestSnapshot> pendingRequests
-    ) implements Debuggable.ScreenSnapshot {
-        public OrdersSnapshot {
-            bySlot = Map.copyOf(bySlot);
-            offScreenOrders = List.copyOf(offScreenOrders);
-            parsedEntries = List.copyOf(parsedEntries);
-            pendingRequests = List.copyOf(pendingRequests);
-        }
-
-        @Override
-        public String suggestionSummary() {
-            return "\"%s\" · %d slots".formatted(title, bySlot.size());
-        }
-
-        @Override
-        public void writeDebug(DebugBuilder dump) {
-            List<OrderSlotItem> renderedItems = bySlot.entrySet().stream()
-                    .sorted(Comparator.comparingInt(Map.Entry::getKey))
-                    .map(entry -> new OrderSlotItem("slot " + entry.getKey(), entry.getValue()))
-                    .toList();
-            List<OrderSlotItem> offScreenItems = offScreenOrders.stream()
-                    .map(order -> new OrderSlotItem(order.slotPosition().token(), order))
-                    .toList();
-            List<ParsedEntrySnapshot> sortedParsed = parsedEntries.stream()
-                    .sorted(Comparator.comparingInt(ParsedEntrySnapshot::slot))
-                    .toList();
-            List<PendingRequestItem> pendingItems = pendingRequests.stream()
-                    .map(request -> new PendingRequestItem(request, capturedAtMs))
-                    .toList();
-
-            dump.field("Screen", "[%s] \"%s\"".formatted(screenId, title))
-                    .timestamp("Captured", capturedAtMs)
-                    .field("Profile", profileName != null ? profileName : "<none>")
-                    .list("Rendered Slots (" + bySlot.size() + ")", renderedItems)
-                    .listIfNonEmpty("Off-Screen Orders (" + offScreenOrders.size() + ")", offScreenItems)
-                    .list("Parsed Entries (" + parsedEntries.size() + ")", sortedParsed)
-                    .list("Pending Requests at Load (" + pendingRequests.size() + ")", pendingItems);
         }
     }
 
@@ -565,7 +598,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
     }
 
     private record PendingRequestItem(
-            RequestSnapshot request,
+            PendingRequest request,
             long capturedAtMs
     ) implements Debuggable.Item {
         @Override
@@ -576,6 +609,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
         @Override
         public void writeDebug(DebugBuilder item) {
             long ageMs = Math.max(0L, capturedAtMs - request.timestamp());
+
             item.field("submitted", "%s (%dms before load)".formatted(TimeUtil.formatLocalTime(request.timestamp()), ageMs));
         }
     }

@@ -2,12 +2,9 @@ package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
-import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
-import com.github.mkram17.bazaarutils.data.TransactionAPI;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
@@ -15,14 +12,13 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.LongSupplier;
 
 /**
@@ -105,16 +101,6 @@ public final class OrderResolutionAudit {
     public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
         OrderResolutionAudit audit = current();
         dump.subtitle("(last " + audit.capacity + ")");
-
-        Optional<Order> focused = HandledOrderAPI.get();
-        Optional<TransactionConfirmationParser.ParsedConfirmation.Submitted> confirm = TransactionAPI.get();
-        if (focused.isPresent() || confirm.isPresent()) {
-            dump.section("Staged Now", section -> {
-                section.field("focused", focused.map(Order::describe).orElse("none"));
-                section.field("confirm", confirm.map(TransactionConfirmationParser.ParsedConfirmation::describe).orElse("none"));
-            });
-        }
-
         dump.list("Recent Resolutions (newest -> oldest)", audit.recentEntries());
     });
 

@@ -195,14 +195,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             }
         }
 
-        List<RenderedOrdersAPI.ParsedEntrySnapshot> parsedSnapshots = parsed.stream()
-                .map(RenderedOrdersAPI.ParsedEntrySnapshot::from)
-                .toList();
-        List<RenderedOrdersAPI.RequestSnapshot> requestSnapshots = pendingRequests.stream()
-                .map(RenderedOrdersAPI.RequestSnapshot::from)
-                .toList();
-
-        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsedSnapshots, requestSnapshots, screenId, event.getTitle());
+        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsed, pendingRequests, screenId, event.getTitle());
     }
 
     private static String screenPath(String kind, BazaarDataOrigin.OrdersScreen origin) {
