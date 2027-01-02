@@ -103,7 +103,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
     }
 
     /** Identifies the restricted slot before {@code ContainerLoadedEvent} finishes so clicks fail closed. */
-    protected boolean matchesPreloadSlot(ScreenContext context, Slot slot) {
+    protected boolean matchesPreloadSlot(Slot slot, ScreenContext context) {
         return false;
     }
 
@@ -161,7 +161,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
                 && SlotZone.of(slot, slot.index).isTopContainer()
                 && getClicksOverride() > 0
                 && !getRestrictors().isEmpty()
-                && matchesPreloadSlot(context, slot);
+                && matchesPreloadSlot(slot, context);
     }
 
     private boolean matchesTargetSlot(@Nullable Slot slot) {

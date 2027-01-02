@@ -206,7 +206,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 .toList();
 
         // ── Phase 4: commit side effects and refresh RenderedOrdersAPI ───────
-        var committed = commitAll(staged, origin, key);
+        var committed = commitAll(staged, key, origin);
         List<Order> finalOrders = committed != null ? committed : storage;
 
         Map<UUID, Order> finalById = Maps.uniqueIndex(finalOrders, Order::id);
@@ -1307,7 +1307,10 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
      * reconciles matched requests, and posts events.
      */
     private @Nullable List<Order> commitAll(
-            List<StagedCommit> staged, BazaarDataOrigin.OrdersScreen origin, ProfileKey key) {
+            List<StagedCommit> staged,
+            ProfileKey key,
+            BazaarDataOrigin.OrdersScreen origin
+    ) {
         boolean anyOrderChanged = staged.stream().anyMatch(StagedCommit::orderChanged);
         var batches = staged.stream()
                 .map(commit -> new OrderSettlement.ProductBatch<>(commit.productId(), commit.deltas(), commit.floorMutation()))

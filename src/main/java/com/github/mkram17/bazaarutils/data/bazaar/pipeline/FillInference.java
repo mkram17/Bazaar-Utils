@@ -132,7 +132,7 @@ public final class FillInference {
 
         var allInferences = new ArrayList<InferredFill>();
         for (var entry : outcomesByProduct.entrySet()) {
-            allInferences.addAll(inferProduct(ordersByProduct.get(entry.getKey()), eligibility, entry.getValue(), origin));
+            allInferences.addAll(inferProduct(ordersByProduct.get(entry.getKey()), entry.getValue(), origin, eligibility));
         }
 
         if (allInferences.isEmpty()) return Result.empty();
@@ -236,9 +236,9 @@ public final class FillInference {
 
     private static List<InferredFill> inferProduct(
             List<Order> productOrders,
-            Eligibility eligibility,
             BookMutation.MutationOutcome outcome,
-            BazaarDataOrigin origin
+            BazaarDataOrigin origin,
+            Eligibility eligibility
     ) {
         var book = outcome.book();
         if (book == null) {

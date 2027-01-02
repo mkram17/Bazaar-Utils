@@ -592,7 +592,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
         }
 
         @Override
-        protected boolean matchesPreloadSlot(@NotNull ScreenContext context, @NotNull Slot slot) {
+        protected boolean matchesPreloadSlot(@NotNull Slot slot, @NotNull ScreenContext context) {
             return preloadMatchSlot >= 0 && slot.getContainerSlot() == preloadMatchSlot;
         }
 

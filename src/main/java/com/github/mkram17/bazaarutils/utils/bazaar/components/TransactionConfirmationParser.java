@@ -339,11 +339,11 @@ public final class TransactionConfirmationParser {
     }
 
     public static ParsedConfirmation parseBuyOrder(@Nullable ItemInfo confirmItem) {
-        return parseInternal(confirmItem, TransactionType.Side.BUY, BUY_AMOUNT_PATTERN);
+        return parseInternal(TransactionType.Side.BUY, confirmItem, BUY_AMOUNT_PATTERN);
     }
 
     public static ParsedConfirmation parseSellOffer(@Nullable ItemInfo confirmItem) {
-        return parseInternal(confirmItem, TransactionType.Side.SELL, SELL_AMOUNT_PATTERN);
+        return parseInternal(TransactionType.Side.SELL, confirmItem, SELL_AMOUNT_PATTERN);
     }
 
     /**
@@ -375,7 +375,7 @@ public final class TransactionConfirmationParser {
                 : new ParsedFlipPrice.Malformed(input);
     }
 
-    private static ParsedConfirmation parseInternal(@Nullable ItemInfo confirmItem, TransactionType.Side side, Pattern amountPattern) {
+    private static ParsedConfirmation parseInternal(TransactionType.Side side, @Nullable ItemInfo confirmItem, Pattern amountPattern) {
         if (confirmItem == null || confirmItem.isEmpty()) return ParsedConfirmation.Malformed.INSTANCE;
 
         List<Component> lore = LoreParser.lines(confirmItem.itemStack());

@@ -59,7 +59,7 @@ public class SellSacksRestrictions extends SingleRestrictionHelper<SellSacksRest
     }
 
     @Override
-    protected boolean matchesPreloadSlot(ScreenContext context, Slot slot) {
+    protected boolean matchesPreloadSlot(Slot slot, ScreenContext context) {
         return BazaarLayouts.as(context, SellableLayout.class)
                 .flatMap(SellableLayout::getSellSacksSpec)
                 .map(spec -> spec.contains(slot.getContainerSlot(), slot.container.getContainerSize()))
