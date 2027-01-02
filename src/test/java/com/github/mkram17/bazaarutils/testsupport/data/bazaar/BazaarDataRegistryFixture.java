@@ -84,6 +84,7 @@ public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEac
 
     public void clear() {
         registry.clear();
+        marketGeneration.bump();
     }
 
     // ── JUnit Callbacks ───────────────────────────────────────────────────

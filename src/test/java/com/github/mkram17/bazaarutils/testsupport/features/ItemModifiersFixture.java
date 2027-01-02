@@ -25,8 +25,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
 
 /**
- * Recording fixture isolating static {@link ItemModifiers#clear(ItemStack)} and
- * {@link ItemModifiers#tryModify} calls so tests can verify visual invalidation behavior.
+ * Recording fixture isolating static {@link ItemModifiers#clear(ItemStack)},
+ * {@link ItemModifiers#tryModify}, {@link ItemModifiers#refresh}, and
+ * {@link ItemModifiers#refreshAll} calls so tests can verify visual invalidation behavior.
  */
 public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final List<Event> events = new CopyOnWriteArrayList<>();
@@ -111,8 +112,9 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
                 .toList();
     }
 
-    public void onRefresh(@NotNull Consumer<AbstractItemModifier> listener) {
+    public @NotNull ItemModifiersFixture onRefresh(@NotNull Consumer<AbstractItemModifier> listener) {
         refreshListeners.add(listener);
+        return this;
     }
 
     public void clear() {

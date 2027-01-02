@@ -1,27 +1,20 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
 import com.github.mkram17.bazaarutils.core.Result;
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
-import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.config.features.gui.InventoryConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
-import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.VisualItemFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -35,7 +28,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -44,7 +36,6 @@ import org.mockito.Mockito;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -106,7 +97,6 @@ class OrderStatusHighlightTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Highlight states and lore")
     class HighlightStatesAndLore {
         @ParameterizedTest(name = "{0}")
@@ -141,7 +131,7 @@ class OrderStatusHighlightTest {
             }
         }
 
-        Stream<HighlightCase> highlightCases() {
+        static Stream<HighlightCase> highlightCases() {
             Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_000L);
             Order filledBuy = OrderFixtures.buy("MITHRIL").price(10.0).amount(64).placedAt(1_000L).filledAt(2_000L).build();
             Order expiredBuy = OrderFixtures.buy("MITHRIL")
@@ -242,35 +232,6 @@ class OrderStatusHighlightTest {
             Order filledSameId = OrderFixtures.buy("MITHRIL").price(10.0).amount(64).placedAt(1_000L).filledAt(3_000L).build().withId(primary.id());
             screenFixture.bindRenderedOrder(ORDER_SLOT, filledSameId);
             assertEquals(OptionalInt.of(SETTLED_COLOR), modifier.highlightColor(stack, slot));
-        }
-    }
-
-    @Nested
-    @DisplayName("EventBus refresh")
-    class EventBusRefresh {
-        @Test
-        @DisplayName("refreshes the visual slot replacement when BazaarDataUpdateEvent fires for a tracked open order")
-        void refreshesVisualOnBazaarDataUpdate() {
-            try (var eventBus = new TestEventBusFixture();
-                 var visualItems = new VisualItemFixture();
-                 var modifierRegistry = new ItemModifiersRegistryFixture()) {
-                eventBus.register(new ItemModifiers(List.of(), List.of()));
-                eventBus.register(modifier);
-                modifierRegistry.setStaticModifiers(modifier);
-
-                Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_000L);
-                BookFixtures.product("MITHRIL").apiAt(1_000L).bid(10.0, 64, 1).seed();
-                screenFixture.bindRenderedOrder(ORDER_SLOT, openBuy);
-
-                ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
-                assertEquals(COMPETITIVE_COLOR, visualItems.replacement(stack).orElseThrow().builder().getBackgroundColor());
-
-                BookFixtures.product("MITHRIL").apiAt(2_000L).bid(99.0, 64, 1).seed();
-                eventBus.post(BazaarDataUpdateEvent.of(
-                        Set.of("MITHRIL"), Set.of(), new BazaarDataOrigin.ApiSnapshot(2_000L)));
-
-                assertEquals(OUTBID_COLOR, visualItems.replacement(stack).orElseThrow().builder().getBackgroundColor());
-            }
         }
     }
 

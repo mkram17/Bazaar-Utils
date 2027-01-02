@@ -2,10 +2,8 @@ package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.ItemsRepoFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -46,12 +44,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class ItemButtonTest {
     @RegisterExtension
     final ItemsRepoFixture itemsRepo = ItemsRepoFixture.extension();
-
-    @RegisterExtension
-    final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
-
-    @RegisterExtension
-    final BazaarScreenFixture screenFixture = BazaarScreenFixture.extension();
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 

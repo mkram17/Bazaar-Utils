@@ -168,5 +168,34 @@ class RenderedOrdersApiGenerationTest {
             assertTrue(state.orders().isEmpty());
             assertNull(state.get(10));
         }
+
+        @Test
+        @DisplayName("advances generation when switching active profile and stays stable while unchanged")
+        void advancesGenerationOnProfileSwitch() {
+            ProfileKey firstProfile = profileSession.requireActiveProfile();
+            ProfileKey secondProfile = RequestFixtures.profile("SecondProfile");
+            Order firstOrder = OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_000L);
+            Order secondOrder = OrderFixtures.sellOrder("COAL", 5.0, 32, 2_000L);
+            orderStore.seed(firstProfile, firstOrder);
+            orderStore.seed(secondProfile, secondOrder);
+
+            var state = new RenderedOrdersAPI.State();
+            Generation gen = state.generation();
+            Object stamp1 = gen.capture();
+            assertEquals(firstOrder.id(), state.orders().getFirst().id());
+            assertTrue(gen.isCurrent(stamp1));
+
+            profileSession.setActiveProfile(secondProfile);
+            assertFalse(gen.isCurrent(stamp1));
+            Object stamp2 = gen.capture();
+            assertEquals(secondOrder.id(), state.orders().getFirst().id());
+            assertTrue(gen.isCurrent(stamp2));
+
+            profileSession.setActiveProfile(null);
+            assertFalse(gen.isCurrent(stamp2));
+            Object nullStamp = gen.capture();
+            assertTrue(state.orders().isEmpty());
+            assertTrue(gen.isCurrent(nullStamp));
+        }
     }
 }

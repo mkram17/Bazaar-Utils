@@ -35,7 +35,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -135,7 +134,6 @@ class OrderCoopHighlightTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Attribution filtering")
     class AttributionFiltering {
         @ParameterizedTest(name = "{0}")
@@ -154,7 +152,7 @@ class OrderCoopHighlightTest {
                     modifier.highlightColor(stack, slot));
         }
 
-        Stream<AttributionCase> attributionCases() {
+        static Stream<AttributionCase> attributionCases() {
             Order selfOpen = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).placedAt(1_000L).build();
             Order selfInCoopOpen = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).placedAt(1_000L).selfInCoop().build();
             Order selfInCoopFilled = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).fill(64)
@@ -372,6 +370,31 @@ class OrderCoopHighlightTest {
             eventBus.post(new UserOrderEvent.Claimed(claimedSelf, 64, profileSession.requireActiveProfile()));
 
             assertEquals(COOP_COLOR, visualItems.replacement(stack).orElseThrow().builder().getBorderColor());
+        }
+
+        @Test
+        @DisplayName("ignores non-terminal UserOrderEvent.Claimed without shifting peer visual")
+        void ignoresNonTerminalClaimedEvent() {
+            eventBus.register(new RenderedOrdersAPI());
+            eventBus.register(modifier);
+            eventBus.register(new ItemModifiers(List.of(), List.of()));
+            modifierRegistry.setStaticModifiers(modifier);
+
+            Order selfEarlier = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).slot(ORDER_SLOT).placedAt(1_000L).selfInCoop().build();
+            Order peerLater = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).slot(SECOND_SLOT).placedAt(2_000L).coopPeer("Mate").build();
+            screenFixture.bindRenderedOrders(Map.of(ORDER_SLOT, selfEarlier, SECOND_SLOT, peerLater));
+
+            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, slot);
+            assertTrue(visualItems.replacement(stack).isEmpty());
+
+            Order partialClaim = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).fill(32).claimed(16)
+                    .slot(ORDER_SLOT)
+                    .status(new OrderStatus.Partial(1_000L, 2_000L))
+                    .placedAt(1_000L).lastUpdatedAt(2_000L).selfInCoop().build()
+                    .withId(selfEarlier.id());
+            eventBus.post(new UserOrderEvent.Claimed(partialClaim, 16, profileSession.requireActiveProfile()));
+
+            assertTrue(visualItems.replacement(stack).isEmpty());
         }
     }
 

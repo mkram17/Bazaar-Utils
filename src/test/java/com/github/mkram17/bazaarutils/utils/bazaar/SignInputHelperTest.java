@@ -8,7 +8,6 @@ import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.RestrictionAssertions;
-import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.LocaleFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
@@ -73,10 +72,6 @@ class SignInputHelperTest {
     @Order(4)
     @RegisterExtension
     final PlayerControllerFixture playerController = PlayerControllerFixture.extension();
-
-    @Order(5)
-    @RegisterExtension
-    final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 

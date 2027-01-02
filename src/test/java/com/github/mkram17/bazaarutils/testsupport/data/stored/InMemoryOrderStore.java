@@ -22,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * In-memory fake backing {@link UserOrdersStorage} for isolated tests.
@@ -32,7 +31,6 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final Map<ProfileKey, List<Order>> ordersByProfile = new LinkedHashMap<>();
-    private final AtomicLong storageVersion = new AtomicLong(0L);
     private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
 
     private @Nullable MockedStatic<UserOrdersStorage> userOrdersMock;
@@ -89,7 +87,6 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
 
     public @NotNull InMemoryOrderStore seed(@NotNull ProfileKey key, @NotNull List<Order> orders) {
         ordersByProfile.put(key, List.copyOf(orders));
-        storageVersion.incrementAndGet();
         generation.bump();
         return this;
     }
@@ -98,13 +95,8 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
         return List.copyOf(ordersByProfile.getOrDefault(key, List.of()));
     }
 
-    public long version() {
-        return storageVersion.get();
-    }
-
     public @NotNull InMemoryOrderStore clear() {
         ordersByProfile.clear();
-        storageVersion.set(0L);
         generation.bump();
         return this;
     }
@@ -153,7 +145,6 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
         List<Order> transformed = operation.apply(new ArrayList<>(current));
         List<Order> filtered = List.copyOf(transformed.stream().filter(Order::isActionable).toList());
         ordersByProfile.put(key, filtered);
-        storageVersion.incrementAndGet();
         generation.bump();
         return filtered;
     }

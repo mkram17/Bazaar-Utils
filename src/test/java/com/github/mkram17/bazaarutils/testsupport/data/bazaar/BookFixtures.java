@@ -178,18 +178,20 @@ public final class BookFixtures {
             return this;
         }
 
-        public @NotNull ProductData build() {
-            return applyWithOrigin(new ProductData(productId), origin, false);
+        public @NotNull ProductData seed() {
+            boolean created = BazaarDataRegistry.get(productId) == null;
+            return applyWithOrigin(BazaarDataRegistry.getOrCreate(productId), origin, true, created);
         }
 
-        public @NotNull ProductData seed() {
-            return applyWithOrigin(BazaarDataRegistry.getOrCreate(productId), origin, true);
+        public @NotNull ProductData build() {
+            return applyWithOrigin(new ProductData(productId), origin, false, false);
         }
 
         private <O extends BazaarDataOrigin.Snapshot> @NotNull ProductData applyWithOrigin(
                 @NotNull ProductData data,
                 @NotNull O resolvedOrigin,
-                boolean registered
+                boolean registered,
+                boolean created
         ) {
             List<PriceLevel<O>> askLevels = asks.stream()
                     .map(raw -> level(raw.price(), raw.vol(), raw.count(), resolvedOrigin))
@@ -218,7 +220,7 @@ public final class BookFixtures {
                 var result = data.apply(PriceType.INSTASELL, bidLevels, resolvedOrigin, bidCoverage, bidSummary);
                 bookChanged |= result.bookChanged();
             }
-            if (registered && bookChanged) {
+            if (registered && (created || bookChanged)) {
                 BazaarDataRegistry.bumpGeneration();
             }
             return data;

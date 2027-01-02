@@ -35,6 +35,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItem
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -807,6 +808,78 @@ class ItemModifiersTest {
             ItemModifiers.refresh(tracked);
             ItemModifiers.refreshAll();
             assertEquals(3, colorCalls.get());
+        }
+
+        @Test
+        @DisplayName("stamps newly matching slots, preserves co-modifiers and untouched slots, honors zones/enabled, and no-ops on non-container screen")
+        void handlesNewMatchesCoModifiersZonesDisabledAndNonContainerScreen() {
+            AtomicBoolean trackedEnabled = new AtomicBoolean(true);
+            AtomicBoolean matchSlot12 = new AtomicBoolean(false);
+            AbstractItemModifier tracked = new AbstractItemModifier() {
+                @Override public boolean isEnabled() { return trackedEnabled.get(); }
+                @Override public int getPriority() { return Priority.HIGH; }
+                @Override public Collection<SlotZone> getSlotZones() { return EnumSet.of(SlotZone.TOP_CONTAINER); }
+                @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
+                @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+                    return slot != null && (slot.getContainerSlot() == 11 || (matchSlot12.get() && slot.getContainerSlot() == 12));
+                }
+                @Override public @NotNull OptionalInt backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+                    return OptionalInt.of(0xFF111111);
+                }
+            };
+            AbstractItemModifier coModifier = StubModifier.builder()
+                    .priority(Priority.LOW)
+                    .slotZones(EnumSet.of(SlotZone.TOP_CONTAINER))
+                    .patchComponents(customSizePatch("co"))
+                    .build();
+            AbstractItemModifier otherSlotOnly = StubModifier.builder()
+                    .priority(Priority.NORMAL)
+                    .slotZones(EnumSet.of(SlotZone.TOP_CONTAINER))
+                    .backgroundColor(0xFF222222)
+                    .build();
+            registry.setStaticModifiers(tracked, coModifier);
+
+            ItemStack slot11 = ItemInfoFixtures.itemStack("Slot11");
+            ItemStack slot12 = ItemInfoFixtures.itemStack("Slot12");
+            ItemStack hotbar = ItemInfoFixtures.itemStack("Hotbar");
+            playerInventory.setItem(0, hotbar);
+            StubContainer container = StubContainer.chest(3).put(11, slot11).put(12, slot12);
+            ContainerScreen screen = container.asContainerScreen(playerInventory);
+            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+
+            eventBus.post(container.loadedEvent(screen, BazaarScreenType.MAIN_PAGE, "Bazaar ➜ Test"));
+            assertEquals(0xFF111111, visualItems.replacement(slot11).orElseThrow().builder().getBackgroundColor());
+            assertEquals(Optional.of(CustomSize.literal("co")), customSizeOf(visualItems.replacement(slot11).orElseThrow()));
+            assertTrue(visualItems.replacement(hotbar).isEmpty());
+
+            // Newly matching slot 12 is stamped on refresh(tracked) while hotbar stays ignored by zone filter.
+            matchSlot12.set(true);
+            ItemModifiers.refresh(tracked);
+            assertEquals(0xFF111111, visualItems.replacement(slot12).orElseThrow().builder().getBackgroundColor());
+            assertTrue(visualItems.replacement(hotbar).isEmpty());
+
+            // Untouched slot belonging only to another modifier stays intact when tracked refreshes.
+            matchSlot12.set(false);
+            ItemModifiers.clear(slot12);
+            registry.setStaticModifiers(tracked, coModifier, otherSlotOnly);
+            ItemModifiers.tryModify(slot12, SlotZone.TOP_CONTAINER, context, container.slot(screen, 12));
+            ItemStack untouchedVisual = visualItems.visualOf(slot12);
+            int bgBefore = visualItems.replacement(slot12).orElseThrow().builder().getBackgroundColor();
+            assertEquals(0xFF222222, bgBefore);
+            ItemModifiers.refresh(tracked);
+            assertSame(untouchedVisual, visualItems.visualOf(slot12));
+            assertEquals(bgBefore, visualItems.replacement(slot12).orElseThrow().builder().getBackgroundColor());
+
+            // Disabling tracked clears its background while co-modifier survives on slot 11.
+            trackedEnabled.set(false);
+            ItemModifiers.refresh(tracked);
+            var afterDisable = visualItems.replacement(slot11).orElseThrow();
+            assertEquals(0xFF222222, afterDisable.builder().getBackgroundColor());
+            assertEquals(Optional.of(CustomSize.literal("co")), customSizeOf(afterDisable));
+
+            // Non-container screen is a safe no-op.
+            screenFixture.setCurrentScreen(mock(Screen.class, Mockito.withSettings().stubOnly()), BazaarScreenType.MAIN_PAGE);
+            assertDoesNotThrow(() -> ItemModifiers.refresh(tracked));
         }
     }
 

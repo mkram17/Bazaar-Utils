@@ -1,10 +1,12 @@
 package com.github.mkram17.bazaarutils.core;
 
+import com.google.common.base.Equivalence;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -13,6 +15,7 @@ import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -33,6 +36,16 @@ class GenerationTest {
             assertTrue(constant.isCurrent(stamp));
             assertTrue(constant.isCurrent(null));
             assertSame(constant, constant.and(constant));
+
+            Generation other = Generation.of(GenerationKeyed.counter());
+            assertSame(other, constant.and(other));
+            assertSame(other, other.and(constant));
+
+            AtomicInteger calls = new AtomicInteger();
+            Supplier<String> constantMemo = constant.memoize(() -> "v" + calls.incrementAndGet());
+            String first = constantMemo.get();
+            assertSame(first, constantMemo.get());
+            assertEquals(1, calls.get());
         }
 
         @Test
@@ -73,6 +86,8 @@ class GenerationTest {
 
             assertTrue(boolGen.isCurrent(boolStamp));
             assertTrue(longGen.isCurrent(longStamp));
+            assertFalse(boolGen.isCurrent(null));
+            assertFalse(longGen.isCurrent(null));
             assertFalse(boolGen.isCurrent("wrong"));
             assertFalse(longGen.isCurrent("wrong"));
 
@@ -113,6 +128,25 @@ class GenerationTest {
             assertFalse(identityGen.isCurrent(identityStamp));
             assertTrue(valueGen.isCurrent(nullValueStamp));
             assertTrue(identityGen.isCurrent(nullIdentityStamp));
+
+            Equivalence<String> caseInsensitive = new Equivalence<>() {
+                @Override
+                protected boolean doEquivalent(String a, String b) {
+                    return a.equalsIgnoreCase(b);
+                }
+
+                @Override
+                protected int doHash(String s) {
+                    return s.toLowerCase(Locale.ROOT).hashCode();
+                }
+            };
+            ref.set("Mithril");
+            Generation customGen = Generation.of(ref::get, caseInsensitive);
+            Object customStamp = customGen.capture();
+            ref.set("mithril");
+            assertTrue(customGen.isCurrent(customStamp));
+            ref.set("diamond");
+            assertFalse(customGen.isCurrent(customStamp));
         }
     }
 
@@ -150,6 +184,10 @@ class GenerationTest {
             Object stamp3 = combined.capture();
             b.set(true);
             assertFalse(combined.isCurrent(stamp3));
+
+            Generation balanced = Generation.of(a).and(b::get).and(Generation.of(c::get).and(GenerationKeyed.counter()));
+            Object[] flatStamp = assertInstanceOf(Object[].class, balanced.capture());
+            assertEquals(4, flatStamp.length);
         }
     }
 
@@ -175,11 +213,12 @@ class GenerationTest {
             assertEquals(1, calls.get());
 
             // Recomputes because counter bumped during run 1.
-            assertEquals("v2", memoized.get());
+            String secondValue = memoized.get();
+            assertEquals("v2", secondValue);
             assertEquals(2, calls.get());
 
-            // Hit returns cached instance with zero recomputation.
-            assertEquals("v2", memoized.get());
+            // Hit returns exact cached reference with zero recomputation.
+            assertSame(secondValue, memoized.get());
             assertEquals(2, calls.get());
 
             counter.bump();

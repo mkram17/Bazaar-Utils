@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.data;
 
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
@@ -189,5 +191,28 @@ class HandledOrderApiTest {
         eventBus.post(ordersContainer.postClick(ordersCtx, 10));
         DebugDocument focusedDoc = dumps.build(HandledOrderAPI.DUMP);
         DebugDumpAssertions.assertLabeledDumpContains("staged", focusedDoc.toPlainBody(), "MITHRIL", "Buy");
+    }
+
+    @Test
+    @DisplayName("advances HandledOrderAPI.generation() on focus and clear while staying current on no-op actions")
+    void advancesGenerationOnFocusAndClear() {
+        Generation gen = HandledOrderAPI.generation();
+        Object initial = gen.capture();
+
+        eventBus.post(ordersContainer.postClick(ordersCtx, 10));
+        assertFalse(gen.isCurrent(initial));
+        Object focusedStamp = gen.capture();
+
+        // Non-accepted click leaves generation unchanged.
+        eventBus.post(ordersContainer.postClick(ordersCtx, 11, ContainerAction.CLONE, false));
+        assertTrue(gen.isCurrent(focusedStamp));
+
+        eventBus.post(new ProfileChangeEvent("switch"));
+        assertFalse(gen.isCurrent(focusedStamp));
+        Object clearedStamp = gen.capture();
+
+        // Clearing an already-empty focus does not advance generation.
+        eventBus.post(ServerDisconnectEvent.INSTANCE);
+        assertTrue(gen.isCurrent(clearedStamp));
     }
 }

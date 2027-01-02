@@ -209,6 +209,33 @@ class StackStateCacheTest {
                     List.of(Optional.empty(), Optional.empty(), Optional.of("v1"), Optional.empty(), Optional.empty()),
                     seen);
         }
+
+        @Test
+        @DisplayName("revalidates on next lookup when Generation bumps during resolve")
+        void revalidatesAfterMidResolveGenerationBump() {
+            GenerationKeyed.Counter counter = GenerationKeyed.counter();
+            var cache = StackStateCache.<String>of(counter);
+            ItemStack stack = realStack("MidResolve");
+            var calls = new AtomicInteger();
+
+            assertEquals(Optional.of("v1"), cache.resolve(stack, (itemStack, previous) -> {
+                int run = calls.incrementAndGet();
+                if (run == 1) {
+                    counter.bump();
+                }
+                return Optional.of("v" + run);
+            }));
+            assertEquals(1, calls.get());
+
+            // Stamp captured before run 1 is stale after mid-resolve bump -> recomputes with previous="v1".
+            List<Optional<String>> seenPrev = new ArrayList<>();
+            assertEquals(Optional.of("v2"), cache.resolve(stack, (itemStack, previous) -> {
+                seenPrev.add(previous);
+                return Optional.of("v" + calls.incrementAndGet());
+            }));
+            assertEquals(List.of(Optional.of("v1")), seenPrev);
+            assertEquals(2, calls.get());
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────

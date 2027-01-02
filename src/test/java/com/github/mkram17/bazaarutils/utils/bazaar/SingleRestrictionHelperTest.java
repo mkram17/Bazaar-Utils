@@ -119,7 +119,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
         }
 
         @Test
-        @DisplayName("allows unrestricted and unloaded states without blocking, chatting, or retriggering")
+        @DisplayName("allows unrestricted and unloaded states without blocking, chatting, or refreshing ItemModifiers")
         void allowsUnrestrictedAndFailsSafeWhenStateEmpty() {
             FixtureScene scene = openScene(BazaarScreenType.MAIN_PAGE);
 
@@ -392,6 +392,46 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
             assertFalse(helper.appliesTo(scene.targetStack(), scene.targetSlot(), scene.context()));
             assertEquals(Result.UNMODIFIED, click(helper, scene, scene.targetSlot()));
             assertEquals(0, helper.getClicks());
+        }
+
+        @Test
+        @DisplayName("preload respects clicksOverride == 0, empty rules, overlapping player slots, ScreenInitializedEvent re-arm, and post-load full budget")
+        void preloadRespectsEdgeCasesAndPostLoadFullBudget() {
+            FixtureScene scene = openScene(BazaarScreenType.MAIN_PAGE);
+            ItemModifiers itemMods = eventBus.register(new ItemModifiers(List.of(), List.of()));
+
+            // clicksOverride == 0 allows preload click through immediately.
+            TestSingleRestrictionHelper zeroBudget = eventBus.register(
+                    new TestSingleRestrictionHelper("Zero budget", 0, List.of(PRICE_RULE)));
+            zeroBudget.preloadMatchSlot = TARGET_SLOT;
+            modifierRegistry.setStaticModifiers(zeroBudget);
+            assertEquals(Result.UNMODIFIED, click(zeroBudget, scene, scene.targetSlot()));
+            eventBus.unregister(zeroBudget);
+
+            TestSingleRestrictionHelper helper = eventBus.register(
+                    new TestSingleRestrictionHelper("Preload full budget", 2, List.of(PRICE_RULE)));
+            helper.preloadMatchSlot = TARGET_SLOT;
+            modifierRegistry.setStaticModifiers(helper);
+
+            // Overlapping player slot is never blocked during preload.
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.overlappingPlayerSlot()));
+            assertEquals(0, helper.getClicks());
+
+            // Preload cancels without burning click budget.
+            ContainerActionEvent.Pre pre = scene.container().preClick(scene.screen(), scene.context(), scene.targetSlot());
+            eventBus.post(pre);
+            assertTrue(pre.isCancelled());
+            assertEquals(0, helper.getClicks());
+
+            // ScreenInitializedEvent re-arms cleanly, and post-load still gets the full N=2 budget.
+            eventBus.unregister(itemMods);
+            eventBus.post(new ScreenInitializedEvent(scene.screen()));
+            loadContainer(scene);
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.targetSlot()));
+            assertEquals(1, helper.getClicks());
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.targetSlot()));
+            assertEquals(2, helper.getClicks());
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.targetSlot()));
         }
     }
 
