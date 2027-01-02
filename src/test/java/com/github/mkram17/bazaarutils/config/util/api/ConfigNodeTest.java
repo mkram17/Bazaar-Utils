@@ -14,12 +14,14 @@ import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigCategory;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
+import com.teamresourceful.resourcefulconfig.api.types.entries.Observable;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigListEntry;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigObjectEntry;
 import com.teamresourceful.resourcefulconfig.api.types.info.ResourcefulConfigInfo;
 import com.teamresourceful.resourcefulconfig.api.types.options.EntryData;
 import com.teamresourceful.resourcefulconfig.api.types.options.EntryType;
+import com.teamresourceful.resourcefulconfig.common.loader.entries.ParsedObservableEntry;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -138,6 +140,42 @@ class ConfigNodeTest {
             assertTrue(ex.getMessage().contains("VersionedRoot"));
             assertTrue(ex.getMessage().contains("version (3)"));
             Mockito.verifyNoInteractions(configurator);
+        }
+
+        @Test
+        @DisplayName("ConfigElementFieldStore.withOwner and putScoped propagate active owner metadata")
+        void fieldStoreWithOwnerAndPutScopedWork() throws Exception {
+            Field field = MixedObject.class.getDeclaredField("innerNormal");
+            MixedObject owner = new MixedObject();
+            RecordingEntry scoped = new RecordingEntry();
+            RecordingEntry unbound = new RecordingEntry();
+
+            ConfigElementFieldStore.withOwner(owner, () -> ConfigElementFieldStore.putScoped(scoped, field));
+            ConfigElementFieldStore.putScoped(unbound, field);
+
+            var scopedCtx = ConfigElementFieldStore.get(scoped).orElseThrow();
+            assertSame(field, scopedCtx.field());
+            assertEquals(Optional.of(owner), scopedCtx.owner());
+            assertEquals(Optional.empty(), ConfigElementFieldStore.get(unbound).orElseThrow().owner());
+        }
+
+        @Test
+        @DisplayName("wires Observable listeners via ConfigRegistrar.register when config contains ParsedObservableEntry")
+        void wiresObservableListenersDuringRegister() {
+            Configurator configurator = Mockito.mock(Configurator.class);
+            ParsedObservableEntry observableEntry = Mockito.mock(ParsedObservableEntry.class);
+            @SuppressWarnings("unchecked")
+            Observable<Object> observable = Mockito.mock(Observable.class);
+            Mockito.when(observableEntry.observable()).thenReturn((Observable) observable);
+
+            FakeConfig registeredConfig = new FakeConfig(
+                    "test/obs",
+                    List.of(new FakeEntryElement("flag", observableEntry)),
+                    new LinkedHashMap<>());
+            Mockito.when(configurator.getConfig(ObsRoot.class)).thenReturn(registeredConfig);
+
+            ConfigRegistrar.register(ObsRoot.class, configurator, Map.of());
+            Mockito.verify(observable).addListener(Mockito.any());
         }
     }
 
@@ -435,6 +473,30 @@ class ConfigNodeTest {
         }
     }
 
+    @Nested
+    @DisplayName("CategoryLookup")
+    class CategoryLookup {
+
+        @Test
+        @DisplayName("findCategory resolves nested categories by backing class")
+        void findsCategoryByBackingClass() {
+            FakeConfig nestedCategory = bindClass(
+                    new FakeConfig("nested", List.of(), new LinkedHashMap<>()),
+                    CategoryB.class
+            );
+            FakeConfig rootConfig = new FakeConfig(
+                    "test/refs",
+                    List.of(),
+                    new LinkedHashMap<>(Map.of("nested", nestedCategory))
+            );
+
+            ConfigNode.Root tree = ConfigNode.root(rootConfig);
+
+            assertSame(nestedCategory, tree.findCategory(CategoryB.class).orElseThrow().config());
+            assertEquals(Optional.empty(), tree.findCategory(CategoryA.class));
+        }
+    }
+
     private static <T extends ResourcefulConfig> T bindClass(T config, Class<?> backingClass) {
         ConfigElementFieldStore.put(config, backingClass, Optional.empty());
         return config;
@@ -564,9 +626,15 @@ class ConfigNodeTest {
 
     private static final class RecordingListEntry extends RecordingEntry implements ResourcefulConfigListEntry {
         private final Class<?> objectType;
+        private final List<ResourcefulConfigEntry> entries;
+
+        private RecordingListEntry(Class<?> objectType, List<ResourcefulConfigEntry> entries) {
+            this.objectType = objectType;
+            this.entries = entries;
+        }
 
         private RecordingListEntry(Class<?> objectType) {
-            this.objectType = objectType;
+            this(objectType, List.of());
         }
 
         @Override
@@ -581,12 +649,12 @@ class ConfigNodeTest {
 
         @Override
         public int size() {
-            return 0;
+            return entries.size();
         }
 
         @Override
         public ResourcefulConfigEntry get(int index) {
-            throw new IndexOutOfBoundsException(index);
+            return entries.get(index);
         }
 
         @Override
@@ -616,6 +684,9 @@ class ConfigNodeTest {
 
     @Config(value = "test/versioned", version = 3)
     public static final class VersionedRoot {}
+
+    @Config(value = "test/obs", version = 1)
+    public static final class ObsRoot {}
 
     public static final class MissingConfigAnnotation {}
 

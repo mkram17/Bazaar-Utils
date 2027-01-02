@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.utils.LocaleFixture;
 
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
@@ -16,11 +17,12 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Locale;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -40,49 +42,42 @@ class ItemsRepoTest {
     @Nested
     @DisplayName("ItemFilter.parse")
     class ItemFilterParsing {
-        @ParameterizedTest(name = "raw=\"{0}\" -> {1}")
-        @CsvSource(delimiter = '|', nullValues = {"<null>"}, textBlock = """
-                <null>          | ALL      |
-                ''              | ALL      |
-                '   '           | ALL      |
-                logs            | TAG      | minecraft:logs
-                c:ores          | TAG      | c:ores
-                skyblock:bazaar | BAZAAR   |
-                skyblock:sword  | CATEGORY | SWORD
-                skyblock:Sword  | ALL      |
-                INVALID::ID     | ALL      |
-                """)
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("filterCases")
         @DisplayName("parses raw @ItemTag values into typed ItemFilter variants")
-        void parsesItemFilterValues(String raw, String expectedKind, String expectedValue) {
-            ItemsRepo.ItemFilter parsed = ItemsRepo.ItemFilter.parse(raw);
+        void parsesItemFilterValues(FilterCase testCase) {
+            assertEquals(testCase.expected(), ItemsRepo.ItemFilter.parse(testCase.raw()));
+        }
 
-            switch (expectedKind) {
-                case "ALL" -> assertInstanceOf(ItemsRepo.ItemFilter.All.class, parsed);
-                case "BAZAAR" -> assertInstanceOf(ItemsRepo.ItemFilter.SkyBlockBazaar.class, parsed);
-                case "TAG" -> assertEquals(
-                        new ItemsRepo.ItemFilter.VanillaTag(Identifier.parse(expectedValue)),
-                        parsed
-                );
-                case "CATEGORY" -> assertEquals(
-                        new ItemsRepo.ItemFilter.SkyBlockCategory(expectedValue),
-                        parsed
-                );
-                default -> fail("Unexpected expectedKind: " + expectedKind);
+        static Stream<FilterCase> filterCases() {
+            return Stream.of(
+                    new FilterCase("null -> ALL", null, new ItemsRepo.ItemFilter.All()),
+                    new FilterCase("empty -> ALL", "", new ItemsRepo.ItemFilter.All()),
+                    new FilterCase("blank -> ALL", "   ", new ItemsRepo.ItemFilter.All()),
+                    new FilterCase("logs -> minecraft:logs tag", "logs", new ItemsRepo.ItemFilter.VanillaTag(Identifier.parse("minecraft:logs"))),
+                    new FilterCase("c:ores -> c:ores tag", "c:ores", new ItemsRepo.ItemFilter.VanillaTag(Identifier.parse("c:ores"))),
+                    new FilterCase("skyblock:bazaar -> BAZAAR", "skyblock:bazaar", new ItemsRepo.ItemFilter.SkyBlockBazaar()),
+                    new FilterCase("skyblock:sword -> SWORD category", "skyblock:sword", new ItemsRepo.ItemFilter.SkyBlockCategory("SWORD")),
+                    new FilterCase("skyblock:Sword -> ALL", "skyblock:Sword", new ItemsRepo.ItemFilter.All()),
+                    new FilterCase("INVALID::ID -> ALL", "INVALID::ID", new ItemsRepo.ItemFilter.All())
+            );
+        }
+
+        record FilterCase(String label, String raw, ItemsRepo.ItemFilter expected) {
+            @Override
+            public String toString() {
+                return label;
             }
         }
 
         @Test
         @DisplayName("uppercases SkyBlock category using Locale.ROOT under Turkish default locale")
         void uppercasesCategoryWithLocaleRoot() {
-            Locale previous = Locale.getDefault();
-            try {
-                Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            try (LocaleFixture ignored = LocaleFixture.using(Locale.forLanguageTag("tr-TR"))) {
                 assertEquals(
                         new ItemsRepo.ItemFilter.SkyBlockCategory("PICKAXE"),
                         ItemsRepo.ItemFilter.parse("skyblock:pickaxe")
                 );
-            } finally {
-                Locale.setDefault(previous);
             }
         }
     }

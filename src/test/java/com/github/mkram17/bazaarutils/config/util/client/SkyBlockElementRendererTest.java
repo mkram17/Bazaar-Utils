@@ -1,11 +1,13 @@
 package com.github.mkram17.bazaarutils.config.util.client;
 
+import com.github.mkram17.bazaarutils.config.util.api.ItemElement;
+import com.github.mkram17.bazaarutils.config.util.api.ValueElement;
+import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElementRenderer;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
-import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
-import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import com.teamresourceful.resourcefulconfig.api.types.options.EntryData;
 import com.teamresourceful.resourcefulconfig.api.types.options.EntryType;
@@ -13,54 +15,56 @@ import com.teamresourceful.resourcefulconfig.api.types.options.TranslatableValue
 import com.teamresourceful.resourcefulconfig.client.components.base.SpriteButton;
 import com.teamresourceful.resourcefulconfig.client.components.options.types.NumberOptionWidget;
 import com.teamresourceful.resourcefulconfig.client.components.options.types.StringOptionWidget;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
-import net.fabricmc.loader.api.Version;
-import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.mockito.quality.Strictness;
+import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 
-import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@Tag("unit")
 @DisplayName("SkyBlockElementRenderer")
 class SkyBlockElementRendererTest {
     private static final Component SELECT_TOOLTIP = Component.translatable("bazaarutils.ui.selector.select");
     private static final Component CUSTOM_TOOLTIP = Component.literal("Custom Tooltip");
     private static final Component NOTICE = Component.literal("Join SkyBlock to edit");
 
-    // ── Lifecycle ─────────────────────────────────────────────────────────
-
     @BeforeAll
     static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
 
-    private static ResourcefulConfigEntryElement entryElement(ResourcefulConfigEntry entry) {
-        ResourcefulConfigEntryElement element = mock(ResourcefulConfigEntryElement.class);
-        when(element.entry()).thenReturn(entry);
-
-        return element;
+    private static ValueElement valueElement(ResourcefulConfigValueEntry entry) {
+        return new ItemElement(entry, "");
     }
 
     private static ResourcefulConfigValueEntry valueEntry(
@@ -87,45 +91,21 @@ class SkyBlockElementRendererTest {
         return entry;
     }
 
-    // ── Tests ─────────────────────────────────────────────────────────────
-
-    @Test
-    @DisplayName("isAvailable returns false when off SkyBlock or components are unbound")
-    void isAvailableReturnsFalseOffSkyBlock() {
-        String previousPath = System.getProperty("sbapi.property_path");
-        FabricLoader loader = mock(FabricLoader.class);
-        ModContainer modContainer = mock(ModContainer.class);
-        ModMetadata modMetadata = mock(ModMetadata.class);
-        Version modVersion = mock(Version.class);
-        Path tmpDir = Path.of(System.getProperty("java.io.tmpdir"));
-        Mockito.lenient().when(modVersion.getFriendlyString()).thenReturn("0.0.0-test");
-        Mockito.lenient().when(modMetadata.getId()).thenReturn("skyblock-api");
-        Mockito.lenient().when(modMetadata.getVersion()).thenReturn(modVersion);
-        Mockito.lenient().when(modContainer.getMetadata()).thenReturn(modMetadata);
-        Mockito.lenient().when(loader.getModContainer("skyblock-api")).thenReturn(Optional.of(modContainer));
-        Mockito.lenient().when(loader.getConfigDir()).thenReturn(tmpDir);
-        Mockito.lenient().when(loader.getGameDir()).thenReturn(tmpDir);
-
-        Minecraft stubMinecraft = mock(Minecraft.class);
-        try (MockedStatic<FabricLoader> fabricLoader = Mockito.mockStatic(FabricLoader.class, Mockito.withSettings().strictness(org.mockito.quality.Strictness.LENIENT));
-             MockedStatic<Minecraft> minecraft = Mockito.mockStatic(Minecraft.class, Mockito.withSettings().strictness(org.mockito.quality.Strictness.LENIENT))) {
-            System.setProperty(
-                    "sbapi.property_path",
-                    tmpDir.resolve("bu-unit-sbapi.properties").toString()
-            );
-            fabricLoader.when(FabricLoader::getInstance).thenReturn(loader);
-            minecraft.when(Minecraft::getInstance).thenReturn(stubMinecraft);
-            assertFalse(SkyBlockElementRenderer.isAvailable());
-        } finally {
-            if (previousPath == null) {
-                System.clearProperty("sbapi.property_path");
-            } else {
-                System.setProperty("sbapi.property_path", previousPath);
-            }
+    private static void installMockFont(Minecraft client) {
+        Font font = mock(Font.class, Mockito.withSettings().strictness(Strictness.LENIENT));
+        when(font.plainSubstrByWidth(anyString(), anyInt())).thenAnswer(inv -> inv.getArgument(0));
+        when(font.plainSubstrByWidth(anyString(), anyInt(), anyBoolean())).thenAnswer(inv -> inv.getArgument(0));
+        try {
+            var fontField = Minecraft.class.getField("font");
+            fontField.setAccessible(true);
+            fontField.set(client, font);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to assign Minecraft.font for test", e);
         }
     }
 
     @Nested
+    @Tag("unit")
     @DisplayName("requiringSkyBlock routing")
     class Routing {
         @Test
@@ -134,7 +114,7 @@ class SkyBlockElementRendererTest {
             AtomicBoolean factoryCalled = new AtomicBoolean();
             ResourcefulConfigElement element = mock(ResourcefulConfigElement.class);
 
-            ResourcefulConfigElementRenderer.Factory factory3 = SkyBlockElementRenderer.requiringSkyBlock(
+            var factory3 = SkyBlockElementRenderer.requiringSkyBlock(
                     ignored -> null,
                     wrapped -> {
                         factoryCalled.set(true);
@@ -142,7 +122,7 @@ class SkyBlockElementRendererTest {
                     },
                     NOTICE
             );
-            ResourcefulConfigElementRenderer.Factory factory4 = SkyBlockElementRenderer.requiringSkyBlock(
+            var factory4 = SkyBlockElementRenderer.requiringSkyBlock(
                     ignored -> null,
                     wrapped -> {
                         factoryCalled.set(true);
@@ -160,7 +140,7 @@ class SkyBlockElementRendererTest {
         @Test
         @DisplayName("delegates to rendererFactory when SkyBlock is available")
         void delegatesWhenAvailable() {
-            ResourcefulConfigEntryElement wrapped = entryElement(mock(ResourcefulConfigEntry.class));
+            ValueElement wrapped = valueElement(mock(ResourcefulConfigValueEntry.class));
             ResourcefulConfigElementRenderer delegate3 = mock(ResourcefulConfigElementRenderer.class);
             ResourcefulConfigElementRenderer delegate4 = mock(ResourcefulConfigElementRenderer.class);
 
@@ -168,73 +148,57 @@ class SkyBlockElementRendererTest {
                          Mockito.mockStatic(SkyBlockElementRenderer.class, Mockito.CALLS_REAL_METHODS)) {
                 mocked.when(SkyBlockElementRenderer::isAvailable).thenReturn(true);
 
-                var factory3 = SkyBlockElementRenderer.requiringSkyBlock(ignored -> wrapped, e -> delegate3, NOTICE);
-                var factory4 = SkyBlockElementRenderer.requiringSkyBlock(ignored -> wrapped, e -> delegate4, CUSTOM_TOOLTIP, NOTICE);
+                var factory3 = SkyBlockElementRenderer.requiringSkyBlock(ignored -> wrapped, element -> delegate3, NOTICE);
+                var factory4 = SkyBlockElementRenderer.requiringSkyBlock(ignored -> wrapped, element -> delegate4, CUSTOM_TOOLTIP, NOTICE);
 
                 assertSame(delegate3, factory3.create(mock(ResourcefulConfigElement.class)));
                 assertSame(delegate4, factory4.create(mock(ResourcefulConfigElement.class)));
             }
         }
+    }
+
+    @Nested
+    @Tag("integration")
+    @Tag("headless-runtime")
+    @DisplayName("isAvailable and locked widgets")
+    class AvailabilityAndWidgets {
+        @Order(1)
+        @RegisterExtension
+        final FabricRuntimeFixture runtime = FabricRuntimeFixture.extension();
+
+        @Order(2)
+        @RegisterExtension
+        final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
 
         @Test
-        @DisplayName("returns null when unavailable and wrapped entry is not a ResourcefulConfigValueEntry")
-        void returnsNullWhenUnavailableAndNonValueEntry() {
-            ResourcefulConfigEntryElement wrapped = entryElement(mock(ResourcefulConfigEntry.class));
+        @DisplayName("isAvailable reports false off SkyBlock or when unbound and true when on SkyBlock with player/level")
+        void isAvailableChecksSkyBlockAndClientState() {
+            LocationAPI location = LocationAPI.INSTANCE;
+            boolean previousOnSkyBlock = location.isOnSkyBlock();
+            try {
+                setOnSkyBlock(false);
+                assertFalse(SkyBlockElementRenderer.isAvailable());
+
+                setOnSkyBlock(true);
+                // MinecraftTestSupport.bootstrap() already binds Items.AIR components.
+                assertTrue(SkyBlockElementRenderer.isAvailable());
+            } finally {
+                setOnSkyBlock(previousOnSkyBlock);
+            }
+        }
+
+        @Test
+        @DisplayName("builds locked INTEGER renderer and handles NoticeButton press safely")
+        void buildsLockedRendererForIntegerEntryAndPressesNoticeButton() {
+            installMockFont(minecraft.client());
+            MutableComponent title = Component.literal("Slot Index");
+            MutableComponent comment = Component.literal("Target container slot");
+            ResourcefulConfigValueEntry entry = valueEntry(EntryType.INTEGER, title, comment, 13, "13");
+            ValueElement wrapped = valueElement(entry);
 
             try (MockedStatic<SkyBlockElementRenderer> mocked =
                          Mockito.mockStatic(SkyBlockElementRenderer.class, Mockito.CALLS_REAL_METHODS)) {
                 mocked.when(SkyBlockElementRenderer::isAvailable).thenReturn(false);
-
-                var factory3 = SkyBlockElementRenderer.requiringSkyBlock(
-                        ignored -> wrapped,
-                        element -> mock(ResourcefulConfigElementRenderer.class),
-                        NOTICE
-                );
-                var factory4 = SkyBlockElementRenderer.requiringSkyBlock(
-                        ignored -> wrapped,
-                        element -> mock(ResourcefulConfigElementRenderer.class),
-                        CUSTOM_TOOLTIP,
-                        NOTICE
-                );
-
-                assertNull(factory3.create(mock(ResourcefulConfigElement.class)));
-                assertNull(factory4.create(mock(ResourcefulConfigElement.class)));
-            }
-        }
-
-        private static Minecraft mockMinecraftWithFont() {
-            Minecraft minecraft = mock(Minecraft.class);
-            Font font = mock(Font.class);
-            Mockito.lenient().when(font.plainSubstrByWidth(anyString(), anyInt()))
-                    .thenAnswer(inv -> inv.getArgument(0));
-            Mockito.lenient().when(font.plainSubstrByWidth(anyString(), anyInt(), anyBoolean()))
-                    .thenAnswer(inv -> inv.getArgument(0));
-            try {
-                var fontField = Minecraft.class.getField("font");
-                fontField.setAccessible(true);
-                fontField.set(minecraft, font);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("Failed to assign Minecraft.font for test", e);
-            }
-
-            return minecraft;
-        }
-
-        @Test
-        @DisplayName("builds locked renderer with read-only INTEGER widget and disabled reset button for 3-arg overload")
-        void buildsLockedRendererForIntegerEntry() {
-            MutableComponent title = Component.literal("Slot Index");
-            MutableComponent comment = Component.literal("Target container slot");
-            ResourcefulConfigValueEntry entry = valueEntry(EntryType.INTEGER, title, comment, 13, "13");
-            ResourcefulConfigEntryElement wrapped = entryElement(entry);
-
-            Minecraft mc = mockMinecraftWithFont();
-
-            try (MockedStatic<SkyBlockElementRenderer> mocked =
-                         Mockito.mockStatic(SkyBlockElementRenderer.class, Mockito.CALLS_REAL_METHODS);
-                 MockedStatic<Minecraft> minecraft = Mockito.mockStatic(Minecraft.class)) {
-                mocked.when(SkyBlockElementRenderer::isAvailable).thenReturn(false);
-                minecraft.when(Minecraft::getInstance).thenReturn(mc);
 
                 var factory = SkyBlockElementRenderer.requiringSkyBlock(
                         ignored -> wrapped,
@@ -249,8 +213,10 @@ class SkyBlockElementRendererTest {
 
                 List<AbstractWidget> widgets = renderer.widgets();
                 assertEquals(3, widgets.size());
-                assertInstanceOf(SpriteButton.class, widgets.get(0));
-                assertEquals(SELECT_TOOLTIP, widgets.get(0).getMessage());
+                SpriteButton noticeButton = assertInstanceOf(SpriteButton.class, widgets.get(0));
+                assertEquals(SELECT_TOOLTIP, noticeButton.getMessage());
+                minecraft.withGui(mock(Gui.class));
+                assertDoesNotThrow(() -> noticeButton.onClick(new MouseButtonEvent(0, 0, new MouseButtonInfo(0, 0)), false));
 
                 NumberOptionWidget<?> valueWidget = assertInstanceOf(NumberOptionWidget.class, widgets.get(1));
                 assertFalse(valueWidget.active);
@@ -262,20 +228,17 @@ class SkyBlockElementRendererTest {
         }
 
         @Test
-        @DisplayName("builds locked renderer with read-only STRING widget and custom tooltip for 4-arg overload")
+        @DisplayName("builds locked STRING renderer with custom tooltip for 4-arg overload")
         void buildsLockedRendererForStringEntryWithCustomTooltip() {
+            installMockFont(minecraft.client());
             MutableComponent title = Component.literal("Item ID");
             MutableComponent comment = Component.literal("Selected item");
             ResourcefulConfigValueEntry entry = valueEntry(EntryType.STRING, title, comment, 0, "HYPERION");
-            ResourcefulConfigEntryElement wrapped = entryElement(entry);
-
-            Minecraft mc = mockMinecraftWithFont();
+            ValueElement wrapped = valueElement(entry);
 
             try (MockedStatic<SkyBlockElementRenderer> mocked =
-                         Mockito.mockStatic(SkyBlockElementRenderer.class, Mockito.CALLS_REAL_METHODS);
-                 MockedStatic<Minecraft> minecraft = Mockito.mockStatic(Minecraft.class)) {
+                         Mockito.mockStatic(SkyBlockElementRenderer.class, Mockito.CALLS_REAL_METHODS)) {
                 mocked.when(SkyBlockElementRenderer::isAvailable).thenReturn(false);
-                minecraft.when(Minecraft::getInstance).thenReturn(mc);
 
                 var factory = SkyBlockElementRenderer.requiringSkyBlock(
                         ignored -> wrapped,
@@ -300,6 +263,16 @@ class SkyBlockElementRendererTest {
 
                 assertInstanceOf(SpriteButton.class, widgets.get(2));
                 assertFalse(widgets.get(2).active);
+            }
+        }
+
+        private static void setOnSkyBlock(boolean value) {
+            try {
+                var field = LocationAPI.class.getDeclaredField("isOnSkyBlock");
+                field.setAccessible(true);
+                field.setBoolean(null, value);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Failed to set LocationAPI.isOnSkyBlock", e);
             }
         }
     }

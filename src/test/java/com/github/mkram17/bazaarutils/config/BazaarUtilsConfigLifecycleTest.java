@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.config;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.config.BazaarUtilsConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.TickSchedulerFixture;
@@ -19,6 +20,8 @@ import org.mockito.Mockito;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("integration")
 @Tag("headless-runtime")
@@ -119,5 +122,16 @@ class BazaarUtilsConfigLifecycleTest {
 
         ticks.tick(20);
         Mockito.verify(BazaarUtils.CONFIG, Mockito.times(1)).save();
+    }
+
+    @Test
+    @DisplayName("notifyChanged advances BazaarUtilsConfig.generation()")
+    void notifyChangedAdvancesGeneration() {
+        Generation gen = BazaarUtilsConfig.generation();
+        Object initial = gen.capture();
+        assertTrue(gen.isCurrent(initial));
+
+        BazaarUtilsConfig.notifyChanged();
+        assertFalse(gen.isCurrent(initial));
     }
 }

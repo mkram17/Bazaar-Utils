@@ -19,6 +19,7 @@ import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.TooltipDisplay;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -27,6 +28,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +44,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class SlotProvidersTest {
     private static final AtomicInteger KEY_SEQ = new AtomicInteger();
 
+    private final List<String> registeredKeys = new ArrayList<>();
+
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeAll
@@ -48,8 +53,23 @@ class SlotProvidersTest {
         MinecraftTestSupport.bootstrap();
     }
 
-    private static @NotNull String uniqueKey(@NotNull String prefix) {
-        return prefix + "-" + KEY_SEQ.incrementAndGet();
+    @SuppressWarnings("unchecked")
+    @AfterEach
+    void unregisterTestKeys() throws Exception {
+        if (registeredKeys.isEmpty()) return;
+
+        Field registryField = SlotProviders.class.getDeclaredField("REGISTRY");
+        registryField.setAccessible(true);
+        Map<String, SlotProvider> registry = (Map<String, SlotProvider>) registryField.get(null);
+        registeredKeys.forEach(registry::remove);
+        registeredKeys.clear();
+    }
+
+    private @NotNull String uniqueKey(@NotNull String prefix) {
+        String key = prefix + "-" + KEY_SEQ.incrementAndGet();
+        registeredKeys.add(key);
+
+        return key;
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
