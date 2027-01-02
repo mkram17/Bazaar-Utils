@@ -195,14 +195,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             }
         }
 
-        List<RenderedOrdersAPI.ParsedEntrySnapshot> parsedSnapshots = parsed.stream()
-                .map(RenderedOrdersAPI.ParsedEntrySnapshot::from)
-                .toList();
-        List<RenderedOrdersAPI.RequestSnapshot> requestSnapshots = pendingRequests.stream()
-                .map(RenderedOrdersAPI.RequestSnapshot::from)
-                .toList();
-
-        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsedSnapshots, requestSnapshots, screenId, event.getTitle());
+        RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsed, pendingRequests, screenId, event.getTitle());
     }
 
     private static String screenPath(String kind, BazaarDataOrigin.OrdersScreen origin) {
@@ -383,7 +376,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                         layoutChanged = true;
 
                         if (live.isFilled() && claim.covers(live)) {
-                            settled.put(claim.productId(), new SettledRequest(claim, OrderRequest.Claim.compose(live, live.unclaimedFilled(), origin)));
+                            settled.put(claim.productId(), new SettledRequest(claim, OrderRequest.Claim.composeFullClaim(live, origin)));
                         } else {
                             deferredRaw.add(live);
                         }
@@ -954,7 +947,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             }
 
             if (storedBefore.isFilled()) {
-                var update = OrderRequest.Claim.compose(storedBefore, storedBefore.unclaimedFilled(), origin);
+                var update = OrderRequest.Claim.composeFullClaim(storedBefore, origin);
 
                 deltas.add(update);
                 syntheticReconciled.add(new OrderRequest.Claim(

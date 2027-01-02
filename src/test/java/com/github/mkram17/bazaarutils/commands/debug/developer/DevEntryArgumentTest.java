@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.commands.debug.developer;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.logging.DefaultBazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -29,7 +29,7 @@ class DevEntryArgumentTest {
     static void bootstrapAndLoadEntries() {
         MinecraftTestSupport.bootstrap();
         assertNotNull(PlayerChat.DISABLE_ERRORS_NOTIFICATIONS);
-        assertNotNull(TaxContext.QUAD_TAXES_OVERRIDE);
+        assertNotNull(TaxAPI.QUAD_TAXES_OVERRIDE);
         assertNotNull(DefaultBazaarUtilsLogger.PROMOTED_LEVELS);
     }
 
@@ -38,7 +38,7 @@ class DevEntryArgumentTest {
         if (PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.get()) {
             PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.toggle();
         }
-        TaxContext.QUAD_TAXES_OVERRIDE.reset();
+        TaxAPI.QUAD_TAXES_OVERRIDE.reset();
         DefaultBazaarUtilsLogger.PROMOTED_LEVELS.reset();
     }
 
@@ -56,7 +56,7 @@ class DevEntryArgumentTest {
             assertSame(PlayerChat.DISABLE_ERRORS_NOTIFICATIONS, DevEntryArgument.toggles().parse(shortToggle));
 
             var shortSelect = new StringReader("tax/quad_taxes");
-            assertSame(TaxContext.QUAD_TAXES_OVERRIDE, DevEntryArgument.selects().parse(shortSelect));
+            assertSame(TaxAPI.QUAD_TAXES_OVERRIDE, DevEntryArgument.selects().parse(shortSelect));
 
             var shortMulti = new StringReader("observability/promote_logging_level");
             assertSame(DefaultBazaarUtilsLogger.PROMOTED_LEVELS, DevEntryArgument.multiSelects().parse(shortMulti));
@@ -110,7 +110,7 @@ class DevEntryArgumentTest {
         @DisplayName("includes live toggle, select, and multi-select state prefixes in tooltips")
         void includesLiveStatePrefixTooltips() {
             PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.toggle();
-            TaxContext.QUAD_TAXES_OVERRIDE.set(false);
+            TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
             DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(BazaarUtilsLogger.PromotedLogLevel.TRACE));
 
             Suggestion toggleTip = DevEntryArgument.toggles()

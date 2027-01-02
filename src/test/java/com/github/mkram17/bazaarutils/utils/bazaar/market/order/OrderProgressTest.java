@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.google.gson.JsonElement;
@@ -218,38 +219,43 @@ class OrderProgressTest {
         }
 
         @Test
-        @DisplayName("Bug 1B: exact claim inside truncated fill band snaps filled to exact only when drainedAll=true")
-        void bug1BSnapsTruncatedFillWhenDrainedAll() {
+        @DisplayName("exact claim inside truncated fill band snaps filled to exact only when ClaimDrain.FULL")
+        void snapsTruncatedFillWhenDrainedAll() {
             OrderProgress base = new OrderProgress(trunc1400, UnitCount.ZERO, 0);
 
-            OrderProgress drained = base.withChatClaim(1_380, true, 2_000);
+            OrderProgress drained = base.withChatClaim(1_380, OrderProgress.ClaimDrain.FULL, 2_000);
             assertEquals(OrderProgress.exact(1_380, 1_380), drained);
 
-            OrderProgress partial = base.withChatClaim(1_380, false, 2_000);
+            OrderProgress partial = base.withChatClaim(1_380, OrderProgress.ClaimDrain.PARTIAL, 2_000);
             assertEquals(trunc1400, partial.filled());
             assertEquals(UnitCount.exact(1_380), partial.claimed());
         }
 
         @Test
-        @DisplayName("Bug 1A: truncated claim reaching exact fill snaps claimed to exact when drainedAll=true")
-        void bug1ASnapsTruncatedClaimWhenDrainedAll() {
+        @DisplayName("truncated claim reaching exact fill snaps claimed to exact only when ClaimDrain.FULL")
+        void snapsTruncatedClaimWhenDrainedAll() {
             UnitCount truncClaimed = UnitCount.of(1_400, 1_350, 1_499);
             OrderProgress base = new OrderProgress(UnitCount.exact(1_450), truncClaimed, 0);
 
-            OrderProgress drained = base.withChatClaim(50, true, 2_000);
+            OrderProgress drained = base.withChatClaim(50, OrderProgress.ClaimDrain.FULL, 2_000);
             assertEquals(OrderProgress.exact(1_450, 1_450), drained);
+
+            OrderProgress partial = base.withChatClaim(50, OrderProgress.ClaimDrain.PARTIAL, 2_000);
+            assertEquals(UnitCount.exact(1_450), partial.filled());
+            assertEquals(UnitCount.of(1_450, 1_400, 1_549), partial.claimed());
+            assertFalse(partial.isClaimedExact());
         }
 
         @Test
         @DisplayName("exact claim matching predictedFill collapses to exact; below upgrades baseline")
         void exactClaimInteractsWithPredictedFill() {
             OrderProgress estMatch = new OrderProgress(trunc1400, UnitCount.ZERO, 1_447);
-            assertEquals(OrderProgress.exact(1_447, 1_447), estMatch.withChatClaim(1_447, true, 2_000));
+            assertEquals(OrderProgress.exact(1_447, 1_447), estMatch.withChatClaim(1_447, OrderProgress.ClaimDrain.FULL, 2_000));
 
             OrderProgress estAbove = new OrderProgress(trunc1400, UnitCount.ZERO, 1_500);
             assertEquals(
                     new OrderProgress(UnitCount.exact(1_447), UnitCount.exact(1_447), 1_500),
-                    estAbove.withChatClaim(1_447, true, 2_000));
+                    estAbove.withChatClaim(1_447, OrderProgress.ClaimDrain.FULL, 2_000));
         }
 
         @Test
@@ -287,6 +293,33 @@ class OrderProgressTest {
                 OrderProgress decoded = OrderProgressCodec.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
                 assertEquals(sample, decoded);
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("Predicted-only filled order invariants")
+    class PredictedOnlyFilledInvariants {
+        @Test
+        @DisplayName("predicted-only filled order remains cancellable and is not finalized by zero-amount claim")
+        void predictedFilledIsCancellableAndRequiresConfirmedFullClaim() {
+            Order predictedFilled = OrderFixtures.buy("MITHRIL")
+                    .price(10.0)
+                    .amount(100)
+                    .progress(OrderProgress.predicted(100))
+                    .placedAt(1_000L)
+                    .status(new OrderStatus.Filled(1_000L))
+                    .build();
+
+            assertTrue(predictedFilled.isCancellable());
+
+            var origin = new BazaarDataOrigin.OrderClaimed(2_000L);
+            Order zeroClaim = predictedFilled.withClaim(0, OrderProgress.ClaimDrain.FULL, origin);
+            assertFalse(zeroClaim.isTerminal());
+            assertEquals(0, zeroClaim.claimedAmount());
+
+            var fullClaim = OrderRequest.Claim.composeFullClaim(predictedFilled, origin);
+            assertTrue(fullClaim.after().isTerminal());
+            assertEquals(OrderProgress.exact(100, 100), fullClaim.after().progress());
         }
     }
 }

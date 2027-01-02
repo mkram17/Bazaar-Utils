@@ -10,7 +10,7 @@ public final class DebugDumpAssertions {
 
     // ── Public API ────────────────────────────────────────────────────────
 
-    public static void assertDumpContains(
+    public static void assertLabeledDumpContains(
             @NotNull String dumpLabel,
             @NotNull String dumpBody,
             @NotNull String... expectedSnippets
@@ -23,6 +23,6 @@ public final class DebugDumpAssertions {
     }
 
     public static void assertDumpContains(@NotNull String dumpBody, @NotNull String... expectedSnippets) {
-        assertDumpContains("debug", dumpBody, expectedSnippets);
+        assertLabeledDumpContains("debug", dumpBody, expectedSnippets);
     }
 }

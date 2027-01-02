@@ -242,14 +242,15 @@ public record Order(
     }
 
     /**
-     * {@code true} when the order still has unfilled volume to return and no unclaimed
-     * fill outstanding. Unlike {@link #isOpen()}, this looks through
-     * {@link OrderStatus.Expired} via {@link OrderStatus#hasUnfilledRemainder()} — an
-     * expired order that interrupted a partial fill is still cancellable once its
-     * filled portion is claimed, exactly like a still-open one.
+     * {@code true} when the order is actionable, still has unconfirmed unfilled volume to
+     * return, and has no confirmed unclaimed fill outstanding. Unlike {@link #isOpen()}, this
+     * looks through {@link OrderStatus.Expired} and allows cancelling orders whose fill is
+     * purely speculative ({@link OrderProgress#isPredicted()}).
      */
     public boolean isCancellable() {
-        return status.hasUnfilledRemainder() && !hasUnclaimedFill();
+        return status instanceof OrderStatus.Actionable
+                && progress.confirmedFilledAmount() < originalAmount
+                && !hasUnclaimedFill();
     }
 
     /**
@@ -437,6 +438,7 @@ public record Order(
      */
     public Order cancelled(BazaarDataOrigin origin) throws IllegalStateException {
         requireActionable("cancel");
+
         return toTerminal(progress, new OrderStatus.Cancelled(origin.timestamp()), origin);
     }
 
@@ -452,6 +454,7 @@ public record Order(
         if (status instanceof OrderStatus.Expired) return this;
 
         var previous = status.fillState().orElseThrow(() -> new IllegalStateException("Cannot expire an order that isn't currently on the market: " + describe()));
+
         return withState(progress, slotPosition, new OrderStatus.Expired(origin.timestamp(), previous), origin);
     }
 
@@ -463,6 +466,7 @@ public record Order(
      */
     public Order withConfirmedFill(int amount, BazaarDataOrigin origin) throws IllegalStateException {
         requireActionable("fill");
+
         return amount <= 0 ? this : applyProgress(progress.withChatFill(amount, originalAmount), origin);
     }
 
@@ -474,6 +478,7 @@ public record Order(
      */
     public Order withEstimatedFill(int amount, BazaarDataOrigin origin) throws IllegalStateException {
         requireActionable("fill");
+
         return amount <= 0 ? this : applyProgress(progress.withPredictedFill(amount, originalAmount), origin);
     }
 
@@ -484,32 +489,36 @@ public record Order(
      */
     public Order confirmFill(BazaarDataOrigin origin) throws IllegalStateException {
         requireActionable("confirm fill on");
+
         return progress.isConfirmed() ? this : applyProgress(progress.confirmPredicted(), origin);
     }
 
     /**
      * Returns a copy with {@code amount} added to claimed units, converging truncated fill or
-     * claim bounds via {@link OrderProgress#withChatClaim(int, boolean, int)}.
+     * claim bounds via {@link OrderProgress#withChatClaim(int, OrderProgress.ClaimDrain, int)}.
      *
-     * <p>Once {@link OrderStatus#hasUnfilledRemainder()} is {@code false} and every filled unit
-     * has been claimed, the status becomes terminal {@link OrderStatus.Claimed} and
-     * {@code slotPosition} moves to {@link OrderSlotPosition.Terminal}.
+     * <p>Once {@link OrderStatus#hasUnfilledRemainder()} is {@code false}, fill is confirmed, and
+     * every filled unit has been claimed, the status becomes terminal {@link OrderStatus.Claimed}
+     * and {@code slotPosition} moves to {@link OrderSlotPosition.Terminal}.
      *
      * @throws IllegalStateException    if the order is already {@link OrderStatus.Terminal}
      * @throws IllegalArgumentException if {@code amount} is negative
      */
     public Order withClaim(int amount, BazaarDataOrigin origin) {
-        return withClaim(amount, true, origin);
+        return withClaim(amount, OrderProgress.ClaimDrain.FULL, origin);
     }
 
-    public Order withClaim(int amount, boolean drainedAll, BazaarDataOrigin origin) {
+    public Order withClaim(int amount, OrderProgress.ClaimDrain drain, BazaarDataOrigin origin) {
         requireActionable("claim");
         if (amount < 0) {
             throw new IllegalArgumentException("Claim amount must be non-negative: " + amount);
         }
 
-        OrderProgress nextProgress = progress.withChatClaim(amount, drainedAll, originalAmount);
-        boolean fullyResolved = !status.hasUnfilledRemainder() && nextProgress.isFullyClaimed();
+        OrderProgress nextProgress = progress.withChatClaim(amount, drain, originalAmount);
+        boolean fullyResolved = !status.hasUnfilledRemainder()
+                && nextProgress.isConfirmed()
+                && nextProgress.isFullyClaimed();
+
         return fullyResolved
                 ? toTerminal(nextProgress, new OrderStatus.Claimed(origin.timestamp()), origin)
                 : withState(nextProgress, slotPosition, status, origin);

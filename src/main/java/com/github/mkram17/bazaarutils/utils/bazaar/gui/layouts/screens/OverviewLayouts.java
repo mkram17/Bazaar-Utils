@@ -94,6 +94,11 @@ public final class OverviewLayouts {
         public BazaarScreenType getScreen() {
             return BazaarScreenType.MAIN_PAGE;
         }
+
+        @Override
+        public boolean scansOtherItemsTargets() {
+            return true;
+        }
     }
 
     public static final class Search implements SellableLayout, SignTriggerLayout {
@@ -128,6 +133,11 @@ public final class OverviewLayouts {
         @Override
         public BazaarScreenType getScreen() {
             return BazaarScreenType.SEARCH_PAGE;
+        }
+
+        @Override
+        public boolean scansOtherItemsTargets() {
+            return true;
         }
     }
 

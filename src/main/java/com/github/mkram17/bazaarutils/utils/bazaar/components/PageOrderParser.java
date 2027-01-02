@@ -17,7 +17,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
@@ -133,11 +133,13 @@ public final class PageOrderParser {
     /** {@code true} when {@code stack}'s lore advertises Hypixel's shift-left-click claim-into-sacks action. */
     public static boolean isSackClaimable(ItemStack stack) {
         if (stack.isEmpty()) return false;
+
         for (Component line : LoreParser.lines(stack)) {
             if (CLAIM_TO_SACKS_LORE.equals(Util.stripFormatCodes(line.getString()).trim())) {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -249,8 +251,8 @@ public final class PageOrderParser {
         int correctedFill;
         int claimableAmount;
         FillBreakdown contributors;
-        @Nullable ExpiryObservation parsedExpiry;
-        @Nullable NumberScale filledScale;
+        ExpiryObservation parsedExpiry;
+        NumberScale filledScale;
         boolean claimConfirmsFullFill;
 
         try {
@@ -339,7 +341,7 @@ public final class PageOrderParser {
 
         OrderAttribution attribution = OrderAttribution.fromByLine(byUsername, localPlayerName, isKnownCoop);
 
-        @Nullable ExpiryObservation finalExpiry = parsedExpiry != null
+        ExpiryObservation finalExpiry = parsedExpiry != null
                 ? parsedExpiry
                 : expired
                 ? new ExpiryObservation(origin.observedAt(), ExpiryPrecision.EXPIRED)
@@ -387,7 +389,7 @@ public final class PageOrderParser {
                     : UnitCount.fromItemWire(claimableAmount, cleanToken);
         }
 
-        double pricePostTax = TaxContext.effectiveTax(key).applyTo(pricePerItem);
+        double pricePostTax = TaxAPI.effectiveTax(key).applyTo(pricePerItem);
         if (pricePostTax <= 0.0 || (scale == null && pricePostTax > 0.1)) {
             return UnitCount.exact(claimableAmount);
         }
@@ -464,7 +466,7 @@ public final class PageOrderParser {
             return (int) Math.clamp(Math.round(parsed), 0L, Integer.MAX_VALUE);
         }
 
-        TaxRate taxRate = TaxContext.effectiveTax(key);
+        TaxRate taxRate = TaxAPI.effectiveTax(key);
         double pricePostTax = taxRate.applyTo(pricePerItem);
 
         return pricePostTax <= 0.0 ? 0 : (int) Math.clamp(Math.round(parsed / pricePostTax), 0L, Integer.MAX_VALUE);

@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.features.debug;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.logging.DefaultBazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
@@ -25,7 +25,7 @@ class DeveloperToolsTest {
         MinecraftTestSupport.bootstrap();
         // Force static initialization of representative @DeveloperTool fields.
         assertNotNull(PlayerChat.DISABLE_ERRORS_NOTIFICATIONS);
-        assertNotNull(TaxContext.QUAD_TAXES_OVERRIDE);
+        assertNotNull(TaxAPI.QUAD_TAXES_OVERRIDE);
         assertNotNull(DefaultBazaarUtilsLogger.PROMOTED_LEVELS);
     }
 
@@ -34,7 +34,7 @@ class DeveloperToolsTest {
         if (PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.get()) {
             PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.toggle();
         }
-        TaxContext.QUAD_TAXES_OVERRIDE.reset();
+        TaxAPI.QUAD_TAXES_OVERRIDE.reset();
         DefaultBazaarUtilsLogger.PROMOTED_LEVELS.reset();
     }
 
@@ -47,7 +47,7 @@ class DeveloperToolsTest {
             assertTrue(DeveloperTools.overrides().filter(DeveloperTools.EntryState::isActive).findAny().isEmpty());
 
             PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.toggle();
-            TaxContext.QUAD_TAXES_OVERRIDE.set(true);
+            TaxAPI.QUAD_TAXES_OVERRIDE.set(true);
             DefaultBazaarUtilsLogger.PROMOTED_LEVELS.set(List.of(BazaarUtilsLogger.PromotedLogLevel.DEBUG));
 
             List<String> active = DeveloperTools.overrides()

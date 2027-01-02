@@ -179,7 +179,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         if (!OrdersPageLayout.ORDER_GRID.contains(slot.getContainerSlot(), slot.container.getContainerSize())) {
             return Optional.empty();
         }
-        Order order = RenderedOrdersAPI.get(slot.getContainerSlot()).orElse(null);
+        Order order = RenderedOrdersAPI.get(slot.getContainerSlot());
         if (order == null) return Optional.empty();
 
         boolean selfOutbid = InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE;

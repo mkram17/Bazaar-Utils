@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens;
 
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.InstantSellParser;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInputProfile;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.BazaarContainerLayout;
@@ -173,6 +175,13 @@ public final class ProductLayouts {
         @Override
         public BazaarScreenType getScreen() {
             return BazaarScreenType.PRODUCT_PAGE;
+        }
+
+        @Override
+        public InstantSellResult parseInstantSell(ItemInfo item) {
+            return InstantSellParser.parseProductPageOrder(item)
+                    .map(parsed -> new InstantSellResult(parsed.toSellableList(), parsed.observedTax().orElse(null)))
+                    .orElseGet(() -> new InstantSellResult(SellableItemList.EMPTY, null));
         }
 
         public static Optional<ProductInfo> displayProduct(ScreenContext context) {

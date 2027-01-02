@@ -124,6 +124,6 @@ public final class AuditAssertions {
     }
 
     public static void assertDumpContains(@NotNull String dumpBody, @NotNull String... expectedSnippets) {
-        DebugDumpAssertions.assertDumpContains("audit", dumpBody, expectedSnippets);
+        DebugDumpAssertions.assertLabeledDumpContains("audit", dumpBody, expectedSnippets);
     }
 }

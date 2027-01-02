@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.utils.bazaar.market.tax;
+package com.github.mkram17.bazaarutils.data;
 
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
@@ -17,25 +18,20 @@ import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.info.MayorChangeEvent;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 
 @NullMarked
 @BazaarUtilsModule
-public class TaxContext {
-    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TaxContext.class);
+public class TaxAPI {
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TaxAPI.class);
+
     private static final double QUAD_TAXES_MULTIPLIER = 4.0;
     private static final double TIER_MATCH_TOLERANCE = 0.01;
     private static final String TAX_WARN_THROTTLE_KEY = "tax-misconfiguration";
 
-    private static volatile Boolean cachedQuadTaxes = null;
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────────
-    @Subscription(priority = Priority.FIRST)
-    public void onMayorChange(MayorChangeEvent event) {
-        var mayor = event.getMayor();
-        cachedQuadTaxes = mayor != null && mayor.getActivePerks().contains(MayorPerks.INSTANCE.getQUAD_TAXES());
-    }
+    private static volatile @Nullable Boolean cachedQuadTaxes = null;
 
     // ── Public API ────────────────────────────────────────────────────────────
 
@@ -43,11 +39,13 @@ public class TaxContext {
         Boolean override = QUAD_TAXES_OVERRIDE.get();
         if (override != null) return override;
 
-        if (cachedQuadTaxes == null) {
-            cachedQuadTaxes = MayorPerks.INSTANCE.getQUAD_TAXES().getActive();
+        Boolean cached = cachedQuadTaxes;
+        if (cached == null) {
+            cached = MayorPerks.INSTANCE.getQUAD_TAXES().getActive();
+            cachedQuadTaxes = cached;
         }
 
-        return cachedQuadTaxes;
+        return cached;
     }
 
     /**
@@ -57,6 +55,7 @@ public class TaxContext {
      */
     public static TaxRate effectiveTax(ProfileKey key) {
         TaxRate base = ProfileFlagsStorage.effectiveBazaarFlipperTier(key).getBaseTax();
+
         return isQuadTaxes() ? base.scaled(QUAD_TAXES_MULTIPLIER) : base;
     }
 
@@ -73,22 +72,21 @@ public class TaxContext {
      * tiers (after stripping Quad Taxes if active) and persists any tier change for {@code key}.
      */
     public static void reconcileObservedTax(TaxRate observed, ProfileKey key) {
+        var current = ProfileFlagsStorage.get(key).bazaarFlipperTier();
         boolean quadTaxes = isQuadTaxes();
-        TaxRate normalized = quadTaxes ? observed.scaled(1.0 / QUAD_TAXES_MULTIPLIER) : observed;
-        var currentTier = ProfileFlagsStorage.get(key).bazaarFlipperTier();
+        TaxRate normalized = normalizeObserved(observed);
 
         for (PlayerAccountUpgrades.BazaarFlipper tier : PlayerAccountUpgrades.BazaarFlipper.values()) {
             if (tier.getBaseTax().matches(normalized, TIER_MATCH_TOLERANCE)) {
-                if (currentTier != tier) {
+                if (current != tier) {
                     if (quadTaxes) {
-                        LOG.info("Flipper tier {} → {} (observed {} [quad taxes /4 → {}])",
-                                currentTier, tier, observed, normalized);
+                        LOG.info("Flipper tier {} → {} (observed {} [quad taxes /4 → {}])", current, tier, observed, normalized);
                     } else {
-                        LOG.info("Flipper tier {} → {} (observed {})",
-                                currentTier, tier, observed);
+                        LOG.info("Flipper tier {} → {} (observed {})", current, tier, observed);
                     }
 
                     ProfileFlagsStorage.markBazaarFlipperTier(key, tier);
+
                     PlayerChat.info("Bazaar Flipper tier auto-detected as %s from observed tax.".formatted(tier.name()));
                 }
 
@@ -96,13 +94,22 @@ public class TaxContext {
             }
         }
 
-        LOG.warn("Observed tax {} (normalized {}) matches no BazaarFlipper tier — ignoring",
-                observed, normalized);
+        LOG.warn("Observed tax {} (normalized {}) matches no BazaarFlipper tier — ignoring", observed, normalized);
     }
 
     public static void warnTaxMisconfiguration(String context) {
         String msg = context + " Open any Bazaar product page with sellable items in your inventory to auto-detect your Bazaar Flipper tier.";
+
         PlayerChat.warnThrottled(LOG, TAX_WARN_THROTTLE_KEY, Duration.ofMinutes(1), msg);
+    }
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    @Subscription(priority = Priority.FIRST)
+    private void onMayorChange(MayorChangeEvent event) {
+        var mayor = event.getMayor();
+
+        cachedQuadTaxes = mayor != null && mayor.getActivePerks().contains(MayorPerks.INSTANCE.getQUAD_TAXES());
     }
 
     // ── Debug ─────────────────────────────────────────────────────────────────
@@ -113,14 +120,14 @@ public class TaxContext {
             "Overrides Derpy 4x Bazaar tax detection."
     );
 
-    public static final DebugDumpTopic TOPIC =
-            DebugDumpTopic.of("data/tax", "Tax");
+    public static final DebugDumpTopic TOPIC = DebugDumpTopic.of("data/tax", "Tax");
 
     @DebugDump
     public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
         Boolean quadCached = cachedQuadTaxes;
         boolean quadLive = MayorPerks.INSTANCE.getQUAD_TAXES().getActive();
         Boolean quadOverride = QUAD_TAXES_OVERRIDE.get();
+
         boolean quadEffective = quadOverride != null ? quadOverride : (quadCached != null ? quadCached : quadLive);
 
         String effectiveTaxLabel = ProfileKey.current()

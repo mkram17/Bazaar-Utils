@@ -24,8 +24,9 @@ import java.util.Optional;
 import static org.mockito.ArgumentMatchers.any;
 
 /**
- * Per-test static router for {@link SellableAPI.InstantSell} and {@link SellableAPI.SellSacks}
- * so restriction rule tests run without mutating global {@link SellableAPI} state.
+ * Per-test static router for {@link SellableAPI}, {@link SellableAPI.InstantSell},
+ * {@link SellableAPI.SellSacks}, and {@link SellableAPI.Targets} so restriction and
+ * highlight tests run without mutating global {@link SellableAPI} state.
  */
 public final class SellableApiFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final Map<ItemStack, TransactionType> targets = new IdentityHashMap<>();
@@ -33,6 +34,7 @@ public final class SellableApiFixture implements AutoCloseable, BeforeEachCallba
     private @Nullable SellableItemList instantSell;
     private @Nullable SellableItemList sellSacks;
 
+    private @Nullable MockedStatic<SellableAPI> sellableApiMock;
     private @Nullable MockedStatic<SellableAPI.InstantSell> instantSellMock;
     private @Nullable MockedStatic<SellableAPI.SellSacks> sellSacksMock;
     private @Nullable MockedStatic<SellableAPI.Targets> targetsMock;
@@ -54,9 +56,14 @@ public final class SellableApiFixture implements AutoCloseable, BeforeEachCallba
     // ── Public API ────────────────────────────────────────────────────────
 
     public void start() {
-        if (instantSellMock != null) return;
+        if (sellableApiMock != null) return;
         clearAll();
         try {
+            MockedStatic<SellableAPI> apiMock = Mockito.mockStatic(
+                    SellableAPI.class,
+                    Mockito.withSettings().strictness(Strictness.LENIENT));
+            this.sellableApiMock = apiMock;
+
             MockedStatic<SellableAPI.InstantSell> instantMock = Mockito.mockStatic(
                     SellableAPI.InstantSell.class,
                     Mockito.withSettings().strictness(Strictness.LENIENT));
@@ -146,11 +153,13 @@ public final class SellableApiFixture implements AutoCloseable, BeforeEachCallba
         MockedStatic<SellableAPI.Targets> activeTargets = targetsMock;
         MockedStatic<SellableAPI.SellSacks> activeSacks = sellSacksMock;
         MockedStatic<SellableAPI.InstantSell> activeInstant = instantSellMock;
+        MockedStatic<SellableAPI> activeApi = sellableApiMock;
         targetsMock = null;
         sellSacksMock = null;
         instantSellMock = null;
+        sellableApiMock = null;
         try {
-            FixtureCleanup.closeSafely(activeTargets, activeSacks, activeInstant);
+            FixtureCleanup.closeSafely(activeTargets, activeSacks, activeInstant, activeApi);
         } finally {
             clearAll();
         }

@@ -1,9 +1,12 @@
 package com.github.mkram17.bazaarutils.data;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
+import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
+import com.github.mkram17.bazaarutils.testsupport.assertions.DebugDumpAssertions;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.BazaarConversionsFixture;
+import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
@@ -11,6 +14,9 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDocument;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import net.minecraft.client.gui.screens.Screen;
@@ -24,6 +30,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -53,6 +60,10 @@ class HandledOrderApiTest {
     @org.junit.jupiter.api.Order(5)
     @RegisterExtension
     final BazaarConversionsFixture conversions = BazaarConversionsFixture.extension();
+
+    @org.junit.jupiter.api.Order(6)
+    @RegisterExtension
+    final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
 
     private Order openBuy;
     private Order filledBuy;
@@ -144,5 +155,39 @@ class HandledOrderApiTest {
         eventBus.post(ordersContainer.postClick(ordersCtx, 10));
         eventBus.post(ServerDisconnectEvent.INSTANCE);
         assertTrue(HandledOrderAPI.get().isEmpty());
+    }
+
+    @Test
+    @DisplayName("resolves live order from UserOrdersStorage after background fill and falls back to snapshot when absent")
+    void resolvesLiveOrderAndFallsBackToCaptureSnapshot() {
+        var activeProfile = profileSession.requireActiveProfile();
+        eventBus.post(ordersContainer.postClick(ordersCtx, 10));
+        assertEquals(openBuy, HandledOrderAPI.get().orElseThrow());
+
+        Order updatedInStorage = OrderFixtures.withFill(
+                openBuy,
+                OrderProgress.exact(32, 0).filled(),
+                new OrderStatus.Partial(1_000L, 3_000L));
+        orderStore.seed(activeProfile, updatedInStorage);
+
+        Order resolved = HandledOrderAPI.get().orElseThrow();
+        assertEquals(32, resolved.filledAmount());
+        assertEquals(updatedInStorage, resolved);
+
+        orderStore.seed(activeProfile, List.of());
+        assertEquals(openBuy, HandledOrderAPI.get().orElseThrow());
+    }
+
+    @Test
+    @DisplayName("renders HandledOrderAPI.DUMP with focused order description or none")
+    void rendersDumpWithFocusedAndClearedState() {
+        DebugDumps dumps = new DebugDumps(List.of(HandledOrderAPI.DUMP));
+
+        DebugDocument emptyDoc = dumps.build(HandledOrderAPI.DUMP);
+        DebugDumpAssertions.assertLabeledDumpContains("staged", emptyDoc.toPlainBody(), "focused: none");
+
+        eventBus.post(ordersContainer.postClick(ordersCtx, 10));
+        DebugDocument focusedDoc = dumps.build(HandledOrderAPI.DUMP);
+        DebugDumpAssertions.assertLabeledDumpContains("staged", focusedDoc.toPlainBody(), "MITHRIL", "Buy");
     }
 }

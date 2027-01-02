@@ -17,7 +17,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerC
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
@@ -101,7 +100,7 @@ class SellableApiTest {
         products.forEach(productInfo::register);
         productInfo.delegateItemStackToDisplayName();
 
-        TaxContext.QUAD_TAXES_OVERRIDE.set(false);
+        TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
         playerInventory = StubContainer.stubPlayerInventory();
         LocalPlayer player = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
         when(player.getInventory()).thenReturn(playerInventory);
@@ -113,7 +112,7 @@ class SellableApiTest {
     @AfterEach
     void tearDown() {
         eventBus.post(new ProfileChangeEvent("cleanup"));
-        TaxContext.QUAD_TAXES_OVERRIDE.reset();
+        TaxAPI.QUAD_TAXES_OVERRIDE.reset();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
@@ -244,7 +243,7 @@ class SellableApiTest {
     @DisplayName("Cleanup and debug dump")
     class CleanupAndDebugDump {
         @Test
-        @DisplayName("renders SellableSnapshot fields and clears live state on ScreenChange and history on ProfileChange")
+        @DisplayName("renders SellableScreenSnapshot fields and clears live state on ScreenChange and history on ProfileChange")
         void rendersDumpAndClearsState() {
             ItemStack mithril = ItemInfoFixtures.itemStack("Mithril");
             playerInventory.setItem(0, mithril);
@@ -261,8 +260,8 @@ class SellableApiTest {
             eventBus.post(container.loadedEvent(screen, BazaarScreenType.PRODUCT_PAGE, "Bazaar ➜ Mithril"));
 
             @SuppressWarnings("unchecked")
-            var keyed = (DebugDumpEntry.KeyedScreen<SellableAPI.SellableSnapshot>) SellableAPI.DUMP;
-            SellableAPI.SellableSnapshot snapshot;
+            var keyed = (DebugDumpEntry.KeyedScreen<SellableScreenSnapshot>) SellableAPI.DUMP;
+            SellableScreenSnapshot snapshot;
             String body;
             try (MockedStatic<ContainerManager> manager = Mockito.mockStatic(ContainerManager.class)) {
                 manager.when(ContainerManager::getTitle).thenReturn(Optional.of("Bazaar ➜ Mithril"));

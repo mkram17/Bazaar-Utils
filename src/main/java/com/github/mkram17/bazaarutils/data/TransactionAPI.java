@@ -80,7 +80,7 @@ public final class TransactionAPI implements ScreenConstrained {
 
         if (confirmItem == null) {
             clear();
-            reportMissingConfirmSlot(side, expectedSlot, container, carried);
+            reportMissingConfirmSlot(side, expectedSlot, container);
 
             return;
         }
@@ -118,21 +118,21 @@ public final class TransactionAPI implements ScreenConstrained {
 
     private static void clear() {
         ParsedConfirmation.Submitted value = PENDING.getAndSet(null);
-        if (value != null) LOG.debug("Pending transaction cleared: {}", value.name());
+
+        if (value != null) {
+            LOG.debug("Pending transaction cleared: {}", value.name());
+        }
     }
 
-    private static void reportMissingConfirmSlot(
-            TransactionType.Side side, SlotSpec expectedSlot, Container container, ItemStack carried) {
+    private static void reportMissingConfirmSlot(TransactionType.Side side, SlotSpec expectedSlot, Container container) {
         ItemInfo rawSlot = expectedSlot.address().query(container).first(container).orElse(null);
-        if (rawSlot != null && TransactionConfirmationParser.isInvalidConfirmationLore(rawSlot)) {
-            LOG.debug("{} confirmation screen shows invalid/rejected order at slot#{}: {}",
-                    side, rawSlot.slotIndex(), describeSlot(rawSlot));
+        if (TransactionConfirmationParser.isInvalidConfirmationLore(rawSlot)) {
+            LOG.debug("{} confirmation screen shows invalid/rejected order at slot#{}: {}", side, rawSlot.slotIndex(), describeSlot(rawSlot));
 
             return;
         }
 
-        LOG.warn("{} confirmation screen visible but confirm slot did not match (rawSlot={} carried={})",
-                side, describeSlot(rawSlot), describeStack(carried));
+        LOG.warn("{} confirmation screen visible but confirm slot did not match (rawSlot={})", side, describeSlot(rawSlot));
     }
 
     private static String describeSlot(@Nullable ItemInfo item) {

@@ -278,7 +278,9 @@ class OrderCoopHighlightTest {
             assertFalse(modifier.appliesTo(stack, slot, context));
 
             RenderedOrdersAPI.projectRemoval(profileSession.requireActiveProfile(), selfEarlier.id());
-            assertEquals(Optional.of(peerLater.id()), RenderedOrdersAPI.get(ORDER_SLOT).map(Order::id));
+            Order shifted = RenderedOrdersAPI.get(ORDER_SLOT);
+            assertNotNull(shifted);
+            assertEquals(peerLater.id(), shifted.id());
             assertTrue(modifier.appliesTo(stack, slot, context));
             assertEquals(OptionalInt.of(COOP_COLOR), modifier.highlightColor(stack, slot));
         }

@@ -2,17 +2,23 @@ package com.github.mkram17.bazaarutils.data;
 
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
+import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
 import java.util.List;
 import java.util.Map;
@@ -35,6 +41,15 @@ class RenderedOrdersApiGenerationTest {
     @org.junit.jupiter.api.Order(3)
     @RegisterExtension
     final InMemoryOrderStore orderStore = InMemoryOrderStore.extension();
+
+    @org.junit.jupiter.api.Order(4)
+    @RegisterExtension
+    final TestEventBusFixture eventBus = TestEventBusFixture.extension();
+
+    @AfterEach
+    void resetRenderedOrders() {
+        eventBus.post(new ProfileChangeEvent("cleanup"));
+    }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
@@ -75,6 +90,27 @@ class RenderedOrdersApiGenerationTest {
             // Second update bumps again.
             state.update(Map.of(11, second), List.of(second), active, List.of(), List.of(), "scr-2", "Bazaar Orders");
             assertNotSame(afterRemoval, state.generation());
+            assertNull(state.get(10));
+            assertEquals(second.id(), state.get(11).id());
+        }
+
+        @Test
+        @DisplayName("ignores non-terminal UserOrderEvent.Claimed while keeping frozen slot intact")
+        void ignoresNonTerminalOrderClaimedEvent() {
+            ProfileKey active = profileSession.requireActiveProfile();
+            Order partialOrder = OrderFixtures.withFill(
+                    OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_000L),
+                    OrderProgress.exact(32, 16).filled(),
+                    new OrderStatus.Partial(1_000L, 2_000L));
+            eventBus.register(new RenderedOrdersAPI());
+
+            RenderedOrdersAPI.update(Map.of(10, partialOrder), List.of(partialOrder), active, List.of(), List.of(), "scr-1", "Bazaar Orders");
+            GenerationKeyed.Token before = RenderedOrdersAPI.generation();
+
+            eventBus.post(new UserOrderEvent.Claimed(partialOrder, 16, active));
+
+            assertSame(before, RenderedOrdersAPI.generation());
+            assertEquals(partialOrder.id(), RenderedOrdersAPI.get(10).id());
         }
     }
 

@@ -55,7 +55,7 @@ public final class OrderClaimCapture implements ScreenConstrained {
         }
 
         int slotIndex = event.getContainerSlot().orElse(-1);
-        Order order = RenderedOrdersAPI.get(slotIndex).orElse(null);
+        Order order = RenderedOrdersAPI.get(slotIndex);
         if (order == null) return;
 
         OrdersPageLayout.ClickAction action = OrdersPageLayout.classifyClick(order, event.getInteraction());

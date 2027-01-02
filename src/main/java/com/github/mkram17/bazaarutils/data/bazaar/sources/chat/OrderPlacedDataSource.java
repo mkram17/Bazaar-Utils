@@ -20,7 +20,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -79,13 +79,15 @@ public final class OrderPlacedDataSource implements BazaarDataSource {
                     }
                     // Hypixel reports Sell Offer Setup totals post-tax, formatted HALF_EVEN to 0.1 below
                     // FOLDING_THRESHOLD (10,000 coins) and to whole coins at or above it.
-                    TaxRate tax = TaxContext.effectiveTax(key);
+                    TaxRate tax = TaxAPI.effectiveTax(key);
+
                     var recovered = PriceInfo.fromSellOfferTotal(totalCoins, volume, tax.fraction());
                     if (recovered.isEmpty()) {
-                        TaxContext.warnTaxMisconfiguration(
+                        TaxAPI.warnTaxMisconfiguration(
                                 "Sell offer price recovery failed (totalCoins=%s, amount=%d, tax=%s)."
                                         .formatted(Describable.formatPrice(totalCoins), volume, tax.format()));
                     }
+
                     return recovered;
                 },
                 origin,

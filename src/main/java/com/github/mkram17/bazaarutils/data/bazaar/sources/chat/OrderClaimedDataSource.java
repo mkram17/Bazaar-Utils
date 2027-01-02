@@ -4,7 +4,6 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
-import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
@@ -103,7 +102,10 @@ public final class OrderClaimedDataSource implements BazaarDataSource {
         var matched = matchedResolution.value();
         var requestId = matchedResolution.requestId();
 
-        var delta = OrderRequest.Claim.compose(matched, volume, origin);
+        OrderProgress.ClaimDrain drain = matchedResolution.request() instanceof OrderRequest.Claim claim && !claim.covers(matched)
+                ? OrderProgress.ClaimDrain.PARTIAL
+                : OrderProgress.ClaimDrain.FULL;
+        var delta = OrderRequest.Claim.compose(matched, volume, drain, origin);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
         if (fillGap > 0) {
@@ -121,10 +123,6 @@ public final class OrderClaimedDataSource implements BazaarDataSource {
                 matchedResolution.path().label(),
                 delta.after());
         List<Order> committed = result.primaryOrders();
-
-        if (delta.after().isTerminal()) {
-            RenderedOrdersAPI.projectRemoval(key, delta.before().id());
-        }
 
         if (requestId != null) {
             OrderRequestAPI.reconcile(key, requestId, origin, OrderClaimedDataSource.class);

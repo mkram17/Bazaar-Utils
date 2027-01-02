@@ -348,12 +348,24 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
 
         /**
          * Composes an {@link OrderDelta.Update} for claiming {@code claimedVolume} from
+         * {@code liveTarget} with {@link OrderProgress.ClaimDrain#FULL} convergence.
+         */
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Update<O> compose(
+                Order liveTarget,
+                int claimedVolume,
+                O origin) {
+            return compose(liveTarget, claimedVolume, OrderProgress.ClaimDrain.FULL, origin);
+        }
+
+        /**
+         * Composes an {@link OrderDelta.Update} for claiming {@code claimedVolume} from
          * {@code liveTarget}. If the claim reveals fill volume not yet recorded, advances
          * fill first and attaches a {@link BookMutation#filled} decrement when still open.
          */
         public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Update<O> compose(
                 Order liveTarget,
                 int claimedVolume,
+                OrderProgress.ClaimDrain drain,
                 O origin) {
             int targetClaimed = (int) Math.min(liveTarget.originalAmount(), (long) liveTarget.claimedAmount() + claimedVolume);
             int fillGap = Math.max(0, targetClaimed - liveTarget.filledAmount());
@@ -361,7 +373,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             if (fillGap > 0) {
                 int confirmedGap = Math.max(0, targetClaimed - liveTarget.progress().confirmedFilledAmount());
                 var filled = liveTarget.withConfirmedFill(confirmedGap, origin);
-                var claimed = filled.withClaim(claimedVolume, origin);
+                var claimed = filled.withClaim(claimedVolume, drain, origin);
                 var transaction = TransactionType.of(liveTarget.side(), TransactionType.Method.ORDER);
 
                 BookMutation<O> mutation = liveTarget.isOpen() && liveTarget.hasKnownPrice()
@@ -371,7 +383,23 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                 return OrderDelta.Update.of(liveTarget, claimed, mutation);
             }
 
-            return OrderDelta.Update.claim(liveTarget, liveTarget.withClaim(claimedVolume, origin));
+            return OrderDelta.Update.claim(liveTarget, liveTarget.withClaim(claimedVolume, drain, origin));
+        }
+
+        /**
+         * Composes a terminal full claim for an order proven fully claimed by screen absence,
+         * confirming any speculative predicted fill rather than finalizing with zero claimed units.
+         */
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Update<O> composeFullClaim(
+                Order liveTarget,
+                O origin) {
+            int remainingToClaim = Math.max(0, liveTarget.originalAmount() - liveTarget.claimedAmount());
+            if (remainingToClaim > 0) {
+                return compose(liveTarget, remainingToClaim, OrderProgress.ClaimDrain.FULL, origin);
+            }
+
+            Order confirmed = liveTarget.confirmFill(origin);
+            return OrderDelta.Update.claim(liveTarget, confirmed.withClaim(0, OrderProgress.ClaimDrain.FULL, origin));
         }
     }
 
