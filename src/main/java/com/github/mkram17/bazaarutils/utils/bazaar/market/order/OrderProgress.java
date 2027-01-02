@@ -30,6 +30,7 @@ public record OrderProgress(
             throw new IllegalArgumentException(
                     "Claimed (%s) must not exceed confirmed filled (%s)".formatted(claimed.describe(), filled.describe()));
         }
+
         predictedFill = predictedFill > filled.amount() ? predictedFill : 0;
     }
 
@@ -185,19 +186,26 @@ public record OrderProgress(
         return new OrderProgress(nextFill, nextClaimed, nextPredicted);
     }
 
+    /** Whether a chat claim drained all claimable units or was capped (e.g. by inventory space). */
+    public enum ClaimDrain {
+        FULL,
+        PARTIAL
+    }
+
     /**
      * Applies an exact chat-confirmed claim delta.
      *
-     * <p>When {@code drainedAll} is {@code true} (normal full claim rather than an inventory-capped
-     * partial claim), interval intersection converges both directions:
+     * <p>When {@code drain} is {@link ClaimDrain#FULL} (normal full claim rather than an
+     * inventory-capped partial claim), interval intersection converges both directions:
      * <ul>
      *   <li>an exact claim inside a truncated fill's band snaps {@code filled} to exact (Bug 1B);</li>
      *   <li>a truncated claim whose band reaches an exact fill snaps {@code claimed} to exact (Bug 1A).</li>
      * </ul>
      */
-    public OrderProgress withChatClaim(int exactDelta, boolean drainedAll, int capacity) {
+    public OrderProgress withChatClaim(int exactDelta, ClaimDrain drain, int capacity) {
         if (exactDelta <= 0) return this;
 
+        boolean drainedAll = drain == ClaimDrain.FULL;
         UnitCount nextClaimed = claimed.plus(exactDelta, capacity);
         UnitCount nextFill = filled;
 
@@ -211,14 +219,11 @@ public record OrderProgress(
             nextClaimed = nextFill;
         }
 
-        if (nextClaimed.amount() > nextFill.amount()) {
-            nextClaimed = nextClaimed.clampMax(nextFill.amount());
-        }
-
         int nextPredicted = predictedFill > nextFill.amount() ? predictedFill : 0;
         if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) {
             return this;
         }
+
         return new OrderProgress(nextFill, nextClaimed, nextPredicted);
     }
 
@@ -235,6 +240,7 @@ public record OrderProgress(
         if (nextFill.equals(filled) && nextPredicted == predictedFill) {
             return this;
         }
+
         return new OrderProgress(nextFill, claimed, nextPredicted);
     }
 
@@ -246,6 +252,7 @@ public record OrderProgress(
         if (nextPredicted <= filled.amount() || nextPredicted == predictedFill) {
             return this;
         }
+
         return new OrderProgress(filled, claimed, nextPredicted);
     }
 

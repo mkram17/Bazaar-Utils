@@ -23,7 +23,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 /**
- * Thread-safe, profile-scoped, bounded FIFO outbox tracking post-wire in-flight
+ * Render-thread-confined, profile-scoped, bounded FIFO outbox tracking post-wire in-flight
  * {@link OrderRequest}s and source-keyed, single-consumption reconciled tombstones.
  *
  * <p>Bridges Hypixel's ID-less, unordered confirmation sources: when one data source
@@ -61,7 +61,7 @@ public final class OrderRequestBuffer implements Debuggable {
      *
      * @return {@code true} if the request was recorded, {@code false} if ignored as a duplicate
      */
-    public synchronized boolean submit(ProfileKey key, OrderRequest<?> request) {
+    public boolean submit(ProfileKey key, OrderRequest<?> request) {
         long now = clock.getAsLong();
         prune(now);
 
@@ -89,7 +89,7 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Returns an immutable snapshot of live pending requests for {@code key} in FIFO order. */
-    public synchronized List<OrderRequest<?>> pending(ProfileKey key) {
+    public List<OrderRequest<?>> pending(ProfileKey key) {
         prune(clock.getAsLong());
 
         var deque = pending.get(key);
@@ -99,7 +99,7 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Returns an immutable snapshot of live reconciled tombstones for {@code key} in FIFO order. */
-    public synchronized List<Tombstone> tombstones(ProfileKey key) {
+    public List<Tombstone> tombstones(ProfileKey key) {
         prune(clock.getAsLong());
 
         var deque = reconciled.get(key);
@@ -115,7 +115,7 @@ public final class OrderRequestBuffer implements Debuggable {
      * matching tombstone. Otherwise returns the oldest matching live pending request (FIFO),
      * or {@link Lookup.None} when none matches.
      */
-    public synchronized <R extends OrderRequest<?>> Lookup<R> resolve(
+    public <R extends OrderRequest<?>> Lookup<R> resolve(
             ProfileKey key,
             Class<R> type,
             Predicate<R> match,
@@ -180,7 +180,7 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Moves the pending request with {@code requestId} for {@code key} into a reconciled tombstone. */
-    public synchronized void reconcile(
+    public void reconcile(
             ProfileKey key,
             UUID requestId,
             BazaarDataOrigin.UserPositionEvent by,
@@ -191,9 +191,9 @@ public final class OrderRequestBuffer implements Debuggable {
 
     /**
      * Moves every pending request whose ID is in {@code requestIds} for {@code key} into
-     * reconciled tombstones under a single lock and prune pass.
+     * reconciled tombstones in a single pass.
      */
-    public synchronized void reconcileAll(
+    public void reconcileAll(
             ProfileKey key,
             Collection<UUID> requestIds,
             BazaarDataOrigin.UserPositionEvent by,
@@ -245,7 +245,7 @@ public final class OrderRequestBuffer implements Debuggable {
      * without a prior pending request, so a delayed sibling confirmation from another source
      * consumes the tombstone instead of falling back to double-match a sibling order.
      */
-    public synchronized void recordReconciledAll(
+    public void recordReconciledAll(
             ProfileKey key,
             Collection<? extends OrderRequest<?>> requests,
             BazaarDataOrigin.UserPositionEvent by,
@@ -277,7 +277,7 @@ public final class OrderRequestBuffer implements Debuggable {
      * Removes a specific pending request by {@code requestId} without recording a reconciled
      * tombstone — used when an orphaned pending request's target and fallback are both absent.
      */
-    public synchronized Optional<OrderRequest<?>> discard(
+    public Optional<OrderRequest<?>> discard(
             ProfileKey key,
             UUID requestId
     ) {
@@ -306,17 +306,17 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Removes and returns the newest live pending request for {@code key}, if any. */
-    public synchronized Optional<OrderRequest<?>> abort(ProfileKey key) {
+    public Optional<OrderRequest<?>> abort(ProfileKey key) {
         return abort(key, (String) null);
     }
 
     /** Removes and returns the newest live pending request for {@code key}, recording {@code reason}. */
-    public synchronized Optional<OrderRequest<?>> abort(ProfileKey key, @Nullable String reason) {
+    public Optional<OrderRequest<?>> abort(ProfileKey key, @Nullable String reason) {
         return abortFirst(key, ignored -> true, reason);
     }
 
     /** Removes and returns the newest live pending request of {@code type} for {@code key}, if any. */
-    public synchronized <R extends OrderRequest<?>> Optional<R> abort(
+    public <R extends OrderRequest<?>> Optional<R> abort(
             ProfileKey key,
             Class<R> type
     ) {
@@ -324,7 +324,7 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Removes and returns the newest live pending request of {@code type} for {@code key}, recording {@code reason}. */
-    public synchronized <R extends OrderRequest<?>> Optional<R> abort(
+    public <R extends OrderRequest<?>> Optional<R> abort(
             ProfileKey key,
             Class<R> type,
             @Nullable String reason
@@ -333,7 +333,7 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Removes and returns the newest live pending request matching {@code match} for {@code key}, recording {@code reason}. */
-    public synchronized Optional<OrderRequest<?>> abort(
+    public Optional<OrderRequest<?>> abort(
             ProfileKey key,
             Predicate<OrderRequest<?>> match,
             @Nullable String reason
@@ -342,7 +342,7 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Prunes, counts, and clears all pending, reconciled, and outcome history entries across all profiles. */
-    public synchronized ClearCounts clear() {
+    public ClearCounts clear() {
         prune(clock.getAsLong());
         int pendingCount = pending.values().stream().mapToInt(Deque::size).sum();
         int tombstoneCount = reconciled.values().stream().mapToInt(Deque::size).sum();
@@ -357,14 +357,14 @@ public final class OrderRequestBuffer implements Debuggable {
     // ── Debug ─────────────────────────────────────────────────────────────────
 
     /** Prunes expired entries and returns an immutable newest-first snapshot of recent request outcomes. */
-    public synchronized List<Outcome> outcomes() {
+    public List<Outcome> outcomes() {
         prune(clock.getAsLong());
         return outcomes.snapshot();
     }
 
-    /** Atomically prunes and writes live pending, live tombstones, and recent outcomes to {@code dump}. */
+    /** Prunes and writes live pending, live tombstones, and recent outcomes to {@code dump}. */
     @Override
-    public synchronized void writeDebug(DebugBuilder dump) {
+    public void writeDebug(DebugBuilder dump) {
         long now = clock.getAsLong();
         prune(now);
 

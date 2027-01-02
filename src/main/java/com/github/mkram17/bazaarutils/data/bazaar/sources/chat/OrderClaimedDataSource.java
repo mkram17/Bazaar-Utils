@@ -103,7 +103,10 @@ public final class OrderClaimedDataSource implements BazaarDataSource {
         var matched = matchedResolution.value();
         var requestId = matchedResolution.requestId();
 
-        var delta = OrderRequest.Claim.compose(matched, volume, origin);
+        OrderProgress.ClaimDrain drain = matchedResolution.request() instanceof OrderRequest.Claim claim && !claim.covers(matched)
+                ? OrderProgress.ClaimDrain.PARTIAL
+                : OrderProgress.ClaimDrain.FULL;
+        var delta = OrderRequest.Claim.compose(matched, volume, drain, origin);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
 
         if (fillGap > 0) {
