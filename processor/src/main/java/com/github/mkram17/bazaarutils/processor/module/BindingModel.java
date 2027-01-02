@@ -27,6 +27,15 @@ final class BindingModel {
     static final String BOOTSTRAP_PLAN_NAME = "BazaarUtilsBootstrapPlan";
     static final String JAVA_LANG_OBJECT = "java.lang.Object";
 
+    static final String IMMUTABLE_LIST_CLASS = "com.google.common.collect.ImmutableList";
+    static final String IMMUTABLE_SET_CLASS = "com.google.common.collect.ImmutableSet";
+    static final String IMMUTABLE_MAP_CLASS = "com.google.common.collect.ImmutableMap";
+    static final String IMMUTABLE_CLASS_TO_INSTANCE_MAP_CLASS = "com.google.common.collect.ImmutableClassToInstanceMap";
+    static final String JAVA_UTIL_LIST = "java.util.List";
+    static final String JAVA_UTIL_SET = "java.util.Set";
+    static final String JAVA_UTIL_OPTIONAL = "java.util.Optional";
+    static final String JAVA_UTIL_OBJECTS = "java.util.Objects";
+
     private BindingModel() {}
 
     enum Phase {
@@ -51,12 +60,67 @@ final class BindingModel {
         }
     }
 
+    enum CollectionKind {
+        IMMUTABLE_LIST(IMMUTABLE_LIST_CLASS, 12, true),
+        IMMUTABLE_SET(IMMUTABLE_SET_CLASS, 6, true),
+        JDK_LIST(JAVA_UTIL_LIST, 10, false),
+        JDK_SET(JAVA_UTIL_SET, 10, false);
+
+        final String fqcn;
+        final int maxFixedArity;
+        final boolean usesExpectedSizeBuilder;
+
+        CollectionKind(String fqcn, int maxFixedArity, boolean usesExpectedSizeBuilder) {
+            this.fqcn = fqcn;
+            this.maxFixedArity = maxFixedArity;
+            this.usesExpectedSizeBuilder = usesExpectedSizeBuilder;
+        }
+    }
+
+    enum EdgeKind {
+        INJECTION("solid", true),
+        OWNER("dashed", true),
+        EXPLICIT_DEPENDS_ON("dotted", false),
+        INJECTION_AND_EXPLICIT("bold", true);
+
+        final String dotStyle;
+        final boolean structural;
+
+        EdgeKind(String dotStyle, boolean structural) {
+            this.dotStyle = dotStyle;
+            this.structural = structural;
+        }
+
+        static EdgeKind merge(EdgeKind existing, EdgeKind incoming) {
+            if (existing == incoming) {
+                return existing;
+            }
+
+            if (existing == INJECTION_AND_EXPLICIT || incoming == INJECTION_AND_EXPLICIT) {
+                return INJECTION_AND_EXPLICIT;
+            }
+
+            if ((existing == EXPLICIT_DEPENDS_ON && incoming.structural)
+                    || (incoming == EXPLICIT_DEPENDS_ON && existing.structural)) {
+                return INJECTION_AND_EXPLICIT;
+            }
+
+            // OWNER + INJECTION on the same pair remains structural INJECTION.
+            return INJECTION;
+        }
+    }
+
+    /**
+     * Canonical node ordering. Every {@link BindingNode} in a graph has a unique {@code id()},
+     * so this comparator is consistent with {@code equals} for Guava
+     * {@code ElementOrder.sorted(BINDING_ORDER)}.
+     */
     static final Comparator<BindingNode> BINDING_ORDER = Comparator
             .comparingInt((BindingNode node) -> node.phase().ordinal())
             .thenComparingInt(BindingNode::priority)
             .thenComparing(BindingNode::id);
 
-    static final Comparator<BindingNode> LIST_INJECTION_ORDER = Comparator
+    static final Comparator<BindingNode> COLLECTION_INJECTION_ORDER = Comparator
             .comparingInt(BindingNode::priority)
             .thenComparing(BindingNode::id);
 
@@ -67,6 +131,23 @@ final class BindingModel {
             String contractFqcn
     ) {
         static final BindingSpec DEFAULTS = new BindingSpec(Phase.MAIN, 0, List.of(), JAVA_LANG_OBJECT);
+
+        BindingSpec {
+            dependsOnBinaryNames = List.copyOf(dependsOnBinaryNames);
+        }
+    }
+
+    record BindingMeta(
+            Phase phase,
+            int priority,
+            List<String> dependsOnBinaryNames,
+            boolean implementsOnModuleInit,
+            boolean hasEventBusSubscriptions,
+            @Nullable String stereotypeName
+    ) {
+        BindingMeta {
+            dependsOnBinaryNames = List.copyOf(dependsOnBinaryNames);
+        }
     }
 
     record ResolvedBindingAnnotation(AnnotationMirror mirror, BindingSpec spec) {}
@@ -80,17 +161,31 @@ final class BindingModel {
 
         TypeMirror providedType();
 
-        Phase phase();
+        BindingMeta meta();
 
-        int priority();
+        default Phase phase() {
+            return meta().phase();
+        }
 
-        List<String> dependsOnBinaryNames();
+        default int priority() {
+            return meta().priority();
+        }
 
-        boolean implementsOnModuleInit();
+        default List<String> dependsOnBinaryNames() {
+            return meta().dependsOnBinaryNames();
+        }
 
-        boolean hasEventBusSubscriptions();
+        default boolean implementsOnModuleInit() {
+            return meta().implementsOnModuleInit();
+        }
 
-        @Nullable String stereotypeName();
+        default boolean hasEventBusSubscriptions() {
+            return meta().hasEventBusSubscriptions();
+        }
+
+        default @Nullable String stereotypeName() {
+            return meta().stereotypeName();
+        }
 
         default boolean emitModuleEntry() {
             return this instanceof ClassBinding || implementsOnModuleInit() || hasEventBusSubscriptions();
@@ -100,85 +195,77 @@ final class BindingModel {
     record ClassBinding(
             String id,
             String binaryName,
-            String qualifiedSourceName,
             TypeElement element,
             TypeMirror providedType,
-            Phase phase,
-            int priority,
-            List<String> dependsOnBinaryNames,
             ExecutableElement constructor,
-            boolean implementsOnModuleInit,
-            boolean hasEventBusSubscriptions,
-            @Nullable String stereotypeName
+            BindingMeta meta
     ) implements BindingNode {
         @Override
         public String label() {
-            return element.getSimpleName() + "\n(" + phase.name() + ")";
+            return element.getSimpleName() + "\n(" + phase().name() + ")";
         }
     }
 
     record FieldBinding(
             String id,
-            String ownerQualifiedName,
+            TypeElement ownerType,
             String fieldName,
             VariableElement element,
             TypeMirror providedType,
-            Phase phase,
-            int priority,
-            List<String> dependsOnBinaryNames,
-            boolean implementsOnModuleInit,
-            boolean hasEventBusSubscriptions,
-            @Nullable String stereotypeName
+            BindingMeta meta
     ) implements BindingNode {
         @Override
         public String label() {
-            return element.getEnclosingElement().getSimpleName() + "." + fieldName + "\n[field, " + phase.name() + "]";
+            return ownerType.getSimpleName() + "." + fieldName + "\n[field, " + phase().name() + "]";
         }
     }
 
     record StaticMethodBinding(
             String id,
-            String ownerQualifiedName,
+            TypeElement ownerType,
             String methodName,
             ExecutableElement element,
             TypeMirror providedType,
-            Phase phase,
-            int priority,
-            List<String> dependsOnBinaryNames,
-            boolean implementsOnModuleInit,
-            boolean hasEventBusSubscriptions,
-            @Nullable String stereotypeName
+            BindingMeta meta
     ) implements BindingNode {
         @Override
         public String label() {
-            return element.getEnclosingElement().getSimpleName() + "." + methodName + "()\n[static, " + phase.name() + "]";
+            return ownerType.getSimpleName() + "." + methodName + "()\n[static, " + phase().name() + "]";
         }
     }
 
     record InstanceMethodBinding(
             String id,
             String ownerBinaryName,
+            TypeElement ownerType,
             String methodName,
             ExecutableElement element,
             TypeMirror providedType,
-            Phase phase,
-            int priority,
-            List<String> dependsOnBinaryNames,
-            boolean implementsOnModuleInit,
-            boolean hasEventBusSubscriptions,
-            @Nullable String stereotypeName
+            BindingMeta meta
     ) implements BindingNode {
         @Override
         public String label() {
-            return element.getEnclosingElement().getSimpleName() + "#" + methodName + "()\n[method, " + phase.name() + "]";
+            return ownerType.getSimpleName() + "#" + methodName + "()\n[method, " + phase().name() + "]";
         }
     }
 
-    sealed interface ParamBinding permits SingleBinding, ListBinding {}
+    sealed interface ParamBinding permits SingleBinding, CollectionBinding, ClassMapBinding, OptionalBinding {}
 
     record SingleBinding(BindingNode provider) implements ParamBinding {}
 
-    record ListBinding(TypeMirror elementType, List<BindingNode> providers) implements ParamBinding {}
+    record CollectionBinding(
+            CollectionKind kind,
+            TypeMirror elementType,
+            List<BindingNode> providers
+    ) implements ParamBinding {}
 
-    record ExplicitDependency(BindingNode target, BindingNode consumer) {}
+    record ClassMapBinding(
+            TypeMirror baseType,
+            List<BindingNode> providers
+    ) implements ParamBinding {}
+
+    record OptionalBinding(
+            TypeMirror targetType,
+            @Nullable BindingNode provider
+    ) implements ParamBinding {}
 }

@@ -1,13 +1,28 @@
 package com.github.mkram17.bazaarutils.processor.module;
 
+import com.github.mkram17.bazaarutils.processor.common.AptUtils;
+import com.github.mkram17.bazaarutils.processor.common.TarjanScc;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingNode;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ExplicitDependency;
+import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassBinding;
+import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassMapBinding;
+import com.github.mkram17.bazaarutils.processor.module.BindingModel.EdgeKind;
+import com.github.mkram17.bazaarutils.processor.module.BindingModel.ParamBinding;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableListMultimap;
+import com.google.common.collect.Multimaps;
+import com.google.common.graph.ElementOrder;
 import com.google.common.graph.EndpointPair;
+import com.google.common.graph.Graph;
+import com.google.common.graph.GraphBuilder;
 import com.google.common.graph.Graphs;
+import com.google.common.graph.ImmutableGraph;
 import com.google.common.graph.MutableGraph;
+import com.google.common.graph.ValueGraph;
 import org.jspecify.annotations.NullMarked;
 
 import javax.annotation.processing.Messager;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.util.Types;
 import javax.tools.Diagnostic;
 
 import java.util.ArrayDeque;
@@ -15,92 +30,82 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Set;
 
-/** Guava DAG validation (Tarjan SCC cycles, transitive phase monotonicity, redundant edges) and Kahn sort. */
+/** Guava {@link ValueGraph} validation (reifiability, unified Kahn/Tarjan SCC, phase monotonicity, warnings). */
 @NullMarked
 final class BindingGraphValidator {
+    private static final Comparator<EndpointPair<BindingNode>> EDGE_ORDER = Comparator
+            .<EndpointPair<BindingNode>, BindingNode>comparing(EndpointPair::target, BindingModel.BINDING_ORDER)
+            .thenComparing(EndpointPair::source, BindingModel.BINDING_ORDER);
+
     private final Messager messager;
 
     BindingGraphValidator(Messager messager) {
         this.messager = messager;
     }
 
-    void reportCycles(MutableGraph<BindingNode> graph) {
-        List<List<BindingNode>> sccs = tarjanStronglyConnectedComponents(graph);
-        for (List<BindingNode> scc : sccs) {
-            if (scc.size() <= 1) {
-                continue;
-            }
-
-            Set<BindingNode> sccSet = new HashSet<>(scc);
-
-            // Traverse predecessors so reported cycle matches "consumer depends on provider" direction.
-            List<BindingNode> cycle = findMinimalDependencyCycle(graph, scc.getFirst(), sccSet);
-            String path = cycle.stream()
-                    .map(BindingNode::id)
-                    .reduce((first, second) -> first + " -> " + second)
-                    .orElse("");
-            messager.printMessage(
-                    Diagnostic.Kind.ERROR,
-                    "Circular @BazaarUtilsBinding dependency detected: " + path,
-                    cycle.getFirst().element());
-        }
-    }
-
-    boolean checkTransitivePhaseMonotonicity(MutableGraph<BindingNode> fullGraph) {
+    boolean validateClassMapKeys(Map<BindingNode, List<ParamBinding>> bindingsByNode, Types types) {
         boolean violated = false;
-        Comparator<EndpointPair<BindingNode>> edgeOrder = Comparator
-                .<EndpointPair<BindingNode>, BindingNode>comparing(EndpointPair::target, BindingModel.BINDING_ORDER)
-                .thenComparing(EndpointPair::source, BindingModel.BINDING_ORDER);
+        for (var entry : bindingsByNode.entrySet()) {
+            BindingNode consumer = entry.getKey();
+            for (ParamBinding binding : entry.getValue()) {
+                if (!(binding instanceof ClassMapBinding(_, var providers))) {
+                    continue;
+                }
 
-        for (EndpointPair<BindingNode> edge : fullGraph.edges().stream().sorted(edgeOrder).toList()) {
-            BindingNode provider = edge.source();
-            BindingNode consumer = edge.target();
-            if (provider.phase().ordinal() > consumer.phase().ordinal()) {
-                messager.printMessage(
-                        Diagnostic.Kind.ERROR,
-                        "Phase ordering violation: " + consumer.id()
-                                + " (" + consumer.phase().name() + ") depends on "
-                                + provider.id() + " (" + provider.phase().name() + ")",
-                        consumer.element());
-                violated = true;
+                for (BindingNode provider : providers) {
+                    if (provider.providedType() instanceof DeclaredType declared
+                            && !declared.getTypeArguments().isEmpty()) {
+                        messager.printMessage(
+                                Diagnostic.Kind.ERROR,
+                                "ImmutableClassToInstanceMap binding on " + consumer.id()
+                                        + " cannot use parameterized provider " + provider.id()
+                                        + " (" + AptUtils.renderType(provider.providedType(), types)
+                                        + "); keys must be non-generic reifiable types",
+                                consumer.element());
+                        violated = true;
+                    }
+                }
+
+                ImmutableListMultimap<String, BindingNode> byKey = Multimaps.index(
+                        providers,
+                        provider -> AptUtils.renderErasedType(provider.providedType(), types));
+                for (var keyEntry : byKey.asMap().entrySet()) {
+                    if (keyEntry.getValue().size() <= 1) {
+                        continue;
+                    }
+
+                    String ids = keyEntry.getValue().stream()
+                            .map(BindingNode::id)
+                            .sorted()
+                            .reduce((first, second) -> first + ", " + second)
+                            .orElse("");
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "ImmutableClassToInstanceMap key collision for " + keyEntry.getKey()
+                                    + " on " + consumer.id() + ": " + ids,
+                            consumer.element());
+                    violated = true;
+                }
             }
         }
 
         return violated;
     }
 
-    void warnRedundantDependsOn(
-            MutableGraph<BindingNode> ctorOnlyGraph,
-            List<ExplicitDependency> explicitDeps
-    ) {
-        if (explicitDeps.isEmpty()) {
-            return;
-        }
-
-        Map<BindingNode, Set<BindingNode>> reachableCache = new HashMap<>();
-        for (ExplicitDependency dep : explicitDeps) {
-            Set<BindingNode> reachable = reachableCache.computeIfAbsent(
-                    dep.target(),
-                    target -> Graphs.reachableNodes(ctorOnlyGraph, target));
-            if (reachable.contains(dep.consumer())) {
-                messager.printMessage(
-                        Diagnostic.Kind.WARNING,
-                        "Redundant dependsOn entry " + dep.target().id()
-                                + " on " + dep.consumer().id()
-                                + ": already transitively ordered by constructor/parameter injection",
-                        dep.consumer().element());
-            }
-        }
-    }
-
-    List<BindingNode> deterministicTopologicalSort(MutableGraph<BindingNode> graph) {
-        Map<BindingNode, Integer> remainingInDegree = new HashMap<>();
+    /**
+     * Runs Kahn's topological sort once. If all nodes are ordered, returns the deterministic
+     * topological list; otherwise prunes acyclic prefixes via {@link Graphs#inducedSubgraph},
+     * runs Tarjan SCC on the cyclic core, and reports deterministic shortest dependency cycles.
+     */
+    Optional<ImmutableList<BindingNode>> sortOrReportCycles(ValueGraph<BindingNode, EdgeKind> graph) {
+        Map<BindingNode, Integer> remainingInDegree = new HashMap<>(graph.nodes().size());
         PriorityQueue<BindingNode> ready = new PriorityQueue<>(BindingModel.BINDING_ORDER);
 
         for (BindingNode node : graph.nodes()) {
@@ -123,99 +128,167 @@ final class BindingGraphValidator {
             }
         }
 
-        if (sorted.size() != graph.nodes().size()) {
-            throw new IllegalStateException(
-                    "Topological sort produced " + sorted.size() + " of " + graph.nodes().size() + " nodes");
+        if (sorted.size() == graph.nodes().size()) {
+            return Optional.of(ImmutableList.copyOf(sorted));
         }
 
-        return sorted;
+        Set<BindingNode> remainingNodes = new LinkedHashSet<>(graph.nodes());
+        sorted.forEach(remainingNodes::remove);
+        MutableGraph<BindingNode> cyclicCore = Graphs.inducedSubgraph(graph.asGraph(), remainingNodes);
+        reportCycles(cyclicCore);
+        return Optional.empty();
     }
 
-    private List<List<BindingNode>> tarjanStronglyConnectedComponents(MutableGraph<BindingNode> graph) {
-        Map<BindingNode, Integer> indexMap = new HashMap<>();
-        Map<BindingNode, Integer> lowLinkMap = new HashMap<>();
-        Deque<BindingNode> stack = new ArrayDeque<>();
-        Set<BindingNode> onStack = new HashSet<>();
-        List<List<BindingNode>> components = new ArrayList<>();
-        int[] nextIndex = {0};
-
-        List<BindingNode> orderedNodes = graph.nodes().stream().sorted(BindingModel.BINDING_ORDER).toList();
-        for (BindingNode node : orderedNodes) {
-            if (!indexMap.containsKey(node)) {
-                tarjanStrongConnect(node, graph, indexMap, lowLinkMap, stack, onStack, components, nextIndex);
+    boolean checkTransitivePhaseMonotonicity(ValueGraph<BindingNode, EdgeKind> graph) {
+        boolean violated = false;
+        for (EndpointPair<BindingNode> edge : graph.edges().stream().sorted(EDGE_ORDER).toList()) {
+            BindingNode provider = edge.source();
+            BindingNode consumer = edge.target();
+            if (provider.phase().ordinal() > consumer.phase().ordinal()) {
+                messager.printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "Phase ordering violation: " + consumer.id()
+                                + " (" + consumer.phase().name() + ") depends on "
+                                + provider.id() + " (" + provider.phase().name() + ")",
+                        consumer.element());
+                violated = true;
             }
         }
 
-        return components;
+        return violated;
     }
 
-    private void tarjanStrongConnect(
-            BindingNode node,
-            MutableGraph<BindingNode> graph,
-            Map<BindingNode, Integer> indexMap,
-            Map<BindingNode, Integer> lowLinkMap,
-            Deque<BindingNode> stack,
-            Set<BindingNode> onStack,
-            List<List<BindingNode>> components,
-            int[] nextIndex
-    ) {
-        int currentIndex = nextIndex[0]++;
-        indexMap.put(node, currentIndex);
-        lowLinkMap.put(node, currentIndex);
-        stack.push(node);
-        onStack.add(node);
+    void warnRedundantDependsOn(ValueGraph<BindingNode, EdgeKind> graph) {
+        List<EndpointPair<BindingNode>> directRedundant = new ArrayList<>();
+        List<EndpointPair<BindingNode>> explicitOnly = new ArrayList<>();
 
-        for (BindingNode neighbor : graph.successors(node).stream().sorted(BindingModel.BINDING_ORDER).toList()) {
-            if (!indexMap.containsKey(neighbor)) {
-                tarjanStrongConnect(neighbor, graph, indexMap, lowLinkMap, stack, onStack, components, nextIndex);
-                lowLinkMap.put(node, Math.min(lowLinkMap.get(node), lowLinkMap.get(neighbor)));
-            } else if (onStack.contains(neighbor)) {
-                lowLinkMap.put(node, Math.min(lowLinkMap.get(node), indexMap.get(neighbor)));
+        for (EndpointPair<BindingNode> edge : graph.edges().stream().sorted(EDGE_ORDER).toList()) {
+            EdgeKind kind = graph.edgeValueOrDefault(edge.source(), edge.target(), EdgeKind.INJECTION);
+            if (kind == EdgeKind.INJECTION_AND_EXPLICIT) {
+                directRedundant.add(edge);
+            } else if (kind == EdgeKind.EXPLICIT_DEPENDS_ON) {
+                explicitOnly.add(edge);
             }
         }
 
-        if (lowLinkMap.get(node).intValue() == indexMap.get(node).intValue()) {
-            List<BindingNode> component = new ArrayList<>();
-            BindingNode member;
-            do {
-                member = stack.pop();
-                onStack.remove(member);
-                component.add(member);
-            } while (!member.equals(node));
-            component.sort(BindingModel.BINDING_ORDER);
-            components.add(component);
+        for (EndpointPair<BindingNode> edge : directRedundant) {
+            messager.printMessage(
+                    Diagnostic.Kind.WARNING,
+                    "Redundant dependsOn entry " + edge.source().id()
+                            + " on " + edge.target().id()
+                            + ": already directly ordered by constructor/parameter injection",
+                    edge.target().element());
+        }
+
+        if (explicitOnly.isEmpty()) {
+            return;
+        }
+
+        ImmutableGraph.Builder<BindingNode> builder = GraphBuilder.directed()
+                .allowsSelfLoops(false)
+                .nodeOrder(ElementOrder.sorted(BindingModel.BINDING_ORDER))
+                .immutable();
+        for (BindingNode node : graph.nodes()) {
+            builder.addNode(node);
+        }
+
+        for (EndpointPair<BindingNode> edge : graph.edges()) {
+            EdgeKind kind = graph.edgeValueOrDefault(edge.source(), edge.target(), EdgeKind.INJECTION);
+            if (kind.structural) {
+                builder.putEdge(edge.source(), edge.target());
+            }
+        }
+
+        ImmutableGraph<BindingNode> structuralGraph = builder.build();
+        Map<BindingNode, Set<BindingNode>> reachableCache = new HashMap<>();
+
+        for (EndpointPair<BindingNode> edge : explicitOnly) {
+            BindingNode target = edge.source();
+            BindingNode consumer = edge.target();
+            Set<BindingNode> reachable = reachableCache.computeIfAbsent(
+                    target,
+                    node -> Graphs.reachableNodes(structuralGraph, node));
+            if (reachable.contains(consumer)) {
+                messager.printMessage(
+                        Diagnostic.Kind.WARNING,
+                        "Redundant dependsOn entry " + target.id()
+                                + " on " + consumer.id()
+                                + ": already transitively ordered by constructor/parameter injection",
+                        consumer.element());
+            }
         }
     }
 
-    private List<BindingNode> findMinimalDependencyCycle(
-            MutableGraph<BindingNode> graph,
+    void warnDeadBindings(ValueGraph<BindingNode, EdgeKind> graph) {
+        for (BindingNode node : graph.nodes()) {
+            if (!(node instanceof ClassBinding) && !node.emitModuleEntry() && graph.outDegree(node) == 0) {
+                messager.printMessage(
+                        Diagnostic.Kind.WARNING,
+                        "Dead @BazaarUtilsBinding " + node.id()
+                                + ": never injected and has no OnModuleInit or @Subscription hook",
+                        node.element());
+            }
+        }
+    }
+
+    // ── Cycle Reporting ───────────────────────────────────────────────────────
+
+    private void reportCycles(Graph<BindingNode> cyclicCore) {
+        List<List<BindingNode>> sccs = TarjanScc.compute(cyclicCore, BindingModel.BINDING_ORDER).stream()
+                .filter(component -> component.size() > 1)
+                .toList();
+
+        for (List<BindingNode> scc : sccs) {
+            Set<BindingNode> sccSet = Set.copyOf(scc);
+            // Traverse predecessors so reported cycle matches "consumer depends on provider" direction.
+            List<BindingNode> cycle = findMinimalDependencyCycle(cyclicCore, scc.getFirst(), sccSet);
+            String path = cycle.stream()
+                    .map(BindingNode::id)
+                    .reduce((first, second) -> first + " -> " + second)
+                    .orElse("");
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Circular @BazaarUtilsBinding dependency detected: " + path,
+                    cycle.getFirst().element());
+        }
+    }
+
+    private static List<BindingNode> findMinimalDependencyCycle(
+            Graph<BindingNode> graph,
             BindingNode start,
             Set<BindingNode> sccSet
     ) {
-        Deque<List<BindingNode>> queue = new ArrayDeque<>();
-        Set<BindingNode> visited = new HashSet<>();
-        queue.add(List.of(start));
-        visited.add(start);
+        Deque<BindingNode> queue = new ArrayDeque<>();
+        Map<BindingNode, BindingNode> parent = new HashMap<>();
+        queue.add(start);
+        parent.put(start, start);
 
         while (!queue.isEmpty()) {
-            List<BindingNode> path = queue.poll();
-            BindingNode last = path.getLast();
-            for (BindingNode dependency : graph.predecessors(last).stream().sorted(BindingModel.BINDING_ORDER).toList()) {
+            BindingNode current = queue.poll();
+            List<BindingNode> orderedDeps = graph.predecessors(current).stream()
+                    .sorted(BindingModel.BINDING_ORDER)
+                    .toList();
+            for (BindingNode dependency : orderedDeps) {
                 if (!sccSet.contains(dependency)) {
                     continue;
                 }
 
                 if (dependency.equals(start)) {
-                    List<BindingNode> cycle = new ArrayList<>(path);
+                    List<BindingNode> cycle = new ArrayList<>();
                     cycle.add(start);
+                    BindingNode cursor = current;
+                    while (!cursor.equals(start)) {
+                        cycle.add(cursor);
+                        cursor = parent.get(cursor);
+                    }
 
-                    return cycle;
+                    cycle.add(start);
+                    return cycle.reversed();
                 }
 
-                if (visited.add(dependency)) {
-                    List<BindingNode> nextPath = new ArrayList<>(path);
-                    nextPath.add(dependency);
-                    queue.add(nextPath);
+                if (!parent.containsKey(dependency)) {
+                    parent.put(dependency, current);
+                    queue.add(dependency);
                 }
             }
         }

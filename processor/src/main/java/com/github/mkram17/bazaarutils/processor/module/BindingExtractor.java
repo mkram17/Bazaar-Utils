@@ -1,12 +1,16 @@
 package com.github.mkram17.bazaarutils.processor.module;
 
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
+import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingMeta;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingNode;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingSpec;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassBinding;
+import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassMapBinding;
+import com.github.mkram17.bazaarutils.processor.module.BindingModel.CollectionBinding;
+import com.github.mkram17.bazaarutils.processor.module.BindingModel.CollectionKind;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.FieldBinding;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.InstanceMethodBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ListBinding;
+import com.github.mkram17.bazaarutils.processor.module.BindingModel.OptionalBinding;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.ParamBinding;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.Phase;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.ResolvedBindingAnnotation;
@@ -36,6 +40,7 @@ import javax.lang.model.util.Types;
 import javax.tools.Diagnostic;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,6 +67,29 @@ final class BindingExtractor {
         this.elements = elements;
         this.types = types;
         this.messager = messager;
+    }
+
+    /** Erased container type mirrors resolved once per processing run (missing types are omitted/null). */
+    record ContainerTypes(
+            Map<CollectionKind, TypeMirror> collectionErasures,
+            @Nullable TypeMirror classToInstanceMapErasure,
+            @Nullable TypeMirror optionalErasure
+    ) {}
+
+    ContainerTypes resolveContainerTypes() {
+        Map<CollectionKind, TypeMirror> collectionErasures = new EnumMap<>(CollectionKind.class);
+        for (CollectionKind kind : CollectionKind.values()) {
+            TypeMirror erasure = erasedMirrorOf(kind.fqcn);
+            if (erasure != null) {
+                collectionErasures.put(kind, erasure);
+            }
+        }
+
+        return new ContainerTypes(
+                collectionErasures,
+                erasedMirrorOf(BindingModel.IMMUTABLE_CLASS_TO_INSTANCE_MAP_CLASS),
+                erasedMirrorOf(BindingModel.JAVA_UTIL_OPTIONAL)
+        );
     }
 
     @Nullable BindingSpec resolveStereotypeSpec(TypeElement annType, Set<String> visited, int depth) {
@@ -133,13 +161,14 @@ final class BindingExtractor {
     @Nullable BindingNode extractNode(Element target, ResolvedBindingAnnotation resolved) {
         String stereotypeName = resolveStereotypeName(resolved.mirror());
         return switch (target.getKind()) {
-            case CLASS -> validateClassBinding((TypeElement) target, resolved.spec(), stereotypeName);
+            case CLASS, RECORD -> validateClassBinding((TypeElement) target, resolved.spec(), stereotypeName);
             case FIELD -> validateFieldBinding((VariableElement) target, resolved.spec(), stereotypeName);
             case METHOD -> validateMethodBinding((ExecutableElement) target, resolved.spec(), stereotypeName);
             default -> {
                 messager.printMessage(
                         Diagnostic.Kind.ERROR,
-                        "@BazaarUtilsBinding can only annotate classes, fields, or methods (found " + target.getKind() + ")",
+                        "@BazaarUtilsBinding can only annotate classes, records, fields, or methods (found "
+                                + target.getKind() + ")",
                         target);
                 yield null;
             }
@@ -150,53 +179,177 @@ final class BindingExtractor {
             BindingNode consumer,
             VariableElement param,
             List<BindingNode> allNodes,
-            TypeMirror listErasure
+            ContainerTypes containers
     ) {
         TypeMirror paramType = param.asType();
-        TypeMirror erasedParam = types.erasure(paramType);
-
-        if (types.isSameType(erasedParam, listErasure)) {
-            if (!(paramType instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
-                messager.printMessage(
-                        Diagnostic.Kind.ERROR,
-                        "Raw List parameter is not allowed on binding " + consumer.id()
-                                + "; use List<T> or List<? extends T>",
-                        param);
-
-                return null;
-            }
-
-            TypeMirror typeArg = declared.getTypeArguments().getFirst();
-            TypeMirror elementType = switch (typeArg) {
-                case WildcardType wildcard -> {
-                    if (wildcard.getSuperBound() != null) {
-                        messager.printMessage(
-                                Diagnostic.Kind.ERROR,
-                                "Contravariant wildcard List<? super ...> is not supported on " + consumer.id(),
-                                param);
-                        yield null;
-                    }
-
-                    yield wildcard.getExtendsBound() != null
-                            ? wildcard.getExtendsBound()
-                            : elements.getTypeElement(BindingModel.JAVA_LANG_OBJECT).asType();
-                }
-                default -> typeArg;
-            };
-
-            if (elementType == null) {
-                return null;
-            }
-
-            List<BindingNode> matches = allNodes.stream()
-                    .filter(candidate -> !candidate.equals(consumer))
-                    .filter(candidate -> matchesDependencyType(candidate.providedType(), elementType))
-                    .sorted(BindingModel.LIST_INJECTION_ORDER)
-                    .toList();
-
-            return new ListBinding(elementType, matches);
+        if (paramType.getKind() == TypeKind.ERROR) {
+            // Let javac report the unresolved symbol without secondary DI noise.
+            return null;
         }
 
+        TypeMirror erasedParam = types.erasure(paramType);
+
+        for (var entry : containers.collectionErasures().entrySet()) {
+            if (types.isSameType(erasedParam, entry.getValue())) {
+                return resolveCollectionParameter(consumer, param, paramType, entry.getKey(), allNodes);
+            }
+        }
+
+        if (containers.classToInstanceMapErasure() != null
+                && types.isSameType(erasedParam, containers.classToInstanceMapErasure())) {
+            return resolveClassMapParameter(consumer, param, paramType, allNodes);
+        }
+
+        if (containers.optionalErasure() != null
+                && types.isSameType(erasedParam, containers.optionalErasure())) {
+            return resolveOptionalParameter(consumer, param, paramType, allNodes);
+        }
+
+        return resolveSingleParameter(consumer, param, paramType, allNodes);
+    }
+
+    private @Nullable CollectionBinding resolveCollectionParameter(
+            BindingNode consumer,
+            VariableElement param,
+            TypeMirror paramType,
+            CollectionKind kind,
+            List<BindingNode> allNodes
+    ) {
+        String simpleName = simpleNameOf(kind.fqcn);
+        if (!(paramType instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Raw " + simpleName + " parameter is not allowed on binding " + consumer.id()
+                            + "; use " + simpleName + "<T> or " + simpleName + "<? extends T>",
+                    param);
+            return null;
+        }
+
+        TypeMirror typeArg = declared.getTypeArguments().getFirst();
+        TypeMirror elementType = switch (typeArg) {
+            case WildcardType wildcard -> {
+                if (wildcard.getSuperBound() != null) {
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "Contravariant wildcard " + simpleName + "<? super ...> is not supported on "
+                                    + consumer.id(),
+                            param);
+                    yield null;
+                }
+
+                yield wildcard.getExtendsBound() != null
+                        ? wildcard.getExtendsBound()
+                        : elements.getTypeElement(BindingModel.JAVA_LANG_OBJECT).asType();
+            }
+            default -> typeArg;
+        };
+
+        if (elementType == null) {
+            return null;
+        }
+
+        List<BindingNode> matches = allNodes.stream()
+                .filter(candidate -> !candidate.equals(consumer))
+                .filter(candidate -> matchesDependencyType(candidate.providedType(), elementType))
+                .sorted(BindingModel.COLLECTION_INJECTION_ORDER)
+                .toList();
+
+        return new CollectionBinding(kind, elementType, matches);
+    }
+
+    private @Nullable ClassMapBinding resolveClassMapParameter(
+            BindingNode consumer,
+            VariableElement param,
+            TypeMirror paramType,
+            List<BindingNode> allNodes
+    ) {
+        if (!(paramType instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Raw ImmutableClassToInstanceMap parameter is not allowed on binding " + consumer.id()
+                            + "; use ImmutableClassToInstanceMap<B>",
+                    param);
+            return null;
+        }
+
+        TypeMirror baseType = declared.getTypeArguments().getFirst();
+        if (baseType instanceof WildcardType) {
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Wildcard ImmutableClassToInstanceMap parameter is not supported on " + consumer.id()
+                            + "; ImmutableClassToInstanceMap.Builder<B> is invariant in B",
+                    param);
+            return null;
+        }
+
+        List<BindingNode> matches = allNodes.stream()
+                .filter(candidate -> !candidate.equals(consumer))
+                .filter(candidate -> matchesDependencyType(candidate.providedType(), baseType))
+                .sorted(BindingModel.COLLECTION_INJECTION_ORDER)
+                .toList();
+
+        return new ClassMapBinding(baseType, matches);
+    }
+
+    private @Nullable OptionalBinding resolveOptionalParameter(
+            BindingNode consumer,
+            VariableElement param,
+            TypeMirror paramType,
+            List<BindingNode> allNodes
+    ) {
+        if (!(paramType instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Raw Optional parameter is not allowed on binding " + consumer.id()
+                            + "; use Optional<T>",
+                    param);
+            return null;
+        }
+
+        TypeMirror targetType = declared.getTypeArguments().getFirst();
+        if (targetType instanceof WildcardType) {
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Wildcard Optional parameter is not supported on " + consumer.id()
+                            + "; use Optional<T>",
+                    param);
+            return null;
+        }
+
+        List<BindingNode> matches = allNodes.stream()
+                .filter(candidate -> !candidate.equals(consumer))
+                .filter(candidate -> matchesDependencyType(candidate.providedType(), targetType))
+                .sorted(BindingModel.COLLECTION_INJECTION_ORDER)
+                .toList();
+
+        if (matches.isEmpty()) {
+            return new OptionalBinding(targetType, null);
+        }
+
+        if (matches.size() > 1) {
+            String candidates = matches.stream()
+                    .map(BindingNode::id)
+                    .sorted()
+                    .reduce((first, second) -> first + ", " + second)
+                    .orElse("");
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Ambiguous @BazaarUtilsBinding dependency for Optional parameter '" + param.getSimpleName()
+                            + "' (" + AptUtils.renderType(paramType, types) + ") on " + consumer.id()
+                            + ": " + candidates,
+                    param);
+            return null;
+        }
+
+        return new OptionalBinding(targetType, matches.getFirst());
+    }
+
+    private @Nullable SingleBinding resolveSingleParameter(
+            BindingNode consumer,
+            VariableElement param,
+            TypeMirror paramType,
+            List<BindingNode> allNodes
+    ) {
         List<BindingNode> matches = allNodes.stream()
                 .filter(candidate -> matchesDependencyType(candidate.providedType(), paramType))
                 .toList();
@@ -207,7 +360,6 @@ final class BindingExtractor {
                     "No @BazaarUtilsBinding matches parameter '" + param.getSimpleName()
                             + "' (" + AptUtils.renderType(paramType, types) + ") on " + consumer.id(),
                     param);
-
             return null;
         }
 
@@ -220,9 +372,9 @@ final class BindingExtractor {
             messager.printMessage(
                     Diagnostic.Kind.ERROR,
                     "Ambiguous @BazaarUtilsBinding dependency for parameter '" + param.getSimpleName()
-                            + "' (" + AptUtils.renderType(paramType, types) + ") on " + consumer.id() + ": " + candidates,
+                            + "' (" + AptUtils.renderType(paramType, types) + ") on " + consumer.id()
+                            + ": " + candidates,
                     param);
-
             return null;
         }
 
@@ -290,7 +442,6 @@ final class BindingExtractor {
     private @Nullable ClassBinding validateClassBinding(TypeElement typeElement, BindingSpec spec, @Nullable String stereotypeName) {
         if (typeElement.getModifiers().contains(Modifier.ABSTRACT)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@BazaarUtilsBinding class requires a concrete class", typeElement);
-
             return null;
         }
 
@@ -302,7 +453,6 @@ final class BindingExtractor {
         PackageElement pkg = elements.getPackageOf(typeElement);
         if (pkg.isUnnamed()) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@BazaarUtilsBinding class cannot be in the unnamed package", typeElement);
-
             return null;
         }
 
@@ -312,14 +462,13 @@ final class BindingExtractor {
                     "Class binding (and any enclosing classes) must be public so "
                             + BindingModel.BOOTSTRAP_PLAN_NAME + " can instantiate it",
                     typeElement);
-
             return null;
         }
 
         if (typeElement.getEnclosingElement().getKind() != ElementKind.PACKAGE
+                && typeElement.getKind() != ElementKind.RECORD
                 && !typeElement.getModifiers().contains(Modifier.STATIC)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Nested class binding must be static", typeElement);
-
             return null;
         }
 
@@ -332,7 +481,6 @@ final class BindingExtractor {
                             "Class binding does not allow @" + annType.getSimpleName()
                                     + "; declare an explicit public constructor so APT resolves injection in round 1",
                             typeElement);
-
                     return null;
                 }
             }
@@ -358,7 +506,6 @@ final class BindingExtractor {
                             + " must declare exactly one public constructor (found "
                             + candidateConstructors.size() + ")",
                     typeElement);
-
             return null;
         }
 
@@ -368,32 +515,24 @@ final class BindingExtractor {
                     Diagnostic.Kind.ERROR,
                     "Class binding constructor on " + typeElement.getQualifiedName() + " cannot declare checked exceptions",
                     ctor);
-
             return null;
         }
 
-        String qualifiedSourceName = typeElement.getQualifiedName().toString();
         String binaryName = elements.getBinaryName(typeElement).toString();
-        return new ClassBinding(
-                binaryName,
-                binaryName,
-                qualifiedSourceName,
-                typeElement,
-                typeElement.asType(),
+        BindingMeta meta = new BindingMeta(
                 spec.phase(),
                 spec.priority(),
                 spec.dependsOnBinaryNames(),
-                ctor,
                 implementsOnModuleInit(typeElement),
                 hasInstanceSubscriptionInHierarchy(typeElement),
                 stereotypeName
         );
+        return new ClassBinding(binaryName, binaryName, typeElement, typeElement.asType(), ctor, meta);
     }
 
     private @Nullable FieldBinding validateFieldBinding(VariableElement field, BindingSpec spec, @Nullable String stereotypeName) {
         if (!AptUtils.isPublicStaticFinal(field)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Field binding " + field.getSimpleName() + " must be public static final", field);
-
             return null;
         }
 
@@ -405,7 +544,6 @@ final class BindingExtractor {
         TypeMirror fieldType = field.asType();
         if (fieldType.getKind().isPrimitive() || fieldType.getKind() == TypeKind.VOID) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Field binding " + field.getSimpleName() + " cannot have a primitive or void type", field);
-
             return null;
         }
 
@@ -414,7 +552,6 @@ final class BindingExtractor {
                     Diagnostic.Kind.ERROR,
                     "Field binding type " + AptUtils.renderType(fieldType, types) + " must be public",
                     field);
-
             return null;
         }
 
@@ -423,15 +560,8 @@ final class BindingExtractor {
         }
 
         String ownerBinary = elements.getBinaryName(enclosing).toString();
-        String ownerQualified = enclosing.getQualifiedName().toString();
         String fieldName = field.getSimpleName().toString();
-
-        return new FieldBinding(
-                ownerBinary + "#" + fieldName,
-                ownerQualified,
-                fieldName,
-                field,
-                fieldType,
+        BindingMeta meta = new BindingMeta(
                 spec.phase(),
                 spec.priority(),
                 spec.dependsOnBinaryNames(),
@@ -439,13 +569,14 @@ final class BindingExtractor {
                 declaredHasSubscriptions(fieldType),
                 stereotypeName
         );
+
+        return new FieldBinding(ownerBinary + "#" + fieldName, enclosing, fieldName, field, fieldType, meta);
     }
 
     private @Nullable BindingNode validateMethodBinding(ExecutableElement method, BindingSpec spec, @Nullable String stereotypeName) {
         Set<Modifier> mods = method.getModifiers();
         if (!mods.contains(Modifier.PUBLIC)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Method binding " + method.getSimpleName() + " must be public", method);
-
             return null;
         }
 
@@ -470,7 +601,6 @@ final class BindingExtractor {
                     Diagnostic.Kind.ERROR,
                     "Method binding " + method.getSimpleName() + " must return a reference type (not void or primitive)",
                     method);
-
             return null;
         }
 
@@ -479,7 +609,6 @@ final class BindingExtractor {
                     Diagnostic.Kind.ERROR,
                     "Method binding return type " + AptUtils.renderType(returnType, types) + " must be public",
                     method);
-
             return null;
         }
 
@@ -488,27 +617,31 @@ final class BindingExtractor {
         }
 
         String ownerBinary = elements.getBinaryName(enclosing).toString();
-        String ownerQualified = enclosing.getQualifiedName().toString();
         String methodName = method.getSimpleName().toString();
         String paramSig = method.getParameters().stream()
                 .map(param -> AptUtils.renderErasedType(param.asType(), types))
                 .reduce((first, second) -> first + "," + second)
                 .orElse("");
         String id = ownerBinary + "#" + methodName + "(" + paramSig + ")";
-        boolean onInit = declaredImplementsOnModuleInit(returnType);
-        boolean hasSubs = declaredHasSubscriptions(returnType);
+        BindingMeta meta = new BindingMeta(
+                spec.phase(),
+                spec.priority(),
+                spec.dependsOnBinaryNames(),
+                declaredImplementsOnModuleInit(returnType),
+                declaredHasSubscriptions(returnType),
+                stereotypeName
+        );
 
         if (mods.contains(Modifier.STATIC)) {
-            return new StaticMethodBinding(
-                    id, ownerQualified, methodName, method, returnType,
-                    spec.phase(), spec.priority(), spec.dependsOnBinaryNames(), onInit, hasSubs, stereotypeName
-            );
+            return new StaticMethodBinding(id, enclosing, methodName, method, returnType, meta);
         }
 
-        return new InstanceMethodBinding(
-                id, ownerBinary, methodName, method, returnType,
-                spec.phase(), spec.priority(), spec.dependsOnBinaryNames(), onInit, hasSubs, stereotypeName
-        );
+        return new InstanceMethodBinding(id, ownerBinary, enclosing, methodName, method, returnType, meta);
+    }
+
+    private @Nullable TypeMirror erasedMirrorOf(String fqcn) {
+        TypeElement typeElement = elements.getTypeElement(fqcn);
+        return typeElement != null ? types.erasure(typeElement.asType()) : null;
     }
 
     private boolean isTypeAccessible(TypeMirror type) {
@@ -541,7 +674,6 @@ final class BindingExtractor {
         TypeElement contractElement = elements.getTypeElement(contractFqcn);
         if (contractElement == null) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Binding contract type " + contractFqcn + " could not be resolved", anchor);
-
             return false;
         }
 
@@ -550,7 +682,6 @@ final class BindingExtractor {
                     Diagnostic.Kind.ERROR,
                     "Binding type " + AptUtils.renderType(providedType, types) + " does not satisfy contract " + contractFqcn,
                     anchor);
-
             return false;
         }
 
@@ -632,5 +763,10 @@ final class BindingExtractor {
         }
 
         return annType.getSimpleName().toString();
+    }
+
+    private static String simpleNameOf(String fqcn) {
+        int lastDot = fqcn.lastIndexOf('.');
+        return lastDot >= 0 ? fqcn.substring(lastDot + 1) : fqcn;
     }
 }

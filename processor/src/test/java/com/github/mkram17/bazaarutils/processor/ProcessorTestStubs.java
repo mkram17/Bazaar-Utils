@@ -79,7 +79,7 @@ public final class ProcessorTestStubs {
                         public record BootstrapSummary(
                                 ImmutableMap<InitPhase, Integer> bindingsByPhase,
                                 ImmutableMap<String, Integer> stereotypeCounts,
-                                ImmutableMap<Class<?>, Integer> injectedListCounts
+                                ImmutableMap<Class<?>, Integer> injectedCollectionCounts
                         ) {
                             public static final BootstrapSummary EMPTY =
                                     new BootstrapSummary(ImmutableMap.of(), ImmutableMap.of(), ImmutableMap.of());
@@ -89,9 +89,9 @@ public final class ProcessorTestStubs {
                         "com.github.mkram17.bazaarutils.core.module.ModuleBootstrapPlan",
                         """
                         package com.github.mkram17.bazaarutils.core.module;
-                        import java.util.List;
+                        import com.google.common.collect.ImmutableList;
                         public interface ModuleBootstrapPlan {
-                            List<ModuleEntry> createPhase(InitPhase phase);
+                            ImmutableList<ModuleEntry> createPhase(InitPhase phase);
                             default BootstrapSummary summary() { return BootstrapSummary.EMPTY; }
                         }
                         """),

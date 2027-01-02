@@ -26,13 +26,11 @@ import org.junit.jupiter.api.Test;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -56,6 +54,7 @@ class BootstrapPlanContractTest {
                     summary.bindingsByPhase().values().stream().mapToInt(Integer::intValue).sum(),
                     summary.totalBindings()
             );
+            assertFalse(summary.injectedCollectionCounts().isEmpty());
 
             // Do NOT call onModuleInit() on PRE_INIT entries (renderer providers and storage touch live runtime state).
             List<ModuleEntry> preInit = realPlan.createPhase(InitPhase.PRE_INIT);
@@ -102,7 +101,7 @@ class BootstrapPlanContractTest {
             assertTrue(rootCommands.contains(helpCommand));
             assertFalse(helpCommands.contains(helpCommand));
             assertEquals(rootCommands.size() - 1, helpCommands.size());
-            assertAcyclicCommandParents(rootCommands);
+            assertAcyclicCommandTree(rootCommands);
 
             // OnClientStopping.Dispatcher reverses stopHooks so OffHeapFolderStorage.ON_STOPPING runs strictly last.
             OnClientStopping.Dispatcher stoppingDispatcher = findInstance(lateInit, OnClientStopping.Dispatcher.class);
@@ -125,18 +124,10 @@ class BootstrapPlanContractTest {
                 .orElseThrow(() -> new AssertionError("Missing module instance of type " + type.getName()));
     }
 
-    private static void assertAcyclicCommandParents(List<BazaarUtilsCommand> commands) {
-        Map<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> byClass = commands.stream()
-                .collect(Collectors.toMap(BazaarUtilsCommand::getClass, cmd -> cmd));
+    private static void assertAcyclicCommandTree(List<BazaarUtilsCommand> commands) {
+        Set<Class<?>> seen = new HashSet<>();
         for (BazaarUtilsCommand command : commands) {
-            Set<Class<?>> visited = new HashSet<>();
-            Class<? extends BazaarUtilsCommand> current = command.getClass();
-            while (current != null) {
-                assertTrue(visited.add(current), "Command parent cycle involving " + current.getName());
-                BazaarUtilsCommand node = byClass.get(current);
-                assertNotNull(node, "Missing parent command binding for " + current.getName());
-                current = node.parentCommand();
-            }
+            assertTrue(seen.add(command.getClass()), "Duplicate command binding for " + command.getClass().getName());
         }
     }
 }

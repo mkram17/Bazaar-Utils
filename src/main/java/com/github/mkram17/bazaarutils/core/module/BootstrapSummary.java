@@ -8,7 +8,7 @@ import org.jspecify.annotations.NullMarked;
 public record BootstrapSummary(
         ImmutableMap<InitPhase, Integer> bindingsByPhase,
         ImmutableMap<String, Integer> stereotypeCounts,
-        ImmutableMap<Class<?>, Integer> injectedListCounts
+        ImmutableMap<Class<?>, Integer> injectedCollectionCounts
 ) {
     public static final BootstrapSummary EMPTY =
             new BootstrapSummary(ImmutableMap.of(), ImmutableMap.of(), ImmutableMap.of());

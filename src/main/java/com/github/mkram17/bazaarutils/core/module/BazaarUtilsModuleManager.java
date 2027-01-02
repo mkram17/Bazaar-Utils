@@ -99,7 +99,7 @@ public final class BazaarUtilsModuleManager {
 
         List<Object> registeredInPhase = new ArrayList<>();
         try {
-            ImmutableList<ModuleEntry> entries = ImmutableList.copyOf(plan.createPhase(phase));
+            ImmutableList<ModuleEntry> entries = plan.createPhase(phase);
             for (ModuleEntry entry : entries) {
                 OnModuleInit initHook = entry.initHook();
                 if (initHook != null) {
