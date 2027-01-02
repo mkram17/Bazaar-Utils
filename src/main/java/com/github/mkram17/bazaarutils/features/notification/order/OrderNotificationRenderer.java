@@ -17,8 +17,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
+import org.jspecify.annotations.NullMarked;
 
 import java.time.Duration;
 import java.util.LinkedHashSet;
@@ -31,24 +31,25 @@ import java.util.UUID;
  * Renders single or batched {@link OrderNotificationSubject}s into a {@link NotificationArtifact}
  * using an immutable snapshot of the triggering {@link OrderNotificationRule}'s presentation fields.
  */
+@NullMarked
 public final class OrderNotificationRenderer implements NotificationBatchBuffer.Renderer<OrderNotificationSubject> {
     private record TopicStyle(
-            @NotNull String titleLabel,
-            @NotNull String chatLead,
-            @NotNull String batchSuffix,
-            @NotNull ChatFormatting color
+            String titleLabel,
+            String chatLead,
+            String batchSuffix,
+            ChatFormatting color
     ) {}
 
-    private final @NotNull Duration toastDuration;
-    private final @NotNull SoundHolder soundHolder;
-    private final @NotNull BazaarChatCommand clickCommand;
-    private final @NotNull BazaarChatCommand autoCommand;
+    private final Duration toastDuration;
+    private final SoundHolder soundHolder;
+    private final BazaarChatCommand clickCommand;
+    private final BazaarChatCommand autoCommand;
 
     private OrderNotificationRenderer(
-            @NotNull Duration toastDuration,
-            @NotNull SoundHolder soundHolder,
-            @NotNull BazaarChatCommand clickCommand,
-            @NotNull BazaarChatCommand autoCommand
+            Duration toastDuration,
+            SoundHolder soundHolder,
+            BazaarChatCommand clickCommand,
+            BazaarChatCommand autoCommand
     ) {
         this.toastDuration = toastDuration;
         this.soundHolder = soundHolder;
@@ -56,7 +57,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         this.autoCommand = autoCommand;
     }
 
-    public static @NotNull OrderNotificationRenderer snapshot(@NotNull OrderNotificationRule rule) {
+    public static OrderNotificationRenderer snapshot(OrderNotificationRule rule) {
         Duration duration = NotificationsConfig.CHANNELS.toastDuration();
         BazaarChatCommand click = rule.clickCommand != null ? rule.clickCommand : BazaarChatCommand.SEARCH_ITEM;
         BazaarChatCommand auto = rule.autoCommand != null ? rule.autoCommand : BazaarChatCommand.OPEN_ORDERS;
@@ -64,9 +65,9 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
     }
 
     @Override
-    public @NotNull NotificationArtifact render(
-            @NotNull List<OrderNotificationSubject> subjects,
-            @NotNull NotificationRoute route
+    public NotificationArtifact render(
+            List<OrderNotificationSubject> subjects,
+            NotificationRoute route
     ) {
         if (subjects.isEmpty()) {
             throw new IllegalArgumentException("subjects must not be empty");
@@ -119,11 +120,11 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         return builder.build();
     }
 
-    static @NotNull ChatFormatting topicColor(@NotNull OrderNotificationTopic topic) {
+    static ChatFormatting topicColor(OrderNotificationTopic topic) {
         return styleOf(topic).color();
     }
 
-    private static @NotNull TopicStyle styleOf(@NotNull OrderNotificationTopic topic) {
+    private static TopicStyle styleOf(OrderNotificationTopic topic) {
         return switch (topic) {
             case COMPETITIVE -> new TopicStyle("Competitive", "Competitive! ", " are now top offers", ChatFormatting.GREEN);
             case MATCHED -> new TopicStyle("Matched", "Matched! ", " now match the best price", ChatFormatting.YELLOW);
@@ -134,9 +135,9 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         };
     }
 
-    private static @NotNull MutableComponent withProfilePrefix(
-            @NotNull MutableComponent content,
-            @NotNull ProfileKey profileKey,
+    private static MutableComponent withProfilePrefix(
+            MutableComponent content,
+            ProfileKey profileKey,
             boolean isCurrentProfile
     ) {
         if (isCurrentProfile) {
@@ -147,19 +148,19 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
                 .append(content);
     }
 
-    private static @NotNull ChatFormatting sideColor(@NotNull Order order) {
+    private static ChatFormatting sideColor(Order order) {
         return order.side() == TransactionType.Side.BUY ? ChatFormatting.GREEN : ChatFormatting.GOLD;
     }
 
-    private static @NotNull String sideLabel(@NotNull Order order) {
+    private static String sideLabel(Order order) {
         return order.side() == TransactionType.Side.BUY ? "Buy Order" : "Sell Offer";
     }
 
-    private static @NotNull String possessive(@NotNull Order order) {
+    private static String possessive(Order order) {
         return order.attribution().isConfirmedPeer() ? "Their" : "Your";
     }
 
-    private static @NotNull String fillPercentLabel(@NotNull Order order) {
+    private static String fillPercentLabel(Order order) {
         int original = order.originalAmount();
         int filled = order.filledAmount();
         if (original <= 0 || filled <= 0) return "0%";
@@ -169,14 +170,14 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         return pct == 0L ? "<1%" : pct + "%";
     }
 
-    private static void appendPrice(@NotNull MutableComponent target, @NotNull Order order) {
+    private static void appendPrice(MutableComponent target, Order order) {
         if (order.hasKnownPrice()) {
             target.append(Component.literal(" @ ").withStyle(ChatFormatting.GRAY))
                     .append(Component.literal(formatNotificationPrice(order.pricePerItem())).withStyle(ChatFormatting.GOLD));
         }
     }
 
-    private static @NotNull String formatNotificationPrice(double price) {
+    private static String formatNotificationPrice(double price) {
         if (!Double.isFinite(price)) {
             return Double.toString(price);
         }
@@ -184,7 +185,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         return String.format(Locale.US, "%,.1f", normalized);
     }
 
-    static @NotNull Component formatToastTitle(@NotNull OrderNotificationSubject lead, int distinctOrders) {
+    static Component formatToastTitle(OrderNotificationSubject lead, int distinctOrders) {
         TopicStyle style = styleOf(lead.topic());
         MutableComponent core;
         if (distinctOrders <= 1) {
@@ -200,7 +201,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         return withProfilePrefix(core, lead.profileKey(), lead.isCurrentProfile());
     }
 
-    static @NotNull Component formatToastBody(@NotNull OrderNotificationSubject lead, int distinctOrders) {
+    static Component formatToastBody(OrderNotificationSubject lead, int distinctOrders) {
         Order order = lead.order();
         MutableComponent body = Component.literal(lead.productDisplayName()).withStyle(sideColor(order));
         if (distinctOrders <= 1) {
@@ -209,7 +210,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         return body;
     }
 
-    private static @NotNull MutableComponent formatSingleChat(@NotNull OrderNotificationSubject subject, int filledDelta) {
+    private static MutableComponent formatSingleChat(OrderNotificationSubject subject, int filledDelta) {
         Order order = subject.order();
         String product = subject.productDisplayName();
 
@@ -247,8 +248,8 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
     }
 
 
-    private static @NotNull MutableComponent formatBatchedChat(
-            @NotNull OrderNotificationSubject lead,
+    private static MutableComponent formatBatchedChat(
+            OrderNotificationSubject lead,
             int orderCount,
             int totalFilledDelta
     ) {
@@ -269,9 +270,9 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         return chat;
     }
 
-    private @NotNull Component formatClickableChat(
-            @NotNull MutableComponent chatLine,
-            @NotNull String productDisplayName,
+    private Component formatClickableChat(
+            MutableComponent chatLine,
+            String productDisplayName,
             boolean isCurrentProfile
     ) {
         if (!isCurrentProfile || !LocationAPI.INSTANCE.isOnSkyBlock()) {

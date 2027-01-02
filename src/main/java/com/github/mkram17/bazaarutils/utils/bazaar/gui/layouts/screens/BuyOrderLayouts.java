@@ -10,7 +10,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import lombok.Getter;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
@@ -18,6 +18,7 @@ import java.util.List;
  * 1:1 layouts for the Buy Order creation carriage:
  * Amount → Custom Amount Sign → Price → Custom Price Sign → Confirmation.
  */
+@NullMarked
 public final class BuyOrderLayouts {
     public static final SlotSpec CANCEL = BazaarContainerLayout.button(
             "CANCEL",
@@ -58,19 +59,19 @@ public final class BuyOrderLayouts {
         public static final Amount INSTANCE = new Amount();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(
+        private final List<SlotSpec> slots = List.of(
                 SMALL_PRESET, MEDIUM_PRESET, LARGE_PRESET, CUSTOM_AMOUNT, GO_BACK, CLOSE);
 
         @Getter
-        private final @NotNull SlotSpec signTriggerSpec = CUSTOM_AMOUNT;
+        private final SlotSpec signTriggerSpec = CUSTOM_AMOUNT;
 
         @Getter
-        private final @NotNull BazaarSignLayout signLayout = CustomAmountSign.INSTANCE;
+        private final BazaarSignLayout signLayout = CustomAmountSign.INSTANCE;
 
         private Amount() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.BUY_ORDER_AMOUNT;
         }
     }
@@ -79,12 +80,12 @@ public final class BuyOrderLayouts {
         public static final CustomAmountSign INSTANCE = new CustomAmountSign();
 
         @Getter
-        private final @NotNull List<String> promptLines = List.of("", "^^^^^^^^^^^^^^^", "Enter amount", "to order");
+        private final List<String> promptLines = List.of("", "^^^^^^^^^^^^^^^", "Enter amount", "to order");
 
         private CustomAmountSign() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.BUY_ORDER_CUSTOM_AMOUNT_INPUT;
         }
     }
@@ -120,7 +121,7 @@ public final class BuyOrderLayouts {
         public static final Price INSTANCE = new Price();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(
+        private final List<SlotSpec> slots = List.of(
                 SAME_AS_TOP_ORDER,
                 TOP_ORDER_PLUS_POINT_ONE,
                 SPREAD_PERCENT,
@@ -130,15 +131,15 @@ public final class BuyOrderLayouts {
                 CANCEL);
 
         @Getter
-        private final @NotNull SlotSpec signTriggerSpec = CUSTOM_PRICE;
+        private final SlotSpec signTriggerSpec = CUSTOM_PRICE;
 
         @Getter
-        private final @NotNull BazaarSignLayout signLayout = CustomPriceSign.INSTANCE;
+        private final BazaarSignLayout signLayout = CustomPriceSign.INSTANCE;
 
         private Price() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.BUY_ORDER_PRICE;
         }
     }
@@ -147,12 +148,12 @@ public final class BuyOrderLayouts {
         public static final CustomPriceSign INSTANCE = new CustomPriceSign();
 
         @Getter
-        private final @NotNull List<String> promptLines = List.of("", "^^^^^^^^^^^^^^^", "Enter price", "big nerd");
+        private final List<String> promptLines = List.of("", "^^^^^^^^^^^^^^^", "Enter price", "big nerd");
 
         private CustomPriceSign() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.BUY_ORDER_CUSTOM_PRICE_INPUT;
         }
     }
@@ -169,18 +170,18 @@ public final class BuyOrderLayouts {
         public static final Confirm INSTANCE = new Confirm();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(CONFIRM, GO_BACK, CANCEL);
+        private final List<SlotSpec> slots = List.of(CONFIRM, GO_BACK, CANCEL);
 
         @Getter
-        private final @NotNull SlotSpec confirmSpec = CONFIRM;
+        private final SlotSpec confirmSpec = CONFIRM;
 
         @Getter
-        private final @NotNull TransactionType.Side side = TransactionType.Side.BUY;
+        private final TransactionType.Side side = TransactionType.Side.BUY;
 
         private Confirm() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.BUY_ORDER_CONFIRMATION;
         }
     }

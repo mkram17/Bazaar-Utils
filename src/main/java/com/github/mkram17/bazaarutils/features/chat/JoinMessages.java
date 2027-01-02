@@ -9,8 +9,9 @@ import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @BazaarUtilsModule
 public final class JoinMessages implements OnClientJoin {
 
@@ -22,7 +23,7 @@ public final class JoinMessages implements OnClientJoin {
             .append(Component.literal("!").withStyle(ChatFormatting.GREEN));
 
     @Override
-    public void onClientJoin(@NotNull Minecraft client) {
+    public void onClientJoin(Minecraft client) {
         if (MetadataConfig.IS_FIRST_LOAD) {
             sendFirstLoadMessages();
         } else if (MetadataConfig.SIGNIFICANT_VERSION_UPGRADE) {

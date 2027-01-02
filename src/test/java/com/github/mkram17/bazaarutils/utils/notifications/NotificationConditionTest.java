@@ -151,7 +151,7 @@ class NotificationConditionTest {
     @DisplayName("Minecraft client conditions")
     class ClientConditions {
         @Test
-        @DisplayName("windowUnfocused, guiReady, and playerPresent reflect client state safely when null")
+        @DisplayName("windowUnfocused, guiReady, and playerPresent reflect client state")
         void evaluatesClientStateConditions() {
             NotificationCondition<BusPayload> unfocused = NotificationCondition.windowUnfocused();
             NotificationCondition<BusPayload> guiReady = NotificationCondition.guiReady();
@@ -162,12 +162,6 @@ class NotificationConditionTest {
             ClientLevel level = Mockito.mock(ClientLevel.class);
 
             try (MinecraftClientFixture minecraft = new MinecraftClientFixture()) {
-                minecraft.detachClient();
-                assertFalse(unfocused.testSubject(SUBJECT));
-                assertFalse(guiReady.testSubject(SUBJECT));
-                assertFalse(playerPresent.testSubject(SUBJECT));
-
-                minecraft.setClient(minecraft.client());
                 minecraft.setWindowActive(true);
                 assertFalse(unfocused.testSubject(SUBJECT));
                 minecraft.setWindowActive(false);

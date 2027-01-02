@@ -17,7 +17,7 @@ import com.teamresourceful.resourcefulconfig.client.components.options.Options;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.lang.reflect.Field;
 import java.util.Optional;
@@ -28,6 +28,7 @@ import java.util.Optional;
  *
  * @see JavaConfigParserMixin
  */
+@NullMarked
 @Mixin(value = Options.class, remap = false)
 public abstract class OptionsMixin {
 
@@ -42,7 +43,7 @@ public abstract class OptionsMixin {
                     target = "Lcom/teamresourceful/resourcefulconfig/api/types/ResourcefulConfigElement;isHidden()Z"
             )
     )
-    private static boolean bazaarutils$checkHidden(@NotNull ResourcefulConfigElement element, @NotNull Operation<Boolean> original) {
+    private static boolean bazaarutils$checkHidden(ResourcefulConfigElement element, Operation<Boolean> original) {
         if (original.call(element)) return true;
 
         if (element instanceof ResourcefulConfigSeparatorElement || element instanceof ResourcefulConfigButton) {
@@ -58,14 +59,14 @@ public abstract class OptionsMixin {
     }
 
     @Unique
-    private static boolean bazaarutils$hiddenFromStore(@NotNull Object key) {
+    private static boolean bazaarutils$hiddenFromStore(Object key) {
         return ConfigElementFieldStore.get(key)
                 .map(context -> bazaarutils$hiddenByCondition(context.field(), context.owner()))
                 .orElse(false);
     }
 
     @Unique
-    private static boolean bazaarutils$hiddenByCondition(@NotNull Field field, @NotNull Optional<Object> owner) {
+    private static boolean bazaarutils$hiddenByCondition(Field field, Optional<Object> owner) {
         ShowIf annotation = field.getAnnotation(ShowIf.class);
         if (annotation == null) return false;
 

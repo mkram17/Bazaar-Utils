@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.data.bazaar;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 /**
  * The source and timestamp behind one write to a product's order book, and,
  * through {@link #outranks(BazaarDataOrigin)}, the standing that write has to
@@ -16,6 +16,7 @@ import org.jetbrains.annotations.NotNull;
  * filling, cancelling, claiming — correct about the one price it speaks to
  * by construction, where chronology settles disputes between two writes.
  */
+@NullMarked
 public sealed interface BazaarDataOrigin extends Describable permits BazaarDataOrigin.Snapshot, BazaarDataOrigin.UserPositionEvent {
     /** When this write was confirmed or observed, in epoch milliseconds. */
     long timestamp();
@@ -24,7 +25,7 @@ public sealed interface BazaarDataOrigin extends Describable permits BazaarDataO
      * Returns {@code true} when this write has standing to override or supersede
      * {@code existing}.
      */
-    boolean outranks(@NotNull BazaarDataOrigin existing);
+    boolean outranks(BazaarDataOrigin existing);
 
     /**
      * A read of the market at large, whose own reported coverage sets the
@@ -84,7 +85,7 @@ public sealed interface BazaarDataOrigin extends Describable permits BazaarDataO
          * </ul>
          */
         @Override
-        default boolean outranks(@NotNull BazaarDataOrigin existing) {
+        default boolean outranks(BazaarDataOrigin existing) {
             if (this.timestamp() < existing.timestamp()) return false;
             if (this.graceMs() == 0) return true;
 
@@ -102,7 +103,7 @@ public sealed interface BazaarDataOrigin extends Describable permits BazaarDataO
          * and order count. Advancing {@code base}'s origin keeps timestamps fresh so stale
          * overlays can be retired once a newer snapshot clears their grace window.
          */
-        default boolean canAdvance(@NotNull Snapshot existing) {
+        default boolean canAdvance(Snapshot existing) {
             if (!this.outranks(existing)) return false;
 
             return this.timestamp() > existing.timestamp()
@@ -188,7 +189,7 @@ public sealed interface BazaarDataOrigin extends Describable permits BazaarDataO
          * mutations and server-ordered actions to stack cleanly.
          */
         @Override
-        default boolean outranks(@NotNull BazaarDataOrigin existing) {
+        default boolean outranks(BazaarDataOrigin existing) {
             return this.timestamp() >= existing.timestamp();
         }
     }
@@ -261,36 +262,36 @@ public sealed interface BazaarDataOrigin extends Describable permits BazaarDataO
      * asserts nothing about the book beyond the decrements and active-order
      * floors those observations themselves imply.
      */
-    record OrdersScreen(long observedAt, @NotNull String screenId) implements UserPositionEvent {
+    record OrdersScreen(long observedAt, String screenId) implements UserPositionEvent {
         @Override
         public long timestamp() {
             return observedAt;
         }
 
         @Override
-        public @NotNull String sourceLabel() {
+        public String sourceLabel() {
             return "OrdersScreen:" + screenId;
         }
 
         @Override
-        public @NotNull String sourceLabel(@NotNull Class<?> caller) {
+        public String sourceLabel(Class<?> caller) {
             return caller.getSimpleName() + "(" + screenId + ")";
         }
     }
 
     /** Short class-based label identifying this origin (e.g. {@code OrdersScreen:abc} or {@code ApiSnapshot}). */
-    default @NotNull String sourceLabel() {
+    default String sourceLabel() {
         return getClass().getSimpleName();
     }
 
     /** Source-attributed label combining {@code caller}'s simple name with any contextual tag carried by this origin. */
-    default @NotNull String sourceLabel(@NotNull Class<?> caller) {
+    default String sourceLabel(Class<?> caller) {
         return caller.getSimpleName();
     }
 
     /** Returns a short, human-readable description of this write, used in debug and player-facing log lines. */
     @Override
-    default @NotNull String describe() {
+    default String describe() {
         return switch (this) {
             case ApiSnapshot snapshot -> "API snapshot @ " + TimeUtil.formatLocalTime(snapshot.snapshotTs());
             case PageSummary summary -> "Page summary @ " + TimeUtil.formatLocalTime(summary.observedAt());

@@ -7,11 +7,12 @@ import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @GenerateCodec
 @CodecKey("bazaarutils:move")
-public record MovePatch(@NotNull String from, @NotNull String to) implements Patch {
+public record MovePatch(String from, String to) implements Patch {
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath("bazaarutils", "move");
 

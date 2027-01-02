@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -18,9 +18,10 @@ import java.util.stream.Stream;
  * Thread-safe newest-first bounded history ring backed by an {@link ArrayDeque}.
  * Use {@link #keyed(int, Function)} for O(1) keyed lookup, update, and eviction via {@link LinkedHashMap}.
  */
+@NullMarked
 public final class BoundedHistory<T> {
     private final int capacity;
-    private final @NotNull ArrayDeque<T> entries;
+    private final ArrayDeque<T> entries;
 
     public BoundedHistory(int capacity) {
         if (capacity <= 0) {
@@ -30,7 +31,7 @@ public final class BoundedHistory<T> {
         this.entries = new ArrayDeque<>(capacity);
     }
 
-    public static <K, T> @NotNull Keyed<K, T> keyed(int capacity, @NotNull Function<T, K> keyExtractor) {
+    public static <K, T> Keyed<K, T> keyed(int capacity, Function<T, K> keyExtractor) {
         return new Keyed<>(capacity, keyExtractor);
     }
 
@@ -39,7 +40,7 @@ public final class BoundedHistory<T> {
     }
 
     /** Prepends {@code entry} as the newest entry, evicting the oldest if at capacity. */
-    public synchronized void record(@NotNull T entry) {
+    public synchronized void record(T entry) {
         if (entries.size() >= capacity) {
             entries.removeLast();
         }
@@ -52,7 +53,7 @@ public final class BoundedHistory<T> {
      *
      * @return {@code true} if a matching entry was found and updated
      */
-    public synchronized boolean updateFirst(@NotNull Predicate<T> predicate, @NotNull UnaryOperator<T> updater) {
+    public synchronized boolean updateFirst(Predicate<T> predicate, UnaryOperator<T> updater) {
         List<T> snapshot = null;
         int index = 0;
 
@@ -75,7 +76,7 @@ public final class BoundedHistory<T> {
     }
 
     /** Returns the newest entry matching {@code predicate}, or empty if none match. */
-    public synchronized @NotNull Optional<T> findFirst(@NotNull Predicate<T> predicate) {
+    public synchronized Optional<T> findFirst(Predicate<T> predicate) {
         for (T entry : entries) {
             if (predicate.test(entry)) {
                 return Optional.of(entry);
@@ -86,12 +87,12 @@ public final class BoundedHistory<T> {
     }
 
     /** Returns an immutable newest-to-oldest snapshot of all recorded entries. */
-    public synchronized @NotNull List<T> snapshot() {
+    public synchronized List<T> snapshot() {
         return List.copyOf(entries);
     }
 
     /** Returns the most recently recorded entry, or empty if empty. */
-    public synchronized @NotNull Optional<T> latest() {
+    public synchronized Optional<T> latest() {
         return Optional.ofNullable(entries.peekFirst());
     }
 
@@ -103,7 +104,7 @@ public final class BoundedHistory<T> {
         return entries.isEmpty();
     }
 
-    public @NotNull Stream<T> stream() {
+    public Stream<T> stream() {
         return snapshot().stream();
     }
 
@@ -112,7 +113,7 @@ public final class BoundedHistory<T> {
     }
 
     /** Returns a read-only view backed by this history ring. */
-    public @NotNull View<T> readOnly() {
+    public View<T> readOnly() {
         return new ReadOnlyView<>(this);
     }
 
@@ -126,22 +127,22 @@ public final class BoundedHistory<T> {
             return size() == 0;
         }
 
-        @NotNull Optional<T> latest();
+        Optional<T> latest();
 
-        @NotNull List<T> snapshot();
+        List<T> snapshot();
 
-        default @NotNull Stream<T> stream() {
+        default Stream<T> stream() {
             return snapshot().stream();
         }
 
-        @NotNull Optional<T> findFirst(@NotNull Predicate<T> predicate);
+        Optional<T> findFirst(Predicate<T> predicate);
     }
 
     /** Read-only view of a {@link Keyed} bounded history. */
     public interface KeyedView<K, T> extends View<T> {
-        @NotNull Optional<T> find(@NotNull K key);
+        Optional<T> find(K key);
 
-        @NotNull K keyOf(@NotNull T entry);
+        K keyOf(T entry);
     }
 
     /**
@@ -151,10 +152,10 @@ public final class BoundedHistory<T> {
      */
     public static final class Keyed<K, T> {
         private final int capacity;
-        private final @NotNull Function<T, K> keyExtractor;
-        private final @NotNull LinkedHashMap<K, T> entries;
+        private final Function<T, K> keyExtractor;
+        private final LinkedHashMap<K, T> entries;
 
-        public Keyed(int capacity, @NotNull Function<T, K> keyExtractor) {
+        public Keyed(int capacity, Function<T, K> keyExtractor) {
             if (capacity <= 0) {
                 throw new IllegalArgumentException("BoundedHistory capacity must be positive: " + capacity);
             }
@@ -175,11 +176,11 @@ public final class BoundedHistory<T> {
             return entries.isEmpty();
         }
 
-        public @NotNull Stream<T> stream() {
+        public Stream<T> stream() {
             return snapshot().stream();
         }
 
-        public synchronized void record(@NotNull T entry) {
+        public synchronized void record(T entry) {
             K key = keyOf(entry);
             entries.remove(key);
             entries.putLast(key, entry);
@@ -188,7 +189,7 @@ public final class BoundedHistory<T> {
             }
         }
 
-        public synchronized boolean update(@NotNull K key, @NotNull UnaryOperator<T> updater) {
+        public synchronized boolean update(K key, UnaryOperator<T> updater) {
             boolean[] updated = {false};
             entries.computeIfPresent(key, (ignoredKey, existing) -> {
                 updated[0] = true;
@@ -197,7 +198,7 @@ public final class BoundedHistory<T> {
             return updated[0];
         }
 
-        public synchronized boolean updateFirst(@NotNull Predicate<T> predicate, @NotNull UnaryOperator<T> updater) {
+        public synchronized boolean updateFirst(Predicate<T> predicate, UnaryOperator<T> updater) {
             for (Map.Entry<K, T> entry : entries.reversed().entrySet()) {
                 T value = entry.getValue();
                 if (predicate.test(value)) {
@@ -208,11 +209,11 @@ public final class BoundedHistory<T> {
             return false;
         }
 
-        public synchronized @NotNull Optional<T> find(@NotNull K key) {
+        public synchronized Optional<T> find(K key) {
             return Optional.ofNullable(entries.get(key));
         }
 
-        public synchronized @NotNull Optional<T> findFirst(@NotNull Predicate<T> predicate) {
+        public synchronized Optional<T> findFirst(Predicate<T> predicate) {
             for (T value : entries.reversed().values()) {
                 if (predicate.test(value)) {
                     return Optional.of(value);
@@ -221,15 +222,15 @@ public final class BoundedHistory<T> {
             return Optional.empty();
         }
 
-        public @NotNull K keyOf(@NotNull T entry) {
+        public K keyOf(T entry) {
             return keyExtractor.apply(entry);
         }
 
-        public synchronized @NotNull List<T> snapshot() {
+        public synchronized List<T> snapshot() {
             return List.copyOf(entries.reversed().values());
         }
 
-        public synchronized @NotNull Optional<T> latest() {
+        public synchronized Optional<T> latest() {
             var last = entries.lastEntry();
             return last == null ? Optional.empty() : Optional.of(last.getValue());
         }
@@ -239,15 +240,15 @@ public final class BoundedHistory<T> {
         }
 
         /** Returns a read-only keyed view backed by this history ring. */
-        public @NotNull KeyedView<K, T> readOnly() {
+        public KeyedView<K, T> readOnly() {
             return new ReadOnlyKeyedView<>(this);
         }
     }
 
     private static final class ReadOnlyView<T> implements View<T> {
-        private final @NotNull BoundedHistory<T> delegate;
+        private final BoundedHistory<T> delegate;
 
-        private ReadOnlyView(@NotNull BoundedHistory<T> delegate) {
+        private ReadOnlyView(BoundedHistory<T> delegate) {
             this.delegate = delegate;
         }
 
@@ -262,25 +263,25 @@ public final class BoundedHistory<T> {
         }
 
         @Override
-        public @NotNull Optional<T> latest() {
+        public Optional<T> latest() {
             return delegate.latest();
         }
 
         @Override
-        public @NotNull List<T> snapshot() {
+        public List<T> snapshot() {
             return delegate.snapshot();
         }
 
         @Override
-        public @NotNull Optional<T> findFirst(@NotNull Predicate<T> predicate) {
+        public Optional<T> findFirst(Predicate<T> predicate) {
             return delegate.findFirst(predicate);
         }
     }
 
     private static final class ReadOnlyKeyedView<K, T> implements KeyedView<K, T> {
-        private final @NotNull Keyed<K, T> delegate;
+        private final Keyed<K, T> delegate;
 
-        private ReadOnlyKeyedView(@NotNull Keyed<K, T> delegate) {
+        private ReadOnlyKeyedView(Keyed<K, T> delegate) {
             this.delegate = delegate;
         }
 
@@ -295,27 +296,27 @@ public final class BoundedHistory<T> {
         }
 
         @Override
-        public @NotNull Optional<T> latest() {
+        public Optional<T> latest() {
             return delegate.latest();
         }
 
         @Override
-        public @NotNull List<T> snapshot() {
+        public List<T> snapshot() {
             return delegate.snapshot();
         }
 
         @Override
-        public @NotNull Optional<T> findFirst(@NotNull Predicate<T> predicate) {
+        public Optional<T> findFirst(Predicate<T> predicate) {
             return delegate.findFirst(predicate);
         }
 
         @Override
-        public @NotNull Optional<T> find(@NotNull K key) {
+        public Optional<T> find(K key) {
             return delegate.find(key);
         }
 
         @Override
-        public @NotNull K keyOf(@NotNull T entry) {
+        public K keyOf(T entry) {
             return delegate.keyOf(entry);
         }
     }

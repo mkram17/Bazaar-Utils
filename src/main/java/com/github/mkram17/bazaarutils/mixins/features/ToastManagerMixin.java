@@ -7,10 +7,10 @@ import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.sounds.SoundManager;
 import org.apache.commons.lang3.mutable.MutableBoolean;
-import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Suppresses vanilla toast slide-in/out sounds for {@link ToastBanner} instances that opt out via
@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.Coerce;
  *
  * @see ToastInstanceAccessor
  */
+@NullMarked
 @Mixin(ToastManager.class)
 public abstract class ToastManagerMixin {
 
@@ -33,10 +34,10 @@ public abstract class ToastManagerMixin {
             )
     )
     private boolean bazaarutils$shouldPlayToastSound(
-            @NotNull Toast.Visibility visibility,
-            @NotNull SoundManager soundManager,
-            @NotNull MutableBoolean soundPlayed,
-            @Coerce @NotNull Object instance) {
+            Toast.Visibility visibility,
+            SoundManager soundManager,
+            MutableBoolean soundPlayed,
+            @Coerce Object instance) {
         if (instance instanceof ToastInstanceAccessor accessor
                 && accessor.bazaarutils$getToast() instanceof ToastBanner banner) {
             return banner.playVanillaSound();

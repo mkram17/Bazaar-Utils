@@ -7,8 +7,8 @@ import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,17 +23,18 @@ import java.util.stream.Stream;
  * Folder-backed JSON storage managing one {@link DataStorage} per {@code <id>.json} file
  * under {@link DataStorage#DEFAULT_PATH}{@code /<folder>/}.
  */
+@NullMarked
 public class FolderStorage<T> implements FlushableIO {
-    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FolderStorage.class);
-    private final @NotNull ErrorSource.Scope errors = ErrorSource.scope("storage/folder");
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FolderStorage.class);
+    private final ErrorSource.Scope errors = ErrorSource.scope("storage/folder");
 
     private final int version;
-    private final @NotNull String folder;
-    private final @NotNull Function<Integer, Codec<T>> codec;
-    private final @NotNull Map<String, DataStorage<T>> storages = new LinkedHashMap<>();
-    private final @NotNull Path folderPath;
+    private final String folder;
+    private final Function<Integer, Codec<T>> codec;
+    private final Map<String, DataStorage<T>> storages = new LinkedHashMap<>();
+    private final Path folderPath;
 
-    public FolderStorage(int version, @NotNull String folder, @NotNull Function<Integer, Codec<T>> codec) {
+    public FolderStorage(int version, String folder, Function<Integer, Codec<T>> codec) {
         this.version = version;
         this.folder = folder;
         this.codec = codec;
@@ -41,16 +42,16 @@ public class FolderStorage<T> implements FlushableIO {
         load();
     }
 
-    public FolderStorage(int version, @NotNull String folder, @NotNull Codec<T> codec) {
+    public FolderStorage(int version, String folder, Codec<T> codec) {
         this(version, folder, ignoredVersion -> codec);
     }
 
-    public FolderStorage(@NotNull String folder, @NotNull Codec<T> codec) {
+    public FolderStorage(String folder, Codec<T> codec) {
         this(0, folder, ignoredVersion -> codec);
     }
 
     @Override
-    public @NotNull String ioName() {
+    public String ioName() {
         return "folder:" + folder;
     }
 
@@ -59,11 +60,11 @@ public class FolderStorage<T> implements FlushableIO {
         storages.values().forEach(DataStorage::flush);
     }
 
-    public void add(@NotNull T value) {
+    public void add(T value) {
         set(String.valueOf(value.hashCode()), value);
     }
 
-    public void set(@NotNull String id, @NotNull T value) {
+    public void set(String id, T value) {
         // computeIfAbsent only seeds brand-new entries — existing entries keep whatever was
         // loaded from disk, so set(value) must still run afterwards.
         storages.computeIfAbsent(id, ignoredKey -> new DataStorage<>(
@@ -74,24 +75,23 @@ public class FolderStorage<T> implements FlushableIO {
         )).set(value);
     }
 
-    @Nullable
-    public T get(@NotNull String id) {
+    public @Nullable T get(String id) {
         DataStorage<T> storage = storages.get(id);
         return storage != null ? storage.get() : null;
     }
 
-    public void remove(@NotNull String id) {
+    public void remove(String id) {
         DataStorage<T> storage = storages.remove(id);
         if (storage != null) storage.delete();
     }
 
-    public @NotNull Map<String, T> getAll() {
+    public Map<String, T> getAll() {
         Map<String, T> result = new LinkedHashMap<>();
         storages.forEach((key, storage) -> result.put(key, storage.get()));
         return Collections.unmodifiableMap(result);
     }
 
-    public boolean contains(@NotNull String id) {
+    public boolean contains(String id) {
         return storages.containsKey(id);
     }
 

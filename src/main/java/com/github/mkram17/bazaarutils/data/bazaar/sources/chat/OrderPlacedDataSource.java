@@ -24,23 +24,24 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Optional;
 
+@NullMarked
 @DataSource
 public final class OrderPlacedDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderPlacedDataSource.class);
 
     @Subscription(priority = Priority.FIRST)
-    private void onBuyOrderCreated(@NotNull OrderChatEvent.BuyOrderCreated event) {
+    private void onBuyOrderCreated(OrderChatEvent.BuyOrderCreated event) {
         applyPlacement(event.product, TransactionType.BUY_ORDER, event.totalCoins, event.amount, event.receivedAt);
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onSellOfferCreated(@NotNull OrderChatEvent.SellOfferCreated event) {
+    private void onSellOfferCreated(OrderChatEvent.SellOfferCreated event) {
         applyPlacement(event.product, TransactionType.SELL_OFFER, event.totalCoins, event.amount, event.receivedAt);
     }
 
@@ -49,8 +50,8 @@ public final class OrderPlacedDataSource implements BazaarDataSource {
      * a new tracked order for {@code productDisplayName} via {@link OrderRequest.Place#compose}.
      */
     private void applyPlacement(
-            @NotNull String productDisplayName,
-            @NotNull TransactionType transaction,
+            String productDisplayName,
+            TransactionType transaction,
             double totalCoins,
             int volume,
             long receivedAt) {

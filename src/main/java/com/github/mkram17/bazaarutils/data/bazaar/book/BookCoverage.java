@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.book;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
@@ -11,6 +11,7 @@ import java.util.List;
  * holds authority — used by {@link ProductData} and {@code FillInference} to decide
  * which unmentioned prices are proven absent and which orders are eligible for inference.
  */
+@NullMarked
 public sealed interface BookCoverage
         permits BookCoverage.None,
         BookCoverage.Full,
@@ -18,7 +19,7 @@ public sealed interface BookCoverage
         BookCoverage.AheadOf {
 
     /** Whether {@code price} falls within this coverage under {@code type}'s book direction. */
-    boolean covers(@NotNull PriceType type, double price);
+    boolean covers(PriceType type, double price);
 
     /** {@code true} when this coverage accounts for the entire side (nothing exists beyond it). */
     default boolean isExhaustive() {
@@ -29,7 +30,7 @@ public sealed interface BookCoverage
      * Exact set union of two coverages on {@code type}'s side. Every variant is a prefix of
      * the side's price order, so the union is always closed in {@link BookCoverage}.
      */
-    default @NotNull BookCoverage union(@NotNull PriceType type, @NotNull BookCoverage other) {
+    default BookCoverage union(PriceType type, BookCoverage other) {
         if (this instanceof None || other instanceof Full) return other;
         if (other instanceof None || this instanceof Full) return this;
 
@@ -47,7 +48,7 @@ public sealed interface BookCoverage
         public static final None INSTANCE = new None();
 
         @Override
-        public boolean covers(@NotNull PriceType type, double price) {
+        public boolean covers(PriceType type, double price) {
             return false;
         }
     }
@@ -57,7 +58,7 @@ public sealed interface BookCoverage
         public static final Full INSTANCE = new Full();
 
         @Override
-        public boolean covers(@NotNull PriceType type, double price) {
+        public boolean covers(PriceType type, double price) {
             return true;
         }
     }
@@ -74,7 +75,7 @@ public sealed interface BookCoverage
         }
 
         @Override
-        public boolean covers(@NotNull PriceType type, double price) {
+        public boolean covers(PriceType type, double price) {
             return type.atLeastAsGood(price, boundary);
         }
     }
@@ -91,7 +92,7 @@ public sealed interface BookCoverage
         }
 
         @Override
-        public boolean covers(@NotNull PriceType type, double price) {
+        public boolean covers(PriceType type, double price) {
             return type.strictlyBetter(price, boundary);
         }
     }
@@ -100,10 +101,10 @@ public sealed interface BookCoverage
     BookCoverage FULL = Full.INSTANCE;
 
     /** Derives side coverage from one snapshot splice without intermediate allocations. */
-    static <O extends BazaarDataOrigin.Snapshot> @NotNull BookCoverage of(
-            @NotNull O origin,
-            @NotNull PriceType type,
-            @NotNull List<PriceLevel<O>> incoming) {
+    static <O extends BazaarDataOrigin.Snapshot> BookCoverage of(
+            O origin,
+            PriceType type,
+            List<PriceLevel<O>> incoming) {
         if (origin.isExhaustive(incoming.size())) return FULL;
         if (incoming.isEmpty()) return NONE;
 

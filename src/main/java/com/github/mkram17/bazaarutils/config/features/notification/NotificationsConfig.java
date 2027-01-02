@@ -16,14 +16,15 @@ import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigInfo;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+@NullMarked
 @Category(value = "notifications_config")
 @ConfigInfo(
         title = "Notifications Config",
@@ -187,7 +188,7 @@ public final class NotificationsConfig {
             )
     ));
 
-    public static boolean isChannelMuted(@NotNull NotificationBusType target) {
+    public static boolean isChannelMuted(NotificationBusType target) {
         if (MUTED_CHANNELS == null) return false;
         for (NotificationBusType muted : MUTED_CHANNELS) {
             if (muted == target) return true;
@@ -195,7 +196,7 @@ public final class NotificationsConfig {
         return false;
     }
 
-    public static @NotNull NotificationRoute.BatchPolicy batchPolicy() {
+    public static NotificationRoute.BatchPolicy batchPolicy() {
         if (!BATCHING_ENABLED) {
             return NotificationRoute.BatchPolicy.immediate();
         }
@@ -213,11 +214,11 @@ public final class NotificationsConfig {
      * Compiles a {@link NotificationRoute} for any notification rule, applying global
      * {@link #MUTED_CHANNELS}, {@link #CHANNELS}, and batching settings consistently.
      */
-    public static @NotNull NotificationRoute compileRoute(
-            @NotNull NotificationTopic topic,
-            @Nullable NotificationBusType[] channels,
+    public static NotificationRoute compileRoute(
+            NotificationTopic topic,
+            @Nullable NotificationBusType @Nullable [] channels,
             boolean allowBatch,
-            @NotNull NotificationCondition<BusPayload> routeCondition
+            NotificationCondition<BusPayload> routeCondition
     ) {
         return compileRoute(topic, topic, channels, allowBatch, routeCondition);
     }
@@ -226,12 +227,12 @@ public final class NotificationsConfig {
      * Compiles a {@link NotificationRoute} with an explicit {@code routeKey} isolating this
      * route's batch windows from other routes targeting the same topic.
      */
-    public static @NotNull NotificationRoute compileRoute(
-            @NotNull NotificationTopic topic,
-            @NotNull Object routeKey,
-            @Nullable NotificationBusType[] channels,
+    public static NotificationRoute compileRoute(
+            NotificationTopic topic,
+            Object routeKey,
+            @Nullable NotificationBusType @Nullable [] channels,
             boolean allowBatch,
-            @NotNull NotificationCondition<BusPayload> routeCondition
+            NotificationCondition<BusPayload> routeCondition
     ) {
         NotificationRoute.BatchPolicy policy = allowBatch
                 ? batchPolicy()
@@ -313,7 +314,7 @@ public final class NotificationsConfig {
         )
         public boolean osOnlyWhenUnfocused = true;
 
-        public @NotNull AudioSource effectiveAudioSource() {
+        public AudioSource effectiveAudioSource() {
             return audioSource != null ? audioSource : AudioSource.UI;
         }
 
@@ -321,7 +322,7 @@ public final class NotificationsConfig {
             return Math.max(0.0f, ruleVolume) * Math.max(0.0f, masterSoundVolume);
         }
 
-        public @NotNull Duration toastDuration() {
+        public Duration toastDuration() {
             return Duration.ofMillis(Math.max(1000, toastDurationMs));
         }
     }

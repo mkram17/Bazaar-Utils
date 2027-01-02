@@ -10,7 +10,9 @@ import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigUI;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
 public final class SlotRendererProvider implements OnModuleInit {
     @Override

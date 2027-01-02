@@ -2,13 +2,14 @@ package com.github.mkram17.bazaarutils.utils.minecraft.sound;
 
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import net.minecraft.sounds.SoundSource;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Config-facing mirror of vanilla {@link SoundSource}. Kept as its own enum rather than
  * exposing {@link SoundSource} directly in config, giving ResourcefulConfig a closed,
  * translatable set decoupled from vanilla reordering or renames.
  */
+@NullMarked
 public enum AudioSource implements TranslatableEnum.WithHint {
     UI(SoundSource.UI),
     MASTER(SoundSource.MASTER),
@@ -24,16 +25,16 @@ public enum AudioSource implements TranslatableEnum.WithHint {
 
     private final SoundSource vanilla;
 
-    AudioSource(@NotNull SoundSource vanilla) {
+    AudioSource(SoundSource vanilla) {
         this.vanilla = vanilla;
     }
 
-    public @NotNull SoundSource vanilla() {
+    public SoundSource vanilla() {
         return vanilla;
     }
 
     @Override
-    public @NotNull String translationPrefix() {
+    public String translationPrefix() {
         return "bazaarutils.sound.source";
     }
 }

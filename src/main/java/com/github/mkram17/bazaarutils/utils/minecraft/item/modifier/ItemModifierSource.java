@@ -21,7 +21,7 @@ public interface ItemModifierSource extends GenerationKeyed {
 
     /** Registers an {@link ItemModifierSource} class, field, or factory method with {@code ItemModifiers}. */
     @BazaarUtilsBinding(contract = ItemModifierSource.class)
-    @Retention(RetentionPolicy.CLASS)
     @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD})
+    @Retention(RetentionPolicy.CLASS)
     @interface Provider {}
 }

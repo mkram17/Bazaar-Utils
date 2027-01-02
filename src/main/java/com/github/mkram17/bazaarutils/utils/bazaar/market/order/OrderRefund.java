@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.OptionalInt;
 
@@ -11,6 +11,7 @@ import java.util.OptionalInt;
  * Typed cancellation refund reported by Hypixel: coins for a cancelled buy order, or items for a
  * cancelled sell offer. Replaces passing an untagged scalar whose unit depended on order side.
  */
+@NullMarked
 public sealed interface OrderRefund extends Describable permits OrderRefund.Coins, OrderRefund.Items {
     record Coins(double amount) implements OrderRefund {
         public Coins {
@@ -20,7 +21,7 @@ public sealed interface OrderRefund extends Describable permits OrderRefund.Coin
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return Describable.formatPrice(amount) + " coins";
         }
     }
@@ -33,21 +34,21 @@ public sealed interface OrderRefund extends Describable permits OrderRefund.Coin
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return amount + "x";
         }
     }
 
-    static @NotNull Coins coins(double amount) {
+    static Coins coins(double amount) {
         return new Coins(amount);
     }
 
-    static @NotNull Items items(int amount) {
+    static Items items(int amount) {
         return new Items(amount);
     }
 
     /** Whether this refund's unit (coins vs items) matches the cancelled order's {@code side}. */
-    default boolean matchesSide(@NotNull TransactionType.Side side) {
+    default boolean matchesSide(TransactionType.Side side) {
         return switch (this) {
             case Coins ignored -> side == TransactionType.Side.BUY;
             case Items ignored -> side == TransactionType.Side.SELL;
@@ -58,7 +59,7 @@ public sealed interface OrderRefund extends Describable permits OrderRefund.Coin
      * Item units represented by this refund for {@code target}, or empty if mismatched side,
      * unknown price, or inconsistent coin division.
      */
-    default @NotNull OptionalInt unitsFor(@NotNull Order target) {
+    default OptionalInt unitsFor(Order target) {
         if (!matchesSide(target.side())) return OptionalInt.empty();
 
         return switch (this) {
@@ -86,11 +87,12 @@ public sealed interface OrderRefund extends Describable permits OrderRefund.Coin
         };
     }
 
-    private static boolean matchesRefundUnits(long units, @NotNull Order target, double coins) {
+    private static boolean matchesRefundUnits(long units, Order target, double coins) {
         if (units <= 0 || units > target.originalAmount()) return false;
 
         double minCoins = PriceInfo.hypixelDisplay(units * target.price().minPrice());
         double maxCoins = PriceInfo.hypixelDisplay(units * target.price().maxPrice());
+
         return coins >= minCoins && coins <= maxCoins;
     }
 }

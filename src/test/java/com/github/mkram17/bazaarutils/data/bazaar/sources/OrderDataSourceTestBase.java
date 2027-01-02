@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline.OrderReso
 import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import org.jetbrains.annotations.NotNull;
@@ -46,21 +47,25 @@ public abstract class OrderDataSourceTestBase {
 
     @org.junit.jupiter.api.Order(5)
     @RegisterExtension
-    protected final ProfileSessionFixture profile = ProfileSessionFixture.extension();
+    protected final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
 
     @org.junit.jupiter.api.Order(6)
     @RegisterExtension
-    protected final OrderRequestBufferFixture outbox = OrderRequestBufferFixture.extension(clock::millis, orderStore);
+    protected final ProfileSessionFixture profile = ProfileSessionFixture.extension(minecraft);
 
     @org.junit.jupiter.api.Order(7)
     @RegisterExtension
-    protected final BazaarScreenFixture screen = BazaarScreenFixture.extension();
+    protected final OrderRequestBufferFixture outbox = OrderRequestBufferFixture.extension(clock::millis, orderStore);
 
     @org.junit.jupiter.api.Order(8)
     @RegisterExtension
-    protected final TestEventBusFixture eventBus = TestEventBusFixture.extension();
+    protected final BazaarScreenFixture screen = BazaarScreenFixture.extension();
 
     @org.junit.jupiter.api.Order(9)
+    @RegisterExtension
+    protected final TestEventBusFixture eventBus = TestEventBusFixture.extension();
+
+    @org.junit.jupiter.api.Order(10)
     @RegisterExtension
     protected final BazaarConversionsFixture conversions = BazaarConversionsFixture.extension();
 

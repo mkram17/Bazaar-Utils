@@ -4,8 +4,8 @@ import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.google.common.collect.MapMaker;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.concurrent.ConcurrentMap;
@@ -21,13 +21,14 @@ import java.util.function.Supplier;
  * stacks are not recomputed across repeated queries. {@code null} and empty stacks are never
  * cached and always resolve to {@link Optional#empty()}.
  */
+@NullMarked
 public final class StackStateCache<T> {
     @FunctionalInterface
     public interface Revalidator<C, T> {
-        Optional<T> resolve(@NotNull ItemStack stack, @NotNull C context, @NotNull Optional<T> previous);
+        Optional<T> resolve(ItemStack stack, C context, Optional<T> previous);
     }
 
-    private record Entry<T>(@Nullable Object stamp, @NotNull Optional<T> value) {}
+    private record Entry<T>(@Nullable Object stamp, Optional<T> value) {}
 
     private final Generation generation;
     private final ConcurrentMap<ItemStack, Entry<T>> cache = new MapMaker()
@@ -35,23 +36,23 @@ public final class StackStateCache<T> {
             .concurrencyLevel(1)
             .makeMap();
 
-    private StackStateCache(@NotNull Generation generation) {
+    private StackStateCache(Generation generation) {
         this.generation = generation;
     }
 
-    public static <T> @NotNull StackStateCache<T> of() {
+    public static <T> StackStateCache<T> of() {
         return new StackStateCache<>(Generation.constant());
     }
 
-    public static <T> @NotNull StackStateCache<T> of(@NotNull Generation generation) {
+    public static <T> StackStateCache<T> of(Generation generation) {
         return new StackStateCache<>(generation);
     }
 
-    public static <T> @NotNull StackStateCache<T> of(@NotNull GenerationKeyed source) {
+    public static <T> StackStateCache<T> of(GenerationKeyed source) {
         return of(Generation.of(source));
     }
 
-    public @NotNull Optional<T> get(@Nullable ItemStack stack, @NotNull Function<ItemStack, Optional<T>> resolver) {
+    public Optional<T> get(@Nullable ItemStack stack, Function<ItemStack, Optional<T>> resolver) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
@@ -65,7 +66,7 @@ public final class StackStateCache<T> {
         return resolved;
     }
 
-    public <C> @NotNull Optional<T> get(@Nullable ItemStack stack, @NotNull C context, @NotNull BiFunction<ItemStack, C, Optional<T>> resolver) {
+    public <C> Optional<T> get(@Nullable ItemStack stack, C context, BiFunction<ItemStack, C, Optional<T>> resolver) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
@@ -79,7 +80,7 @@ public final class StackStateCache<T> {
         return resolved;
     }
 
-    public @NotNull Optional<T> get(@Nullable ItemStack stack, @NotNull Supplier<Optional<T>> resolver) {
+    public Optional<T> get(@Nullable ItemStack stack, Supplier<Optional<T>> resolver) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
@@ -93,7 +94,7 @@ public final class StackStateCache<T> {
         return resolved;
     }
 
-    public @NotNull Optional<T> resolve(@Nullable ItemStack stack, @NotNull BiFunction<ItemStack, Optional<T>, Optional<T>> resolver) {
+    public Optional<T> resolve(@Nullable ItemStack stack, BiFunction<ItemStack, Optional<T>, Optional<T>> resolver) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
@@ -108,7 +109,7 @@ public final class StackStateCache<T> {
         return resolved;
     }
 
-    public <C> @NotNull Optional<T> resolve(@Nullable ItemStack stack, @NotNull C context, @NotNull Revalidator<C, T> resolver) {
+    public <C> Optional<T> resolve(@Nullable ItemStack stack, C context, Revalidator<C, T> resolver) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
@@ -123,7 +124,7 @@ public final class StackStateCache<T> {
         return resolved;
     }
 
-    public @NotNull Optional<T> peek(@Nullable ItemStack stack) {
+    public Optional<T> peek(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
@@ -149,7 +150,7 @@ public final class StackStateCache<T> {
         cache.clear();
     }
 
-    private static <T> @NotNull Optional<T> normalize(@Nullable Optional<T> value) {
+    private static <T> Optional<T> normalize(@Nullable Optional<T> value) {
         return value != null ? value : Optional.empty();
     }
 }

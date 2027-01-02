@@ -25,8 +25,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
@@ -36,6 +36,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
+@NullMarked
 public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableItemModifier, GenerationKeyed {
     @DeveloperTool
     public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
@@ -54,7 +55,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
     @Getter
     private transient GenerationKeyed.Token generation = GenerationKeyed.Token.initial();
 
-    public RestrictionHelper(@NotNull String name) {
+    public RestrictionHelper(String name) {
         super();
         this.name = name;
     }
@@ -62,7 +63,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
     @Subscription(inherited = true)
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
-    public final void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
+    public final void onScreenInitialized(ScreenInitializedEvent event) {
         resetState();
     }
 
@@ -70,7 +71,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    public final void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    public final void onContainerLoaded(ContainerLoadedEvent event) {
         state = makeState(event);
         onStateLoaded(state);
         bumpGeneration();
@@ -99,7 +100,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
     }
 
     @Override
-    public final Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
+    public final Result onClick(ItemStack stack, ContainerActionEvent.Pre event) {
         if (!event.getZone().isTopContainer()
                 || event.isDoubleClickBurst()
                 || !isActionGated(event.getAction())) {
@@ -119,17 +120,17 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
 
     protected abstract List<RestrictionControl<?>> getRestrictors();
 
-    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
+    protected abstract Optional<T> makeState(ContainerLoadedEvent event);
 
-    protected abstract void onStateLoaded(@NotNull Optional<T> loaded);
+    protected abstract void onStateLoaded(Optional<T> loaded);
 
-    protected abstract Result handleSlotClicked(@NotNull ContainerActionEvent.Pre event);
+    protected abstract Result handleSlotClicked(ContainerActionEvent.Pre event);
 
     /**
      * Returns {@code true} if {@code action} triggers the restricted Hypixel control and should
      * count against / be blocked by safety clicks. Defaults to {@link BazaarInputProfile#STANDARD_BUTTON}.
      */
-    protected boolean isActionGated(@NotNull ContainerAction action) {
+    protected boolean isActionGated(ContainerAction action) {
         return BazaarInputProfile.STANDARD_BUTTON.test(action);
     }
 
@@ -142,7 +143,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
         bumpGeneration();
     }
 
-    protected @NotNull Result applySafetyClicksLore(@NotNull List<Component> lore, int remaining) {
+    protected Result applySafetyClicksLore(List<Component> lore, int remaining) {
         if (remaining <= 0) return Result.UNMODIFIED;
 
         return withMerger(lore, merger -> {
@@ -160,7 +161,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
         });
     }
 
-    protected @NotNull Optional<DataComponentPatch> safetyClicksPatch(int remaining) {
+    protected Optional<DataComponentPatch> safetyClicksPatch(int remaining) {
         if (remaining <= 0) return Optional.empty();
 
         return Optional.of(DataComponentPatch.builder()
@@ -168,8 +169,8 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
                 .build());
     }
 
-    protected @NotNull Result appendRestrictionDebugTooltip(
-            @NotNull List<Component> tooltip,
+    protected Result appendRestrictionDebugTooltip(
+            List<Component> tooltip,
             boolean restricted,
             int clicks,
             @Nullable List<RestrictionControl<?>> triggeredRestrictors) {
@@ -201,7 +202,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
         return Result.HANDLED;
     }
 
-    protected @NotNull String formatMessage(@NotNull List<RestrictionControl<?>> triggeredRestrictors, int remaining) {
+    protected String formatMessage(List<RestrictionControl<?>> triggeredRestrictors, int remaining) {
         StringBuilder message = new StringBuilder(getMessagePrefix());
 
         for (RestrictionControl<?> control : triggeredRestrictors) {
@@ -212,7 +213,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
         return message.toString();
     }
 
-    protected @NotNull List<RestrictionControl<?>> collectOtherItemsTriggered(@NotNull SellableItemList.OtherItems otherItems) {
+    protected List<RestrictionControl<?>> collectOtherItemsTriggered(SellableItemList.OtherItems otherItems) {
         return getRestrictors().stream()
                 .filter(control -> control instanceof DoubleRestrictionControl doubleControl && switch (doubleControl.getRule()) {
                     case PRICE -> otherItems.totalValue() > doubleControl.getAmount();

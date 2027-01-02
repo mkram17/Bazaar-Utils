@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionDispatcher
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code AbstractContainerScreen#slotClicked} (e.g. external mods or fallback programmatic
  * dispatches) are still observed here and tagged with their {@code InteractionSource}.
  */
+@NullMarked
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MultiPlayerGameModeMixin {
 
@@ -29,9 +30,9 @@ public abstract class MultiPlayerGameModeMixin {
             int containerId,
             int slotNum,
             int buttonNum,
-            @NotNull ContainerInput containerInput,
-            @NotNull Player player,
-            @NotNull CallbackInfo ci) {
+            ContainerInput containerInput,
+            Player player,
+            CallbackInfo ci) {
         ContainerActionDispatcher.handleContainerInput(containerId, slotNum, buttonNum, containerInput, player);
     }
 }

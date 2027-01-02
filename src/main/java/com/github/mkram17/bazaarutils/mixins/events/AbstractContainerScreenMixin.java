@@ -7,8 +7,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.At;
  *
  * @see MultiPlayerGameModeMixin
  */
+@NullMarked
 @Mixin(AbstractContainerScreen.class)
 public abstract class AbstractContainerScreenMixin {
 
@@ -35,12 +36,12 @@ public abstract class AbstractContainerScreenMixin {
             )
     )
     private void bazaarutils$onShiftDoubleClickBurst(
-            @NotNull AbstractContainerScreen<?> instance,
+            AbstractContainerScreen<?> instance,
             @Nullable Slot slot,
             int slotId,
             int button,
-            @NotNull ContainerInput actionType,
-            @NotNull Operation<Void> original) {
+            ContainerInput actionType,
+            Operation<Void> original) {
         ContainerActionDispatcher.inDoubleClickBurst(() -> original.call(instance, slot, slotId, button, actionType));
     }
 
@@ -49,8 +50,8 @@ public abstract class AbstractContainerScreenMixin {
             @Nullable Slot slot,
             int slotId,
             int button,
-            @NotNull ContainerInput actionType,
-            @NotNull Operation<Void> original) {
+            ContainerInput actionType,
+            Operation<Void> original) {
         AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
 
         ContainerActionDispatcher.handleScreenClick(screen, slot, slotId, button, actionType, interaction ->

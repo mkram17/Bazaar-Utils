@@ -89,7 +89,7 @@ public final class ContainerActionDispatcher {
             int buttonNum,
             ContainerInput input,
             @Nullable Player player) {
-        if (player == null || player.containerMenu == null || containerId != player.containerMenu.containerId) {
+        if (player == null || containerId != player.containerMenu.containerId) {
             return;
         }
 
@@ -116,16 +116,12 @@ public final class ContainerActionDispatcher {
      */
     public static void dispatchProgrammatic(int expectedContainerId, int slotIndex, ContainerAction action) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null) {
-            LOG.debug("Dropped programmatic click (container={}, slot={}, action={}) — client unavailable",
-                    expectedContainerId, slotIndex, action);
-            return;
-        }
         MultiPlayerGameMode interactionManager = client.gameMode;
         LocalPlayer player = client.player;
-        if (interactionManager == null || player == null || player.containerMenu == null) {
+        if (interactionManager == null || player == null) {
             LOG.debug("Dropped programmatic click (container={}, slot={}, action={}) — gameMode/player/menu unavailable",
                     expectedContainerId, slotIndex, action);
+
             return;
         }
 
@@ -149,13 +145,13 @@ public final class ContainerActionDispatcher {
         if (slotIndex < 0 && (input == ContainerInput.SWAP || input == ContainerInput.QUICK_CRAFT)) {
             LOG.debug("Dropped programmatic click (container={}, slot={}, input={}) — negative slot unsafe for input",
                     expectedContainerId, slotIndex, input);
+
             return;
         }
 
-        if (client.gui != null
-                && client.gui.screen() instanceof AbstractContainerScreen<?> acs
-                && acs.getMenu().containerId == expectedContainerId) {
+        if (client.gui.screen() instanceof AbstractContainerScreen<?> acs && acs.getMenu().containerId == expectedContainerId) {
             Slot target = inBounds ? acs.getMenu().getSlot(slotIndex) : null;
+
             withScope(InteractionSource.PROGRAMMATIC, false, () ->
                     ((AbstractContainerScreenAccessor) acs).bazaarutils$invokeSlotClicked(
                             target, slotIndex, action.buttonNum(), action.containerInput()));

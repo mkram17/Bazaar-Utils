@@ -9,8 +9,9 @@ import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.chat.ChatReceivedEvent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @BazaarUtilsModule
 public class StashMessagesRemover implements ToggleableFeature {
     private static final SequenceChatFilter STASH_FILTER = new SequenceChatFilter(
@@ -29,7 +30,7 @@ public class StashMessagesRemover implements ToggleableFeature {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onChat(@NotNull ChatReceivedEvent.Pre event) {
+    private void onChat(ChatReceivedEvent.Pre event) {
         String message = event.getText();
 
         if (message.contains("You picked up") && message.contains("from your material stash")) {

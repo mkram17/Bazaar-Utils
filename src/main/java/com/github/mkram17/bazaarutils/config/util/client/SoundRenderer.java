@@ -11,13 +11,14 @@ import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfig
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public record SoundRenderer(@NotNull SoundElement element) implements ResourcefulConfigElementRenderer {
+@NullMarked
+public record SoundRenderer(SoundElement element) implements ResourcefulConfigElementRenderer {
     @Override
     public Component title() {
         return element.title();

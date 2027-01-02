@@ -10,8 +10,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.Multimaps;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -24,30 +24,31 @@ import java.util.*;
  * {@link com.github.mkram17.bazaarutils.data.bazaar.book.ProductData}, and post-transition
  * multi-profile occupancy across {@link UserOrdersStorage#allKnown()}.
  */
+@NullMarked
 public final class OrderSettlement {
     private OrderSettlement() {}
 
     /** Per-product unit of work for {@link #commitBatches(ProfileKey, List, BazaarDataOrigin.UserPositionEvent, UserOrdersStorage.StorageOp)}. */
     public record ProductBatch<O extends BazaarDataOrigin.UserPositionEvent>(
-            @NotNull String productId,
-            @NotNull List<? extends OrderDelta<O>> deltas,
-            @NotNull BookMutation<O> floorMutation
+            String productId,
+            List<? extends OrderDelta<O>> deltas,
+            BookMutation<O> floorMutation
     ) {
-        public ProductBatch(@NotNull String productId, @NotNull List<? extends OrderDelta<O>> deltas) {
+        public ProductBatch(String productId, List<? extends OrderDelta<O>> deltas) {
             this(productId, deltas, BookMutation.none());
         }
     }
 
     /** Outcome of committing one or more {@link OrderDelta}s for a profile. */
     public record Result(
-            @NotNull List<Order> orders,
-            @NotNull List<Order> primaryOrders,
-            @NotNull Set<String> changedProducts,
-            @NotNull Set<String> bookChangedProducts,
-            @NotNull List<UserOrderEvent> inferredEvents,
-            @NotNull OrderResolutionAudit.Batch inferredAudit
+            List<Order> orders,
+            List<Order> primaryOrders,
+            Set<String> changedProducts,
+            Set<String> bookChangedProducts,
+            List<UserOrderEvent> inferredEvents,
+            OrderResolutionAudit.Batch inferredAudit
     ) {
-        public boolean bookChanged(@NotNull String productId) {
+        public boolean bookChanged(String productId) {
             return bookChangedProducts.contains(productId);
         }
 
@@ -63,28 +64,28 @@ public final class OrderSettlement {
     }
 
     /** Commits a single {@link OrderDelta} for {@code key} using {@link OrderDelta#toStorageOp()}. */
-    public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull Result commit(
-            @NotNull ProfileKey key,
-            @NotNull OrderDelta<O> delta,
-            @NotNull O origin) {
+    public static <O extends BazaarDataOrigin.UserPositionEvent> Result commit(
+            ProfileKey key,
+            OrderDelta<O> delta,
+            O origin) {
         return commit(key, delta, origin, delta.toStorageOp());
     }
 
     /** Commits a single {@link OrderDelta} for {@code key} with an explicit {@code storageOp}. */
-    public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull Result commit(
-            @NotNull ProfileKey key,
-            @NotNull OrderDelta<O> delta,
-            @NotNull O origin,
-            @NotNull UserOrdersStorage.StorageOp storageOp) {
+    public static <O extends BazaarDataOrigin.UserPositionEvent> Result commit(
+            ProfileKey key,
+            OrderDelta<O> delta,
+            O origin,
+            UserOrdersStorage.StorageOp storageOp) {
         return commitBatches(key, List.of(new ProductBatch<>(delta.productId(), List.of(delta))), origin, storageOp);
     }
 
     /** Commits a flat list of {@link OrderDelta}s (potentially spanning multiple products) for {@code key}. */
-    public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull Result commit(
-            @NotNull ProfileKey key,
-            @NotNull List<? extends OrderDelta<O>> deltas,
-            @NotNull O origin,
-            @NotNull UserOrdersStorage.StorageOp storageOp) {
+    public static <O extends BazaarDataOrigin.UserPositionEvent> Result commit(
+            ProfileKey key,
+            List<? extends OrderDelta<O>> deltas,
+            O origin,
+            UserOrdersStorage.StorageOp storageOp) {
         if (deltas.isEmpty()) {
             List<Order> committed = UserOrdersStorage.apply(key, storageOp);
             return new Result(committed, committed, Set.of(), Set.of(), List.of(), OrderResolutionAudit.newBatch());
@@ -108,9 +109,9 @@ public final class OrderSettlement {
      *
      * @return the set of product IDs whose book state changed.
      */
-    public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull Set<String> commitBookOnly(
-            @NotNull List<ProductBatch<O>> batches,
-            @NotNull O origin) {
+    public static <O extends BazaarDataOrigin.UserPositionEvent> Set<String> commitBookOnly(
+            List<ProductBatch<O>> batches,
+            O origin) {
         var bookChangedProducts = new LinkedHashSet<String>();
         for (var batch : batches) {
             BookMutation<O> mutation = foldNominal(batch.deltas());
@@ -130,11 +131,11 @@ public final class OrderSettlement {
      * {@link BookMutation.Floor}) for {@code key}, persisting {@code storageOp} and settling
      * any resulting book changes through {@link FillInference}.
      */
-    public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull Result commitBatches(
-            @NotNull ProfileKey key,
-            @NotNull List<ProductBatch<O>> batches,
-            @NotNull O origin,
-            @NotNull UserOrdersStorage.StorageOp storageOp) {
+    public static <O extends BazaarDataOrigin.UserPositionEvent> Result commitBatches(
+            ProfileKey key,
+            List<ProductBatch<O>> batches,
+            O origin,
+            UserOrdersStorage.StorageOp storageOp) {
         boolean anySettling = hasAnySettlingTruncation(batches);
         ImmutableListMultimap<String, Order> openAfterByProduct = anySettling
                 ? Multimaps.index(projectOpenAfter(UserOrdersStorage.allKnown(), key, batches), Order::productId)
@@ -200,10 +201,10 @@ public final class OrderSettlement {
      * {@code Reconcile} reads pre-walk book state and vacates exited levels before any
      * same-batch crossing {@code Walk} traverses them.
      */
-    static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull BookMutation<O> reconcileMutation(
-            @NotNull String productId,
-            @NotNull List<? extends OrderDelta<O>> deltas,
-            @NotNull Collection<Order> allOpenAfter) {
+    static <O extends BazaarDataOrigin.UserPositionEvent> BookMutation<O> reconcileMutation(
+            String productId,
+            List<? extends OrderDelta<O>> deltas,
+            Collection<Order> allOpenAfter) {
         Map<PriceGroup, LevelAccumulator<O>> settling = null;
 
         for (var delta : deltas) {
@@ -266,10 +267,10 @@ public final class OrderSettlement {
      * Projects every profile's post-transition open orders from {@code allKnown} and {@code batches}
      * without re-invoking {@link UserOrdersStorage.StorageOp}.
      */
-    static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull List<Order> projectOpenAfter(
-            @NotNull Map<ProfileKey, List<Order>> allKnown,
-            @NotNull ProfileKey activeKey,
-            @NotNull List<ProductBatch<O>> batches) {
+    static <O extends BazaarDataOrigin.UserPositionEvent> List<Order> projectOpenAfter(
+            Map<ProfileKey, List<Order>> allKnown,
+            ProfileKey activeKey,
+            List<ProductBatch<O>> batches) {
         var replacedById = new HashMap<UUID, Order>();
         var added = new ArrayList<Order>();
 
@@ -302,7 +303,7 @@ public final class OrderSettlement {
         return open;
     }
 
-    static boolean isSettlingTruncation(@NotNull Order before, @NotNull Order after) {
+    static boolean isSettlingTruncation(Order before, Order after) {
         if (!before.isOpen() || !before.hasKnownPrice() || before.unfilled().isExact()) {
             return false;
         }
@@ -310,7 +311,7 @@ public final class OrderSettlement {
         return !staysOnSameLevel(before, after) || after.unfilled().isExact();
     }
 
-    static boolean staysOnSameLevel(@NotNull Order before, @NotNull Order after) {
+    static boolean staysOnSameLevel(Order before, Order after) {
         return after.isOpen()
                 && before.hasKnownPrice()
                 && after.hasKnownPrice()
@@ -319,9 +320,9 @@ public final class OrderSettlement {
 
     // ── Private helpers ──────────────────────────────────────────────────────
 
-    private record Transition(@NotNull Order before, @NotNull Order after) {}
+    private record Transition(Order before, Order after) {}
 
-    private static @Nullable Transition transitionOf(@NotNull OrderDelta<?> delta) {
+    private static @Nullable Transition transitionOf(OrderDelta<?> delta) {
         return switch (delta) {
             case OrderDelta.Update<?> u -> new Transition(u.before(), u.after());
             case OrderDelta.Evict<?> e -> new Transition(e.before(), e.after());
@@ -330,7 +331,7 @@ public final class OrderSettlement {
     }
 
     private static <O extends BazaarDataOrigin.UserPositionEvent> boolean hasAnySettlingTruncation(
-            @NotNull List<ProductBatch<O>> batches) {
+            List<ProductBatch<O>> batches) {
         for (var batch : batches) {
             for (var delta : batch.deltas()) {
                 Transition t = transitionOf(delta);
@@ -340,8 +341,8 @@ public final class OrderSettlement {
         return false;
     }
 
-    private static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull BookMutation<O> foldNominal(
-            @NotNull List<? extends OrderDelta<O>> deltas) {
+    private static <O extends BazaarDataOrigin.UserPositionEvent> BookMutation<O> foldNominal(
+            List<? extends OrderDelta<O>> deltas) {
         var mutations = new ArrayList<BookMutation<O>>(deltas.size());
         for (var delta : deltas) {
             mutations.add(delta.mutation());
@@ -349,7 +350,7 @@ public final class OrderSettlement {
         return BookMutation.all(mutations);
     }
 
-    private static long sumDecrementsAt(@NotNull BookMutation<?> mutation, @NotNull PriceGroup target) {
+    private static long sumDecrementsAt(BookMutation<?> mutation, PriceGroup target) {
         return switch (mutation) {
             case BookMutation.Decrement<?> dec ->
                     new PriceGroup(dec.type(), dec.price()).equals(target) ? dec.amount() : 0L;
@@ -363,11 +364,11 @@ public final class OrderSettlement {
     }
 
     private static <O extends BazaarDataOrigin.UserPositionEvent> void collectLeaves(
-            @NotNull BookMutation<O> mutation,
-            @NotNull Map<PriceGroup, LevelAccumulator<O>> settling,
-            @NotNull List<BookMutation<O>> pointOps,
-            @NotNull List<BookMutation<O>> postPointOps,
-            @NotNull List<BookMutation<O>> floorOps) {
+            BookMutation<O> mutation,
+            Map<PriceGroup, LevelAccumulator<O>> settling,
+            List<BookMutation<O>> pointOps,
+            List<BookMutation<O>> postPointOps,
+            List<BookMutation<O>> floorOps) {
         switch (mutation) {
             case BookMutation.None<O> ignored -> {}
             case BookMutation.Compound<O> compound -> {
@@ -398,10 +399,10 @@ public final class OrderSettlement {
         }
     }
 
-    private static @NotNull PriceLevel.Occupancy occupancyAt(
-            @NotNull Collection<Order> openOrders,
-            @NotNull String productId,
-            @NotNull PriceGroup group) {
+    private static PriceLevel.Occupancy occupancyAt(
+            Collection<Order> openOrders,
+            String productId,
+            PriceGroup group) {
         return openOrders.stream()
                 .filter(Order::isOpen)
                 .filter(Order::hasKnownPrice)
@@ -423,13 +424,13 @@ public final class OrderSettlement {
             maxResidual += maxDelta;
         }
 
-        void addPlace(@NotNull BookMutation.Place<O> place) {
+        void addPlace(BookMutation.Place<O> place) {
             netVolumeDelta += place.amount();
             netCountDelta += 1;
             fallback = fallback.then(place);
         }
 
-        void addDecrement(@NotNull BookMutation.Decrement<O> dec) {
+        void addDecrement(BookMutation.Decrement<O> dec) {
             netVolumeDelta -= dec.amount();
             if (dec.terminal()) netCountDelta -= 1;
             fallback = fallback.then(dec);

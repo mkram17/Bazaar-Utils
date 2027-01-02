@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -35,6 +35,7 @@ import java.util.stream.Stream;
  * Shared DFU codec combinators and built-in {@link IncludedCodec} constants used by storage
  * definitions and generated {@code *Codec} companions.
  */
+@NullMarked
 public final class CodecUtils {
     private static final DateTimeFormatter ISO_ZONED_FORMATTER = DateTimeFormatter.ISO_ZONED_DATE_TIME;
 
@@ -69,7 +70,7 @@ public final class CodecUtils {
     );
 
     @IncludedCodec
-    public static final @NotNull Codec<JsonElement> JSON_ELEMENT = ExtraCodecs.JSON;
+    public static final Codec<JsonElement> JSON_ELEMENT = ExtraCodecs.JSON;
 
     @IncludedCodec
     public static final Codec<ZonedDateTime> ZONED_DATE_TIME =
@@ -84,7 +85,7 @@ public final class CodecUtils {
      * Builds a {@link Codec} serializing {@link Enum} values by {@link Enum#name()} using a
      * pre-built {@link ImmutableMap} lookup (zero exception-driven control flow).
      */
-    public static <E extends Enum<E>> @NotNull Codec<E> enumCodec(@NotNull Class<E> enumClass) {
+    public static <E extends Enum<E>> Codec<E> enumCodec(Class<E> enumClass) {
         ImmutableMap.Builder<String, E> builder = ImmutableMap.builder();
         for (E constant : enumClass.getEnumConstants()) {
             builder.put(constant.name(), constant);
@@ -106,8 +107,8 @@ public final class CodecUtils {
      * Builds a {@link StringRepresentable.EnumCodec} encoding canonical {@link StringRepresentable#getSerializedName()}
      * values while decoding case-insensitively, failing fast if two constants collide after lowercasing.
      */
-    public static <E extends Enum<E> & StringRepresentable> @NotNull StringRepresentable.EnumCodec<E> stringRepresentableCodec(
-            @NotNull Supplier<E[]> values
+    public static <E extends Enum<E> & StringRepresentable> StringRepresentable.EnumCodec<E> stringRepresentableCodec(
+            Supplier<E[]> values
     ) {
         E[] constants = values.get();
         ImmutableMap.Builder<String, E> builder = ImmutableMap.builderWithExpectedSize(constants.length);
@@ -131,15 +132,15 @@ public final class CodecUtils {
     }
 
     /** Wraps {@code delegate} so {@link IllegalArgumentException} thrown on decode becomes {@link DataResult#error}. */
-    public static <T> @NotNull Codec<T> catching(@NotNull Codec<T> delegate) {
+    public static <T> Codec<T> catching(Codec<T> delegate) {
         return new Codec<>() {
             @Override
-            public <R> @NotNull DataResult<R> encode(@NotNull T input, @NotNull DynamicOps<R> ops, @NotNull R prefix) {
+            public <R> DataResult<R> encode(T input, DynamicOps<R> ops, R prefix) {
                 return delegate.encode(input, ops, prefix);
             }
 
             @Override
-            public <R> @NotNull DataResult<Pair<T, R>> decode(@NotNull DynamicOps<R> ops, @NotNull R input) {
+            public <R> DataResult<Pair<T, R>> decode(DynamicOps<R> ops, R input) {
                 try {
                     return delegate.decode(ops, input);
                 } catch (IllegalArgumentException exception) {
@@ -148,17 +149,17 @@ public final class CodecUtils {
             }
 
             @Override
-            public @NotNull String toString() {
+            public String toString() {
                 return delegate.toString();
             }
         };
     }
 
     /** Wraps {@code delegate} so {@link IllegalArgumentException} thrown on decode becomes {@link DataResult#error}. */
-    public static <T> @NotNull MapCodec<T> catching(@NotNull MapCodec<T> delegate) {
+    public static <T> MapCodec<T> catching(MapCodec<T> delegate) {
         return new MapCodec<>() {
             @Override
-            public <R> @NotNull DataResult<T> decode(@NotNull DynamicOps<R> ops, @NotNull MapLike<R> input) {
+            public <R> DataResult<T> decode(DynamicOps<R> ops, MapLike<R> input) {
                 try {
                     return delegate.decode(ops, input);
                 } catch (IllegalArgumentException exception) {
@@ -167,24 +168,24 @@ public final class CodecUtils {
             }
 
             @Override
-            public <R> @NotNull RecordBuilder<R> encode(@NotNull T input, @NotNull DynamicOps<R> ops, @NotNull RecordBuilder<R> prefix) {
+            public <R> RecordBuilder<R> encode(T input, DynamicOps<R> ops, RecordBuilder<R> prefix) {
                 return delegate.encode(input, ops, prefix);
             }
 
             @Override
-            public <R> @NotNull Stream<R> keys(@NotNull DynamicOps<R> ops) {
+            public <R> Stream<R> keys(DynamicOps<R> ops) {
                 return delegate.keys(ops);
             }
 
             @Override
-            public @NotNull String toString() {
+            public String toString() {
                 return delegate.toString();
             }
         };
     }
 
     /** Validates decoded/encoded values through {@code validator}, converting {@link IllegalArgumentException} into {@link DataResult#error}. */
-    public static <T> @NotNull Codec<T> validated(@NotNull Codec<T> delegate, @NotNull Consumer<T> validator) {
+    public static <T> Codec<T> validated(Codec<T> delegate, Consumer<T> validator) {
         return delegate.validate(value -> {
             try {
                 validator.accept(value);
@@ -196,24 +197,24 @@ public final class CodecUtils {
     }
 
     /** Builds a composable {@link MapCodec} dispatch backed by {@link KeyDispatchCodec}. */
-    public static <K, V> @NotNull MapCodec<V> partialDispatchMap(
-            @NotNull String typeKey,
-            @NotNull Codec<K> keyCodec,
-            @NotNull Function<? super V, ? extends DataResult<? extends K>> type,
-            @NotNull Function<? super K, ? extends DataResult<? extends MapCodec<? extends V>>> codec
+    public static <K, V> MapCodec<V> partialDispatchMap(
+            String typeKey,
+            Codec<K> keyCodec,
+            Function<? super V, ? extends DataResult<? extends K>> type,
+            Function<? super K, ? extends DataResult<? extends MapCodec<? extends V>>> codec
     ) {
         return new KeyDispatchCodec<>(keyCodec.fieldOf(typeKey), type, codec);
     }
 
-    public static <T> @NotNull Codec<List<T>> mutableList(@NotNull Codec<T> elementCodec) {
+    public static <T> Codec<List<T>> mutableList(Codec<T> elementCodec) {
         return Codec.list(elementCodec).xmap(ArrayList::new, Function.identity());
     }
 
-    public static <T> @NotNull Codec<Set<T>> immutableSet(@NotNull Codec<T> elementCodec) {
+    public static <T> Codec<Set<T>> immutableSet(Codec<T> elementCodec) {
         return elementCodec.listOf().xmap(Set::copyOf, List::copyOf);
     }
 
-    private static @NotNull String errorMessage(@NotNull RuntimeException exception) {
+    private static String errorMessage(RuntimeException exception) {
         return Objects.requireNonNullElse(exception.getMessage(), exception.toString());
     }
 }

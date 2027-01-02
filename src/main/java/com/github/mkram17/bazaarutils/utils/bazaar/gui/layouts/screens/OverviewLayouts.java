@@ -11,7 +11,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotRegion;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import lombok.Getter;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +19,7 @@ import java.util.Optional;
 /**
  * 1:1 layouts for the Bazaar overview flow ({@code MAIN_PAGE}, {@code SEARCH_PAGE}, {@code SEARCH_ITEM_INPUT}).
  */
+@NullMarked
 public final class OverviewLayouts {
     public static final SlotRegion CATEGORY_TABS = new SlotRegion(
             "CATEGORY_TABS", 0, 0, 0, 4, false, BazaarInputProfile.STANDARD_BUTTON);
@@ -69,28 +70,28 @@ public final class OverviewLayouts {
         public static final Main INSTANCE = new Main();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(
+        private final List<SlotSpec> slots = List.of(
                 SEARCH, SELL_INVENTORY, SELL_SACKS, CLOSE, MANAGE_ORDERS, BAZAAR_HISTORY, BAZAAR_SETTINGS);
 
         @Getter
-        private final @NotNull List<SlotRegion> regions = REGIONS;
+        private final List<SlotRegion> regions = REGIONS;
 
         @Getter
-        private final @NotNull SlotSpec instantSellSpec = SELL_INVENTORY;
+        private final SlotSpec instantSellSpec = SELL_INVENTORY;
 
         @Getter
-        private final @NotNull Optional<SlotSpec> sellSacksSpec = Optional.of(SELL_SACKS);
+        private final Optional<SlotSpec> sellSacksSpec = Optional.of(SELL_SACKS);
 
         @Getter
-        private final @NotNull SlotSpec signTriggerSpec = SEARCH;
+        private final SlotSpec signTriggerSpec = SEARCH;
 
         @Getter
-        private final @NotNull BazaarSignLayout signLayout = SearchSign.INSTANCE;
+        private final BazaarSignLayout signLayout = SearchSign.INSTANCE;
 
         private Main() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.MAIN_PAGE;
         }
     }
@@ -104,28 +105,28 @@ public final class OverviewLayouts {
         public static final Search INSTANCE = new Search();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(
+        private final List<SlotSpec> slots = List.of(
                 SEARCH, SELL_INVENTORY, SELL_SACKS, GO_BACK, MANAGE_ORDERS, BAZAAR_HISTORY, BAZAAR_SETTINGS);
 
         @Getter
-        private final @NotNull List<SlotRegion> regions = REGIONS;
+        private final List<SlotRegion> regions = REGIONS;
 
         @Getter
-        private final @NotNull SlotSpec instantSellSpec = SELL_INVENTORY;
+        private final SlotSpec instantSellSpec = SELL_INVENTORY;
 
         @Getter
-        private final @NotNull Optional<SlotSpec> sellSacksSpec = Optional.of(SELL_SACKS);
+        private final Optional<SlotSpec> sellSacksSpec = Optional.of(SELL_SACKS);
 
         @Getter
-        private final @NotNull SlotSpec signTriggerSpec = SEARCH;
+        private final SlotSpec signTriggerSpec = SEARCH;
 
         @Getter
-        private final @NotNull BazaarSignLayout signLayout = SearchSign.INSTANCE;
+        private final BazaarSignLayout signLayout = SearchSign.INSTANCE;
 
         private Search() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.SEARCH_PAGE;
         }
     }
@@ -134,12 +135,12 @@ public final class OverviewLayouts {
         public static final SearchSign INSTANCE = new SearchSign();
 
         @Getter
-        private final @NotNull List<String> promptLines = List.of("", "", "^^^^^^^^^^^^^^^", "Enter query");
+        private final List<String> promptLines = List.of("", "", "^^^^^^^^^^^^^^^", "Enter query");
 
         private SearchSign() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.SEARCH_ITEM_INPUT;
         }
     }

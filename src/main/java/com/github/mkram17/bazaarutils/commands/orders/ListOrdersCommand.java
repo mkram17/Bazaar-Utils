@@ -17,8 +17,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.NullMarked;
 
-@Command(parent = OrdersCommands.class)
 @NullMarked
+@Command(parent = OrdersCommands.class)
 public final class ListOrdersCommand implements BazaarUtilsCommand {
 
     @Getter

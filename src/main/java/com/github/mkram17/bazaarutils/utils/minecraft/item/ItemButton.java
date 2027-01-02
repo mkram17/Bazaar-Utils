@@ -23,12 +23,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.Optional;
 
+@NullMarked
 public interface ItemButton extends AbstractItemModifier, SoundHolder {
     Item DEFAULT_ITEM = Items.BARRIER;
     ItemStackTemplate DEFAULT_TEMPLATE = new ItemStackTemplate(DEFAULT_ITEM);
@@ -42,13 +43,13 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
 
     ItemRef getItemRef();
 
-    Result onButtonClicked(@NotNull ContainerAction action);
+    Result onButtonClicked(ContainerAction action);
 
-    default @NotNull SlotAddress getSlotAddress() {
+    default SlotAddress getSlotAddress() {
         return SlotAddress.fixed(getSlotIndex());
     }
 
-    default boolean acceptsAction(@NotNull ContainerAction action) {
+    default boolean acceptsAction(ContainerAction action) {
         return action.isClick();
     }
 
@@ -90,7 +91,7 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
     }
 
     @Override
-    default Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
+    default Result onClick(ItemStack stack, ContainerActionEvent.Pre event) {
         if (event.isDoubleClickBurst() || !acceptsAction(event.getAction())) {
             return Result.CANCELLED;
         }
@@ -101,11 +102,11 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
         ItemModifiers.retrigger(ScreenManager.getInstance().currentOrNull(), getSlotAddress());
     }
 
-    default @NotNull ItemStack resolveStack() {
+    default ItemStack resolveStack() {
         return resolveTemplate().create();
     }
 
-    default @NotNull ItemStackTemplate resolveTemplate() {
+    default ItemStackTemplate resolveTemplate() {
         return switch (getItemRef()) {
             case ItemRef.Direct(ItemStackTemplate template) -> template;
             case ItemRef.ById(var id) -> resolveId(id.get());
@@ -113,13 +114,13 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
         };
     }
 
-    private static @NotNull ItemStackTemplate resolveId(@NotNull String rawId) {
+    private static ItemStackTemplate resolveId(String rawId) {
         ItemStackTemplate resolved = ItemsRepo.resolveTemplate(rawId);
 
         return resolved != null ? resolved : DEFAULT_TEMPLATE;
     }
 
-    private static <S> @NotNull ItemStackTemplate resolveStatefulTemplate(@NotNull ItemRef.Stateful<S> stateful) {
+    private static <S> ItemStackTemplate resolveStatefulTemplate(ItemRef.Stateful<S> stateful) {
         ItemStackTemplate resolved = stateful.source()
                 .map(source -> switch (source) {
                     case ItemRef.Direct(ItemStackTemplate template) -> template;

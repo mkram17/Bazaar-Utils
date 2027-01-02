@@ -17,11 +17,11 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
 import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -34,24 +34,25 @@ import java.util.stream.Collectors;
  * have passed their 7-day Hypixel expiry timestamp to {@link OrderStatus.Expired},
  * withdrawing their unfilled remainder from the order book.
  */
+@NullMarked
 @DataSource
 public final class OrderExpiryDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderExpiryDataSource.class);
 
-    private final @NotNull LongSupplier clock;
+    private final LongSupplier clock;
 
     public OrderExpiryDataSource() {
         this(System::currentTimeMillis);
     }
 
-    OrderExpiryDataSource(@NotNull LongSupplier clock) {
+    OrderExpiryDataSource(LongSupplier clock) {
         this.clock = clock;
     }
 
     @Subscription
     @OnlyOnSkyBlock
     @TimePassed(duration = "1m")
-    private void onTick(@NotNull TickEvent ignored) {
+    private void onTick(TickEvent ignored) {
         var origin = new BazaarDataOrigin.OrderExpired(clock.getAsLong());
         var changedProducts = new LinkedHashSet<String>();
 

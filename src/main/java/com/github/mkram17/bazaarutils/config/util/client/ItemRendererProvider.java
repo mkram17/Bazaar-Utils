@@ -6,7 +6,9 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigUI;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
 public final class ItemRendererProvider implements OnModuleInit {
     @Override

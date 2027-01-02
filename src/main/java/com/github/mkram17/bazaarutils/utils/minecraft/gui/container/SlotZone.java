@@ -3,8 +3,8 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 
@@ -12,6 +12,7 @@ import java.util.EnumSet;
  * Structural zone targeted by a container interaction or item modifier, distinguishing top
  * container slots, player inventory subdivisions, outside-window clicks, and dead GUI border clicks.
  */
+@NullMarked
 public enum SlotZone {
     TOP_CONTAINER,
     PLAYER_MAIN,
@@ -40,7 +41,7 @@ public enum SlotZone {
         return this != OUTSIDE && this != BORDER;
     }
 
-    public static @NotNull SlotZone ofPlayerInventoryIndex(int containerSlot) {
+    public static SlotZone ofPlayerInventoryIndex(int containerSlot) {
         if (containerSlot >= 0 && containerSlot <= 8) return PLAYER_HOTBAR;
         if (containerSlot >= 9 && containerSlot <= 35) return PLAYER_MAIN;
         if (containerSlot >= 36 && containerSlot <= 39) return PLAYER_ARMOR;
@@ -48,7 +49,7 @@ public enum SlotZone {
         return BORDER;
     }
 
-    public static @NotNull SlotZone of(@Nullable Slot slot, int slotId) {
+    public static SlotZone of(@Nullable Slot slot, int slotId) {
         if (slot == null) {
             return slotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE ? OUTSIDE : BORDER;
         }

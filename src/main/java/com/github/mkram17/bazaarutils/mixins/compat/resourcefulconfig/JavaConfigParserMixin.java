@@ -13,8 +13,8 @@ import com.teamresourceful.resourcefulconfig.common.loader.entries.ParsedObserva
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -25,6 +25,7 @@ import java.util.Optional;
  * parse pass for element types that discard their {@link Field} ({@link ParsedSeparator},
  * {@link ParsedButtonElement}, and {@link ParsedObservableEntry}).
  */
+@NullMarked
 @Mixin(value = JavaConfigParser.class, remap = false)
 public abstract class JavaConfigParserMixin {
 
@@ -36,7 +37,7 @@ public abstract class JavaConfigParserMixin {
     private static final ScopedValue<Object> bazaarutils$objectScope = ScopedValue.newInstance();
 
     @WrapMethod(method = "populateObjectEntryElements")
-    private static void bazaarutils$wrapObjectScope(@NotNull Object instance, @NotNull List<ResourcefulConfigElement> elements, @NotNull Operation<Void> original) {
+    private static void bazaarutils$wrapObjectScope(Object instance, List<ResourcefulConfigElement> elements, Operation<Void> original) {
         ScopedValue.where(bazaarutils$objectScope, instance)
                 .run(() -> original.call(instance, elements));
     }
@@ -52,7 +53,7 @@ public abstract class JavaConfigParserMixin {
                     target = "Lcom/teamresourceful/resourcefulconfig/common/loader/elements/ParsedSeparator;of(Ljava/lang/reflect/Field;)Lcom/teamresourceful/resourcefulconfig/common/loader/elements/ParsedSeparator;"
             )
     )
-    private static @NotNull ParsedSeparator bazaarutils$captureObjectSeparator(@NotNull Field field, @NotNull Operation<ParsedSeparator> original) {
+    private static ParsedSeparator bazaarutils$captureObjectSeparator(Field field, Operation<ParsedSeparator> original) {
         ParsedSeparator separator = original.call(field);
         ConfigElementFieldStore.put(separator, field, bazaarutils$currentObjectOwner());
 
@@ -70,7 +71,7 @@ public abstract class JavaConfigParserMixin {
                     target = "Lcom/teamresourceful/resourcefulconfig/common/loader/elements/ParsedSeparator;of(Ljava/lang/reflect/Field;)Lcom/teamresourceful/resourcefulconfig/common/loader/elements/ParsedSeparator;"
             )
     )
-    private static @NotNull ParsedSeparator bazaarutils$captureStaticSeparator(@NotNull Field field, @NotNull Operation<ParsedSeparator> original) {
+    private static ParsedSeparator bazaarutils$captureStaticSeparator(Field field, Operation<ParsedSeparator> original) {
         ParsedSeparator separator = original.call(field);
         ConfigElementFieldStore.put(separator, field, Optional.empty());
 
@@ -85,7 +86,7 @@ public abstract class JavaConfigParserMixin {
                     target = "Lcom/teamresourceful/resourcefulconfig/common/loader/elements/ParsedButtonElement;of(Ljava/lang/reflect/Field;)Lcom/teamresourceful/resourcefulconfig/common/loader/elements/ParsedButtonElement;"
             )
     )
-    private static @NotNull ParsedButtonElement bazaarutils$captureStaticButton(@NotNull Field field, @NotNull Operation<ParsedButtonElement> original) {
+    private static ParsedButtonElement bazaarutils$captureStaticButton(Field field, Operation<ParsedButtonElement> original) {
         ParsedButtonElement button = original.call(field);
         ConfigElementFieldStore.put(button, field, Optional.empty());
 
@@ -100,11 +101,11 @@ public abstract class JavaConfigParserMixin {
                     target = "Lcom/teamresourceful/resourcefulconfig/common/loader/entries/ParsedObservableEntry;of(Lcom/teamresourceful/resourcefulconfig/api/types/options/EntryType;Ljava/lang/reflect/Field;Ljava/lang/Object;)Lcom/teamresourceful/resourcefulconfig/common/loader/entries/ParsedObservableEntry;"
             )
     )
-    private static @NotNull ParsedObservableEntry bazaarutils$captureObjectObservable(
-            @NotNull EntryType type,
-            @NotNull Field field,
+    private static ParsedObservableEntry bazaarutils$captureObjectObservable(
+            EntryType type,
+            Field field,
             @Nullable Object instance,
-            @NotNull Operation<ParsedObservableEntry> original
+            Operation<ParsedObservableEntry> original
     ) {
         ParsedObservableEntry entry = original.call(type, field, instance);
         Optional<Object> owner = Optional.ofNullable(instance);
@@ -121,11 +122,11 @@ public abstract class JavaConfigParserMixin {
                     target = "Lcom/teamresourceful/resourcefulconfig/common/loader/entries/ParsedObservableEntry;of(Lcom/teamresourceful/resourcefulconfig/api/types/options/EntryType;Ljava/lang/reflect/Field;Ljava/lang/Object;)Lcom/teamresourceful/resourcefulconfig/common/loader/entries/ParsedObservableEntry;"
             )
     )
-    private static @NotNull ParsedObservableEntry bazaarutils$captureStaticObservable(
-            @NotNull EntryType type,
-            @NotNull Field field,
-            @NotNull Object instance,
-            @NotNull Operation<ParsedObservableEntry> original
+    private static ParsedObservableEntry bazaarutils$captureStaticObservable(
+            EntryType type,
+            Field field,
+            Object instance,
+            Operation<ParsedObservableEntry> original
     ) {
         ParsedObservableEntry entry = original.call(type, field, instance);
         ConfigElementFieldStore.put(entry, field, Optional.empty());
@@ -134,7 +135,7 @@ public abstract class JavaConfigParserMixin {
     }
 
     @Unique
-    private static @NotNull Optional<Object> bazaarutils$currentObjectOwner() {
+    private static Optional<Object> bazaarutils$currentObjectOwner() {
         return bazaarutils$objectScope.isBound()
                 ? Optional.ofNullable(bazaarutils$objectScope.get())
                 : Optional.empty();

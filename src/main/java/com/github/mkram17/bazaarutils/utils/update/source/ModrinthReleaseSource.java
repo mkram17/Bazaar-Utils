@@ -10,8 +10,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.SemanticVersion;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -27,6 +27,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Primary update source backed by Modrinth API v2.
  */
+@NullMarked
 @UpdateReleaseSource.UpdateSource(priority = Priority.HIGH)
 public final class ModrinthReleaseSource implements UpdateReleaseSource {
     public static final String PROJECT_ID = "c4u7nzUZ";
@@ -35,19 +36,19 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
     private static final String API_BASE = "https://api.modrinth.com/v2/project/" + PROJECT_ID + "/version";
     private static final String PAGE_BASE = "https://modrinth.com/mod/" + PROJECT_SLUG + "/version/";
 
-    private final @NotNull UpdateHttpClient httpClient;
+    private final UpdateHttpClient httpClient;
 
-    public ModrinthReleaseSource(@NotNull UpdateHttpClient httpClient) {
+    public ModrinthReleaseSource(UpdateHttpClient httpClient) {
         this.httpClient = httpClient;
     }
 
     @Override
-    public @NotNull UpdateRelease.SourceId id() {
+    public UpdateRelease.SourceId id() {
         return UpdateRelease.SourceId.MODRINTH;
     }
 
     @Override
-    public @NotNull CompletableFuture<List<UpdateRelease>> fetchReleases(@NotNull SemanticVersion minecraftVersion) {
+    public CompletableFuture<List<UpdateRelease>> fetchReleases(SemanticVersion minecraftVersion) {
         String loadersParam = URLEncoder.encode("[\"fabric\"]", StandardCharsets.UTF_8);
         String gameVersionsParam = URLEncoder.encode(
                 "[\"" + minecraftVersion.getFriendlyString() + "\"]",
@@ -62,7 +63,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
                 .thenApply(ModrinthReleaseSource::parseReleases);
     }
 
-    static @NotNull List<UpdateRelease> parseReleases(@NotNull String json) {
+    static List<UpdateRelease> parseReleases(String json) {
         JsonElement root = JsonParser.parseString(json);
         if (!root.isJsonArray()) {
             return List.of();
@@ -80,7 +81,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
 
     // ── Internal Helpers ──────────────────────────────────────────────────
 
-    private static @NotNull Optional<UpdateRelease> parseSingleRelease(@NotNull JsonObject obj) {
+    private static Optional<UpdateRelease> parseSingleRelease(JsonObject obj) {
         String id = getString(obj, "id");
         String versionNumber = getString(obj, "version_number");
         if (id == null || id.isBlank() || versionNumber == null || versionNumber.isBlank()) {
@@ -122,7 +123,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         ));
     }
 
-    private static @NotNull Set<SemanticVersion> parseGameVersions(@NotNull JsonObject obj) {
+    private static Set<SemanticVersion> parseGameVersions(JsonObject obj) {
         if (!obj.has("game_versions") || !obj.get("game_versions").isJsonArray()) {
             return Set.of();
         }
@@ -135,7 +136,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         return versions;
     }
 
-    private static @Nullable UpdateRelease.Artifact parsePrimaryArtifact(@NotNull JsonObject obj) {
+    private static UpdateRelease.@Nullable Artifact parsePrimaryArtifact(JsonObject obj) {
         if (!obj.has("files") || !obj.get("files").isJsonArray()) {
             return null;
         }
@@ -149,7 +150,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
             JsonObject file = element.getAsJsonObject();
             String fileName = getString(file, "filename");
             String url = getString(file, "url");
-            if (!VersionSupport.isPrimaryModJar(fileName) || url == null || url.isBlank()) {
+            if (fileName == null || !VersionSupport.isPrimaryModJar(fileName) || url == null || url.isBlank()) {
                 continue;
             }
             boolean isPrimary = file.has("primary")
@@ -171,10 +172,10 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         return (fileName != null && url != null) ? toArtifact(fallback, fileName, url) : null;
     }
 
-    private static @Nullable UpdateRelease.Artifact toArtifact(
-            @NotNull JsonObject file,
-            @NotNull String fileName,
-            @NotNull String url
+    private static UpdateRelease.@Nullable Artifact toArtifact(
+            JsonObject file,
+            String fileName,
+            String url
     ) {
         URI downloadUri = parseUri(url);
         if (downloadUri == null) {
@@ -200,14 +201,14 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         return new UpdateRelease.Artifact(fileName.trim(), downloadUri, digest, size);
     }
 
-    private static @Nullable String getString(@NotNull JsonObject obj, @NotNull String key) {
+    private static @Nullable String getString(JsonObject obj, String key) {
         if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) {
             return null;
         }
         return obj.get(key).getAsString();
     }
 
-    private static @Nullable URI parseUri(@NotNull String raw) {
+    private static @Nullable URI parseUri(String raw) {
         try {
             return URI.create(raw);
         } catch (IllegalArgumentException ignored) {

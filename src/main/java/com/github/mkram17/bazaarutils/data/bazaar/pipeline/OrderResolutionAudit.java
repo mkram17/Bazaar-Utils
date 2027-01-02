@@ -15,8 +15,8 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
@@ -28,6 +28,7 @@ import java.util.function.LongSupplier;
 /**
  * Bounded post-commit audit trail of recent order resolution transitions across screen and chat data sources.
  */
+@NullMarked
 public final class OrderResolutionAudit {
     public static final int CAPACITY = 20;
 
@@ -35,7 +36,7 @@ public final class OrderResolutionAudit {
     private static final OrderResolutionAudit DEFAULT = new OrderResolutionAudit();
     private static final ScopedValue<OrderResolutionAudit> SCOPED = ScopedValue.newInstance();
 
-    private static @NotNull OrderResolutionAudit current() {
+    private static OrderResolutionAudit current() {
         return SCOPED.orElse(DEFAULT);
     }
 
@@ -47,7 +48,7 @@ public final class OrderResolutionAudit {
         this(CAPACITY, System::currentTimeMillis);
     }
 
-    public OrderResolutionAudit(int capacity, @NotNull LongSupplier clock) {
+    public OrderResolutionAudit(int capacity, LongSupplier clock) {
         this.capacity = capacity;
         this.history = new BoundedHistory<>(capacity);
         this.clock = clock;
@@ -55,49 +56,49 @@ public final class OrderResolutionAudit {
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    public static <T, X extends Throwable> @NotNull T callWith(
-            @NotNull OrderResolutionAudit audit,
-            @NotNull ScopedValue.CallableOp<T, X> op
+    public static <T, X extends Throwable> T callWith(
+            OrderResolutionAudit audit,
+            ScopedValue.CallableOp<T, X> op
     ) throws X {
         return ScopedValue.where(SCOPED, audit).call(op);
     }
 
-    public static void runWith(@NotNull OrderResolutionAudit audit, @NotNull Runnable action) {
+    public static void runWith(OrderResolutionAudit audit, Runnable action) {
         ScopedValue.where(SCOPED, audit).run(action);
     }
 
-    public static @NotNull Batch newBatch() {
+    public static Batch newBatch() {
         return current().createBatch();
     }
 
     public static void record(
-            @NotNull ProfileKey key,
-            @NotNull Class<?> source,
-            @NotNull String summary,
-            @NotNull String path,
-            @NotNull Order order
+            ProfileKey key,
+            Class<?> source,
+            String summary,
+            String path,
+            Order order
     ) {
         current().recordEntry(key, source, summary, path, order);
     }
 
     public static void recordFlip(
-            @NotNull ProfileKey key,
-            @NotNull Class<?> source,
-            @NotNull String summary,
-            @NotNull String path,
-            @NotNull Order buyAfter,
-            @NotNull Order newSell
+            ProfileKey key,
+            Class<?> source,
+            String summary,
+            String path,
+            Order buyAfter,
+            Order newSell
     ) {
         current().recordFlipEntry(key, source, summary, path, buyAfter, newSell);
     }
 
-    public static @NotNull List<Entry> recent() {
+    public static List<Entry> recent() {
         return current().recentEntries();
     }
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
-    public static final @NotNull DebugDumpTopic TOPIC =
+    public static final DebugDumpTopic TOPIC =
             DebugDumpTopic.of("orders/resolution", "Order Resolution & Synthesis");
 
     @DebugDump
@@ -119,27 +120,27 @@ public final class OrderResolutionAudit {
 
     // ── Internal Operations ───────────────────────────────────────────────────
 
-    @NotNull Batch createBatch() {
+    Batch createBatch() {
         return new Batch();
     }
 
     void recordEntry(
-            @NotNull ProfileKey key,
-            @NotNull Class<?> source,
-            @NotNull String summary,
-            @NotNull String path,
-            @NotNull Order order
+            ProfileKey key,
+            Class<?> source,
+            String summary,
+            String path,
+            Order order
     ) {
         record(new Entry(clock.getAsLong(), key.profileName(), source.getSimpleName(), summary, path, order, null));
     }
 
     void recordFlipEntry(
-            @NotNull ProfileKey key,
-            @NotNull Class<?> source,
-            @NotNull String summary,
-            @NotNull String path,
-            @NotNull Order buyAfter,
-            @NotNull Order newSell
+            ProfileKey key,
+            Class<?> source,
+            String summary,
+            String path,
+            Order buyAfter,
+            Order newSell
     ) {
         record(new Entry(clock.getAsLong(), key.profileName(), source.getSimpleName(), summary, path, buyAfter, newSell));
     }
@@ -148,7 +149,7 @@ public final class OrderResolutionAudit {
         history.clear();
     }
 
-    public @NotNull List<Entry> recentEntries() {
+    public List<Entry> recentEntries() {
         return history.snapshot();
     }
 
@@ -160,7 +161,7 @@ public final class OrderResolutionAudit {
         }
     }
 
-    private void record(@NotNull Entry entry) {
+    private void record(Entry entry) {
         history.record(entry);
         if (entry.secondaryOrder() != null) {
             LOG.info("[{}] {} ({}) — {}: {} → {}",
@@ -177,27 +178,27 @@ public final class OrderResolutionAudit {
     @BazaarUtilsModule(priority = Priority.HIGH)
     public static final class Listener {
         @Subscription(priority = Priority.FIRST)
-        private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+        private void onProfileChange(ProfileChangeEvent ignored) {
             current().clearOnProfileChange();
         }
     }
 
     public record Entry(
             long timestampMs,
-            @NotNull String profileName,
-            @NotNull String source,
-            @NotNull String summary,
-            @NotNull String path,
+            String profileName,
+            String source,
+            String summary,
+            String path,
             @Nullable Order order,
             @Nullable Order secondaryOrder
     ) implements Debuggable.Item {
         @Override
-        public @NotNull Object debugHeader() {
+        public Object debugHeader() {
             return "[%s] %s -> %s".formatted(TimeUtil.formatTimestampWithAge(timestampMs), source, summary);
         }
 
         @Override
-        public void writeDebug(@NotNull DebugBuilder item) {
+        public void writeDebug(DebugBuilder item) {
             item.field("profile", profileName)
                     .field("path", path);
             if (order != null) {
@@ -217,22 +218,22 @@ public final class OrderResolutionAudit {
         private Batch() {}
 
         public void record(
-                @NotNull ProfileKey key,
-                @NotNull Class<?> source,
-                @NotNull String summary,
-                @NotNull String path,
-                @NotNull Order order
+                ProfileKey key,
+                Class<?> source,
+                String summary,
+                String path,
+                Order order
         ) {
             pending.add(new Pending(key, source, summary, path, order, null));
         }
 
         public void recordFlip(
-                @NotNull ProfileKey key,
-                @NotNull Class<?> source,
-                @NotNull String summary,
-                @NotNull String path,
-                @NotNull Order buyAfter,
-                @NotNull Order newSell
+                ProfileKey key,
+                Class<?> source,
+                String summary,
+                String path,
+                Order buyAfter,
+                Order newSell
         ) {
             pending.add(new Pending(key, source, summary, path, buyAfter, newSell));
         }
@@ -254,11 +255,11 @@ public final class OrderResolutionAudit {
         }
 
         private record Pending(
-                @NotNull ProfileKey key,
-                @NotNull Class<?> source,
-                @NotNull String summary,
-                @NotNull String path,
-                @NotNull Order order,
+                ProfileKey key,
+                Class<?> source,
+                String summary,
+                String path,
+                Order order,
                 @Nullable Order secondaryOrder
         ) {}
     }

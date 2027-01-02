@@ -8,13 +8,14 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * A square GUI sprite with a label beside it, the label centred against the sprite's height.
  *
  * <p>Non-interactive; it exists to be positioned and drawn, not clicked.
  */
+@NullMarked
 public class LogoDisplayWidget extends AbstractWidget implements BazaarUtilsWidget {
     private static final int GAP = 4;
 
@@ -31,7 +32,7 @@ public class LogoDisplayWidget extends AbstractWidget implements BazaarUtilsWidg
     }
 
     @Override
-    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         Font textRenderer = Minecraft.getInstance().font;
 
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, this.getX(), this.getY(), spriteSize, spriteSize);

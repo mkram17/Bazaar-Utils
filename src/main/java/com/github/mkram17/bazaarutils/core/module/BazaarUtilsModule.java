@@ -17,8 +17,8 @@ import java.lang.annotation.Target;
  */
 @NullMarked
 @BazaarUtilsBinding
-@Retention(RetentionPolicy.CLASS)
 @Target(ElementType.TYPE)
+@Retention(RetentionPolicy.CLASS)
 public @interface BazaarUtilsModule {
     InitPhase phase() default InitPhase.MAIN;
 

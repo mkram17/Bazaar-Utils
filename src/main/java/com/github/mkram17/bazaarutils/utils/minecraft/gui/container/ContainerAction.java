@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Lossless algebraic representation of a Minecraft container interaction packet payload
@@ -13,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
  * Every valid vanilla {@code (ContainerInput, button)} pair round-trips losslessly through
  * {@link #fromVanilla(ContainerInput, int)} and ({@link #containerInput()}, {@link #buttonNum()}).
  */
+@NullMarked
 public sealed interface ContainerAction
         permits ContainerAction.Click,
         ContainerAction.Swap,
@@ -105,9 +106,9 @@ public sealed interface ContainerAction
         }
     }
 
-    record Click(@NotNull MouseButton button, boolean shift) implements ContainerAction {
+    record Click(MouseButton button, boolean shift) implements ContainerAction {
         @Override
-        public @NotNull ContainerInput containerInput() {
+        public ContainerInput containerInput() {
             return shift ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP;
         }
 
@@ -117,9 +118,9 @@ public sealed interface ContainerAction
         }
     }
 
-    record Swap(@NotNull SwapTarget target) implements ContainerAction {
+    record Swap(SwapTarget target) implements ContainerAction {
         @Override
-        public @NotNull ContainerInput containerInput() {
+        public ContainerInput containerInput() {
             return ContainerInput.SWAP;
         }
 
@@ -131,7 +132,7 @@ public sealed interface ContainerAction
 
     record Drop(boolean fullStack) implements ContainerAction {
         @Override
-        public @NotNull ContainerInput containerInput() {
+        public ContainerInput containerInput() {
             return ContainerInput.THROW;
         }
 
@@ -147,7 +148,7 @@ public sealed interface ContainerAction
         }
 
         @Override
-        public @NotNull ContainerInput containerInput() {
+        public ContainerInput containerInput() {
             return ContainerInput.CLONE;
         }
 
@@ -159,7 +160,7 @@ public sealed interface ContainerAction
 
     record PickupAll(boolean reverse) implements ContainerAction {
         @Override
-        public @NotNull ContainerInput containerInput() {
+        public ContainerInput containerInput() {
             return ContainerInput.PICKUP_ALL;
         }
 
@@ -169,9 +170,9 @@ public sealed interface ContainerAction
         }
     }
 
-    record QuickCraft(@NotNull DragPhase phase, @NotNull DragMode mode) implements ContainerAction {
+    record QuickCraft(DragPhase phase, DragMode mode) implements ContainerAction {
         @Override
-        public @NotNull ContainerInput containerInput() {
+        public ContainerInput containerInput() {
             return ContainerInput.QUICK_CRAFT;
         }
 
@@ -182,9 +183,9 @@ public sealed interface ContainerAction
     }
 
     /** Lossless fallback for non-standard/modded button codes on any {@link ContainerInput}. */
-    record Raw(@NotNull ContainerInput input, int button) implements ContainerAction {
+    record Raw(ContainerInput input, int button) implements ContainerAction {
         @Override
-        public @NotNull ContainerInput containerInput() {
+        public ContainerInput containerInput() {
             return input;
         }
 
@@ -194,7 +195,7 @@ public sealed interface ContainerAction
         }
     }
 
-    @NotNull ContainerInput containerInput();
+    ContainerInput containerInput();
 
     int buttonNum();
 
@@ -238,7 +239,7 @@ public sealed interface ContainerAction
         return this instanceof Swap || this instanceof Drop;
     }
 
-    static @NotNull ContainerAction fromVanilla(@NotNull ContainerInput input, int button) {
+    static ContainerAction fromVanilla(ContainerInput input, int button) {
         return switch (input) {
             case PICKUP -> switch (button) {
                 case 0 -> LEFT;

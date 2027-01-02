@@ -19,7 +19,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,11 +38,12 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Manages the lifecycle of the locally-cached bazaar-resources.json file.
  */
+@NullMarked
 @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
 public final class BazaarConversionsUpdater implements OnModuleInit {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarConversionsUpdater.class);
 
-    private static final @NotNull ErrorSource.Scope ERRORS = ErrorSource.scope("data/conversions/updater");
+    private static final ErrorSource.Scope ERRORS = ErrorSource.scope("data/conversions/updater");
 
     @DeveloperTool
     public static final DebugToggle DISABLE_AUTO_UPDATES = DeveloperTools.toggle(
@@ -101,7 +102,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
      * @param manual {@code true} when triggered by the player (e.g. {@code /bu updateresources});
      *               shows chat feedback and errors. {@code false} for the silent startup check.
      */
-    public static @NotNull CompletableFuture<Void> checkForUpdates(boolean manual) {
+    public static CompletableFuture<Void> checkForUpdates(boolean manual) {
         return CompletableFuture.runAsync(() -> {
             try {
                 URL url = new URI(GITHUB_API_URL).toURL();
@@ -155,7 +156,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
         });
     }
 
-    private static void copyBundledIfMissing(@NotNull Optional<byte[]> bundled) throws IOException {
+    private static void copyBundledIfMissing(Optional<byte[]> bundled) throws IOException {
         if (Files.exists(LOCAL_RESOURCES_PATH)) return;
         LOG.info("Local resources file not found — copying from bundled resources");
 
@@ -173,7 +174,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
         }
     }
 
-    private static void downloadAndReplace(@NotNull String downloadUrl, @NotNull String latestSha, boolean manual) {
+    private static void downloadAndReplace(String downloadUrl, String latestSha, boolean manual) {
         Path tempPath = LOCAL_RESOURCES_PATH.resolveSibling("bazaar-resources.json.tmp");
 
         try (InputStream in = new URI(downloadUrl).toURL().openStream()) {
@@ -223,7 +224,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
      *
      * @return parsed {@link JsonObject}, never null (empty object as last resort)
      */
-    static @NotNull JsonObject readResourceJson() {
+    static JsonObject readResourceJson() {
         try {
             return JsonParser.parseString(Files.readString(LOCAL_RESOURCES_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (Exception exception) {
@@ -232,7 +233,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
 
         try {
             Minecraft client = Minecraft.getInstance();
-            Optional<byte[]> bundled = (client != null && client.isSameThread())
+            Optional<byte[]> bundled = client.isSameThread()
                     ? readBundledBytesOnClientThread(client)
                     : readBundledClasspathBytes();
 
@@ -251,7 +252,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
         return new JsonObject();
     }
 
-    private static @NotNull Optional<byte[]> readBundledBytesOnClientThread(@NotNull Minecraft client) throws IOException {
+    private static Optional<byte[]> readBundledBytesOnClientThread(Minecraft client) throws IOException {
         Optional<Resource> resource = client.getResourceManager().getResource(BUNDLED_RESOURCES_ID);
         if (resource.isEmpty()) return Optional.empty();
 
@@ -260,15 +261,15 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
         }
     }
 
-    private static @NotNull Optional<byte[]> readBundledClasspathBytes() throws IOException {
+    private static Optional<byte[]> readBundledClasspathBytes() throws IOException {
         try (InputStream in = BazaarConversionsUpdater.class.getResourceAsStream(BUNDLED_CLASSPATH)) {
             return in != null ? Optional.of(in.readAllBytes()) : Optional.empty();
         }
     }
 
-    private static void scheduleMetadataSave(@NotNull String resourcesSha) {
+    private static void scheduleMetadataSave(String resourcesSha) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null || client.isSameThread()) {
+        if (client.isSameThread()) {
             MetadataConfig.RESOURCES_SHA = resourcesSha;
             ConfigUtil.scheduleConfigSave();
         } else {

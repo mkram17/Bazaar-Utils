@@ -13,8 +13,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.features.notification.NotificationEngine;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.List;
@@ -23,6 +23,7 @@ import java.util.List;
  * Bridges Bazaar order lifecycle & position events into {@link NotificationEngine}
  * using order-scoped filters and rules configured in {@link NotificationsConfig}.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class OrderNotificationHandler implements ToggleableFeature {
 
@@ -35,34 +36,34 @@ public final class OrderNotificationHandler implements ToggleableFeature {
 
     @Subscription
     @OnlyWhenEnabled
-    public void onOrderPosition(@NotNull UserOrderPositionEvent event) {
+    public void onOrderPosition(UserOrderPositionEvent event) {
         Order order = event.getOrder();
         ProfileKey profileKey = event.getProfileKey();
         // Suppress initial observation alerts (no prior position to transition from).
         if (event.getPrevious() == null) {
-            LOG.trace("Suppressed initial position observation for {} (profile={})",
-                    order, profileKey.profileName());
+            LOG.trace("Suppressed initial position observation for {} (profile={})", order, profileKey.profileName());
+
             return;
         }
         if (NotificationsConfig.ORDER_IGNORE_COOP_PEERS && order.attribution().isConfirmedPeer()) {
-            LOG.trace("Ignored co-op peer position update for {} (profile={})",
-                    order, profileKey.profileName());
+            LOG.trace("Ignored co-op peer position update for {} (profile={})", order, profileKey.profileName());
+
             return;
         }
 
         List<OrderNotificationRule> rules = List.copyOf(NotificationsConfig.ORDER_NOTIFICATIONS);
         for (OrderNotificationRule rule : rules) {
-            if (rule == null || !rule.enabled || !rule.hasPositionTopic()) continue;
+            if (!rule.enabled || !rule.hasPositionTopic()) continue;
 
-            PricingPosition previousPosition = event.getPrevious().classify(rule.selfOutbid);
-            PricingPosition currentPosition = event.getCurrent().classify(rule.selfOutbid);
-            if (currentPosition == previousPosition) {
-                LOG.trace("Ignored unchanged position {} for {} under rule '{}' (profile={})",
-                        currentPosition, order, rule.ruleId(), profileKey.profileName());
+            PricingPosition previous = event.getPrevious().classify(rule.selfOutbid);
+            PricingPosition current = event.getCurrent().classify(rule.selfOutbid);
+            if (current == previous) {
+                LOG.trace("Ignored unchanged position {} for {} under rule '{}' (profile={})", current, order, rule.ruleId(), profileKey.profileName());
+
                 continue;
             }
 
-            OrderNotificationTopic topic = OrderNotificationTopic.fromPosition(currentPosition);
+            OrderNotificationTopic topic = OrderNotificationTopic.fromPosition(current);
             NotificationEngine.evict(OrderNotificationSubject.class, order.id(), rule.ruleId()::equals, topic::supersedes);
 
             if (!rule.appliesToTopic(topic)) continue;
@@ -72,25 +73,25 @@ public final class OrderNotificationHandler implements ToggleableFeature {
 
     @Subscription
     @OnlyWhenEnabled
-    public void onOrderFilled(@NotNull UserOrderEvent.Filled event) {
+    public void onOrderFilled(UserOrderEvent.Filled event) {
         dispatchForEvent(OrderNotificationTopic.FILLED, event.getOrder(), event.getProfileKey(), 0);
     }
 
     @Subscription
     @OnlyWhenEnabled
-    public void onOrderPartiallyFilled(@NotNull UserOrderEvent.PartiallyFilled event) {
+    public void onOrderPartiallyFilled(UserOrderEvent.PartiallyFilled event) {
         dispatchForEvent(OrderNotificationTopic.PARTIALLY_FILLED, event.getOrder(), event.getProfileKey(), event.getFilledDelta());
     }
 
     @Subscription
     @OnlyWhenEnabled
-    public void onOrderExpired(@NotNull UserOrderEvent.Expired event) {
+    public void onOrderExpired(UserOrderEvent.Expired event) {
         dispatchForEvent(OrderNotificationTopic.EXPIRED, event.getOrder(), event.getProfileKey(), 0);
     }
 
     @Subscription
     @OnlyWhenEnabled
-    public void onOrderCancelled(@NotNull UserOrderEvent.Cancelled event) {
+    public void onOrderCancelled(UserOrderEvent.Cancelled event) {
         NotificationEngine.evict(
                 OrderNotificationSubject.class,
                 event.getOrder().id(),
@@ -100,7 +101,7 @@ public final class OrderNotificationHandler implements ToggleableFeature {
 
     @Subscription
     @OnlyWhenEnabled
-    public void onOrderClaimed(@NotNull UserOrderEvent.Claimed event) {
+    public void onOrderClaimed(UserOrderEvent.Claimed event) {
         if (!event.getOrder().isTerminal()) {
             return;
         }
@@ -113,7 +114,7 @@ public final class OrderNotificationHandler implements ToggleableFeature {
 
     @Subscription
     @OnlyWhenEnabled
-    public void onOrderFlipped(@NotNull UserOrderEvent.Flipped event) {
+    public void onOrderFlipped(UserOrderEvent.Flipped event) {
         NotificationEngine.evict(
                 OrderNotificationSubject.class,
                 event.getOrder().id(),
@@ -122,13 +123,14 @@ public final class OrderNotificationHandler implements ToggleableFeature {
     }
 
     private static void dispatchForEvent(
-            @NotNull OrderNotificationTopic topic,
-            @NotNull Order order,
-            @NotNull ProfileKey profileKey,
+            OrderNotificationTopic topic,
+            Order order,
+            ProfileKey profileKey,
             int filledDelta
     ) {
         if (NotificationsConfig.ORDER_IGNORE_COOP_PEERS && order.attribution().isConfirmedPeer()) {
             LOG.trace("Ignored co-op peer {} for {} (profile={})", topic, order, profileKey.profileName());
+
             return;
         }
 
@@ -149,10 +151,10 @@ public final class OrderNotificationHandler implements ToggleableFeature {
     }
 
     private static void submitForRule(
-            @NotNull OrderNotificationRule rule,
-            @NotNull OrderNotificationTopic topic,
-            @NotNull Order order,
-            @NotNull ProfileKey profileKey,
+            OrderNotificationRule rule,
+            OrderNotificationTopic topic,
+            Order order,
+            ProfileKey profileKey,
             int filledDelta
     ) {
         NotificationRoute route = rule.toRoute(topic);
@@ -173,7 +175,7 @@ public final class OrderNotificationHandler implements ToggleableFeature {
 
     static boolean isRuleEligible(
             @Nullable OrderNotificationRule rule,
-            @NotNull OrderNotificationTopic topic
+            OrderNotificationTopic topic
     ) {
         return rule != null && rule.enabled && rule.appliesToTopic(topic);
     }

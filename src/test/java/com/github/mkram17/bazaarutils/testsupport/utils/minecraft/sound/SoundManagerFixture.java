@@ -174,10 +174,6 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
         return weighed;
     }
 
-    public void detachSoundManager() {
-        lenient().when(client().getSoundManager()).thenReturn(null);
-    }
-
     // ── JUnit Callbacks ───────────────────────────────────────────────────
 
     @Override

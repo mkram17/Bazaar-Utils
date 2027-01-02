@@ -18,8 +18,8 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import lombok.Getter;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.Locale;
@@ -44,6 +44,7 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  * error to the player after {@code failureErrorThreshold} consecutive failures.
  * Consecutive identical snapshots are tracked; a warning fires at {@code staleWarningThreshold}.
  */
+@NullMarked
 @BazaarUtilsModule(priority = Priority.LOW)
 public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarApiFetcher.class);
@@ -73,12 +74,12 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     @Override
-    public void onClientStarted(@NotNull Minecraft client) {
+    public void onClientStarted(Minecraft client) {
         init();
     }
 
     @Override
-    public void onClientStopping(@NotNull Minecraft client) {
+    public void onClientStopping(Minecraft client) {
         stopping.set(true);
 
         synchronized (SCHED_LOCK) {
@@ -127,10 +128,10 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
-    public static final @NotNull DebugDumpTopic TOPIC =
+    public static final DebugDumpTopic TOPIC =
             DebugDumpTopic.of("data/api", "API & Market Poller");
 
-    private static final @NotNull ErrorSource.Scope ERRORS =
+    private static final ErrorSource.Scope ERRORS =
             ErrorSource.scope("data/book/remote/fetcher", TOPIC);
 
     @DebugDump
@@ -271,7 +272,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
                 });
     }
 
-    private static void handleFetchFailure(@NotNull String reason, @NotNull Throwable cause, boolean countFailures) {
+    private static void handleFetchFailure(String reason, Throwable cause, boolean countFailures) {
         if (stopping.get()) {
             return;
         }
@@ -303,7 +304,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         scheduleFetch(BazaarApiFetcherSettings.getFailureRetryMs());
     }
 
-    private static void handleSnapshotResult(@NotNull ApiSnapshotEvent event, long snapshotTs) {
+    private static void handleSnapshotResult(ApiSnapshotEvent event, long snapshotTs) {
         if (snapshotTs > lastSnapshotTs) {
             handleNewSnapshot(event, snapshotTs);
             return;
@@ -319,7 +320,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
                 TimeUtil.localTime(snapshotTs), TimeUtil.localTime(lastSnapshotTs));
     }
 
-    private static void handleNewSnapshot(@NotNull ApiSnapshotEvent event, long snapshotTs) {
+    private static void handleNewSnapshot(ApiSnapshotEvent event, long snapshotTs) {
         long previousSnapshotTs = lastSnapshotTs;
 
         lastSnapshotTs = snapshotTs;
@@ -379,5 +380,5 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
     // ── Internal Types ────────────────────────────────────────────────────────
 
-    private record FailureRecord(@NotNull String reason, long atMs) {}
+    private record FailureRecord(String reason, long atMs) {}
 }

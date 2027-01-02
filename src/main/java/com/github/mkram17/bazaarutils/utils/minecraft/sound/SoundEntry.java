@@ -3,8 +3,8 @@ package com.github.mkram17.bazaarutils.utils.minecraft.sound;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 
@@ -12,17 +12,18 @@ import java.util.Locale;
  * Pre-indexed descriptor for an available client sound, pairing its canonical {@link Identifier}
  * with its stripped display label, category metadata, optional vanilla/pack subtitle, and precomputed search text.
  */
+@NullMarked
 public record SoundEntry(
-        @NotNull Identifier id,
-        @NotNull String canonicalId,
-        @NotNull String displayLabel,
-        @NotNull String categoryKey,
-        @NotNull String categoryLabel,
-        @NotNull String shortLabel,
+        Identifier id,
+        String canonicalId,
+        String displayLabel,
+        String categoryKey,
+        String categoryLabel,
+        String shortLabel,
         @Nullable Component subtitle,
-        @NotNull String searchText
+        String searchText
 ) {
-    public static @NotNull SoundEntry of(@NotNull Identifier id, @Nullable Component subtitle) {
+    public static SoundEntry of(Identifier id, @Nullable Component subtitle) {
         String canonicalId = id.toString();
         boolean isVanilla = Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace());
         String path = id.getPath();
@@ -66,11 +67,11 @@ public record SoundEntry(
         );
     }
 
-    public boolean matchesQuery(@NotNull String normalizedQuery) {
+    public boolean matchesQuery(String normalizedQuery) {
         return normalizedQuery.isEmpty() || searchText.contains(normalizedQuery);
     }
 
-    private static @NotNull String formatCategoryLabel(@NotNull String rawKey) {
+    private static String formatCategoryLabel(String rawKey) {
         if ("ui".equalsIgnoreCase(rawKey)) return "UI";
 
         String[] parts = rawKey.split("[_-]+");

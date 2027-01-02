@@ -9,13 +9,14 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import lombok.Getter;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
 /**
  * 1:1 layouts for instant-transaction screens and their confirmations.
  */
+@NullMarked
 public final class InstantLayouts {
     private InstantLayouts() {}
 
@@ -47,19 +48,19 @@ public final class InstantLayouts {
         public static final Buy INSTANCE = new Buy();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(
+        private final List<SlotSpec> slots = List.of(
                 SMALL_PRESET, MEDIUM_PRESET, LARGE_PRESET, FILL_INVENTORY_SIGN, CUSTOM_AMOUNT, GO_BACK, CLOSE);
 
         @Getter
-        private final @NotNull SlotSpec signTriggerSpec = CUSTOM_AMOUNT;
+        private final SlotSpec signTriggerSpec = CUSTOM_AMOUNT;
 
         @Getter
-        private final @NotNull BazaarSignLayout signLayout = BuyCustomAmountSign.INSTANCE;
+        private final BazaarSignLayout signLayout = BuyCustomAmountSign.INSTANCE;
 
         private Buy() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.INSTANT_BUY;
         }
     }
@@ -68,12 +69,12 @@ public final class InstantLayouts {
         public static final BuyCustomAmountSign INSTANCE = new BuyCustomAmountSign();
 
         @Getter
-        private final @NotNull List<String> promptLines = List.of("", "^^^^^^^^^^^^^^^", "Enter amount", "to order");
+        private final List<String> promptLines = List.of("", "^^^^^^^^^^^^^^^", "Enter amount", "to order");
 
         private BuyCustomAmountSign() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.INSTANT_BUY_CUSTOM_AMOUNT_INPUT;
         }
     }
@@ -100,13 +101,13 @@ public final class InstantLayouts {
         public static final Sell INSTANCE = new Sell();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(
+        private final List<SlotSpec> slots = List.of(
                 SELL_STACK, SELL_HALF_INVENTORY, SELL_WHOLE_INVENTORY, GO_BACK, CLOSE);
 
         private Sell() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.INSTANT_SELL;
         }
     }
@@ -123,15 +124,15 @@ public final class InstantLayouts {
         public static final SellProductConfirm INSTANCE = new SellProductConfirm();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(CONFIRM, GO_BACK, CLOSE);
+        private final List<SlotSpec> slots = List.of(CONFIRM, GO_BACK, CLOSE);
 
         @Getter
-        private final @NotNull SlotSpec confirmSpec = CONFIRM;
+        private final SlotSpec confirmSpec = CONFIRM;
 
         private SellProductConfirm() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.INSTANT_SELL_PRODUCT_CONFIRMATION;
         }
     }
@@ -150,15 +151,15 @@ public final class InstantLayouts {
         public static final SellCatalogConfirm INSTANCE = new SellCatalogConfirm();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(CONFIRM, CANCEL);
+        private final List<SlotSpec> slots = List.of(CONFIRM, CANCEL);
 
         @Getter
-        private final @NotNull SlotSpec confirmSpec = CONFIRM;
+        private final SlotSpec confirmSpec = CONFIRM;
 
         private SellCatalogConfirm() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.INSTANT_SELL_CATALOG_CONFIRMATION;
         }
     }

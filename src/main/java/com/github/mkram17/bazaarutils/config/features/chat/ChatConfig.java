@@ -5,7 +5,9 @@ import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.features.chat.StashMessagesRemover;
 import com.github.mkram17.bazaarutils.features.chat.UselessBazaarNotificationsRemover;
 import com.teamresourceful.resourcefulconfig.api.annotations.*;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @Category(value = "chat_config")
 @ConfigInfo(
         title = "Chat Config",

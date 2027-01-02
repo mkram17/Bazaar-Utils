@@ -15,8 +15,8 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Multimaps;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
  * its own change and wants whatever fill inference that change reveals to reach every
  * other known position too.
  */
+@NullMarked
 public final class FillInference {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FillInference.class);
 
@@ -49,17 +50,17 @@ public final class FillInference {
     private FillInference() {}
 
     public record Result(
-            @NotNull Set<String> changedProducts,
-            @NotNull Map<ProfileKey, List<Order>> committedByProfile,
-            @NotNull List<UserOrderEvent> events,
-            @NotNull OrderResolutionAudit.Batch auditBatch
+            Set<String> changedProducts,
+            Map<ProfileKey, List<Order>> committedByProfile,
+            List<UserOrderEvent> events,
+            OrderResolutionAudit.Batch auditBatch
     ) {
-        public static @NotNull Result empty() {
+        public static Result empty() {
             return new Result(Set.of(), Map.of(), List.of(), OrderResolutionAudit.newBatch());
         }
 
         /** {@code key}'s post-write list from this pass, or {@code fallback} if this pass didn't touch {@code key}. */
-        public @NotNull List<Order> ordersOrElse(@NotNull ProfileKey key, @NotNull List<Order> fallback) {
+        public List<Order> ordersOrElse(ProfileKey key, List<Order> fallback) {
             return committedByProfile.getOrDefault(key, fallback);
         }
 
@@ -70,28 +71,28 @@ public final class FillInference {
         }
     }
 
-    public record ApplyResult(@NotNull List<Order> primaryOrders, @NotNull Result settled) {
-        public @NotNull List<Order> finalOrders(@NotNull ProfileKey key) {
+    public record ApplyResult(List<Order> primaryOrders, Result settled) {
+        public List<Order> finalOrders(ProfileKey key) {
             return settled.ordersOrElse(key, primaryOrders);
         }
     }
 
-    private record InferredFill(@NotNull Order before, int delta, @NotNull String branch) {}
+    private record InferredFill(Order before, int delta, String branch) {}
 
     /**
      * Infers fill progress from {@code outcomes} across every known profile's tracked
      * orders, persists whatever's found, and returns which products actually changed.
      */
-    public static @NotNull Result settle(
-            @NotNull Collection<BookMutation.MutationOutcome> outcomes,
-            @NotNull BazaarDataOrigin origin, @NotNull Eligibility eligibility) {
+    public static Result settle(
+            Collection<BookMutation.MutationOutcome> outcomes,
+            BazaarDataOrigin origin, Eligibility eligibility) {
         return settle(outcomes, origin, eligibility, null);
     }
 
-    private static @NotNull Result settle(
-            @NotNull Collection<BookMutation.MutationOutcome> outcomes,
-            @NotNull BazaarDataOrigin origin, @NotNull Eligibility eligibility,
-            @Nullable OrderResolutionAudit.Batch deferredAudit) {
+    private static Result settle(
+            Collection<BookMutation.MutationOutcome> outcomes,
+            BazaarDataOrigin origin, Eligibility eligibility,
+            OrderResolutionAudit.@Nullable Batch deferredAudit) {
         if (outcomes.isEmpty()) return Result.empty();
 
         var allKnown = UserOrdersStorage.allKnown();
@@ -150,9 +151,9 @@ public final class FillInference {
      * fill progress from {@code outcomes} across every known profile. Returns both
      * {@code key}'s direct primary write and the settlement {@link Result}.
      */
-    public static @NotNull ApplyResult applyAndSettle(
-            @NotNull ProfileKey key, @NotNull Collection<BookMutation.MutationOutcome> outcomes,
-            @NotNull BazaarDataOrigin.UserPositionEvent origin, @NotNull UserOrdersStorage.StorageOp operation) {
+    public static ApplyResult applyAndSettle(
+            ProfileKey key, Collection<BookMutation.MutationOutcome> outcomes,
+            BazaarDataOrigin.UserPositionEvent origin, UserOrdersStorage.StorageOp operation) {
         List<Order> primary = UserOrdersStorage.apply(key, operation);
         OrderResolutionAudit.Batch auditBatch = OrderResolutionAudit.newBatch();
         return new ApplyResult(primary, settle(outcomes, origin, Eligibility.SESSION, auditBatch));
@@ -166,16 +167,16 @@ public final class FillInference {
     @FunctionalInterface
     public interface Eligibility {
         boolean accepts(
-                @NotNull Order order,
-                @NotNull ProductData data,
-                @NotNull BookMutation.MutationOutcome outcome,
-                @NotNull BazaarDataOrigin origin);
+                Order order,
+                ProductData data,
+                BookMutation.MutationOutcome outcome,
+                BazaarDataOrigin origin);
 
-        default @NotNull List<Order> filter(
-                @NotNull List<Order> productOrders,
-                @NotNull ProductData data,
-                @NotNull BookMutation.MutationOutcome outcome,
-                @NotNull BazaarDataOrigin origin) {
+        default List<Order> filter(
+                List<Order> productOrders,
+                ProductData data,
+                BookMutation.MutationOutcome outcome,
+                BazaarDataOrigin origin) {
             return productOrders.stream()
                     .filter(order -> accepts(order, data, outcome, origin))
                     .toList();
@@ -184,7 +185,7 @@ public final class FillInference {
         Eligibility SESSION = (order, data, outcome, origin) ->
                 eligibleOrder(order, data, outcome, origin, TimeUtil.getModInitEpochMs());
 
-        static @NotNull Eligibility forSession(long sessionStart) {
+        static Eligibility forSession(long sessionStart) {
             return (order, data, outcome, origin) ->
                     eligibleOrder(order, data, outcome, origin, sessionStart);
         }
@@ -197,10 +198,10 @@ public final class FillInference {
          * (touched this session, or its level proven gone outright).
          */
         private static boolean eligibleOrder(
-                @NotNull Order order,
-                @NotNull ProductData data,
-                @NotNull BookMutation.MutationOutcome outcome,
-                @NotNull BazaarDataOrigin origin,
+                Order order,
+                ProductData data,
+                BookMutation.MutationOutcome outcome,
+                BazaarDataOrigin origin,
                 long sessionStart) {
             if (!order.productId().equals(data.getProductId())) return false;
             if (!order.isOpen() || !order.hasKnownPrice()) return false;
@@ -221,9 +222,9 @@ public final class FillInference {
 
     // ── Inference ────────────────────────────────────────────────────────────
 
-    private static @NotNull List<InferredFill> inferProduct(
-            @NotNull List<Order> productOrders, @NotNull Eligibility eligibility,
-            @NotNull BookMutation.MutationOutcome outcome, @NotNull BazaarDataOrigin origin) {
+    private static List<InferredFill> inferProduct(
+            List<Order> productOrders, Eligibility eligibility,
+            BookMutation.MutationOutcome outcome, BazaarDataOrigin origin) {
         var data = outcome.book();
         if (data == null) {
             LOG.debug("Fill inference skipped — mutation outcome carries no registered book");
@@ -252,9 +253,9 @@ public final class FillInference {
         return List.copyOf(result);
     }
 
-    private static @NotNull List<InferredFill> inferLevel(
-            @NotNull PriceGroup group, @NotNull List<Order> orders,
-            @NotNull BookMutation.MutationOutcome outcome) {
+    private static List<InferredFill> inferLevel(
+            PriceGroup group, List<Order> orders,
+            BookMutation.MutationOutcome outcome) {
         var sorted = orders.stream().sorted(Order.byFillPriority(group.type())).toList();
         var attributed = outcome.attributedAt(group);
 
@@ -272,8 +273,8 @@ public final class FillInference {
         };
     }
 
-    private static @NotNull List<InferredFill> inferVanished(
-            @NotNull PriceGroup group, @NotNull List<Order> sorted, @NotNull Set<UUID> attributed) {
+    private static List<InferredFill> inferVanished(
+            PriceGroup group, List<Order> sorted, Set<UUID> attributed) {
         Order sample = sorted.getFirst();
         long totalRemaining = sorted.stream().mapToLong(Order::unfilledAmount).sum();
         if (totalRemaining <= 0) {
@@ -303,9 +304,9 @@ public final class FillInference {
      * {@link #allocateFifo} so predicted fills reconcile directly to {@code level.totalVolume()}
      * without leaving a truncation-slack overhang.
      */
-    private static @NotNull List<InferredFill> inferVolumeDelta(
-            @NotNull PriceGroup group, @NotNull List<Order> sorted, @NotNull PriceLevel<?> level,
-            @NotNull Set<UUID> attributed) {
+    private static List<InferredFill> inferVolumeDelta(
+            PriceGroup group, List<Order> sorted, PriceLevel<?> level,
+            Set<UUID> attributed) {
         Order sample = sorted.getFirst();
         var expected = PriceLevel.Occupancy.foldMap(sorted, Order::occupancy);
         if (!level.isExclusivelyOccupiedBy(expected)) {
@@ -342,9 +343,9 @@ public final class FillInference {
      * leftover falls to one it does — so any unattributed shortfall belongs on a sibling
      * before it belongs back on an order this same batch already touched directly.
      */
-    private static @NotNull List<InferredFill> allocateFifo(
-            @NotNull List<Order> sortedByQueue, long totalDelta,
-            @NotNull Set<UUID> attributed, @NotNull String baseBranch) {
+    private static List<InferredFill> allocateFifo(
+            List<Order> sortedByQueue, long totalDelta,
+            Set<UUID> attributed, String baseBranch) {
         var results = new ArrayList<InferredFill>();
 
         // Unattributed orders first, in full; ones already attributed only for whatever's left over.
@@ -377,13 +378,13 @@ public final class FillInference {
      * {@link com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent} listeners mutate
      * another profile mid-pass), followed by a full reindex.
      */
-    private static @NotNull Optional<List<Order>> persist(
-            @NotNull ProfileKey key,
-            @NotNull List<InferredFill> inferences,
-            @NotNull BazaarDataOrigin origin,
-            @NotNull Set<String> changedProducts,
-            @NotNull List<UserOrderEvent> emittedEvents,
-            @Nullable OrderResolutionAudit.Batch deferredAudit) {
+    private static Optional<List<Order>> persist(
+            ProfileKey key,
+            List<InferredFill> inferences,
+            BazaarDataOrigin origin,
+            Set<String> changedProducts,
+            List<UserOrderEvent> emittedEvents,
+            OrderResolutionAudit.@Nullable Batch deferredAudit) {
         if (inferences.isEmpty()) return Optional.empty();
 
         Map<UUID, InferredFill> byId = Maps.uniqueIndex(inferences, inf -> inf.before().id());

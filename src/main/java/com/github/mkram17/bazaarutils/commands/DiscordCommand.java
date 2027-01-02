@@ -12,8 +12,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.NullMarked;
 
-@Command
 @NullMarked
+@Command
 public final class DiscordCommand implements BazaarUtilsCommand {
 
     @Getter

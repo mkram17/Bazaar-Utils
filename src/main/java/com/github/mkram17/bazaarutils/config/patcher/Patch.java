@@ -9,10 +9,11 @@ import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchC
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.function.UnaryOperator;
 
+@NullMarked
 @GenerateDispatchCodec(subtypes = {
         MovePatch.class,
         RemovePatch.class,
@@ -25,7 +26,7 @@ public interface Patch extends UnaryOperator<JsonObject> {
 
     Identifier id();
 
-    void patch(@NotNull JsonObject json);
+    void patch(JsonObject json);
 
     @Override
     default JsonObject apply(JsonObject json) {

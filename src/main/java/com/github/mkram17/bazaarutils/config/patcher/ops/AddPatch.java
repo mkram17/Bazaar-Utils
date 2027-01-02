@@ -8,11 +8,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @GenerateCodec
 @CodecKey("bazaarutils:add")
-public record AddPatch(@NotNull String path, @NotNull JsonElement insert) implements Patch {
+public record AddPatch(String path, JsonElement insert) implements Patch {
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath("bazaarutils", "add");
 

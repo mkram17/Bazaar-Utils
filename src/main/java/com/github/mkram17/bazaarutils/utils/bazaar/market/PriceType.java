@@ -2,29 +2,30 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Locale;
 
 /**
  * Bazaar API price buckets used to quote the current market side.
  */
+@NullMarked
 @GenerateCodec
 public enum PriceType implements StringRepresentable {
     INSTABUY,
     INSTASELL;
 
-    private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
+    private final String serializedName = name().toLowerCase(Locale.ROOT);
 
     @Override
-    public @NotNull String getSerializedName() {
+    public String getSerializedName() {
         return serializedName;
     }
 
     /**
      * Returns the opposite market side.
      */
-    public @NotNull PriceType opposite() {
+    public PriceType opposite() {
         return this == INSTABUY ? INSTASELL : INSTABUY;
     }
 
@@ -45,7 +46,7 @@ public enum PriceType implements StringRepresentable {
     /**
      * Checks whether this resolves to a {@link TransactionType}.
      */
-    public boolean is(@NotNull TransactionType transactionType) {
+    public boolean is(TransactionType transactionType) {
         return this == transactionType.getPriceType();
     }
 }

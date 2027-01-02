@@ -8,8 +8,10 @@ import lombok.Getter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 @ConfigObject
 public class CancelOrderAndSearch {
 
@@ -19,20 +21,20 @@ public class CancelOrderAndSearch {
 
     private static final ItemStackTemplate ITEM_TEPLATE = new ItemStackTemplate(Items.DYED_TERRACOTTA.blue());
 
-    public @NotNull ItemRef getItemRef() {
+    public ItemRef getItemRef() {
         return ItemRef.of(ITEM_TEPLATE);
     }
 
     @Getter
-    private transient ItemStack replacementItem;
+    private final transient ItemStack replacementItem;
 
     public CancelOrderAndSearch() {
         this.replacementItem = Items.DYED_TERRACOTTA.blue().getDefaultInstance();
     }
 
-    private transient OrderInfo orderInfo;
+    private transient @Nullable OrderInfo orderInfo;
 
-    private Boolean inCorrectScreen; // access boolean using isInCorrectScreen()
+    private @Nullable Boolean inCorrectScreen; // access boolean using isInCorrectScreen()
 
 //        !! see comment at constructor
 //    private boolean isInCorrectScreen() {

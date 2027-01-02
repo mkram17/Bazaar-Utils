@@ -1,11 +1,12 @@
 package com.github.mkram17.bazaarutils.data.bazaar.query.analytics;
 
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.OptionalDouble;
 
 /** Result of simulating execution of {@code requestedVolume} across one tradable price ladder. */
+@NullMarked
 public record ExecutionQuote(
         long requestedVolume,
         long filledVolume,
@@ -14,7 +15,7 @@ public record ExecutionQuote(
         double bestPrice,
         double worstPrice,
         int levelsConsumed,
-        @NotNull FillCompleteness completeness
+        FillCompleteness completeness
 ) {
     public enum FillCompleteness {
         COMPLETE,
@@ -22,7 +23,7 @@ public record ExecutionQuote(
         EXHAUSTED
     }
 
-    public static @NotNull ExecutionQuote empty(long requestedVolume, @NotNull FillCompleteness completeness) {
+    public static ExecutionQuote empty(long requestedVolume, FillCompleteness completeness) {
         return new ExecutionQuote(requestedVolume, 0L, requestedVolume, 0.0, 0.0, 0.0, 0, completeness);
     }
 
@@ -35,12 +36,12 @@ public record ExecutionQuote(
     }
 
     /** Volume-weighted average execution price, or empty when nothing filled. */
-    public @NotNull OptionalDouble vwap() {
+    public OptionalDouble vwap() {
         return filledVolume > 0L ? OptionalDouble.of(totalCoins / filledVolume) : OptionalDouble.empty();
     }
 
     /** Relative price impact from {@code bestPrice} to {@link #vwap()}, or empty when nothing filled. */
-    public @NotNull OptionalDouble slippage() {
+    public OptionalDouble slippage() {
         if (filledVolume <= 0L || bestPrice <= 0.0) return OptionalDouble.empty();
 
         double avg = totalCoins / filledVolume;
@@ -49,7 +50,7 @@ public record ExecutionQuote(
     }
 
     /** Relative tail impact from {@code bestPrice} to {@code worstPrice}, or empty when nothing filled. */
-    public @NotNull OptionalDouble worstImpact() {
+    public OptionalDouble worstImpact() {
         if (filledVolume <= 0L || bestPrice <= 0.0) return OptionalDouble.empty();
 
         return OptionalDouble.of(Math.abs(worstPrice - bestPrice) / bestPrice);
@@ -60,11 +61,11 @@ public record ExecutionQuote(
         return filledVolume > 0L ? Math.abs(bestPrice * filledVolume - totalCoins) : 0.0;
     }
 
-    public double netProceeds(@NotNull TaxRate taxRate) {
+    public double netProceeds(TaxRate taxRate) {
         return taxRate.applyTo(totalCoins);
     }
 
-    public @NotNull OptionalDouble netVwap(@NotNull TaxRate taxRate) {
+    public OptionalDouble netVwap(TaxRate taxRate) {
         var avg = vwap();
 
         return avg.isPresent()

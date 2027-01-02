@@ -12,7 +12,6 @@ import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.thatgravyboat.skyblockapi.utils.devutils.DevUtils;
@@ -20,6 +19,7 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugEntry;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
+import org.jspecify.annotations.NullMarked;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -38,14 +38,15 @@ import java.util.stream.Stream;
  * {@link #registerAll(List)} validates uniqueness and initializes them during
  * {@link InitPhase#PRE_INIT}.
  */
+@NullMarked
 public final class DeveloperTools extends DevUtils {
     public static final boolean IS_DEV = FabricEnvironment.isDevelopmentEnvironment();
     // Raw SLF4J logger avoids a <clinit> cycle with DefaultBazaarUtilsLogger's dev entry.
-    private static final @NotNull Logger LOG = LoggerFactory.getLogger("BazaarUtils");
+    private static final Logger LOG = LoggerFactory.getLogger("BazaarUtils");
 
-    private static final @NotNull Path PATH = resolvePath();
+    private static final Path PATH = resolvePath();
 
-    public static final @NotNull DeveloperTools INSTANCE = new DeveloperTools();
+    public static final DeveloperTools INSTANCE = new DeveloperTools();
 
     private DeveloperTools() {
         super();
@@ -59,7 +60,7 @@ public final class DeveloperTools extends DevUtils {
 
     /** Collects every {@link DeveloperTool}-annotated {@link DebugEntry} via parameter DI and fails fast on duplicates. */
     @BazaarUtilsBinding(phase = InitPhase.PRE_INIT, priority = Priority.LAST)
-    public static @NotNull OnModuleInit registerAll(@NotNull List<DebugEntry> entries) {
+    public static OnModuleInit registerAll(List<DebugEntry> entries) {
         Set<Identifier> seen = new HashSet<>(entries.size());
         for (DebugEntry entry : entries) {
             Identifier location = entry.getLocation();
@@ -73,12 +74,12 @@ public final class DeveloperTools extends DevUtils {
     }
 
     @Override
-    public @NotNull String getNamespace() {
+    public String getNamespace() {
         return BazaarUtils.MOD_ID;
     }
 
     @Override
-    public @NotNull String getCommandName() {
+    public String getCommandName() {
         return "bu developer";
     }
 
@@ -88,73 +89,73 @@ public final class DeveloperTools extends DevUtils {
     }
 
     @Override
-    protected @NotNull Path getPath() {
+    protected Path getPath() {
         return PATH;
     }
 
     @Override
-    public void send(@NotNull MutableComponent component) {
+    public void send(MutableComponent component) {
         PlayerChat.info(component);
     }
 
     @Override
-    public @NotNull String toString() {
+    public String toString() {
         return "BazaarUtils";
     }
 
-    public static @NotNull DebugToggle toggle(
-            @NotNull String path,
-            @NotNull String description
+    public static DebugToggle toggle(
+            String path,
+            String description
     ) {
         return new DebugToggle(id(path), description, INSTANCE);
     }
 
-    public static <T extends Enum<T>> @NotNull DebugSelect<T> select(
-            @NotNull String path,
-            @NotNull String description,
-            @NotNull T defaultValue
+    public static <T extends Enum<T>> DebugSelect<T> select(
+            String path,
+            String description,
+            T defaultValue
     ) {
         Class<T> enumClass = defaultValue.getDeclaringClass();
         return new DebugSelect<>(id(path), description, INSTANCE, defaultValue, Enum::name, List.of(enumClass.getEnumConstants()));
     }
 
-    public static <T> @NotNull DebugSelect<T> select(
-            @NotNull String path,
-            @NotNull String description,
-            @NotNull T defaultValue,
-            @NotNull List<T> presets,
-            @NotNull Function<T, String> formatter
+    public static <T> DebugSelect<T> select(
+            String path,
+            String description,
+            T defaultValue,
+            List<T> presets,
+            Function<T, String> formatter
     ) {
         return new DebugSelect<>(id(path), description, INSTANCE, defaultValue, formatter::apply, presets);
     }
 
-    public static <T extends Enum<T>> @NotNull DebugSelect<T> nullableSelect(
-            @NotNull String path,
-            @NotNull String description,
-            @NotNull Class<T> enumClass
+    public static <T extends Enum<T>> DebugSelect<T> nullableSelect(
+            String path,
+            String description,
+            Class<T> enumClass
     ) {
         return new DebugSelect<>(id(path), description, INSTANCE, null, Enum::name, List.of(enumClass.getEnumConstants()));
     }
 
-    public static <T> @NotNull DebugSelect<T> nullableSelect(
-            @NotNull String path,
-            @NotNull String description,
-            @NotNull List<T> presets,
-            @NotNull Function<T, String> formatter
+    public static <T> DebugSelect<T> nullableSelect(
+            String path,
+            String description,
+            List<T> presets,
+            Function<T, String> formatter
     ) {
         return new DebugSelect<>(id(path), description, INSTANCE, null, formatter::apply, presets);
     }
 
-    public static @NotNull DebugSelect<Boolean> nullableBoolean(
-            @NotNull String path,
-            @NotNull String description
+    public static DebugSelect<Boolean> nullableBoolean(
+            String path,
+            String description
     ) {
         return nullableSelect(path, description, List.of(true, false), String::valueOf);
     }
 
-    public static @NotNull DebugSelect<Long> durationMs(
-            @NotNull String path,
-            @NotNull String description,
+    public static DebugSelect<Long> durationMs(
+            String path,
+            String description,
             long defaultMs,
             long... presets
     ) {
@@ -162,24 +163,24 @@ public final class DeveloperTools extends DevUtils {
         return select(path, description, defaultMs, boxedPresets, millis -> millis + "ms");
     }
 
-    public static <T extends Enum<T>> @NotNull DebugMultiSelect<T> multiSelect(
-            @NotNull String path,
-            @NotNull String description,
-            @NotNull T[] values
+    public static <T extends Enum<T>> DebugMultiSelect<T> multiSelect(
+            String path,
+            String description,
+            T[] values
     ) {
         List<T> allValues = List.of(values);
         return new DebugMultiSelect<>(id(path), description, INSTANCE, Set.of(), Enum::name, () -> allValues);
     }
 
     /** Sorted stream of inspected developer entries for composing active-override filters and views. */
-    public static @NotNull Stream<EntryState> overrides() {
+    public static Stream<EntryState> overrides() {
         return INSTANCE.getDebugEntries().values().stream()
                 .map(EntryState::inspect)
                 .flatMap(Optional::stream)
                 .sorted();
     }
 
-    private static @NotNull Path resolvePath() {
+    private static Path resolvePath() {
         String specifiedPath = System.getProperty("bazaarutils.property_path");
         if (specifiedPath != null && !specifiedPath.isBlank()) {
             return Path.of(specifiedPath);
@@ -188,7 +189,7 @@ public final class DeveloperTools extends DevUtils {
         return FabricEnvironment.getConfigDirOrTemp().resolve("bazaarutils-dev.properties");
     }
 
-    private static @NotNull Identifier id(@NotNull String path) {
+    private static Identifier id(String path) {
         return DiagnosticKey.validateNamespacedPath(Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, path));
     }
 
@@ -196,13 +197,13 @@ public final class DeveloperTools extends DevUtils {
 
     /** Immutable state snapshot over a {@link DebugEntry} shared by diagnostics and command tooltips. */
     public record EntryState(
-            @NotNull Identifier id,
-            @NotNull DebugEntry entry,
-            @NotNull String formattedValue,
-            @NotNull String statusTag,
+            Identifier id,
+            DebugEntry entry,
+            String formattedValue,
+            String statusTag,
             boolean active
     ) implements Describable, Comparable<EntryState> {
-        public @NotNull String path() {
+        public String path() {
             return id.getPath();
         }
 
@@ -211,21 +212,21 @@ public final class DeveloperTools extends DevUtils {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return path() + "=" + formattedValue;
         }
 
-        public @NotNull String tooltip() {
+        public String tooltip() {
             if (!entry.hasDescription()) return statusTag;
             return statusTag.isEmpty() ? entry.getDescription() : statusTag + " " + entry.getDescription();
         }
 
         @Override
-        public int compareTo(@NotNull EntryState other) {
+        public int compareTo(EntryState other) {
             return id.toString().compareTo(other.id.toString());
         }
 
-        public static @NotNull Optional<EntryState> inspect(@NotNull DebugEntry entry) {
+        public static Optional<EntryState> inspect(DebugEntry entry) {
             return switch (entry) {
                 case DebugToggle toggle -> Optional.of(new EntryState(
                         toggle.getLocation(),

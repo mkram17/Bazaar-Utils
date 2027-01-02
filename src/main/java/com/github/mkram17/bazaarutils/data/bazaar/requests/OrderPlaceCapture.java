@@ -20,7 +20,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.UUID;
 
@@ -29,6 +29,7 @@ import java.util.UUID;
  * in {@link TransactionAPI} into the {@link OrderRequestAPI} outbox on confirmation click, and
  * aborts the in-flight request on venue rejection.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class OrderPlaceCapture implements ScreenConstrained {
 
@@ -44,7 +45,7 @@ public final class OrderPlaceCapture implements ScreenConstrained {
     @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onConfirmClick(@NotNull ContainerActionEvent.Post event) {
+    private void onConfirmClick(ContainerActionEvent.Post event) {
         OrderConfirmLayout layout = BazaarLayouts.as(event.getScreenContext(), OrderConfirmLayout.class).orElse(null);
         if (layout == null || !layout.getConfirmSpec().accepts(event.getInteraction())) return;
 
@@ -76,7 +77,7 @@ public final class OrderPlaceCapture implements ScreenConstrained {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onPlacementRejected(@NotNull OrderRejectionEvent.Placement event) {
+    private void onPlacementRejected(OrderRejectionEvent.Placement event) {
         ProfileKey.current()
                 .ifPresent(key -> OrderRequestAPI.abort(key, OrderRequest.Place.class, event.message));
     }

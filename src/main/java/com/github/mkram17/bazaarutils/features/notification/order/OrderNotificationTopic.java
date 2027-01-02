@@ -5,8 +5,9 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.notifications.BusPayload;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationTopic;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public enum OrderNotificationTopic implements NotificationTopic, TranslatableEnum.WithHint {
     COMPETITIVE("order.competitive"),
     MATCHED("order.matched"),
@@ -15,19 +16,19 @@ public enum OrderNotificationTopic implements NotificationTopic, TranslatableEnu
     PARTIALLY_FILLED("order.partially_filled"),
     EXPIRED("order.expired");
 
-    private final @NotNull String id;
-    private final @NotNull NotificationCondition<BusPayload> condition;
+    private final String id;
+    private final NotificationCondition<BusPayload> condition;
 
-    OrderNotificationTopic(@NotNull String id) {
+    OrderNotificationTopic(String id) {
         this(id, NotificationCondition.always());
     }
 
-    OrderNotificationTopic(@NotNull String id, @NotNull NotificationCondition<BusPayload> condition) {
+    OrderNotificationTopic(String id, NotificationCondition<BusPayload> condition) {
         this.id = id;
         this.condition = condition;
     }
 
-    public static @NotNull OrderNotificationTopic fromPosition(@NotNull PricingPosition position) {
+    public static OrderNotificationTopic fromPosition(PricingPosition position) {
         return switch (position) {
             case COMPETITIVE -> COMPETITIVE;
             case MATCHED -> MATCHED;
@@ -44,7 +45,7 @@ public enum OrderNotificationTopic implements NotificationTopic, TranslatableEnu
     }
 
     @Override
-    public boolean supersedes(@NotNull NotificationTopic prior) {
+    public boolean supersedes(NotificationTopic prior) {
         if (!(prior instanceof OrderNotificationTopic other)) {
             return false;
         }
@@ -56,22 +57,22 @@ public enum OrderNotificationTopic implements NotificationTopic, TranslatableEnu
     }
 
     @Override
-    public @NotNull String id() {
+    public String id() {
         return id;
     }
 
     @Override
-    public @NotNull String getSerializedName() {
+    public String getSerializedName() {
         return id;
     }
 
     @Override
-    public @NotNull NotificationCondition<BusPayload> condition() {
+    public NotificationCondition<BusPayload> condition() {
         return condition;
     }
 
     @Override
-    public @NotNull String translationPrefix() {
+    public String translationPrefix() {
         return "bazaarutils.notifications.order.topic";
     }
 }

@@ -2,13 +2,14 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.tax;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Locale;
 
 /**
  * Percentage-denominated Bazaar tax rate (e.g. {@code 1.25} representing {@code 1.25%}).
  */
+@NullMarked
 @GenerateCodec(inline = true)
 public record TaxRate(double percent) implements Describable {
 
@@ -18,7 +19,7 @@ public record TaxRate(double percent) implements Describable {
         }
     }
 
-    public static @NotNull TaxRate ofPercent(double percent) {
+    public static TaxRate ofPercent(double percent) {
         return new TaxRate(percent);
     }
 
@@ -43,21 +44,21 @@ public record TaxRate(double percent) implements Describable {
     }
 
     /** Returns this tax rate scaled by {@code factor} (e.g. {@code 4.0} or {@code 0.25} for Quad Taxes). */
-    public @NotNull TaxRate scaled(double factor) {
+    public TaxRate scaled(double factor) {
         return new TaxRate(percent * factor);
     }
 
-    public boolean matches(@NotNull TaxRate other, double tolerancePercent) {
+    public boolean matches(TaxRate other, double tolerancePercent) {
         return Math.abs(percent - other.percent) < tolerancePercent;
     }
 
     /** Compact US-locale percentage display (e.g. {@code "1.25%"}). */
-    public @NotNull String format() {
+    public String format() {
         return String.format(Locale.US, "%.4g%%", percent);
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         return format();
     }
 }

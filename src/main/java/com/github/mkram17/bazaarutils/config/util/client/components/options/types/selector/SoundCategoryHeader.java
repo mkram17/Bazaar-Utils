@@ -7,12 +7,13 @@ import com.teamresourceful.resourcefulconfig.client.components.base.ListWidget;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Collapsible category section header inside the sound selector list.
  * Supports both in-list rendering and pinned sticky-header rendering at the top of the viewport.
  */
+@NullMarked
 public class SoundCategoryHeader extends BaseWidget implements ListWidget.Item {
     public static final int HEIGHT = 14;
     private static final int CHEVRON_SIZE = 8;
@@ -27,12 +28,12 @@ public class SoundCategoryHeader extends BaseWidget implements ListWidget.Item {
     private final Runnable onToggle;
 
     public SoundCategoryHeader(
-            @NotNull String categoryKey,
-            @NotNull String categoryLabel,
+            String categoryKey,
+            String categoryLabel,
             int count,
             boolean collapsed,
-            @NotNull SoundListViewport viewport,
-            @NotNull Runnable onToggle
+            SoundListViewport viewport,
+            Runnable onToggle
     ) {
         super(100, HEIGHT);
         this.categoryKey = categoryKey;
@@ -43,7 +44,7 @@ public class SoundCategoryHeader extends BaseWidget implements ListWidget.Item {
         this.onToggle = onToggle;
     }
 
-    public @NotNull String categoryKey() {
+    public String categoryKey() {
         return categoryKey;
     }
 
@@ -52,7 +53,7 @@ public class SoundCategoryHeader extends BaseWidget implements ListWidget.Item {
     }
 
     @Override
-    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         if (!viewport.isRowVisible(getY(), getHeight())) return;
 
         boolean effectivelyHovered = isHovered() && viewport.isMouseInContent(mouseX, mouseY);
@@ -64,7 +65,7 @@ public class SoundCategoryHeader extends BaseWidget implements ListWidget.Item {
     }
 
     public void renderSticky(
-            @NotNull GuiGraphicsExtractor graphics,
+            GuiGraphicsExtractor graphics,
             int x,
             int y,
             int width,
@@ -74,7 +75,7 @@ public class SoundCategoryHeader extends BaseWidget implements ListWidget.Item {
     }
 
     private void renderHeader(
-            @NotNull GuiGraphicsExtractor graphics,
+            GuiGraphicsExtractor graphics,
             int x,
             int y,
             int width,
@@ -110,7 +111,7 @@ public class SoundCategoryHeader extends BaseWidget implements ListWidget.Item {
     }
 
     @Override
-    public void onClick(@NotNull MouseButtonEvent event, boolean doubled) {
+    public void onClick(MouseButtonEvent event, boolean doubled) {
         onToggle.run();
     }
 

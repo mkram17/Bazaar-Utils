@@ -5,8 +5,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.ComparisonChain;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -34,6 +34,7 @@ import java.util.function.Function;
  * </ul>
  * Logical position {@code n} maps to screen slot {@code 10 + (n/7)*9 + (n%7)}.
  */
+@NullMarked
 public final class OrdersPageGrid {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrdersPageGrid.class);
 
@@ -68,7 +69,7 @@ public final class OrdersPageGrid {
      * Excludes terminal orders and {@link PriceInfo.Unknown} placeholders whose
      * real price & slot have not yet been observed on screen.
      */
-    public static boolean isLayoutAnchored(@NotNull Order order) {
+    public static boolean isLayoutAnchored(Order order) {
         return order.isActionable() && order.hasKnownPrice();
     }
 
@@ -78,7 +79,7 @@ public final class OrdersPageGrid {
      * rules as {@link #reindexActive}. Returns {@link #SCREEN_CAPACITY} if {@code target}
      * is not layout-anchored.
      */
-    public static int logicalPositionOf(@NotNull Order target, @NotNull List<Order> activeOrders) {
+    public static int logicalPositionOf(Order target, List<Order> activeOrders) {
         if (!isLayoutAnchored(target)) return SCREEN_CAPACITY;
 
         int sameSideAhead = 0;
@@ -96,14 +97,14 @@ public final class OrdersPageGrid {
     }
 
     /** Moves a visible order off-screen with a placeholder {@link #SCREEN_CAPACITY} rank; leaves non-visible orders unchanged. */
-    public static @NotNull Order demoteOffScreen(@NotNull Order order) {
+    public static Order demoteOffScreen(Order order) {
         return order.slotPosition().isVisible()
                 ? order.reanchored(new OrderSlotPosition.OffScreen(SCREEN_CAPACITY))
                 : order;
     }
 
     /** Reanchors {@code order} off-screen at its computed {@link #logicalPositionOf} within {@code activeOrders}. */
-    public static @NotNull Order demoteOffScreen(@NotNull Order order, @NotNull List<Order> activeOrders) {
+    public static Order demoteOffScreen(Order order, List<Order> activeOrders) {
         if (!isLayoutAnchored(order)) {
             return order.isTerminal() ? order : order.reanchored(OrderSlotPosition.Unknown.INSTANCE);
         }
@@ -112,13 +113,13 @@ public final class OrdersPageGrid {
     }
 
     /** Effective slot capacity available to {@code side} given {@code otherSideCount} visible orders on the opposite side. */
-    public static int sideCapacity(@NotNull TransactionType.Side side, int otherSideCount) {
+    public static int sideCapacity(TransactionType.Side side, int otherSideCount) {
         return side == TransactionType.Side.BUY
                 ? SCREEN_CAPACITY - sellRowsFor(otherSideCount) * COLS
                 : MAX_SIDE_CAPACITY;
     }
 
-    public static boolean isSideExhaustive(@NotNull TransactionType.Side side, int activeCount, int otherSideCount) {
+    public static boolean isSideExhaustive(TransactionType.Side side, int activeCount, int otherSideCount) {
         return activeCount < sideCapacity(side, otherSideCount);
     }
 
@@ -138,7 +139,7 @@ public final class OrdersPageGrid {
      * Terminal orders are passed through unchanged; {@link PriceInfo.Unknown} placeholders
      * stay {@link OrderSlotPosition.Unknown} until confirmed on screen.
      */
-    public static @NotNull List<Order> reindexActive(@NotNull List<Order> orders) {
+    public static List<Order> reindexActive(List<Order> orders) {
         List<Order> sells = new ArrayList<>();
         List<Order> buys = new ArrayList<>();
 
@@ -215,9 +216,9 @@ public final class OrdersPageGrid {
      *       orders, and ties break by {@code placedAt} ascending.</li>
      * </ol>
      */
-    public static @NotNull OrderSlotPosition computeScreenSlot(
-            @NotNull String productId, @NotNull TransactionType transaction, @NotNull PriceInfo price,
-            long placedAt, boolean filled, @NotNull List<Order> activeOthers) {
+    public static OrderSlotPosition computeScreenSlot(
+            String productId, TransactionType transaction, PriceInfo price,
+            long placedAt, boolean filled, List<Order> activeOthers) {
         if (price instanceof PriceInfo.Unknown) return OrderSlotPosition.Unknown.INSTANCE;
 
         double pricePerItem = price.pricePerItem();
@@ -266,9 +267,9 @@ public final class OrdersPageGrid {
     }
 
     private static int compareDisplayKey(
-            @NotNull TransactionType.Side side,
-            @NotNull String productA, double priceA, boolean filledA,
-            @NotNull String productB, double priceB, boolean filledB) {
+            TransactionType.Side side,
+            String productA, double priceA, boolean filledA,
+            String productB, double priceB, boolean filledB) {
         int byProduct = productA.compareTo(productB);
         if (byProduct != 0) return byProduct;
 
@@ -295,13 +296,13 @@ public final class OrdersPageGrid {
      * Portion of one side's display order covered by a single Orders-page render.
      */
     public sealed interface RenderScope permits RenderScope.None, RenderScope.Full, RenderScope.UpTo {
-        boolean contains(@NotNull Order order);
+        boolean contains(Order order);
 
         /**
          * {@code true} when {@code order} may plausibly appear on screen within this scope —
          * widening {@link #contains} to include anchored horizon ties already in a visible slot.
          */
-        default boolean mayBePresent(@NotNull Order order) {
+        default boolean mayBePresent(Order order) {
             return switch (this) {
                 case None ignored -> isLayoutAnchored(order);
                 case Full ignored -> true;
@@ -316,7 +317,7 @@ public final class OrdersPageGrid {
          * this side. Always {@code false} for {@link None} (unreliable render) and
          * {@link Full} (spare capacity remains).
          */
-        default boolean isBeyondCapacity(@NotNull String productId, double pricePerItem, boolean filled) {
+        default boolean isBeyondCapacity(String productId, double pricePerItem, boolean filled) {
             return switch (this) {
                 case None ignored -> false;
                 case Full ignored -> false;
@@ -324,12 +325,12 @@ public final class OrdersPageGrid {
             };
         }
 
-        static <T> @NotNull RenderScope of(
-                @NotNull TransactionType.Side side,
+        static <T> RenderScope of(
+                TransactionType.Side side,
                 boolean reliable,
-                @NotNull Collection<T> visible,
+                Collection<T> visible,
                 int otherSideCount,
-                @NotNull Function<T, @Nullable UpTo> boundaryOf) {
+                Function<T, @Nullable UpTo> boundaryOf) {
             if (!reliable) return None.INSTANCE;
             if (visible.isEmpty() || isSideExhaustive(side, visible.size(), otherSideCount)) {
                 return Full.INSTANCE;
@@ -344,9 +345,9 @@ public final class OrdersPageGrid {
         }
 
         static @Nullable RenderScope of(
-                @NotNull TransactionType.Side side,
+                TransactionType.Side side,
                 boolean reliable,
-                @NotNull List<Order> visibleSideOrders,
+                List<Order> visibleSideOrders,
                 int otherSideCount) {
             return of(side, reliable, visibleSideOrders, otherSideCount,
                     order -> isLayoutAnchored(order)
@@ -358,7 +359,7 @@ public final class OrdersPageGrid {
             public static final None INSTANCE = new None();
 
             @Override
-            public boolean contains(@NotNull Order order) {
+            public boolean contains(Order order) {
                 return false;
             }
         }
@@ -367,26 +368,26 @@ public final class OrdersPageGrid {
             public static final Full INSTANCE = new Full();
 
             @Override
-            public boolean contains(@NotNull Order order) {
+            public boolean contains(Order order) {
                 return true;
             }
         }
 
         record UpTo(
-                @NotNull TransactionType.Side side,
-                @NotNull String productId,
+                TransactionType.Side side,
+                String productId,
                 double pricePerItem,
                 boolean filled
         ) implements RenderScope, Comparable<UpTo> {
             @Override
-            public int compareTo(@NotNull UpTo other) {
+            public int compareTo(UpTo other) {
                 return compareDisplayKey(
                         side, productId, pricePerItem, filled,
                         other.productId, other.pricePerItem, other.filled);
             }
 
             @Override
-            public boolean contains(@NotNull Order order) {
+            public boolean contains(Order order) {
                 if (!isLayoutAnchored(order)) return false;
 
                 // Strictly before the horizon on the display prefix; conservative (false) on a prefix tie.

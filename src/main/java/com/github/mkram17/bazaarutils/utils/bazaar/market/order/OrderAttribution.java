@@ -3,8 +3,8 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
@@ -12,6 +12,7 @@ import java.util.Optional;
  * Who placed a tracked order, and — a separate question — whether the order's
  * profile is shared with anyone else who could still act on it since.
  */
+@NullMarked
 @GenerateDispatchCodec
 public sealed interface OrderAttribution extends Describable permits
         OrderAttribution.Self,
@@ -41,7 +42,7 @@ public sealed interface OrderAttribution extends Describable permits
      * {@code "Your co-op ..."} fill chat message prior to screen reconciliation.
      */
     @GenerateCodec
-    record CoopPeer(@NotNull Optional<String> username) implements OrderAttribution {
+    record CoopPeer(Optional<String> username) implements OrderAttribution {
         public static final CoopPeer UNKNOWN = new CoopPeer(Optional.empty());
 
         public CoopPeer {
@@ -52,12 +53,12 @@ public sealed interface OrderAttribution extends Describable permits
             });
         }
 
-        public static @NotNull CoopPeer of(@NotNull String username) {
+        public static CoopPeer of(String username) {
             return new CoopPeer(Optional.of(username));
         }
     }
 
-    static @NotNull OrderAttribution self(boolean isKnownCoop) {
+    static OrderAttribution self(boolean isKnownCoop) {
         return isKnownCoop ? SelfInCoop.INSTANCE : Self.INSTANCE;
     }
 
@@ -79,7 +80,7 @@ public sealed interface OrderAttribution extends Describable permits
      * underlying order. {@link CoopPeer#UNKNOWN} is compatible with any {@link CoopPeer},
      * while named {@link CoopPeer} instances must match case-insensitively.
      */
-    default boolean compatibleWith(@NotNull OrderAttribution observed) {
+    default boolean compatibleWith(OrderAttribution observed) {
         return switch (this) {
             case Self _, SelfInCoop _ -> observed instanceof Self || observed instanceof SelfInCoop;
             case CoopPeer(Optional<String> username) -> observed instanceof CoopPeer(Optional<String> other)
@@ -92,7 +93,7 @@ public sealed interface OrderAttribution extends Describable permits
      * upgrading {@link Self} → {@link SelfInCoop} and {@link CoopPeer#UNKNOWN} → named {@link CoopPeer}
      * without ever downgrading a more specific attribution.
      */
-    default @NotNull OrderAttribution reconciledWith(@NotNull OrderAttribution observed) {
+    default OrderAttribution reconciledWith(OrderAttribution observed) {
         return switch (this) {
             case Self _ -> observed instanceof SelfInCoop ? observed : this;
             case SelfInCoop _ -> this;
@@ -103,7 +104,7 @@ public sealed interface OrderAttribution extends Describable permits
         };
     }
 
-    default @NotNull String token() {
+    default String token() {
         return switch (this) {
             case Self _ -> "self";
             case SelfInCoop _ -> "coop[self]";
@@ -114,7 +115,7 @@ public sealed interface OrderAttribution extends Describable permits
     }
 
     @Override
-    default @NotNull String describe() {
+    default String describe() {
         return "attrib=" + token();
     }
 
@@ -125,7 +126,7 @@ public sealed interface OrderAttribution extends Describable permits
      * {@link CoopPeer} otherwise. When {@code byUsername} is absent or blank, falls back
      * to {@code isKnownCoop}.
      */
-    static @NotNull OrderAttribution fromByLine(@Nullable String byUsername, @NotNull String localPlayerName, boolean isKnownCoop) {
+    static OrderAttribution fromByLine(@Nullable String byUsername, String localPlayerName, boolean isKnownCoop) {
         if (byUsername != null && !byUsername.isBlank()) {
             return byUsername.equalsIgnoreCase(localPlayerName)
                     ? SelfInCoop.INSTANCE

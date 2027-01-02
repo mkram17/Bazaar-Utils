@@ -39,8 +39,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.TooltipDisplay;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.MustBeContainer;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
@@ -70,6 +70,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+@NullMarked
 @BazaarUtilsModule
 public class ItemModifiers implements OnModuleInit {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ItemModifiers.class);
@@ -91,14 +92,14 @@ public class ItemModifiers implements OnModuleInit {
     private final List<ItemModifierSource> injectedSources;
 
     public ItemModifiers(
-            @NotNull List<AbstractItemModifier> modifiers,
-            @NotNull List<ItemModifierSource> dynamicSources
+            List<AbstractItemModifier> modifiers,
+            List<ItemModifierSource> dynamicSources
     ) {
         this.injectedModifiers = List.copyOf(modifiers);
         this.injectedSources = List.copyOf(dynamicSources);
     }
 
-    public @NotNull List<AbstractItemModifier> modifiers() {
+    public List<AbstractItemModifier> modifiers() {
         return injectedModifiers;
     }
 
@@ -117,14 +118,14 @@ public class ItemModifiers implements OnModuleInit {
     @Subscription
     @OnlyOnSkyBlock
     @MustBeContainer
-    private void onContainerChange(@NotNull InventoryChangeEvent event) {
+    private void onContainerChange(InventoryChangeEvent event) {
         var context = ScreenManager.getInstance().currentOrNull();
         tryModify(event.getItem(), SlotZone.TOP_CONTAINER, context, event.getSlot());
     }
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onPlayerInventoryChange(@NotNull PlayerInventoryChangeEvent event) {
+    private void onPlayerInventoryChange(PlayerInventoryChangeEvent event) {
         var context = ScreenManager.getInstance().currentOrNull();
         Slot slot = event.getInventorySlot();
         SlotZone zone = slot != null
@@ -138,21 +139,21 @@ public class ItemModifiers implements OnModuleInit {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onHotbarChange(@NotNull PlayerHotbarChangeEvent event) {
+    private void onHotbarChange(PlayerHotbarChangeEvent event) {
         var context = ScreenManager.getInstance().currentOrNull();
         tryModify(event.getItem(), SlotZone.PLAYER_HOTBAR, context, event.getInventorySlot());
     }
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onEquipmentChange(@NotNull PlayerEquipmentChangeEvent event) {
+    private void onEquipmentChange(PlayerEquipmentChangeEvent event) {
         var context = ScreenManager.getInstance().currentOrNull();
         tryModify(event.getItem(), SlotZone.PLAYER_ARMOR, context, null);
     }
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onScreenInitialized(@NotNull ScreenInitializedEvent event) {
+    private void onScreenInitialized(ScreenInitializedEvent event) {
         Screen screen = event.getScreen();
         if (!(screen instanceof AbstractContainerScreen<?>)) return;
 
@@ -181,7 +182,7 @@ public class ItemModifiers implements OnModuleInit {
     // have stamped their components.
     @Subscription(priority = Subscription.LOWEST)
     @OnlyOnSkyBlock
-    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    private void onContainerLoaded(ContainerLoadedEvent event) {
         ScreenContext context = event.asContext();
         reapplySlots(event.getContainerSlots(), context);
         reapplySlots(event.getPlayerSlots(), context);
@@ -189,13 +190,13 @@ public class ItemModifiers implements OnModuleInit {
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
-    private void onContainerActionPre(@NotNull ContainerActionEvent.Pre event) {
+    private void onContainerActionPre(ContainerActionEvent.Pre event) {
         dispatchClick(event, allModifiers());
     }
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onTooltip(@NotNull ItemTooltipEvent event) {
+    private void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItem();
         List<Component> lines = event.getTooltip();
         if (lines.isEmpty()) return;
@@ -231,7 +232,7 @@ public class ItemModifiers implements OnModuleInit {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onDebugTooltip(@NotNull ItemDebugTooltipEvent event) {
+    private void onDebugTooltip(ItemDebugTooltipEvent event) {
         ItemStack stack = event.getItem();
         List<Component> lines = event.getTooltip();
         if (lines.isEmpty()) return;
@@ -283,7 +284,7 @@ public class ItemModifiers implements OnModuleInit {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onGatherTooltipComponents(@NotNull GatherItemTooltipComponentsEvent event) {
+    private void onGatherTooltipComponents(GatherItemTooltipComponentsEvent event) {
         ItemStack stack = event.getItem();
 
         var context = ScreenManager.getInstance().currentOrNull();
@@ -303,7 +304,7 @@ public class ItemModifiers implements OnModuleInit {
         return DEBUG_TOOLTIP.get();
     }
 
-    public static void clear(@NotNull ItemStack stack) {
+    public static void clear(ItemStack stack) {
         MODIFIED_ITEMS.remove(stack);
 
         ItemStack visual = VisualItemAccessorKt.getVisualItem(stack);
@@ -313,12 +314,12 @@ public class ItemModifiers implements OnModuleInit {
     }
 
     /** Clears and re-applies all matching modifiers for {@code slot} in the current screen context. */
-    public static void retrigger(@NotNull Slot slot) {
+    public static void retrigger(Slot slot) {
         retrigger(slot, ScreenManager.getInstance().currentOrNull());
     }
 
     /** Clears and re-applies modifiers on top-container slots matching {@code address}. */
-    public static void retrigger(@Nullable ScreenContext context, @NotNull SlotAddress address) {
+    public static void retrigger(@Nullable ScreenContext context, SlotAddress address) {
         if (context == null || !(context.screen() instanceof AbstractContainerScreen<?> screen)) return;
 
         for (Slot slot : screen.getMenu().slots) {
@@ -328,7 +329,7 @@ public class ItemModifiers implements OnModuleInit {
         }
     }
 
-    private static void retrigger(@NotNull Slot slot, @Nullable ScreenContext context) {
+    private static void retrigger(Slot slot, @Nullable ScreenContext context) {
         SlotZone zone = SlotZone.of(slot, slot.index);
         if (!zone.isSlot()) return;
 
@@ -339,7 +340,7 @@ public class ItemModifiers implements OnModuleInit {
         tryModify(stack, zone, context, slot);
     }
 
-    public static void replace(@NotNull ItemStack stack, @NotNull Consumer<ItemBuilder> init) {
+    public static void replace(ItemStack stack, Consumer<ItemBuilder> init) {
         VisualItemAccessorKt.replaceVisually(stack, builder -> {
             builder.copyFrom(stack);
 
@@ -352,7 +353,7 @@ public class ItemModifiers implements OnModuleInit {
         });
     }
 
-    public static void tryModify(@NotNull ItemStack stack, @NotNull SlotZone zone, @Nullable ScreenContext context, @Nullable Slot slot) {
+    public static void tryModify(ItemStack stack, SlotZone zone, @Nullable ScreenContext context, @Nullable Slot slot) {
         if (stack.isEmpty() || !zone.isSlot() || isModified(stack)) return;
 
         List<AbstractItemModifier> matching = allModifiers().stream()
@@ -416,7 +417,7 @@ public class ItemModifiers implements OnModuleInit {
         MODIFIED_ITEMS.put(updated != null ? updated : stack, applied);
     }
 
-    static void dispatchClick(@NotNull ContainerActionEvent.Pre event, @NotNull List<AbstractItemModifier> modifiers) {
+    static void dispatchClick(ContainerActionEvent.Pre event, List<AbstractItemModifier> modifiers) {
         if (event.getSource() != InteractionSource.USER || event.isDoubleClickBurst()) {
             return;
         }
@@ -446,7 +447,7 @@ public class ItemModifiers implements OnModuleInit {
         }
     }
 
-    private static @NotNull List<AbstractItemModifier> allModifiers() {
+    private static List<AbstractItemModifier> allModifiers() {
         ImmutableList<ItemModifierSource> sources = DYNAMIC_SOURCES;
         if (sources.isEmpty()) return MODIFIERS;
 
@@ -459,12 +460,12 @@ public class ItemModifiers implements OnModuleInit {
     }
 
     private record ModifierSnapshot(
-            @NotNull GenerationKeyed.Token[] tokens,
-            @NotNull ImmutableList<AbstractItemModifier> sorted
+            GenerationKeyed.Token[] tokens,
+            ImmutableList<AbstractItemModifier> sorted
     ) {
         static final ModifierSnapshot EMPTY = new ModifierSnapshot(new GenerationKeyed.Token[0], ImmutableList.of());
 
-        boolean matches(@NotNull List<ItemModifierSource> sources) {
+        boolean matches(List<ItemModifierSource> sources) {
             if (tokens.length != sources.size()) return false;
             for (int i = 0; i < tokens.length; i++) {
                 if (tokens[i] != sources.get(i).getGeneration()) return false;
@@ -472,9 +473,9 @@ public class ItemModifiers implements OnModuleInit {
             return true;
         }
 
-        static @NotNull ModifierSnapshot build(
-                @NotNull ImmutableList<AbstractItemModifier> staticModifiers,
-                @NotNull List<ItemModifierSource> sources
+        static ModifierSnapshot build(
+                ImmutableList<AbstractItemModifier> staticModifiers,
+                List<ItemModifierSource> sources
         ) {
             GenerationKeyed.Token[] captured = new GenerationKeyed.Token[sources.size()];
             List<AbstractItemModifier> combined = new ArrayList<>(staticModifiers);
@@ -488,7 +489,7 @@ public class ItemModifiers implements OnModuleInit {
         }
     }
 
-    private static void reapplySlots(@NotNull List<Slot> slots, @Nullable ScreenContext context) {
+    private static void reapplySlots(List<Slot> slots, @Nullable ScreenContext context) {
         for (Slot slot : slots) {
             if (!slot.hasItem()) continue;
 
@@ -502,7 +503,7 @@ public class ItemModifiers implements OnModuleInit {
         }
     }
 
-    private static void reapplyInventory(@NotNull LocalPlayer player, @Nullable ScreenContext context) {
+    private static void reapplyInventory(LocalPlayer player, @Nullable ScreenContext context) {
         var menu = (context != null && context.screen() instanceof AbstractContainerScreen<?> container)
                 ? container.getMenu()
                 : player.inventoryMenu;
@@ -547,7 +548,7 @@ public class ItemModifiers implements OnModuleInit {
 
     // MODIFIED_ITEMS is keyed by the visual stack tryModify produced, so a lookup that
     // starts from the original has to resolve through the accessor first.
-    private static @NotNull ItemStack modifiedKey(@NotNull ItemStack stack) {
+    private static ItemStack modifiedKey(ItemStack stack) {
         if (MODIFIED_ITEMS.containsKey(stack)) return stack;
 
         ItemStack visual = VisualItemAccessorKt.getVisualItem(stack);
@@ -555,15 +556,15 @@ public class ItemModifiers implements OnModuleInit {
         return visual != null ? visual : stack;
     }
 
-    private static boolean isModified(@NotNull ItemStack stack) {
+    private static boolean isModified(ItemStack stack) {
         return MODIFIED_ITEMS.containsKey(modifiedKey(stack));
     }
 
-    private static @NotNull List<AbstractItemModifier> modifiersFor(@NotNull ItemStack stack) {
+    private static List<AbstractItemModifier> modifiersFor(ItemStack stack) {
         return MODIFIED_ITEMS.getOrDefault(modifiedKey(stack), List.of());
     }
 
-    private static @NotNull TooltipTarget resolveTooltipTarget(@NotNull ItemStack stack, @Nullable ScreenContext context) {
+    private static TooltipTarget resolveTooltipTarget(ItemStack stack, @Nullable ScreenContext context) {
         if (context != null && context.screen() instanceof AbstractContainerScreen<?> containerScreen) {
             if (containerScreen instanceof AbstractContainerScreenAccessor accessor) {
                 Slot hovered = accessor.bazaarutils$getHoveredSlot();
@@ -619,9 +620,9 @@ public class ItemModifiers implements OnModuleInit {
 
         final class Default<T> implements DataMarker<T> {}
 
-        record ForComponent<T>(@NotNull DataComponentType<T> type) implements DataMarker<T> {}
+        record ForComponent<T>(DataComponentType<T> type) implements DataMarker<T> {}
 
-        static <T> boolean put(@NotNull Map<DataMarker<?>, Object> map, @NotNull DataMarker<T> key, @Nullable T value) {
+        static <T> boolean put(Map<DataMarker<?>, Object> map, DataMarker<T> key, @Nullable T value) {
             if (value == null || map.containsKey(key)) return false;
 
             map.put(key, value);
@@ -629,7 +630,7 @@ public class ItemModifiers implements OnModuleInit {
             return true;
         }
 
-        static boolean put(@NotNull Map<DataMarker<?>, Object> map, @NotNull DataMarker<Integer> key, @NotNull OptionalInt value) {
+        static boolean put(Map<DataMarker<?>, Object> map, DataMarker<Integer> key, OptionalInt value) {
             if (value.isEmpty() || map.containsKey(key)) return false;
 
             map.put(key, value.getAsInt());
@@ -638,7 +639,7 @@ public class ItemModifiers implements OnModuleInit {
         }
 
         @SuppressWarnings("unchecked")
-        static <T> @NotNull Optional<T> get(@NotNull Map<DataMarker<?>, Object> map, @NotNull DataMarker<T> key, @NotNull Class<T> type) {
+        static <T> Optional<T> get(Map<DataMarker<?>, Object> map, DataMarker<T> key, Class<T> type) {
             Object v = map.get(key);
 
             return type.isInstance(v) ? Optional.of((T) v) : Optional.empty();
@@ -646,8 +647,8 @@ public class ItemModifiers implements OnModuleInit {
     }
 
     private record TooltipTarget(
-            @NotNull SlotZone zone,
+            SlotZone zone,
             @Nullable Slot slot,
-            @NotNull ItemStack canonicalStack
+            ItemStack canonicalStack
     ) {}
 }

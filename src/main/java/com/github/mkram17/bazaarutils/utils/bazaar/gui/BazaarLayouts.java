@@ -11,8 +11,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.SettingsL
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.ScreenLayout;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * External lazy registry binding every concrete {@link BazaarScreenType} 1:1 to its
  * {@link ScreenLayout} descriptor without introducing enum {@code <clinit>} circularity.
  */
+@NullMarked
 public final class BazaarLayouts {
     private static final class Holder {
         static final List<ScreenLayout<BazaarScreenType>> ALL = List.of(
@@ -59,7 +60,7 @@ public final class BazaarLayouts {
 
         static final Map<BazaarScreenType, ScreenLayout<BazaarScreenType>> BY_SCREEN = buildMap();
 
-        private static @NotNull Map<BazaarScreenType, ScreenLayout<BazaarScreenType>> buildMap() {
+        private static Map<BazaarScreenType, ScreenLayout<BazaarScreenType>> buildMap() {
             EnumMap<BazaarScreenType, ScreenLayout<BazaarScreenType>> map = new EnumMap<>(BazaarScreenType.class);
             for (ScreenLayout<BazaarScreenType> layout : ALL) {
                 BazaarScreenType type = layout.getScreen();
@@ -77,40 +78,42 @@ public final class BazaarLayouts {
 
     private BazaarLayouts() {}
 
-    public static <L extends ScreenLayout<BazaarScreenType>> @NotNull ScreenMatcher<BazaarScreenType> screensOf(
-            @NotNull Class<L> capability) {
+    public static <L extends ScreenLayout<BazaarScreenType>> ScreenMatcher<BazaarScreenType> screensOf(Class<L> capability) {
         return SCREENS_BY_CAPABILITY.computeIfAbsent(capability, key -> {
             EnumSet<BazaarScreenType> matched = EnumSet.noneOf(BazaarScreenType.class);
+
             for (ScreenLayout<BazaarScreenType> layout : Holder.ALL) {
                 if (key.isInstance(layout)) {
                     matched.add(layout.getScreen());
                 }
             }
+
             return ScreenMatcher.of(BazaarScreenType.class, matched);
         });
     }
 
-    public static @NotNull Optional<ScreenLayout<BazaarScreenType>> forScreen(@NotNull BazaarScreenType type) {
+    public static Optional<ScreenLayout<BazaarScreenType>> forScreen(BazaarScreenType type) {
         return Optional.ofNullable(Holder.BY_SCREEN.get(type));
     }
 
-    public static @NotNull Optional<ScreenLayout<BazaarScreenType>> forContext(@Nullable ScreenContext context) {
+    public static Optional<ScreenLayout<BazaarScreenType>> forContext(@Nullable ScreenContext context) {
         if (context == null) return Optional.empty();
+
         return context.type()
                 .filter(BazaarScreenType.class::isInstance)
                 .map(BazaarScreenType.class::cast)
                 .flatMap(BazaarLayouts::forScreen);
     }
 
-    public static <L extends ScreenLayout<BazaarScreenType>> @NotNull Optional<L> as(
+    public static <L extends ScreenLayout<BazaarScreenType>> Optional<L> as(
             @Nullable ScreenContext context,
-            @NotNull Class<L> type) {
+            Class<L> type) {
         return forContext(context)
                 .filter(type::isInstance)
                 .map(type::cast);
     }
 
-    public static @NotNull List<ScreenLayout<BazaarScreenType>> all() {
+    public static List<ScreenLayout<BazaarScreenType>> all() {
         return Holder.ALL;
     }
 }

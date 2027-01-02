@@ -11,7 +11,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -37,7 +36,6 @@ class SoundDomainTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("AudioSource")
     class AudioSources {
         @Test
@@ -64,7 +62,6 @@ class SoundDomainTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("SoundRef")
     class SoundRefs {
         @ParameterizedTest(name = "raw=\"{0}\" -> SILENT")
@@ -106,7 +103,6 @@ class SoundDomainTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("SoundCue")
     class SoundCues {
         @Test
@@ -183,14 +179,12 @@ class SoundDomainTest {
     @DisplayName("SoundHolder")
     class SoundHolders {
         @Test
-        @DisplayName("returns empty from resolveSound() for null ref, Silent, or blank ById")
+        @DisplayName("returns empty from resolveSound() for Silent or blank/null ById")
         void resolveSoundReturnsEmptyForSilentVariants() {
-            SoundHolder nullRef = () -> null;
             SoundHolder silentRef = SoundRef::silent;
             SoundHolder blankById = () -> SoundRef.of(() -> "   ");
             SoundHolder nullById = () -> SoundRef.of(() -> null);
 
-            assertEquals(Optional.empty(), nullRef.resolveSound());
             assertEquals(Optional.empty(), silentRef.resolveSound());
             assertEquals(Optional.empty(), blankById.resolveSound());
             assertEquals(Optional.empty(), nullById.resolveSound());
@@ -222,7 +216,6 @@ class SoundDomainTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("SoundEntry")
     class SoundEntries {
         @Test

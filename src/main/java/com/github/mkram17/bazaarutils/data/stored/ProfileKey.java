@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.profile.ProfileIdentity;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.profile.profile.ProfileAPI;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
 
@@ -15,7 +15,8 @@ import java.util.UUID;
  * scoped to. Bridges to the generic {@link ProfileIdentity} the storage layer
  * itself addresses by, via {@link #toIdentity()} and {@link #of}.
  */
-public record ProfileKey(@NotNull UUID playerUuid, @NotNull String profileName) {
+@NullMarked
+public record ProfileKey(UUID playerUuid, String profileName) {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ProfileKey.class);
 
     public ProfileKey {
@@ -25,7 +26,7 @@ public record ProfileKey(@NotNull UUID playerUuid, @NotNull String profileName) 
     }
 
     /** The current player and profile, or empty when either isn't resolvable yet. */
-    public static @NotNull Optional<ProfileKey> current() {
+    public static Optional<ProfileKey> current() {
         UUID playerUuid = McPlayer.INSTANCE.getUuid();
         if (playerUuid == null) return Optional.empty();
 
@@ -41,12 +42,12 @@ public record ProfileKey(@NotNull UUID playerUuid, @NotNull String profileName) 
     }
 
     /** Converts to the generic storage-layer identity. */
-    public @NotNull ProfileIdentity toIdentity() {
+    public ProfileIdentity toIdentity() {
         return new ProfileIdentity(playerUuid, profileName);
     }
 
     /** The inverse of {@link #toIdentity()}. */
-    public static @NotNull ProfileKey of(@NotNull ProfileIdentity identity) {
+    public static ProfileKey of(ProfileIdentity identity) {
         return new ProfileKey(identity.playerUuid(), identity.profileName());
     }
 
@@ -56,8 +57,7 @@ public record ProfileKey(@NotNull UUID playerUuid, @NotNull String profileName) 
      * sites that need to bail with a clearly attributed reason rather than repeat the
      * same not-loaded check and log line themselves.
      */
-    @Nullable
-    public static ProfileKey requireProfile(@NotNull String context) {
+    public static @Nullable ProfileKey requireProfile(String context) {
         return ProfileKey.current().orElseGet(() -> {
             LOG.warn("{} skipped — profile data not loaded", context);
 

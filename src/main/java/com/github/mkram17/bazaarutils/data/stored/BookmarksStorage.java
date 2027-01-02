@@ -4,11 +4,12 @@ import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.BookmarkCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 
+@NullMarked
 public final class BookmarksStorage {
     public static final DataStorage<List<Bookmark>> INSTANCE = new DataStorage<>(
             0,
@@ -19,11 +20,11 @@ public final class BookmarksStorage {
 
     private BookmarksStorage() { }
 
-    public static void add(@NotNull Bookmark bookmark) {
+    public static void add(Bookmark bookmark) {
         INSTANCE.edit(list -> list.add(bookmark));
     }
 
-    public static void remove(@NotNull Bookmark bookmark) {
+    public static void remove(Bookmark bookmark) {
         INSTANCE.edit(list -> list.remove(bookmark));
     }
 

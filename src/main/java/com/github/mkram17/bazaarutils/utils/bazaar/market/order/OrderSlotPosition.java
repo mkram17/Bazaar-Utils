@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.OptionalInt;
 
@@ -18,6 +18,7 @@ import java.util.OptionalInt;
  * before an order has ever been rendered, and restamped authoritatively by
  * {@code OrdersScreenDataSource} on every screen reconciliation thereafter.
  */
+@NullMarked
 @GenerateDispatchCodec
 public sealed interface OrderSlotPosition extends Describable permits
         OrderSlotPosition.OnScreen,
@@ -72,11 +73,11 @@ public sealed interface OrderSlotPosition extends Describable permits
     }
 
     /** The container slot index, if {@link OnScreen}; empty otherwise. */
-    default @NotNull OptionalInt indexIfVisible() {
+    default OptionalInt indexIfVisible() {
         return this instanceof OnScreen(int slot) ? OptionalInt.of(slot) : OptionalInt.empty();
     }
 
-    default @NotNull String token() {
+    default String token() {
         return switch (this) {
             case OnScreen(int slot) -> "on-screen[pos=" + slot + "]";
             case OffScreen(int logicalPos) -> "off-screen[pos=" + logicalPos + "]";
@@ -86,7 +87,7 @@ public sealed interface OrderSlotPosition extends Describable permits
     }
 
     @Override
-    default @NotNull String describe() {
+    default String describe() {
         return "slot=" + token();
     }
 }

@@ -7,11 +7,13 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.Supplier;
 
+@NullMarked
 public class TextDisplayWidget extends AbstractWidget implements BazaarUtilsWidget {
     private final Supplier<Component> text;
     private final TextAlignment alignment;

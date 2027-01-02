@@ -3,10 +3,11 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.contr
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
+@NullMarked
 public final class CoopRestrictionControl implements RestrictionControl<CoopRestrictionControl.Rule> {
     public enum Rule {
         COOP_PEER
@@ -14,13 +15,13 @@ public final class CoopRestrictionControl implements RestrictionControl<CoopRest
 
     private static final RestrictionTarget[] EMPTY_TARGETS = new RestrictionTarget[0];
 
-    private final @NotNull Optional<String> peerUsername;
+    private final Optional<String> peerUsername;
 
-    public CoopRestrictionControl(@NotNull Optional<String> peerUsername) {
+    public CoopRestrictionControl(Optional<String> peerUsername) {
         this.peerUsername = peerUsername;
     }
 
-    public static @NotNull CoopRestrictionControl of(@NotNull OrderAttribution.CoopPeer peer) {
+    public static CoopRestrictionControl of(OrderAttribution.CoopPeer peer) {
         return new CoopRestrictionControl(peer.username());
     }
 

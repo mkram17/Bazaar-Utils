@@ -12,8 +12,8 @@ import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.serialization.Codec;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
 import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
@@ -29,39 +29,40 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+@NullMarked
 public class DataStorage<T> implements FlushableIO {
-    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DataStorage.class);
-    private static final @NotNull ErrorSource.Scope ERRORS = ErrorSource.scope("storage/data");
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DataStorage.class);
+    private static final ErrorSource.Scope ERRORS = ErrorSource.scope("storage/data");
 
-    public static final @NotNull Path DEFAULT_PATH = FabricEnvironment.getModConfigDir().resolve("data");
+    public static final Path DEFAULT_PATH = FabricEnvironment.getModConfigDir().resolve("data");
 
-    private static final @NotNull Set<DataStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
+    private static final Set<DataStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
 
     @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
     public static final class Listener {
         @Subscription
         @TimePassed(duration = "5s")
-        private void onTick(@NotNull TickEvent ignored) {
+        private void onTick(TickEvent ignored) {
             flushAll();
         }
     }
 
     @BazaarUtilsBinding
-    public static final @NotNull FlushableIO ON_STOPPING = FlushableIO.of("DataStorage", DataStorage::flushAll);
+    public static final FlushableIO ON_STOPPING = FlushableIO.of("DataStorage", DataStorage::flushAll);
 
     private final int version;
-    private final @NotNull Function<Integer, Codec<T>> codec;
-    private final @NotNull Codec<T> currentCodec;
-    private final @NotNull Path path;
-    private final @NotNull StoragePolicy policy;
-    private volatile @NotNull T data;
+    private final Function<Integer, Codec<T>> codec;
+    private final Codec<T> currentCodec;
+    private final Path path;
+    private final StoragePolicy policy;
+    private volatile T data;
 
     private DataStorage(
             int version,
-            @NotNull Function<Integer, Codec<T>> codec,
-            @NotNull Path path,
-            @NotNull StoragePolicy policy,
-            @NotNull T data
+            Function<Integer, Codec<T>> codec,
+            Path path,
+            StoragePolicy policy,
+            T data
     ) {
         this.version = version;
         this.codec = codec;
@@ -73,10 +74,10 @@ public class DataStorage<T> implements FlushableIO {
 
     public DataStorage(
             int version,
-            @NotNull Supplier<T> defaultData,
-            @NotNull String fileName,
-            @NotNull Function<Integer, Codec<T>> codec,
-            @NotNull StoragePolicy policy
+            Supplier<T> defaultData,
+            String fileName,
+            Function<Integer, Codec<T>> codec,
+            StoragePolicy policy
     ) {
         this.version = version;
         this.codec = codec;
@@ -86,20 +87,20 @@ public class DataStorage<T> implements FlushableIO {
         this.data = load(defaultData);
     }
 
-    public DataStorage(int version, @NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec) {
+    public DataStorage(int version, Supplier<T> defaultData, String fileName, Function<Integer, Codec<T>> codec) {
         this(version, defaultData, fileName, codec, StoragePolicy.DEFAULT);
     }
 
-    public DataStorage(int version, @NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Codec<T> codec) {
+    public DataStorage(int version, Supplier<T> defaultData, String fileName, Codec<T> codec) {
         this(version, defaultData, fileName, ignoredVersion -> codec, StoragePolicy.DEFAULT);
     }
 
-    public DataStorage(@NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Codec<T> codec) {
+    public DataStorage(Supplier<T> defaultData, String fileName, Codec<T> codec) {
         this(0, defaultData, fileName, ignoredVersion -> codec, StoragePolicy.DEFAULT);
     }
 
     @Override
-    public @NotNull String ioName() {
+    public String ioName() {
         return DEFAULT_PATH.relativize(path).toString();
     }
 
@@ -124,7 +125,7 @@ public class DataStorage<T> implements FlushableIO {
         }
     }
 
-    static <T> @Nullable DataStorage<T> loadExisting(int version, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec) {
+    static <T> @Nullable DataStorage<T> loadExisting(int version, String fileName, Function<Integer, Codec<T>> codec) {
         Path path = FileIO.Format.JSON.resolve(DEFAULT_PATH, fileName);
         if (!Files.exists(path)) return null;
 
@@ -148,16 +149,16 @@ public class DataStorage<T> implements FlushableIO {
         REQUIRES_SAVE.remove(this);
     }
 
-    public @NotNull T get() {
+    public T get() {
         return data;
     }
 
-    public void set(@NotNull T newData) {
+    public void set(T newData) {
         this.data = newData;
         save();
     }
 
-    public void edit(@NotNull Consumer<T> modifier) {
+    public void edit(Consumer<T> modifier) {
         modifier.accept(data);
         save();
     }
@@ -181,7 +182,7 @@ public class DataStorage<T> implements FlushableIO {
         }
     }
 
-    private @NotNull T load(@NotNull Supplier<T> defaultData) {
+    private T load(Supplier<T> defaultData) {
         if (!Files.exists(path)) {
             try {
                 FileIO.ensureDirectory(path.getParent());
@@ -211,7 +212,7 @@ public class DataStorage<T> implements FlushableIO {
         }
     }
 
-    private static void reportLoadFailure(@NotNull Path path, @NotNull String resolution, @NotNull Exception e) {
+    private static void reportLoadFailure(Path path, String resolution, Exception e) {
         String relPath = DEFAULT_PATH.relativize(path).toString();
 
         PlayerChat.error(

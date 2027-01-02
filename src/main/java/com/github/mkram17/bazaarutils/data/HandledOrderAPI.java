@@ -13,8 +13,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * {@link com.github.mkram17.bazaarutils.data.bazaar.requests.OrderFlipCapture} promotes a
  * closing flip sign on {@link ScreenChangeEvent.Pre}.
  */
+@NullMarked
 @BazaarUtilsModule(priority = Priority.HIGH)
 public final class HandledOrderAPI implements ScreenConstrained {
 
@@ -54,7 +55,7 @@ public final class HandledOrderAPI implements ScreenConstrained {
     @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
-    private void onSlotClick(@NotNull ContainerActionEvent.Post event) {
+    private void onSlotClick(ContainerActionEvent.Post event) {
         if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) {
             return;
         }
@@ -81,29 +82,29 @@ public final class HandledOrderAPI implements ScreenConstrained {
     }
 
     @Subscription(priority = Priority.LAST)
-    private void onScreenChange(@NotNull ScreenChangeEvent.Post event) {
+    private void onScreenChange(ScreenChangeEvent.Post event) {
         if (event.getNewScreen() == null || !inCorrectScreen()) {
             clear();
         }
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+    private void onProfileChange(ProfileChangeEvent ignored) {
         clear();
     }
 
     @Subscription(priority = Priority.HIGH)
-    private void onServerDisconnect(@NotNull ServerDisconnectEvent ignored) {
+    private void onServerDisconnect(ServerDisconnectEvent ignored) {
         clear();
     }
 
     /** Returns the order whose Options menu is currently focused, if any. */
-    public static @NotNull Optional<Order> get() {
+    public static Optional<Order> get() {
         return Optional.ofNullable(FOCUSED.get());
     }
 
     /** Returns the focused order as an {@link OrderInfo}, if one is focused and its product can still be resolved. */
-    public static @NotNull Optional<OrderInfo> getAsInfo() {
+    public static Optional<OrderInfo> getAsInfo() {
         return get().flatMap(OrderInfo::of);
     }
 

@@ -6,7 +6,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.ChestMenu;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,20 +15,22 @@ import java.util.Optional;
  * Typed layout contract for a chest-backed container screen, declaring its static
  * {@link SlotSpec}s and dynamic {@link SlotRegion}s.
  */
+@NullMarked
 public non-sealed interface ContainerLayout<T extends Enum<T> & ScreenType> extends ScreenLayout<T> {
-    @NotNull List<SlotSpec> getSlots();
+    List<SlotSpec> getSlots();
 
-    default @NotNull List<SlotRegion> getRegions() {
+    default List<SlotRegion> getRegions() {
         return List.of();
     }
 
-    default @NotNull Optional<ItemInfo> resolve(@NotNull ScreenContext context, @NotNull SlotSpec spec) {
+    default Optional<ItemInfo> resolve(ScreenContext context, SlotSpec spec) {
         if (!matches(context)) return Optional.empty();
+
         return containerOf(context).flatMap(spec::resolve);
     }
 
     /** Safely extracts the backing top {@link Container} from a chest {@link ScreenContext}. */
-    static @NotNull Optional<Container> containerOf(@NotNull ScreenContext context) {
+    static Optional<Container> containerOf(ScreenContext context) {
         return context.as(AbstractContainerScreen.class)
                 .map(AbstractContainerScreen::getMenu)
                 .filter(ChestMenu.class::isInstance)

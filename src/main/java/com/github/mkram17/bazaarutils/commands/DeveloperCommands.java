@@ -13,8 +13,8 @@ import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
-@Command
 @NullMarked
+@Command
 public final class DeveloperCommands implements BazaarUtilsCommand {
 
     @Getter

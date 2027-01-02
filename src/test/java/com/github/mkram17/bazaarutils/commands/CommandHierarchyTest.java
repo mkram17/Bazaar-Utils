@@ -194,16 +194,11 @@ class CommandHierarchyTest {
         }
 
         @Test
-        void refreshCommandsGuardsNullClientNullConnectionAndIllegalState() {
+        void refreshCommandsGuardsNullConnectionAndIllegalState() {
             minecraft.runTasksImmediately(true);
 
             try (MockedStatic<ClientCommands> clientCommandsMock = Mockito.mockStatic(
                     ClientCommands.class, Mockito.withSettings().strictness(Strictness.LENIENT))) {
-                minecraft.detachClient();
-                RootCommand.refreshCommands();
-                clientCommandsMock.verifyNoInteractions();
-
-                minecraft.setClient(minecraft.client());
                 Mockito.when(minecraft.client().getConnection()).thenReturn(null);
                 RootCommand.refreshCommands();
                 clientCommandsMock.verifyNoInteractions();

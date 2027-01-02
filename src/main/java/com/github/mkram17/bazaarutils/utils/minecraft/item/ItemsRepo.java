@@ -14,8 +14,8 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.repolib.api.RepoAPI;
 import tech.thatgravyboat.repolib.api.RepoStatus;
 import tech.thatgravyboat.skyblockapi.api.data.SkyBlockCategory;
@@ -29,6 +29,7 @@ import tech.thatgravyboat.skyblockapi.api.repo.apis.SkyBlockItemsRepo;
 import java.util.*;
 import java.util.stream.Stream;
 
+@NullMarked
 @BazaarUtilsModule
 public final class ItemsRepo implements OnRepoReady {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ItemsRepo.class);
@@ -39,18 +40,18 @@ public final class ItemsRepo implements OnRepoReady {
     private static volatile boolean IN_HYPIXEL_SESSION = false;
 
     @Subscription
-    private void onHypixelJoin(@NotNull HypixelJoinEvent event) {
+    private void onHypixelJoin(HypixelJoinEvent event) {
         IN_HYPIXEL_SESSION = true;
         buildSkyBlockItemsCache();
     }
 
     @Subscription(priority = Priority.HIGH)
-    private void onServerDisconnect(@NotNull ServerDisconnectEvent event) {
+    private void onServerDisconnect(ServerDisconnectEvent event) {
         IN_HYPIXEL_SESSION = false;
     }
 
     @Override
-    public void onRepoReady(@NotNull RepoStatus status) {
+    public void onRepoReady(RepoStatus status) {
         TickScheduler.schedule(1, ItemsRepo::buildSkyBlockItemsCache);
     }
 
@@ -70,13 +71,13 @@ public final class ItemsRepo implements OnRepoReady {
          * Filters vanilla items by a Minecraft item tag.
          * Examples: {@code minecraft:logs}, {@code c:ores}
          */
-        record VanillaTag(@NotNull Identifier tagId) implements ItemFilter {}
+        record VanillaTag(Identifier tagId) implements ItemFilter {}
 
         /**
          * Filters SkyBlock items by their {@link SkyBlockCategory}.
          * Example: {@code skyblock:SWORD}
          */
-        record SkyBlockCategory(@NotNull String category) implements ItemFilter {}
+        record SkyBlockCategory(String category) implements ItemFilter {}
 
         /**
          * Filters SkyBlock items to those tradeable on the Bazaar —
@@ -88,7 +89,7 @@ public final class ItemsRepo implements OnRepoReady {
          * Parses a raw {@code @ItemTag} annotation value into a typed filter.
          * Never returns {@code null}.
          */
-        static @NotNull ItemFilter parse(@Nullable String raw) {
+        static ItemFilter parse(@Nullable String raw) {
             if (raw == null || raw.isBlank()) return new All();
 
             String normalized = raw.contains(":") ? raw : "minecraft:" + raw;
@@ -138,7 +139,7 @@ public final class ItemsRepo implements OnRepoReady {
      * Resolves a persisted ID string back to an {@link ItemStack}.
      * Tries SkyBlock first (if ready), then falls back to the vanilla registry.
      */
-    public static @Nullable ItemStack resolve(@NotNull String rawId) {
+    public static @Nullable ItemStack resolve(String rawId) {
         ItemStackTemplate template = resolveTemplate(rawId);
 
         return template != null ? template.create() : null;
@@ -165,7 +166,7 @@ public final class ItemsRepo implements OnRepoReady {
      * SkyBlock stacks use their Hypixel item ID ({@code "HYPERION"});
      * vanilla stacks use their registry key ({@code "minecraft:diamond"}).
      */
-    public static @NotNull String identify(@NotNull ItemStack stack) {
+    public static String identify(ItemStack stack) {
         if (SKYBLOCK_REPO_READY) {
             String sbId = DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getID());
 
@@ -176,17 +177,17 @@ public final class ItemsRepo implements OnRepoReady {
     }
 
     /** Returns all items matching a raw {@code @ItemTag} annotation value. */
-    public static @NotNull List<ItemStack> getItems(@Nullable String filterRaw) {
+    public static List<ItemStack> getItems(@Nullable String filterRaw) {
         return getItems(ItemFilter.parse(filterRaw));
     }
 
     /** Returns all items (no filter). */
-    public static @NotNull List<ItemStack> getItems() {
+    public static List<ItemStack> getItems() {
         return getItems(new ItemFilter.All());
     }
 
     /** Returns all items matching a pre-parsed {@link ItemFilter}. */
-    public static @NotNull List<ItemStack> getItems(@NotNull ItemFilter filter) {
+    public static List<ItemStack> getItems(ItemFilter filter) {
         return switch (filter) {
             case ItemFilter.All ignored -> {
                 List<ItemStack> vanilla = getVanillaItems(null);
@@ -210,7 +211,7 @@ public final class ItemsRepo implements OnRepoReady {
         };
     }
 
-    private static @Nullable ItemStackTemplate resolveVanillaTemplate(@NotNull String id) {
+    private static @Nullable ItemStackTemplate resolveVanillaTemplate(String id) {
         Identifier identifier = Identifier.tryParse(id);
         if (identifier == null) return null;
 
@@ -219,7 +220,7 @@ public final class ItemsRepo implements OnRepoReady {
                 .orElse(null);
     }
 
-    private static @NotNull List<ItemStack> getVanillaItems(@Nullable Identifier tagId) {
+    private static List<ItemStack> getVanillaItems(@Nullable Identifier tagId) {
         Stream<Item> items = BuiltInRegistries.ITEM.stream();
 
         if (tagId != null) {
@@ -231,13 +232,13 @@ public final class ItemsRepo implements OnRepoReady {
     }
 
     /** Returns the live SkyBlock items list, building it on first call if needed. */
-    private static @NotNull List<ItemStack> skyBlockItems() {
+    private static List<ItemStack> skyBlockItems() {
         List<ItemStack> cached = SKYBLOCK_ITEMS_CACHE;
 
         return cached.isEmpty() ? buildSkyBlockItems() : cached;
     }
 
-    private static @NotNull List<ItemStack> getSkyBlockByCategory(@NotNull String category) {
+    private static List<ItemStack> getSkyBlockByCategory(String category) {
         SkyBlockCategory target = SkyBlockCategory.Companion.create(category, true);
 
         return skyBlockItems().stream()
@@ -253,7 +254,7 @@ public final class ItemsRepo implements OnRepoReady {
     /**
      * Filters SkyBlock items to those tradeable on the Bazaar.
      */
-    private static @NotNull List<ItemStack> getSkyBlockBazaarItems() {
+    private static List<ItemStack> getSkyBlockBazaarItems() {
         BazaarConversions.ensureLoaded();
         Map<String, String> conversions = BazaarConversions.getNameToProductIdCache();
 
@@ -269,7 +270,7 @@ public final class ItemsRepo implements OnRepoReady {
                 .toList();
     }
 
-    private static @NotNull List<ItemStack> buildSkyBlockItems() {
+    private static List<ItemStack> buildSkyBlockItems() {
         return RepoAPI.items().items().keySet().stream()
                 .map(SkyBlockItemsRepo.INSTANCE::getItemStack)
                 .filter(Objects::nonNull)

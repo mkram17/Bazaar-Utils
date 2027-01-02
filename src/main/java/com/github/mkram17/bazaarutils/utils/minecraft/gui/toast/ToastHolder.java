@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.toast;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -15,26 +15,27 @@ import java.util.Optional;
  * duration, replacement token, or typed {@link #merge(ToastHolder)} coalescing). For one-shot
  * toasts without a custom class, construct an immutable {@link ToastCue}.
  */
+@NullMarked
 public interface ToastHolder extends Describable {
-    @NotNull Duration DEFAULT_DURATION = Duration.ofSeconds(5);
+    Duration DEFAULT_DURATION = Duration.ofSeconds(5);
 
-    @NotNull Component getTitle();
+    Component getTitle();
 
     /** Per-frame title hook; defaults to {@link #getTitle()}. */
-    default @NotNull Component getTitle(long elapsedMs) {
+    default Component getTitle(long elapsedMs) {
         return getTitle();
     }
 
-    default @NotNull Optional<Component> getBody() {
+    default Optional<Component> getBody() {
         return Optional.empty();
     }
 
     /** Per-frame body hook (e.g. live countdown text); defaults to {@link #getBody()}. */
-    default @NotNull Optional<Component> getBody(long elapsedMs) {
+    default Optional<Component> getBody(long elapsedMs) {
         return getBody();
     }
 
-    default @NotNull ToastIcon getIcon() {
+    default ToastIcon getIcon() {
         return ToastIcon.none();
     }
 
@@ -42,19 +43,19 @@ public interface ToastHolder extends Describable {
      * Optional secondary corner badge rendered in the top-left at {@code 0.6x} scale
      * (matching vanilla {@link net.minecraft.client.gui.components.toasts.RecipeToast}).
      */
-    default @NotNull ToastIcon getBadgeIcon() {
+    default ToastIcon getBadgeIcon() {
         return ToastIcon.none();
     }
 
-    default @NotNull ToastProgress getProgress() {
+    default ToastProgress getProgress() {
         return ToastProgress.none();
     }
 
-    default @NotNull ToastTheme getTheme() {
+    default ToastTheme getTheme() {
         return ToastTheme.DEFAULT;
     }
 
-    default @NotNull Duration getDuration() {
+    default Duration getDuration() {
         return DEFAULT_DURATION;
     }
 
@@ -67,29 +68,29 @@ public interface ToastHolder extends Describable {
     }
 
     /** Returns a holder with {@link #playVanillaSound()} set to {@code playVanillaSound}. */
-    default @NotNull ToastHolder withVanillaSound(boolean playVanillaSound) {
+    default ToastHolder withVanillaSound(boolean playVanillaSound) {
         if (this.playVanillaSound() == playVanillaSound) {
             return this;
         }
         ToastHolder delegate = this;
         return new ToastHolder() {
-            @Override public @NotNull Component getTitle() { return delegate.getTitle(); }
-            @Override public @NotNull Component getTitle(long elapsedMs) { return delegate.getTitle(elapsedMs); }
-            @Override public @NotNull Optional<Component> getBody() { return delegate.getBody(); }
-            @Override public @NotNull Optional<Component> getBody(long elapsedMs) { return delegate.getBody(elapsedMs); }
-            @Override public @NotNull ToastIcon getIcon() { return delegate.getIcon(); }
-            @Override public @NotNull ToastIcon getBadgeIcon() { return delegate.getBadgeIcon(); }
-            @Override public @NotNull ToastProgress getProgress() { return delegate.getProgress(); }
-            @Override public @NotNull ToastTheme getTheme() { return delegate.getTheme(); }
-            @Override public @NotNull Duration getDuration() { return delegate.getDuration(); }
+            @Override public Component getTitle() { return delegate.getTitle(); }
+            @Override public Component getTitle(long elapsedMs) { return delegate.getTitle(elapsedMs); }
+            @Override public Optional<Component> getBody() { return delegate.getBody(); }
+            @Override public Optional<Component> getBody(long elapsedMs) { return delegate.getBody(elapsedMs); }
+            @Override public ToastIcon getIcon() { return delegate.getIcon(); }
+            @Override public ToastIcon getBadgeIcon() { return delegate.getBadgeIcon(); }
+            @Override public ToastProgress getProgress() { return delegate.getProgress(); }
+            @Override public ToastTheme getTheme() { return delegate.getTheme(); }
+            @Override public Duration getDuration() { return delegate.getDuration(); }
             @Override public boolean playVanillaSound() { return playVanillaSound; }
-            @Override public @NotNull Optional<Object> getToken() { return delegate.getToken(); }
+            @Override public Optional<Object> getToken() { return delegate.getToken(); }
             @Override public boolean resetTimerOnUpdate() { return delegate.resetTimerOnUpdate(); }
-            @Override public @NotNull Optional<ToastHolder> merge(@NotNull ToastHolder incoming) {
+            @Override public Optional<ToastHolder> merge(ToastHolder incoming) {
                 return delegate.merge(incoming).map(merged -> merged.withVanillaSound(playVanillaSound));
             }
             @Override public boolean isDeliverable() { return delegate.isDeliverable(); }
-            @Override public @NotNull String describe() { return delegate.describe(); }
+            @Override public String describe() { return delegate.describe(); }
         };
     }
 
@@ -97,7 +98,7 @@ public interface ToastHolder extends Describable {
      * Optional deduplication token. When empty, every delivery stacks in a fresh toast slot.
      * When present, matches an active or queued toast with the same token and updates it in place.
      */
-    default @NotNull Optional<Object> getToken() {
+    default Optional<Object> getToken() {
         return Optional.empty();
     }
 
@@ -111,7 +112,7 @@ public interface ToastHolder extends Describable {
      * Return {@link Optional#empty()} to replace in-place with {@code incoming}, or return a merged
      * {@link ToastHolder} to accumulate state across rapid flushes.
      */
-    default @NotNull Optional<ToastHolder> merge(@NotNull ToastHolder incoming) {
+    default Optional<ToastHolder> merge(ToastHolder incoming) {
         return Optional.empty();
     }
 
@@ -120,7 +121,7 @@ public interface ToastHolder extends Describable {
     }
 
     @Override
-    default @NotNull String describe() {
+    default String describe() {
         return "toast(\"" + getTitle().getString() + "\", " + getDuration().toMillis() + "ms)";
     }
 }

@@ -28,8 +28,8 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -43,6 +43,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+@NullMarked
 public class SoundOptionWidget extends SelectorOptionWidget {
     protected static final Component SEARCH = Component.translatable("bazaarutils.ui.selector.search");
     protected static final Component NO_RESULTS = Component.translatable("bazaarutils.ui.selector.no_results");
@@ -52,9 +53,9 @@ public class SoundOptionWidget extends SelectorOptionWidget {
     private final Consumer<String> setter;
 
     public SoundOptionWidget(
-            @NotNull List<SoundEntry> sounds,
-            @NotNull Supplier<String> getter,
-            @NotNull Consumer<String> setter
+            List<SoundEntry> sounds,
+            Supplier<String> getter,
+            Consumer<String> setter
     ) {
         super(ModSprites.EDIT, SELECT);
         this.sounds = sounds;
@@ -63,7 +64,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
     }
 
     @Override
-    public void onPress(@NotNull InputWithModifiers modifiers) {
+    public void onPress(InputWithModifiers modifiers) {
         Minecraft.getInstance().gui.setScreen(new SoundSelector(this));
     }
 
@@ -86,13 +87,13 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         private final Set<String> searchCollapsedCategories = new HashSet<>();
         private String activeSearchQuery = "";
 
-        private TextBox searchBox;
-        private SoundCategoryListWidget soundList;
+        private @Nullable TextBox searchBox;
+        private @Nullable SoundCategoryListWidget soundList;
 
         private @Nullable SoundInstance activePreview;
         private @Nullable Identifier activePreviewId;
 
-        public SoundSelector(@NotNull SoundOptionWidget source) {
+        public SoundSelector(SoundOptionWidget source) {
             this.source = source;
             this.setter = source.setter;
             this.allSounds = source.sounds;
@@ -103,7 +104,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             return PADDING * 2 + SEARCH_HEIGHT + SPACING + LIST_HEIGHT;
         }
 
-        private void togglePreview(@NotNull Identifier soundId) {
+        private void togglePreview(Identifier soundId) {
             boolean samePlaying = Objects.equals(activePreviewId, soundId) && isPreviewPlaying(soundId);
             stopActivePreview();
             if (samePlaying) return;
@@ -112,7 +113,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             activePreviewId = activePreview != null ? soundId : null;
         }
 
-        private boolean isPreviewPlaying(@NotNull Identifier soundId) {
+        private boolean isPreviewPlaying(Identifier soundId) {
             if (!Objects.equals(activePreviewId, soundId) || activePreview == null) return false;
             if (!PlayerController.isSoundActive(activePreview)) {
                 activePreview = null;
@@ -131,28 +132,34 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             }
         }
 
-        private @NotNull Set<String> activeCollapsedSet() {
+        private Set<String> activeCollapsedSet() {
             return activeSearchQuery.isEmpty() ? collapsedCategories : searchCollapsedCategories;
         }
 
-        private void toggleCategory(@NotNull String categoryKey, boolean snapToHeader) {
+        private void toggleCategory(String categoryKey, boolean snapToHeader) {
+            SoundCategoryListWidget list = this.soundList;
+            if (list == null) return;
+
             Set<String> collapsedSet = activeCollapsedSet();
             if (!collapsedSet.remove(categoryKey)) {
                 collapsedSet.add(categoryKey);
             }
 
-            int preservedScroll = soundList.currentScroll();
+            int preservedScroll = list.currentScroll();
             Object2IntMap<String> headerOffsets = populateList(null);
 
             if (snapToHeader) {
-                soundList.scrollToPixel(headerOffsets.getOrDefault(categoryKey, 0));
+                list.scrollToPixel(headerOffsets.getOrDefault(categoryKey, 0));
             } else {
-                soundList.scrollToPixel(preservedScroll);
+                list.scrollToPixel(preservedScroll);
             }
         }
 
-        private @NotNull Object2IntMap<String> populateList(@Nullable Identifier scrollTargetId) {
-            soundList.clear();
+        private Object2IntMap<String> populateList(@Nullable Identifier scrollTargetId) {
+            SoundCategoryListWidget list = this.soundList;
+            if (list == null) return new Object2IntOpenHashMap<>();
+
+            list.clear();
 
             Map<String, List<SoundEntry>> grouped = groupByCategory(filteredSounds);
             Identifier currentId = SoundsRepo.resolve(source.getter.get());
@@ -171,12 +178,12 @@ public class SoundOptionWidget extends SelectorOptionWidget {
                 boolean collapsed = collapsedSet.contains(categoryKey);
 
                 headerOffsets.put(categoryKey, cursorY);
-                soundList.add(new SoundCategoryHeader(
+                list.add(new SoundCategoryHeader(
                         categoryKey,
                         categoryLabel,
                         entries.size(),
                         collapsed,
-                        soundList,
+                        list,
                         () -> toggleCategory(categoryKey, false)
                 ));
                 cursorY += SoundCategoryHeader.HEIGHT;
@@ -184,15 +191,15 @@ public class SoundOptionWidget extends SelectorOptionWidget {
                 if (collapsed) continue;
 
                 for (SoundEntry sound : entries) {
-                    boolean selected = sound.id().equals(currentId);
-                    if (scrollTargetId != null && sound.id().equals(scrollTargetId) && targetRowY < 0) {
+                    boolean selected = currentId != null && sound.id().equals(currentId);
+                    if (Objects.equals(sound.id(), scrollTargetId) && targetRowY < 0) {
                         targetRowY = cursorY;
                     }
 
-                    soundList.add(new SoundCell(
+                    list.add(new SoundCell(
                             sound,
                             selected,
-                            soundList,
+                            list,
                             () -> isPreviewPlaying(sound.id()),
                             () -> togglePreview(sound.id()),
                             () -> {
@@ -205,18 +212,18 @@ public class SoundOptionWidget extends SelectorOptionWidget {
                 }
             }
 
-            soundList.contentHeight = cursorY;
+            list.contentHeight = cursorY;
             if (targetRowY >= 0) {
                 int centeredY = Math.max(0, targetRowY - (LIST_HEIGHT - SoundCell.HEIGHT) / 2);
-                soundList.scrollToPixel(centeredY);
+                list.scrollToPixel(centeredY);
             } else if (scrollTargetId != null) {
-                soundList.scrollToPixel(0);
+                list.scrollToPixel(0);
             }
 
             return headerOffsets;
         }
 
-        private static @NotNull Map<String, List<SoundEntry>> groupByCategory(@NotNull List<SoundEntry> sounds) {
+        private static Map<String, List<SoundEntry>> groupByCategory(List<SoundEntry> sounds) {
             Map<String, List<SoundEntry>> buckets = new LinkedHashMap<>();
             for (SoundEntry sound : sounds) {
                 buckets.computeIfAbsent(sound.categoryKey(), ignored -> new ArrayList<>()).add(sound);
@@ -235,7 +242,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             return ordered;
         }
 
-        private void applySearch(@NotNull String rawQuery) {
+        private void applySearch(String rawQuery) {
             activeSearchQuery = rawQuery.toLowerCase(Locale.ROOT).trim();
             searchCollapsedCategories.clear();
             filteredSounds = allSounds.stream()
@@ -243,7 +250,9 @@ public class SoundOptionWidget extends SelectorOptionWidget {
                     .toList();
 
             populateList(null);
-            soundList.scrollToPixel(0);
+            if (soundList != null) {
+                soundList.scrollToPixel(0);
+            }
         }
 
         @Override
@@ -261,16 +270,16 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             ListenableState<String> searchState = ListenableState.of(activeSearchQuery);
             searchState.registerListener(this::applySearch);
 
-            this.searchBox = new TextBox(ow - PADDING * 2, SEARCH_HEIGHT, searchState) {
+            TextBox box = new TextBox(ow - PADDING * 2, SEARCH_HEIGHT, searchState) {
                 @Override
-                public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+                public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ModSprites.BUTTON, getX(), getY(), getWidth(), getHeight());
                     super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
                 }
             };
-            this.searchBox.setPosition(ox + PADDING, oy + PADDING);
-            this.searchBox.setPlaceholder(SEARCH.getString(), UIConstants.TEXT_PARAGRAPH);
-            addRenderableWidget(this.searchBox);
+            box.setPosition(ox + PADDING, oy + PADDING);
+            box.setPlaceholder(SEARCH.getString(), UIConstants.TEXT_PARAGRAPH);
+            this.searchBox = addRenderableWidget(box);
 
             int listX = ox + PADDING;
             int listY = oy + PADDING + SEARCH_HEIGHT + SPACING;
@@ -288,7 +297,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         }
 
         @Override
-        public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
             super.extractBackground(graphics, mouseX, mouseY, delta);
 
             if (filteredSounds.isEmpty()) {
@@ -298,10 +307,11 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         }
 
         @Override
-        public boolean charTyped(@NotNull CharacterEvent input) {
-            if (searchBox != null && !searchBox.isFocused()) {
-                setInitialFocus(searchBox);
-                return searchBox.charTyped(input);
+        public boolean charTyped(CharacterEvent input) {
+            TextBox box = this.searchBox;
+            if (box != null && !box.isFocused()) {
+                setInitialFocus(box);
+                return box.charTyped(input);
             }
 
             return super.charTyped(input);
@@ -344,7 +354,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
                 int y,
                 int width,
                 int height,
-                @NotNull Consumer<String> onStickyHeaderClick
+                Consumer<String> onStickyHeaderClick
         ) {
             super(x, y, width, height);
             this.onStickyHeaderClick = onStickyHeaderClick;
@@ -419,7 +429,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         }
 
         @Override
-        public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+        public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
             boolean showsScrollBar = contentHeight > getHeight();
             this.stickyContentWidth = getWidth() - (showsScrollBar ? SCROLLBAR_RESERVE : 0);
 
@@ -441,7 +451,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         }
 
         @Override
-        public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean bl) {
+        public boolean mouseClicked(MouseButtonEvent event, boolean bl) {
             if (isMouseOver(event.x(), event.y()) && isOverStickyHeader(event.x(), event.y()) && activeStickyHeader != null) {
                 onStickyHeaderClick.accept(activeStickyHeader.categoryKey());
                 return true;

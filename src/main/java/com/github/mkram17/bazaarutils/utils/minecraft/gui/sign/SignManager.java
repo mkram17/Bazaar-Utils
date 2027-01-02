@@ -16,11 +16,11 @@ import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -37,12 +37,12 @@ import java.util.function.Consumer;
  * any non-sign screen, on profile change or server disconnect, and after {@link #HANDLER_TTL_NANOS}
  * as a backstop if the player closes the triggering container and walks away.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class SignManager {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SignManager.class);
 
-    private static final @NotNull ErrorSource.Scope ERRORS =
-            ErrorSource.scopeIds("gui/sign", DebugDumpTopic.id("screen/history"));
+    private static final ErrorSource.Scope ERRORS = ErrorSource.scopeIds("gui/sign", DebugDumpTopic.id("screen/history"));
 
     /**
      * Backstop TTL if the player closes the triggering container ({@code next == null}) without
@@ -58,8 +58,8 @@ public final class SignManager {
      * {@code expectedLayout}, replacing any previously armed action.
      */
     public static void onNextSignOpen(
-            @NotNull SignLayout<?> expectedLayout,
-            @NotNull Consumer<SignEditScreen> onOpen) {
+            SignLayout<?> expectedLayout,
+            Consumer<SignEditScreen> onOpen) {
         PENDING.set(PendingSign.of(expectedLayout, onOpen));
     }
 
@@ -69,13 +69,15 @@ public final class SignManager {
     }
 
     /** Returns the layout of the currently armed, unexpired pending sign action, if any. */
-    public static @NotNull Optional<SignLayout<?>> pendingLayout() {
+    public static Optional<SignLayout<?>> pendingLayout() {
         PendingSign current = PENDING.get();
         if (current == null) return Optional.empty();
         if (current.isExpired()) {
             PENDING.compareAndSet(current, null);
+
             return Optional.empty();
         }
+
         return Optional.of(current.expectedLayout());
     }
 
@@ -83,7 +85,7 @@ public final class SignManager {
      * Writes up to four newline-delimited lines synchronously onto {@code sign}, restoring its
      * active cursor row, and optionally schedules {@link #closeSign(SignEditScreen)}.
      */
-    public static void setSignText(@NotNull SignEditScreen sign, @NotNull String text, boolean closeAfter) {
+    public static void setSignText(SignEditScreen sign, String text, boolean closeAfter) {
         try {
             AbstractSignEditScreenAccessor accessor = (AbstractSignEditScreenAccessor) sign;
             String[] lines = text.split("\n", 4);
@@ -114,18 +116,13 @@ public final class SignManager {
      * identity against {@code sign} so it neither re-enters screen-open dispatch nor closes a
      * different sign.
      */
-    public static void closeSign(@NotNull SignEditScreen sign) {
+    public static void closeSign(SignEditScreen sign) {
         try {
             Minecraft client = Minecraft.getInstance();
-            if (client == null) {
-                LOG.warn("Error closing sign: client unavailable");
-
-                return;
-            }
 
             LOG.debug("Scheduling close for sign {}", ScreenContext.idOf(sign));
             client.schedule(() -> {
-                if (client.gui != null && client.gui.screen() == sign) {
+                if (client.gui.screen() == sign) {
                     sign.onClose();
                 }
             });
@@ -141,8 +138,8 @@ public final class SignManager {
 
     // ── Event Lifecycle ───────────────────────────────────────────────────────
 
-    @Subscription(priority = Priority.NORMAL)
-    private void onScreenChange(@NotNull ScreenChangeEvent.Pre event) {
+    @Subscription
+    private void onScreenChange(ScreenChangeEvent.Pre event) {
         Screen next = event.getNewScreen();
         if (next != null && !(next instanceof SignEditScreen)) {
             PENDING.set(null);
@@ -150,7 +147,7 @@ public final class SignManager {
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onSignOpen(@NotNull SignOpenEvent event) {
+    private void onSignOpen(SignOpenEvent event) {
         PendingSign pending = PENDING.getAndSet(null);
         if (pending == null || pending.isExpired()) {
             return;
@@ -177,22 +174,22 @@ public final class SignManager {
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+    private void onProfileChange(ProfileChangeEvent ignored) {
         PENDING.set(null);
     }
 
     @Subscription(priority = Priority.HIGH)
-    private void onServerDisconnect(@NotNull ServerDisconnectEvent ignored) {
+    private void onServerDisconnect(ServerDisconnectEvent ignored) {
         PENDING.set(null);
     }
 
     private record PendingSign(
-            @NotNull SignLayout<?> expectedLayout,
-            @NotNull Consumer<SignEditScreen> onOpen,
+            SignLayout<?> expectedLayout,
+            Consumer<SignEditScreen> onOpen,
             long expiresAtNanos) {
-        static @NotNull PendingSign of(
-                @NotNull SignLayout<?> expectedLayout,
-                @NotNull Consumer<SignEditScreen> onOpen) {
+        static PendingSign of(
+                SignLayout<?> expectedLayout,
+                Consumer<SignEditScreen> onOpen) {
             return new PendingSign(expectedLayout, onOpen, System.nanoTime() + HANDLER_TTL_NANOS);
         }
 

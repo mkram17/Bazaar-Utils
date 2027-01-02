@@ -1,6 +1,9 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 
+import org.jspecify.annotations.NullMarked;
+
 /** Origin of a dispatched container interaction. */
+@NullMarked
 public enum InteractionSource {
     /** Initiated by the player on an {@code AbstractContainerScreen} (mouse or keyboard). */
     USER,

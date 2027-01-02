@@ -12,8 +12,8 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
@@ -28,23 +28,24 @@ import java.util.function.Supplier;
  * cursor rewind on invalid/unknown input, substring suggestions matching both full ID and path,
  * and optional tooltip mapping.
  */
+@NullMarked
 public final class IdentifierArgument<T> implements ArgumentType<T> {
-    private final @NotNull String defaultNamespace;
-    private final @NotNull Function<Identifier, Optional<T>> resolver;
-    private final @NotNull Supplier<? extends Iterable<T>> candidates;
-    private final @NotNull Function<T, Identifier> idExtractor;
+    private final String defaultNamespace;
+    private final Function<Identifier, Optional<T>> resolver;
+    private final Supplier<? extends Iterable<T>> candidates;
+    private final Function<T, Identifier> idExtractor;
     private final @Nullable Function<T, @Nullable Message> tooltipMapper;
-    private final @NotNull DynamicCommandExceptionType unknownException;
-    private final @NotNull Collection<String> examples;
+    private final DynamicCommandExceptionType unknownException;
+    private final Collection<String> examples;
 
     private IdentifierArgument(
-            @NotNull String defaultNamespace,
-            @NotNull Function<Identifier, Optional<T>> resolver,
-            @NotNull Supplier<? extends Iterable<T>> candidates,
-            @NotNull Function<T, Identifier> idExtractor,
+            String defaultNamespace,
+            Function<Identifier, Optional<T>> resolver,
+            Supplier<? extends Iterable<T>> candidates,
+            Function<T, Identifier> idExtractor,
             @Nullable Function<T, @Nullable Message> tooltipMapper,
-            @NotNull DynamicCommandExceptionType unknownException,
-            @NotNull Collection<String> examples
+            DynamicCommandExceptionType unknownException,
+            Collection<String> examples
     ) {
         this.defaultNamespace = defaultNamespace;
         this.resolver = resolver;
@@ -55,10 +56,10 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
         this.examples = examples;
     }
 
-    public static <T> @NotNull IdentifierArgument<T> of(
-            @NotNull Function<Identifier, Optional<T>> resolver,
-            @NotNull Supplier<? extends Iterable<T>> candidates,
-            @NotNull Function<T, Identifier> idExtractor
+    public static <T> IdentifierArgument<T> of(
+            Function<Identifier, Optional<T>> resolver,
+            Supplier<? extends Iterable<T>> candidates,
+            Function<T, Identifier> idExtractor
     ) {
         return new IdentifierArgument<>(
                 BazaarUtils.MOD_ID,
@@ -71,15 +72,15 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
         );
     }
 
-    public @NotNull IdentifierArgument<T> withDefaultNamespace(@NotNull String namespace) {
+    public IdentifierArgument<T> withDefaultNamespace(String namespace) {
         return new IdentifierArgument<>(namespace, resolver, candidates, idExtractor, tooltipMapper, unknownException, examples);
     }
 
-    public @NotNull IdentifierArgument<T> withTooltip(@NotNull Function<T, @Nullable Message> tooltipMapper) {
+    public IdentifierArgument<T> withTooltip(Function<T, @Nullable Message> tooltipMapper) {
         return new IdentifierArgument<>(defaultNamespace, resolver, candidates, idExtractor, tooltipMapper, unknownException, examples);
     }
 
-    public @NotNull IdentifierArgument<T> withUnknownMessage(@NotNull Function<Object, Component> messageFactory) {
+    public IdentifierArgument<T> withUnknownMessage(Function<Object, Component> messageFactory) {
         return new IdentifierArgument<>(
                 defaultNamespace,
                 resolver,
@@ -91,12 +92,12 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
         );
     }
 
-    public @NotNull IdentifierArgument<T> withExamples(@NotNull Collection<String> examples) {
+    public IdentifierArgument<T> withExamples(Collection<String> examples) {
         return new IdentifierArgument<>(defaultNamespace, resolver, candidates, idExtractor, tooltipMapper, unknownException, List.copyOf(examples));
     }
 
     @Override
-    public @NotNull T parse(@NotNull StringReader reader) throws CommandSyntaxException {
+    public T parse(StringReader reader) throws CommandSyntaxException {
         int start = reader.getCursor();
 
         while (reader.canRead() && Identifier.isAllowedInIdentifier(reader.peek())) {
@@ -132,9 +133,9 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
     }
 
     @Override
-    public <S> @NotNull CompletableFuture<Suggestions> listSuggestions(
-            @NotNull CommandContext<S> context,
-            @NotNull SuggestionsBuilder builder
+    public <S> CompletableFuture<Suggestions> listSuggestions(
+            CommandContext<S> context,
+            SuggestionsBuilder builder
     ) {
         String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
 
@@ -158,7 +159,7 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
     }
 
     @Override
-    public @NotNull Collection<String> getExamples() {
+    public Collection<String> getExamples() {
         return examples;
     }
 }

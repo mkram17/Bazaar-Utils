@@ -6,13 +6,14 @@ import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public class StashHelper extends BUKeybinding {
     @Getter
     private int ticksBetweenPresses;
 
-    public StashHelper(@NotNull KeyMapping keyBinding) {
+    public StashHelper(KeyMapping keyBinding) {
         super(keyBinding);
     }
 

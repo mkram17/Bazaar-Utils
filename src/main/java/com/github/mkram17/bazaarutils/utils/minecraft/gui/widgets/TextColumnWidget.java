@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -20,6 +20,7 @@ import java.util.function.Supplier;
  * widths for centered/right alignment are cached by list reference identity so memoized
  * suppliers incur a single reference check per frame.
  */
+@NullMarked
 public class TextColumnWidget extends AbstractWidget implements BazaarUtilsWidget {
     private final int lineHeight;
     private final Supplier<List<Component>> lines;
@@ -41,7 +42,7 @@ public class TextColumnWidget extends AbstractWidget implements BazaarUtilsWidge
     }
 
     @Override
-    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         List<Component> current = lines.get();
         if (current.isEmpty()) return;
 

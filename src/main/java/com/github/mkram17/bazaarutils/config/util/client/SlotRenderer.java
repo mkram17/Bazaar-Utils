@@ -8,11 +8,12 @@ import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElement
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
-public record SlotRenderer(@NotNull SlotElement element) implements ResourcefulConfigElementRenderer {
+@NullMarked
+public record SlotRenderer(SlotElement element) implements ResourcefulConfigElementRenderer {
     @Override
     public Component title() {
         return element.title();

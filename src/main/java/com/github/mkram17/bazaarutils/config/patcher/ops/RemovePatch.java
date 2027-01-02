@@ -7,11 +7,12 @@ import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @GenerateCodec
 @CodecKey("bazaarutils:remove")
-public record RemovePatch(@NotNull String path) implements Patch {
+public record RemovePatch(String path) implements Patch {
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath("bazaarutils", "remove");
 

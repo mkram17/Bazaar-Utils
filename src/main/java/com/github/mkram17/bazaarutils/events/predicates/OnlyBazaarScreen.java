@@ -37,8 +37,8 @@ import java.lang.annotation.Target;
  * the others.</p>
  */
 @NullMarked
-@Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
+@Retention(RetentionPolicy.RUNTIME)
 public @interface OnlyBazaarScreen {
 
     /**

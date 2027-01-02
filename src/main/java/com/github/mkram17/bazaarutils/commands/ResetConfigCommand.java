@@ -16,8 +16,8 @@ import org.jspecify.annotations.NullMarked;
  * Restores every setting to its default. The bare command only warns — the reset needs the explicit
  * {@code confirm} argument, which the warning offers as a clickable.
  */
-@Command
 @NullMarked
+@Command
 public final class ResetConfigCommand implements BazaarUtilsCommand {
 
     private static final String CONFIRM = "confirm";

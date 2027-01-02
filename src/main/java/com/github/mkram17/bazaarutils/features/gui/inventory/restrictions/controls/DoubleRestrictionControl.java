@@ -10,10 +10,12 @@ import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvide
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Arrays;
 import java.util.Locale;
 
+@NullMarked
 @Getter
 @Setter
 @ConfigObject

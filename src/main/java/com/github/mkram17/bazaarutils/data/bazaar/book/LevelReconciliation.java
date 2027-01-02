@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.data.bazaar.book;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -13,6 +13,7 @@ import java.util.Optional;
  * layers: what base holds there, what overlay holds there, and which of the
  * two — see {@link #prevailing()} — currently speaks for it.
  */
+@NullMarked
 public record LevelReconciliation(
         double pricePerUnit,
         @Nullable PriceLevel<? extends BazaarDataOrigin.Snapshot> base,
@@ -63,12 +64,12 @@ public record LevelReconciliation(
      * {@code null}: the canonical constructor already rules out the one
      * combination that would leave neither layer with an answer.
      */
-    public @NotNull PriceLevel<?> prevailing() {
+    public PriceLevel<?> prevailing() {
         return Objects.requireNonNull(prevailing(base, overlay));
     }
 
     /** Which layer {@code level} was drawn from. */
-    public @NotNull Layer prevailingLayer(@NotNull PriceLevel<?> level) {
+    public Layer prevailingLayer(PriceLevel<?> level) {
         if (level == base) return Layer.BASE;
         if (level == overlay) return Layer.OVERLAY;
 
@@ -76,7 +77,7 @@ public record LevelReconciliation(
     }
 
     /** @see #prevailingLayer(PriceLevel) */
-    public @NotNull Layer prevailingLayer() {
+    public Layer prevailingLayer() {
         return prevailingLayer(prevailing());
     }
 
@@ -91,7 +92,7 @@ public record LevelReconciliation(
     }
 
     /** {@link #prevailing()}, but only when it {@link #hasLiquidity()} — empty otherwise. */
-    public @NotNull Optional<PriceLevel<?>> tradable() {
+    public Optional<PriceLevel<?>> tradable() {
         return Optional.ofNullable(tradableOrNull());
     }
 
@@ -102,7 +103,7 @@ public record LevelReconciliation(
      * an absence of one — a fill or a cancel is what put it here, and it
      * stands until a market read earns standing to clear it.
      */
-    public boolean isVacated(@NotNull PriceLevel<?> level) {
+    public boolean isVacated(PriceLevel<?> level) {
         return prevailingLayer(level) == Layer.OVERLAY && !level.hasLiquidity();
     }
 
@@ -120,15 +121,17 @@ public record LevelReconciliation(
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         if (layersDisagree()) {
             PriceLevel<?> losing = prevailingLayer() == Layer.OVERLAY ? base : overlay;
-            Layer losingLayer = prevailingLayer() == Layer.OVERLAY ? Layer.BASE : Layer.OVERLAY;
+            if (losing != null) {
+                Layer losingLayer = prevailingLayer() == Layer.OVERLAY ? Layer.BASE : Layer.OVERLAY;
 
-            return "@%s [%s: %s; %s: %s]".formatted(
-                    Describable.formatPrice(pricePerUnit),
-                    prevailingLayer(), prevailing().describe(),
-                    losingLayer, losing.describe());
+                return "@%s [%s: %s; %s: %s]".formatted(
+                        Describable.formatPrice(pricePerUnit),
+                        prevailingLayer(), prevailing().describe(),
+                        losingLayer, losing.describe());
+            }
         }
 
         return "@%s [%s: %s]".formatted(Describable.formatPrice(pricePerUnit), prevailingLayer(), prevailing().describe());

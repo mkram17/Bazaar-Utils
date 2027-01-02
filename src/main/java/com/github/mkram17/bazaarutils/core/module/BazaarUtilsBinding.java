@@ -16,8 +16,8 @@ import java.lang.annotation.Target;
  * can inspect stereotype meta-annotations during compilation without runtime reflection overhead.
  */
 @NullMarked
-@Retention(RetentionPolicy.CLASS)
 @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD, ElementType.ANNOTATION_TYPE})
+@Retention(RetentionPolicy.CLASS)
 public @interface BazaarUtilsBinding {
     InitPhase phase() default InitPhase.MAIN;
 

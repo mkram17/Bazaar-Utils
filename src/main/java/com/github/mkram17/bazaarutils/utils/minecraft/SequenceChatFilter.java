@@ -1,7 +1,10 @@
 package com.github.mkram17.bazaarutils.utils.minecraft;
 
+import org.jspecify.annotations.NullMarked;
+
 import java.util.List;
 
+@NullMarked
 public final class SequenceChatFilter {
     private final List<String> matchers;
     private int cursor = 0;

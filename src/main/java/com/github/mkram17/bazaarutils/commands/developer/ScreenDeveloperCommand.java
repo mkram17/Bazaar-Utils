@@ -11,8 +11,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 
-@Command(parent = DeveloperCommands.class)
 @NullMarked
+@Command(parent = DeveloperCommands.class)
 public final class ScreenDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter

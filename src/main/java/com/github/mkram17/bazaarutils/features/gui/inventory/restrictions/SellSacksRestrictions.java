@@ -14,13 +14,14 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+@NullMarked
 @ItemModifier
 public class SellSacksRestrictions extends SingleRestrictionHelper<SellSacksRestrictions.SellSacksState> {
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(SellableLayout.class);
@@ -79,7 +80,7 @@ public class SellSacksRestrictions extends SingleRestrictionHelper<SellSacksRest
     }
 
     public record SellSacksState(
-            @NotNull ItemInfo targetItem,
-            @NotNull List<RestrictionControl<?>> triggeredRestrictors
+            ItemInfo targetItem,
+            List<RestrictionControl<?>> triggeredRestrictors
     ) implements SingleRestrictionHelper.RestrictionState {}
 }

@@ -28,8 +28,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.regex.Matcher;
@@ -41,9 +41,10 @@ import java.util.regex.Pattern;
  * <p>Only slots that pass {@link OrdersPageLayout#isOrderSlot} are considered;
  * frame and border glass slots are structurally excluded before any parsing.
  */
+@NullMarked
 public final class PageOrderParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PageOrderParser.class);
-    private static final @NotNull ErrorSource.Scope ERRORS =
+    private static final ErrorSource.Scope ERRORS =
             ErrorSource.scopeIds("parsers/page_order", DebugDumpTopic.id("screen/history"));
 
     /** Order/offer product name — "BUY Enchanted Coal" / "SELL Enchanted Coal". */
@@ -130,7 +131,7 @@ public final class PageOrderParser {
     // ── Public API ────────────────────────────────────────────────────────────
 
     /** {@code true} when {@code stack}'s lore advertises Hypixel's shift-left-click claim-into-sacks action. */
-    public static boolean isSackClaimable(@NotNull ItemStack stack) {
+    public static boolean isSackClaimable(ItemStack stack) {
         if (stack.isEmpty()) return false;
         for (Component line : LoreParser.lines(stack)) {
             if (CLAIM_TO_SACKS_LORE.equals(Util.stripFormatCodes(line.getString()).trim())) {
@@ -140,7 +141,7 @@ public final class PageOrderParser {
         return false;
     }
 
-    public static @NotNull List<ParsedPageOrder> parse(@NotNull List<ItemInfo> items, int containerSize, @NotNull ProfileKey key, @NotNull String localPlayerName, boolean isKnownCoop, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+    public static List<ParsedPageOrder> parse(List<ItemInfo> items, int containerSize, ProfileKey key, String localPlayerName, boolean isKnownCoop, BazaarDataOrigin.OrdersScreen origin) {
         var result = items.stream()
                 .filter(item -> !item.isEmpty())
                 .filter(item -> OrdersPageLayout.isOrderSlot(item.slotIndex(), containerSize))
@@ -169,7 +170,7 @@ public final class PageOrderParser {
         return result;
     }
 
-    private static @Nullable ParsedPageOrder parseEntry(@NotNull ItemInfo item, @NotNull ProfileKey key, @NotNull String localPlayerName, boolean isKnownCoop, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+    private static @Nullable ParsedPageOrder parseEntry(ItemInfo item, ProfileKey key, String localPlayerName, boolean isKnownCoop, BazaarDataOrigin.OrdersScreen origin) {
         var name = item.itemStack().getCustomName();
         if (name == null) {
             LOG.warn("Slot#{} → null custom name (unexpected after slot filter)", item.slotIndex());
@@ -368,9 +369,9 @@ public final class PageOrderParser {
         );
     }
 
-    private static @NotNull UnitCount resolveOrderClaimable(
-            @NotNull TransactionType.Side side,
-            @NotNull ProfileKey key,
+    private static UnitCount resolveOrderClaimable(
+            TransactionType.Side side,
+            ProfileKey key,
             @Nullable String claimStr,
             int claimableAmount,
             double pricePerItem) {
@@ -394,7 +395,7 @@ public final class PageOrderParser {
         return UnitCount.fromCoinWire(claimableAmount, pricePostTax, scale);
     }
 
-    private static @NotNull FillBreakdown parseContributors(@NotNull List<String> plainLore) {
+    private static FillBreakdown parseContributors(List<String> plainLore) {
         var contributions = new ArrayList<FillBreakdown.Contribution>();
         boolean truncated = false;
         boolean inBlock = false;
@@ -455,7 +456,7 @@ public final class PageOrderParser {
      * "You have X coins to claim!" — X is post-tax decimal coins, possibly k/M/B-abbreviated.
      * Unit count = {@code round(coins / (pricePerItem * (1 - tax)))}.
      */
-    private static int resolveRawClaimableUnits(@NotNull TransactionType.Side side, @NotNull ProfileKey key, @Nullable String claimStr, double pricePerItem) {
+    private static int resolveRawClaimableUnits(TransactionType.Side side, ProfileKey key, @Nullable String claimStr, double pricePerItem) {
         if (claimStr == null) return 0;
 
         double parsed = BazaarNumberFormat.parseDouble(claimStr);
@@ -469,7 +470,7 @@ public final class PageOrderParser {
         return pricePostTax <= 0.0 ? 0 : (int) Math.clamp(Math.round(parsed / pricePostTax), 0L, Integer.MAX_VALUE);
     }
 
-    private static @NotNull ExpiryObservation resolveExpiry(@NotNull String amount, @NotNull String unit, long observedAt) {
+    private static ExpiryObservation resolveExpiry(String amount, String unit, long observedAt) {
         double value = Double.parseDouble(amount);
 
         ExpiryPrecision precision = switch (unit) {

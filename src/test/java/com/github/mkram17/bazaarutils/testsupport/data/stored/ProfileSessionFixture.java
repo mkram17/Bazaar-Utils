@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarF
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,6 +23,7 @@ import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -274,6 +276,9 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
                 activeProfile != null ? activeProfile.playerUuid() : fallbackUuid);
 
         Minecraft client = Mockito.mock(Minecraft.class);
+        SoundManager defaultSoundManager = Mockito.mock(SoundManager.class);
+        Mockito.lenient().when(defaultSoundManager.getAvailableSounds()).thenReturn(List.of());
+        Mockito.lenient().when(client.getSoundManager()).thenReturn(defaultSoundManager);
         Mockito.lenient().when(client.getGameProfile()).thenReturn(gameProfile);
         Mockito.lenient().when(client.isSameThread()).thenReturn(true);
         Mockito.lenient().doAnswer(AdditionalAnswers.answerVoid(this::runImmediate))

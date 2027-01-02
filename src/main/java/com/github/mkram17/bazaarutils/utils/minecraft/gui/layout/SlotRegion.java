@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,14 +19,15 @@ import java.util.function.Predicate;
  * rows are excluded from the bottom of the container (e.g. {@code 1} excludes the bottom border row
  * regardless of whether the chest has 3, 4, 5, or 6 rows).
  */
+@NullMarked
 public record SlotRegion(
-        @NotNull String name,
+        String name,
         int startCol,
         int endColInclusive,
         int startRow,
         int endRowInclusive,
         boolean tailRelativeEndRow,
-        @NotNull Predicate<ContainerAction> acceptedInputs
+        Predicate<ContainerAction> acceptedInputs
 ) implements InteractiveTarget {
 
     public static final int ROW_STRIDE = 9;
@@ -61,7 +62,7 @@ public record SlotRegion(
     }
 
     @Override
-    public boolean matches(@NotNull ContainerInteraction interaction) {
+    public boolean matches(ContainerInteraction interaction) {
         if (!interaction.zone().isTopContainer() || interaction.slot() == null) return false;
         int containerSlot = interaction.slot().getContainerSlot();
         int containerSize = interaction.slot().container.getContainerSize();
@@ -87,14 +88,14 @@ public record SlotRegion(
         return row * ROW_STRIDE + col;
     }
 
-    public @NotNull OptionalInt toLogicalIndex(int containerSlot, int containerSize) {
+    public OptionalInt toLogicalIndex(int containerSlot, int containerSize) {
         if (!contains(containerSlot, containerSize)) return OptionalInt.empty();
         int row = containerSlot / ROW_STRIDE;
         int col = containerSlot % ROW_STRIDE;
         return OptionalInt.of((row - startRow) * cols() + (col - startCol));
     }
 
-    public @NotNull List<ItemInfo> items(@NotNull Container container) {
+    public List<ItemInfo> items(Container container) {
         int containerSize = container.getContainerSize();
         int endRow = effectiveEndRow(containerSize);
         if (endRow < startRow) return List.of();

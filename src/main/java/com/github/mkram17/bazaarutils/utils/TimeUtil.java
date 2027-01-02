@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import lombok.Getter;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -16,6 +16,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
+@NullMarked
 public final class TimeUtil {
     @Getter
     private static volatile ZonedDateTime modInitTime;
@@ -37,11 +38,11 @@ public final class TimeUtil {
 
     private TimeUtil() {}
 
-    public static @NotNull String formatLocalTime(long epochMs) {
+    public static String formatLocalTime(long epochMs) {
         return LOCAL_TIME_FORMAT.format(Instant.ofEpochMilli(epochMs));
     }
 
-    public static @NotNull String formatAge(long nowMs, long timestampMs) {
+    public static String formatAge(long nowMs, long timestampMs) {
         Duration elapsed = Duration.ofMillis(Math.max(0L, nowMs - timestampMs));
         if (elapsed.toMinutes() < 1L) return elapsed.toSeconds() + "s ago";
 
@@ -59,29 +60,29 @@ public final class TimeUtil {
                 : hours + "h " + remainingMinutes + "m ago";
     }
 
-    public static @NotNull String formatTimestampWithAge(long epochMs) {
+    public static String formatTimestampWithAge(long epochMs) {
         long now = System.currentTimeMillis();
 
         return formatLocalTime(epochMs) + " (" + formatAge(now, epochMs) + ")";
     }
 
-    public static @NotNull Describable localTime(long epochMs) {
+    public static Describable localTime(long epochMs) {
         return () -> formatLocalTime(epochMs);
     }
 
-    public static @NotNull Describable age(long timestampMs) {
+    public static Describable age(long timestampMs) {
         return () -> formatAge(System.currentTimeMillis(), timestampMs);
     }
 
-    public static @NotNull Describable age(long nowMs, long timestampMs) {
+    public static Describable age(long nowMs, long timestampMs) {
         return () -> formatAge(nowMs, timestampMs);
     }
 
-    public static @NotNull Describable timestampWithAge(long epochMs) {
+    public static Describable timestampWithAge(long epochMs) {
         return () -> formatTimestampWithAge(epochMs);
     }
 
-    public static @NotNull ZonedDateTime getNextBazaarLimitReset() {
+    public static ZonedDateTime getNextBazaarLimitReset() {
         return LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC);
     }
 

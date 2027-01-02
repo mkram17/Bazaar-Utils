@@ -18,8 +18,8 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
 
 import java.util.List;
 
-@Command(parent = DeveloperCommands.class)
 @NullMarked
+@Command(parent = DeveloperCommands.class)
 public final class MultiSelectDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter

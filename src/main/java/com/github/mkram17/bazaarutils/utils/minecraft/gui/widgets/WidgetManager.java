@@ -17,11 +17,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Optional;
 
+@NullMarked
 @BazaarUtilsModule
 public class WidgetManager {
 
@@ -30,7 +31,7 @@ public class WidgetManager {
     public record ScreenWidgetDimensions(int x, int y, int backgroundWidth) {}
 
     @Subscription
-    private void onScreenChange(@NotNull ScreenChangeEvent.Pre event) {
+    private void onScreenChange(ScreenChangeEvent.Pre event) {
         if (event.getOldScreen() != null) removeWidgetsFrom(event.getOldScreen());
 
         // causes a flash when onContainerLoaded removes and re-adds immediately after.
@@ -41,14 +42,14 @@ public class WidgetManager {
     }
 
     @Subscription(priority = Priority.LOW)
-    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    private void onContainerLoaded(ContainerLoadedEvent event) {
         AbstractContainerScreen<?> screen = event.getScreen();
 
         removeWidgetsFrom(screen);
         addWidgetsTo(screen);
     }
 
-    private static void addWidgetsTo(@NotNull Screen screen) {
+    private static void addWidgetsTo(Screen screen) {
         if (!(screen instanceof ScreenAccessor accessor)) return;
 
         List<AbstractWidget> widgets = ConfigUtil.getWidgets();
@@ -57,7 +58,7 @@ public class WidgetManager {
         widgets.forEach(accessor::bazaarutils$addRenderableWidget);
     }
 
-    private static void removeWidgetsFrom(@NotNull Screen screen) {
+    private static void removeWidgetsFrom(Screen screen) {
         if (!(screen instanceof ScreenAccessor accessor)) return;
 
         screen.children().stream()
@@ -66,7 +67,7 @@ public class WidgetManager {
                 .forEach(accessor::bazaarutils$removeWidget);
     }
 
-    public static @NotNull Optional<ScreenWidgetDimensions> getScreenDimensions(@NotNull ScreenType... required) {
+    public static Optional<ScreenWidgetDimensions> getScreenDimensions(ScreenType... required) {
         if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreenAccessor screen)) {
             return Optional.empty();
         }

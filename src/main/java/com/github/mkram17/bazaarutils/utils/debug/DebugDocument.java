@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -10,15 +10,16 @@ import java.util.List;
  * Immutable, side-effect-free debug dump document and its AST nodes.
  * Constructed via {@link DebugBuilder} and rendered by {@link DebugRenderer}.
  */
+@NullMarked
 public record DebugDocument(
-        @NotNull String title,
-        @NotNull List<Node> nodes
+        String title,
+        List<Node> nodes
 ) {
     public DebugDocument {
         nodes = List.copyOf(nodes);
     }
 
-    public static @NotNull DebugDocument bundle(@NotNull String title, @NotNull List<DebugDocument> documents) {
+    public static DebugDocument bundle(String title, List<DebugDocument> documents) {
         List<Node> embedded = documents.stream()
                 .<Node>map(Node.Embedded::new)
                 .toList();
@@ -26,15 +27,15 @@ public record DebugDocument(
         return new DebugDocument(title, embedded);
     }
 
-    public @NotNull String toPlainBody() {
+    public String toPlainBody() {
         return DebugRenderer.toPlainBody(this);
     }
 
-    public @NotNull String toFencedMarkdown() {
+    public String toFencedMarkdown() {
         return DebugRenderer.toMarkdown(this);
     }
 
-    public @NotNull Component toChatComponent(@Nullable String dumpId) {
+    public Component toChatComponent(@Nullable String dumpId) {
         return DebugRenderer.toChatComponent(this, dumpId);
     }
 
@@ -43,14 +44,14 @@ public record DebugDocument(
      * Rendered as a clickable run-command suffix in chat and omitted from plain Markdown exports.
      */
     public record ActionLink(
-            @NotNull String label,
-            @NotNull String command,
-            @NotNull String hover
+            String label,
+            String command,
+            String hover
     ) {
-        public static @NotNull ActionLink runCommand(
-                @NotNull String label,
-                @NotNull String command,
-                @NotNull String hover
+        public static ActionLink runCommand(
+                String label,
+                String command,
+                String hover
         ) {
             return new ActionLink(label, command, hover);
         }
@@ -71,42 +72,42 @@ public record DebugDocument(
             COMPONENT(DebugRenderer.Palette.TEXT),
             OTHER(DebugRenderer.Palette.TEXT);
 
-            private final @NotNull DebugRenderer.Palette palette;
+            private final DebugRenderer.Palette palette;
 
-            ValueKind(@NotNull DebugRenderer.Palette palette) {
+            ValueKind(DebugRenderer.Palette palette) {
                 this.palette = palette;
             }
 
-            @NotNull DebugRenderer.Palette palette() {
+            DebugRenderer.Palette palette() {
                 return palette;
             }
         }
 
         /** Normalized scalar value preserving its semantic kind for styled rendering without eager MC allocations. */
         record Value(
-                @NotNull ValueKind kind,
-                @NotNull String text,
+                ValueKind kind,
+                String text,
                 @Nullable Component richComponent,
-                @NotNull String suffix
+                String suffix
         ) {
-            public @NotNull String plainText() {
+            public String plainText() {
                 return text + suffix;
             }
 
-            static @NotNull Value placeholder(@NotNull String text) {
+            static Value placeholder(String text) {
                 return new Value(ValueKind.PLACEHOLDER, text, null, "");
             }
         }
 
         record Field(
-                @NotNull String name,
-                @NotNull Value value,
+                String name,
+                Value value,
                 @Nullable ActionLink action
         ) implements Node {}
 
         record Section(
-                @NotNull String title,
-                @NotNull List<Node> children
+                String title,
+                List<Node> children
         ) implements Node {
             public Section {
                 children = List.copyOf(children);
@@ -114,8 +115,8 @@ public record DebugDocument(
         }
 
         record ItemList(
-                @NotNull String title,
-                @NotNull List<Item> items
+                String title,
+                List<Item> items
         ) implements Node {
             public ItemList {
                 items = List.copyOf(items);
@@ -124,9 +125,9 @@ public record DebugDocument(
 
         /** A single entry inside an {@link ItemList}, optionally carrying an {@link ActionLink} and nested children. */
         record Item(
-                @NotNull Value value,
+                Value value,
                 @Nullable ActionLink action,
-                @NotNull List<Node> children
+                List<Node> children
         ) {
             public Item {
                 children = List.copyOf(children);
@@ -134,6 +135,6 @@ public record DebugDocument(
         }
 
         /** Child {@link DebugDocument} embedded inside a bundle or error report at +1 indentation. */
-        record Embedded(@NotNull DebugDocument document) implements Node {}
+        record Embedded(DebugDocument document) implements Node {}
     }
 }

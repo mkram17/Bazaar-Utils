@@ -1,11 +1,12 @@
 package com.github.mkram17.bazaarutils.data.bazaar.query.analytics;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.OptionalDouble;
 
 /** Two-sided liquidity comparison over paired ask and bid {@link BookDepth} windows. */
-public record BookImbalance(@NotNull BookDepth asks, @NotNull BookDepth bids) {
+@NullMarked
+public record BookImbalance(BookDepth asks, BookDepth bids) {
     /** {@code (bidCoins - askCoins) / (bidCoins + askCoins)} in {@code [-1, +1]}. */
     public double coinImbalance() {
         double sum = bids.totalCoins() + asks.totalCoins();
@@ -20,13 +21,13 @@ public record BookImbalance(@NotNull BookDepth asks, @NotNull BookDepth bids) {
         return sum > 0L ? (double) (bids.totalVolume() - asks.totalVolume()) / sum : 0.0;
     }
 
-    public @NotNull OptionalDouble bidToAskCoinRatio() {
+    public OptionalDouble bidToAskCoinRatio() {
         return asks.totalCoins() > 0.0
                 ? OptionalDouble.of(bids.totalCoins() / asks.totalCoins())
                 : OptionalDouble.empty();
     }
 
-    public @NotNull OptionalDouble bidToAskVolumeRatio() {
+    public OptionalDouble bidToAskVolumeRatio() {
         return asks.totalVolume() > 0L
                 ? OptionalDouble.of((double) bids.totalVolume() / asks.totalVolume())
                 : OptionalDouble.empty();

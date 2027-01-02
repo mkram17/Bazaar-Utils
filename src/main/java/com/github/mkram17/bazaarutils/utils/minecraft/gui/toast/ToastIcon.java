@@ -7,69 +7,70 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Closed sum type describing the leading visual icon rendered inside a toast.
  */
+@NullMarked
 public sealed interface ToastIcon extends Describable
         permits ToastIcon.None, ToastIcon.Item, ToastIcon.Sprite, ToastIcon.Custom {
 
     int DEFAULT_SIZE = 16;
 
-    @NotNull None NONE = new None();
+    None NONE = new None();
 
     int width();
 
     int height();
 
-    void render(@NotNull GuiGraphicsExtractor graphics, int x, int y, long elapsedMs);
+    void render(GuiGraphicsExtractor graphics, int x, int y, long elapsedMs);
 
     default boolean isPresent() {
         return width() > 0 && height() > 0;
     }
 
-    static @NotNull None none() {
+    static None none() {
         return NONE;
     }
 
-    static @NotNull ToastIcon of(@Nullable ItemRef ref) {
+    static ToastIcon of(@Nullable ItemRef ref) {
         return ref == null ? NONE : new Item(ref);
     }
 
-    static @NotNull ToastIcon of(@Nullable ItemStackTemplate template) {
+    static ToastIcon of(@Nullable ItemStackTemplate template) {
         return template == null ? NONE : new Item(ItemRef.of(template));
     }
 
-    static @NotNull ToastIcon of(@Nullable ItemStack stack) {
+    static ToastIcon of(@Nullable ItemStack stack) {
         return (stack == null || stack.isEmpty()) ? NONE : new Item(ItemRef.of(stack));
     }
 
-    static @NotNull ToastIcon byItemId(@Nullable String skyblockItemId) {
+    static ToastIcon byItemId(@Nullable String skyblockItemId) {
         return (skyblockItemId == null || skyblockItemId.isBlank()) ? NONE : new Item(ItemRef.of(skyblockItemId));
     }
 
-    static @NotNull Sprite sprite(@NotNull Identifier sprite) {
+    static Sprite sprite(Identifier sprite) {
         return new Sprite(sprite, DEFAULT_SIZE, DEFAULT_SIZE);
     }
 
-    static @NotNull Sprite sprite(@NotNull Identifier sprite, int width, int height) {
+    static Sprite sprite(Identifier sprite, int width, int height) {
         return new Sprite(sprite, width, height);
     }
 
-    static @NotNull Custom custom(
-            @NotNull String description,
+    static Custom custom(
+            String description,
             int width,
             int height,
-            @NotNull Renderer renderer
+            Renderer renderer
     ) {
         return new Custom(description, width, height, renderer);
     }
 
     @FunctionalInterface
     interface Renderer {
-        void render(@NotNull GuiGraphicsExtractor graphics, int x, int y, long elapsedMs);
+        void render(GuiGraphicsExtractor graphics, int x, int y, long elapsedMs);
     }
 
     record None() implements ToastIcon {
@@ -84,15 +85,15 @@ public sealed interface ToastIcon extends Describable
         }
 
         @Override
-        public void render(@NotNull GuiGraphicsExtractor graphics, int x, int y, long elapsedMs) {}
+        public void render(GuiGraphicsExtractor graphics, int x, int y, long elapsedMs) {}
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return "none";
         }
     }
 
-    record Item(@NotNull ItemRef ref) implements ToastIcon {
+    record Item(ItemRef ref) implements ToastIcon {
 
         @Override
         public int width() {
@@ -105,7 +106,7 @@ public sealed interface ToastIcon extends Describable
         }
 
         @Override
-        public void render(@NotNull GuiGraphicsExtractor graphics, int x, int y, long elapsedMs) {
+        public void render(GuiGraphicsExtractor graphics, int x, int y, long elapsedMs) {
             ref.resolveStack().ifPresent(stack -> {
                 if (!stack.isEmpty()) {
                     graphics.fakeItem(stack, x, y);
@@ -114,7 +115,7 @@ public sealed interface ToastIcon extends Describable
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return switch (ref) {
                 case ItemRef.Direct(ItemStackTemplate template) -> "item(" + template.item() + ")";
                 case ItemRef.ById(var id) -> "item(" + id.get() + ")";
@@ -123,7 +124,7 @@ public sealed interface ToastIcon extends Describable
         }
     }
 
-    record Sprite(@NotNull Identifier sprite, int width, int height) implements ToastIcon {
+    record Sprite(Identifier sprite, int width, int height) implements ToastIcon {
         public Sprite {
             if (width <= 0 || height <= 0) {
                 throw new IllegalArgumentException("Sprite dimensions must be positive");
@@ -131,21 +132,21 @@ public sealed interface ToastIcon extends Describable
         }
 
         @Override
-        public void render(@NotNull GuiGraphicsExtractor graphics, int x, int y, long elapsedMs) {
+        public void render(GuiGraphicsExtractor graphics, int x, int y, long elapsedMs) {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return "sprite(" + sprite + ")";
         }
     }
 
     record Custom(
-            @NotNull String description,
+            String description,
             int width,
             int height,
-            @NotNull Renderer renderer
+            Renderer renderer
     ) implements ToastIcon {
         public Custom {
             if (width <= 0 || height <= 0) {
@@ -154,12 +155,12 @@ public sealed interface ToastIcon extends Describable
         }
 
         @Override
-        public void render(@NotNull GuiGraphicsExtractor graphics, int x, int y, long elapsedMs) {
+        public void render(GuiGraphicsExtractor graphics, int x, int y, long elapsedMs) {
             renderer.render(graphics, x, y, elapsedMs);
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return "custom(" + description + ")";
         }
     }

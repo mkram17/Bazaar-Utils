@@ -10,13 +10,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+@NullMarked
 public class SlotOptionWidget extends SelectorOptionWidget {
     private static final int SIZE = 12;
 
@@ -32,7 +33,7 @@ public class SlotOptionWidget extends SelectorOptionWidget {
     }
 
     @Override
-    public void onPress(@NotNull net.minecraft.client.input.InputWithModifiers modifiers) {
+    public void onPress(net.minecraft.client.input.InputWithModifiers modifiers) {
         Minecraft.getInstance().gui.setScreen(new SlotSelector(this, element, getter.get(), setter));
     }
 

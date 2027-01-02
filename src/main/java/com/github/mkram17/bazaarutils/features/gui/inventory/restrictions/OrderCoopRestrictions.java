@@ -17,13 +17,14 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.world.inventory.Slot;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+@NullMarked
 @ItemModifier
 public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestrictions.OrderCoopState> {
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
@@ -59,7 +60,7 @@ public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestr
     }
 
     @Override
-    protected boolean isActionGated(@NotNull ContainerAction action) {
+    protected boolean isActionGated(ContainerAction action) {
         return OrdersPageLayout.ORDER_GRID.acceptsAction(action);
     }
 
@@ -84,7 +85,7 @@ public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestr
     }
 
     @Override
-    protected Map<ItemInfo, List<RestrictionControl<?>>> computeRestrictions(@NotNull OrderCoopState state) {
+    protected Map<ItemInfo, List<RestrictionControl<?>>> computeRestrictions(OrderCoopState state) {
         Map<ItemInfo, List<RestrictionControl<?>>> restrictions = new LinkedHashMap<>();
 
         for (Map.Entry<ItemInfo, Order> entry : state.ordersByItem().entrySet()) {
@@ -99,5 +100,5 @@ public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestr
         return restrictions;
     }
 
-    public record OrderCoopState(@NotNull Map<ItemInfo, Order> ordersByItem) {}
+    public record OrderCoopState(Map<ItemInfo, Order> ordersByItem) {}
 }

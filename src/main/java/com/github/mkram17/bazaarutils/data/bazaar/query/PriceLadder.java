@@ -9,8 +9,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSortedMap;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -18,6 +18,7 @@ import java.util.OptionalInt;
 import java.util.OptionalLong;
 
 /** Stateless live handle over the tradable price levels and {@link ProductData.Summary} of one side of a product's book. */
+@NullMarked
 public final class PriceLadder {
     /** Atomic snapshot of a price's standing on this tradable ladder. */
     public record Standing(int levelsAhead, @Nullable PriceLevel<?> atPrice) {
@@ -25,15 +26,15 @@ public final class PriceLadder {
             return levelsAhead == 0;
         }
 
-        public @NotNull Optional<PriceLevel<?>> level() {
+        public Optional<PriceLevel<?>> level() {
             return Optional.ofNullable(atPrice);
         }
 
-        public @NotNull OptionalInt orderCount() {
+        public OptionalInt orderCount() {
             return atPrice != null ? OptionalInt.of(atPrice.orderCount()) : OptionalInt.empty();
         }
 
-        public @NotNull OptionalLong totalVolume() {
+        public OptionalLong totalVolume() {
             return atPrice != null ? OptionalLong.of(atPrice.totalVolume()) : OptionalLong.empty();
         }
     }
@@ -42,20 +43,20 @@ public final class PriceLadder {
     public final class Reconciled {
         private Reconciled() {}
 
-        public @NotNull PriceType type() {
+        public PriceType type() {
             return type;
         }
 
-        public @NotNull Optional<LevelReconciliation> entryAt(double price) {
+        public Optional<LevelReconciliation> entryAt(double price) {
             return data.entryAt(type, price);
         }
 
-        public @NotNull ImmutableSortedMap<Double, LevelReconciliation> all() {
+        public ImmutableSortedMap<Double, LevelReconciliation> all() {
             return data.book(type);
         }
 
         /** 1-based inclusive slice over all reconciled levels (vacated tombstones included). */
-        public @NotNull ImmutableList<LevelReconciliation> range(int from, int to) {
+        public ImmutableList<LevelReconciliation> range(int from, int to) {
             Preconditions.checkArgument(from >= 1 && to >= from,
                     "Invalid level range: %s..%s (requires 1 <= from <= to)", from, to);
 
@@ -66,45 +67,45 @@ public final class PriceLadder {
             return values.subList(start, Math.min(to, values.size()));
         }
 
-        public @NotNull Optional<ProductData.Summary> summary() {
+        public Optional<ProductData.Summary> summary() {
             return Optional.ofNullable(data.summary(type));
         }
     }
 
-    private final @NotNull ProductData data;
-    private final @NotNull PriceType type;
+    private final ProductData data;
+    private final PriceType type;
 
-    PriceLadder(@NotNull ProductData data, @NotNull PriceType type) {
+    PriceLadder(ProductData data, PriceType type) {
         this.data = data;
         this.type = type;
     }
 
-    public @NotNull PriceType type() {
+    public PriceType type() {
         return type;
     }
 
     /** Opt-in dual-layer reconciliation view for diagnostics and commands. */
-    public @NotNull Reconciled reconciled() {
+    public Reconciled reconciled() {
         return new Reconciled();
     }
 
     // ── Cold-safe lookups (never warm BookCache) ──────────────────────────────
 
-    public @NotNull Optional<PriceLevel<?>> at(double price) {
+    public Optional<PriceLevel<?>> at(double price) {
         return data.entryAt(type, price).flatMap(LevelReconciliation::tradable);
     }
 
-    public @NotNull Optional<ProductData.Summary> summary() {
+    public Optional<ProductData.Summary> summary() {
         return Optional.ofNullable(data.summary(type));
     }
 
-    public @NotNull OptionalLong lastUpdatedAt() {
+    public OptionalLong lastUpdatedAt() {
         long ts = data.lastUpdatedAt(type);
 
         return ts >= 0L ? OptionalLong.of(ts) : OptionalLong.empty();
     }
 
-    public @NotNull OptionalLong lastSnapshotAt() {
+    public OptionalLong lastSnapshotAt() {
         long ts = data.lastSnapshotAt(type);
 
         return ts >= 0L ? OptionalLong.of(ts) : OptionalLong.empty();
@@ -122,23 +123,23 @@ public final class PriceLadder {
         return data.tradableLevels(type).isEmpty();
     }
 
-    public @NotNull Optional<PriceLevel<?>> best() {
+    public Optional<PriceLevel<?>> best() {
         var entry = data.tradableLevels(type).firstEntry();
 
         return entry != null ? Optional.of(entry.getValue()) : Optional.empty();
     }
 
-    public @NotNull OptionalDouble bestPrice() {
+    public OptionalDouble bestPrice() {
         var entry = data.tradableLevels(type).firstEntry();
 
         return entry != null ? OptionalDouble.of(entry.getKey()) : OptionalDouble.empty();
     }
 
-    public @NotNull ImmutableList<PriceLevel<?>> levels() {
+    public ImmutableList<PriceLevel<?>> levels() {
         return data.tradableLevels(type).values().asList();
     }
 
-    public @NotNull ImmutableList<PriceLevel<?>> top(int count) {
+    public ImmutableList<PriceLevel<?>> top(int count) {
         Preconditions.checkArgument(count >= 1, "count must be at least 1: %s", count);
 
         var values = data.tradableLevels(type).values().asList();
@@ -147,14 +148,14 @@ public final class PriceLadder {
     }
 
     /** Atomic single-lock standing lookup replacing separate positionOf + orderCount calls. */
-    public @NotNull Standing standingOf(double price) {
+    public Standing standingOf(double price) {
         var book = data.tradableLevels(type);
 
         return new Standing(book.headMap(price).size(), book.get(price));
     }
 
     /** Direct relative gap between level #1 and level #2 on this ladder, independent of any window. */
-    public @NotNull OptionalDouble topGap() {
+    public OptionalDouble topGap() {
         var values = data.tradableLevels(type).values().asList();
         if (values.size() < 2) return OptionalDouble.empty();
 
@@ -165,7 +166,7 @@ public final class PriceLadder {
     }
 
     /** Single-pass depth and concentration reading over {@code window}, or empty if no liquid levels match. */
-    public @NotNull Optional<BookDepth> depth(@NotNull BookDepth.Window window) {
+    public Optional<BookDepth> depth(BookDepth.Window window) {
         var book = data.tradableLevels(type);
         if (book.isEmpty()) return Optional.empty();
 
@@ -218,17 +219,17 @@ public final class PriceLadder {
                 secondLevelPrice, freshestOriginTs));
     }
 
-    public @NotNull ExecutionQuote simulate(long targetVolume) {
+    public ExecutionQuote simulate(long targetVolume) {
         return simulateInternal(targetVolume, null);
     }
 
-    public @NotNull ExecutionQuote simulate(long targetVolume, double priceLimit) {
+    public ExecutionQuote simulate(long targetVolume, double priceLimit) {
         Preconditions.checkArgument(Double.isFinite(priceLimit), "priceLimit must be finite: %s", priceLimit);
 
         return simulateInternal(targetVolume, priceLimit);
     }
 
-    private @NotNull ExecutionQuote simulateInternal(long targetVolume, @Nullable Double priceLimit) {
+    private ExecutionQuote simulateInternal(long targetVolume, @Nullable Double priceLimit) {
         Preconditions.checkArgument(targetVolume >= 0L, "targetVolume must be non-negative: %s", targetVolume);
         if (targetVolume == 0L) {
             return ExecutionQuote.empty(0L, ExecutionQuote.FillCompleteness.COMPLETE);
@@ -280,7 +281,7 @@ public final class PriceLadder {
      * Positive values indicate a thin/spoofed level #1 sitting well ahead of the real top-2% book;
      * negative values indicate local overlay or page updates moved the live top worse than the last poll.
      */
-    public @NotNull OptionalDouble topVsWeightedPremium() {
+    public OptionalDouble topVsWeightedPremium() {
         var snapshot = data.snapshot(type);
         var summary = snapshot.summary();
         var bestEntry = snapshot.tradable().firstEntry();
@@ -298,7 +299,7 @@ public final class PriceLadder {
     }
 
     /** Fraction of full-book volume visible in our top levels, clamped to {@code [0, 1]}. */
-    public @NotNull OptionalDouble visibleBookShare() {
+    public OptionalDouble visibleBookShare() {
         var snapshot = data.snapshot(type);
         var summary = snapshot.summary();
         if (summary == null || summary.totalVolume() <= 0L) return OptionalDouble.empty();

@@ -8,21 +8,22 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.helpers.McScreen;
 
 import java.util.List;
 
+@NullMarked
 public interface DebuggableItemModifier extends AbstractItemModifier {
     /** Each debuggable modifier gates itself on its own developer tool configuration. */
     boolean isDebugEnabled();
 
-    default boolean appliesToDebug(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+    default boolean appliesToDebug(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
         return appliesTo(stack, slot, context);
     }
 
-    Result appendDebugTooltip(@NotNull ItemStack stack, @NotNull List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context);
+    Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context);
 
     static boolean isAltDown() {
         return McScreen.INSTANCE.isAltDown();
@@ -32,7 +33,7 @@ public interface DebuggableItemModifier extends AbstractItemModifier {
     Style VALUE_STYLE = Style.EMPTY.withColor(ChatFormatting.GRAY).withItalic(false);
     Style ACTIVE_BADGE_STYLE = Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(true).withItalic(false);
 
-    static @NotNull Component debugHeader(@NotNull String summary, boolean expanded) {
+    static Component debugHeader(String summary, boolean expanded) {
         MutableComponent header = Component.literal(summary + " ").setStyle(MUTED_STYLE);
 
         if (expanded) {
@@ -46,7 +47,7 @@ public interface DebuggableItemModifier extends AbstractItemModifier {
         return header;
     }
 
-    static @NotNull Component debugLine(@NotNull String key, @NotNull String value) {
+    static Component debugLine(String key, String value) {
         return Component.literal(" - " + key + ": ")
                 .setStyle(MUTED_STYLE)
                 .append(Component.literal(value).setStyle(VALUE_STYLE));

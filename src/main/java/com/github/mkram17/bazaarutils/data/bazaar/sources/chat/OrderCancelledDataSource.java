@@ -18,25 +18,26 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.List;
 
+@NullMarked
 @DataSource
 public final class OrderCancelledDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderCancelledDataSource.class);
 
     @Subscription(priority = Priority.FIRST)
-    private void onBuyOrderCancelled(@NotNull OrderChatEvent.BuyOrderCancelled event) {
+    private void onBuyOrderCancelled(OrderChatEvent.BuyOrderCancelled event) {
         var origin = new BazaarDataOrigin.OrderCancelled(event.receivedAt);
 
         applyCancel(null, TransactionType.BUY_ORDER, new OrderRefund.Coins(event.refundedCoins), origin);
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onSellOfferCancelled(@NotNull OrderChatEvent.SellOfferCancelled event) {
+    private void onSellOfferCancelled(OrderChatEvent.SellOfferCancelled event) {
         var origin = new BazaarDataOrigin.OrderCancelled(event.receivedAt);
 
         var product = ProductInfo.fromDisplayName(event.product).orElse(null);
@@ -59,9 +60,9 @@ public final class OrderCancelledDataSource implements BazaarDataSource {
      */
     private void applyCancel(
             @Nullable String productId,
-            @NotNull TransactionType transaction,
-            @NotNull OrderRefund refunded,
-            @NotNull BazaarDataOrigin.OrderCancelled origin) {
+            TransactionType transaction,
+            OrderRefund refunded,
+            BazaarDataOrigin.OrderCancelled origin) {
         var key = ProfileKey.requireProfile(origin.describe());
         if (key == null) return;
 

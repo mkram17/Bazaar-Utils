@@ -19,8 +19,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 
@@ -33,6 +33,7 @@ import java.util.UUID;
  * {@link UserOrdersStorage} into the {@link OrderRequestAPI} outbox (bounding physical buy
  * claims by free inventory capacity) and aborts on venue rejection.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class OrderClaimCapture implements ScreenConstrained {
 
@@ -48,7 +49,7 @@ public final class OrderClaimCapture implements ScreenConstrained {
     @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onOrderClick(@NotNull ContainerActionEvent.Post event) {
+    private void onOrderClick(ContainerActionEvent.Post event) {
         if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) {
             return;
         }
@@ -72,7 +73,7 @@ public final class OrderClaimCapture implements ScreenConstrained {
     @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onClaimAllCoinsClick(@NotNull ContainerActionEvent.Post event) {
+    private void onClaimAllCoinsClick(ContainerActionEvent.Post event) {
         if (!OrdersPageLayout.CLAIM_ALL_COINS.accepts(event.getInteraction())) {
             return;
         }
@@ -92,15 +93,15 @@ public final class OrderClaimCapture implements ScreenConstrained {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onClaimRejected(@NotNull OrderRejectionEvent.Claim event) {
+    private void onClaimRejected(OrderRejectionEvent.Claim event) {
         ProfileKey.current()
                 .ifPresent(key -> OrderRequestAPI.abort(key, OrderRequest.Claim.class, event.message));
     }
 
-    private static @Nullable OrderRequest.Claim buildClaim(
-            @NotNull Order order,
-            @NotNull OrdersPageLayout.ClickAction action,
-            @NotNull ContainerActionEvent.Post event) {
+    private static OrderRequest.@Nullable Claim buildClaim(
+            Order order,
+            OrdersPageLayout.ClickAction action,
+            ContainerActionEvent.Post event) {
         return switch (action) {
             case OPTIONS -> null;
             case CLAIM_TO_SACKS -> new OrderRequest.Claim(

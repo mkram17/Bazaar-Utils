@@ -19,26 +19,27 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
+@NullMarked
 @DataSource
 public final class OrderClaimedDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderClaimedDataSource.class);
 
     @Subscription(priority = Priority.FIRST)
-    private void onBuyOrderClaimed(@NotNull OrderChatEvent.BuyOrderClaimed event) {
+    private void onBuyOrderClaimed(OrderChatEvent.BuyOrderClaimed event) {
         applyClaim(event.product, TransactionType.BUY_ORDER, event.pricePerUnit, event.amount, event.receivedAt);
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onSellOfferClaimed(@NotNull OrderChatEvent.SellOfferClaimed event) {
+    private void onSellOfferClaimed(OrderChatEvent.SellOfferClaimed event) {
         applyClaim(event.product, TransactionType.SELL_OFFER, event.pricePerUnit, event.amount, event.receivedAt);
     }
 
-    private void applyClaim(@NotNull String productDisplayName, @NotNull TransactionType transaction, double pricePerUnit, int volume, long receivedAt) {
+    private void applyClaim(String productDisplayName, TransactionType transaction, double pricePerUnit, int volume, long receivedAt) {
         var origin = new BazaarDataOrigin.OrderClaimed(receivedAt);
 
         var key = ProfileKey.requireProfile(origin.describe());

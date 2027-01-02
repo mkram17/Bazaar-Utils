@@ -8,8 +8,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -20,6 +20,7 @@ import java.util.List;
  *   <li>{@link #toChatComponent(DebugDocument, String)} — Catppuccin Mocha interactive chat output using cached {@link Palette} styles.</li>
  * </ul>
  */
+@NullMarked
 final class DebugRenderer {
     enum Palette {
         GREEN(0xa6e3a1),
@@ -34,29 +35,29 @@ final class DebugRenderer {
         SUBTEXT0(0xa6adc8),
         OVERLAY0(0x6c7086);
 
-        private static final @NotNull Palette @NotNull [] DEPTH_ORDER = {BLUE, MAUVE, TEAL, GREEN, PEACH, YELLOW};
+        private static final Palette[] DEPTH_ORDER = {BLUE, MAUVE, TEAL, GREEN, PEACH, YELLOW};
 
-        private final @NotNull Style style;
-        private final @NotNull Style underlined;
+        private final Style style;
+        private final Style underlined;
 
         Palette(int rgb) {
             this.style = Style.EMPTY.withColor(rgb).withItalic(false);
             this.underlined = this.style.withUnderlined(true);
         }
 
-        @NotNull Style style() {
+        Style style() {
             return style;
         }
 
-        @NotNull Style underlined() {
+        Style underlined() {
             return underlined;
         }
 
-        @NotNull MutableComponent literal(@NotNull String text) {
+        MutableComponent literal(String text) {
             return Component.literal(text).withStyle(style);
         }
 
-        static @NotNull Palette forDepth(int depth) {
+        static Palette forDepth(int depth) {
             return DEPTH_ORDER[Math.floorMod(depth, DEPTH_ORDER.length)];
         }
     }
@@ -65,18 +66,18 @@ final class DebugRenderer {
 
     // ── Entrypoints ───────────────────────────────────────────────────────────
 
-    static @NotNull String toPlainBody(@NotNull DebugDocument document) {
+    static String toPlainBody(DebugDocument document) {
         StringBuilder out = YamlIO.beginHeader(document.title());
         appendPlainNodes(out, document.nodes(), 0);
         return out.toString();
     }
 
-    static @NotNull String toMarkdown(@NotNull DebugDocument document) {
+    static String toMarkdown(DebugDocument document) {
         return MarkdownIO.fence(FileIO.Format.YAML, toPlainBody(document));
     }
 
-    static @NotNull Component toChatComponent(
-            @NotNull DebugDocument document,
+    static Component toChatComponent(
+            DebugDocument document,
             @Nullable String dumpId
     ) {
         MutableComponent root = Palette.GREEN.literal(document.title());
@@ -96,7 +97,7 @@ final class DebugRenderer {
 
     // ── Plain YAML Traversal ──────────────────────────────────────────────────
 
-    private static void appendPlainNodes(@NotNull StringBuilder out, @NotNull List<DebugDocument.Node> nodes, int depth) {
+    private static void appendPlainNodes(StringBuilder out, List<DebugDocument.Node> nodes, int depth) {
         for (DebugDocument.Node node : nodes) {
             switch (node) {
                 case DebugDocument.Node.Field field ->
@@ -131,7 +132,7 @@ final class DebugRenderer {
 
     // ── Chat Component Traversal ──────────────────────────────────────────────
 
-    private static void appendChatNodes(@NotNull MutableComponent root, @NotNull List<DebugDocument.Node> nodes, int depth) {
+    private static void appendChatNodes(MutableComponent root, List<DebugDocument.Node> nodes, int depth) {
         for (DebugDocument.Node node : nodes) {
             switch (node) {
                 case DebugDocument.Node.Field field -> {
@@ -182,15 +183,15 @@ final class DebugRenderer {
         }
     }
 
-    private static void appendChatLine(@NotNull MutableComponent root, int depth, @NotNull Component line) {
+    private static void appendChatLine(MutableComponent root, int depth, Component line) {
         root.append(Component.literal("\n" + "  ".repeat(depth)));
         root.append(line);
     }
 
     private static void applyLineInteraction(
-            @NotNull MutableComponent line,
-            @NotNull String plainCopy,
-            @Nullable DebugDocument.ActionLink action
+            MutableComponent line,
+            String plainCopy,
+            DebugDocument.@Nullable ActionLink action
     ) {
         if (action != null) {
             line.append(Component.literal(" " + action.label())
@@ -201,7 +202,7 @@ final class DebugRenderer {
         }
     }
 
-    private static @NotNull Component renderValue(@NotNull DebugDocument.Node.Value value) {
+    private static Component renderValue(DebugDocument.Node.Value value) {
         if (value.kind() == DebugDocument.Node.ValueKind.COMPONENT && value.richComponent() != null) {
             return value.suffix().isEmpty()
                     ? value.richComponent()
@@ -214,13 +215,13 @@ final class DebugRenderer {
 
     // ── Styles ────────────────────────────────────────────────────────────────
 
-    private static @NotNull Style copyStyle(@NotNull String text, @NotNull String hoverHint) {
+    private static Style copyStyle(String text, String hoverHint) {
         return Style.EMPTY
                 .withClickEvent(new ClickEvent.CopyToClipboard(text))
                 .withHoverEvent(new HoverEvent.ShowText(Palette.SUBTEXT0.literal(hoverHint)));
     }
 
-    private static @NotNull Style runCommandStyle(@NotNull String command, @NotNull String hoverHint) {
+    private static Style runCommandStyle(String command, String hoverHint) {
         return Style.EMPTY
                 .withClickEvent(new ClickEvent.RunCommand(command))
                 .withHoverEvent(new HoverEvent.ShowText(Palette.SUBTEXT0.literal(hoverHint)));

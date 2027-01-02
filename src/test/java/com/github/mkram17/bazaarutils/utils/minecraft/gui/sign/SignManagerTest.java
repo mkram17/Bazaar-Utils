@@ -238,7 +238,7 @@ class SignManagerTest {
     @DisplayName("SignLayout#readLines")
     class SignLayoutReadLines {
         @Test
-        @DisplayName("returns lines only when context matches layout, screen is a sign, and messages are non-null")
+        @DisplayName("returns lines only when context matches layout and screen is a sign")
         void readsLinesWithGuards() {
             AbstractSignEditScreen sign = mock(
                     AbstractSignEditScreen.class,
@@ -251,9 +251,6 @@ class SignManagerTest {
             assertTrue(layout.readLines(null).isEmpty());
             assertTrue(layout.readLines(new ScreenContext(sign, BazaarScreenType.SEARCH_ITEM_INPUT)).isEmpty());
             assertTrue(layout.readLines(new ScreenContext(mock(Screen.class), BazaarScreenType.BUY_ORDER_CUSTOM_AMOUNT_INPUT)).isEmpty());
-
-            when(((AbstractSignEditScreenAccessor) sign).bazaarutils$getMessages()).thenReturn(null);
-            assertTrue(layout.readLines(new ScreenContext(sign, BazaarScreenType.BUY_ORDER_CUSTOM_AMOUNT_INPUT)).isEmpty());
         }
     }
 }

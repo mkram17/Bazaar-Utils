@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.logging;
 
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
 
 import java.time.Duration;
@@ -10,59 +10,60 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
+@NullMarked
 public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
-    @NotNull String DEBUG_LOG_PROPERTY = "bazaarutils.debug.log";
+    String DEBUG_LOG_PROPERTY = "bazaarutils.debug.log";
 
     enum PromotedLogLevel implements StringRepresentable {
         DEBUG("debug", "[DEBUG] "),
         TRACE("trace", "[TRACE] ");
 
-        private final @NotNull String serializedName;
-        private final @NotNull String tag;
+        private final String serializedName;
+        private final String tag;
 
-        PromotedLogLevel(@NotNull String serializedName, @NotNull String tag) {
+        PromotedLogLevel(String serializedName, String tag) {
             this.serializedName = serializedName;
             this.tag = tag;
         }
 
         @Override
-        public @NotNull String getSerializedName() {
+        public String getSerializedName() {
             return serializedName;
         }
 
-        public @NotNull String tag() {
+        public String tag() {
             return tag;
         }
 
-        public boolean isPromoted(@NotNull DebugMultiSelect<PromotedLogLevel> selection) {
+        public boolean isPromoted(DebugMultiSelect<PromotedLogLevel> selection) {
             return selection.isSelected(this);
         }
     }
 
-    static @NotNull BazaarUtilsLogger root() {
+    static BazaarUtilsLogger root() {
         return DefaultBazaarUtilsLogger.ROOT;
     }
 
-    static @NotNull BazaarUtilsLogger of(@NotNull Class<?> owner) {
+    static BazaarUtilsLogger of(Class<?> owner) {
         return DefaultBazaarUtilsLogger.ROOT.child(owner.getSimpleName());
     }
 
-    static @NotNull BazaarUtilsLogger of(@NotNull String scope) {
+    static BazaarUtilsLogger of(String scope) {
         return DefaultBazaarUtilsLogger.ROOT.child(scope);
     }
 
-    static @NotNull Set<PromotedLogLevel> getPromotedLevels() {
+    static Set<PromotedLogLevel> getPromotedLevels() {
         return DefaultBazaarUtilsLogger.getPromotedLevels();
     }
 
     /** Wraps an expensive log argument so it is only evaluated and normalized when the target level is enabled. */
-    static @NotNull Supplier<?> lazy(@NotNull Supplier<?> supplier) {
+    static Supplier<?> lazy(Supplier<?> supplier) {
         return supplier;
     }
 
-    @NotNull BazaarUtilsLogger child(@NotNull String scope);
+    BazaarUtilsLogger child(String scope);
 
-    @NotNull BazaarUtilsLogger child(@NotNull String scope, @NotNull BooleanSupplier extraPromotion);
+    BazaarUtilsLogger child(String scope, BooleanSupplier extraPromotion);
 
     boolean isTraceEnabled();
 
@@ -76,79 +77,79 @@ public sealed interface BazaarUtilsLogger permits DefaultBazaarUtilsLogger {
 
     // ── trace ────────────────────────────────────────────────────────────────
 
-    void trace(@NotNull String message);
+    void trace(String message);
 
-    void trace(@NotNull String message, @Nullable Throwable throwable);
+    void trace(String message, @Nullable Throwable throwable);
 
-    void trace(@NotNull String format, @Nullable Object @NotNull ... args);
+    void trace(String format, @Nullable Object... args);
 
-    void trace(@NotNull Supplier<String> message);
+    void trace(Supplier<String> message);
 
-    void trace(@NotNull Supplier<String> message, @Nullable Throwable throwable);
+    void trace(Supplier<String> message, @Nullable Throwable throwable);
 
     // ── debug ────────────────────────────────────────────────────────────────
 
-    void debug(@NotNull String message);
+    void debug(String message);
 
-    void debug(@NotNull String message, @Nullable Throwable throwable);
+    void debug(String message, @Nullable Throwable throwable);
 
-    void debug(@NotNull String format, @Nullable Object @NotNull ... args);
+    void debug(String format, @Nullable Object... args);
 
-    void debug(@NotNull Supplier<String> message);
+    void debug(Supplier<String> message);
 
-    void debug(@NotNull Supplier<String> message, @Nullable Throwable throwable);
+    void debug(Supplier<String> message, @Nullable Throwable throwable);
 
     // ── info ─────────────────────────────────────────────────────────────────
 
-    void info(@NotNull String message);
+    void info(String message);
 
-    void info(@NotNull String message, @Nullable Throwable throwable);
+    void info(String message, @Nullable Throwable throwable);
 
-    void info(@NotNull String format, @Nullable Object @NotNull ... args);
+    void info(String format, @Nullable Object... args);
 
-    void info(@NotNull Supplier<String> message);
+    void info(Supplier<String> message);
 
-    void info(@NotNull Supplier<String> message, @Nullable Throwable throwable);
+    void info(Supplier<String> message, @Nullable Throwable throwable);
 
     // ── warn ─────────────────────────────────────────────────────────────────
 
-    void warn(@NotNull String message);
+    void warn(String message);
 
-    void warn(@NotNull String message, @Nullable Throwable throwable);
+    void warn(String message, @Nullable Throwable throwable);
 
-    void warn(@NotNull String format, @Nullable Object @NotNull ... args);
+    void warn(String format, @Nullable Object... args);
 
-    void warn(@NotNull Supplier<String> message);
+    void warn(Supplier<String> message);
 
-    void warn(@NotNull Supplier<String> message, @Nullable Throwable throwable);
+    void warn(Supplier<String> message, @Nullable Throwable throwable);
 
     // ── error ────────────────────────────────────────────────────────────────
 
-    void error(@NotNull String message);
+    void error(String message);
 
-    void error(@NotNull String message, @Nullable Throwable throwable);
+    void error(String message, @Nullable Throwable throwable);
 
-    void error(@NotNull String format, @Nullable Object @NotNull ... args);
+    void error(String format, @Nullable Object... args);
 
-    void error(@NotNull Supplier<String> message);
+    void error(Supplier<String> message);
 
-    void error(@NotNull Supplier<String> message, @Nullable Throwable throwable);
+    void error(Supplier<String> message, @Nullable Throwable throwable);
 
     // ── deduplicated / throttled warnings ────────────────────────────────────
 
-    void warnOnce(@NotNull String key, @NotNull String message);
+    void warnOnce(String key, String message);
 
-    void warnOnce(@NotNull String key, @NotNull String message, @Nullable Throwable throwable);
+    void warnOnce(String key, String message, @Nullable Throwable throwable);
 
-    void warnOnce(@NotNull String key, @NotNull String format, @Nullable Object @NotNull ... args);
+    void warnOnce(String key, String format, @Nullable Object... args);
 
-    void warnOnce(@NotNull String key, @NotNull Supplier<String> message);
+    void warnOnce(String key, Supplier<String> message);
 
-    void warnThrottled(@NotNull String key, @NotNull Duration interval, @NotNull String message);
+    void warnThrottled(String key, Duration interval, String message);
 
-    void warnThrottled(@NotNull String key, @NotNull Duration interval, @NotNull String message, @Nullable Throwable throwable);
+    void warnThrottled(String key, Duration interval, String message, @Nullable Throwable throwable);
 
-    void warnThrottled(@NotNull String key, @NotNull Duration interval, @NotNull String format, @Nullable Object @NotNull ... args);
+    void warnThrottled(String key, Duration interval, String format, @Nullable Object... args);
 
-    void warnThrottled(@NotNull String key, @NotNull Duration interval, @NotNull Supplier<String> message);
+    void warnThrottled(String key, Duration interval, Supplier<String> message);
 }

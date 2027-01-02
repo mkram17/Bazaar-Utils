@@ -1,7 +1,8 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
 import com.google.common.base.Preconditions;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.util.Objects;
@@ -26,7 +27,8 @@ import java.util.Optional;
  * @param <T> the type of the sibling field's value
  * @see MethodEquals
  */
-public class FieldEquals<T> implements ConfigCondition {
+@NullMarked
+public class FieldEquals<T extends @Nullable Object> implements ConfigCondition {
 
     private final String fieldName;
     private final T expected;
@@ -57,8 +59,7 @@ public class FieldEquals<T> implements ConfigCondition {
         }).orElse(true);
     }
 
-    @Nullable
-    private Field resolve(Class<?> cls) {
+    private @Nullable Field resolve(Class<?> cls) {
         for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
             try {
                 Field f = c.getDeclaredField(fieldName);

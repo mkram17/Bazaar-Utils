@@ -8,8 +8,8 @@ import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.api.metadata.ModOrigin;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -23,36 +23,37 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Kept separate from {@link BazaarUtils} so callers and headless unit tests can query
  * or stub Fabric metadata without triggering {@code BazaarUtils.<clinit>}.
  */
+@NullMarked
 public final class FabricEnvironment {
-    private static final @NotNull ConcurrentHashMap<String, Mod> MODS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Mod> MODS = new ConcurrentHashMap<>();
 
     private FabricEnvironment() {}
 
-    public static @NotNull Mod self() {
+    public static Mod self() {
         return getMod(BazaarUtils.MOD_ID);
     }
 
-    public static @NotNull Mod getMod(@NotNull String modId) {
+    public static Mod getMod(String modId) {
         return MODS.computeIfAbsent(modId, id -> new Mod(id, FabricLoader.getInstance().getModContainer(id)));
     }
 
-    public static @NotNull Path getConfigDir() {
+    public static Path getConfigDir() {
         return ConfigDirHolder.VALUE;
     }
 
-    public static @NotNull Path getConfigDirOrTemp() {
+    public static Path getConfigDirOrTemp() {
         return ConfigDirOrTempHolder.VALUE;
     }
 
-    public static @NotNull Path getModConfigDir() {
+    public static Path getModConfigDir() {
         return ModConfigDirHolder.VALUE;
     }
 
-    public static @NotNull Path getModConfigDirOrTemp() {
+    public static Path getModConfigDirOrTemp() {
         return ModConfigDirOrTempHolder.VALUE;
     }
 
-    public static @NotNull Optional<Path> getGameDir() {
+    public static Optional<Path> getGameDir() {
         return GameDirHolder.VALUE;
     }
 
@@ -60,7 +61,7 @@ public final class FabricEnvironment {
         return DevEnvHolder.VALUE;
     }
 
-    public static <T> @NotNull List<EntrypointContainer<T>> getEntrypoints(@NotNull String key, @NotNull Class<T> type) {
+    public static <T> List<EntrypointContainer<T>> getEntrypoints(String key, Class<T> type) {
         return FabricLoader.getInstance().getEntrypointContainers(key, type);
     }
 
@@ -68,7 +69,7 @@ public final class FabricEnvironment {
      * Relativizes {@code path} against the Minecraft game directory or replaces the user's home
      * directory prefix with {@code ~} so OS usernames are not exposed in logs or shared reports.
      */
-    public static @NotNull String sanitizePath(@Nullable Path path) {
+    public static String sanitizePath(@Nullable Path path) {
         if (path == null) return "<null>";
 
         Path normalized = path.toAbsolutePath().normalize();
@@ -93,37 +94,37 @@ public final class FabricEnvironment {
     // ── Nested Types ──────────────────────────────────────────────────────────
 
     /** Fluent immutable view over a Fabric mod container (loaded or absent). */
-    public record Mod(@NotNull String id, @NotNull Optional<ModContainer> container) implements Describable {
+    public record Mod(String id, Optional<ModContainer> container) implements Describable {
         public boolean isLoaded() {
             return container.isPresent();
         }
 
-        public @NotNull ModContainer requireContainer() {
+        public ModContainer requireContainer() {
             return container.orElseThrow();
         }
 
-        public @NotNull Optional<ModMetadata> metadata() {
+        public Optional<ModMetadata> metadata() {
             return container.map(ModContainer::getMetadata);
         }
 
-        public @NotNull Optional<Version> version() {
+        public Optional<Version> version() {
             return metadata().map(ModMetadata::getVersion);
         }
 
-        public @NotNull String versionString() {
+        public String versionString() {
             return version().map(Version::getFriendlyString).orElse("unknown");
         }
 
-        public @NotNull Optional<Path> findPath(@NotNull String path) {
+        public Optional<Path> findPath(String path) {
             return container.flatMap(loaded -> loaded.findPath(path));
         }
 
-        public @NotNull Optional<ModOrigin> origin() {
+        public Optional<ModOrigin> origin() {
             return container.map(ModContainer::getOrigin);
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return id + " " + versionString();
         }
     }
@@ -131,13 +132,13 @@ public final class FabricEnvironment {
     // ── Lazy Holders ──────────────────────────────────────────────────────────
 
     private static final class ConfigDirHolder {
-        private static final @NotNull Path VALUE = FabricLoader.getInstance().getConfigDir();
+        private static final Path VALUE = FabricLoader.getInstance().getConfigDir();
     }
 
     private static final class ConfigDirOrTempHolder {
-        private static final @NotNull Path VALUE = resolveConfigDirOrTemp();
+        private static final Path VALUE = resolveConfigDirOrTemp();
 
-        private static @NotNull Path resolveConfigDirOrTemp() {
+        private static Path resolveConfigDirOrTemp() {
             try {
                 return FabricLoader.getInstance().getConfigDir();
             } catch (IllegalStateException | NullPointerException | LinkageError ignored) {
@@ -147,17 +148,17 @@ public final class FabricEnvironment {
     }
 
     private static final class ModConfigDirHolder {
-        private static final @NotNull Path VALUE = getConfigDir().resolve(BazaarUtils.MOD_ID);
+        private static final Path VALUE = getConfigDir().resolve(BazaarUtils.MOD_ID);
     }
 
     private static final class ModConfigDirOrTempHolder {
-        private static final @NotNull Path VALUE = getConfigDirOrTemp().resolve(BazaarUtils.MOD_ID);
+        private static final Path VALUE = getConfigDirOrTemp().resolve(BazaarUtils.MOD_ID);
     }
 
     private static final class GameDirHolder {
-        private static final @NotNull Optional<Path> VALUE = resolveGameDir();
+        private static final Optional<Path> VALUE = resolveGameDir();
 
-        private static @NotNull Optional<Path> resolveGameDir() {
+        private static Optional<Path> resolveGameDir() {
             try {
                 return Optional.of(FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize());
             } catch (IllegalStateException | NullPointerException | LinkageError ignored) {

@@ -4,8 +4,8 @@ import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.EnumSet;
@@ -18,6 +18,7 @@ import java.util.Set;
  *
  * <p>{@link #AUTO} derives the effective channel from the installed mod version's prerelease key.
  */
+@NullMarked
 public enum UpdateChannel implements TranslatableEnum {
     AUTO,
     STABLE,
@@ -29,12 +30,12 @@ public enum UpdateChannel implements TranslatableEnum {
     private static final Set<Tier> ALPHA_TIERS = Collections.unmodifiableSet(EnumSet.allOf(Tier.class));
 
     @Override
-    public @NotNull String translationPrefix() {
+    public String translationPrefix() {
         return "bazaarutils.update.channel";
     }
 
     /** Resolves {@link #AUTO} against {@code installedVersion}; explicit channels return themselves. */
-    public @NotNull UpdateChannel resolveEffective(@NotNull SemanticVersion installedVersion) {
+    public UpdateChannel resolveEffective(SemanticVersion installedVersion) {
         if (this != AUTO) {
             return this;
         }
@@ -46,7 +47,7 @@ public enum UpdateChannel implements TranslatableEnum {
     }
 
     /** Returns the set of release tiers eligible for updates under this channel. */
-    public @NotNull Set<Tier> allowedTiers(@NotNull SemanticVersion installedVersion) {
+    public Set<Tier> allowedTiers(SemanticVersion installedVersion) {
         return switch (resolveEffective(installedVersion)) {
             case STABLE -> STABLE_TIERS;
             case BETA -> BETA_TIERS;
@@ -66,13 +67,13 @@ public enum UpdateChannel implements TranslatableEnum {
         BETA,
         ALPHA;
 
-        public static final @NotNull StringRepresentable.EnumCodec<Tier> CODEC =
+        public static final StringRepresentable.EnumCodec<Tier> CODEC =
                 CodecUtils.stringRepresentableCodec(Tier::values);
 
-        private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
+        private final String serializedName = name().toLowerCase(Locale.ROOT);
 
         @Override
-        public @NotNull String getSerializedName() {
+        public String getSerializedName() {
             return serializedName;
         }
 
@@ -80,7 +81,7 @@ public enum UpdateChannel implements TranslatableEnum {
          * Classifies a {@link SemanticVersion} from its prerelease key.
          * Unknown prerelease tags default to {@link #ALPHA} so they never leak to {@link #STABLE}.
          */
-        public static @NotNull Tier fromSemanticVersion(@NotNull SemanticVersion version) {
+        public static Tier fromSemanticVersion(SemanticVersion version) {
             Optional<String> prerelease = version.getPrereleaseKey();
             if (prerelease.isEmpty()) {
                 return STABLE;
@@ -103,7 +104,7 @@ public enum UpdateChannel implements TranslatableEnum {
          * picking the more conservative (less stable) tier so a beta tagged as {@code release}
          * on Modrinth still stays on the beta channel.
          */
-        public static @NotNull Tier fromModrinthType(@Nullable String versionType, @NotNull SemanticVersion version) {
+        public static Tier fromModrinthType(@Nullable String versionType, SemanticVersion version) {
             Tier semverTier = fromSemanticVersion(version);
             if (versionType == null || versionType.isBlank()) {
                 return semverTier;
@@ -119,7 +120,7 @@ public enum UpdateChannel implements TranslatableEnum {
          * Classifies a GitHub release from its tag version and {@code prerelease} flag.
          * A release flagged as pre-release on GitHub is never classified as {@link #STABLE}.
          */
-        public static @NotNull Tier fromGithubRelease(@NotNull SemanticVersion version, boolean githubPrerelease) {
+        public static Tier fromGithubRelease(SemanticVersion version, boolean githubPrerelease) {
             Tier semverTier = fromSemanticVersion(version);
             if (githubPrerelease && semverTier == STABLE) {
                 return BETA;
@@ -127,7 +128,7 @@ public enum UpdateChannel implements TranslatableEnum {
             return semverTier;
         }
 
-        private static @NotNull Tier moreConservative(@NotNull Tier a, @NotNull Tier b) {
+        private static Tier moreConservative(Tier a, Tier b) {
             return a.ordinal() >= b.ordinal() ? a : b;
         }
     }

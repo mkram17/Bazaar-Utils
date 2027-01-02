@@ -24,8 +24,8 @@ import org.jspecify.annotations.NullMarked;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
-@Command(parent = OrdersCommands.class)
 @NullMarked
+@Command(parent = OrdersCommands.class)
 public final class QueryOutdatedCommand implements BazaarUtilsCommand {
 
     @Getter

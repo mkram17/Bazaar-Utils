@@ -25,8 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-@BazaarUtilsModule
 @NullMarked
+@BazaarUtilsModule
 public final class ContainerLoadedHandler {
 
     @Subscription(priority = Priority.FIRST)

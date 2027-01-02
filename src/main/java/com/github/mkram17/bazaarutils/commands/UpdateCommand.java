@@ -14,8 +14,8 @@ import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.NullMarked;
 
 /** Client command ({@code /bu update [check|install|status]}) backed by {@link UpdateManager}. */
-@Command
 @NullMarked
+@Command
 public final class UpdateCommand implements BazaarUtilsCommand {
     @Getter
     public final String commandName = "update";

@@ -9,7 +9,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastProgress;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastTheme;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 
 import java.time.Duration;
@@ -31,42 +31,43 @@ import java.util.function.BooleanSupplier;
  * logo as a top-left corner badge. Off SkyBlock (where the SkyBlock resource pack is not active),
  * skips rendering the item stack and promotes the Bazaar Utils logo to the primary icon slot.
  */
+@NullMarked
 final class OrderToastHolder implements ToastHolder {
     private record ToastToken(
-            @NotNull ProfileKey profileKey,
-            @NotNull OrderNotificationTopic topic,
-            @NotNull String productId,
-            @NotNull TransactionType.Side side
+            ProfileKey profileKey,
+            OrderNotificationTopic topic,
+            String productId,
+            TransactionType.Side side
     ) {}
 
-    private static final @NotNull ToastIcon LOGO_ICON = ToastIcon.sprite(
+    private static final ToastIcon LOGO_ICON = ToastIcon.sprite(
             Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "logo")
     );
 
-    private final @NotNull OrderNotificationSubject lead;
-    private final @NotNull Set<UUID> orderIds;
-    private final @NotNull Duration duration;
+    private final OrderNotificationSubject lead;
+    private final Set<UUID> orderIds;
+    private final Duration duration;
     private final boolean playVanillaSound;
-    private final @NotNull BooleanSupplier onSkyBlock;
-    private final @NotNull Component title;
-    private final @NotNull Component body;
-    private final @NotNull ToastIcon itemIcon;
-    private final @NotNull ToastProgress progress;
+    private final BooleanSupplier onSkyBlock;
+    private final Component title;
+    private final Component body;
+    private final ToastIcon itemIcon;
+    private final ToastProgress progress;
 
     OrderToastHolder(
-            @NotNull OrderNotificationSubject lead,
-            @NotNull Set<UUID> orderIds,
-            @NotNull Duration duration
+            OrderNotificationSubject lead,
+            Set<UUID> orderIds,
+            Duration duration
     ) {
         this(lead, orderIds, duration, true, LocationAPI.INSTANCE::isOnSkyBlock);
     }
 
     OrderToastHolder(
-            @NotNull OrderNotificationSubject lead,
-            @NotNull Set<UUID> orderIds,
-            @NotNull Duration duration,
+            OrderNotificationSubject lead,
+            Set<UUID> orderIds,
+            Duration duration,
             boolean playVanillaSound,
-            @NotNull BooleanSupplier onSkyBlock
+            BooleanSupplier onSkyBlock
     ) {
         this.lead = lead;
         this.orderIds = Set.copyOf(orderIds);
@@ -92,32 +93,32 @@ final class OrderToastHolder implements ToastHolder {
     }
 
     @Override
-    public @NotNull Component getTitle() {
+    public Component getTitle() {
         return title;
     }
 
     @Override
-    public @NotNull Optional<Component> getBody() {
+    public Optional<Component> getBody() {
         return Optional.of(body);
     }
 
     @Override
-    public @NotNull ToastIcon getIcon() {
+    public ToastIcon getIcon() {
         return showItemIcon() ? itemIcon : LOGO_ICON;
     }
 
     @Override
-    public @NotNull ToastIcon getBadgeIcon() {
+    public ToastIcon getBadgeIcon() {
         return showItemIcon() ? LOGO_ICON : ToastIcon.none();
     }
 
     @Override
-    public @NotNull ToastProgress getProgress() {
+    public ToastProgress getProgress() {
         return progress;
     }
 
     @Override
-    public @NotNull Duration getDuration() {
+    public Duration getDuration() {
         return duration;
     }
 
@@ -127,7 +128,7 @@ final class OrderToastHolder implements ToastHolder {
     }
 
     @Override
-    public @NotNull ToastHolder withVanillaSound(boolean playVanillaSound) {
+    public ToastHolder withVanillaSound(boolean playVanillaSound) {
         if (this.playVanillaSound == playVanillaSound) {
             return this;
         }
@@ -135,7 +136,7 @@ final class OrderToastHolder implements ToastHolder {
     }
 
     @Override
-    public @NotNull Optional<Object> getToken() {
+    public Optional<Object> getToken() {
         return Optional.of(new ToastToken(
                 lead.profileKey(),
                 lead.topic(),
@@ -145,7 +146,7 @@ final class OrderToastHolder implements ToastHolder {
     }
 
     @Override
-    public @NotNull Optional<ToastHolder> merge(@NotNull ToastHolder incoming) {
+    public Optional<ToastHolder> merge(ToastHolder incoming) {
         if (!(incoming instanceof OrderToastHolder other)) {
             return Optional.empty();
         }

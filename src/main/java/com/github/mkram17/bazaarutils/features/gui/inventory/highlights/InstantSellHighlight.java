@@ -17,12 +17,14 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.List;
 import java.util.OptionalInt;
 
+@NullMarked
 @ItemModifier
 public class InstantSellHighlight implements SlotHighlight, DebuggableItemModifier {
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(SellableLayout.class);

@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.utils.minecraft.components;
 
 import com.github.mkram17.bazaarutils.utils.NumberScale;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
 
 /**
@@ -13,16 +13,17 @@ import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
  * per-frame {@code GuiGraphicsExtractor#itemCount} render hook performs only a component lookup
  * with zero parsing or string allocation.
  */
-public record CustomSize(@NotNull String display) {
-    public static @NotNull CustomSize literal(@NotNull String display) {
+@NullMarked
+public record CustomSize(String display) {
+    public static CustomSize literal(String display) {
         return new CustomSize(display);
     }
 
-    public static @NotNull CustomSize of(long count) {
+    public static CustomSize of(long count) {
         return new CustomSize(NumberScale.formatCompact(count));
     }
 
-    public static @NotNull CustomSize parse(@NotNull String raw) {
+    public static CustomSize parse(String raw) {
         if (!isPlainNumber(raw)) return new CustomSize(raw);
 
         double parsed = Double.parseDouble(raw);
@@ -32,20 +33,21 @@ public record CustomSize(@NotNull String display) {
         return new CustomSize(raw);
     }
 
-    public static @Nullable String resolve(@NotNull ItemStack stack, @Nullable String fallback) {
+    public static @Nullable String resolve(ItemStack stack, @Nullable String fallback) {
         ItemStack effective = VisualItemAccessorKt.getVisualItem(stack);
         if (effective == null) effective = stack;
 
         CustomSize size = effective.get(CustomDataComponents.CUSTOM_SIZE);
+
         return size != null ? size.display() : fallback;
     }
 
-    private static boolean isPlainNumber(@NotNull String text) {
+    private static boolean isPlainNumber(String text) {
         if (text.isEmpty()) return false;
+
         boolean sawDigit = false;
         boolean sawDot = false;
         int start = (text.charAt(0) == '-' || text.charAt(0) == '+') ? 1 : 0;
-
         for (int index = start; index < text.length(); index++) {
             char ch = text.charAt(index);
             if (ch >= '0' && ch <= '9') {

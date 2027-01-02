@@ -5,7 +5,9 @@ import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataCompo
 import com.teamresourceful.resourcefulconfig.client.components.options.types.NumberOptionWidget;
 import com.teamresourceful.resourcefulconfig.client.components.options.types.ResetableWidget;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public class SlotNumberOptionWidget extends NumberOptionWidget<Integer> implements ResetableWidget {
     private final int maxSlot;
 

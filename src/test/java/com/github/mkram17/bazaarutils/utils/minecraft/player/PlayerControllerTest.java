@@ -38,7 +38,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @Tag("unit")
@@ -108,19 +107,11 @@ class PlayerControllerTest {
         }
 
         @Test
-        @DisplayName("ignores commands when client, player, or connection is unavailable")
+        @DisplayName("ignores commands when player is unavailable")
         void ignoresWhenUnavailable() {
             minecraft.withLocalPlayer(null);
             PlayerController.runCommand("/bz");
             minecraft.drainTasks();
-
-            MinecraftClientReflection.setPlayerConnection(player, null);
-            minecraft.withLocalPlayer(player);
-            PlayerController.runCommand("/bz");
-            minecraft.drainTasks();
-
-            minecraft.detachClient();
-            PlayerController.runCommand("/bz");
 
             verify(connection, never()).sendCommand(any());
         }
@@ -216,17 +207,11 @@ class PlayerControllerTest {
     @DisplayName("Cancellable preview playback")
     class PreviewPlayback {
         @Test
-        @DisplayName("returns null when client or sound manager is unavailable or playback does not start")
+        @DisplayName("returns null when playback does not start")
         void returnsNullWhenPreviewCannotStart() {
             Identifier id = Identifier.withDefaultNamespace("ui.button.click");
 
             when(soundManager.play(any(SoundInstance.class))).thenReturn(SoundEngine.PlayResult.NOT_STARTED);
-            assertNull(PlayerController.playSoundPreview(id, 1.0f, 1.0f, AudioSource.UI));
-
-            minecraft.withSoundManager(null);
-            assertNull(PlayerController.playSoundPreview(id, 1.0f, 1.0f, AudioSource.UI));
-
-            minecraft.detachClient();
             assertNull(PlayerController.playSoundPreview(id, 1.0f, 1.0f, AudioSource.UI));
         }
 
@@ -291,19 +276,10 @@ class PlayerControllerTest {
         }
 
         @Test
-        @DisplayName("skips undeliverable toasts and missing client, gui, or toast manager")
-        void skipsUndeliverableAndUnavailable() {
+        @DisplayName("skips undeliverable toasts")
+        void skipsUndeliverableToasts() {
             attachGui(true);
             PlayerController.showToast(ToastCue.of(Component.literal("   "), null));
-
-            when(gui.toastManager()).thenReturn(null);
-            PlayerController.showToast(ToastCue.of(Component.literal("No manager"), null));
-
-            minecraft.withGui(null);
-            PlayerController.showToast(ToastCue.of(Component.literal("No gui"), null));
-
-            minecraft.detachClient();
-            PlayerController.showToast(ToastCue.of(Component.literal("No client"), null));
 
             verify(toastManager, never()).addToast(any());
         }

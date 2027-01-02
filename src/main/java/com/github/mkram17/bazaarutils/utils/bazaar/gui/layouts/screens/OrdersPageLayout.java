@@ -13,8 +13,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotRegion;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import lombok.Getter;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -24,6 +24,7 @@ import java.util.List;
  * <p>For display-order sorting, capacity math, slot projection, and {@link OrdersPageGrid.RenderScope},
  * see {@link OrdersPageGrid}.
  */
+@NullMarked
 public final class OrdersPageLayout implements BazaarContainerLayout {
     public static final SlotSpec GO_BACK = BazaarContainerLayout.GO_BACK;
     public static final SlotSpec CLOSE = BazaarContainerLayout.CLOSE;
@@ -48,15 +49,15 @@ public final class OrdersPageLayout implements BazaarContainerLayout {
     public static final OrdersPageLayout INSTANCE = new OrdersPageLayout();
 
     @Getter
-    private final @NotNull List<SlotSpec> slots = List.of(GO_BACK, CLOSE, CLAIM_ALL_COINS);
+    private final List<SlotSpec> slots = List.of(GO_BACK, CLOSE, CLAIM_ALL_COINS);
 
     @Getter
-    private final @NotNull List<SlotRegion> regions = List.of(ORDER_GRID);
+    private final List<SlotRegion> regions = List.of(ORDER_GRID);
 
     private OrdersPageLayout() {}
 
     @Override
-    public @NotNull BazaarScreenType getScreen() {
+    public BazaarScreenType getScreen() {
         return BazaarScreenType.ORDERS_PAGE;
     }
 
@@ -74,8 +75,8 @@ public final class OrdersPageLayout implements BazaarContainerLayout {
      * neither claiming nor opening options is valid.
      */
     public static @Nullable ClickAction classifyClick(
-            @NotNull Order order,
-            @NotNull ContainerInteraction interaction) {
+            Order order,
+            ContainerInteraction interaction) {
         if (!order.isVisible() || !ORDER_GRID.accepts(interaction)) {
             return null;
         }

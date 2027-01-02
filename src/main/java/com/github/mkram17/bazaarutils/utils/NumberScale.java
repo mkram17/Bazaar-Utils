@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.utils;
 
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -11,6 +11,7 @@ import java.math.RoundingMode;
  * Generic decimal magnitude scales ({@code k/M/B}) with suffix lookup and compact/fixed-decimal
  * formatting.
  */
+@NullMarked
 @GenerateCodec
 public enum NumberScale {
     THOUSAND('k', 1_000L),
@@ -47,7 +48,7 @@ public enum NumberScale {
         };
     }
 
-    public @NotNull NumberScale atLeast(@NotNull NumberScale min) {
+    public NumberScale atLeast(NumberScale min) {
         return compareTo(min) < 0 ? min : this;
     }
 
@@ -62,7 +63,7 @@ public enum NumberScale {
         };
     }
 
-    public static @NotNull NumberScale forMagnitude(double value) {
+    public static NumberScale forMagnitude(double value) {
         if (value >= BILLION.divisor) return BILLION;
         if (value >= MILLION.divisor) return MILLION;
         return THOUSAND;
@@ -72,7 +73,7 @@ public enum NumberScale {
      * Formats {@code count} as an integer-truncated lowercase {@code k/m/b} label when at or above
      * {@link #THOUSAND}, or its exact decimal string below that threshold (e.g. {@code 1_500 -> "1k"}).
      */
-    public static @NotNull String formatCompact(long count) {
+    public static String formatCompact(long count) {
         if (count < THOUSAND.divisor) return Long.toString(count);
 
         NumberScale scale = forMagnitude(count);
@@ -83,7 +84,7 @@ public enum NumberScale {
      * Formats {@code exactValue} with fixed decimal places and an explicit minimum scale
      * (e.g. {@code "15.00B"}, {@code "0.50M"}).
      */
-    public static @NotNull String formatFixed(double exactValue, int decimals, @NotNull NumberScale minScale) {
+    public static String formatFixed(double exactValue, int decimals, NumberScale minScale) {
         if (!Double.isFinite(exactValue)) return Double.toString(exactValue);
 
         NumberScale scale = forMagnitude(exactValue).atLeast(minScale);
@@ -98,7 +99,7 @@ public enum NumberScale {
         return rounded.toPlainString() + scale.suffix;
     }
 
-    private static @NotNull BigDecimal scaledDecimal(double exactValue, @NotNull NumberScale scale, int decimals) {
+    private static BigDecimal scaledDecimal(double exactValue, NumberScale scale, int decimals) {
         return BigDecimal.valueOf(exactValue / scale.divisor).setScale(decimals, RoundingMode.HALF_UP);
     }
 }

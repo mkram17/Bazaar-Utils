@@ -5,8 +5,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItem
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.OptionalInt;
 
@@ -15,6 +15,7 @@ import java.util.OptionalInt;
  * Implementors provide a single color via {@link #highlightColor} and declare
  * which layer to paint via {@link #getHighlightStyle()}.
  */
+@NullMarked
 public interface SlotHighlight extends AbstractItemModifier {
     enum HighlightStyle implements TranslatableEnum {
         BACKGROUND,
@@ -22,7 +23,7 @@ public interface SlotHighlight extends AbstractItemModifier {
         BORDER;
 
         @Override
-        public @NotNull String translationPrefix() {
+        public String translationPrefix() {
             return "bazaarutils.highlight.style";
         }
     }

@@ -4,7 +4,8 @@ import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.mojang.serialization.Codec;
 import lombok.Getter;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -23,6 +24,7 @@ import java.util.Objects;
  *       same {@link Method} and the same {@link Side} (exact side+method equality).</li>
  * </ul>
  */
+@NullMarked
 public final class TransactionType implements StringRepresentable {
 
     public static final TransactionType SELL_OFFER = new TransactionType(Side.SELL, Method.ORDER);
@@ -38,21 +40,21 @@ public final class TransactionType implements StringRepresentable {
     public static final Codec<TransactionType> CODEC = StringRepresentable.fromValues(() -> VALUES);
 
     @Getter
-    private final @NotNull PriceType priceType;
+    private final PriceType priceType;
 
     @Getter
-    private final @NotNull Side side;
+    private final Side side;
 
     @Getter
-    private final @NotNull Method method;
+    private final Method method;
 
-    private TransactionType(@NotNull Side side, @NotNull Method method) {
+    private TransactionType(Side side, Method method) {
         this.side = side;
         this.method = method;
         this.priceType = resolvePriceType(side, method);
     }
 
-    public static @NotNull TransactionType of(@NotNull Side side, @NotNull Method method) {
+    public static TransactionType of(Side side, Method method) {
         return switch (method) {
             case ORDER -> side == Side.BUY ? BUY_ORDER : SELL_OFFER;
             case INSTANT -> side == Side.BUY ? INSTANT_BUY : INSTANT_SELL;
@@ -63,7 +65,7 @@ public final class TransactionType implements StringRepresentable {
      * Resolves the {@link PriceType} for this side+method pair.
      * Instant transactions use the same side; orders use the opposite side.
      */
-    public static @NotNull PriceType resolvePriceType(@NotNull Side side, @NotNull Method method) {
+    public static PriceType resolvePriceType(Side side, Method method) {
         if (method == Method.INSTANT) return side.asPriceType();
         else return side.asPriceType().opposite();
     }
@@ -91,7 +93,7 @@ public final class TransactionType implements StringRepresentable {
     /**
      * Helper to easily check if this transaction resolves to a specific PriceType.
      */
-    public boolean is(@NotNull PriceType targetPriceType) {
+    public boolean is(PriceType targetPriceType) {
         return this.priceType == targetPriceType;
     }
 
@@ -100,7 +102,7 @@ public final class TransactionType implements StringRepresentable {
      *
      * <p>This compares market bucket equivalence, not exact side/method identity.</p>
      */
-     public boolean is(@NotNull TransactionType targetTransactionType) {
+     public boolean is(TransactionType targetTransactionType) {
          return this.priceType == targetTransactionType.getPriceType();
      }
 
@@ -116,12 +118,12 @@ public final class TransactionType implements StringRepresentable {
      * @param targetTransactionType transaction to compare against
      * @return {@code true} when method and side are identical
      */
-    public boolean isStrictly(@NotNull TransactionType targetTransactionType) {
+    public boolean isStrictly(TransactionType targetTransactionType) {
         return this.method == targetTransactionType.getMethod() && this.side == targetTransactionType.getSide();
     }
 
     @Override
-    public boolean equals(Object obj) {
+    public boolean equals(@Nullable Object obj) {
         return this == obj || (obj instanceof TransactionType other && this.side == other.side && this.method == other.method);
     }
 
@@ -131,12 +133,12 @@ public final class TransactionType implements StringRepresentable {
     }
 
     @Override
-    public @NotNull String toString() {
+    public String toString() {
         return method + " " + side;
     }
 
     @Override
-    public @NotNull String getSerializedName() {
+    public String getSerializedName() {
         return switch (method) {
             case ORDER -> side == Side.BUY ? "BUY_ORDER" : "SELL_OFFER";
             case INSTANT -> side == Side.BUY ? "INSTANT_BUY" : "INSTANT_SELL";
@@ -154,19 +156,19 @@ public final class TransactionType implements StringRepresentable {
         /**
          * Returns the opposite player intent side.
          */
-        public @NotNull Side opposite() {
+        public Side opposite() {
             return this == BUY ? SELL : BUY;
         }
 
         /**
          * Maps this side to the matching instant market bucket.
          */
-        public @NotNull PriceType asPriceType() {
+        public PriceType asPriceType() {
             return this == BUY ? PriceType.INSTABUY : PriceType.INSTASELL;
         }
 
         @Override
-        public @NotNull String toString() {
+        public String toString() {
             return this == BUY ? "Buy" : "Sell";
         }
     }
@@ -176,7 +178,7 @@ public final class TransactionType implements StringRepresentable {
         ORDER;
 
         @Override
-        public @NotNull String toString() {
+        public String toString() {
             return this == INSTANT ? "Instant" : "Order";
         }
     }

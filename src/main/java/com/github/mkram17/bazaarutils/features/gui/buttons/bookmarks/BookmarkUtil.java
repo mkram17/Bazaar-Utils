@@ -12,13 +12,14 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 
 import java.util.Optional;
 
+@NullMarked
 @BazaarUtilsModule
 public final class BookmarkUtil {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BookmarkUtil.class);
@@ -28,7 +29,7 @@ public final class BookmarkUtil {
     @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.PRODUCT_PAGE)
-    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    private void onContainerLoaded(ContainerLoadedEvent event) {
         var storage = BookmarksStorage.INSTANCE.get();
         if (storage == null) return;
 
@@ -56,7 +57,7 @@ public final class BookmarkUtil {
     }
 
     @Subscription
-    private void onScreenChange(@NotNull ScreenChangeEvent.Post event) {
+    private void onScreenChange(ScreenChangeEvent.Post event) {
         currentPage = null;
     }
 
@@ -65,16 +66,16 @@ public final class BookmarkUtil {
         currentPage = new PageContext(currentPage.info(), currentPage.itemStack(), currentPage.name(), bookmark);
     }
 
-    public static @NotNull Optional<PageContext> currentPage() {
+    public static Optional<PageContext> currentPage() {
         return Optional.ofNullable(currentPage);
     }
 
-    record PageContext(@NotNull ProductInfo info, @NotNull ItemStack itemStack, @NotNull String name, @Nullable Bookmark bookmark) {
+    record PageContext(ProductInfo info, ItemStack itemStack, String name, @Nullable Bookmark bookmark) {
         boolean isBookmarked() {
             return bookmark != null;
         }
 
-        @NotNull Bookmark toBookmark() {
+        Bookmark toBookmark() {
             return new Bookmark(name, itemStack, info.getProductId());
         }
     }

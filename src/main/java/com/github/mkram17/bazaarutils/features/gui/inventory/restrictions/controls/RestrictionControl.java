@@ -1,14 +1,15 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls;
 
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor permits DoubleRestrictionControl, StringRestrictionControl, CoopRestrictionControl {
     RestrictionTarget[] getTargets();
     T getRule();
     String describeRule();
 
-    default boolean appliesTo(@NotNull RestrictionTarget target) {
+    default boolean appliesTo(RestrictionTarget target) {
         RestrictionTarget[] targets = getTargets();
         if (targets == null) return false;
 
@@ -19,7 +20,7 @@ public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor
         return false;
     }
 
-    default @NotNull String formatTargets() {
+    default String formatTargets() {
         RestrictionTarget[] targets = getTargets();
 
         if (targets == null || targets.length == 0) return "None";

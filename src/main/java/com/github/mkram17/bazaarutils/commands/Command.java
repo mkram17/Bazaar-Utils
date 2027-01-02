@@ -15,8 +15,8 @@ import java.lang.annotation.Target;
  */
 @NullMarked
 @BazaarUtilsBinding(contract = BazaarUtilsCommand.class)
-@Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
 public @interface Command {
     Class<? extends BazaarUtilsCommand> parent() default BazaarUtilsCommand.class;
 

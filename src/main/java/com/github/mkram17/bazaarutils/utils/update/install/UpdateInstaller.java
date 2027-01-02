@@ -8,8 +8,8 @@ import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
 import moe.nea.libautoupdate.ExitHookInvoker;
 import moe.nea.libautoupdate.UpdateAction;
 import moe.nea.libautoupdate.UpdateUtils;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -25,11 +25,12 @@ import java.util.UUID;
 /**
  * Contract for staging, verifying, and scheduling post-exit replacement of an updated mod JAR.
  */
+@NullMarked
 public interface UpdateInstaller {
-    @NotNull UpdateManager.InstallOutcome stage(
-            @NotNull UpdateRelease release,
-            @NotNull VersionSupport.Installation installation,
-            @NotNull Path downloadedJar,
+    UpdateManager.InstallOutcome stage(
+            UpdateRelease release,
+            VersionSupport.Installation installation,
+            Path downloadedJar,
             @Nullable String computedDigestHex,
             boolean forceOutdated,
             boolean dryRun
@@ -47,23 +48,23 @@ public interface UpdateInstaller {
         private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(LibAutoUpdate.class);
         private static final Path DEFAULT_STAGING_ROOT = Path.of(".autoupdates", BazaarUtils.MOD_ID);
 
-        private final @NotNull DownloadedJarVerifier verifier;
-        private final @NotNull Path stagingRoot;
+        private final DownloadedJarVerifier verifier;
+        private final Path stagingRoot;
 
         public LibAutoUpdate() {
             this(new DownloadedJarVerifier(), DEFAULT_STAGING_ROOT);
         }
 
-        LibAutoUpdate(@NotNull DownloadedJarVerifier verifier, @NotNull Path stagingRoot) {
+        LibAutoUpdate(DownloadedJarVerifier verifier, Path stagingRoot) {
             this.verifier = verifier;
             this.stagingRoot = stagingRoot;
         }
 
         @Override
-        public @NotNull UpdateManager.InstallOutcome stage(
-                @NotNull UpdateRelease release,
-                @NotNull VersionSupport.Installation installation,
-                @NotNull Path downloadedJar,
+        public UpdateManager.InstallOutcome stage(
+                UpdateRelease release,
+                VersionSupport.Installation installation,
+                Path downloadedJar,
                 @Nullable String computedDigestHex,
                 boolean forceOutdated,
                 boolean dryRun
@@ -152,7 +153,7 @@ public interface UpdateInstaller {
             }
         }
 
-        private static @NotNull String sanitizeFileName(@NotNull String rawName) {
+        private static String sanitizeFileName(String rawName) {
             String name = rawName.trim();
             if (name.isEmpty() || ".".equals(name) || "..".equals(name)) {
                 throw new IllegalArgumentException("Invalid update JAR file name: '" + rawName + "'");
@@ -165,7 +166,7 @@ public interface UpdateInstaller {
             return parsed.getFileName().toString();
         }
 
-        private static @NotNull Path resolveContainedFile(@NotNull Path directory, @NotNull String fileName) throws IOException {
+        private static Path resolveContainedFile(Path directory, String fileName) throws IOException {
             Path normalizedDir = directory.toAbsolutePath().normalize();
             Path resolved = normalizedDir.resolve(fileName).normalize();
             if (!normalizedDir.equals(resolved.getParent())) {
@@ -174,7 +175,7 @@ public interface UpdateInstaller {
             return resolved;
         }
 
-        private static void extractUpdaterJar(@NotNull Path target) throws IOException {
+        private static void extractUpdaterJar(Path target) throws IOException {
             try (InputStream resource = LibAutoUpdate.class.getResourceAsStream("/updater.jar")) {
                 if (resource == null) {
                     throw new IOException("Embedded /updater.jar resource is missing from shadow JAR");
@@ -185,7 +186,7 @@ public interface UpdateInstaller {
             }
         }
 
-        private static void deleteQuietly(@NotNull Path path) {
+        private static void deleteQuietly(Path path) {
             try {
                 Files.deleteIfExists(path);
             } catch (IOException ignored) {
@@ -193,7 +194,7 @@ public interface UpdateInstaller {
             }
         }
 
-        private static void cleanupDirQuietly(@NotNull Path dir) {
+        private static void cleanupDirQuietly(Path dir) {
             try {
                 UpdateUtils.deleteDirectory(dir);
             } catch (IOException ignored) {

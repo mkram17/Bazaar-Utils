@@ -8,8 +8,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.google.common.collect.Sets;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -26,16 +26,19 @@ import java.util.function.Predicate;
  * Lazy declarative diagnostic report attached to {@code PlayerChat.error(...)}.
  * Entries and timestamp are recorded cheaply on the caller thread and materialized only if captured.
  */
+@NullMarked
 public final class ErrorReport {
-    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ErrorReport.class);
-    private static final @NotNull String MOD_PACKAGE_PREFIX = "com.github.mkram17.bazaarutils.";
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ErrorReport.class);
+
+    private static final String MOD_PACKAGE_PREFIX = "com.github.mkram17.bazaarutils.";
+
     private static final int MAX_TOP_FRAMES = 2;
     private static final int MAX_MOD_FRAMES = 4;
 
     private static volatile @Nullable TopicResolver defaultResolver = null;
 
-    private final @NotNull Instant capturedAt;
-    private final @NotNull List<Entry> entries;
+    private final Instant capturedAt;
+    private final List<Entry> entries;
 
     private ErrorReport() {
         this.capturedAt = Instant.now();
@@ -48,36 +51,39 @@ public final class ErrorReport {
         defaultResolver = resolver;
     }
 
-    public static @NotNull ErrorReport create() {
+    public static ErrorReport create() {
         return new ErrorReport();
     }
 
-    public static @NotNull ErrorReport withTopics(@NotNull DebugDumpTopic... topics) {
+    public static ErrorReport withTopics(DebugDumpTopic... topics) {
         return create().attach(topics);
     }
 
-    public static @NotNull ErrorReport withTopics(@NotNull Identifier... topicIds) {
+    public static ErrorReport withTopics(Identifier... topicIds) {
         return create().attach(topicIds);
     }
 
     // ── Report Building ───────────────────────────────────────────────────────
 
-    public @NotNull ErrorReport field(@NotNull String name, @Nullable Object value) {
+    public ErrorReport field(String name, @Nullable Object value) {
         entries.add(new Entry.Field(name, value));
+
         return this;
     }
 
-    public @NotNull ErrorReport item(@NotNull String label, @Nullable ItemStack stack) {
+    public ErrorReport item(String label, @Nullable ItemStack stack) {
         return item(label, -1, stack);
     }
 
-    public @NotNull ErrorReport item(@NotNull String label, int slotIndex, @Nullable ItemStack stack) {
+    public ErrorReport item(String label, int slotIndex, @Nullable ItemStack stack) {
         ItemStack snapshot = (stack == null || stack.isEmpty()) ? null : stack.copy();
+
         entries.add(new Entry.ItemSnapshot(label, slotIndex, snapshot));
+
         return this;
     }
 
-    public @NotNull ErrorReport attach(@NotNull DebugDumpTopic... topics) {
+    public ErrorReport attach(DebugDumpTopic... topics) {
         for (DebugDumpTopic topic : topics) {
             entries.add(new Entry.Topic(topic.id()));
         }
@@ -85,7 +91,7 @@ public final class ErrorReport {
         return this;
     }
 
-    public @NotNull ErrorReport attach(@NotNull Identifier... topicIds) {
+    public ErrorReport attach(Identifier... topicIds) {
         for (Identifier topicId : topicIds) {
             entries.add(new Entry.Topic(topicId));
         }
@@ -95,13 +101,13 @@ public final class ErrorReport {
 
     // ── Rendering ─────────────────────────────────────────────────────────────
 
-    public @NotNull String render(@NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey, @NotNull String message, @Nullable Throwable cause) {
+    public String render(DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey, String message, @Nullable Throwable cause) {
         return render(sourceKey, message, cause, defaultResolver);
     }
 
-    public @NotNull String render(
-            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
-            @NotNull String message,
+    public String render(
+            DiagnosticKey.Of<DiagnosticKey.Role.Error> sourceKey,
+            String message,
             @Nullable Throwable cause,
             @Nullable TopicResolver resolver
     ) {
@@ -150,7 +156,7 @@ public final class ErrorReport {
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
-    private static void appendException(@NotNull DebugBuilder report, @NotNull Throwable cause) {
+    private static void appendException(DebugBuilder report, Throwable cause) {
         Throwable unwrapped = unwrapWhile(
                 cause,
                 current -> current instanceof CompletionException || current instanceof ExecutionException);
@@ -167,11 +173,12 @@ public final class ErrorReport {
         }
     }
 
-    private static @NotNull Throwable unwrapWhile(
-            @NotNull Throwable throwable,
-            @NotNull Predicate<Throwable> shouldStep
+    private static Throwable unwrapWhile(
+            Throwable throwable,
+            Predicate<Throwable> shouldStep
     ) {
         Set<Throwable> visited = Sets.newIdentityHashSet();
+
         Throwable current = throwable;
         visited.add(current);
         while (shouldStep.test(current)
@@ -179,10 +186,11 @@ public final class ErrorReport {
                 && visited.add(current.getCause())) {
             current = current.getCause();
         }
+
         return current;
     }
 
-    private static @NotNull List<String> selectDiagnosticFrames(@NotNull Throwable throwable) {
+    private static List<String> selectDiagnosticFrames(Throwable throwable) {
         StackTraceElement[] trace = throwable.getStackTrace();
         if (trace == null || trace.length == 0) return List.of();
 
@@ -204,16 +212,17 @@ public final class ErrorReport {
         return List.copyOf(selected);
     }
 
-    private static void appendItem(@NotNull DebugBuilder report, @NotNull Entry.ItemSnapshot item) {
+    private static void appendItem(DebugBuilder report, Entry.ItemSnapshot item) {
         String slotSuffix = item.slotIndex() >= 0 ? " (slot#" + item.slotIndex() + ")" : "";
+        ItemStack copy = item.copy();
 
-        if (item.copy() == null) {
+        if (copy == null) {
             report.field(item.label(), (item.slotIndex() >= 0 ? "slot#" + item.slotIndex() + " " : "") + "<empty>");
             return;
         }
 
-        String name = Util.stripFormatCodes(item.copy().getHoverName().getString());
-        List<String> lore = LoreParser.lines(item.copy()).stream()
+        String name = Util.stripFormatCodes(copy.getHoverName().getString());
+        List<String> lore = LoreParser.lines(copy).stream()
                 .map(line -> Util.stripFormatCodes(line.getString()))
                 .toList();
 
@@ -224,13 +233,14 @@ public final class ErrorReport {
     }
 
     private static void appendTopic(
-            @NotNull DebugBuilder report,
-            @NotNull Identifier topicId,
+            DebugBuilder report,
+            Identifier topicId,
             @Nullable TopicResolver resolver
     ) {
         String key = topicId.getNamespace().equals(BazaarUtils.MOD_ID) ? topicId.getPath() : topicId.toString();
         if (resolver == null) {
             report.field("Topic Unavailable (pre-init)", key);
+
             return;
         }
 
@@ -249,18 +259,18 @@ public final class ErrorReport {
 
     @FunctionalInterface
     public interface TopicResolver {
-        @NotNull Optional<DebugDocument> resolve(@NotNull Identifier topicId);
+        Optional<DebugDocument> resolve(Identifier topicId);
 
-        default @NotNull List<Identifier> baselineTopics() {
+        default List<Identifier> baselineTopics() {
             return List.of();
         }
     }
 
     private sealed interface Entry {
-        record Field(@NotNull String name, @Nullable Object value) implements Entry {}
+        record Field(String name, @Nullable Object value) implements Entry {}
 
-        record ItemSnapshot(@NotNull String label, int slotIndex, @Nullable ItemStack copy) implements Entry {}
+        record ItemSnapshot(String label, int slotIndex, @Nullable ItemStack copy) implements Entry {}
 
-        record Topic(@NotNull Identifier topicId) implements Entry {}
+        record Topic(Identifier topicId) implements Entry {}
     }
 }

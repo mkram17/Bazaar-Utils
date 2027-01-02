@@ -9,8 +9,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.SemanticVersion;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -26,6 +26,7 @@ import java.util.concurrent.CompletableFuture;
  * Supports both unified multi-MC SemVer releases ({@code v1.0.0} with {@code -mc<ver>.jar} assets)
  * and legacy per-MC releases ({@code v0.6.2-beta.5+mc26.2} with {@code +mc}/{@code .mc} asset names).
  */
+@NullMarked
 @UpdateReleaseSource.UpdateSource(priority = Priority.LOW)
 public final class GithubReleaseSource implements UpdateReleaseSource {
     private static final String RELEASES_URL = "https://api.github.com/repos/mkram17/Bazaar-Utils/releases?per_page=50";
@@ -34,24 +35,24 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
             "X-GitHub-Api-Version", "2022-11-28"
     );
 
-    private final @NotNull UpdateHttpClient httpClient;
+    private final UpdateHttpClient httpClient;
 
-    public GithubReleaseSource(@NotNull UpdateHttpClient httpClient) {
+    public GithubReleaseSource(UpdateHttpClient httpClient) {
         this.httpClient = httpClient;
     }
 
     @Override
-    public @NotNull UpdateRelease.SourceId id() {
+    public UpdateRelease.SourceId id() {
         return UpdateRelease.SourceId.GITHUB;
     }
 
     @Override
-    public @NotNull CompletableFuture<List<UpdateRelease>> fetchReleases(@NotNull SemanticVersion minecraftVersion) {
+    public CompletableFuture<List<UpdateRelease>> fetchReleases(SemanticVersion minecraftVersion) {
         return httpClient.getJson(URI.create(RELEASES_URL), HEADERS)
                 .thenApply(GithubReleaseSource::parseReleases);
     }
 
-    static @NotNull List<UpdateRelease> parseReleases(@NotNull String json) {
+    static List<UpdateRelease> parseReleases(String json) {
         JsonElement root = JsonParser.parseString(json);
         if (!root.isJsonArray()) {
             return List.of();
@@ -69,7 +70,7 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
 
     // ── Internal Helpers ──────────────────────────────────────────────────
 
-    private static void parseSingleRelease(@NotNull JsonObject obj, @NotNull List<UpdateRelease> out) {
+    private static void parseSingleRelease(JsonObject obj, List<UpdateRelease> out) {
         if (getBoolean(obj, "draft")) {
             return;
         }
@@ -109,7 +110,7 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
             JsonObject asset = assetElement.getAsJsonObject();
             String assetName = getString(asset, "name");
             String downloadUrl = getString(asset, "browser_download_url");
-            if (!VersionSupport.isPrimaryModJar(assetName) || downloadUrl == null || downloadUrl.isBlank()) {
+            if (assetName == null || !VersionSupport.isPrimaryModJar(assetName) || downloadUrl == null || downloadUrl.isBlank()) {
                 continue;
             }
 
@@ -141,7 +142,7 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
         }
     }
 
-    private static @Nullable UpdateRelease.Digest parseDigest(@Nullable String rawDigest) {
+    private static UpdateRelease.@Nullable Digest parseDigest(@Nullable String rawDigest) {
         if (rawDigest == null || rawDigest.isBlank()) {
             return null;
         }
@@ -158,18 +159,18 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
         return null;
     }
 
-    private static @Nullable String getString(@NotNull JsonObject obj, @NotNull String key) {
+    private static @Nullable String getString(JsonObject obj, String key) {
         if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) {
             return null;
         }
         return obj.get(key).getAsString();
     }
 
-    private static boolean getBoolean(@NotNull JsonObject obj, @NotNull String key) {
+    private static boolean getBoolean(JsonObject obj, String key) {
         return obj.has(key) && obj.get(key).isJsonPrimitive() && obj.get(key).getAsBoolean();
     }
 
-    private static @Nullable URI parseUri(@NotNull String raw) {
+    private static @Nullable URI parseUri(String raw) {
         try {
             return URI.create(raw);
         } catch (IllegalArgumentException ignored) {

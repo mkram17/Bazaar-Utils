@@ -4,10 +4,11 @@ import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
+@NullMarked
 public enum ModifyIndicator implements TranslatableEnum {
     PREFIX,
     SUFFIX,
@@ -16,7 +17,7 @@ public enum ModifyIndicator implements TranslatableEnum {
     DISABLED;
 
     @Override
-    public @NotNull String translationPrefix() {
+    public String translationPrefix() {
         return "bazaarutils.modifier.indicator";
     }
 

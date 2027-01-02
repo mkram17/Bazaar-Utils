@@ -15,8 +15,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -35,9 +35,10 @@ import java.util.regex.Pattern;
  * {@link ParsedConfirmation.Rejected} rather than discarded, preserving parsed transaction
  * fields cleanly without violating {@link PriceInfo.Exact}'s non-negative invariant.
  */
+@NullMarked
 public final class TransactionConfirmationParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TransactionConfirmationParser.class);
-    private static final @NotNull ErrorSource.Scope ERRORS =
+    private static final ErrorSource.Scope ERRORS =
             ErrorSource.scopeIds("parsers/confirmation", DebugDumpTopic.id("screen/history"));
 
     /** "Price per unit: 3.8 coins" / "Price per unit: -1.0 coins" — signed pre-tax unit price. */
@@ -66,12 +67,12 @@ public final class TransactionConfirmationParser {
         private final String label;
         private final List<String> markers;
 
-        PlacementRejection(@NotNull String label, @NotNull String... markers) {
+        PlacementRejection(String label, String... markers) {
             this.label = label;
             this.markers = List.of(markers);
         }
 
-        public static @Nullable PlacementRejection matchLine(@NotNull String plain) {
+        public static @Nullable PlacementRejection matchLine(String plain) {
             for (PlacementRejection rejection : values()) {
                 for (String marker : rejection.markers) {
                     if (plain.contains(marker)) {
@@ -82,7 +83,7 @@ public final class TransactionConfirmationParser {
             return null;
         }
 
-        public static @NotNull Optional<PlacementRejection> findIn(@NotNull List<Component> lore) {
+        public static Optional<PlacementRejection> findIn(List<Component> lore) {
             for (Component line : lore) {
                 PlacementRejection match = matchLine(Util.stripFormatCodes(line.getString()));
                 if (match != null) return Optional.of(match);
@@ -91,7 +92,7 @@ public final class TransactionConfirmationParser {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return label;
         }
     }
@@ -101,15 +102,15 @@ public final class TransactionConfirmationParser {
      * unaffordable unit prices that cannot construct {@link PriceInfo.Exact}.
      */
     public record RawOrderDraft(
-            @NotNull String name,
+            String name,
             @Nullable String productId,
-            @NotNull TransactionType.Side side,
+            TransactionType.Side side,
             double rawPrice,
             int volume
     ) implements Describable {
 
         /** Converts this draft into {@link OrderInfo} when product, volume, and price satisfy {@link PriceInfo}. */
-        public @NotNull Optional<OrderInfo> toOrderInfo() {
+        public Optional<OrderInfo> toOrderInfo() {
             if (productId == null || !PriceInfo.isValidHypixelPrice(rawPrice) || volume <= 0) {
                 return Optional.empty();
             }
@@ -117,7 +118,7 @@ public final class TransactionConfirmationParser {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             String productLabel = productId != null ? productId : name;
             String priceLabel = Double.isFinite(rawPrice) ? Describable.formatPrice(rawPrice) : "<invalid>";
             return "%s %s %dx@%s".formatted(productLabel, side, volume, priceLabel);
@@ -132,27 +133,27 @@ public final class TransactionConfirmationParser {
         sealed interface Submitted extends ParsedConfirmation permits Valid, Rejected {
             @Nullable String productId();
 
-            @NotNull String name();
+            String name();
 
-            @NotNull TransactionType.Side side();
+            TransactionType.Side side();
 
             double rawPrice();
 
             int volume();
 
             /** Valid {@link OrderInfo} only when no {@link PlacementRejection} was present; otherwise empty. */
-            @NotNull Optional<OrderInfo> validInfo();
+            Optional<OrderInfo> validInfo();
 
             /** Constructible {@link OrderInfo} when non-negative and valid (including soft rejections like underbid/overbid). */
-            @NotNull Optional<OrderInfo> orderInfo();
+            Optional<OrderInfo> orderInfo();
 
-            @NotNull Optional<PlacementRejection> placementRejection();
+            Optional<PlacementRejection> placementRejection();
 
             default boolean expectsRejection() {
                 return this instanceof Rejected;
             }
 
-            default boolean sameSubject(@NotNull Submitted other) {
+            default boolean sameSubject(Submitted other) {
                 if (side() != other.side() || volume() != other.volume()) return false;
 
                 boolean sameProduct = productId() != null && other.productId() != null
@@ -165,19 +166,19 @@ public final class TransactionConfirmationParser {
             }
         }
 
-        record Valid(@NotNull OrderInfo info) implements Submitted {
+        record Valid(OrderInfo info) implements Submitted {
             @Override
-            public @NotNull String productId() {
+            public String productId() {
                 return info.productId();
             }
 
             @Override
-            public @NotNull String name() {
+            public String name() {
                 return info.name();
             }
 
             @Override
-            public @NotNull TransactionType.Side side() {
+            public TransactionType.Side side() {
                 return info.side();
             }
 
@@ -192,39 +193,39 @@ public final class TransactionConfirmationParser {
             }
 
             @Override
-            public @NotNull Optional<OrderInfo> validInfo() {
+            public Optional<OrderInfo> validInfo() {
                 return Optional.of(info);
             }
 
             @Override
-            public @NotNull Optional<OrderInfo> orderInfo() {
+            public Optional<OrderInfo> orderInfo() {
                 return Optional.of(info);
             }
 
             @Override
-            public @NotNull Optional<PlacementRejection> placementRejection() {
+            public Optional<PlacementRejection> placementRejection() {
                 return Optional.empty();
             }
 
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return info.describe();
             }
         }
 
-        record Rejected(@NotNull RawOrderDraft draft, @NotNull PlacementRejection rejection) implements Submitted {
+        record Rejected(RawOrderDraft draft, PlacementRejection rejection) implements Submitted {
             @Override
             public @Nullable String productId() {
                 return draft.productId();
             }
 
             @Override
-            public @NotNull String name() {
+            public String name() {
                 return draft.name();
             }
 
             @Override
-            public @NotNull TransactionType.Side side() {
+            public TransactionType.Side side() {
                 return draft.side();
             }
 
@@ -239,22 +240,22 @@ public final class TransactionConfirmationParser {
             }
 
             @Override
-            public @NotNull Optional<OrderInfo> validInfo() {
+            public Optional<OrderInfo> validInfo() {
                 return Optional.empty();
             }
 
             @Override
-            public @NotNull Optional<OrderInfo> orderInfo() {
+            public Optional<OrderInfo> orderInfo() {
                 return draft.toOrderInfo();
             }
 
             @Override
-            public @NotNull Optional<PlacementRejection> placementRejection() {
+            public Optional<PlacementRejection> placementRejection() {
                 return Optional.of(rejection);
             }
 
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "%s (%s)".formatted(draft.describe(), rejection.describe());
             }
         }
@@ -263,7 +264,7 @@ public final class TransactionConfirmationParser {
             public static final Malformed INSTANCE = new Malformed();
 
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "<malformed>";
             }
         }
@@ -277,7 +278,7 @@ public final class TransactionConfirmationParser {
         sealed interface Submitted extends ParsedFlipPrice permits Valid, Malformed {
             boolean expectsRejection();
 
-            @NotNull OptionalDouble validPrice();
+            OptionalDouble validPrice();
         }
 
         record Valid(double price) implements Submitted {
@@ -287,29 +288,29 @@ public final class TransactionConfirmationParser {
             }
 
             @Override
-            public @NotNull OptionalDouble validPrice() {
+            public OptionalDouble validPrice() {
                 return OptionalDouble.of(price);
             }
 
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return Describable.formatPrice(price);
             }
         }
 
-        record Malformed(@NotNull String rawInput) implements Submitted {
+        record Malformed(String rawInput) implements Submitted {
             @Override
             public boolean expectsRejection() {
                 return true;
             }
 
             @Override
-            public @NotNull OptionalDouble validPrice() {
+            public OptionalDouble validPrice() {
                 return OptionalDouble.empty();
             }
 
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "malformed('%s')".formatted(rawInput);
             }
         }
@@ -318,7 +319,7 @@ public final class TransactionConfirmationParser {
             public static final Empty INSTANCE = new Empty();
 
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "<empty>";
             }
         }
@@ -330,18 +331,18 @@ public final class TransactionConfirmationParser {
                 && PlacementRejection.findIn(LoreParser.lines(confirmItem.itemStack())).isPresent();
     }
 
-    public static @NotNull ParsedConfirmation parse(@NotNull TransactionType.Side side, @Nullable ItemInfo confirmItem) {
+    public static ParsedConfirmation parse(TransactionType.Side side, @Nullable ItemInfo confirmItem) {
         return switch (side) {
             case BUY -> parseBuyOrder(confirmItem);
             case SELL -> parseSellOffer(confirmItem);
         };
     }
 
-    public static @NotNull ParsedConfirmation parseBuyOrder(@Nullable ItemInfo confirmItem) {
+    public static ParsedConfirmation parseBuyOrder(@Nullable ItemInfo confirmItem) {
         return parseInternal(confirmItem, TransactionType.Side.BUY, BUY_AMOUNT_PATTERN);
     }
 
-    public static @NotNull ParsedConfirmation parseSellOffer(@Nullable ItemInfo confirmItem) {
+    public static ParsedConfirmation parseSellOffer(@Nullable ItemInfo confirmItem) {
         return parseInternal(confirmItem, TransactionType.Side.SELL, SELL_AMOUNT_PATTERN);
     }
 
@@ -351,7 +352,7 @@ public final class TransactionConfirmationParser {
      * must never be folded into the input). Supports commas and {@code k}/{@code m}/{@code b}
      * shorthands.
      */
-    public static @NotNull ParsedFlipPrice parseFlipPrice(@NotNull String[] lines) {
+    public static ParsedFlipPrice parseFlipPrice(String[] lines) {
         if (lines.length == 0 || lines[0] == null) return ParsedFlipPrice.Empty.INSTANCE;
 
         String input = Util.stripFormatCodes(lines[0]).trim();
@@ -375,7 +376,7 @@ public final class TransactionConfirmationParser {
                 : new ParsedFlipPrice.Malformed(input);
     }
 
-    private static @Nullable ParsedConfirmation parseInternal(@Nullable ItemInfo confirmItem, @NotNull TransactionType.Side side, @NotNull Pattern amountPattern) {
+    private static @Nullable ParsedConfirmation parseInternal(@Nullable ItemInfo confirmItem, TransactionType.Side side, Pattern amountPattern) {
         if (confirmItem == null || confirmItem.isEmpty()) return ParsedConfirmation.Malformed.INSTANCE;
 
         List<Component> lore = LoreParser.lines(confirmItem.itemStack());

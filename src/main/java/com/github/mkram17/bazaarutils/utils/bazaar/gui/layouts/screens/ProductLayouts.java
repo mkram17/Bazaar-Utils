@@ -15,7 +15,7 @@ import lombok.Getter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +24,7 @@ import java.util.Optional;
  * 1:1 layouts for Bazaar product browsing screens
  * ({@code PRODUCTS_CATALOG_PAGE}, {@code PRODUCT_PAGE}, {@code PRODUCT_GRAPHS_PAGE}).
  */
+@NullMarked
 public final class ProductLayouts {
     private ProductLayouts() {}
 
@@ -66,7 +67,7 @@ public final class ProductLayouts {
         public static final Catalog INSTANCE = new Catalog();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(
+        private final List<SlotSpec> slots = List.of(
                 SELL_INVENTORY,
                 GO_BACK,
                 CLOSE,
@@ -77,18 +78,18 @@ public final class ProductLayouts {
                 NEXT_PAGE);
 
         @Getter
-        private final @NotNull List<SlotRegion> regions = List.of(CONTENT_GRID);
+        private final List<SlotRegion> regions = List.of(CONTENT_GRID);
 
         @Getter
-        private final @NotNull SlotSpec instantSellSpec = SELL_INVENTORY;
+        private final SlotSpec instantSellSpec = SELL_INVENTORY;
 
         @Getter
-        private final @NotNull Optional<SlotSpec> sellSacksSpec = Optional.of(SELL_SACKS);
+        private final Optional<SlotSpec> sellSacksSpec = Optional.of(SELL_SACKS);
 
         private Catalog() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.PRODUCTS_CATALOG_PAGE;
         }
     }
@@ -148,7 +149,7 @@ public final class ProductLayouts {
         public static final Page INSTANCE = new Page();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(
+        private final List<SlotSpec> slots = List.of(
                 BUY_INSTANTLY,
                 SELL_INSTANTLY,
                 ITEM_DISPLAY,
@@ -162,19 +163,19 @@ public final class ProductLayouts {
                 INSTASELL_IGNORE);
 
         @Getter
-        private final @NotNull SlotSpec instantSellSpec = SELL_INSTANTLY;
+        private final SlotSpec instantSellSpec = SELL_INSTANTLY;
 
         @Getter
-        private final @NotNull Optional<SlotSpec> sellSacksSpec = Optional.of(SELL_SACKS);
+        private final Optional<SlotSpec> sellSacksSpec = Optional.of(SELL_SACKS);
 
         private Page() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.PRODUCT_PAGE;
         }
 
-        public static @NotNull Optional<ProductInfo> displayProduct(@NotNull ScreenContext context) {
+        public static Optional<ProductInfo> displayProduct(ScreenContext context) {
             return INSTANCE.resolve(context, ITEM_DISPLAY)
                     .map(ItemInfo::itemStack)
                     .map(ItemStack::getCustomName)
@@ -232,7 +233,7 @@ public final class ProductLayouts {
         public static final Graphs INSTANCE = new Graphs();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(
+        private final List<SlotSpec> slots = List.of(
                 BUY_PRICE,
                 BUY_ORDERS_VOLUME,
                 INSTANT_SELL_VOLUME,
@@ -247,7 +248,7 @@ public final class ProductLayouts {
         private Graphs() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.PRODUCT_GRAPHS_PAGE;
         }
     }

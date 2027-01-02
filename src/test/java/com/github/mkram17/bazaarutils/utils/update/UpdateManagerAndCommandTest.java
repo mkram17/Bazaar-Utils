@@ -229,14 +229,13 @@ class UpdateManagerAndCommandTest {
                     noopInstaller()
             );
 
-            minecraft.detachClient();
+            minecraft.withLocalPlayer(null);
 
             UpdateManager.CheckOutcome outcome = manager.checkForUpdates(false, false).join();
             assertInstanceOf(UpdateManager.CheckOutcome.Available.class, outcome);
             chat.assertNoInfo();
 
             Minecraft client = minecraft.client();
-            minecraft.setClient(client);
             manager.onClientJoin(client);
             manager.onClientJoin(client);
 

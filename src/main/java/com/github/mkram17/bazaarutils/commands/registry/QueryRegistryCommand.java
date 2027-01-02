@@ -30,8 +30,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-@Command(parent = RegistryCommands.class)
 @NullMarked
+@Command(parent = RegistryCommands.class)
 public final class QueryRegistryCommand implements BazaarUtilsCommand {
 
     @Getter

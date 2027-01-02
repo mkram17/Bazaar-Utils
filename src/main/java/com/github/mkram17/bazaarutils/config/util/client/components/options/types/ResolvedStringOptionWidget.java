@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.config.util.client.components.options.typ
 
 import com.teamresourceful.resourcefulconfig.client.components.options.types.ResetableWidget;
 import com.teamresourceful.resourcefulconfig.client.components.options.types.StringOptionWidget;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -15,29 +15,30 @@ import java.util.function.UnaryOperator;
  * {@link StringOptionWidget} that renders a human-friendly display label while unfocused
  * and switches to the raw persisted ID while focused for editing.
  */
+@NullMarked
 public final class ResolvedStringOptionWidget extends StringOptionWidget implements ResetableWidget {
     private static final int VALID_TEXT_COLOR = 0xFFE0E0E0;
 
-    private final @NotNull Supplier<String> getter;
-    private final @NotNull UnaryOperator<String> displayFormatter;
-    private final @NotNull AtomicBoolean syncing;
+    private final Supplier<String> getter;
+    private final UnaryOperator<String> displayFormatter;
+    private final AtomicBoolean syncing;
 
     private @Nullable String lastResolvedId;
-    private @NotNull String lastDisplayValue = "";
+    private String lastDisplayValue = "";
 
     public ResolvedStringOptionWidget(
-            @NotNull Supplier<String> getter,
-            @NotNull Function<String, Boolean> setter,
-            @NotNull UnaryOperator<String> displayFormatter
+            Supplier<String> getter,
+            Function<String, Boolean> setter,
+            UnaryOperator<String> displayFormatter
     ) {
         this(getter, setter, displayFormatter, new AtomicBoolean(false));
     }
 
     private ResolvedStringOptionWidget(
-            @NotNull Supplier<String> getter,
-            @NotNull Function<String, Boolean> setter,
-            @NotNull UnaryOperator<String> displayFormatter,
-            @NotNull AtomicBoolean syncing
+            Supplier<String> getter,
+            Function<String, Boolean> setter,
+            UnaryOperator<String> displayFormatter,
+            AtomicBoolean syncing
     ) {
         super(getter, rawInput -> syncing.get() || setter.apply(rawInput), false);
         this.getter = getter;
@@ -45,7 +46,7 @@ public final class ResolvedStringOptionWidget extends StringOptionWidget impleme
         this.syncing = syncing;
     }
 
-    private void syncValueSilently(@NotNull String value) {
+    private void syncValueSilently(String value) {
         if (Objects.equals(getValue(), value)) return;
         syncing.set(true);
         try {

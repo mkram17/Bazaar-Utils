@@ -2,7 +2,9 @@ package com.github.mkram17.bazaarutils.features.util;
 
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public abstract class BUKeybinding {
     protected final KeyMapping keyBinding;
 

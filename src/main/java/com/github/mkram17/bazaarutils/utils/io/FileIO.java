@@ -6,8 +6,8 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.util.FileUtil;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,30 +22,31 @@ import java.util.Optional;
  * shared atomic NIO primitives (directory creation, atomic move with fallback, UTF-8
  * read/write, and corruption quarantine).
  */
+@NullMarked
 public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
-    @NotNull Format format();
+    Format format();
 
-    default boolean matches(@NotNull Path path) {
+    default boolean matches(Path path) {
         return format().matches(path);
     }
 
-    default @NotNull Path resolve(@NotNull Path directory, @NotNull String stem) {
+    default Path resolve(Path directory, String stem) {
         return format().resolve(directory, stem);
     }
 
-    default @NotNull Optional<String> stripExtension(@NotNull Path path) {
+    default Optional<String> stripExtension(Path path) {
         return format().stripExtension(path);
     }
 
-    default void writeAtomic(@NotNull Path path, @NotNull String content) throws IOException {
+    default void writeAtomic(Path path, String content) throws IOException {
         writeStringAtomic(path, content);
     }
 
-    default @NotNull Optional<String> readString(@NotNull Path path) {
+    default Optional<String> readString(Path path) {
         return readStringIfPresent(path);
     }
 
-    default void quarantine(@NotNull Path path) {
+    default void quarantine(Path path) {
         quarantineFile(path);
     }
 
@@ -60,7 +61,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
      * Moves {@code source} to {@code target} using {@link StandardCopyOption#ATOMIC_MOVE},
      * falling back to a non-atomic move when the filesystem does not support atomic moves.
      */
-    static void moveAtomic(@NotNull Path source, @NotNull Path target, boolean replaceExisting) throws IOException {
+    static void moveAtomic(Path source, Path target, boolean replaceExisting) throws IOException {
         try {
             if (replaceExisting) {
                 Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -80,7 +81,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
      * Atomically writes {@code content} as UTF-8 to {@code path} via a sibling temp file,
      * creating parent directories safely and cleaning up any partial temp file on failure.
      */
-    static void writeStringAtomic(@NotNull Path path, @NotNull String content) throws IOException {
+    static void writeStringAtomic(Path path, String content) throws IOException {
         ensureDirectory(path.getParent());
 
         Path tmp = path.resolveSibling(path.getFileName() + "." + Thread.currentThread().threadId() + ".tmp");
@@ -98,7 +99,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
     }
 
     /** Reads {@code path} as UTF-8 if it exists as a regular file, returning empty on missing or unreadable files. */
-    static @NotNull Optional<String> readStringIfPresent(@NotNull Path path) {
+    static Optional<String> readStringIfPresent(Path path) {
         try {
             if (!Files.isRegularFile(path)) {
                 return Optional.empty();
@@ -111,7 +112,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
     }
 
     /** Renames an unreadable file aside with a timestamped {@code .corrupt-} suffix using atomic move fallback. */
-    static void quarantineFile(@NotNull Path path) {
+    static void quarantineFile(Path path) {
         if (!Files.exists(path)) return;
 
         Path backup = path.resolveSibling(path.getFileName() + ".corrupt-" + System.currentTimeMillis());
@@ -129,7 +130,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
         }
     }
 
-    static long lastModifiedOrZero(@NotNull Path path) {
+    static long lastModifiedOrZero(Path path) {
         try {
             return Files.getLastModifiedTime(path).toMillis();
         } catch (IOException ignored) {
@@ -137,7 +138,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
         }
     }
 
-    static long fileSizeOrZero(@NotNull Path path) {
+    static long fileSizeOrZero(Path path) {
         try {
             return Files.size(path);
         } catch (IOException ignored) {
@@ -145,7 +146,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
         }
     }
 
-    static void deleteQuietly(@NotNull Path path) {
+    static void deleteQuietly(Path path) {
         try {
             Files.deleteIfExists(path);
         } catch (IOException exception) {
@@ -164,15 +165,15 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
         MARKDOWN("md", "markdown", MarkdownIO.INSTANCE),
         YAML("yaml", "yaml", YamlIO.INSTANCE);
 
-        private final @NotNull String extension;
-        private final @NotNull String dotExtension;
-        private final @NotNull String fenceLanguage;
-        private final @NotNull FileIO io;
+        private final String extension;
+        private final String dotExtension;
+        private final String fenceLanguage;
+        private final FileIO io;
 
         Format(
-                @NotNull String extension,
-                @NotNull String fenceLanguage,
-                @NotNull FileIO io
+                String extension,
+                String fenceLanguage,
+                FileIO io
         ) {
             this.extension = extension;
             this.dotExtension = "." + extension;
@@ -180,37 +181,37 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
             this.io = io;
         }
 
-        public @NotNull String extension() {
+        public String extension() {
             return extension;
         }
 
-        public @NotNull String dotExtension() {
+        public String dotExtension() {
             return dotExtension;
         }
 
-        public @NotNull String fenceLanguage() {
+        public String fenceLanguage() {
             return fenceLanguage;
         }
 
-        public @NotNull FileIO io() {
+        public FileIO io() {
             return io;
         }
 
         @Override
-        public @NotNull String getSerializedName() {
+        public String getSerializedName() {
             return extension;
         }
 
-        public boolean matches(@NotNull Path path) {
+        public boolean matches(Path path) {
             Path fileName = path.getFileName();
             return fileName != null && fileName.toString().endsWith(dotExtension);
         }
 
-        public @NotNull Path resolve(@NotNull Path directory, @NotNull String stem) {
+        public Path resolve(Path directory, String stem) {
             return directory.resolve(stem + dotExtension);
         }
 
-        public @NotNull Optional<String> stripExtension(@NotNull Path path) {
+        public Optional<String> stripExtension(Path path) {
             Path fileName = path.getFileName();
             if (fileName == null) return Optional.empty();
 
@@ -220,7 +221,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
             return Optional.of(name.substring(0, name.length() - dotExtension.length()));
         }
 
-        public static @NotNull Optional<Format> fromPath(@NotNull Path path) {
+        public static Optional<Format> fromPath(Path path) {
             for (Format format : values()) {
                 if (format.matches(path)) {
                     return Optional.of(format);
@@ -231,7 +232,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
     }
 
     final class LogHolder {
-        private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FileIO.class);
+        private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FileIO.class);
 
         private LogHolder() {}
     }

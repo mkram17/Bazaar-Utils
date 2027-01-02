@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,9 +15,10 @@ import java.util.List;
  * them via {@link DebugDump}; {@code DebugDumps} enforces uniqueness, reserved IDs, and
  * group-prefix collision safety at collection time.
  */
+@NullMarked
 public record DebugDumpTopic(
-        @NotNull Identifier id,
-        @NotNull String displayTitle,
+        Identifier id,
+        String displayTitle,
         boolean bundled
 ) implements DiagnosticKey.Of<DiagnosticKey.Role.Dump> {
     public DebugDumpTopic {
@@ -29,47 +30,47 @@ public record DebugDumpTopic(
 
     // ── Factories ─────────────────────────────────────────────────────────────
 
-    public static @NotNull Identifier id(@NotNull String path) {
+    public static Identifier id(String path) {
         return DiagnosticKey.validateNamespacedPath(Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, path));
     }
 
-    public static @NotNull DebugDumpTopic of(@NotNull String path, @NotNull String displayTitle) {
+    public static DebugDumpTopic of(String path, String displayTitle) {
         return of(id(path), displayTitle, true);
     }
 
-    public static @NotNull DebugDumpTopic of(@NotNull String path, @NotNull String displayTitle, boolean bundled) {
+    public static DebugDumpTopic of(String path, String displayTitle, boolean bundled) {
         return of(id(path), displayTitle, bundled);
     }
 
-    public static @NotNull DebugDumpTopic of(@NotNull Identifier id, @NotNull String displayTitle) {
+    public static DebugDumpTopic of(Identifier id, String displayTitle) {
         return of(id, displayTitle, true);
     }
 
-    public static @NotNull DebugDumpTopic of(@NotNull Identifier id, @NotNull String displayTitle, boolean bundled) {
+    public static DebugDumpTopic of(Identifier id, String displayTitle, boolean bundled) {
         return new DebugDumpTopic(id, displayTitle, bundled);
     }
 
     // ── Metadata ──────────────────────────────────────────────────────────────
 
     /** Canonical slash-delimited key (e.g. {@code "system/general"} or {@code "screen/orders"}). */
-    public @NotNull String key() {
+    public String key() {
         return id.getPath();
     }
 
     /** Final path segment (e.g. {@code "orders"} for {@code bazaarutils:screen/orders}). */
-    public @NotNull String leaf() {
+    public String leaf() {
         String path = id.getPath();
         int slash = path.lastIndexOf('/');
         return slash >= 0 ? path.substring(slash + 1) : path;
     }
 
     /** Default root header title for documents produced for this topic (e.g. {@code "Bazaar Utils - General"}). */
-    public @NotNull String documentTitle() {
+    public String documentTitle() {
         return "Bazaar Utils - " + displayTitle;
     }
 
     /** Full slash command path (e.g. {@code "/bu debug bazaarutils:screen/orders"}). */
-    public @NotNull String commandPath() {
+    public String commandPath() {
         return "/bu debug " + id;
     }
 
@@ -78,19 +79,21 @@ public record DebugDumpTopic(
     }
 
     /** Every ancestor group prefix derived from {@link #id()} (e.g. {@code bazaarutils:a/b/c} → {@code [bazaarutils:a, bazaarutils:a/b]}). */
-    public @NotNull List<Identifier> groupPrefixes() {
+    public List<Identifier> groupPrefixes() {
         String path = id.getPath();
         List<Identifier> prefixes = new ArrayList<>();
+
         int slash = path.indexOf('/');
         while (slash > 0) {
             prefixes.add(Identifier.fromNamespaceAndPath(id.getNamespace(), path.substring(0, slash)));
             slash = path.indexOf('/', slash + 1);
         }
+
         return List.copyOf(prefixes);
     }
 
     @Override
-    public @NotNull String toString() {
+    public String toString() {
         return throttleKey();
     }
 }

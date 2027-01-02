@@ -5,40 +5,41 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
+@NullMarked
 public record OrderNotificationSubject(
-        @NotNull OrderNotificationTopic topic,
-        @NotNull Order order,
-        @NotNull ProfileKey profileKey,
+        OrderNotificationTopic topic,
+        Order order,
+        ProfileKey profileKey,
         int filledDelta
 ) implements NotificationSubject {
 
     private record OrderBatchKey(
-            @NotNull ProfileKey profileKey,
-            @NotNull String productId,
-            @NotNull TransactionType.Side side
+            ProfileKey profileKey,
+            String productId,
+            TransactionType.Side side
     ) {}
 
     @Override
-    public @NotNull ProfileKey getProfileKey() {
+    public ProfileKey getProfileKey() {
         return profileKey;
     }
 
     @Override
-    public @NotNull Object batchKey() {
+    public Object batchKey() {
         return new OrderBatchKey(profileKey, order.productId(), order.side());
     }
 
     @Override
-    public @NotNull Optional<Object> entityKey() {
+    public Optional<Object> entityKey() {
         return Optional.of(order.id());
     }
 
     @Override
-    public @NotNull NotificationSubject coalesceWith(@NotNull NotificationSubject incoming) {
+    public NotificationSubject coalesceWith(NotificationSubject incoming) {
         if (!(incoming instanceof OrderNotificationSubject next)) {
             return incoming;
         }
@@ -54,14 +55,14 @@ public record OrderNotificationSubject(
         return next;
     }
 
-    public @NotNull String productDisplayName() {
+    public String productDisplayName() {
         return ProductInfo.fromProductId(order.productId())
                 .map(ProductInfo::getName)
                 .orElse(order.productId());
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         return topic.id() + "(" + order.side().name().toLowerCase() + " " + order.originalAmount() + "x " + order.productId() + ")";
     }
 }

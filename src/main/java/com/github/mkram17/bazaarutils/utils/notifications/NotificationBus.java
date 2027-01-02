@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 import java.time.Duration;
@@ -15,35 +15,36 @@ import java.util.concurrent.Executor;
  * with {@link NotificationChannel} are discovered at compile time and injected into
  * {@link com.github.mkram17.bazaarutils.features.notification.NotificationEngine}.
  */
+@NullMarked
 public interface NotificationBus<P extends BusPayload> {
-    @NotNull BusPayload.Key<P> payloadKey();
+    BusPayload.Key<P> payloadKey();
 
-    default @NotNull NotificationBusType type() {
+    default NotificationBusType type() {
         return payloadKey().busType();
     }
 
-    default @NotNull NotificationCondition<P> condition() {
+    default NotificationCondition<P> condition() {
         return NotificationCondition.always();
     }
 
-    void deliver(@NotNull NotificationSubject subject, @NotNull P payload);
+    void deliver(NotificationSubject subject, P payload);
 
     @NotificationChannel
     final class ToastBus implements NotificationBus<BusPayload.Toast> {
         private static final NotificationCondition<BusPayload.Toast> CONDITION = NotificationCondition.guiReady();
 
         @Override
-        public @NotNull BusPayload.Key<BusPayload.Toast> payloadKey() {
+        public BusPayload.Key<BusPayload.Toast> payloadKey() {
             return BusPayload.Key.TOAST;
         }
 
         @Override
-        public @NotNull NotificationCondition<BusPayload.Toast> condition() {
+        public NotificationCondition<BusPayload.Toast> condition() {
             return CONDITION;
         }
 
         @Override
-        public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Toast payload) {
+        public void deliver(NotificationSubject subject, BusPayload.Toast payload) {
             PlayerController.showToast(payload.toast());
         }
     }
@@ -51,12 +52,12 @@ public interface NotificationBus<P extends BusPayload> {
     @NotificationChannel
     final class ChatBus implements NotificationBus<BusPayload.Chat> {
         @Override
-        public @NotNull BusPayload.Key<BusPayload.Chat> payloadKey() {
+        public BusPayload.Key<BusPayload.Chat> payloadKey() {
             return BusPayload.Key.CHAT;
         }
 
         @Override
-        public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Chat payload) {
+        public void deliver(NotificationSubject subject, BusPayload.Chat payload) {
             PlayerChat.info(payload.message());
         }
     }
@@ -64,17 +65,17 @@ public interface NotificationBus<P extends BusPayload> {
     @NotificationChannel
     final class SoundBus implements NotificationBus<BusPayload.Sound> {
         @Override
-        public @NotNull BusPayload.Key<BusPayload.Sound> payloadKey() {
+        public BusPayload.Key<BusPayload.Sound> payloadKey() {
             return BusPayload.Key.SOUND;
         }
 
         @Override
-        public @NotNull NotificationCondition<BusPayload.Sound> condition() {
+        public NotificationCondition<BusPayload.Sound> condition() {
             return NotificationCondition.SOUND_PLAYABLE;
         }
 
         @Override
-        public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Sound payload) {
+        public void deliver(NotificationSubject subject, BusPayload.Sound payload) {
             PlayerController.playSound(payload.sound());
         }
     }
@@ -87,16 +88,16 @@ public interface NotificationBus<P extends BusPayload> {
         private final Executor executor = BazaarUtilsWorkerExecutor.newSequentialIo();
 
         @Override
-        public @NotNull BusPayload.Key<BusPayload.Os> payloadKey() {
+        public BusPayload.Key<BusPayload.Os> payloadKey() {
             return BusPayload.Key.OS;
         }
 
         @Override
-        public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Os payload) {
+        public void deliver(NotificationSubject subject, BusPayload.Os payload) {
             executor.execute(() -> dispatchNative(payload));
         }
 
-        private static void dispatchNative(@NotNull BusPayload.Os payload) {
+        private static void dispatchNative(BusPayload.Os payload) {
             try {
                 String title = sanitize(payload.title(), true);
                 String body = sanitize(payload.body(), false);
@@ -112,7 +113,7 @@ public interface NotificationBus<P extends BusPayload> {
         }
 
         /** {@code tinyfd_notifyPopup} forbids double quotes and backticks on several native backends. */
-        private static @NotNull String sanitize(@NotNull String raw, boolean singleLine) {
+        private static String sanitize(String raw, boolean singleLine) {
             String cleaned = raw.replace("\"", "").replace("`", "");
             if (singleLine) {
                 cleaned = cleaned.replace('\r', ' ').replace('\n', ' ');
@@ -130,17 +131,17 @@ public interface NotificationBus<P extends BusPayload> {
                         .and(NotificationCondition.currentProfileOnly());
 
         @Override
-        public @NotNull BusPayload.Key<BusPayload.Command> payloadKey() {
+        public BusPayload.Key<BusPayload.Command> payloadKey() {
             return BusPayload.Key.COMMAND;
         }
 
         @Override
-        public @NotNull NotificationCondition<BusPayload.Command> condition() {
+        public NotificationCondition<BusPayload.Command> condition() {
             return CONDITION;
         }
 
         @Override
-        public void deliver(@NotNull NotificationSubject subject, @NotNull BusPayload.Command payload) {
+        public void deliver(NotificationSubject subject, BusPayload.Command payload) {
             PlayerController.runCommand(payload.normalizedCommand());
         }
     }

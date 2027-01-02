@@ -15,8 +15,8 @@ import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.mojang.serialization.Codec;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
@@ -36,56 +36,56 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+@NullMarked
 public class ProfileStorage<T> implements FlushableIO {
-    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ProfileStorage.class);
-    private final @NotNull ErrorSource.Scope errors =
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ProfileStorage.class);
+    private final ErrorSource.Scope errors =
             ErrorSource.scopeIds("storage/profile", DebugDumpTopic.id("data/profile"));
 
-    private static final @NotNull Set<ProfileStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
+    private static final Set<ProfileStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
 
     @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
     public static final class Listener {
         @Subscription(priority = Priority.FIRST)
-        private void onProfileSwitch(@NotNull ProfileChangeEvent event) {
+        private void onProfileSwitch(ProfileChangeEvent event) {
             LOG.info("Profile switch → {}", event.getName());
             currentProfile = event.getName();
         }
 
         @Subscription(priority = Priority.LAST)
         @TimePassed(duration = "5s")
-        private void onTick(@NotNull TickEvent ignored) {
+        private void onTick(TickEvent ignored) {
             flushAll();
         }
     }
 
     @BazaarUtilsBinding
-    public static final @NotNull FlushableIO ON_STOPPING = FlushableIO.of("ProfileStorage", ProfileStorage::flushAll);
+    public static final FlushableIO ON_STOPPING = FlushableIO.of("ProfileStorage", ProfileStorage::flushAll);
 
-    @Nullable
-    private static volatile String currentProfile = null;
+    private static volatile @Nullable String currentProfile = null;
 
     private final int version;
-    private final @NotNull Supplier<@NotNull T> defaultData;
-    private final @NotNull String fileName;
-    private final @NotNull Function<Integer, Codec<T>> codec;
-    private final @NotNull StoragePolicy policy;
+    private final Supplier<T> defaultData;
+    private final String fileName;
+    private final Function<Integer, Codec<T>> codec;
+    private final StoragePolicy policy;
 
-    @Nullable private volatile Slot<T> slot;
+    private volatile @Nullable Slot<T> slot;
     /** Client-thread re-entrancy guard for {@link #load()} calls made by codecs that read this storage while decoding. */
     private boolean loading = false;
     /** Receives freshly loaded data once it is the active slot. */
-    @Nullable private final Consumer<T> onLoad;
+    private final @Nullable Consumer<T> onLoad;
     /** Receives data that is about to stop being the active slot, while it is still reachable. */
-    @Nullable private final Consumer<T> onUnload;
+    private final @Nullable Consumer<T> onUnload;
 
     public ProfileStorage(
             int version,
-            @NotNull Supplier<@NotNull T> defaultData,
-            @NotNull String fileName,
-            @NotNull Function<Integer, Codec<T>> codec,
+            Supplier<T> defaultData,
+            String fileName,
+            Function<Integer, Codec<T>> codec,
             @Nullable Consumer<T> onLoad,
             @Nullable Consumer<T> onUnload,
-            @NotNull StoragePolicy policy
+            StoragePolicy policy
     ) {
         this.version = version;
         this.defaultData = defaultData;
@@ -96,20 +96,20 @@ public class ProfileStorage<T> implements FlushableIO {
         this.onUnload = onUnload;
     }
 
-    public ProfileStorage(int version, @NotNull Supplier<@NotNull T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec, @Nullable Consumer<T> onLoad, @Nullable Consumer<T> onUnload) {
+    public ProfileStorage(int version, Supplier<T> defaultData, String fileName, Function<Integer, Codec<T>> codec, @Nullable Consumer<T> onLoad, @Nullable Consumer<T> onUnload) {
         this(version, defaultData, fileName, codec, onLoad, onUnload, StoragePolicy.LAZY_DEFAULT);
     }
 
-    public ProfileStorage(int version, @NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Function<Integer, Codec<T>> codec) {
+    public ProfileStorage(int version, Supplier<T> defaultData, String fileName, Function<Integer, Codec<T>> codec) {
         this(version, defaultData, fileName, codec, null, null, StoragePolicy.LAZY_DEFAULT);
     }
 
-    public ProfileStorage(@NotNull Supplier<T> defaultData, @NotNull String fileName, @NotNull Codec<T> codec) {
+    public ProfileStorage(Supplier<T> defaultData, String fileName, Codec<T> codec) {
         this(0, defaultData, fileName, ignoredVersion -> codec, null, null, StoragePolicy.LAZY_DEFAULT);
     }
 
     @Override
-    public @NotNull String ioName() {
+    public String ioName() {
         return fileName;
     }
 
@@ -151,7 +151,7 @@ public class ProfileStorage<T> implements FlushableIO {
         return current == null ? null : current.data();
     }
 
-    public void set(@NotNull T newData) {
+    public void set(T newData) {
         // Makes sure the slot belongs to the profile the player is actually on before replacing its data.
         get();
 
@@ -166,7 +166,7 @@ public class ProfileStorage<T> implements FlushableIO {
         save();
     }
 
-    public void edit(@NotNull Consumer<T> modifier) {
+    public void edit(Consumer<T> modifier) {
         T data = get();
         if (data == null) return;
 
@@ -314,5 +314,5 @@ public class ProfileStorage<T> implements FlushableIO {
      * Kept in a single field so the four can only ever be swapped together — nothing can observe one
      * player/profile's data alongside another's path.
      */
-    private record Slot<T>(@NotNull T data, @NotNull Path path, @NotNull UUID playerUuid, @NotNull String profile) {}
+    private record Slot<T>(T data, Path path, UUID playerUuid, String profile) {}
 }

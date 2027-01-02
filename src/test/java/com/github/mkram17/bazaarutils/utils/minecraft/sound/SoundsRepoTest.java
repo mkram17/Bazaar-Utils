@@ -206,9 +206,9 @@ class SoundsRepoTest {
         }
 
         @Test
-        @DisplayName("falls back to BuiltInRegistries.SOUND_EVENT when SoundManager is unavailable")
-        void fallsBackToBuiltInRegistryWhenSoundManagerUnavailable() {
-            sounds.detachSoundManager();
+        @DisplayName("falls back to BuiltInRegistries.SOUND_EVENT when SoundManager has no available sounds")
+        void fallsBackToBuiltInRegistryWhenSoundManagerEmpty() {
+            sounds.setAvailable();
 
             List<SoundEntry> entries = SoundsRepo.getEntries();
             assertFalse(entries.isEmpty());

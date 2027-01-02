@@ -6,14 +6,15 @@ import com.teamresourceful.resourcefulconfig.client.components.ModSprites;
 import com.teamresourceful.resourcefulconfig.client.components.base.SpriteButton;
 import com.teamresourceful.resourcefulconfig.client.components.options.types.ResetableWidget;
 import net.minecraft.client.gui.components.AbstractWidget;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
+@NullMarked
 public final class ResetOptionWidget {
     private ResetOptionWidget() {}
 
-    public static @NotNull AbstractWidget of(@NotNull Runnable onPress) {
+    public static AbstractWidget of(Runnable onPress) {
         return SpriteButton.builder(12, 12)
                 .padding(2)
                 .sprite(ModSprites.RESET)
@@ -26,7 +27,7 @@ public final class ResetOptionWidget {
      * Mirrors ResourcefulConfig's {@code Options#resetValue} by resetting the backing entry
      * and notifying every {@link ResetableWidget} in the option row.
      */
-    public static @NotNull AbstractWidget forEntry(@NotNull ResourcefulConfigEntry entry, @NotNull List<? extends AbstractWidget> widgets) {
+    public static AbstractWidget forEntry(ResourcefulConfigEntry entry, List<? extends AbstractWidget> widgets) {
         return of(() -> {
             entry.reset();
             for (AbstractWidget widget : widgets) {

@@ -11,8 +11,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public class ContainerCell extends BaseWidget {
     public static final int CELL_SIZE = 18;
     private static final Identifier SLOT_SPRITE = Identifier.withDefaultNamespace("container/slot");
@@ -23,7 +24,7 @@ public class ContainerCell extends BaseWidget {
 
     private final Runnable onSelect;
 
-    public ContainerCell(int x, int y, @NotNull ItemStack stack, boolean selected, @NotNull Runnable onSelect) {
+    public ContainerCell(int x, int y, ItemStack stack, boolean selected, Runnable onSelect) {
         super(CELL_SIZE, CELL_SIZE);
         setPosition(x, y);
         this.stack    = stack;
@@ -33,7 +34,7 @@ public class ContainerCell extends BaseWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, getX(), getY(), CELL_SIZE, CELL_SIZE);
 
         if (selected) {
@@ -58,7 +59,7 @@ public class ContainerCell extends BaseWidget {
     }
 
     @Override
-    public void onClick(@NotNull MouseButtonEvent event, boolean doubled) {
+    public void onClick(MouseButtonEvent event, boolean doubled) {
         onSelect.run();
     }
 }

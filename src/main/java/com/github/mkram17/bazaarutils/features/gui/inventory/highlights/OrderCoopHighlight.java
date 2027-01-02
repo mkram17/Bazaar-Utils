@@ -18,14 +18,15 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
+@NullMarked
 @ItemModifier
 public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier {
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
@@ -101,20 +102,20 @@ public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier
         return Result.HANDLED;
     }
 
-    private boolean isCoopPeerOrder(@NotNull ItemStack stack, @Nullable Slot slot) {
+    private boolean isCoopPeerOrder(ItemStack stack, @Nullable Slot slot) {
         if (slot == null) return false;
 
         return cache.get(stack, slot, OrderCoopHighlight::resolveCoopPeer).orElse(false);
     }
 
-    private static @NotNull Optional<Order> resolveOrder(@Nullable Slot slot) {
+    private static Optional<Order> resolveOrder(@Nullable Slot slot) {
         if (slot == null || !OrdersPageLayout.ORDER_GRID.contains(slot.getContainerSlot(), slot.container.getContainerSize())) {
             return Optional.empty();
         }
         return RenderedOrdersAPI.get(slot.getContainerSlot());
     }
 
-    private static @NotNull Optional<Boolean> resolveCoopPeer(@NotNull ItemStack ignored, @NotNull Slot slot) {
+    private static Optional<Boolean> resolveCoopPeer(ItemStack ignored, Slot slot) {
         return resolveOrder(slot)
                 .filter(order -> order.attribution().isConfirmedPeer())
                 .map(_ -> Boolean.TRUE);

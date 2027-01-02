@@ -1,11 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.UUID;
 
 /** One (player, profile) pair — the key every storage primitive in this package addresses by. */
-public record ProfileIdentity(@NotNull UUID playerUuid, @NotNull String profileName) {
+@NullMarked
+public record ProfileIdentity(UUID playerUuid, String profileName) {
     public ProfileIdentity {
         if (profileName.isBlank()) {
             throw new IllegalArgumentException("ProfileIdentity profileName must not be blank");

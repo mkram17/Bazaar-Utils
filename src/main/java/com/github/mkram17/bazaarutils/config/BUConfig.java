@@ -13,11 +13,12 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndica
 import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
 import com.teamresourceful.resourcefulconfig.api.annotations.*;
 import com.teamresourceful.resourcefulconfig.api.types.entries.Observable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import static com.github.mkram17.bazaarutils.BazaarUtils.MOD_ID;
 
 /** Global settings under config/bazaarutils/; profile-specific order data is stored separately. */
+@NullMarked
 @Config(
         value = MOD_ID + "/config",
         categories = {
@@ -48,7 +49,7 @@ public final class BUConfig {
 
     private static final BUConfig INSTANCE = new BUConfig();
 
-    public static @NotNull BUConfig get(){
+    public static BUConfig get(){
         return INSTANCE;
     }
 

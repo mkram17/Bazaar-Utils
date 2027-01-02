@@ -10,7 +10,7 @@ import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -25,13 +25,14 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>Only bounded entry metadata stays in memory; payloads live on disk until copied on demand
  * and are wiped at client startup and shutdown.
  */
+@NullMarked
 @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
 public final class SessionDumpStorage implements OnModuleInit, OnClientStopping {
     public static final int CAPACITY = 16;
 
-    private static final @NotNull Path DIRECTORY = FabricEnvironment.getModConfigDirOrTemp().resolve("dumps");
-    private static final @NotNull ConcurrentHashMap<String, AtomicInteger> KEY_SEQUENCES = new ConcurrentHashMap<>();
-    private static final @NotNull OffHeapFolderStorage<CapturedDump> STORAGE =
+    private static final Path DIRECTORY = FabricEnvironment.getModConfigDirOrTemp().resolve("dumps");
+    private static final ConcurrentHashMap<String, AtomicInteger> KEY_SEQUENCES = new ConcurrentHashMap<>();
+    private static final OffHeapFolderStorage<CapturedDump> STORAGE =
             OffHeapFolderStorage.ephemeral("session-dump", DIRECTORY, CAPACITY);
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
@@ -42,60 +43,60 @@ public final class SessionDumpStorage implements OnModuleInit, OnClientStopping 
     }
 
     @Override
-    public void onClientStopping(@NotNull Minecraft client) {
+    public void onClientStopping(Minecraft client) {
         KEY_SEQUENCES.clear();
         STORAGE.clear();
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    public static @NotNull Path directory() {
+    public static Path directory() {
         return DIRECTORY;
     }
 
-    public static @NotNull CapturedDump storeDebug(
-            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Dump> sourceKey,
-            @NotNull String summary,
-            @NotNull String fencedMarkdown
+    public static CapturedDump storeDebug(
+            DiagnosticKey.Of<DiagnosticKey.Role.Dump> sourceKey,
+            String summary,
+            String fencedMarkdown
     ) {
         return store(Kind.DEBUG, sourceKey, summary, fencedMarkdown);
     }
 
-    public static @NotNull CapturedDump storeSnapshot(
-            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Dump> sourceKey,
-            @NotNull String summary,
-            @NotNull String prettyJson
+    public static CapturedDump storeSnapshot(
+            DiagnosticKey.Of<DiagnosticKey.Role.Dump> sourceKey,
+            String summary,
+            String prettyJson
     ) {
         return store(Kind.SNAPSHOT, sourceKey, summary, prettyJson);
     }
 
-    public static @NotNull Optional<CapturedDump> get(@NotNull String id) {
+    public static Optional<CapturedDump> get(String id) {
         return STORAGE.get(id);
     }
 
-    public static @NotNull Optional<CapturedDump> latest() {
+    public static Optional<CapturedDump> latest() {
         return STORAGE.latest();
     }
 
-    public static @NotNull List<CapturedDump> recent() {
+    public static List<CapturedDump> recent() {
         return STORAGE.recentNewestFirst();
     }
 
-    public static @NotNull Optional<String> readContent(@NotNull CapturedDump entry) {
+    public static Optional<String> readContent(CapturedDump entry) {
         return STORAGE.readContent(entry);
     }
 
-    public static boolean containsId(@NotNull String id) {
+    public static boolean containsId(String id) {
         return STORAGE.containsId(id);
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
-    private static @NotNull CapturedDump store(
-            @NotNull Kind kind,
-            @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Dump> sourceKey,
-            @NotNull String summary,
-            @NotNull String content
+    private static CapturedDump store(
+            Kind kind,
+            DiagnosticKey.Of<DiagnosticKey.Role.Dump> sourceKey,
+            String summary,
+            String content
     ) {
         long now = System.currentTimeMillis();
         String stem = sourceKey.fileStem();

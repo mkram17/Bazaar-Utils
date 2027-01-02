@@ -2,25 +2,26 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.layout;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerQuery;
 import net.minecraft.world.Container;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Pure container-slot addressing rule decoupled from item filtering and screen ownership.
  */
+@NullMarked
 public sealed interface SlotAddress permits SlotAddress.Fixed, SlotAddress.FromEnd, SlotAddress.Range {
     boolean contains(int slotIndex, int containerSize);
 
-    @NotNull ContainerQuery query(@NotNull Container container);
+    ContainerQuery query(Container container);
 
-    static @NotNull Fixed fixed(int index) {
+    static Fixed fixed(int index) {
         return new Fixed(index);
     }
 
-    static @NotNull FromEnd fromEnd(int offsetFromLast) {
+    static FromEnd fromEnd(int offsetFromLast) {
         return new FromEnd(offsetFromLast);
     }
 
-    static @NotNull Range range(int minInclusive, int maxInclusive) {
+    static Range range(int minInclusive, int maxInclusive) {
         return new Range(minInclusive, maxInclusive);
     }
 
@@ -31,7 +32,7 @@ public sealed interface SlotAddress permits SlotAddress.Fixed, SlotAddress.FromE
         }
 
         @Override
-        public @NotNull ContainerQuery query(@NotNull Container container) {
+        public ContainerQuery query(Container container) {
             return ContainerQuery.at(index);
         }
     }
@@ -44,11 +45,12 @@ public sealed interface SlotAddress permits SlotAddress.Fixed, SlotAddress.FromE
         @Override
         public boolean contains(int slotIndex, int containerSize) {
             int resolved = resolveIndex(containerSize);
+
             return resolved >= 0 && resolved < containerSize && slotIndex == resolved;
         }
 
         @Override
-        public @NotNull ContainerQuery query(@NotNull Container container) {
+        public ContainerQuery query(Container container) {
             return ContainerQuery.at(resolveIndex(container.getContainerSize()));
         }
     }
@@ -70,7 +72,7 @@ public sealed interface SlotAddress permits SlotAddress.Fixed, SlotAddress.FromE
         }
 
         @Override
-        public @NotNull ContainerQuery query(@NotNull Container container) {
+        public ContainerQuery query(Container container) {
             return ContainerQuery.range(minInclusive, maxInclusive);
         }
     }

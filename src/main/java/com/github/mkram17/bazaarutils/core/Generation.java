@@ -95,7 +95,7 @@ public interface Generation {
      * generation stamp <em>before</em> invoking {@code supplier} so a mid-compute bump forces
      * revalidation on the next call.
      */
-    default <T> Supplier<T> memoize(Supplier<T> supplier) {
+    default <T extends @Nullable Object> Supplier<T> memoize(Supplier<T> supplier) {
         return new MemoizedSupplier<>(this, supplier);
     }
 }
@@ -169,7 +169,7 @@ final class CompositeGeneration implements Generation {
 }
 
 @NullMarked
-final class MemoizedSupplier<T> implements Supplier<T> {
+final class MemoizedSupplier<T extends @Nullable Object> implements Supplier<T> {
     private static final Object UNSET = new Object();
 
     private final Generation generation;
@@ -183,10 +183,10 @@ final class MemoizedSupplier<T> implements Supplier<T> {
     }
 
     @Override
-    @SuppressWarnings("NullAway")
+    @SuppressWarnings({"unchecked", "NullAway"})
     public T get() {
         if (stamp != UNSET && generation.isCurrent(stamp)) {
-            return value;
+            return (T) value;
         }
 
         Object nextStamp = generation.capture();

@@ -5,19 +5,20 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.BazaarSignLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
 /**
  * Capability interface for Bazaar container screens containing a slot that opens a sign-input screen.
  */
+@NullMarked
 public interface SignTriggerLayout extends BazaarContainerLayout {
-    @NotNull SlotSpec getSignTriggerSpec();
+    SlotSpec getSignTriggerSpec();
 
-    @NotNull BazaarSignLayout getSignLayout();
+    BazaarSignLayout getSignLayout();
 
-    default @NotNull Optional<ItemInfo> resolveSignTrigger(@NotNull ScreenContext context) {
+    default Optional<ItemInfo> resolveSignTrigger(ScreenContext context) {
         return resolve(context, getSignTriggerSpec());
     }
 }

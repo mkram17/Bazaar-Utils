@@ -5,7 +5,9 @@ import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.features.gui.overlays.BazaarLimitsVisualizer;
 import com.github.mkram17.bazaarutils.features.gui.overlays.UserOrdersOverlay;
 import com.teamresourceful.resourcefulconfig.api.annotations.*;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @Category(value = "overlays_config")
 @ConfigInfo(
         title = "Overlays Config",

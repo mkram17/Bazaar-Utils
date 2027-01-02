@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
+import org.jspecify.annotations.NullMarked;
 import java.util.Optional;
 
 /**
@@ -11,6 +12,7 @@ import java.util.Optional;
  * behaviour is inherited from each condition's own contract. An empty
  * {@link #conditions()} array returns {@link ConfigCondition#BOTTOM} (field hidden).
  */
+@NullMarked
 public abstract class AnyOf implements ConfigCondition {
     protected abstract Class<? extends ConfigCondition>[] conditions();
 

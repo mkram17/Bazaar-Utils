@@ -10,7 +10,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.time.Duration;
 import java.util.*;
@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * In-memory lookup cache for Bazaar product conversions.
  */
+@NullMarked
 public final class BazaarConversions implements GenerationKeyed {
     public static final BazaarConversions INSTANCE = new BazaarConversions();
 
@@ -29,28 +30,28 @@ public final class BazaarConversions implements GenerationKeyed {
 
     private BazaarConversions() {}
 
-    public static @NotNull GenerationKeyed.Token generation() {
+    public static GenerationKeyed.Token generation() {
         return GENERATION.getGeneration();
     }
 
     @Override
-    public @NotNull GenerationKeyed.Token getGeneration() {
+    public GenerationKeyed.Token getGeneration() {
         return GENERATION.getGeneration();
     }
 
-    private record ConversionCache(@NotNull Map<String, String> nameToId, @NotNull Map<String, String> idToName) {
+    private record ConversionCache(Map<String, String> nameToId, Map<String, String> idToName) {
         static final ConversionCache EMPTY = new ConversionCache(Map.of(), Map.of());
     }
 
     private static final AtomicReference<ConversionCache> CACHE = new AtomicReference<>(ConversionCache.EMPTY);
 
     /** @return lowercase display name → product ID, never null */
-    public static @NotNull Map<String, String> getNameToProductIdCache() {
+    public static Map<String, String> getNameToProductIdCache() {
         return CACHE.get().nameToId();
     }
 
     /** @return product ID → display name, never null */
-    public static @NotNull Map<String, String> getProductIdToNameCache() {
+    public static Map<String, String> getProductIdToNameCache() {
         return CACHE.get().idToName();
     }
 
@@ -63,7 +64,7 @@ public final class BazaarConversions implements GenerationKeyed {
         return CACHE.get() != ConversionCache.EMPTY;
     }
 
-    public static void reportUnresolvedProduct(@NotNull BazaarUtilsLogger log, @NotNull String productName) {
+    public static void reportUnresolvedProduct(BazaarUtilsLogger log, String productName) {
         log.warnThrottled("unresolved-product:" + productName,
                 Duration.ofMinutes(1),
                 "Unresolved product display name '{}' (conversions cache={})",
@@ -79,7 +80,7 @@ public final class BazaarConversions implements GenerationKeyed {
      * Parses {@code resourceJson} and atomically replaces the live cache.
      * Safe to call from any thread.
      */
-    static void load(@NotNull JsonObject resourceJson) {
+    static void load(JsonObject resourceJson) {
         try {
             var nameToIdBuilder = ImmutableMap.<String, String>builderWithExpectedSize(resourceJson.size());
             var idToNameBuilder = ImmutableMap.<String, String>builderWithExpectedSize(resourceJson.size());

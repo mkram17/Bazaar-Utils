@@ -30,8 +30,8 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.util.EnumSet;
@@ -40,6 +40,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
+@NullMarked
 @ItemModifier
 public class OrderStatusHighlight implements LoreModifier, SlotHighlight, DebuggableItemModifier {
     @DeveloperTool
@@ -163,18 +164,18 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         return DEBUG_TOOLTIP.get();
     }
 
-    private @NotNull Optional<ResolvedOrder> resolve(@NotNull ItemStack stack, @Nullable Slot slot) {
+    private Optional<ResolvedOrder> resolve(ItemStack stack, @Nullable Slot slot) {
         if (slot == null) return Optional.empty();
         return cache.resolve(stack, slot, OrderStatusHighlight::computeState);
     }
 
-    private static @NotNull String formatMarketPrice(@NotNull String productId, @NotNull TransactionType transaction) {
+    private static String formatMarketPrice(String productId, TransactionType transaction) {
         OptionalDouble price = PriceInfo.marketPrice(productId, transaction);
 
         return price.isPresent() ? Describable.formatPrice(price.getAsDouble()) : "—";
     }
 
-    private static @Nullable Optional<ResolvedOrder> computeState(@NotNull ItemStack ignored, @NotNull Slot slot, @NotNull Optional<ResolvedOrder> previous) {
+    private static @Nullable Optional<ResolvedOrder> computeState(ItemStack ignored, Slot slot, Optional<ResolvedOrder> previous) {
         if (!OrdersPageLayout.ORDER_GRID.contains(slot.getContainerSlot(), slot.container.getContainerSize())) {
             return Optional.empty();
         }
@@ -200,7 +201,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         return Optional.of(new ResolvedOrder(order, selfOutbid, highlight, outbidMarketPrice));
     }
 
-    private static @NotNull Component styledText(@NotNull String content, int rgb, boolean bold) {
+    private static Component styledText(String content, int rgb, boolean bold) {
         return Component.literal(content)
                 .setStyle(Style.EMPTY
                         .withColor(TextColor.fromRgb(rgb))
@@ -211,7 +212,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     private sealed interface HighlightState permits
             HighlightState.Unsettled,
             HighlightState.Settled {
-        static @NotNull Optional<HighlightState> create(@NotNull Order order) {
+        static Optional<HighlightState> create(Order order) {
             return switch (order.status()) {
                 case OrderStatus.Set _, OrderStatus.Partial _ -> order.position(RenderedOrdersAPI.orders(), InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE).map(Unsettled::new);
                 case OrderStatus.Settled settled -> Optional.of(new Settled(settled));
@@ -226,7 +227,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         Component label();
 
         /** Mirrors {@link OrderStatus.BookState}: still resting in the live book. */
-        record Unsettled(@NotNull PricingPosition position) implements HighlightState {
+        record Unsettled(PricingPosition position) implements HighlightState {
             @Override
             public int color() {
                 return switch (position) {
@@ -247,7 +248,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         }
 
         /** Mirrors {@link OrderStatus.Settled}: left the live book, still actionable. */
-        record Settled(@NotNull OrderStatus.Settled status) implements HighlightState {
+        record Settled(OrderStatus.Settled status) implements HighlightState {
             @Override
             public int color() {
                 return InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR;
@@ -264,12 +265,12 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     }
 
     private record ResolvedOrder(
-            @NotNull Order order,
+            Order order,
             boolean selfOutbid,
-            @NotNull Optional<HighlightState> highlight,
-            @NotNull OptionalDouble outbidMarketPrice
+            Optional<HighlightState> highlight,
+            OptionalDouble outbidMarketPrice
     ) {
-        @NotNull ResolvedOrder withOrder(@NotNull Order updated) {
+        ResolvedOrder withOrder(Order updated) {
             return new ResolvedOrder(updated, selfOutbid, highlight, outbidMarketPrice);
         }
     }
