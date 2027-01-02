@@ -1,8 +1,9 @@
 package com.github.mkram17.bazaarutils.core.lifecycle;
 
+import com.github.mkram17.bazaarutils.testsupport.utils.logging.RecordingBazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
-import com.github.mkram17.bazaarutils.testsupport.utils.logging.RecordingBazaarUtilsLogger;
+
 import net.minecraft.client.Minecraft;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;

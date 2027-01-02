@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeAll;

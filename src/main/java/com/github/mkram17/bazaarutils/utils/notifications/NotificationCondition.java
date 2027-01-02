@@ -4,10 +4,11 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
+
 import net.minecraft.client.Minecraft;
-import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 
 import java.util.Arrays;
 import java.util.List;

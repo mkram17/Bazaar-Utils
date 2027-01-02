@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.BazaarNumberFormat;
 import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
+
 import com.mojang.serialization.Codec;
 import net.minecraft.util.InclusiveRange;
 import org.jspecify.annotations.NullMarked;

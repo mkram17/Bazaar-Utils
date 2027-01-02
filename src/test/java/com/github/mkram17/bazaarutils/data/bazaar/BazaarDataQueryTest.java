@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.data.bazaar;
 import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BazaarDataRegistryFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

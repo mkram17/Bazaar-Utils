@@ -35,6 +35,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItem
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;

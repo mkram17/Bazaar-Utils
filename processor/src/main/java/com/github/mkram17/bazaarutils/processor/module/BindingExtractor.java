@@ -16,9 +16,15 @@ import com.github.mkram17.bazaarutils.processor.module.BindingModel.Phase;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.ResolvedBindingAnnotation;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.SingleBinding;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.StaticMethodBinding;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import javax.annotation.processing.Messager;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
@@ -38,12 +44,6 @@ import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import javax.tools.Diagnostic;
-
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /** Extracts, validates, and resolves {@code @BazaarUtilsBinding} stereotypes, declarations, and parameters. */
 @NullMarked

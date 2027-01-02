@@ -10,8 +10,10 @@ import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.thatgravyboat.skyblockapi.utils.devutils.DevUtils;
@@ -19,7 +21,6 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugEntry;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
-import org.jspecify.annotations.NullMarked;
 
 import java.nio.file.Path;
 import java.util.Arrays;

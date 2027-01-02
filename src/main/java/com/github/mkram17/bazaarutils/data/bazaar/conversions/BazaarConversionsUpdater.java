@@ -15,15 +15,16 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
-import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.io.IOException;
 import java.io.InputStream;

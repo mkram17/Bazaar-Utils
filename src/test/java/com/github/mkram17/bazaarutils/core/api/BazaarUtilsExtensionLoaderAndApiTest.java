@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsAPI;
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsExtension;
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsExtensionContext;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
+
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.fabricmc.loader.api.metadata.ModMetadata;

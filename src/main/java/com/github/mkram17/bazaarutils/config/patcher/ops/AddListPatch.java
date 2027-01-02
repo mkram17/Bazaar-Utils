@@ -1,9 +1,10 @@
 package com.github.mkram17.bazaarutils.config.patcher.ops;
 
 import com.github.mkram17.bazaarutils.config.patcher.Patch;
-import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecKey;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

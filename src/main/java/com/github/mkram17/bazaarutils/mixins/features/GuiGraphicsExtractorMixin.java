@@ -1,14 +1,15 @@
 package com.github.mkram17.bazaarutils.mixins.features;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Overrides the {@code String} count text passed to {@link GuiGraphicsExtractor#itemCount} when an

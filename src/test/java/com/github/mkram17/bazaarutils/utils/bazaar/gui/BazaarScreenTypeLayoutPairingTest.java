@@ -25,6 +25,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.ScreenLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SignLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotRegion;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
+
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.item.Items;

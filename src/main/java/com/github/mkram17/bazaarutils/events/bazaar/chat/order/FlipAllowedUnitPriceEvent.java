@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.events.bazaar.chat.order;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch.ChatMatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.regex.Pattern;

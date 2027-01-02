@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.config.features.notification.Notifications
 import com.github.mkram17.bazaarutils.config.features.notification.OrderNotificationRule;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;

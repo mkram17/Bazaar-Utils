@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar;
 
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.utils.notifications.BusPayload;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;

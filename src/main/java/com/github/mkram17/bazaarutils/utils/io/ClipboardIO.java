@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.io;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;

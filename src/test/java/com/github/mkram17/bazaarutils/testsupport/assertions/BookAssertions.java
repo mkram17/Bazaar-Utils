@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.testsupport.assertions;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+
 import com.google.common.collect.ImmutableSortedMap;
 import org.jetbrains.annotations.NotNull;
 

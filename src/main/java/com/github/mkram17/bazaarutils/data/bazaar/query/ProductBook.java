@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.MarketFlow;
 import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.MarketSpread;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;

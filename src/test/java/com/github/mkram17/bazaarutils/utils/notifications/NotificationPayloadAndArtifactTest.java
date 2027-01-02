@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.features.notification.order.OrderNotificat
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
+
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;

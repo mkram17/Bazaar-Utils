@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.layout;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
+
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;

@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.config.util.client.components.options.type
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.ResolvedStringOptionWidget;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
+
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElementRenderer;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import net.minecraft.client.gui.components.AbstractWidget;

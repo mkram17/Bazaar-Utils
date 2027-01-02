@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.layout;
 import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
+
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;

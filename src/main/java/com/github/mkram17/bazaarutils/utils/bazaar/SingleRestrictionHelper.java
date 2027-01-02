@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import lombok.Getter;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;

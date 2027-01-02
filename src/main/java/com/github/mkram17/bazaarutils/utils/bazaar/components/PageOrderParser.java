@@ -1,23 +1,23 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.Util;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryObservation;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryPrecision;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.FillBreakdown;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
-import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.BazaarNumberFormat;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
-import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
@@ -26,12 +26,16 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 

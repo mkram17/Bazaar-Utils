@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecCreator;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.FieldName;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 

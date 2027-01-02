@@ -15,6 +15,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.update.install.UpdateInstaller;
 import com.github.mkram17.bazaarutils.utils.update.source.UpdateHttpClient;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;

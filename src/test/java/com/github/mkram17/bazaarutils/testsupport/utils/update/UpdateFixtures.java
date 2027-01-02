@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.UpdateReleaseSource;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
+
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.ModOrigin;

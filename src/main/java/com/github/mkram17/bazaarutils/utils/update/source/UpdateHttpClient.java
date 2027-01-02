@@ -1,9 +1,10 @@
 package com.github.mkram17.bazaarutils.utils.update.source;
 
-import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 

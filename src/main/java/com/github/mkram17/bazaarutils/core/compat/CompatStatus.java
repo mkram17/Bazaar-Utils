@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.core.compat;
 
 import com.github.mkram17.bazaarutils.core.Describable;
+
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 import org.jspecify.annotations.NullMarked;

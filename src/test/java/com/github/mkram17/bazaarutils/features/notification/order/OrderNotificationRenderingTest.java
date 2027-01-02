@@ -27,6 +27,7 @@ import com.github.mkram17.bazaarutils.utils.notifications.NotificationArtifact;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.BeforeAll;

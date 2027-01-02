@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft;
 
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
+
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;

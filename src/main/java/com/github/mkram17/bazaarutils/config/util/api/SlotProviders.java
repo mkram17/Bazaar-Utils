@@ -2,15 +2,20 @@ package com.github.mkram17.bazaarutils.config.util.api;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
+
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Unit;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.util.Unit;
 import net.minecraft.world.item.component.TooltipDisplay;
-import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 import org.jspecify.annotations.NullMarked;
+import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 @NullMarked

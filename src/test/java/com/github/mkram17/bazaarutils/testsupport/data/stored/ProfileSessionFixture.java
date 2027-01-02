@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
+
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;

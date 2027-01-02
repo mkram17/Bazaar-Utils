@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market;
 
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
+
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

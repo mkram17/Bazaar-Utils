@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+
 import com.google.common.collect.Sets;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;

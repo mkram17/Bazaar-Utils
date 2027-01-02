@@ -12,10 +12,11 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
 import java.util.ArrayList;
 import java.util.List;

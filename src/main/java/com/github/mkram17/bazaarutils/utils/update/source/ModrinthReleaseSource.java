@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.UpdateReleaseSource;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

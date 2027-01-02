@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.BookDepth;
 import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.ExecutionQuote;
 import com.github.mkram17.bazaarutils.utils.ImmutableDoubleSortedMap;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSortedMap;

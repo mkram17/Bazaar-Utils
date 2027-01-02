@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
+
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NullMarked;
 

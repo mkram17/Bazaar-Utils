@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.book;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+
 import com.google.common.collect.ImmutableList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;

@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.layout;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.function.Predicate;

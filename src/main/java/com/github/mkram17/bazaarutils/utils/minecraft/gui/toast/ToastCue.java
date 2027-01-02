@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.toast;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;

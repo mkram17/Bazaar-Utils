@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.mixins.accessors.SkyBlockBazaarReplyAccessor;
+
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;

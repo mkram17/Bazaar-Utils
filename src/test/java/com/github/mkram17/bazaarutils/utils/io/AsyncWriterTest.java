@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.io;
 
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import org.junit.jupiter.api.DisplayName;
@@ -10,7 +11,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
-
 import org.mockito.Mockito;
 
 import java.io.IOException;

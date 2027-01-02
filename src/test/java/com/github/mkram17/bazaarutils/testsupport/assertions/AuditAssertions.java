@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.assertions;
 
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

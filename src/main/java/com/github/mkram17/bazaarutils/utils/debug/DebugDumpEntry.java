@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+
 import com.mojang.serialization.Codec;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.toast;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.Sign
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
+
 import lombok.Getter;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.NullMarked;

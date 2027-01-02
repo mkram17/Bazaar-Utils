@@ -16,11 +16,12 @@ import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationTopic;
+
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
-import org.jspecify.annotations.NullMarked;
 
 import java.time.Clock;
 import java.util.Collection;

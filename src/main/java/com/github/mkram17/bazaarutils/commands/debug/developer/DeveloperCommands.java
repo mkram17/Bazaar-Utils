@@ -1,11 +1,12 @@
 package com.github.mkram17.bazaarutils.commands.debug.developer;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.RootCommand;
+import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import lombok.Getter;
@@ -14,11 +15,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 
-import java.util.List;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.util.List;
 
 @NullMarked
 @RootCommand.Subcommand

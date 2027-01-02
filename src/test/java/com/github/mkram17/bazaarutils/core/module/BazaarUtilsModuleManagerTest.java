@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.core.module;
 
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.testsupport.core.module.BootstrapPlanFixtures;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;

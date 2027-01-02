@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+
 import com.mojang.serialization.Codec;
 import lombok.Getter;
 import net.minecraft.util.StringRepresentable;

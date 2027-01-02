@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.contro
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;

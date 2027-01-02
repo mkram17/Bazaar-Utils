@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Describable;
+
 import com.google.common.base.CharMatcher;
 import com.google.common.base.Joiner;
 import net.minecraft.resources.Identifier;

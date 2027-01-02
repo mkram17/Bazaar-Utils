@@ -1,9 +1,10 @@
 package com.github.mkram17.bazaarutils.testsupport.assertions;
 
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
+import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher.Trace;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher.Trace.BusOutcome;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher.Trace.OutcomeStatus;
-import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher.Trace;
+
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;

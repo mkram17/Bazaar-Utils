@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.codecs;
 
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
+
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
 import com.mojang.datafixers.util.Either;

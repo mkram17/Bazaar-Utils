@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.features.keybinds;
 import com.github.mkram17.bazaarutils.features.util.BUKeybinding;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
+
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;

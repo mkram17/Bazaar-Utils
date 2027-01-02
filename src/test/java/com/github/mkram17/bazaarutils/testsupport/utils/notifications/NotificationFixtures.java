@@ -12,6 +12,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationTopic;
+
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;

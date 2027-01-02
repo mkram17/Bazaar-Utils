@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClien
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.TickSchedulerFixture;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.ClickEvent;

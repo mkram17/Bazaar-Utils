@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.BookCoverage;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;

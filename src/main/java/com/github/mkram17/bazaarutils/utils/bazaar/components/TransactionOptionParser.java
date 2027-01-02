@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
 

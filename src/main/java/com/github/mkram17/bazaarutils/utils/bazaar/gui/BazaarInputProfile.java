@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.function.Predicate;

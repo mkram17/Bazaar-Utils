@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.io.MarkdownIO;
 import com.github.mkram17.bazaarutils.utils.io.YamlIO;
+
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;

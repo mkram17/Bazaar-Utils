@@ -15,6 +15,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.NullMarked;

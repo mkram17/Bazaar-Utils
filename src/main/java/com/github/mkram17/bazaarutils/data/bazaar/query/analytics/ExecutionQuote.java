@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar.query.analytics;
 
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.OptionalDouble;

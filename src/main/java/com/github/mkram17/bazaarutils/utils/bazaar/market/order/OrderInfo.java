@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;

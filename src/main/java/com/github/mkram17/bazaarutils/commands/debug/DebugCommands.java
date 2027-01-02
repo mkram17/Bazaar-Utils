@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.commands.debug;
 
+import com.github.mkram17.bazaarutils.commands.RootCommand;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
@@ -11,7 +12,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IdentifierArgument;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IterableSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import com.github.mkram17.bazaarutils.commands.RootCommand;
+
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;

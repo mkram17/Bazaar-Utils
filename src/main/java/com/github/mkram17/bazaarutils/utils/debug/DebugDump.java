@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.lang.annotation.ElementType;

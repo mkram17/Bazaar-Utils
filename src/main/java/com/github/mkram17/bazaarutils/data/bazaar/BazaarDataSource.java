@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar;
 
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.lang.annotation.ElementType;

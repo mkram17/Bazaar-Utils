@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.config.util.client.components.options.types.selector;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundEntry;
+
 import com.teamresourceful.resourcefulconfig.client.UIConstants;
 import com.teamresourceful.resourcefulconfig.client.components.ModSprites;
 import com.teamresourceful.resourcefulconfig.client.components.base.BaseWidget;

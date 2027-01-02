@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.processor.module.BindingModel.ParamBinding
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.ResolvedBindingAnnotation;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.SingleBinding;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.StaticMethodBinding;
+
 import com.google.common.collect.ImmutableList;
 import com.google.common.graph.ElementOrder;
 import com.google.common.graph.ImmutableValueGraph;
@@ -21,6 +22,16 @@ import com.google.common.graph.MutableValueGraph;
 import com.google.common.graph.ValueGraphBuilder;
 import org.jspecify.annotations.NullMarked;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.Messager;
 import javax.annotation.processing.ProcessingEnvironment;
@@ -34,17 +45,6 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import javax.tools.Diagnostic;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.TreeMap;
 
 /**
  * Compile-time annotation processor for {@code @BazaarUtilsBinding} and any stereotype annotation

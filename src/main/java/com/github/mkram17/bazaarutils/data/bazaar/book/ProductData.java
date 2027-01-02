@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
 import com.github.mkram17.bazaarutils.utils.ImmutableDoubleSortedMap;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
+
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedMap;
 import it.unimi.dsi.fastutil.doubles.Double2ObjectRBTreeMap;

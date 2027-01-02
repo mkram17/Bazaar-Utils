@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.book;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.List;

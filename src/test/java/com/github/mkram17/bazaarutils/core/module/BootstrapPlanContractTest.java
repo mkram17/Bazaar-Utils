@@ -23,6 +23,7 @@ import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
 import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.UpdateReleaseSource;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

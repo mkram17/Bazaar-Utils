@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
+
 import net.fabricmc.loader.api.SemanticVersion;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.NullMarked;

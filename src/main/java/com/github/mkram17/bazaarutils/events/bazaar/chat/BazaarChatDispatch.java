@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.events.bazaar.chat;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
 import org.jspecify.annotations.NullMarked;

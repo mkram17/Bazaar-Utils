@@ -2,10 +2,11 @@ package com.github.mkram17.bazaarutils.config.util.client;
 
 import com.github.mkram17.bazaarutils.config.util.api.SoundElement;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.ResetOptionWidget;
-import com.github.mkram17.bazaarutils.config.util.client.components.options.types.SoundOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.ResolvedStringOptionWidget;
+import com.github.mkram17.bazaarutils.config.util.client.components.options.types.SoundOptionWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundEntry;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundsRepo;
+
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElementRenderer;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import net.minecraft.client.gui.components.AbstractWidget;

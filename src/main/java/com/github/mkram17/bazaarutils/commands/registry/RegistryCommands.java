@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.RootCommand;
 import com.github.mkram17.bazaarutils.commands.debug.developer.DeveloperCommands;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+
 import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;

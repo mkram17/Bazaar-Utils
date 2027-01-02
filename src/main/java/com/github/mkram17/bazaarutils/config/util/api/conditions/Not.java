@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
 import org.jspecify.annotations.NullMarked;
+
 import java.util.Optional;
 
 /**

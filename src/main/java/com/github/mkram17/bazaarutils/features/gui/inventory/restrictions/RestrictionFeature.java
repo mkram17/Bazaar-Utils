@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
+
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked

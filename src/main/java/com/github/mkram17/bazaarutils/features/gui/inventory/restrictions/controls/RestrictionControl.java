@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls;
 
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
+
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked

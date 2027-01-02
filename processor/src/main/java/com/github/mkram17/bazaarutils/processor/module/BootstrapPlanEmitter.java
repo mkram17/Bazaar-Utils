@@ -15,25 +15,13 @@ import com.github.mkram17.bazaarutils.processor.module.BindingModel.ParamBinding
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.Phase;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.SingleBinding;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.StaticMethodBinding;
+
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.Multimaps;
 import com.google.common.graph.EndpointPair;
 import com.google.common.graph.ImmutableValueGraph;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-
-import javax.annotation.processing.Filer;
-import javax.annotation.processing.Messager;
-import javax.lang.model.SourceVersion;
-import javax.lang.model.element.Element;
-import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
-import javax.lang.model.util.Elements;
-import javax.lang.model.util.Types;
-import javax.tools.Diagnostic;
-import javax.tools.FileObject;
-import javax.tools.JavaFileObject;
-import javax.tools.StandardLocation;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -49,6 +37,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import javax.annotation.processing.Filer;
+import javax.annotation.processing.Messager;
+import javax.lang.model.SourceVersion;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.Elements;
+import javax.lang.model.util.Types;
+import javax.tools.Diagnostic;
+import javax.tools.FileObject;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardLocation;
 
 /** Emits {@code BazaarUtilsBootstrapPlan.java} and phase-clustered {@code META-INF/bazaarutils/module-graph.dot}. */
 @NullMarked

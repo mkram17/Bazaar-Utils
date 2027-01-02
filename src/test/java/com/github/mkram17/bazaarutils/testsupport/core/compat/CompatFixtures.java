@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.core.compat.CompatEntry;
 import com.github.mkram17.bazaarutils.core.compat.CompatFactory;
 import com.github.mkram17.bazaarutils.core.compat.CompatRegistry;
 import com.github.mkram17.bazaarutils.core.compat.CompatVersionPredicates;
+
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;

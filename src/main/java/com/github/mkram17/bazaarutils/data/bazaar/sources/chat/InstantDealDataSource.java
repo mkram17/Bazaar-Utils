@@ -14,8 +14,9 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+
 import org.jspecify.annotations.NullMarked;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.List;
 

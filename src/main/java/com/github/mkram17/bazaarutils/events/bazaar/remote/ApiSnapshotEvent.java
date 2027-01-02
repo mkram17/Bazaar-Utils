@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.events.bazaar.remote;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
+
 import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;

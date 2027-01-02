@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.notifications.BusPayload;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationTopic;
+
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked

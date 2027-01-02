@@ -4,12 +4,13 @@ import com.github.mkram17.bazaarutils.config.util.api.SlotElement;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.AbstractSelectorOverlay;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.SelectorOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.selector.ContainerCell;
+
 import com.teamresourceful.resourcefulconfig.client.UIConstants;
 import com.teamresourceful.resourcefulconfig.client.components.ModSprites;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;

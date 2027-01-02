@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch.ChatMatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.regex.Pattern;

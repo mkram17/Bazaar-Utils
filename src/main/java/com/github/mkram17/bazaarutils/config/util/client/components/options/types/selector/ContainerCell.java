@@ -1,16 +1,17 @@
 package com.github.mkram17.bazaarutils.config.util.client.components.options.types.selector;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+
 import com.teamresourceful.resourcefulconfig.client.components.base.BaseWidget;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.component.TooltipDisplay;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked

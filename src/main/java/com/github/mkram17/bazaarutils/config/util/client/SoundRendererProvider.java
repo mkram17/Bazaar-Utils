@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.config.util.api.SoundElement;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
+
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigUI;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;

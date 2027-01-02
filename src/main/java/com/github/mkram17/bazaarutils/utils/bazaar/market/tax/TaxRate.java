@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.tax;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Locale;

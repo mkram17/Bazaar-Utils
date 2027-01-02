@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.update.install;
 
 import com.github.mkram17.bazaarutils.testsupport.utils.update.UpdateFixtures;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
+
 import net.fabricmc.loader.api.Version;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;

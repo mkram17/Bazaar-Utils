@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.core.api;
 
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsAPI;
+
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import org.jspecify.annotations.NullMarked;

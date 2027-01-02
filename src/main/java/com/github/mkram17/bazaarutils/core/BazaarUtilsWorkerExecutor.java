@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.core;
 
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+
 import com.google.common.util.concurrent.MoreExecutors;
 import org.jspecify.annotations.NullMarked;
 

@@ -11,9 +11,16 @@ import com.github.mkram17.bazaarutils.processor.codec.CodecModel.MapCodecKind;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.RecordDescriptor;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.UnitSource;
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import javax.annotation.processing.Messager;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
@@ -31,13 +38,6 @@ import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import javax.tools.Diagnostic;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /** Validates and parses {@code @IncludedCodec}, {@code @GenerateCodec}, and {@code @GenerateDispatchCodec} declarations. */
 @NullMarked

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.testsupport.utils.update.UpdateFixtures;
+
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import org.junit.jupiter.api.DisplayName;

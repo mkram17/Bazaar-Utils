@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.testsupport.core.compat.CompatFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
+
 import net.minecraft.client.gui.components.AbstractWidget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.ActionLink;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.Node;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.NullMarked;

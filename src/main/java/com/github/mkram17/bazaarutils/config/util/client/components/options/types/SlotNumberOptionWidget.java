@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.config.util.client.components.options.typ
 
 import com.github.mkram17.bazaarutils.config.util.api.SlotElement;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
+
 import com.teamresourceful.resourcefulconfig.client.components.options.types.NumberOptionWidget;
 import com.teamresourceful.resourcefulconfig.client.components.options.types.ResetableWidget;
 import net.minecraft.world.item.ItemStack;

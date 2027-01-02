@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item.modifier;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;

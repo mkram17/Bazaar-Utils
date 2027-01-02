@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.commands;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;

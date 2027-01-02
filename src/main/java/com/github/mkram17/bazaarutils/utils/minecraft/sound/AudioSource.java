@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.sound;
 
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
+
 import net.minecraft.sounds.SoundSource;
 import org.jspecify.annotations.NullMarked;
 

@@ -1,10 +1,11 @@
 package com.github.mkram17.bazaarutils.commands.general;
 
+import com.github.mkram17.bazaarutils.commands.RootCommand;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
-import com.github.mkram17.bazaarutils.commands.RootCommand;
+
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;

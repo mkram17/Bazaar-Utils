@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+
 import net.minecraft.advancements.predicates.MinMaxBounds.Ints;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;

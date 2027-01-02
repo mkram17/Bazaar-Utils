@@ -3,15 +3,14 @@ package com.github.mkram17.bazaarutils.processor.module;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
+import java.util.List;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
-
-import java.util.Comparator;
-import java.util.List;
 
 /** Immutable model records shared across the {@code processor.module} pipeline. */
 @NullMarked

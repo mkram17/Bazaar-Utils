@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.config.util.api;
 
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ContainerSlot;
+
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigEntry;

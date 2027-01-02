@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.data.bazaar;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
+
 import org.jspecify.annotations.NullMarked;
 /**
  * The source and timestamp behind one write to a product's order book, and,

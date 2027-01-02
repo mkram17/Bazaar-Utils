@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.config.patcher.ops.AddPatch;
 import com.github.mkram17.bazaarutils.config.patcher.ops.CompoundPatch;
 import com.github.mkram17.bazaarutils.config.patcher.ops.MovePatch;
 import com.github.mkram17.bazaarutils.config.patcher.ops.RemovePatch;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

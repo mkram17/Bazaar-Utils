@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.core.Describable;
+
 import net.fabricmc.loader.api.SemanticVersion;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.NullMarked;

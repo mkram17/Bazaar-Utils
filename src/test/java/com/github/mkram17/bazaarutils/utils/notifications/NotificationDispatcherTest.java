@@ -12,6 +12,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.notifications.RecordingN
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeAll;

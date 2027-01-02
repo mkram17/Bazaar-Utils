@@ -2,10 +2,11 @@ package com.github.mkram17.bazaarutils.testsupport;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.module.BootstrapSummary;
-import com.google.common.collect.ImmutableList;
 import com.github.mkram17.bazaarutils.core.module.generated.BazaarUtilsBootstrapPlan;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
+
+import com.google.common.collect.ImmutableList;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -30,7 +31,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;

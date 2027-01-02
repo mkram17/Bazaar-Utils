@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.events.predicates;
 
 import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.core.module.RegistrationScope;
+
 import kotlin.jvm.functions.Function2;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;

@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.book.remote;
 import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcherSettings.Settings;
 import com.github.mkram17.bazaarutils.data.bazaar.book.remote.PollState.SnapshotOrder;
 import com.github.mkram17.bazaarutils.mixins.accessors.SkyBlockBazaarReplyAccessor;
+
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

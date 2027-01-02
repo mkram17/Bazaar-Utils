@@ -12,6 +12,7 @@ import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.CorruptionPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.LoadPolicy;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.RetentionPolicy;
+
 import com.google.common.util.concurrent.UncheckedExecutionException;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;

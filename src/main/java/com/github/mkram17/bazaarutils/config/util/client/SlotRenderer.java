@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.config.util.api.SlotElement;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.ResetOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.SlotNumberOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.SlotOptionWidget;
+
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElementRenderer;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import net.minecraft.client.gui.components.AbstractWidget;

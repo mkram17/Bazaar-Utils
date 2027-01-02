@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;

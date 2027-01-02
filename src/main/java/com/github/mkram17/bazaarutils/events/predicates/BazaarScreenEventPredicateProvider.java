@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenScoped;
+
 import kotlin.jvm.functions.Function2;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.NullMarked;

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.config.patcher;
 
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.ModContainer;

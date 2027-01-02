@@ -1,13 +1,14 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
+import com.github.mkram17.bazaarutils.utils.Util;
+
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
-import tech.thatgravyboat.skyblockapi.api.datatype.DataTypeItemStackKt;
-import tech.thatgravyboat.skyblockapi.api.datatype.DataTypes;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.api.datatype.DataTypeItemStackKt;
+import tech.thatgravyboat.skyblockapi.api.datatype.DataTypes;
 
 import java.util.Locale;
 import java.util.Optional;

@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
+
 import moe.nea.libautoupdate.ExitHookInvoker;
 import moe.nea.libautoupdate.UpdateAction;
 import moe.nea.libautoupdate.UpdateUtils;

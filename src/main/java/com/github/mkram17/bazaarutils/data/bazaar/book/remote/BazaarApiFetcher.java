@@ -18,6 +18,7 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NullMarked;

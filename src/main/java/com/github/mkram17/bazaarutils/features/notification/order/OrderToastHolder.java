@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastIcon;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastProgress;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastTheme;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;

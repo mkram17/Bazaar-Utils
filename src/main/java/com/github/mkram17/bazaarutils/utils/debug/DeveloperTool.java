@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
+
 import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugEntry;
 

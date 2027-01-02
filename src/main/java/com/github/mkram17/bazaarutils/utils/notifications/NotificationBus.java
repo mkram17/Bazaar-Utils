@@ -1,19 +1,20 @@
 package com.github.mkram17.bazaarutils.utils.notifications;
 
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
-import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+
 import org.jspecify.annotations.NullMarked;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
-import java.time.Duration;
-import java.util.concurrent.Executor;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.time.Duration;
+import java.util.concurrent.Executor;
 
 /**
  * Single-purpose delivery sink for one {@link NotificationBusType}. Implementations annotated
