@@ -2,8 +2,9 @@ package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
-import com.github.mkram17.bazaarutils.utils.codecs.annotations.DefaultEnum;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecDefault;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.codecs.annotations.UseDefault;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
@@ -166,7 +167,8 @@ public final class ProfileFlagsStorage {
      * {@code bazaarFlipperTier} can move to any observed tier — see {@link #markBazaarFlipperTier}.
      */
     @GenerateCodec
-    public record Data(boolean isCoop, @DefaultEnum("NOT_UPGRADED") PlayerAccountUpgrades.BazaarFlipper bazaarFlipperTier) {
+    public record Data(boolean isCoop, @UseDefault PlayerAccountUpgrades.BazaarFlipper bazaarFlipperTier) {
+        @CodecDefault
         public static final Data DEFAULT = new Data(false, PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED);
     }
 }

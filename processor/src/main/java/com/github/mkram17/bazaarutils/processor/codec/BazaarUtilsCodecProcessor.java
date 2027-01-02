@@ -1,20 +1,40 @@
 package com.github.mkram17.bazaarutils.processor.codec;
 
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.CodecExpr;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.DepEdgeKind;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.DispatchDescriptor;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.DispatchLeaf;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.DispatchLeafCodec;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.EnumDescriptor;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.FieldSpec;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.GeneratedDescriptor;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.IncludedEntry;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.RecordDescriptor;
-import com.github.mkram17.bazaarutils.processor.codec.CodecModel.ResolvedExpr;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.ResolvedField;
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
+import com.github.mkram17.bazaarutils.processor.common.TarjanScc;
+
+import com.google.common.graph.ElementOrder;
+import com.google.common.graph.EndpointPair;
+import com.google.common.graph.Graph;
 import com.google.common.graph.GraphBuilder;
-import com.google.common.graph.Graphs;
-import com.google.common.graph.ImmutableGraph;
+import com.google.common.graph.ImmutableValueGraph;
 import com.google.common.graph.MutableGraph;
+import com.google.common.graph.MutableValueGraph;
+import com.google.common.graph.ValueGraphBuilder;
 import org.jspecify.annotations.NullMarked;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.Filer;
 import javax.annotation.processing.Messager;
@@ -31,14 +51,6 @@ import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import javax.tools.Diagnostic;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
 
 /**
  * Compile-time annotation processor generating 1-to-1 {@code <Root>Codec.java} companion classes
@@ -192,19 +204,19 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
 
             List<TypeMirror> explicitSubtypes = AptUtils.getTypeListAttr(typeElement, CodecModel.GENERATE_DISPATCH_CODEC, "subtypes", elements);
             boolean hasExplicitSubtypes = !explicitSubtypes.isEmpty();
+            boolean isAbstractOrInterface = typeElement.getKind() == ElementKind.INTERFACE
+                    || (typeElement.getKind() == ElementKind.CLASS && typeElement.getModifiers().contains(Modifier.ABSTRACT));
             if (!hasExplicitSubtypes
-                    && (typeElement.getKind() != ElementKind.INTERFACE || !typeElement.getModifiers().contains(Modifier.SEALED))) {
+                    && (!isAbstractOrInterface || !typeElement.getModifiers().contains(Modifier.SEALED))) {
                 messager.printMessage(
                         Diagnostic.Kind.ERROR,
-                        "@GenerateDispatchCodec without explicit subtypes can only annotate sealed interfaces",
+                        "@GenerateDispatchCodec without explicit subtypes can only annotate sealed interfaces or sealed abstract classes",
                         raw);
                 hasErrors = true;
                 continue;
             }
 
-            if (hasExplicitSubtypes
-                    && typeElement.getKind() != ElementKind.INTERFACE
-                    && !(typeElement.getKind() == ElementKind.CLASS && typeElement.getModifiers().contains(Modifier.ABSTRACT))) {
+            if (hasExplicitSubtypes && !isAbstractOrInterface) {
                 messager.printMessage(
                         Diagnostic.Kind.ERROR,
                         "@GenerateDispatchCodec with explicit subtypes requires an interface or abstract class",
@@ -231,23 +243,28 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
             return;
         }
 
+        Map<String, TypeElement> generatedTypes = new LinkedHashMap<>();
         Map<String, String> companionFqcns = new LinkedHashMap<>();
         for (var entry : recordTypes.entrySet()) {
+            generatedTypes.put(entry.getKey(), entry.getValue());
             companionFqcns.put(entry.getKey(), CodecCompanionEmitter.companionFqcnOf(entry.getValue(), elements));
         }
 
         for (var entry : enumTypes.entrySet()) {
+            generatedTypes.put(entry.getKey(), entry.getValue());
             companionFqcns.put(entry.getKey(), CodecCompanionEmitter.companionFqcnOf(entry.getValue(), elements));
         }
 
         for (var entry : dispatchTypes.entrySet()) {
+            generatedTypes.put(entry.getKey(), entry.getValue());
             companionFqcns.put(entry.getKey(), CodecCompanionEmitter.companionFqcnOf(entry.getValue(), elements));
         }
 
         CodecTypeResolver resolver = new CodecTypeResolver(
-                elements, types, messager, includedByType, namedCodecs, keyableByType, companionFqcns);
+                elements, types, messager, includedByType, namedCodecs, keyableByType, generatedTypes);
 
         List<GeneratedDescriptor> allDescriptors = new ArrayList<>();
+        Map<String, GeneratedDescriptor> descriptorsByFqcn = new LinkedHashMap<>();
         List<RecordDescriptor> records = new ArrayList<>();
         Set<String> nonInlineRecordFqcns = new LinkedHashSet<>();
 
@@ -262,18 +279,21 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
 
             records.add(desc);
             allDescriptors.add(desc);
+            descriptorsByFqcn.put(desc.fqcn(), desc);
             if (!desc.inline()) {
                 nonInlineRecordFqcns.add(desc.fqcn());
             }
         }
 
         for (var entry : enumTypes.entrySet()) {
-            allDescriptors.add(new EnumDescriptor(
+            EnumDescriptor desc = new EnumDescriptor(
                     entry.getValue(),
                     entry.getKey(),
                     companionFqcns.get(entry.getKey()),
                     entry.getValue().getModifiers().contains(Modifier.PUBLIC),
-                    resolver.isStringRepresentable(entry.getValue())));
+                    resolver.isStringRepresentable(entry.getValue()));
+            allDescriptors.add(desc);
+            descriptorsByFqcn.put(desc.fqcn(), desc);
         }
 
         List<DispatchDescriptor> dispatches = new ArrayList<>();
@@ -289,41 +309,54 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
 
             dispatches.add(desc);
             allDescriptors.add(desc);
+            descriptorsByFqcn.put(desc.fqcn(), desc);
         }
 
         if (hasErrors) {
             return;
         }
 
-        // First pass: validate field resolution and build Guava dependency graph for true cycle detection.
-        MutableGraph<String> depGraph = GraphBuilder.directed().allowsSelfLoops(true).build();
-        for (String fqcn : companionFqcns.keySet()) {
-            depGraph.addNode(fqcn);
+        // Single pass: resolve every field into a sealed CodecExpr AST and build the dependency graph.
+        MutableValueGraph<String, DepEdgeKind> mutableGraph = ValueGraphBuilder.directed()
+                .allowsSelfLoops(true)
+                .nodeOrder(ElementOrder.<String>natural())
+                .incidentEdgeOrder(ElementOrder.stable())
+                .build();
+        for (String fqcn : generatedTypes.keySet()) {
+            mutableGraph.addNode(fqcn);
         }
 
+        Map<String, List<ResolvedField>> resolvedFieldsByRecord = new LinkedHashMap<>();
         for (RecordDescriptor rec : records) {
             if (rec.fields().isEmpty()) {
+                resolvedFieldsByRecord.put(rec.fqcn(), List.of());
                 continue;
             }
 
             String ownerPkg = AptUtils.packageNameOf(rec.element(), elements);
+            List<ResolvedField> resolvedFields = new ArrayList<>(rec.fields().size());
             for (FieldSpec field : rec.fields()) {
-                ResolvedExpr resolved = resolver.resolveFieldCodec(field, rec.fqcn(), ownerPkg, null);
-                if (resolved == null) {
+                CodecExpr codecExpr = resolver.resolveFieldCodec(field, rec.fqcn(), ownerPkg);
+                if (codecExpr == null) {
                     hasErrors = true;
                     continue;
                 }
 
-                for (String target : resolved.generatedDeps()) {
-                    depGraph.putEdge(rec.fqcn(), target);
-                }
+                resolvedFields.add(new ResolvedField(field, codecExpr));
+                boolean guarded = field.nullable() || field.isOptionalField();
+                CodecTypeResolver.collectDeps(
+                        codecExpr,
+                        guarded,
+                        (target, kind) -> putMergedEdge(mutableGraph, rec.fqcn(), target, kind));
             }
+
+            resolvedFieldsByRecord.put(rec.fqcn(), List.copyOf(resolvedFields));
         }
 
         for (DispatchDescriptor dispatch : dispatches) {
             for (DispatchLeaf leaf : dispatch.leaves()) {
-                if (nonInlineRecordFqcns.contains(leaf.fqcn())) {
-                    depGraph.putEdge(dispatch.fqcn(), leaf.fqcn());
+                if (leaf.codec() instanceof DispatchLeafCodec.GeneratedCompanion) {
+                    putMergedEdge(mutableGraph, dispatch.fqcn(), leaf.fqcn(), DepEdgeKind.GUARDED);
                 }
             }
         }
@@ -332,9 +365,105 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
             return;
         }
 
-        ImmutableGraph<String> depClosure = Graphs.transitiveClosure(depGraph);
-        CodecCompanionEmitter emitter = new CodecCompanionEmitter(elements, filer, messager, resolver, depClosure);
+        ImmutableValueGraph<String, DepEdgeKind> depGraph = ImmutableValueGraph.copyOf(mutableGraph);
+        if (reportUnguardedCycles(depGraph, descriptorsByFqcn)) {
+            return;
+        }
+
+        Map<String, Integer> sccIds = TarjanScc.componentIds(depGraph.asGraph(), Comparator.naturalOrder());
+        CodecCompanionEmitter emitter = new CodecCompanionEmitter(
+                elements, types, filer, messager, depGraph, sccIds, resolvedFieldsByRecord);
         emitter.emitAll(allDescriptors);
+    }
+
+    private boolean reportUnguardedCycles(
+            ImmutableValueGraph<String, DepEdgeKind> depGraph,
+            Map<String, GeneratedDescriptor> descriptorsByFqcn
+    ) {
+        MutableGraph<String> unguarded = GraphBuilder.directed()
+                .allowsSelfLoops(true)
+                .nodeOrder(ElementOrder.<String>natural())
+                .build();
+        for (EndpointPair<String> edge : depGraph.edges()) {
+            if (depGraph.edgeValueOrDefault(edge.source(), edge.target(), DepEdgeKind.GUARDED) == DepEdgeKind.UNGUARDED) {
+                unguarded.putEdge(edge.source(), edge.target());
+            }
+        }
+
+        if (unguarded.edges().isEmpty()) {
+            return false;
+        }
+
+        boolean foundCycle = false;
+        for (List<String> scc : TarjanScc.compute(unguarded, Comparator.naturalOrder())) {
+            boolean isCycle = scc.size() > 1 || unguarded.hasEdgeConnecting(scc.getFirst(), scc.getFirst());
+            if (!isCycle) {
+                continue;
+            }
+
+            foundCycle = true;
+            List<String> cycle = scc.size() == 1
+                    ? List.of(scc.getFirst(), scc.getFirst())
+                    : findMinimalUnguardedCycle(unguarded, scc.getFirst(), Set.copyOf(scc));
+            String cyclePath = String.join(" -> ", cycle);
+            GeneratedDescriptor anchor = descriptorsByFqcn.get(cycle.getFirst());
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Infinite unguarded codec cycle detected: " + cyclePath
+                            + " (break the cycle with Optional, @Nullable, a collection, or a dispatch codec)",
+                    anchor != null ? anchor.element() : null);
+        }
+
+        return foundCycle;
+    }
+
+    private static List<String> findMinimalUnguardedCycle(Graph<String> graph, String start, Set<String> sccSet) {
+        Deque<String> queue = new ArrayDeque<>();
+        Map<String, String> parent = new HashMap<>();
+        queue.add(start);
+        parent.put(start, start);
+
+        while (!queue.isEmpty()) {
+            String current = queue.poll();
+            List<String> orderedSuccessors = graph.successors(current).stream()
+                    .sorted()
+                    .toList();
+            for (String next : orderedSuccessors) {
+                if (!sccSet.contains(next)) {
+                    continue;
+                }
+
+                if (next.equals(start)) {
+                    List<String> cycle = new ArrayList<>();
+                    cycle.add(start);
+                    String cursor = current;
+                    while (!cursor.equals(start)) {
+                        cycle.add(cursor);
+                        cursor = parent.get(cursor);
+                    }
+
+                    cycle.add(start);
+                    return cycle.reversed();
+                }
+
+                if (!parent.containsKey(next)) {
+                    parent.put(next, current);
+                    queue.add(next);
+                }
+            }
+        }
+
+        return List.of(start, start);
+    }
+
+    private static void putMergedEdge(
+            MutableValueGraph<String, DepEdgeKind> graph,
+            String source,
+            String target,
+            DepEdgeKind incoming
+    ) {
+        DepEdgeKind existing = graph.edgeValueOrDefault(source, target, null);
+        graph.putEdgeValue(source, target, existing == null ? incoming : DepEdgeKind.merge(existing, incoming));
     }
 
     private boolean collectIncludedEntries(
@@ -362,8 +491,8 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
                 if (existing != null) {
                     messager.printMessage(
                             Diagnostic.Kind.ERROR,
-                            "Duplicate @IncludedCodec(named = \"" + entry.named() + "\") on " + entry.fieldExpr()
-                                    + " (already declared on " + existing.fieldExpr() + ")",
+                            "Duplicate @IncludedCodec(named = \"" + entry.named() + "\") on " + entry.displayRef()
+                                    + " (already declared on " + existing.displayRef() + ")",
                             field);
                     hasErrors = true;
                 }
@@ -371,7 +500,7 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
                 if (entry.keyable()) {
                     messager.printMessage(
                             Diagnostic.Kind.ERROR,
-                            "@IncludedCodec(named = \"" + entry.named() + "\") cannot also set keyable = true on " + entry.fieldExpr(),
+                            "@IncludedCodec(named = \"" + entry.named() + "\") cannot also set keyable = true on " + entry.displayRef(),
                             field);
                     hasErrors = true;
                 }
@@ -380,8 +509,8 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
                 if (existing != null) {
                     messager.printMessage(
                             Diagnostic.Kind.ERROR,
-                            "Duplicate @IncludedCodec for type " + entry.valueTypeKey() + " on " + entry.fieldExpr()
-                                    + " (already declared on " + existing.fieldExpr() + ")",
+                            "Duplicate @IncludedCodec for type " + entry.valueTypeKey() + " on " + entry.displayRef()
+                                    + " (already declared on " + existing.displayRef() + ")",
                             field);
                     hasErrors = true;
                 }
@@ -392,7 +521,7 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
                         messager.printMessage(
                                 Diagnostic.Kind.ERROR,
                                 "Duplicate @IncludedCodec(keyable = true) for type " + entry.valueTypeKey() + " on "
-                                        + entry.fieldExpr() + " (already declared on " + existingKey.fieldExpr() + ")",
+                                        + entry.displayRef() + " (already declared on " + existingKey.displayRef() + ")",
                                 field);
                         hasErrors = true;
                     }

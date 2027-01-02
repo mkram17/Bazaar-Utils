@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.codecs;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
+import com.mojang.datafixers.util.Either;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -28,6 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -194,6 +196,25 @@ public final class CodecUtils {
                 return DataResult.error(() -> errorMessage(exception));
             }
         });
+    }
+
+    /**
+     * Combines a compact shorthand codec with a full object codec, decoding either form and
+     * encoding via {@code shorthandCodec} whenever {@code useShorthand} matches.
+     */
+    public static <T, S> Codec<T> withShorthand(
+            Codec<S> shorthandCodec,
+            Codec<T> fullCodec,
+            Function<S, T> fromShorthand,
+            Predicate<T> useShorthand,
+            Function<T, S> toShorthand
+    ) {
+        return Codec.either(shorthandCodec, fullCodec).xmap(
+                either -> either.map(fromShorthand, Function.identity()),
+                value -> useShorthand.test(value)
+                        ? Either.left(toShorthand.apply(value))
+                        : Either.right(value)
+        );
     }
 
     /** Builds a composable {@link MapCodec} dispatch backed by {@link KeyDispatchCodec}. */

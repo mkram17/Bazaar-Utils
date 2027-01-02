@@ -1,10 +1,15 @@
 package com.github.mkram17.bazaarutils.processor.codec;
 
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.CollectionCodecKind;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.DispatchDescriptor;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.DispatchLeaf;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.DispatchLeafCodec;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.FieldDefault;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.FieldSpec;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.IncludedEntry;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.MapCodecKind;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.RecordDescriptor;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.UnitSource;
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -21,6 +26,7 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.WildcardType;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
@@ -45,8 +51,24 @@ final class CodecDescriptorParser {
             CodecModel.DEFAULT_BOOLEAN,
             CodecModel.DEFAULT_STRING,
             CodecModel.DEFAULT_ENUM,
-            CodecModel.DEFAULT_EMPTY
+            CodecModel.DEFAULT_EMPTY,
+            CodecModel.USE_DEFAULT
     );
+
+    private sealed interface DefaultParseResult permits
+            DefaultParseResult.None,
+            DefaultParseResult.Valid,
+            DefaultParseResult.Invalid {
+        enum None implements DefaultParseResult {
+            INSTANCE
+        }
+
+        record Valid(FieldDefault value) implements DefaultParseResult {}
+
+        enum Invalid implements DefaultParseResult {
+            INSTANCE
+        }
+    }
 
     private final Elements elements;
     private final Types types;
@@ -60,8 +82,10 @@ final class CodecDescriptorParser {
 
     @Nullable IncludedEntry validateIncludedField(VariableElement field) {
         if (!AptUtils.isPublicStaticFinal(field)) {
-            messager.printMessage(Diagnostic.Kind.ERROR, "@IncludedCodec field " + field.getSimpleName() + " must be public static final", field);
-
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "@IncludedCodec field " + field.getSimpleName() + " must be public static final",
+                    field);
             return null;
         }
 
@@ -74,7 +98,6 @@ final class CodecDescriptorParser {
                 || !(declared.asElement() instanceof TypeElement rawElement)
                 || declared.getTypeArguments().size() != 1) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@IncludedCodec field must have type Codec<T> or MapCodec<T>", field);
-
             return null;
         }
 
@@ -85,22 +108,25 @@ final class CodecDescriptorParser {
         } else if (CodecModel.DFU_MAP_CODEC.equals(rawFqcn)) {
             isMapCodec = true;
         } else {
-            messager.printMessage(Diagnostic.Kind.ERROR, "@IncludedCodec field must have type Codec<T> or MapCodec<T>, found " + rawFqcn, field);
-
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "@IncludedCodec field must have type Codec<T> or MapCodec<T>, found " + rawFqcn,
+                    field);
             return null;
         }
 
         String named = AptUtils.getStringAttr(field, CodecModel.INCLUDED_CODEC, "named", "", elements);
         boolean keyable = AptUtils.getBooleanAttr(field, CodecModel.INCLUDED_CODEC, "keyable", false, elements);
         if (keyable && isMapCodec) {
-            messager.printMessage(Diagnostic.Kind.ERROR, "@IncludedCodec(keyable = true) requires Codec<T>, not MapCodec<T>", field);
-
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "@IncludedCodec(keyable = true) requires Codec<T>, not MapCodec<T>",
+                    field);
             return null;
         }
 
         String valueTypeKey = AptUtils.canonicalTypeKey(declared.getTypeArguments().getFirst(), types);
-        String fieldExpr = enclosing.getQualifiedName() + "." + field.getSimpleName();
-        return new IncludedEntry(fieldExpr, valueTypeKey, isMapCodec, keyable, named);
+        return new IncludedEntry(enclosing, field.getSimpleName().toString(), valueTypeKey, isMapCodec, keyable, named);
     }
 
     @Nullable RecordDescriptor describeRecord(
@@ -116,39 +142,102 @@ final class CodecDescriptorParser {
                 .toList();
 
         if (creators.size() > 1) {
-            messager.printMessage(Diagnostic.Kind.ERROR, "@GenerateCodec record " + fqcn + " may declare at most one @CodecCreator method", typeElement);
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "@GenerateCodec record " + fqcn + " may declare at most one @CodecCreator method",
+                    typeElement);
+            return null;
+        }
+
+        List<VariableElement> defaultFields = ElementFilter.fieldsIn(typeElement.getEnclosedElements()).stream()
+                .filter(field -> AptUtils.findAnnotation(field, CodecModel.CODEC_DEFAULT) != null)
+                .toList();
+
+        if (defaultFields.size() > 1) {
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "@GenerateCodec record " + fqcn + " may declare at most one @CodecDefault field",
+                    typeElement);
             return null;
         }
 
         ExecutableElement creator = creators.isEmpty() ? null : creators.getFirst();
+        VariableElement defaultField = defaultFields.isEmpty() ? null : defaultFields.getFirst();
+        String defaultFieldName = null;
+        if (defaultField != null) {
+            if (inline) {
+                messager.printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "@CodecDefault is not supported on @GenerateCodec(inline = true) record " + fqcn,
+                        defaultField);
+                return null;
+            }
+
+            if (rawComponents.isEmpty()) {
+                messager.printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "@CodecDefault is not supported on 0-component record " + fqcn,
+                        defaultField);
+                return null;
+            }
+
+            Set<Modifier> defaultMods = defaultField.getModifiers();
+            if (!defaultMods.contains(Modifier.STATIC) || !defaultMods.contains(Modifier.FINAL) || defaultMods.contains(Modifier.PRIVATE)) {
+                messager.printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "@CodecDefault field must be static final and non-private on " + fqcn,
+                        defaultField);
+                return null;
+            }
+
+            if (!types.isSameType(types.erasure(defaultField.asType()), types.erasure(typeElement.asType()))) {
+                messager.printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "@CodecDefault field must have type " + fqcn,
+                        defaultField);
+                return null;
+            }
+
+            defaultFieldName = defaultField.getSimpleName().toString();
+        }
 
         if (inline) {
             if (creator != null) {
-                messager.printMessage(Diagnostic.Kind.ERROR, "@CodecCreator is not supported on @GenerateCodec(inline = true) record " + fqcn, creator);
-
+                messager.printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "@CodecCreator is not supported on @GenerateCodec(inline = true) record " + fqcn,
+                        creator);
                 return null;
             }
 
             if (rawComponents.size() != 1) {
-                messager.printMessage(Diagnostic.Kind.ERROR, "@GenerateCodec(inline = true) requires exactly 1 record component on " + fqcn, typeElement);
+                messager.printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "@GenerateCodec(inline = true) requires exactly 1 record component on " + fqcn,
+                        typeElement);
                 return null;
             }
         }
 
         if (rawComponents.isEmpty()) {
             if (creator != null) {
-                messager.printMessage(Diagnostic.Kind.ERROR, "@CodecCreator is not supported on 0-component record " + fqcn, creator);
-
+                messager.printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "@CodecCreator is not supported on 0-component record " + fqcn,
+                        creator);
                 return null;
             }
 
-            String instanceExpr = findInstanceFieldExpr(typeElement);
-            String unitExpr = instanceExpr != null ? instanceExpr : "new " + fqcn + "()";
-            return new RecordDescriptor(typeElement, fqcn, companionFqcn, isPublic, false, unitExpr, null, List.of());
+            UnitSource unitSource = findInstanceFieldSource(typeElement);
+            if (unitSource == null) {
+                unitSource = new UnitSource.Constructor(typeElement);
+            }
+
+            return new RecordDescriptor(typeElement, fqcn, companionFqcn, isPublic, false, unitSource, null, List.of());
         }
 
         if (creator != null) {
-            return describeRecordWithCreator(typeElement, fqcn, companionFqcn, isPublic, rawComponents, creator);
+            return describeRecordWithCreator(typeElement, fqcn, companionFqcn, isPublic, rawComponents, creator, defaultFieldName);
         }
 
         if (rawComponents.size() > MAX_RECORD_COMPONENTS) {
@@ -157,7 +246,6 @@ final class CodecDescriptorParser {
                     "@GenerateCodec record " + fqcn + " has " + rawComponents.size()
                             + " components (maximum supported by RecordCodecBuilder is " + MAX_RECORD_COMPONENTS + ")",
                     typeElement);
-
             return null;
         }
 
@@ -167,7 +255,7 @@ final class CodecDescriptorParser {
         for (RecordComponentElement comp : rawComponents) {
             FieldSpec spec = describeField(
                     comp, null, comp.getSimpleName().toString(), comp.getSimpleName().toString(),
-                    comp.asType(), comp.asType().getKind().isPrimitive(), fqcn);
+                    comp.asType(), comp.asType().getKind().isPrimitive(), typeElement, fqcn, defaultFieldName);
             if (spec == null) {
                 hasErrors = true;
                 continue;
@@ -182,7 +270,7 @@ final class CodecDescriptorParser {
                 continue;
             }
 
-            if (inline && (spec.nullable() || spec.isOptionalField() || spec.defaultExpr() != null)) {
+            if (inline && (spec.nullable() || spec.isOptionalField() || spec.defaultValue() != null)) {
                 messager.printMessage(
                         Diagnostic.Kind.ERROR,
                         "@GenerateCodec(inline = true) does not allow @Nullable, Optional<T>, OptionalLong, or @Default* on "
@@ -211,7 +299,6 @@ final class CodecDescriptorParser {
         String discriminatorField = AptUtils.getStringAttr(dispatchType, CodecModel.GENERATE_DISPATCH_CODEC, "field", "type", elements);
         if (discriminatorField.isBlank()) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@GenerateDispatchCodec field must not be blank on " + fqcn, dispatchType);
-
             return null;
         }
 
@@ -221,8 +308,10 @@ final class CodecDescriptorParser {
         if (isExplicit) {
             for (TypeMirror subMirror : explicitSubtypes) {
                 if (!(types.asElement(subMirror) instanceof TypeElement subType)) {
-                    messager.printMessage(Diagnostic.Kind.ERROR, "Invalid subtype " + subMirror + " in @GenerateDispatchCodec on " + fqcn, dispatchType);
-
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "Invalid subtype " + subMirror + " in @GenerateDispatchCodec on " + fqcn,
+                            dispatchType);
                     return null;
                 }
 
@@ -231,12 +320,14 @@ final class CodecDescriptorParser {
                             Diagnostic.Kind.ERROR,
                             "Explicit subtype " + subType.getQualifiedName() + " must be concrete on " + fqcn,
                             dispatchType);
-
                     return null;
                 }
 
                 if (!types.isAssignable(subType.asType(), dispatchType.asType())) {
-                    messager.printMessage(Diagnostic.Kind.ERROR, "Subtype " + subType.getQualifiedName() + " does not implement/extend " + fqcn, dispatchType);
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "Subtype " + subType.getQualifiedName() + " does not implement/extend " + fqcn,
+                            dispatchType);
                     return null;
                 }
 
@@ -283,11 +374,11 @@ final class CodecDescriptorParser {
                 continue;
             }
 
-            String mapCodecExpr;
+            DispatchLeafCodec leafCodec;
             if (nonInlineRecordFqcns.contains(leafFqcn)) {
-                mapCodecExpr = companionFqcns.get(leafFqcn) + ".MAP_CODEC";
+                leafCodec = new DispatchLeafCodec.GeneratedCompanion(leaf, companionFqcns.get(leafFqcn));
             } else if (resolver.hasPublicStaticFinalField(leaf, "CODEC", CodecModel.DFU_MAP_CODEC, leafFqcn)) {
-                mapCodecExpr = leafFqcn + ".CODEC";
+                leafCodec = new DispatchLeafCodec.ManualField(leaf, "CODEC");
             } else {
                 messager.printMessage(
                         Diagnostic.Kind.ERROR,
@@ -299,7 +390,7 @@ final class CodecDescriptorParser {
                 continue;
             }
 
-            leaves.add(new DispatchLeaf(leafFqcn, key, mapCodecExpr));
+            leaves.add(new DispatchLeaf(leaf, leafFqcn, key, leafCodec));
         }
 
         return hasErrors ? null : new DispatchDescriptor(dispatchType, fqcn, companionFqcn, isPublic, discriminatorField, isExplicit, leaves);
@@ -311,17 +402,22 @@ final class CodecDescriptorParser {
             String companionFqcn,
             boolean isPublic,
             List<? extends RecordComponentElement> rawComponents,
-            ExecutableElement creator
+            ExecutableElement creator,
+            @Nullable String defaultFieldName
     ) {
         Set<Modifier> mods = creator.getModifiers();
         if (!mods.contains(Modifier.STATIC) || mods.contains(Modifier.PRIVATE)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@CodecCreator method must be static and non-private on " + fqcn, creator);
-
             return null;
         }
 
         if (!creator.getTypeParameters().isEmpty()) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@CodecCreator method cannot declare type parameters on " + fqcn, creator);
+            return null;
+        }
+
+        if (AptUtils.hasCheckedThrows(creator, elements, types)) {
+            messager.printMessage(Diagnostic.Kind.ERROR, "@CodecCreator method cannot declare checked exceptions on " + fqcn, creator);
             return null;
         }
 
@@ -332,8 +428,10 @@ final class CodecDescriptorParser {
 
         List<? extends VariableElement> params = creator.getParameters();
         if (params.isEmpty() || params.size() > MAX_RECORD_COMPONENTS) {
-            messager.printMessage(Diagnostic.Kind.ERROR, "@CodecCreator method must have between 1 and " + MAX_RECORD_COMPONENTS + " parameters", creator);
-
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "@CodecCreator method must have between 1 and " + MAX_RECORD_COMPONENTS + " parameters",
+                    creator);
             return null;
         }
 
@@ -365,7 +463,7 @@ final class CodecDescriptorParser {
 
             FieldSpec spec = describeField(
                     param, matched, paramName, matched.getSimpleName().toString(),
-                    param.asType(), matched.asType().getKind().isPrimitive(), fqcn);
+                    param.asType(), matched.asType().getKind().isPrimitive(), recordType, fqcn, defaultFieldName);
             if (spec == null) {
                 hasErrors = true;
                 continue;
@@ -395,8 +493,15 @@ final class CodecDescriptorParser {
             String getterName,
             TypeMirror type,
             boolean primitiveGetter,
-            String recordFqcn
+            TypeElement recordType,
+            String recordFqcn,
+            @Nullable String defaultFieldName
     ) {
+        if (type.getKind() == TypeKind.ERROR) {
+            // Let javac report the unresolved symbol without secondary codec noise.
+            return null;
+        }
+
         String jsonKey = AptUtils.getStringAttr(anchor, CodecModel.FIELD_NAME, "value", "", elements);
         if (jsonKey.isEmpty() && fallbackAnchor != null) {
             jsonKey = AptUtils.getStringAttr(fallbackAnchor, CodecModel.FIELD_NAME, "value", "", elements);
@@ -424,10 +529,28 @@ final class CodecDescriptorParser {
         TypeMirror optionalInner = null;
         if (type instanceof DeclaredType declared && declared.asElement() instanceof TypeElement rawElement) {
             String rawFqcn = rawElement.getQualifiedName().toString();
-            if ("java.util.Optional".equals(rawFqcn) && declared.getTypeArguments().size() == 1) {
+            if (CodecModel.JAVA_UTIL_OPTIONAL.equals(rawFqcn)) {
+                if (declared.getTypeArguments().size() != 1) {
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "Raw Optional is not supported on " + recordFqcn + "." + name + "; use Optional<T>",
+                            anchor);
+                    return null;
+                }
+
+                TypeMirror arg = declared.getTypeArguments().getFirst();
+                if (arg instanceof WildcardType) {
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "Wildcard Optional type " + AptUtils.renderType(type, types)
+                                    + " is not supported on " + recordFqcn + "." + name,
+                            anchor);
+                    return null;
+                }
+
                 isJavaOptional = true;
-                optionalInner = declared.getTypeArguments().getFirst();
-            } else if ("java.util.OptionalLong".equals(rawFqcn)) {
+                optionalInner = arg;
+            } else if (CodecModel.JAVA_UTIL_OPTIONAL_LONG.equals(rawFqcn)) {
                 isOptionalLong = true;
                 optionalInner = elements.getTypeElement("java.lang.Long").asType();
             }
@@ -442,27 +565,37 @@ final class CodecDescriptorParser {
         }
 
         Element defaultSource = hasAnyDefault(anchor) ? anchor : (fallbackAnchor != null ? fallbackAnchor : anchor);
-        String defaultExpr = resolveDefaultExpr(defaultSource, anchor, type, recordFqcn, name, nullable, isJavaOptional || isOptionalLong);
-        if (INVALID_DEFAULT.equals(defaultExpr)) {
+        DefaultParseResult defaultResult = resolveDefaultValue(
+                defaultSource, anchor, type, recordType, recordFqcn, name, getterName,
+                defaultFieldName, nullable, isJavaOptional || isOptionalLong);
+        FieldDefault defaultValue = switch (defaultResult) {
+            case DefaultParseResult.None _ -> null;
+            case DefaultParseResult.Valid(var parsed) -> parsed;
+            case DefaultParseResult.Invalid _ -> null;
+        };
+        if (defaultResult instanceof DefaultParseResult.Invalid) {
             return null;
         }
 
-        return new FieldSpec(name, getterName, jsonKey, type, primitiveGetter, nullable, isJavaOptional, isOptionalLong, optionalInner, defaultExpr, namedCodec, anchor);
+        return new FieldSpec(
+                name, getterName, jsonKey, type, primitiveGetter, nullable,
+                isJavaOptional, isOptionalLong, optionalInner, defaultValue, namedCodec, anchor);
     }
 
-    private static final String INVALID_DEFAULT = "<invalid>";
-
-    private @Nullable String resolveDefaultExpr(
+    private DefaultParseResult resolveDefaultValue(
             Element defaultSource,
             Element anchor,
             TypeMirror type,
+            TypeElement recordType,
             String recordFqcn,
             String fieldName,
+            String getterName,
+            @Nullable String defaultFieldName,
             boolean nullable,
-            boolean isJavaOptional
+            boolean isOptionalField
     ) {
         List<String> found = new ArrayList<>();
-        String expr = null;
+        DefaultParseResult parsed = DefaultParseResult.None.INSTANCE;
         for (String annFqcn : DEFAULT_ANNOTATIONS) {
             AnnotationMirror mirror = AptUtils.findAnnotation(defaultSource, annFqcn);
             if (mirror == null) {
@@ -475,59 +608,70 @@ final class CodecDescriptorParser {
                 continue;
             }
 
-            expr = formatDefaultValue(annFqcn, mirror, anchor, type, recordFqcn, fieldName);
-            if (INVALID_DEFAULT.equals(expr)) {
-                return INVALID_DEFAULT;
+            parsed = parseDefaultAnnotation(
+                    annFqcn, mirror, anchor, type, recordType, recordFqcn, fieldName, getterName, defaultFieldName);
+            if (parsed instanceof DefaultParseResult.Invalid) {
+                return DefaultParseResult.Invalid.INSTANCE;
             }
         }
 
         if (found.size() > 1) {
-            messager.printMessage(Diagnostic.Kind.ERROR, "Multiple @Default* annotations on " + recordFqcn + "." + fieldName + ": " + found, anchor);
-            return INVALID_DEFAULT;
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Multiple @Default* annotations on " + recordFqcn + "." + fieldName + ": " + found,
+                    anchor);
+            return DefaultParseResult.Invalid.INSTANCE;
         }
 
-        if (!found.isEmpty() && (nullable || isJavaOptional)) {
+        if (!found.isEmpty() && (nullable || isOptionalField)) {
             messager.printMessage(
                     Diagnostic.Kind.ERROR,
                     found.getFirst() + " cannot be combined with @Nullable, Optional<T>, or OptionalLong on " + recordFqcn + "." + fieldName,
                     anchor);
-
-            return INVALID_DEFAULT;
+            return DefaultParseResult.Invalid.INSTANCE;
         }
 
-        return expr;
+        return parsed;
     }
 
-    private String formatDefaultValue(
+    private DefaultParseResult parseDefaultAnnotation(
             String annFqcn,
             AnnotationMirror mirror,
             Element anchor,
             TypeMirror type,
+            TypeElement recordType,
             String recordFqcn,
-            String fieldName
+            String fieldName,
+            String getterName,
+            @Nullable String defaultFieldName
     ) {
         String fieldRef = recordFqcn + "." + fieldName;
         return switch (annFqcn) {
-            case CodecModel.DEFAULT_INT -> requirePrimitiveOrBox(type, TypeKind.INT, "java.lang.Integer", "@DefaultInt requires int/Integer on " + fieldRef, anchor)
-                    ? String.valueOf(AptUtils.getAttrValue(mirror, "value", 0, elements))
-                    : INVALID_DEFAULT;
-            case CodecModel.DEFAULT_LONG -> requirePrimitiveOrBox(type, TypeKind.LONG, "java.lang.Long", "@DefaultLong requires long/Long on " + fieldRef, anchor)
-                    ? AptUtils.getAttrValue(mirror, "value", 0L, elements) + "L"
-                    : INVALID_DEFAULT;
-            case CodecModel.DEFAULT_DOUBLE -> requirePrimitiveOrBox(type, TypeKind.DOUBLE, "java.lang.Double", "@DefaultDouble requires double/Double on " + fieldRef, anchor)
+            case CodecModel.DEFAULT_INT -> requirePrimitiveOrBox(
+                    type, TypeKind.INT, "java.lang.Integer", "@DefaultInt requires int/Integer on " + fieldRef, anchor)
+                    ? new DefaultParseResult.Valid(new FieldDefault.Literal(String.valueOf(AptUtils.getAttrValue(mirror, "value", 0, elements))))
+                    : DefaultParseResult.Invalid.INSTANCE;
+            case CodecModel.DEFAULT_LONG -> requirePrimitiveOrBox(
+                    type, TypeKind.LONG, "java.lang.Long", "@DefaultLong requires long/Long on " + fieldRef, anchor)
+                    ? new DefaultParseResult.Valid(new FieldDefault.Literal(AptUtils.getAttrValue(mirror, "value", 0L, elements) + "L"))
+                    : DefaultParseResult.Invalid.INSTANCE;
+            case CodecModel.DEFAULT_DOUBLE -> requirePrimitiveOrBox(
+                    type, TypeKind.DOUBLE, "java.lang.Double", "@DefaultDouble requires double/Double on " + fieldRef, anchor)
                     && AptUtils.getAttrValue(mirror, "value", 0.0, elements) instanceof Number number
-                    ? formatDoubleLiteral(number.doubleValue())
-                    : INVALID_DEFAULT;
-            case CodecModel.DEFAULT_BOOLEAN -> requirePrimitiveOrBox(type, TypeKind.BOOLEAN, "java.lang.Boolean", "@DefaultBoolean requires boolean/Boolean on " + fieldRef, anchor)
-                    ? String.valueOf(AptUtils.getAttrValue(mirror, "value", false, elements))
-                    : INVALID_DEFAULT;
+                    ? new DefaultParseResult.Valid(new FieldDefault.Literal(formatDoubleLiteral(number.doubleValue())))
+                    : DefaultParseResult.Invalid.INSTANCE;
+            case CodecModel.DEFAULT_BOOLEAN -> requirePrimitiveOrBox(
+                    type, TypeKind.BOOLEAN, "java.lang.Boolean", "@DefaultBoolean requires boolean/Boolean on " + fieldRef, anchor)
+                    ? new DefaultParseResult.Valid(new FieldDefault.Literal(String.valueOf(AptUtils.getAttrValue(mirror, "value", false, elements))))
+                    : DefaultParseResult.Invalid.INSTANCE;
             case CodecModel.DEFAULT_STRING -> {
                 if (!"java.lang.String".equals(AptUtils.canonicalTypeKey(type, types))) {
                     messager.printMessage(Diagnostic.Kind.ERROR, "@DefaultString requires String on " + fieldRef, anchor);
-                    yield INVALID_DEFAULT;
+                    yield DefaultParseResult.Invalid.INSTANCE;
                 }
 
-                yield "\"" + AptUtils.escapeJava(String.valueOf(AptUtils.getAttrValue(mirror, "value", "", elements))) + "\"";
+                String literal = "\"" + AptUtils.escapeJava(String.valueOf(AptUtils.getAttrValue(mirror, "value", "", elements))) + "\"";
+                yield new DefaultParseResult.Valid(new FieldDefault.Literal(literal));
             }
             case CodecModel.DEFAULT_ENUM -> {
                 String constantName = String.valueOf(AptUtils.getAttrValue(mirror, "value", "", elements));
@@ -535,7 +679,7 @@ final class CodecDescriptorParser {
                         || !(declared.asElement() instanceof TypeElement enumElement)
                         || enumElement.getKind() != ElementKind.ENUM) {
                     messager.printMessage(Diagnostic.Kind.ERROR, "@DefaultEnum requires an enum on " + fieldRef, anchor);
-                    yield INVALID_DEFAULT;
+                    yield DefaultParseResult.Invalid.INSTANCE;
                 }
 
                 boolean exists = ElementFilter.fieldsIn(enumElement.getEnclosedElements()).stream()
@@ -545,21 +689,38 @@ final class CodecDescriptorParser {
                             Diagnostic.Kind.ERROR,
                             "Unknown enum constant '" + constantName + "' for " + enumElement.getQualifiedName() + " on " + fieldRef,
                             anchor);
-                    yield INVALID_DEFAULT;
+                    yield DefaultParseResult.Invalid.INSTANCE;
                 }
 
-                yield enumElement.getQualifiedName() + "." + constantName;
+                yield new DefaultParseResult.Valid(new FieldDefault.EnumConstant(enumElement, constantName));
             }
             case CodecModel.DEFAULT_EMPTY -> switch (rawDeclaredFqcn(type)) {
-                case "java.util.List" -> "java.util.List.of()";
-                case "java.util.Set" -> "java.util.Set.of()";
-                case "java.util.Map" -> "java.util.Map.of()";
+                case CodecModel.JAVA_UTIL_LIST -> new DefaultParseResult.Valid(new FieldDefault.EmptyCollection(CollectionCodecKind.JDK_LIST));
+                case CodecModel.JAVA_UTIL_SET -> new DefaultParseResult.Valid(new FieldDefault.EmptyCollection(CollectionCodecKind.JDK_SET));
+                case CodecModel.IMMUTABLE_LIST -> new DefaultParseResult.Valid(new FieldDefault.EmptyCollection(CollectionCodecKind.GUAVA_IMMUTABLE_LIST));
+                case CodecModel.IMMUTABLE_SET -> new DefaultParseResult.Valid(new FieldDefault.EmptyCollection(CollectionCodecKind.GUAVA_IMMUTABLE_SET));
+                case CodecModel.JAVA_UTIL_MAP -> new DefaultParseResult.Valid(new FieldDefault.EmptyMap(MapCodecKind.JDK_MAP));
+                case CodecModel.IMMUTABLE_MAP -> new DefaultParseResult.Valid(new FieldDefault.EmptyMap(MapCodecKind.GUAVA_IMMUTABLE_MAP));
                 default -> {
-                    messager.printMessage(Diagnostic.Kind.ERROR, "@DefaultEmpty requires List, Set, or Map on " + fieldRef, anchor);
-                    yield INVALID_DEFAULT;
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "@DefaultEmpty requires List, Set, Map, ImmutableList, ImmutableSet, or ImmutableMap on " + fieldRef,
+                            anchor);
+                    yield DefaultParseResult.Invalid.INSTANCE;
                 }
             };
-            default -> INVALID_DEFAULT;
+            case CodecModel.USE_DEFAULT -> {
+                if (defaultFieldName == null) {
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "@UseDefault on " + fieldRef + " requires a @CodecDefault static final field on " + recordFqcn,
+                            anchor);
+                    yield DefaultParseResult.Invalid.INSTANCE;
+                }
+
+                yield new DefaultParseResult.Valid(new FieldDefault.DefaultInstanceAccessor(recordType, defaultFieldName, getterName));
+            }
+            default -> DefaultParseResult.Invalid.INSTANCE;
         };
     }
 
@@ -592,7 +753,6 @@ final class CodecDescriptorParser {
         for (TypeMirror permitted : current.getPermittedSubclasses()) {
             if (!(types.asElement(permitted) instanceof TypeElement subType)) {
                 messager.printMessage(Diagnostic.Kind.ERROR, "Invalid permitted subtype " + permitted, errorAnchor);
-
                 return false;
             }
 
@@ -601,8 +761,10 @@ final class CodecDescriptorParser {
                     return false;
                 }
             } else if (subType.getKind() == ElementKind.INTERFACE || subType.getModifiers().contains(Modifier.ABSTRACT)) {
-                messager.printMessage(Diagnostic.Kind.ERROR, "Permitted subtype " + subType.getQualifiedName() + " must be sealed or concrete", subType);
-
+                messager.printMessage(
+                        Diagnostic.Kind.ERROR,
+                        "Permitted subtype " + subType.getQualifiedName() + " must be sealed or concrete",
+                        subType);
                 return false;
             } else {
                 outLeaves.add(subType);
@@ -612,12 +774,12 @@ final class CodecDescriptorParser {
         return true;
     }
 
-    private @Nullable String findInstanceFieldExpr(TypeElement typeElement) {
+    private @Nullable UnitSource findInstanceFieldSource(TypeElement typeElement) {
         for (VariableElement field : ElementFilter.fieldsIn(typeElement.getEnclosedElements())) {
             if (field.getSimpleName().contentEquals("INSTANCE")
                     && AptUtils.isPublicStaticFinal(field)
                     && types.isSameType(types.erasure(field.asType()), types.erasure(typeElement.asType()))) {
-                return typeElement.getQualifiedName() + ".INSTANCE";
+                return new UnitSource.InstanceField(typeElement, "INSTANCE");
             }
         }
 

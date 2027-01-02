@@ -29,6 +29,7 @@ import java.util.Set;
 @NullMarked
 public final class AptUtils {
     public static final String JSPECIFY_NULL_MARKED = "org.jspecify.annotations.NullMarked";
+    public static final String JSPECIFY_NULLABLE = "org.jspecify.annotations.Nullable";
     private static final String JAVA_LANG_OBJECT = "java.lang.Object";
 
     private AptUtils() {}

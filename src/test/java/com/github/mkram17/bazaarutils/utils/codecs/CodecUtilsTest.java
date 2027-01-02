@@ -3,13 +3,16 @@ package com.github.mkram17.bazaarutils.utils.codecs;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBatchBuffer;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.StringRepresentable;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -102,6 +105,81 @@ class CodecUtilsTest {
         Set<String> decodedSet = immutableSetCodec.parse(JsonOps.INSTANCE, dupJson).getOrThrow();
         assertEquals(Set.of("x", "y"), decodedSet);
         assertThrows(UnsupportedOperationException.class, () -> decodedSet.add("z"));
+    }
+
+    @Nested
+    @DisplayName("withShorthand")
+    class WithShorthand {
+        private record Span(int value, int min, int max) {
+            boolean isExact() {
+                return value == min && value == max;
+            }
+        }
+
+        private static final Codec<Span> FULL_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.INT.fieldOf("value").forGetter(Span::value),
+                Codec.INT.fieldOf("min").forGetter(Span::min),
+                Codec.INT.fieldOf("max").forGetter(Span::max)
+        ).apply(instance, Span::new));
+
+        private static final Codec<Span> SPAN_CODEC = CodecUtils.withShorthand(
+                Codec.INT,
+                FULL_CODEC,
+                value -> new Span(value, value, value),
+                Span::isExact,
+                Span::value
+        );
+
+        @Test
+        @DisplayName("encodes shorthand when predicate matches and full object otherwise")
+        void encodesCompactOrFullRepresentation() {
+            JsonElement compact = SPAN_CODEC.encodeStart(JsonOps.INSTANCE, new Span(42, 42, 42)).getOrThrow();
+            assertTrue(compact.isJsonPrimitive());
+            assertEquals(42, compact.getAsInt());
+
+            JsonElement full = SPAN_CODEC.encodeStart(JsonOps.INSTANCE, new Span(10, 8, 12)).getOrThrow();
+            assertTrue(full.isJsonObject());
+            assertEquals(10, full.getAsJsonObject().get("value").getAsInt());
+            assertEquals(8, full.getAsJsonObject().get("min").getAsInt());
+            assertEquals(12, full.getAsJsonObject().get("max").getAsInt());
+        }
+
+        @Test
+        @DisplayName("decodes both forms and returns error when neither codec matches")
+        void decodesBothFormsAndRejectsInvalidInput() {
+            assertEquals(new Span(7, 7, 7), SPAN_CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive(7)).getOrThrow());
+
+            JsonObject obj = new JsonObject();
+            obj.addProperty("value", 10);
+            obj.addProperty("min", 8);
+            obj.addProperty("max", 12);
+            assertEquals(new Span(10, 8, 12), SPAN_CODEC.parse(JsonOps.INSTANCE, obj).getOrThrow());
+
+            assertTrue(SPAN_CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive("bad")).isError());
+        }
+    }
+
+    @Nested
+    @DisplayName("catching")
+    class Catching {
+        @Test
+        @DisplayName("turns IllegalArgumentException during decode into DataResult.error")
+        void catchesIllegalArgumentExceptionOnDecode() {
+            Codec<Integer> positive = CodecUtils.catching(Codec.INT.xmap(
+                    value -> {
+                        if (value <= 0) {
+                            throw new IllegalArgumentException("must be positive");
+                        }
+                        return value;
+                    },
+                    value -> value
+            ));
+
+            assertEquals(5, positive.parse(JsonOps.INSTANCE, new JsonPrimitive(5)).getOrThrow());
+            var error = positive.parse(JsonOps.INSTANCE, new JsonPrimitive(-3));
+            assertTrue(error.isError());
+            assertTrue(error.error().orElseThrow().message().contains("must be positive"));
+        }
     }
 
     private static <T> T roundTrip(Codec<T> codec, T value) {

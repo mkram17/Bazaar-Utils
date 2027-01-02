@@ -232,20 +232,29 @@ public final class ProcessorTestStubs {
                             public interface Instance<O> {
                                 <T1> P1<O, T1> group(RecordCodecBuilder<O, T1> f1);
                                 <T1, T2> P2<O, T1, T2> group(RecordCodecBuilder<O, T1> f1, RecordCodecBuilder<O, T2> f2);
+                                <T1, T2, T3> P3<O, T1, T2, T3> group(
+                                        RecordCodecBuilder<O, T1> f1, RecordCodecBuilder<O, T2> f2, RecordCodecBuilder<O, T3> f3);
                                 <T1, T2, T3, T4> P4<O, T1, T2, T3, T4> group(
                                         RecordCodecBuilder<O, T1> f1, RecordCodecBuilder<O, T2> f2,
                                         RecordCodecBuilder<O, T3> f3, RecordCodecBuilder<O, T4> f4);
+                                <T1, T2, T3, T4, T5, T6> P6<O, T1, T2, T3, T4, T5, T6> group(
+                                        RecordCodecBuilder<O, T1> f1, RecordCodecBuilder<O, T2> f2, RecordCodecBuilder<O, T3> f3,
+                                        RecordCodecBuilder<O, T4> f4, RecordCodecBuilder<O, T5> f5, RecordCodecBuilder<O, T6> f6);
                                 <T1, T2, T3, T4, T5, T6, T7, T8, T9> P9<O, T1, T2, T3, T4, T5, T6, T7, T8, T9> group(
                                         RecordCodecBuilder<O, T1> f1, RecordCodecBuilder<O, T2> f2, RecordCodecBuilder<O, T3> f3,
                                         RecordCodecBuilder<O, T4> f4, RecordCodecBuilder<O, T5> f5, RecordCodecBuilder<O, T6> f6,
                                         RecordCodecBuilder<O, T7> f7, RecordCodecBuilder<O, T8> f8, RecordCodecBuilder<O, T9> f9);
                             }
                             public interface Fn2<A, B, R> { R apply(A a, B b); }
+                            public interface Fn3<A, B, C, R> { R apply(A a, B b, C c); }
                             public interface Fn4<A, B, C, D, R> { R apply(A a, B b, C c, D d); }
+                            public interface Fn6<A, B, C, D, E, F, R> { R apply(A a, B b, C c, D d, E e, F f); }
                             public interface Fn9<A, B, C, D, E, F, G, H, I, R> { R apply(A a, B b, C c, D d, E e, F f, G g, H h, I i); }
                             public interface P1<O, T1> { App<O> apply(Instance<O> instance, Function<T1, O> ctor); }
                             public interface P2<O, T1, T2> { App<O> apply(Instance<O> instance, Fn2<T1, T2, O> ctor); }
+                            public interface P3<O, T1, T2, T3> { App<O> apply(Instance<O> instance, Fn3<T1, T2, T3, O> ctor); }
                             public interface P4<O, T1, T2, T3, T4> { App<O> apply(Instance<O> instance, Fn4<T1, T2, T3, T4, O> ctor); }
+                            public interface P6<O, T1, T2, T3, T4, T5, T6> { App<O> apply(Instance<O> instance, Fn6<T1, T2, T3, T4, T5, T6, O> ctor); }
                             public interface P9<O, T1, T2, T3, T4, T5, T6, T7, T8, T9> { App<O> apply(Instance<O> instance, Fn9<T1, T2, T3, T4, T5, T6, T7, T8, T9, O> ctor); }
                         }
                         """),
@@ -419,6 +428,22 @@ public final class ProcessorTestStubs {
                         import java.lang.annotation.*;
                         @Retention(RetentionPolicy.SOURCE) @Target({ElementType.RECORD_COMPONENT, ElementType.FIELD, ElementType.PARAMETER})
                         public @interface DefaultEmpty {}
+                        """),
+                JavaFileObjects.forSourceString(
+                        "com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecDefault",
+                        """
+                        package com.github.mkram17.bazaarutils.utils.codecs.annotations;
+                        import java.lang.annotation.*;
+                        @Retention(RetentionPolicy.SOURCE) @Target(ElementType.FIELD)
+                        public @interface CodecDefault {}
+                        """),
+                JavaFileObjects.forSourceString(
+                        "com.github.mkram17.bazaarutils.utils.codecs.annotations.UseDefault",
+                        """
+                        package com.github.mkram17.bazaarutils.utils.codecs.annotations;
+                        import java.lang.annotation.*;
+                        @Retention(RetentionPolicy.SOURCE) @Target({ElementType.RECORD_COMPONENT, ElementType.FIELD, ElementType.PARAMETER})
+                        public @interface UseDefault {}
                         """)
         );
     }
