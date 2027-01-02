@@ -36,7 +36,9 @@ public record CustomSize(String display) {
 
     public static @Nullable String resolve(ItemStack stack, @Nullable String fallback) {
         ItemStack effective = VisualItemAccessorKt.getVisualItem(stack);
-        if (effective == null) effective = stack;
+        if (effective == null) {
+            effective = stack;
+        }
 
         CustomSize size = effective.get(CustomDataComponents.CUSTOM_SIZE);
 

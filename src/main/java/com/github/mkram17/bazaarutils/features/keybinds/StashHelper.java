@@ -22,10 +22,11 @@ public class StashHelper extends BUKeybinding {
     protected void registerOnPressed(){
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             ticksBetweenPresses++;
-            if(!keyBinding.isDown()) {
+            if (!keyBinding.isDown()) {
                 return;
             }
-            if(ticksBetweenPresses > 10) {
+
+            if (ticksBetweenPresses > 10) {
                 ticksBetweenPresses = 0;
                 ScreenManager.closeScreen();
                 PlayerController.runCommand("pickupstash");

@@ -103,6 +103,7 @@ public final class SearchBookmarkWidget {
 
         text.append(Component.literal("\nInsta Buy: " + (instaBuy.isPresent() ? Util.getPrettyString(instaBuy.getAsDouble()) + " coins" : "N/A")).setStyle(style));
         text.append(Component.literal("\nInsta Sell: " + (instaSell.isPresent() ? Util.getPrettyString(instaSell.getAsDouble()) + " coins" : "N/A")).setStyle(style));
+
         return text;
     }
 
@@ -115,7 +116,6 @@ public final class SearchBookmarkWidget {
         PlayerController.playSound(ItemButton.DEFAULT_CLICK_SOUND);
 
         OptionalInt inventorySlot = BazaarInventoryLookup.findScreenSlotByProductId(bookmark.productId());
-
         if (inventorySlot.isPresent()) {
             ContainerManager.leftClick(inventorySlot.getAsInt());
             return;

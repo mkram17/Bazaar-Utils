@@ -56,6 +56,7 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
 
     public void start() {
         if (saved) return;
+
         altDown.set(false);
         previousModifyIndicator = BUConfig.MODIFY_INDICATOR;
         previousRestrictionDebug = RestrictionHelper.DEBUG_TOOLTIP.get();
@@ -74,7 +75,9 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
             if (!mock.isClosed()) {
                 mock.close();
             }
+
             close();
+
             throw failure;
         }
     }
@@ -93,6 +96,7 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
         if (RestrictionHelper.DEBUG_TOOLTIP.get() != enabled) {
             RestrictionHelper.DEBUG_TOOLTIP.toggle();
         }
+
         return this;
     }
 
@@ -100,6 +104,7 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
         if (OrderStatusHighlight.DEBUG_TOOLTIP.get() != enabled) {
             OrderStatusHighlight.DEBUG_TOOLTIP.toggle();
         }
+
         return this;
     }
 
@@ -125,9 +130,11 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
                 if (RestrictionHelper.DEBUG_TOOLTIP.get() != previousRestrictionDebug) {
                     RestrictionHelper.DEBUG_TOOLTIP.toggle();
                 }
+
                 if (OrderStatusHighlight.DEBUG_TOOLTIP.get() != previousOrderStatusDebug) {
                     OrderStatusHighlight.DEBUG_TOOLTIP.toggle();
                 }
+
                 saved = false;
             }
         } finally {

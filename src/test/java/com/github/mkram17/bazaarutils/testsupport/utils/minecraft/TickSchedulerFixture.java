@@ -50,6 +50,7 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
         if (tickSchedulerMock != null) {
             throw new IllegalStateException("TickSchedulerFixture is already started");
         }
+
         tasks.clear();
 
         MockedStatic<TickScheduler> mock;
@@ -69,6 +70,7 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
                         invocation.getArgument(1, Runnable.class),
                         "TickScheduler task action must not be null");
                 tasks.add(new Entry(ticks, action));
+
                 return null;
             });
             this.tickSchedulerMock = mock;
@@ -76,7 +78,9 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
             if (!mock.isClosed()) {
                 mock.close();
             }
+
             close();
+
             throw failure;
         }
     }
@@ -104,6 +108,7 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
         if (tasks.isEmpty()) {
             return this;
         }
+
         List<Runnable> due = null;
         Iterator<Entry> iterator = tasks.iterator();
         while (iterator.hasNext()) {
@@ -113,15 +118,18 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
                 if (due == null) {
                     due = new ArrayList<>();
                 }
+
                 due.add(entry.action);
                 iterator.remove();
             }
         }
+
         if (due != null) {
             for (Runnable action : due) {
                 action.run();
             }
         }
+
         return this;
     }
 
@@ -129,9 +137,11 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
         if (count < 0) {
             throw new IllegalArgumentException("Tick count must be non-negative: " + count);
         }
+
         for (int i = 0; i < count; i++) {
             tick();
         }
+
         return this;
     }
 
@@ -140,6 +150,7 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
         if (!tasks.isEmpty()) {
             tasks.removeFirst().action.run();
         }
+
         return this;
     }
 
@@ -155,8 +166,10 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
                         "TickSchedulerFixture.runAll() exceeded " + MAX_RUN_ALL_ITERATIONS
                                 + " tasks (possible infinite reschedule loop)");
             }
+
             tasks.removeFirst().action.run();
         }
+
         return this;
     }
 

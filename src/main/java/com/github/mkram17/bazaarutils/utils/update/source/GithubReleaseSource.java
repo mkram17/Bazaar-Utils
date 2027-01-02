@@ -64,8 +64,10 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
             if (!element.isJsonObject()) {
                 continue;
             }
+
             parseSingleRelease(element.getAsJsonObject(), releases);
         }
+
         return List.copyOf(releases);
     }
 
@@ -108,6 +110,7 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
             if (!assetElement.isJsonObject()) {
                 continue;
             }
+
             JsonObject asset = assetElement.getAsJsonObject();
             String assetName = getString(asset, "name");
             String downloadUrl = getString(asset, "browser_download_url");
@@ -147,16 +150,19 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
         if (rawDigest == null || rawDigest.isBlank()) {
             return null;
         }
+
         String trimmed = rawDigest.trim();
         String lower = trimmed.toLowerCase(Locale.ROOT);
         if (lower.startsWith("sha256:")) {
             String hex = trimmed.substring("sha256:".length()).trim();
             return hex.isEmpty() ? null : new UpdateRelease.Digest(UpdateRelease.Algorithm.SHA_256, hex);
         }
+
         if (lower.startsWith("sha512:")) {
             String hex = trimmed.substring("sha512:".length()).trim();
             return hex.isEmpty() ? null : new UpdateRelease.Digest(UpdateRelease.Algorithm.SHA_512, hex);
         }
+
         return null;
     }
 
@@ -164,6 +170,7 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
         if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) {
             return null;
         }
+
         return obj.get(key).getAsString();
     }
 

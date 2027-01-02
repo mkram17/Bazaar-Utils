@@ -28,7 +28,6 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
-
 @NullMarked
 @BazaarDataSource.Source
 public final class OrderFlippedDataSource implements BazaarDataSource {
@@ -150,7 +149,10 @@ public final class OrderFlippedDataSource implements BazaarDataSource {
         new UserOrderEvent.Flipped(delta.buyAfter(), inserted, key).post(BazaarUtils.EVENT_BUS);
 
         var fillEvent = delta.initialFillEvent(inserted, key);
-        if (fillEvent != null) fillEvent.post(BazaarUtils.EVENT_BUS);
+        if (fillEvent != null) {
+            fillEvent.post(BazaarUtils.EVENT_BUS);
+        }
+
         result.postInferredEvents();
 
         if (result.anyChanged()) {

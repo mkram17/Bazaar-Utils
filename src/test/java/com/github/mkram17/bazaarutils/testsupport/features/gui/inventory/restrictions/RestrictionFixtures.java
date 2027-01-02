@@ -70,6 +70,7 @@ public final class RestrictionFixtures {
         for (String line : lines) {
             lore.add(Component.literal(line));
         }
+
         return lore;
     }
 
@@ -96,6 +97,7 @@ public final class RestrictionFixtures {
             if (targets != null) {
                 control.setTargets(targets.clone());
             }
+
             return control;
         }
     }
@@ -119,6 +121,7 @@ public final class RestrictionFixtures {
             if (targets != null) {
                 control.setTargets(targets.clone());
             }
+
             return control;
         }
     }

@@ -107,6 +107,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
             List<OrderLimitEntry> next = new ArrayList<>(limits.size() + 1);
             next.addAll(limits);
             next.add(new OrderLimitEntry(cappedPrice, ZonedDateTime.now()));
+
             return next;
         });
     }
@@ -117,6 +118,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
             List<OrderLimitEntry> next = limits.stream()
                     .filter(entry -> !entry.time().isBefore(lastReset))
                     .toList();
+
             return next.size() == limits.size() ? limits : new ArrayList<>(next);
         });
     }

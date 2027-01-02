@@ -71,6 +71,7 @@ public final class BazaarLayouts {
                             "Duplicate ScreenLayout for " + type + ": " + previous + " and " + layout);
                 }
             }
+
             return Map.copyOf(map);
         }
     }

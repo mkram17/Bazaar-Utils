@@ -227,6 +227,7 @@ class PriceChartsTest {
         ContainerScreen screen = container.asContainerScreen();
         ScreenContext context = new ScreenContext(screen, BazaarScreenType.MAIN_PAGE);
         Slot slot = container.slot(screen, 0);
+
         return container.action(slot).screen(screen).context(context).click(action).pre();
     }
 }

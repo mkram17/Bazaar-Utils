@@ -66,7 +66,6 @@ public interface ScreenType extends Predicate<Screen> {
     static Predicate<Screen> hasTitle(String fragment, String... exclude) {
         return screen -> {
             String title = Util.removeFormatting(screen.getTitle().getString());
-
             if (!title.contains(fragment)) return false;
 
             for (String excluded : exclude) {

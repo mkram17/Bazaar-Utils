@@ -68,6 +68,7 @@ public enum NumberScale {
         double magnitude = Math.abs(value);
         if (magnitude >= BILLION.divisor) return BILLION;
         if (magnitude >= MILLION.divisor) return MILLION;
+
         return THOUSAND;
     }
 

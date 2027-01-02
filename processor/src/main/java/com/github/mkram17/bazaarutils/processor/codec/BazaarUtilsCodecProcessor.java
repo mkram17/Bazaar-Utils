@@ -118,6 +118,7 @@ public final class BazaarUtilsCodecProcessor extends AbstractProcessor {
 
         emitted = true;
         processAll(genCodecs, genDispatches, includedFields);
+
         return false;
     }
 

@@ -23,7 +23,9 @@ public class ToggleableFeaturePredicateProvider implements EventPredicateProvide
                         "@OnlyWhenEnabled predicate built outside of registration context on "
                                 + method.getDeclaringClass().getName() + "#" + method.getName()));
 
-        if (!(instance instanceof ToggleableFeature feature)) throw new IllegalStateException("@OnlyWhenEnabled on " + method.getDeclaringClass().getName() + "#" + method.getName() + " but instance does not implement ToggleableFeature");
+        if (!(instance instanceof ToggleableFeature feature)) {
+            throw new IllegalStateException("@OnlyWhenEnabled on " + method.getDeclaringClass().getName() + "#" + method.getName() + " but instance does not implement ToggleableFeature");
+        }
 
         return (event, context) -> feature.isEnabled();
     }

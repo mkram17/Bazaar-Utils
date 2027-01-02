@@ -142,16 +142,23 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
                         || downloadUrlElement == null || !downloadUrlElement.isJsonPrimitive()) {
                     throw new IOException("GitHub API response missing expected 'sha' or 'download_url' fields");
                 }
+
                 String latestSha = shaElement.getAsString();
                 String downloadUrl = downloadUrlElement.getAsString();
 
                 if (!latestSha.equals(currentSha)) {
-                    if (manual) PlayerChat.info("New resources found, downloading...");
+                    if (manual) {
+                        PlayerChat.info("New resources found, downloading...");
+                    }
+
                     LOG.info("Resource update available — downloading (sha={})", latestSha);
 
                     downloadAndReplace(downloadUrl, latestSha, manual);
                 } else {
-                    if (manual) PlayerChat.info("Resources are already up-to-date.");
+                    if (manual) {
+                        PlayerChat.info("Resources are already up-to-date.");
+                    }
+
                     LOG.debug("Resources up to date (sha={})", latestSha);
                 }
             } catch (InterruptedException interrupted) {
@@ -214,7 +221,10 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
             scheduleMetadataSave(latestSha);
             BazaarConversions.load(parsed);
 
-            if (manual) PlayerChat.info("Successfully updated Bazaar resources!");
+            if (manual) {
+                PlayerChat.info("Successfully updated Bazaar resources!");
+            }
+
             LOG.info("Resources updated successfully — sha={}", latestSha);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();

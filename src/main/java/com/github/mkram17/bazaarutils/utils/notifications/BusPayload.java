@@ -203,12 +203,14 @@ public sealed interface BusPayload extends Describable {
             if (stripped == null) {
                 return "";
             }
+
             String sanitized = StringUtil.filterText(stripped).strip();
             int start = 0;
             while (start < sanitized.length()
                     && (sanitized.charAt(start) == '/' || Character.isWhitespace(sanitized.charAt(start)))) {
                 start++;
             }
+
             return sanitized.substring(start).strip();
         }
     }

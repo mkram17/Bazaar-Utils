@@ -78,6 +78,7 @@ public interface BazaarUtilsCommand {
         for (BazaarUtilsCommand root : roots) {
             collect(root, all);
         }
+
         return List.copyOf(all);
     }
 

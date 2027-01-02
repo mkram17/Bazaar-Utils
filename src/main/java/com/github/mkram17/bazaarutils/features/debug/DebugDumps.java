@@ -418,7 +418,9 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         StringBuilder builder = new StringBuilder();
         for (String part : parts) {
             if (part.isEmpty()) continue;
-            if (!builder.isEmpty()) builder.append(' ');
+            if (!builder.isEmpty()) {
+                builder.append(' ');
+            }
 
             builder.append(Character.toUpperCase(part.charAt(0)));
 

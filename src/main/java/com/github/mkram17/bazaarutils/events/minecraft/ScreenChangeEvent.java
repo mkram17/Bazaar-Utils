@@ -13,7 +13,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
  * This event is triggered whenever the player transitions from one screen to another,
  * such as opening or closing a GUI, switching between different menus, or changing screens.
  * </p>
- * 
+ *
  * <p><strong>Usage Example:</strong></p>
  * <pre>
  * {@code
@@ -35,7 +35,7 @@ public abstract class ScreenChangeEvent extends SkyBlockEvent {
      */
     @Getter @Setter
     private @Nullable Screen oldScreen;
-    
+
     /**
      * The screen that is now being displayed.
      * May be null if the screen is being closed.

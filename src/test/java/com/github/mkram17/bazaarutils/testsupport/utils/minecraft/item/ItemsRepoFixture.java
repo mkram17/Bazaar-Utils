@@ -51,6 +51,7 @@ public final class ItemsRepoFixture implements AutoCloseable, BeforeEachCallback
 
     public void start() {
         if (repoMock != null) return;
+
         clear();
         MockedStatic<ItemsRepo> mock = Mockito.mockStatic(
                 ItemsRepo.class,
@@ -60,17 +61,22 @@ public final class ItemsRepoFixture implements AutoCloseable, BeforeEachCallback
             mock.when(() -> ItemsRepo.resolveTemplate(nullable(String.class))).thenAnswer(invocation -> {
                 String rawId = invocation.getArgument(0, String.class);
                 resolveTemplateCalls.add(rawId == null ? "<null>" : rawId);
+
                 return rawId == null ? null : templatesById.get(rawId);
             });
             mock.when(() -> ItemsRepo.resolve(anyString())).thenAnswer(invocation -> {
                 String rawId = invocation.getArgument(0, String.class);
                 resolveCalls.add(rawId);
                 ItemStackTemplate template = templatesById.get(rawId);
+
                 return template != null ? template.create() : null;
             });
         } catch (Throwable failure) {
             this.repoMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -106,6 +112,7 @@ public final class ItemsRepoFixture implements AutoCloseable, BeforeEachCallback
         if (repoMock == null) {
             throw new IllegalStateException("ItemsRepoFixture is not started");
         }
+
         return repoMock;
     }
 

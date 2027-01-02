@@ -370,7 +370,6 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                 O origin) {
             int targetClaimed = (int) Math.min(liveTarget.originalAmount(), (long) liveTarget.claimedAmount() + claimedVolume);
             int fillGap = Math.max(0, targetClaimed - liveTarget.filledAmount());
-
             if (fillGap > 0) {
                 int confirmedGap = Math.max(0, targetClaimed - liveTarget.progress().confirmedFilledAmount());
                 var filled = liveTarget.withConfirmedFill(confirmedGap, origin);
@@ -400,6 +399,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             }
 
             Order confirmed = liveTarget.confirmFill(origin);
+
             return OrderDelta.Update.claim(liveTarget, confirmed.withClaim(0, OrderProgress.ClaimDrain.FULL, origin));
         }
     }
@@ -419,6 +419,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         public boolean expectsRejection() {
             return rejectionHint != null;
         }
+
         @Override
         public boolean isTargetValid(Order live) {
             return live.isCancellable();
@@ -491,6 +492,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         public boolean expectsRejection() {
             return priceInput.expectsRejection();
         }
+
         @Override
         public boolean isTargetValid(Order live) {
             return live.isFlippable();

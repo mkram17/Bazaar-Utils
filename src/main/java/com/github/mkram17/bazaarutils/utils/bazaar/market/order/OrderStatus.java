@@ -60,7 +60,6 @@ public sealed interface OrderStatus extends Describable permits
         default FillState reconciledWith(OrderProgress priorProgress, OrderProgress nextProgress, int volume, long timestamp) {
             int currentTotal = priorProgress.filledAmount();
             int newTotal = nextProgress.filledAmount();
-
             if (newTotal == currentTotal) return this;
 
             if (newTotal > currentTotal) {

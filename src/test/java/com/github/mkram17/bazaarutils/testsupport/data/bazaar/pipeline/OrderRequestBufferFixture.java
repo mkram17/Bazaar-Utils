@@ -99,7 +99,10 @@ public final class OrderRequestBufferFixture implements AutoCloseable, BeforeEac
                     .thenAnswer(AdditionalAnswers.answer(this::abortByType));
         } catch (Throwable failure) {
             this.orderRequestApiMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -146,6 +149,7 @@ public final class OrderRequestBufferFixture implements AutoCloseable, BeforeEac
                         .isEmpty()) {
             return false;
         }
+
         return buffer.submit(key, request);
     }
 

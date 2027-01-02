@@ -108,6 +108,7 @@ class RestrictionControlTest {
                 assertTrue(control.appliesTo(RestrictionTarget.INSTANT_SELL));
                 assertTrue(control.appliesTo(RestrictionTarget.SELL_SACKS));
             }
+
             numeric.setTargets(new RestrictionTarget[]{RestrictionTarget.INSTANT_SELL});
             named.setTargets(new RestrictionTarget[]{RestrictionTarget.SELL_SACKS});
             assertTrue(numeric.appliesTo(RestrictionTarget.INSTANT_SELL));

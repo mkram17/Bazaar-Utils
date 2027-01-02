@@ -58,6 +58,7 @@ public record StoragePolicy(
                 if (maxEntries > Integer.MAX_VALUE) {
                     throw new IllegalArgumentException("Bounded retention maxEntries exceeds int range: " + maxEntries);
                 }
+
                 return (int) maxEntries;
             }
         }

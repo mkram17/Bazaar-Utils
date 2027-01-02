@@ -124,6 +124,7 @@ public interface NotificationBus<P extends BusPayload> {
             if (singleLine) {
                 cleaned = cleaned.replace('\r', ' ').replace('\n', ' ');
             }
+
             return cleaned;
         }
     }

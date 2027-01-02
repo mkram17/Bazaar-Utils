@@ -140,7 +140,9 @@ public class DataStorage<T> implements FlushableIO {
         try {
             var result = JsonIO.readAndMigrate(path, version, codec);
             DataStorage<T> storage = new DataStorage<>(version, codec, path, StoragePolicy.DEFAULT, result.value());
-            if (result.migrated()) storage.save();
+            if (result.migrated()) {
+                storage.save();
+            }
 
             LOG.debug("Loaded {} (v{})", DEFAULT_PATH.relativize(path), version);
 
@@ -227,6 +229,7 @@ public class DataStorage<T> implements FlushableIO {
                         e,
                         ErrorReport.create().field("path", path.getParent()));
             }
+
             LOG.debug("No existing data at {} — initialising defaults", path);
 
             return defaultData.get();

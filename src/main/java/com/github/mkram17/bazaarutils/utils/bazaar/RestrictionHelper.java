@@ -148,7 +148,9 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
         if (remaining <= 0) return Result.UNMODIFIED;
 
         return withMerger(lore, merger -> {
-            if (merger.canRead()) merger.copy(); // item name
+            if (merger.canRead()) {
+                merger.copy();
+            } // item name
 
             merger.add(withAtModificationIndicator(
                     Component.literal("Safety clicks remaining: " + remaining)
@@ -211,6 +213,7 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
         }
 
         message.append(" (Safety Clicks Left: ").append(remaining).append(")");
+
         return message.toString();
     }
 

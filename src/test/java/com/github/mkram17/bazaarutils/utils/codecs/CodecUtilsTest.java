@@ -171,6 +171,7 @@ class CodecUtilsTest {
                         if (value <= 0) {
                             throw new IllegalArgumentException("must be positive");
                         }
+
                         return value;
                     },
                     value -> value

@@ -143,6 +143,7 @@ public final class PriceLadder {
         Preconditions.checkArgument(count >= 1, "count must be at least 1: %s", count);
 
         var values = data.snapshot(type).tradable().valuesList();
+
         return values.subList(0, Math.min(count, values.size()));
     }
 
@@ -261,6 +262,7 @@ public final class PriceLadder {
             if (levelsConsumed == 0) {
                 bestPrice = price;
             }
+
             worstPrice = price;
             filled += take;
             totalCoins += take * price;

@@ -36,6 +36,7 @@ public final class NotificationAssertions {
                 expectedStatus,
                 outcome.status(),
                 () -> "Unexpected status for bus " + busType + " in trace: " + trace.describe());
+
         return outcome;
     }
 
@@ -51,6 +52,7 @@ public final class NotificationAssertions {
                 outcome.detail().contains(expectedDetailSubstring),
                 () -> "Expected detail containing '" + expectedDetailSubstring + "' for bus " + busType
                         + ", got '" + outcome.detail() + "'");
+
         return outcome;
     }
 

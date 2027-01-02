@@ -64,6 +64,7 @@ public final class UpdateHttpClient {
         if (current != null) {
             return current;
         }
+
         synchronized (this) {
             current = client;
             if (current == null) {
@@ -74,6 +75,7 @@ public final class UpdateHttpClient {
                         .build();
                 client = current;
             }
+
             return current;
         }
     }
@@ -98,6 +100,7 @@ public final class UpdateHttpClient {
                     if (status < 200 || status >= 300) {
                         throw new CompletionException(httpFailure(uri, response));
                     }
+
                     return response.body();
                 });
     }
@@ -122,13 +125,16 @@ public final class UpdateHttpClient {
                         } catch (IOException ignored) {
                             // Best-effort close.
                         }
+
                         throw new CompletionException(httpFailure(uri, response));
                     }
+
                     try {
                         Path parent = destination.getParent();
                         if (parent != null) {
                             Files.createDirectories(parent);
                         }
+
                         return streamToDisk(response.body(), destination, digestAlgorithm);
                     } catch (IOException exception) {
                         try {
@@ -136,6 +142,7 @@ public final class UpdateHttpClient {
                         } catch (IOException ignored) {
                             // Best-effort cleanup of partial download.
                         }
+
                         throw new CompletionException(exception);
                     }
                 });
@@ -160,6 +167,7 @@ public final class UpdateHttpClient {
         }
 
         String digestHex = digest != null ? HexFormat.of().formatHex(digest.digest()) : null;
+
         return new DownloadedFile(destination, totalBytes, digestHex);
     }
 
@@ -177,6 +185,7 @@ public final class UpdateHttpClient {
             String reset = response.headers().firstValue("x-ratelimit-reset").orElse("unknown");
             return new IOException("HTTP " + status + " rate limit exceeded for " + uri + " (reset=" + reset + ")");
         }
+
         return new IOException("HTTP " + status + " fetching " + uri);
     }
 

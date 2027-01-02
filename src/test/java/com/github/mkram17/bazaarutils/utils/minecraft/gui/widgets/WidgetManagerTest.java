@@ -147,6 +147,7 @@ class WidgetManagerTest {
             children.remove(inv.getArgument(0, GuiEventListener.class));
             return null;
         }).when(accessor).bazaarutils$removeWidget(Mockito.any());
+
         return screen;
     }
 }

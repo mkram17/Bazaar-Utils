@@ -63,6 +63,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void start() {
         if (engineMock != null) return;
+
         clear();
         MockedStatic<NotificationEngine> mock = Mockito.mockStatic(
                 NotificationEngine.class,
@@ -78,6 +79,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
                 if (delegate != null) {
                     delegate.submit(subject, route, renderer);
                 }
+
                 return null;
             });
             mock.when(() -> NotificationEngine.evict(any(), any(), any())).thenAnswer(invocation -> {
@@ -89,6 +91,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
                 if (delegate != null) {
                     delegate.evict(subjectType, entityKey, topicFilter);
                 }
+
                 return null;
             });
             mock.when(() -> NotificationEngine.evict(any(), any(), any(), any())).thenAnswer(invocation -> {
@@ -101,6 +104,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
                 if (delegate != null) {
                     delegate.evict(subjectType, entityKey, routeKeyFilter, topicFilter);
                 }
+
                 return null;
             });
             mock.when(NotificationEngine::flushAll).thenAnswer(invocation -> {
@@ -108,11 +112,15 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
                 if (delegate != null) {
                     delegate.flushAll();
                 }
+
                 return null;
             });
         } catch (Throwable failure) {
             this.engineMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -146,6 +154,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
         if (engineMock == null) {
             throw new IllegalStateException("NotificationEngineFixture is not started");
         }
+
         return engineMock;
     }
 

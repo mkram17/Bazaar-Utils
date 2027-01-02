@@ -95,13 +95,17 @@ public final class OrdersPageGrid {
         int sellCount = 0;
         for (Order order : activeOrders) {
             if (!isLayoutAnchored(order) || order.id().equals(target.id())) continue;
-            if (order.isSellOffer()) sellCount++;
+            if (order.isSellOffer()) {
+                sellCount++;
+            }
+
             if (order.side() == target.side() && BY_DISPLAY_ORDER.compare(order, target) < 0) {
                 sameSideAhead++;
             }
         }
 
         int sideOffset = target.isBuyOrder() ? sellRowsFor(sellCount) * COLS : 0;
+
         return sideOffset + sameSideAhead;
     }
 
@@ -156,8 +160,12 @@ public final class OrdersPageGrid {
 
         for (Order order : orders) {
             if (!isLayoutAnchored(order)) continue;
-            if (order.isSellOffer()) sells.add(order);
-            else buys.add(order);
+            if (order.isSellOffer()) {
+                sells.add(order);
+            }
+            else {
+                buys.add(order);
+            }
         }
 
         sells.sort(BY_DISPLAY_ORDER);
@@ -173,6 +181,7 @@ public final class OrdersPageGrid {
 
             computedById.put(sells.get(i).id(), pos);
         }
+
         for (int i = 0; i < buys.size(); i++) {
             int logical = buyOffset + i;
 
@@ -193,7 +202,6 @@ public final class OrdersPageGrid {
             }
 
             OrderSlotPosition computed = computedById.getOrDefault(order.id(), OrderSlotPosition.Unknown.INSTANCE);
-
             if (!computed.equals(order.slotPosition())) {
                 movedCount++;
 
@@ -228,7 +236,10 @@ public final class OrdersPageGrid {
             int slot = slotOpt.getAsInt();
             Order previous = map.put(slot, order);
             if (previous != null) {
-                if (collisions == null) collisions = new ArrayList<>();
+                if (collisions == null) {
+                    collisions = new ArrayList<>();
+                }
+
                 collisions.add(new SlotCollision(slot, previous, order));
             }
         }
@@ -305,7 +316,6 @@ public final class OrdersPageGrid {
                 .count();
 
         int logicalPos = sideOffset + intraSideAhead;
-
         if (logicalPos >= sideCapacity) {
             return new OrderSlotPosition.OffScreen(logicalPos);
         }

@@ -210,6 +210,7 @@ class SlotAddressAndTargetTest {
                 assertEquals(expectedSlot, orderGrid.toScreenSlot(logical));
                 assertEquals(logical, orderGrid.toLogicalIndex(expectedSlot, containerSize).orElseThrow());
             }
+
             assertTrue(orderGrid.toLogicalIndex(0, containerSize).isEmpty());
             assertTrue(orderGrid.toLogicalIndex(containerSize - 1, containerSize).isEmpty());
             assertThrows(IllegalArgumentException.class, () -> orderGrid.toScreenSlot(-1));

@@ -95,6 +95,7 @@ public interface Generation {
     default Generation and(Generation other) {
         if (this == ConstantGeneration.INSTANCE) return other;
         if (other == ConstantGeneration.INSTANCE) return this;
+
         return CompositeGeneration.combine(this, other);
     }
 
@@ -219,6 +220,7 @@ final class MemoizedSupplier<T extends @Nullable Object> implements Supplier<T> 
         T computed = supplier.get();
         this.stamp = nextStamp;
         this.value = computed;
+
         return computed;
     }
 }

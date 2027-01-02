@@ -86,6 +86,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
         } catch (IOException exception) {
             throw new UncheckedIOException("Failed to create temp config directory", exception);
         }
+
         this.tempConfigDir = createdTempConfigDir;
         this.gameDir.set(Optional.of(createdTempConfigDir));
         this.modConfigDir.set(createdTempConfigDir.resolve(BazaarUtils.MOD_ID));
@@ -146,12 +147,14 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
     public @NotNull FabricRuntimeFixture setGameDir(@NotNull Optional<Path> gameDir) {
         requireTempConfigDir();
         this.gameDir.set(gameDir);
+
         return this;
     }
 
     public @NotNull FabricRuntimeFixture setModConfigDir(@NotNull Path modConfigDir) {
         requireTempConfigDir();
         this.modConfigDir.set(modConfigDir);
+
         return this;
     }
 
@@ -170,6 +173,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
     @Override
     public void close() {
         if (!active && tempConfigDir == null && fabricLoaderMock == null && environmentMock == null) return;
+
         active = false;
 
         MockedStatic<FabricEnvironment> activeEnvMock = environmentMock;
@@ -191,9 +195,11 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
                 } else {
                     System.setProperty(SBAPI_PROPERTY_PATH_KEY, previousSbapiPropertyPath);
                 }
+
                 previousSbapiPropertyPath = null;
                 sbapiPropertyPathOverridden = false;
             }
+
             deleteRecursively(dirToDelete);
         }
     }
@@ -204,6 +210,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
         if (tempConfigDir == null) {
             throw new IllegalStateException("FabricRuntimeFixture is not started");
         }
+
         return tempConfigDir;
     }
 
@@ -226,6 +233,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
             @SuppressWarnings("unused")
             McClient initialized = McClient.INSTANCE;
         }
+
         mcClientBootstrapped = true;
     }
 
@@ -237,6 +245,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
      */
     private static void bootstrapBazaarUtilsOnce() {
         if (bazaarUtilsBootstrapped) return;
+
         ResourcefulConfig mockConfig = Mockito.mock(ResourcefulConfig.class);
         EventBus delegatingBus = TestEventBusFixture.delegatingBus();
         try (MockedStatic<ConfigUtil> configMock = Mockito.mockStatic(
@@ -257,6 +266,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
             @SuppressWarnings("unused")
             ResourcefulConfig initialized = BazaarUtils.CONFIG;
         }
+
         bazaarUtilsBootstrapped = true;
     }
 

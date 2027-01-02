@@ -20,7 +20,7 @@ import java.util.function.Predicate;
 @NullMarked
 public enum BazaarScreenType implements ScreenType {
 
-    // ── Eager structural placeholders ─────────────────
+    // ── Eager structural placeholders ────────────────────────────────────────
 
     /**
      * All screens carrying Hypixel's " ➜ " breadcrumb: main page, search,
@@ -109,7 +109,7 @@ public enum BazaarScreenType implements ScreenType {
                     .and(ScreenType.hasTitle("Instasell Ignore List"))
     ),
 
-    // ── Instant transactions confirmations ──────────────────────────────────────────────────────
+    // ── Instant transactions confirmations ───────────────────────────────────
 
     INSTANT_SELL_PRODUCT_CONFIRMATION(
             BazaarScreenType.INSTANT_SELL_PRODUCT_CONFIRMATION_PAGE,
@@ -168,7 +168,7 @@ public enum BazaarScreenType implements ScreenType {
                     .and(ScreenType.hasSlot(InstantLayouts.Sell.SELL_WHOLE_INVENTORY))
     ),
 
-    // ── Buy order flow ────────────────────────────────────────────────────────────
+    // ── Buy order flow ───────────────────────────────────────────────────────
 
     BUY_ORDER_AMOUNT(
             ScreenType.named("BUY_ORDER_AMOUNT", ScreenType.isContainer())
@@ -196,7 +196,7 @@ public enum BazaarScreenType implements ScreenType {
                     .and(ScreenType.hasTitle("Confirm Buy Order"))
     ),
 
-    // ── Sell offer flow ───────────────────────────────────────────────────────────
+    // ── Sell offer flow ──────────────────────────────────────────────────────
 
     SELL_OFFER_AMOUNT(
             ScreenType.named("SELL_OFFER_AMOUNT", ScreenType.isContainer())
@@ -223,7 +223,7 @@ public enum BazaarScreenType implements ScreenType {
                     .and(ScreenType.hasTitle("Confirm Sell Offer"))
     ),
 
-    // ── Order management ──────────────────────────────────────────────────────────
+    // ── Order management ─────────────────────────────────────────────────────
 
     ORDERS_PAGE(
             ScreenType.named("ORDERS_PAGE", ScreenType.isContainer())

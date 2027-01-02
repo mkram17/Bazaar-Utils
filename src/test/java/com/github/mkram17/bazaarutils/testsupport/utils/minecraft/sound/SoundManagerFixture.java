@@ -80,6 +80,7 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
 
     public void start() {
         if (soundManager != null) return;
+
         available = List.of();
         eventsById.clear();
         clearRecorded();
@@ -93,6 +94,7 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
             if (instance != null) {
                 playedSounds.add(instance);
             }
+
             return SoundEngine.PlayResult.STARTED;
         });
         lenient().doAnswer(invocation -> {
@@ -100,6 +102,7 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
             if (instance != null) {
                 stoppedSounds.add(instance);
             }
+
             return null;
         }).when(manager).stop(any(SoundInstance.class));
 
@@ -107,9 +110,11 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
             if (!borrowedClientFixture.isStarted()) {
                 borrowedClientFixture.start();
             }
+
             borrowedClientFixture.withSoundManager(manager);
             this.client = borrowedClientFixture.client();
             this.soundManager = manager;
+
             return;
         }
 
@@ -134,6 +139,7 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
         if (client == null) {
             throw new IllegalStateException("SoundManagerFixture is not started");
         }
+
         return client;
     }
 
@@ -141,6 +147,7 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
         if (soundManager == null) {
             throw new IllegalStateException("SoundManagerFixture is not started");
         }
+
         return soundManager;
     }
 
@@ -165,6 +172,7 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
         } else {
             eventsById.put(id, events);
         }
+
         return this;
     }
 
@@ -172,6 +180,7 @@ public final class SoundManagerFixture implements AutoCloseable, BeforeEachCallb
         WeighedSoundEvents weighed = mock(WeighedSoundEvents.class);
         lenient().when(weighed.getSubtitle()).thenReturn(subtitle);
         eventsById.put(id, weighed);
+
         return weighed;
     }
 

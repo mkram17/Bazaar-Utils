@@ -62,6 +62,7 @@ public record DebugDumpTopic(
     public String leaf() {
         String path = id.getPath();
         int slash = path.lastIndexOf('/');
+
         return slash >= 0 ? path.substring(slash + 1) : path;
     }
 

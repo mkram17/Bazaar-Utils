@@ -112,6 +112,7 @@ class StackStateCacheTest {
                 assertEquals(Optional.empty(), cache.peek(candidate));
                 assertDoesNotThrow(() -> cache.invalidate(candidate));
             }
+
             assertEquals(0, calls.get());
         }
 
@@ -224,6 +225,7 @@ class StackStateCacheTest {
                 if (run == 1) {
                     counter.bump();
                 }
+
                 return Optional.of("v" + run);
             }));
             assertEquals(1, calls.get());

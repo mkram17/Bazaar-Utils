@@ -84,6 +84,7 @@ class PagedProfileStorageTest {
         for (Path path : pathsToClean) {
             deleteRecursively(path);
         }
+
         pathsToClean.clear();
     }
 
@@ -248,6 +249,7 @@ class PagedProfileStorageTest {
             Mockito.doAnswer(inv -> {
                 if (reject.get()) throw new RejectedExecutionException("pool closed");
                 inv.getArgument(0, Runnable.class).run();
+
                 return null;
             }).when(switchable).execute(Mockito.any(Runnable.class));
             Mockito.when(BazaarUtilsWorkerExecutor.io()).thenReturn(switchable);
@@ -417,6 +419,7 @@ class PagedProfileStorageTest {
     private ProfileIdentity newIdentity(String profileName) {
         UUID playerUuid = UUID.randomUUID();
         pathsToClean.add(DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()));
+
         return new ProfileIdentity(playerUuid, profileName);
     }
 

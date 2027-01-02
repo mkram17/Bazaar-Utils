@@ -30,9 +30,9 @@ public final class BazaarInventoryLookup {
         var client = Minecraft.getInstance();
         var player = client.player;
         if (player == null) return OptionalInt.empty();
+
         int containerSize = screen.getMenu().getContainer().getContainerSize();
         List<ItemStack> mainStacks = player.getInventory().getNonEquipmentItems();
-
         for (int i = 0; i < mainStacks.size(); i++) {
             ItemStack stack = mainStacks.get(i);
 

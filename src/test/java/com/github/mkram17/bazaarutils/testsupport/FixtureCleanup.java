@@ -16,6 +16,7 @@ public final class FixtureCleanup {
         for (AutoCloseable closeable : closeables) {
             if (closeable == null) continue;
             if (closeable instanceof ScopedMock scopedMock && scopedMock.isClosed()) continue;
+
             try {
                 closeable.close();
             } catch (Throwable failure) {
@@ -30,9 +31,11 @@ public final class FixtureCleanup {
         if (primary instanceof RuntimeException runtimeException) {
             throw runtimeException;
         }
+
         if (primary instanceof Error error) {
             throw error;
         }
+
         if (primary != null) {
             throw new IllegalStateException("Failed to close test fixture resource", primary);
         }

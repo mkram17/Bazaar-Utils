@@ -85,6 +85,7 @@ public class ScreenManager implements OnModuleInit {
         if (current == null) {
             current = new ScreenManager();
         }
+
         return current;
     }
 
@@ -106,7 +107,9 @@ public class ScreenManager implements OnModuleInit {
             try {
                 if (!type.test(screen)) continue;
                 if (type instanceof BazaarScreenType bst && bst.isEager()) {
-                    if (fallback == null) fallback = type;
+                    if (fallback == null) {
+                        fallback = type;
+                    }
                 } else {
                     return Optional.of(type);
                 }
@@ -145,6 +148,7 @@ public class ScreenManager implements OnModuleInit {
                 this.lastClosed = this.find(prev).orElse(null);
                 this.history.clear(); // context is gone, currentOrNull() now returns null
             }
+
             this.logHistory("CLOSE");
 
             return;
@@ -156,6 +160,7 @@ public class ScreenManager implements OnModuleInit {
             this.history.clear();
             this.logHistory("CLEAR");
         }
+
         this.expectingServerFollowUp = false;
         this.lastClosed = null;
 
@@ -186,8 +191,9 @@ public class ScreenManager implements OnModuleInit {
 
         AbstractContainerScreen<ChestMenu> screen = event.getScreen();
         ScreenType resolved = event.getType().orElse(null);
-
-        if (resolved instanceof BazaarScreenType bst && bst.isEager()) resolved = null;
+        if (resolved instanceof BazaarScreenType bst && bst.isEager()) {
+            resolved = null;
+        }
 
         int index = this.indexOf(screen);
         if (index < 0) return;
@@ -295,7 +301,6 @@ public class ScreenManager implements OnModuleInit {
 
         for (int i = 0; i < history.size(); i++) {
             ScreenContext ctx = history.get(i);
-
             if (ctx != null && ctx.screen() == screen) return i;
         }
 
@@ -304,7 +309,6 @@ public class ScreenManager implements OnModuleInit {
 
     public static <T extends AbstractContainerMenu> Optional<T> getMenu(Class<T> type) {
         Minecraft client = Minecraft.getInstance();
-
         if (client == null || client.player == null) {
             return Optional.empty();
         }
@@ -351,7 +355,6 @@ public class ScreenManager implements OnModuleInit {
     private static void doCloseScreen() {
         try {
             Minecraft client = Minecraft.getInstance();
-
             if (client.player == null) {
                 LOG.warn("Player is null, cannot close screen");
 

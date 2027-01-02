@@ -232,6 +232,7 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
                 asks30.add(BookFixtures.apiLevel(10.0 + index, 50L, 1, baseTs));
                 bids30.add(BookFixtures.apiLevel(40.0 - index, 50L, 1, baseTs));
             }
+
             asks30.add(BookFixtures.apiLevel(40.0, 50L, 1, baseTs));
             bids30.add(BookFixtures.apiLevel(10.0, 50L, 1, baseTs));
 

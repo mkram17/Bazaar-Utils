@@ -48,6 +48,7 @@ public record CapturedDump(
         if (singleLine.length() <= MAX_SUMMARY_LENGTH) {
             return singleLine;
         }
+
         return singleLine.substring(0, MAX_SUMMARY_LENGTH - 1) + "…";
     }
 

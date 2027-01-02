@@ -109,7 +109,10 @@ public final class StubModifier implements AbstractItemModifier {
 
     @Override
     public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        if (onApply != null) onApply.accept(stack);
+        if (onApply != null) {
+            onApply.accept(stack);
+        }
+
         return applies;
     }
 

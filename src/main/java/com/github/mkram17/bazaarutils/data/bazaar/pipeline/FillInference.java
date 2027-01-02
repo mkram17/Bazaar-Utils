@@ -117,6 +117,7 @@ public final class FillInference {
 
             outcomesByProduct.merge(productId, outcome, BookMutation.MutationOutcome::merge);
         }
+
         if (outcomesByProduct.isEmpty()) return Result.empty();
 
         Map<UUID, ProfileKey> ownerOf = new HashMap<>();
@@ -130,6 +131,7 @@ public final class FillInference {
         for (var entry : outcomesByProduct.entrySet()) {
             allInferences.addAll(inferProduct(ordersByProduct.get(entry.getKey()), eligibility, entry.getValue(), origin));
         }
+
         if (allInferences.isEmpty()) return Result.empty();
 
         ImmutableListMultimap<ProfileKey, InferredFill> byOwner =
@@ -159,6 +161,7 @@ public final class FillInference {
             BazaarDataOrigin.UserPositionEvent origin, UserOrdersStorage.StorageOp operation) {
         List<Order> primary = UserOrdersStorage.apply(key, operation);
         OrderResolutionAudit.Batch auditBatch = OrderResolutionAudit.newBatch();
+
         return new ApplyResult(primary, settle(outcomes, origin, Eligibility.SESSION, auditBatch));
     }
 
@@ -236,7 +239,6 @@ public final class FillInference {
         }
 
         var eligible = eligibility.filter(productOrders, book, outcome, origin);
-
         if (eligible.isEmpty()) {
             if (!productOrders.isEmpty()) {
                 LOG.trace("Fill inference skipped for {} — every candidate order filtered out before grouping",
@@ -271,6 +273,7 @@ public final class FillInference {
                             origin.sourceLabel(), level.origin().sourceLabel());
                     yield List.of();
                 }
+
                 yield inferVolumeDelta(group, sorted, level, attributed);
             }
             case LevelObservation.ProvenAbsent _ -> inferVanished(group, sorted, attributed);
@@ -412,6 +415,7 @@ public final class FillInference {
                     if (liveDelta <= 0) return order;
 
                     liveBefore.put(order.id(), order);
+
                     return order.withEstimatedFill(liveDelta, origin);
                 })
                 .collect(Collectors.toCollection(ArrayList::new));

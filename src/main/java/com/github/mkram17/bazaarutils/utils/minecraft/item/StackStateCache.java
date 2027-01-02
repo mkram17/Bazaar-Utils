@@ -64,6 +64,7 @@ public final class StackStateCache<T> {
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.apply(stack));
         cache.put(stack, new Entry<>(stamp, resolved));
+
         return resolved;
     }
 
@@ -78,6 +79,7 @@ public final class StackStateCache<T> {
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.apply(stack, context));
         cache.put(stack, new Entry<>(stamp, resolved));
+
         return resolved;
     }
 
@@ -92,6 +94,7 @@ public final class StackStateCache<T> {
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.get());
         cache.put(stack, new Entry<>(stamp, resolved));
+
         return resolved;
     }
 
@@ -107,6 +110,7 @@ public final class StackStateCache<T> {
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.apply(stack, previous));
         cache.put(stack, new Entry<>(stamp, resolved));
+
         return resolved;
     }
 
@@ -122,6 +126,7 @@ public final class StackStateCache<T> {
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.resolve(stack, context, previous));
         cache.put(stack, new Entry<>(stamp, resolved));
+
         return resolved;
     }
 
@@ -129,6 +134,7 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
+
         return cached != null && generation.isCurrent(cached.stamp())
                 ? cached.value()
                 : Optional.empty();
@@ -138,6 +144,7 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return false;
 
         Entry<T> cached = cache.get(stack);
+
         return cached != null && generation.isCurrent(cached.stamp());
     }
 

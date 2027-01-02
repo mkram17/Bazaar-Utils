@@ -38,9 +38,11 @@ public record SlotRegion(
             throw new IllegalArgumentException(
                     "Invalid column bounds [" + startCol + ", " + endColInclusive + "]");
         }
+
         if (startRow < 0) {
             throw new IllegalArgumentException("startRow must be >= 0: " + startRow);
         }
+
         if (tailRelativeEndRow) {
             if (endRowInclusive < 0) {
                 throw new IllegalArgumentException("tail-relative endRow offset must be >= 0: " + endRowInclusive);

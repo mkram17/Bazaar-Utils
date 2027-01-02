@@ -194,6 +194,7 @@ public final class NotificationsConfig {
         for (NotificationBusType muted : MUTED_CHANNELS) {
             if (muted == target) return true;
         }
+
         return false;
     }
 
@@ -201,9 +202,11 @@ public final class NotificationsConfig {
         if (!BATCHING_ENABLED) {
             return NotificationRoute.BatchPolicy.immediate();
         }
+
         int safeWindowMs = Math.max(100, BATCH_WINDOW_MS);
         int safeMaxWaitMs = Math.max(safeWindowMs, BATCH_MAX_WAIT_MS);
         int safeMaxBatch = Math.max(2, BATCH_MAX_SIZE);
+
         return NotificationRoute.BatchPolicy.windowed(
                 Duration.ofMillis(safeWindowMs),
                 Duration.ofMillis(safeMaxWaitMs),

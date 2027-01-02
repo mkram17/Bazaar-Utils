@@ -191,6 +191,7 @@ public final class OrderResolutionAudit {
             if (order != null) {
                 item.field("order", order.debugHeader()).embed(order);
             }
+
             if (secondaryOrder != null) {
                 item.section("newSell", section ->
                         section.field("order", secondaryOrder.debugHeader()).embed(secondaryOrder));

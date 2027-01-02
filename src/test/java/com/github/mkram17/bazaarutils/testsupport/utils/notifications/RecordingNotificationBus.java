@@ -66,6 +66,7 @@ public final class RecordingNotificationBus<P extends BusPayload> implements Not
         if (failureSupplier != null) {
             throw failureSupplier.get();
         }
+
         deliveries.add(new Delivery<>(subject, payload));
     }
 

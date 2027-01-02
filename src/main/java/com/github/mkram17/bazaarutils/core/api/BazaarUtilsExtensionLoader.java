@@ -104,11 +104,13 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
                     } else {
                         clientReadyCallbacks.addAll(stagedReadyCallbacks);
                     }
+
                     if (clientStopping) {
                         immediateStoppingCallbacks = List.copyOf(stagedStoppingCallbacks).reversed();
                     } else {
                         clientStoppingCallbacks.addAll(stagedStoppingCallbacks);
                     }
+
                     stagedReadyCallbacks.clear();
                     stagedStoppingCallbacks.clear();
                 }
@@ -116,6 +118,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
                 if (!immediateReadyCallbacks.isEmpty()) {
                     runCallbacks(immediateReadyCallbacks, "onClientReady");
                 }
+
                 if (!immediateStoppingCallbacks.isEmpty()) {
                     runCallbacks(immediateStoppingCallbacks, "onClientStopping");
                 }
@@ -128,6 +131,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
                     stagedReadyCallbacks.clear();
                     stagedStoppingCallbacks.clear();
                 }
+
                 statuses.put(statusKey, new ExtensionStatus.Failed(entry.modId(), "register", formatReason(failure)));
                 LOG.error("Extension '{}' ({}) failed during onRegister", entry.modId(), className, failure);
             }
@@ -257,6 +261,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
                         }
                     }
                 }
+
                 if (runImmediately) {
                     runCallbacks(List.of(callback), hookName);
                 }

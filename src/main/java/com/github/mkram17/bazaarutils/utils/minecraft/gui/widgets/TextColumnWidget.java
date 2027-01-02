@@ -74,10 +74,12 @@ public class TextColumnWidget extends AbstractWidget implements BazaarUtilsWidge
             if (nextSource == source && nextFont == font) {
                 return this;
             }
+
             int[] measured = new int[nextSource.size()];
             for (int i = 0; i < nextSource.size(); i++) {
                 measured[i] = nextFont.width(nextSource.get(i));
             }
+
             return new CachedWidths(nextSource, nextFont, measured);
         }
     }

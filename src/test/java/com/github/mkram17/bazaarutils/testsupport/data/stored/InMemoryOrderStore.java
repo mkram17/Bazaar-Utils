@@ -76,7 +76,10 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
                     .thenAnswer(AdditionalAnswers.answer(Order::findById));
         } catch (Throwable failure) {
             this.userOrdersMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -89,6 +92,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
     public @NotNull InMemoryOrderStore seed(@NotNull ProfileKey key, @NotNull List<Order> orders) {
         ordersByProfile.put(key, List.copyOf(orders));
         generation.bump();
+
         return this;
     }
 
@@ -99,6 +103,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
     public @NotNull InMemoryOrderStore clear() {
         ordersByProfile.clear();
         generation.bump();
+
         return this;
     }
 
@@ -135,6 +140,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
     private @NotNull Map<ProfileKey, List<Order>> snapshotAllKnown() {
         Map<ProfileKey, List<Order>> snapshot = new LinkedHashMap<>();
         ordersByProfile.forEach((profileKey, list) -> snapshot.put(profileKey, List.copyOf(list)));
+
         return Collections.unmodifiableMap(snapshot);
     }
 
@@ -147,6 +153,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
         List<Order> filtered = List.copyOf(transformed.stream().filter(Order::isActionable).toList());
         ordersByProfile.put(key, filtered);
         generation.bump();
+
         return filtered;
     }
 }

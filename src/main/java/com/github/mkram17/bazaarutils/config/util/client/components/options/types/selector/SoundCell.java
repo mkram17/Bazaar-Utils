@@ -118,8 +118,10 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
                 if (sound.subtitle() != null) {
                     tooltip.add(sound.subtitle().copy().withColor(UIConstants.TEXT_PARAGRAPH));
                 }
+
                 graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
             }
+
             this.applyCursor(graphics);
         }
     }

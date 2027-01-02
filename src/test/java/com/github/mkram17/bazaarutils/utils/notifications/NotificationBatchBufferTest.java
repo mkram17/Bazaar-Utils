@@ -39,6 +39,7 @@ class NotificationBatchBufferTest {
         if (route.isBusEnabled(NotificationBusType.CHAT)) {
             builder.put(new BusPayload.Chat(Component.literal("batch=" + subjects.size())));
         }
+
         return builder.build();
     };
 

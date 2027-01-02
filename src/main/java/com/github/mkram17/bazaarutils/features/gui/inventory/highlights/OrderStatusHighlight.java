@@ -99,6 +99,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     ) {
         var entry = resolve(stack, slot).orElse(null);
         if (entry == null) return Result.UNMODIFIED;
+
         var highlight = entry.highlight().orElse(null);
         if (highlight == null) return Result.UNMODIFIED;
 
@@ -129,6 +130,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context) {
         var entry = resolve(stack, slot).orElse(null);
         if (entry == null) return Result.UNMODIFIED;
+
         var order = entry.order();
 
         boolean expanded = DebuggableItemModifier.isAltDown();
@@ -183,6 +185,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         if (!OrdersPageLayout.ORDER_GRID.contains(slot.getContainerSlot(), slot.container.getContainerSize())) {
             return Optional.empty();
         }
+
         Order order = RenderedOrdersAPI.get(slot.getContainerSlot());
         if (order == null) return Optional.empty();
 

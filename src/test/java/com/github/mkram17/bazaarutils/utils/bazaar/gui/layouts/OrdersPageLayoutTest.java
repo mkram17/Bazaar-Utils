@@ -141,6 +141,7 @@ class OrdersPageLayoutTest {
             for (int index = 0; index < sellCount; index++) {
                 active.add(OrderFixtures.sellOrder("ENCHANTED_COAL", 10.0, 64, 1_000L + index));
             }
+
             Order buy = OrderFixtures.buyOrder("BOOSTER_COOKIE", 100.0, 1, 2_000L);
             active.add(buy);
 
@@ -161,6 +162,7 @@ class OrdersPageLayoutTest {
             for (int index = 0; index < 22; index++) {
                 active.add(OrderFixtures.sellOrder("ENCHANTED_COAL", 10.0, 64, 1_000L + index));
             }
+
             Order lastSell = active.get(21);
             Order buy = OrderFixtures.buyOrder("BOOSTER_COOKIE", 100.0, 1, 5_000L);
             active.add(buy);

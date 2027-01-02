@@ -215,7 +215,6 @@ public final class PageOrderParser {
             String plain = Util.stripFormatCodes(line.getString()).trim();
             plainLore.add(plain);
             Matcher matcher;
-
             if (totalStr == null && (matcher = AMOUNT_PATTERN.matcher(plain)).find()) {
                 totalStr = matcher.group("amount");
             } else if (filledStr == null && (matcher = FILLED_PATTERN.matcher(plain)).find()) {
@@ -333,6 +332,7 @@ public final class PageOrderParser {
                 LOG.debug("Slot#{} {} — discarding inconsistent 100%! order with 0 claimable (claimStr='{}' lore={})",
                         item.slotIndex(), productName, claimStr, plainLore);
             }
+
             return null;
         }
 
@@ -415,7 +415,6 @@ public final class PageOrderParser {
 
             Matcher entryMatcher = FILL_CONTRIBUTION_ENTRY_PATTERN.matcher(plain);
             boolean isEntry = entryMatcher.find();
-
             if (isEntry && contributions.size() < MAX_VISIBLE_CONTRIBUTORS) {
                 int amount = LoreParser.parseInt(entryMatcher.group("amount"));
                 String label = entryMatcher.group("username").trim();
@@ -434,6 +433,7 @@ public final class PageOrderParser {
             if (unrecognizedBullet) {
                 LOG.debug("parseContributors: unrecognized bullet line '{}'", plain);
             }
+
             truncated = isEntry
                     || FILL_CONTRIBUTIONS_TRUNCATED_PATTERN.matcher(plain).find()
                     || unrecognizedBullet;

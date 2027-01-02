@@ -52,6 +52,7 @@ public record ToastCue(
                 return live;
             }
         }
+
         return title;
     }
 
@@ -68,6 +69,7 @@ public record ToastCue(
                 return Optional.of(live);
             }
         }
+
         return Optional.ofNullable(body);
     }
 
@@ -106,6 +108,7 @@ public record ToastCue(
         if (this.playVanillaSound == playVanillaSound) {
             return this;
         }
+
         return new ToastCue(title, liveTitle, body, liveBody, icon, badgeIcon, progress, theme, duration, playVanillaSound, token, resetTimerOnUpdate, merger);
     }
 
@@ -124,6 +127,7 @@ public record ToastCue(
         if (merger != null && incoming instanceof ToastCue other) {
             return Optional.ofNullable(merger.apply(this, other));
         }
+
         return Optional.empty();
     }
 
@@ -237,6 +241,7 @@ public record ToastCue(
         public Builder coalesce(Object token, BinaryOperator<ToastCue> merger) {
             this.token = token;
             this.merger = merger;
+
             return this;
         }
 

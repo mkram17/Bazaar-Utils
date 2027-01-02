@@ -73,24 +73,40 @@ public interface ToastHolder extends Describable {
         if (this.playVanillaSound() == playVanillaSound) {
             return this;
         }
+
         ToastHolder delegate = this;
+
         return new ToastHolder() {
             @Override public Component getTitle() { return delegate.getTitle(); }
+
             @Override public Component getTitle(long elapsedMs) { return delegate.getTitle(elapsedMs); }
+
             @Override public Optional<Component> getBody() { return delegate.getBody(); }
+
             @Override public Optional<Component> getBody(long elapsedMs) { return delegate.getBody(elapsedMs); }
+
             @Override public ToastIcon getIcon() { return delegate.getIcon(); }
+
             @Override public ToastIcon getBadgeIcon() { return delegate.getBadgeIcon(); }
+
             @Override public ToastProgress getProgress() { return delegate.getProgress(); }
+
             @Override public ToastTheme getTheme() { return delegate.getTheme(); }
+
             @Override public Duration getDuration() { return delegate.getDuration(); }
+
             @Override public boolean playVanillaSound() { return playVanillaSound; }
+
             @Override public Optional<Object> getToken() { return delegate.getToken(); }
+
             @Override public boolean resetTimerOnUpdate() { return delegate.resetTimerOnUpdate(); }
+
             @Override public Optional<ToastHolder> merge(ToastHolder incoming) {
                 return delegate.merge(incoming).map(merged -> merged.withVanillaSound(playVanillaSound));
             }
+
             @Override public boolean isDeliverable() { return delegate.isDeliverable(); }
+
             @Override public String describe() { return delegate.describe(); }
         };
     }

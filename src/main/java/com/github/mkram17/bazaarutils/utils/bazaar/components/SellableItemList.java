@@ -112,7 +112,6 @@ public record SellableItemList(
                     otherItems = Optional.of(new OtherItems(volume, totalPrice));
                 } else {
                     Optional<OrderInfo> result = OrderInfo.of(product, TransactionType.Side.BUY, pricePerUnit, volume, false);
-
                     if (result.isEmpty()) {
                         BazaarConversions.reportUnresolvedProduct(LOG, product);
 

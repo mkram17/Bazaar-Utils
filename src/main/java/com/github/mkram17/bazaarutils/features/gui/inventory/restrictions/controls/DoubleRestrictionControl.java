@@ -13,7 +13,6 @@ import lombok.Setter;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 
-
 @NullMarked
 @Getter
 @Setter

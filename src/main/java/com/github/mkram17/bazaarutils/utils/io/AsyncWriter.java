@@ -141,7 +141,6 @@ public final class AsyncWriter<T> {
             awaitBounded(inFlight, TimeUnit.SECONDS.toNanos(READ_THROUGH_WAIT_SECONDS), "read-through " + path);
 
             StagedWrite<T> afterWait = pendingSnapshots.get(path);
-
             if (afterWait != null) {
                 return Optional.of(afterWait.value());
             }
@@ -236,7 +235,6 @@ public final class AsyncWriter<T> {
             if (!pendingSnapshots.isEmpty() && currentSeq != lastObservedSeq) {
                 lastObservedSeq = currentSeq;
                 CompletableFuture<@Nullable Void> batch = flushAllAsync();
-
                 if (!awaitBounded(batch, remainingNanos(deadlineNanos), "draining staged writes")) {
                     return;
                 }
@@ -244,7 +242,6 @@ public final class AsyncWriter<T> {
 
             if (!pendingWrites.isEmpty()) {
                 CompletableFuture<?>[] inFlight = pendingWrites.values().toArray(CompletableFuture[]::new);
-
                 if (!awaitBounded(CompletableFuture.allOf(inFlight), remainingNanos(deadlineNanos), "awaiting in-flight writes")) {
                     return;
                 }

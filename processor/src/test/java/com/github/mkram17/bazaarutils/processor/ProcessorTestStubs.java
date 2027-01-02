@@ -18,6 +18,7 @@ public final class ProcessorTestStubs {
     public static Compilation compileWith(Processor processor, List<JavaFileObject> baseStubs, JavaFileObject... extra) {
         List<JavaFileObject> sources = new ArrayList<>(baseStubs);
         sources.addAll(List.of(extra));
+
         return javac().withProcessors(processor).compile(sources);
     }
 

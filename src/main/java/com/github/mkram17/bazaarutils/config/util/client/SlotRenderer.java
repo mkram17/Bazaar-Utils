@@ -38,6 +38,7 @@ public record SlotRenderer(SlotElement element) implements ResourcefulConfigElem
         SlotNumberOptionWidget numberWidget = new SlotNumberOptionWidget(element);
 
         List<AbstractWidget> rowWidgets = List.of(slotWidget, numberWidget);
+
         return List.of(
                 slotWidget,
                 numberWidget,

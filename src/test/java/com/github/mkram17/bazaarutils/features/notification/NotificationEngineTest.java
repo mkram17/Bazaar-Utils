@@ -247,6 +247,7 @@ class NotificationEngineTest {
         while (!queued.isEmpty()) {
             queued.removeFirst().run();
         }
+
         assertEquals(2, playerChat.infoMessages().size());
         assertEquals("imm:1", playerChat.infoMessages().get(0).text());
         assertEquals("win:1", playerChat.infoMessages().get(1).text());

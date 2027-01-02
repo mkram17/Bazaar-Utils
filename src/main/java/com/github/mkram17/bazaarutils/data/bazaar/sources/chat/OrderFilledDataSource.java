@@ -78,7 +78,6 @@ public final class OrderFilledDataSource implements BazaarDataSource {
                 : OrderAttribution.self(ProfileFlagsStorage.isKnownCoop(key));
 
         var matchOpt = OrderMatcher.matchFill(storage, productId, transaction, volume, fillAttribution);
-
         if (matchOpt.isEmpty()) {
             // Avoid synthesizing duplicate orders when a matching order was already
             // marked filled by FillInference or OrdersScreen, and confirm any estimated fill.
@@ -157,7 +156,9 @@ public final class OrderFilledDataSource implements BazaarDataSource {
             new UserOrderEvent.Placed(placed, key).post(BazaarUtils.EVENT_BUS);
 
             var fillEvent = placement.initialFillEvent(placed, key);
-            if (fillEvent != null) fillEvent.post(BazaarUtils.EVENT_BUS);
+            if (fillEvent != null) {
+                fillEvent.post(BazaarUtils.EVENT_BUS);
+            }
 
             return;
         }

@@ -108,6 +108,7 @@ class BookCoverageTest {
     static Stream<CoverageCase> coverageCases() {
         var through100 = new BookCoverage.Through(100.0);
         var ahead100 = new BookCoverage.AheadOf(100.0);
+
         return Stream.of(
                 new CoverageCase("NONE INSTABUY 100.0 -> false", BookCoverage.NONE, PriceType.INSTABUY, 100.0, false, false),
                 new CoverageCase("NONE INSTASELL 100.0 -> false", BookCoverage.NONE, PriceType.INSTASELL, 100.0, false, false),
@@ -191,6 +192,7 @@ class BookCoverageTest {
         for (int index = 0; index < count; index++) {
             list.add(BookFixtures.level(startPrice + index * step, 100L, 1, origin));
         }
+
         return list;
     }
 }

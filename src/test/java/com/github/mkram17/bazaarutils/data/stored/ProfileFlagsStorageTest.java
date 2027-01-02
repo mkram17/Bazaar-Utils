@@ -86,7 +86,10 @@ class ProfileFlagsStorageTest {
         ProfileStorage.INSTANCE.removeProfile(PROFILE_NAME);
         profileApiField("profileName").set(null, previousProfileName);
         profileApiField("isLoaded").setBoolean(null, previousIsLoaded);
-        if (profileKeyMock != null) profileKeyMock.close();
+        if (profileKeyMock != null) {
+            profileKeyMock.close();
+        }
+
         deleteRecursively(DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()));
     }
 
@@ -122,6 +125,7 @@ class ProfileFlagsStorageTest {
     private static Field profileApiField(String name) throws NoSuchFieldException {
         Field field = ProfileAPI.class.getDeclaredField(name);
         field.setAccessible(true);
+
         return field;
     }
 

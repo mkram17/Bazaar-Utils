@@ -38,6 +38,7 @@ public final class OverlaysConfigFixture implements AutoCloseable, BeforeEachCal
 
     public void start() {
         if (saved) return;
+
         bazaarLimitsVisualizerToggle = OverlaysConfig.BAZAAR_LIMITS_VISUALIZER_TOGGLE;
         userOrdersOverlayToggle = OverlaysConfig.USER_ORDERS_OVERLAY_TOGGLE;
         userOrdersOverlaySide = OverlaysConfig.USER_ORDERS_OVERLAY_SIDE;
@@ -66,6 +67,7 @@ public final class OverlaysConfigFixture implements AutoCloseable, BeforeEachCal
     @Override
     public void close() {
         if (!saved) return;
+
         saved = false;
         OverlaysConfig.BAZAAR_LIMITS_VISUALIZER_TOGGLE = bazaarLimitsVisualizerToggle;
         OverlaysConfig.USER_ORDERS_OVERLAY_TOGGLE = userOrdersOverlayToggle;

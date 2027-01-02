@@ -106,6 +106,7 @@ class ConfigPatchesLoadTest {
 
         MockedStatic<FabricEnvironment> envMock = Mockito.mockStatic(FabricEnvironment.class);
         envMock.when(FabricEnvironment::self).thenReturn(mod);
+
         return envMock;
     }
 }

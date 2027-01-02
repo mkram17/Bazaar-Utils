@@ -169,7 +169,10 @@ public final class OrderPlacedDataSource implements BazaarDataSource {
         new UserOrderEvent.Placed(placed, key).post(BazaarUtils.EVENT_BUS);
 
         var fillEvent = delta.initialFillEvent(placed, key);
-        if (fillEvent != null) fillEvent.post(BazaarUtils.EVENT_BUS);
+        if (fillEvent != null) {
+            fillEvent.post(BazaarUtils.EVENT_BUS);
+        }
+
         result.postInferredEvents();
 
         if (result.anyChanged()) {

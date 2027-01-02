@@ -260,7 +260,6 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         return chat;
     }
 
-
     private static MutableComponent formatBatchedChat(
             OrderNotificationSubject lead,
             int orderCount,

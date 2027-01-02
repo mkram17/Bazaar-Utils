@@ -390,7 +390,9 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
             var result = HandledOrderAPI.getAsInfo()
                     .map(ProductInfo.class::cast);
 
-            if (result.isEmpty()) LOG.warn("Flip helper found no current order selected in data layer — price will be unavailable");
+            if (result.isEmpty()) {
+                LOG.warn("Flip helper found no current order selected in data layer — price will be unavailable");
+            }
 
             return result;
         }

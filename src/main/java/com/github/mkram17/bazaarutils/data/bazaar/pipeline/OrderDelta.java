@@ -127,7 +127,6 @@ public sealed interface OrderDelta<O extends BazaarDataOrigin> permits
                 after.expiresAt());
     }
 
-
     /**
      * New order enters storage. Triggers reindex and {@link UserOrderEvent.Placed}.
      *

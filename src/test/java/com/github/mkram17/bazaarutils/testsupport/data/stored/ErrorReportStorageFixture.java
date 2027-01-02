@@ -50,6 +50,7 @@ public final class ErrorReportStorageFixture implements AutoCloseable, BeforeEac
 
     public void start() {
         if (storageMock != null) return;
+
         clear();
         MockedStatic<ErrorReportStorage> mock = Mockito.mockStatic(
                 ErrorReportStorage.class,
@@ -59,7 +60,10 @@ public final class ErrorReportStorageFixture implements AutoCloseable, BeforeEac
             wireRecordingAnswers(mock);
         } catch (Throwable failure) {
             this.storageMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -86,6 +90,7 @@ public final class ErrorReportStorageFixture implements AutoCloseable, BeforeEac
         if (storageMock == null) {
             throw new IllegalStateException("ErrorReportStorageFixture is not started");
         }
+
         return storageMock;
     }
 
@@ -121,6 +126,7 @@ public final class ErrorReportStorageFixture implements AutoCloseable, BeforeEac
 
                     String id = "report-" + sequence.incrementAndGet();
                     Path baseDir = directory != null ? directory : Path.of(".");
+
                     return new CapturedDump(
                             id,
                             CapturedDump.Kind.ERROR,

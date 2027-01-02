@@ -67,8 +67,12 @@ public final class TransactionType implements StringRepresentable {
      * Instant transactions use the same side; orders use the opposite side.
      */
     public static PriceType resolvePriceType(Side side, Method method) {
-        if (method == Method.INSTANT) return side.asPriceType();
-        else return side.asPriceType().opposite();
+        if (method == Method.INSTANT) {
+            return side.asPriceType();
+        }
+        else {
+            return side.asPriceType().opposite();
+        }
     }
 
     public boolean higherIsBetter() {

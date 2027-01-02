@@ -81,7 +81,6 @@ public final class HandledOrderAPI implements ScreenConstrained {
 
         int slotIndex = event.getContainerSlot().orElse(-1);
         Order order = RenderedOrdersAPI.get(slotIndex);
-
         if (order == null) {
             clear();
 
@@ -128,6 +127,7 @@ public final class HandledOrderAPI implements ScreenConstrained {
             Optional<Order> live = Order.findById(UserOrdersStorage.orders(current.key()), current.orderId());
             if (live.isPresent()) return live;
         }
+
         return Optional.of(current.fallback());
     }
 

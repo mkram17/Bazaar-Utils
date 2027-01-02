@@ -79,6 +79,7 @@ class BazaarDataOriginTest {
     static Stream<OutrankCase> outrankCases() {
         long baseTs = 1_000L;
         long apiGrace = BazaarDataOrigin.ApiSnapshot.FLY_GRACE_MS;
+
         return Stream.of(
                 // ApiSnapshot against UserPositionEvent (5,000ms cached HTTP poll grace)
                 OutrankCase.doesNotOutrank("API poll below grace cannot override OrderPlaced",
@@ -137,6 +138,7 @@ class BazaarDataOriginTest {
     static Stream<DepthCapCase> exhaustiveDepthCases() {
         var page = new BazaarDataOrigin.PageSummary(1_000L);
         var api = new BazaarDataOrigin.ApiSnapshot(1_000L);
+
         return Stream.of(
                 new DepthCapCase("PageSummary with 0 levels -> exhaustive=true", page, 0, true),
                 new DepthCapCase("PageSummary with 6 levels -> exhaustive=true", page, 6, true),

@@ -52,6 +52,7 @@ public abstract class OptionsMixin {
         }
 
         if (!(element instanceof ResourcefulConfigEntryElement entry)) return false;
+
         if (entry.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed) {
             return bazaarutils$hiddenByCondition(backed.field(), Optional.ofNullable(backed.instance()));
         }

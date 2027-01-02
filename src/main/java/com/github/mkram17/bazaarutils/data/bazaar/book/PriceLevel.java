@@ -45,9 +45,11 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         if (!Double.isFinite(pricePerUnit) || pricePerUnit < 0.0) {
             throw new IllegalArgumentException("PriceLevel pricePerUnit must be finite and non-negative: " + pricePerUnit);
         }
+
         if (totalVolume < 0) {
             throw new IllegalArgumentException("PriceLevel totalVolume must be non-negative: " + totalVolume);
         }
+
         if (orderCount < 0) {
             throw new IllegalArgumentException("PriceLevel orderCount must be non-negative: " + orderCount);
         }
@@ -74,14 +76,17 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             if (minVolume < 0L) {
                 throw new IllegalArgumentException("Occupancy minVolume must be non-negative: " + minVolume);
             }
+
             if (totalVolume < minVolume) {
                 throw new IllegalArgumentException(
                         "Occupancy totalVolume (%d) must be >= minVolume (%d)".formatted(totalVolume, minVolume));
             }
+
             if (maxVolume < totalVolume) {
                 throw new IllegalArgumentException(
                         "Occupancy maxVolume (%d) must be >= totalVolume (%d)".formatted(maxVolume, totalVolume));
             }
+
             if (orderCount < 0) {
                 throw new IllegalArgumentException("Occupancy orderCount must be non-negative: " + orderCount);
             }
@@ -140,6 +145,7 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             long newTotal = Math.max(0L, totalVolume - other.totalVolume);
             long newMin = Math.clamp(minVolume - other.maxVolume, 0L, newTotal);
             long newMax = Math.max(newTotal, maxVolume - other.minVolume);
+
             return of(newMin, newTotal, newMax, Math.max(0, orderCount - other.orderCount));
         }
 

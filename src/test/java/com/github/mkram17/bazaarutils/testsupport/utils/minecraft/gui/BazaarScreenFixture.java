@@ -84,6 +84,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
     public @NotNull ScreenContext setCurrentScreen(@NotNull Screen screen, @NotNull BazaarScreenType screenType) {
         screenTypes.put(screen, screenType);
         screenManager().setCurrentScreen(screen);
+
         return screenManager().current().orElseThrow();
     }
 
@@ -99,6 +100,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         ScreenManager manager = newScreenManager(screen -> Optional.ofNullable(screenTypes.get(screen)));
         this.screenManager = manager;
         this.activeScreenManager.set(manager);
+
         return this;
     }
 
@@ -118,6 +120,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
                 List.of(),
                 currentScreenId(),
                 "Bazaar Orders");
+
         return this;
     }
 
@@ -134,6 +137,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
                 List.of(),
                 currentScreenId(),
                 "Bazaar Orders");
+
         return this;
     }
 
@@ -149,12 +153,14 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
                 List.of(),
                 currentScreenId(),
                 "Bazaar Orders");
+
         return this;
     }
 
     public @NotNull BazaarScreenFixture clearFrozenOrders() {
         seededRenderedOrders.clear();
         renderedOrders().clearFrozen();
+
         return this;
     }
 
@@ -162,6 +168,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         if (renderedOrders == null) {
             throw new IllegalStateException("BazaarScreenFixture is not started");
         }
+
         return renderedOrders;
     }
 
@@ -209,6 +216,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         if (screenManager == null) {
             throw new IllegalStateException("BazaarScreenFixture is not started");
         }
+
         return screenManager;
     }
 
@@ -226,7 +234,10 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
             mock.when(ScreenManager::getInstance).thenAnswer(invocation -> managerRef.get());
             return mock;
         } catch (Throwable failure) {
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -260,9 +271,13 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
                     .thenAnswer(invocation -> forwardUpdate(state, invocation));
             mock.when(() -> RenderedOrdersAPI.projectRemoval(Mockito.any(), Mockito.any()))
                     .thenAnswer(AdditionalAnswers.answerVoid(state::projectRemoval));
+
             return mock;
         } catch (Throwable failure) {
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -288,6 +303,7 @@ public final class BazaarScreenFixture implements AutoCloseable, BeforeEachCallb
         try {
             Constructor<ScreenManager> ctor = ScreenManager.class.getDeclaredConstructor(Function.class);
             ctor.setAccessible(true);
+
             return ctor.newInstance(matcher);
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException("Failed to construct isolated ScreenManager", exception);

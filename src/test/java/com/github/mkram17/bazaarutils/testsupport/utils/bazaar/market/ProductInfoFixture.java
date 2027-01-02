@@ -80,6 +80,7 @@ public final class ProductInfoFixture implements AutoCloseable, BeforeEachCallba
         ProductInfo info = simple(productId, displayName);
         byId.put(productId, info);
         byLowerName.put(displayName.toLowerCase(Locale.ROOT), info);
+
         return this;
     }
 
@@ -90,6 +91,7 @@ public final class ProductInfoFixture implements AutoCloseable, BeforeEachCallba
     ) {
         ProductInfo info = simple(productId, displayName);
         byStack.put(stack, info);
+
         return this;
     }
 
@@ -122,6 +124,7 @@ public final class ProductInfoFixture implements AutoCloseable, BeforeEachCallba
         byLowerName.clear();
         byStack.clear();
         stackLookupCount = 0;
+
         return this;
     }
 
@@ -171,9 +174,11 @@ public final class ProductInfoFixture implements AutoCloseable, BeforeEachCallba
     private @NotNull Optional<ProductInfo> lookupByStack(@Nullable ItemStack stack) {
         stackLookupCount++;
         if (stack == null || stack.isEmpty()) return Optional.empty();
+
         ProductInfo hit = byStack.get(stack);
         if (hit != null) return Optional.of(hit);
         if (!delegateStacksToDisplayName) return Optional.empty();
+
         return lookupByDisplayName(stack.getHoverName().getString());
     }
 

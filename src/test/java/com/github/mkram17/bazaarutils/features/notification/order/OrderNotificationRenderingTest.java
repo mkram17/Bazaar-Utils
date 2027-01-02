@@ -202,6 +202,7 @@ class OrderNotificationRenderingTest {
                 for (int i = start; i < end; i++) {
                     chunkIds.add(orders.get(i).id());
                 }
+
                 OrderToastHolder incoming = new OrderToastHolder(
                         NotificationFixtures.orderSubject(orders.get(end - 1))
                                 .topic(OrderNotificationTopic.OUTBID)

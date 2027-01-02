@@ -119,8 +119,10 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             if (!PlayerController.isSoundActive(activePreview)) {
                 activePreview = null;
                 activePreviewId = null;
+
                 return false;
             }
+
             return true;
         }
 
@@ -240,6 +242,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             for (Map.Entry<String, List<SoundEntry>> entry : sorted) {
                 ordered.put(entry.getKey(), entry.getValue());
             }
+
             return ordered;
         }
 
@@ -364,6 +367,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         public int currentScroll() {
             if (this.items.isEmpty()) return 0;
             updateLastHeight();
+
             return Math.max(0, (getY() + 1) - this.items.getFirst().getY());
         }
 
@@ -393,6 +397,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             if (candidate == null || candidate.isCollapsed()) {
                 this.activeStickyHeader = null;
                 this.stickyY = getY();
+
                 return;
             }
 
@@ -401,6 +406,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             if (nextHeader != null && nextHeader.getY() < pinnedY + SoundCategoryHeader.HEIGHT) {
                 pinnedY = nextHeader.getY() - SoundCategoryHeader.HEIGHT;
             }
+
             this.stickyY = pinnedY;
         }
 
@@ -426,6 +432,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         public boolean isMouseInContent(double mouseX, double mouseY) {
             if (!isMouseOver(mouseX, mouseY)) return false;
             if (mouseX >= getX() + stickyContentWidth) return false;
+
             return !isOverStickyHeader(mouseX, mouseY);
         }
 
@@ -457,6 +464,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
                 onStickyHeaderClick.accept(activeStickyHeader.categoryKey());
                 return true;
             }
+
             return super.mouseClicked(event, bl);
         }
     }

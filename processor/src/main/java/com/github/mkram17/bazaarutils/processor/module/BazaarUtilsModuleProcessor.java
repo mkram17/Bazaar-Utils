@@ -128,6 +128,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
 
         bindingsEmitted = true;
         processBindings(bindingTargets, discoveredBindingAnnotations);
+
         return false;
     }
 

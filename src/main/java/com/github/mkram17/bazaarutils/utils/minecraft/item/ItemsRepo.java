@@ -98,7 +98,6 @@ public final class ItemsRepo implements OnRepoReady {
 
             String normalized = raw.contains(":") ? raw : "minecraft:" + raw;
             Identifier id = Identifier.tryParse(normalized);
-
             if (id == null) {
                 LOG.warn("Unparseable tag value '{}', falling back to All", raw);
 
@@ -173,7 +172,6 @@ public final class ItemsRepo implements OnRepoReady {
     public static String identify(ItemStack stack) {
         if (SKYBLOCK_REPO_READY) {
             String sbId = DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getID());
-
             if (sbId != null) return sbId;
         }
 
@@ -195,20 +193,27 @@ public final class ItemsRepo implements OnRepoReady {
         return switch (filter) {
             case ItemFilter.All ignored -> {
                 List<ItemStack> vanilla = getVanillaItems(null);
-                if (!SKYBLOCK_REPO_READY) yield vanilla;
+                if (!SKYBLOCK_REPO_READY) {
+                    yield vanilla;
+                }
+
                 yield Stream.concat(vanilla.stream(), skyBlockItems().stream().map(ItemStack::copy)).toList();
             }
 
             case ItemFilter.VanillaTag(Identifier tagId) -> getVanillaItems(tagId);
 
             case ItemFilter.SkyBlockCategory(String category) -> {
-                if (!SKYBLOCK_REPO_READY) yield List.of();
+                if (!SKYBLOCK_REPO_READY) {
+                    yield List.of();
+                }
 
                 yield getSkyBlockByCategory(category);
             }
 
             case ItemFilter.SkyBlockBazaar ignored -> {
-                if (!SKYBLOCK_REPO_READY) yield List.of();
+                if (!SKYBLOCK_REPO_READY) {
+                    yield List.of();
+                }
 
                 yield getSkyBlockBazaarItems();
             }
@@ -261,7 +266,6 @@ public final class ItemsRepo implements OnRepoReady {
     private static List<ItemStack> getSkyBlockBazaarItems() {
         BazaarConversions.ensureLoaded();
         Map<String, String> conversions = BazaarConversions.getNameToProductIdCache();
-
         if (conversions.isEmpty()) {
             LOG.warn("Conversions cache empty — check BazaarConversions/updater init");
 

@@ -54,6 +54,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
         ensureStarted();
         BazaarConversionsTestBridge.seedDefaults(extras);
         current = new LinkedHashMap<>(BazaarConversions.getProductIdToNameCache());
+
         return this;
     }
 
@@ -61,6 +62,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
         ensureStarted();
         current.put(productId, displayName);
         BazaarConversionsTestBridge.load(current);
+
         return this;
     }
 
@@ -68,6 +70,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
         ensureStarted();
         current = new LinkedHashMap<>(idToDisplayName);
         BazaarConversionsTestBridge.load(current);
+
         return this;
     }
 
@@ -75,6 +78,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
         ensureStarted();
         current.clear();
         BazaarConversionsTestBridge.load(Map.of());
+
         return this;
     }
 
@@ -93,6 +97,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
     @Override
     public void close() {
         if (!active) return;
+
         Map<String, String> toRestore = snapshot != null ? snapshot : Map.of();
         snapshot = null;
         current = new LinkedHashMap<>();

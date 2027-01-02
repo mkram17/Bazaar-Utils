@@ -436,6 +436,7 @@ public final class PlayerChat {
                 if (client.player != null) {
                     pendingErrors.remove(sourceKey);
                     client.player.sendSystemMessage(banner);
+
                     return;
                 }
 
@@ -531,13 +532,17 @@ public final class PlayerChat {
                 seenSignatures.clear();
                 lastDumpId = null;
             }
+
             if (capturedCount >= MAX_REPORTS_PER_KEY_PER_WINDOW) {
                 return false;
             }
+
             if (!seenSignatures.add(signature)) {
                 return false;
             }
+
             capturedCount++;
+
             return true;
         }
 

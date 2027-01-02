@@ -51,10 +51,12 @@ public final class VersionSupport {
         if (raw == null) {
             return Optional.empty();
         }
+
         String trimmed = stripLeadingV(raw.trim());
         if (trimmed.isEmpty()) {
             return Optional.empty();
         }
+
         try {
             return Optional.of(SemanticVersion.parse(trimmed));
         } catch (VersionParsingException ignored) {
@@ -70,10 +72,12 @@ public final class VersionSupport {
         if (raw == null) {
             return Optional.empty();
         }
+
         String trimmed = raw.trim();
         if (trimmed.isEmpty()) {
             return Optional.empty();
         }
+
         String normalized = trimmed;
         try {
             String candidate = McVersionLookup.normalizeVersion(trimmed, McVersionLookup.getRelease(trimmed));
@@ -83,6 +87,7 @@ public final class VersionSupport {
         } catch (RuntimeException ignored) {
             // Fall back to direct SemanticVersion parsing for unconventional test/custom strings.
         }
+
         try {
             return Optional.of(SemanticVersion.parse(normalized));
         } catch (VersionParsingException ignored) {
@@ -110,9 +115,11 @@ public final class VersionSupport {
         if (!VersionComparisonOperator.GREATER.test(current, previous)) {
             return false;
         }
+
         if (!VersionComparisonOperator.SAME_TO_NEXT_MINOR.test(current, previous)) {
             return true;
         }
+
         return previous.getPrereleaseKey().isPresent() && current.getPrereleaseKey().isEmpty();
     }
 
@@ -126,15 +133,18 @@ public final class VersionSupport {
         if (fileName == null || fileName.isBlank()) {
             return false;
         }
+
         String lower = fileName.trim().toLowerCase(Locale.ROOT);
         if (!lower.endsWith(".jar")) {
             return false;
         }
+
         for (String excluded : NON_PRIMARY_JAR_SUFFIXES) {
             if (lower.endsWith(excluded)) {
                 return false;
             }
         }
+
         return true;
     }
 
@@ -146,10 +156,12 @@ public final class VersionSupport {
         if (fileName == null || !isPrimaryModJar(fileName)) {
             return Optional.empty();
         }
+
         Matcher matcher = ASSET_MC_PATTERN.matcher(fileName.trim());
         if (!matcher.find()) {
             return Optional.empty();
         }
+
         return parseMinecraftVersion(matcher.group(1));
     }
 
@@ -159,10 +171,12 @@ public final class VersionSupport {
         if (buildKey.isEmpty()) {
             return Optional.empty();
         }
+
         String raw = buildKey.get().trim();
         if (raw.regionMatches(true, 0, "mc", 0, 2)) {
             raw = raw.substring(2);
         }
+
         return parseMinecraftVersion(raw);
     }
 
@@ -178,6 +192,7 @@ public final class VersionSupport {
         if (version instanceof SemanticVersion semantic) {
             return semantic;
         }
+
         return version == null
                 ? FALLBACK_VERSION
                 : parseModVersion(version.getFriendlyString()).orElse(FALLBACK_VERSION);
@@ -187,6 +202,7 @@ public final class VersionSupport {
         if (version instanceof SemanticVersion semantic) {
             return semantic;
         }
+
         return version == null
                 ? FALLBACK_VERSION
                 : parseMinecraftVersion(version.getFriendlyString()).orElse(FALLBACK_VERSION);
@@ -259,6 +275,7 @@ public final class VersionSupport {
                     if (paths == null || paths.size() != 1) {
                         yield new Installation(modId, modVersion, mcVersion, kind, null, "Multiple or empty mod paths");
                     }
+
                     Path candidate = paths.getFirst().toAbsolutePath().normalize();
                     Path fileName = candidate.getFileName();
                     boolean isJarFile = Files.isRegularFile(candidate)
@@ -267,6 +284,7 @@ public final class VersionSupport {
                     if (isJarFile) {
                         yield new Installation(modId, modVersion, mcVersion, kind, candidate, null);
                     }
+
                     yield new Installation(modId, modVersion, mcVersion, kind, null, "Running from unpacked/non-JAR path");
                 }
                 case NESTED -> new Installation(

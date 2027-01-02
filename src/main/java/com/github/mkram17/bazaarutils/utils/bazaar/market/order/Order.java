@@ -60,10 +60,12 @@ public record Order(
         if (originalAmount <= 0) {
             throw new IllegalArgumentException("Order originalAmount must be positive: " + originalAmount);
         }
+
         if (progress.filledAmount() < 0 || progress.filledAmount() > originalAmount) {
             throw new IllegalArgumentException(
                     "Order fill amount (%d) must be in [0, %d]".formatted(progress.filledAmount(), originalAmount));
         }
+
         if ((status instanceof OrderStatus.Terminal) != (slotPosition instanceof OrderSlotPosition.Terminal)) {
             throw new IllegalArgumentException(
                     "Order status (%s) and slotPosition (%s) must agree on terminality"
@@ -185,6 +187,7 @@ public record Order(
         if (isFilled()) return PriceLevel.Occupancy.EMPTY;
 
         UnitCount rem = unfilled();
+
         return rem.max() > 0 ? PriceLevel.Occupancy.of(rem, 1) : PriceLevel.Occupancy.EMPTY;
     }
 
@@ -534,6 +537,7 @@ public record Order(
     private Order applyProgress(OrderProgress nextProgress, BazaarDataOrigin origin) {
         if (nextProgress.equals(progress)) return this;
         OrderStatus nextStatus = status.reconciledWith(progress, nextProgress, originalAmount, hasExpired(), origin.timestamp());
+
         return withState(nextProgress, slotPosition, nextStatus, origin);
     }
 

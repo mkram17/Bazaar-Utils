@@ -44,6 +44,7 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
         if (captured) {
             return;
         }
+
         this.prevAdvancedMode = BUConfig.ADVANCED_CONFIGURATION_TOGGLE.get();
         this.prevDeveloperMode = BUConfig.DEVELOPER_MODE_TOGGLE.get();
         this.prevAutomaticUpdates = BUConfig.AUTOMATIC_UPDATES_TOGGLE;
@@ -94,6 +95,7 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
         if (!captured) {
             return;
         }
+
         captured = false;
         BUConfig.ADVANCED_CONFIGURATION_TOGGLE.accept(prevAdvancedMode);
         BUConfig.DEVELOPER_MODE_TOGGLE.accept(prevDeveloperMode);

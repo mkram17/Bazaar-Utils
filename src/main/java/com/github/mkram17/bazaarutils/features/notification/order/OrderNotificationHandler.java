@@ -46,6 +46,7 @@ public final class OrderNotificationHandler implements ToggleableFeature {
 
             return;
         }
+
         if (NotificationsConfig.ORDER_IGNORE_COOP_PEERS && order.attribution().isConfirmedPeer()) {
             LOG.trace("Ignored co-op peer position update for {} (profile={})", order, profileKey.profileName());
 
@@ -68,6 +69,7 @@ public final class OrderNotificationHandler implements ToggleableFeature {
             NotificationEngine.evict(OrderNotificationSubject.class, order.id(), rule.ruleId()::equals, topic::supersedes);
 
             if (!rule.appliesToTopic(topic)) continue;
+
             submitForRule(rule, topic, order, profileKey, 0);
         }
     }
@@ -106,6 +108,7 @@ public final class OrderNotificationHandler implements ToggleableFeature {
         if (!event.getOrder().isTerminal()) {
             return;
         }
+
         NotificationEngine.evict(
                 OrderNotificationSubject.class,
                 event.getOrder().id(),

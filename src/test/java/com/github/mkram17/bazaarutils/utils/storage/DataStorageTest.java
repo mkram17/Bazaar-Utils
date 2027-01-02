@@ -73,6 +73,7 @@ class DataStorageTest {
                 }
             }
         }
+
         filesToClean.clear();
     }
 
@@ -155,6 +156,7 @@ class DataStorageTest {
     private Path track(String name) {
         Path path = DataStorage.DEFAULT_PATH.resolve(name + ".json");
         filesToClean.add(path);
+
         return path;
     }
 

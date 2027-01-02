@@ -283,6 +283,7 @@ public final class JavaImportScope {
     public String renderNullableType(TypeMirror type, String nullableAnnFqcn) {
         requireFrozen();
         String ann = "@" + renderFqcn(nullableAnnFqcn);
+
         return renderNullableType(type, ann, new HashSet<>());
     }
 

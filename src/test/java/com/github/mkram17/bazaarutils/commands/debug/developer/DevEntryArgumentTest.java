@@ -39,6 +39,7 @@ class DevEntryArgumentTest {
         if (PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.get()) {
             PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.toggle();
         }
+
         TaxAPI.QUAD_TAXES_OVERRIDE.reset();
         DefaultBazaarUtilsLogger.PROMOTED_LEVELS.reset();
     }

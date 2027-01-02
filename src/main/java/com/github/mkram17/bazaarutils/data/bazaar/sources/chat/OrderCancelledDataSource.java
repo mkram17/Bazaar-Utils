@@ -27,7 +27,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
-
 @NullMarked
 @BazaarDataSource.Source
 public final class OrderCancelledDataSource implements BazaarDataSource {

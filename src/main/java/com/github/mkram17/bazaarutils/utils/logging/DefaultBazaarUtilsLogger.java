@@ -409,7 +409,6 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
 
         for (int i = 0; i < args.length; i++) {
             Object arg = args[i];
-
             if (i == args.length - 1 && arg instanceof Throwable) {
                 normalized[i] = arg;
             } else {

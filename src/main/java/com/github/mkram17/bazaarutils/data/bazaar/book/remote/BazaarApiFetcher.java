@@ -161,10 +161,10 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
     private void poll() {
         Settings settings = BazaarApiFetcherSettings.current();
-
         if (settings.pollingPaused()) {
             LOG.debug("API polling paused via dev override — rescheduling in {}ms", settings.baseIntervalMs());
             scheduleFetch(settings.baseIntervalMs());
+
             return;
         }
 
@@ -270,6 +270,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         if (failure != null) {
             dump.field("Last Failure", failure.reason() + " — " + TimeUtil.formatTimestampWithAge(failure.atMs()));
         }
+
         dump.field("Identical Snapshots", current.identicalStreak() + " / " + settings.staleWarningThreshold())
                 .field("Settings", settings.describe())
                 .field("Loaded Products", BazaarDataRegistry.productIds().size());
@@ -288,8 +289,10 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         if (paused) {
             return delayMs > 0L ? String.format(Locale.US, "paused (next check in %.1fs)", delayMs / 1000.0) : "paused";
         }
+
         if (delayMs < 0L) return "unscheduled";
         if (delayMs == 0L) return "in-flight";
+
         return String.format(Locale.US, "in %.1fs", delayMs / 1000.0);
     }
 }
@@ -326,6 +329,7 @@ record PollState(
     SnapshotOrder classify(long snapshotTs) {
         if (snapshotTs > lastSnapshotTs) return SnapshotOrder.NEW;
         if (snapshotTs == lastSnapshotTs) return SnapshotOrder.UNCHANGED;
+
         return SnapshotOrder.OUT_OF_ORDER;
     }
 
@@ -343,6 +347,7 @@ record PollState(
         boolean counts = failure.kind().countsTowardEscalation();
         int failures = counts ? consecutiveFailures + 1 : consecutiveFailures;
         boolean escalated = failureEscalated || (counts && failures >= escalationThreshold);
+
         return new PollState(lastSnapshotTs, lastConvertNanos, failures, identicalStreak, new LastFailure(failure.reason(), atMs), escalated);
     }
 }
@@ -414,13 +419,13 @@ final class PollCadence {
      */
     static long delayAfterSnapshot(long snapshotTs, long nowMs, int identicalStreak, Settings settings) {
         long expectedAtMs = snapshotTs + settings.refreshDelayMs();
-
         if (nowMs >= expectedAtMs) {
             int shift = Math.min(identicalStreak, MAX_STALE_BACKOFF_SHIFT);
             return Math.min(settings.staleBackoffMs() << shift, settings.baseIntervalMs());
         }
 
         long maxDelayMs = Math.max(settings.staleBackoffMs(), settings.refreshDelayMs());
+
         return Math.clamp(expectedAtMs - nowMs, settings.staleBackoffMs(), maxDelayMs);
     }
 }

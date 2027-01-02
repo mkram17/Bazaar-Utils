@@ -42,6 +42,7 @@ public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallb
         if (captured) {
             return;
         }
+
         configFixture.start();
         this.prevModVersion = MetadataConfig.MOD_VERSION;
         this.prevUpdateNotes = MetadataConfig.UPDATE_NOTES;
@@ -81,6 +82,7 @@ public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallb
         if (!captured) {
             return;
         }
+
         captured = false;
         try {
             MetadataConfig.MOD_VERSION = prevModVersion;

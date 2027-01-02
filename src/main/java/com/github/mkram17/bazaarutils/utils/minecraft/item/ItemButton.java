@@ -94,6 +94,7 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
         if (event.isDoubleClickBurst() || !acceptsAction(event.getAction())) {
             return Result.CANCELLED;
         }
+
         return onButtonClicked(event.getAction());
     }
 

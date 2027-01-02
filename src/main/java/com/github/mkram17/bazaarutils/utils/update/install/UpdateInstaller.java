@@ -139,6 +139,7 @@ public interface UpdateInstaller {
                 cleanupDirQuietly(updateDir);
                 deleteQuietly(downloadedJar);
                 LOG.warn("Failed to stage update {}", release.describe(), exception);
+
                 return new UpdateManager.InstallOutcome.Failed(
                         exception.getMessage() != null ? exception.getMessage() : exception.getClass().getSimpleName()
                 );
@@ -159,11 +160,13 @@ public interface UpdateInstaller {
             if (name.isEmpty() || ".".equals(name) || "..".equals(name)) {
                 throw new IllegalArgumentException("Invalid update JAR file name: '" + rawName + "'");
             }
+
             name = name.replace("/", "_").replace("\\", "_").replace(":", "_");
             Path parsed = Path.of(name);
             if (parsed.getNameCount() != 1 || parsed.getFileName() == null) {
                 throw new IllegalArgumentException("Update JAR file name must be a single path segment: '" + rawName + "'");
             }
+
             return parsed.getFileName().toString();
         }
 
@@ -173,6 +176,7 @@ public interface UpdateInstaller {
             if (!normalizedDir.equals(resolved.getParent())) {
                 throw new IOException("Update target path escapes mods directory: '" + fileName + "'");
             }
+
             return resolved;
         }
 
@@ -181,6 +185,7 @@ public interface UpdateInstaller {
                 if (resource == null) {
                     throw new IOException("Embedded /updater.jar resource is missing from shadow JAR");
                 }
+
                 try (OutputStream out = Files.newOutputStream(target)) {
                     resource.transferTo(out);
                 }

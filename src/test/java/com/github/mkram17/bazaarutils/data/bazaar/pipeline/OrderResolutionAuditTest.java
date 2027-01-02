@@ -125,6 +125,7 @@ class OrderResolutionAuditTest {
             for (int index = 1; index <= 24; index++) {
                 OrderResolutionAudit.record(PROFILE, OrderResolutionAuditTest.class, "entry-" + index, "test-path", buyOrder);
             }
+
             OrderResolutionAudit.recordFlip(PROFILE, OrderResolutionAuditTest.class, "flipped-order", "flip-path", buyOrder, sellOrder);
 
             List<OrderResolutionAudit.Entry> recent = OrderResolutionAudit.recent();

@@ -61,6 +61,7 @@ public final class OrderRequestAPI {
         }
 
         LOG.info("[{}] Request submitted: {}", key.profileName(), request);
+
         return true;
     }
 
@@ -143,7 +144,6 @@ public final class OrderRequestAPI {
     @Subscription(priority = Priority.FIRST)
     private void onProfileChange(ProfileChangeEvent ignored) {
         OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
-
         if (cleared.pending() > 0 || cleared.tombstones() > 0) {
             LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on profile change",
                     cleared.pending(), cleared.tombstones());
@@ -153,7 +153,6 @@ public final class OrderRequestAPI {
     @Subscription(priority = Priority.HIGH)
     private void onServerDisconnect(ServerDisconnectEvent ignored) {
         OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
-
         if (cleared.pending() > 0 || cleared.tombstones() > 0) {
             LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on server disconnect",
                     cleared.pending(), cleared.tombstones());

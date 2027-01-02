@@ -70,10 +70,8 @@ public final class EnumArgument<E extends Enum<E> & StringRepresentable> extends
         String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
         for (E constant : valuesSupplier.get()) {
             String serialized = constant.getSerializedName();
-
             if (SharedSuggestionProvider.matchesSubStr(remaining, serialized.toLowerCase(Locale.ROOT))) {
                 Message tooltip = tooltipMapper.apply(constant);
-
                 if (tooltip != null) {
                     builder.suggest(serialized, tooltip);
                 } else {

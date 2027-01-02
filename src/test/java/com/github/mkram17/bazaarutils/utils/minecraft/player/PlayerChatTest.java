@@ -100,6 +100,7 @@ class PlayerChatTest {
                 latest = Component.literal("Fetch failure (failures=" + attempt + ")").withStyle(ChatFormatting.RED);
                 chat.sendErrorMessage(SOURCE_KEY, latest);
             }
+
             minecraft.drainTasks();
             assertEquals(1, tickScheduler.pendingCount());
             verifyNoInteractions(player);
@@ -144,6 +145,7 @@ class PlayerChatTest {
                 assertEquals(1, tickScheduler.pendingCount());
                 assertEquals(100, tickScheduler.pending().getFirst().remainingTicks());
             }
+
             verifyNoInteractions(player);
 
             minecraft.withLocalPlayer(player);
@@ -216,6 +218,7 @@ class PlayerChatTest {
             for (int index = 1; index <= 65; index++) {
                 chat.sendErrorMessage(ErrorSource.of("runtime/tick_scheduler").with("source-" + index), Component.literal("err-" + index));
             }
+
             minecraft.drainTasks();
             assertEquals(1, tickScheduler.pendingCount());
 
@@ -274,6 +277,7 @@ class PlayerChatTest {
                 assertTrue(recordingLogger.errors().get(i).message().contains(messages.get(i)));
                 assertSame(cause, recordingLogger.errors().get(i).throwable());
             }
+
             assertEquals(4, storedCount(SOURCE_KEY));
             verify(player, times(1)).sendSystemMessage(
                     argThat(component -> component.getString().contains("Fetch failure (failures=1)")));
@@ -470,6 +474,7 @@ class PlayerChatTest {
             for (Component root : captor.getAllValues()) {
                 collectClickEvents(root, events);
             }
+
             assertEquals(List.of(
                     new ClickEvent.RunCommand("/bu updateresources"),
                     new ClickEvent.RunCommand("/bu updateresources")
@@ -480,6 +485,7 @@ class PlayerChatTest {
             if (component.getStyle().getClickEvent() != null) {
                 out.add(component.getStyle().getClickEvent());
             }
+
             for (Component sibling : component.getSiblings()) {
                 collectClickEvents(sibling, out);
             }

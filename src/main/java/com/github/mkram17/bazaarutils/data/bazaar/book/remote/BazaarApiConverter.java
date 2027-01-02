@@ -114,6 +114,7 @@ public final class BazaarApiConverter {
 
         for (var summary : summaries) {
             if (summary == null) continue;
+
             double price = summary.getPricePerUnit();
             long amount = summary.getAmount();
             long orders = summary.getOrders();
@@ -130,6 +131,7 @@ public final class BazaarApiConverter {
                     sorted = false;
                 }
             }
+
             prevPrice = price;
 
             valid.add(new PriceLevel<>(

@@ -647,7 +647,6 @@ class ProductDataTest {
             assertTrue(bookRes.bookChanged());
             assertEquals(versionBefore + 1L, data.bookVersion());
         }
-
     }
 
     @Nested
@@ -694,6 +693,7 @@ class ProductDataTest {
                 assertEquals(10.0, spread.absoluteSpread(), 1e-9,
                         "Ask and bid sides must never tear across atomic two-sided apply");
             }
+
             writer.join(5_000L);
             assertFalse(writer.isAlive(), "Writer virtual thread must terminate within timeout");
             assertNull(writerError.get());
@@ -748,6 +748,7 @@ class ProductDataTest {
         var data = new ProductData(productId);
         data.apply(PriceType.INSTABUY, List.of(BookFixtures.apiLevel(10.0, volume, count, 1_000L)),
                 new BazaarDataOrigin.ApiSnapshot(1_000L), BookCoverage.FULL);
+
         return data;
     }
 

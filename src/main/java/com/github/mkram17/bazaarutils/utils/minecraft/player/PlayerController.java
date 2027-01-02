@@ -53,6 +53,7 @@ public final class PlayerController {
 
         Runnable dispatch = () -> {
             if (!holder.isDeliverable()) return;
+
             ToastManager toastManager = client.gui.toastManager();
 
             Object token = extractToken(holder);
@@ -245,7 +246,6 @@ public final class PlayerController {
         client.execute(() -> {
             SoundManager soundManager = client.getSoundManager();
             boolean notReady = requiresWorld && (client.level == null || client.player == null);
-
             if (notReady) {
                 if (attempt >= MAX_RETRY_ATTEMPTS) {
                     LOG.warnThrottled(throttleKey, SOUND_DROP_LOG_INTERVAL,

@@ -222,6 +222,7 @@ class BazaarApiConverterTest {
         ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of(productId, product)));
         ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = event.getSnapshot().get(productId);
         assertNotNull(snapshot);
+
         return snapshot;
     }
 
@@ -231,6 +232,7 @@ class BazaarApiConverterTest {
                 Mockito.withSettings().extraInterfaces(SkyBlockBazaarReplyAccessor.class));
         when(((SkyBlockBazaarReplyAccessor) reply).bazaarutils$getLastUpdated()).thenReturn(lastUpdated);
         when(reply.getProducts()).thenReturn(products);
+
         return reply;
     }
 
@@ -243,6 +245,7 @@ class BazaarApiConverterTest {
         when(product.getBuySummary()).thenReturn(buySummary);
         when(product.getSellSummary()).thenReturn(sellSummary);
         when(product.getQuickStatus()).thenReturn(quickStatus);
+
         return product;
     }
 
@@ -251,6 +254,7 @@ class BazaarApiConverterTest {
         when(entry.getPricePerUnit()).thenReturn(price);
         when(entry.getAmount()).thenReturn(amount);
         when(entry.getOrders()).thenReturn(orders);
+
         return entry;
     }
 
@@ -267,6 +271,7 @@ class BazaarApiConverterTest {
         when(status.getSellVolume()).thenReturn(sellVolume);
         when(status.getSellMovingWeek()).thenReturn(sellMovingWeek);
         when(status.getSellOrders()).thenReturn(sellOrders);
+
         return status;
     }
 }

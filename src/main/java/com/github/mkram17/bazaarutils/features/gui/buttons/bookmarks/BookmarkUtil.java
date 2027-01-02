@@ -40,7 +40,6 @@ public final class BookmarkUtil {
         var stack = ProductLayouts.Page.INSTANCE.resolve(context, ProductLayouts.Page.ITEM_DISPLAY)
                 .map(ItemInfo::itemStack).orElse(null);
         var name = Optional.ofNullable(stack).map(ItemStack::getCustomName).map(Component::getString).orElse(null);
-
         if (info == null || name == null) {
             LOG.debug("No product info on PRODUCT_PAGE — clearing currentPage");
             currentPage = null;

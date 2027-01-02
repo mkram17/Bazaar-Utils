@@ -49,6 +49,7 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
 
     public void start() {
         if (saved) return;
+
         previousActive = readField(ACTIVE_FIELD);
         previousPipelineDebug = ItemModifiers.DEBUG_TOOLTIP.get();
         staticModifiers = List.of();
@@ -62,6 +63,7 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
     public @NotNull ItemModifiersRegistryFixture setStaticModifiers(@NotNull AbstractItemModifier... modifiers) {
         staticModifiers = List.of(modifiers);
         publishActive();
+
         return this;
     }
 
@@ -71,6 +73,7 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
             dynamicRegistered = true;
             publishActive();
         }
+
         return this;
     }
 
@@ -78,6 +81,7 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
         if (ItemModifiers.DEBUG_TOOLTIP.get() != enabled) {
             ItemModifiers.DEBUG_TOOLTIP.toggle();
         }
+
         return this;
     }
 
@@ -96,6 +100,7 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
     @Override
     public void close() {
         if (!saved) return;
+
         saved = false;
         staticModifiers = List.of();
         dynamicRegistered = false;
@@ -143,6 +148,7 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
         try {
             Field field = ItemModifiers.class.getDeclaredField(name);
             field.setAccessible(true);
+
             return field;
         } catch (NoSuchFieldException exception) {
             throw new IllegalStateException("Missing ItemModifiers." + name + " field", exception);

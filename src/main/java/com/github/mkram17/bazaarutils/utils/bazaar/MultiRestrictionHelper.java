@@ -106,7 +106,6 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
 
         TrackedItem tracked = trackedOpt.get();
         int threshold = getClicksOverride();
-
         if (tracked.isRestricted() && tracked.clicks < threshold) {
             tracked.clicks++;
             ItemModifiers.refresh(this);
@@ -128,6 +127,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
             LOG.debug("{}: unrestricted interaction on slot {} — action proceeding",
                     name, tracked.item.slotIndex());
         }
+
         return Result.UNMODIFIED;
     }
 

@@ -56,6 +56,7 @@ class BootstrapPlanContractTest {
                 int phaseBindings = summary.bindingsByPhase().getOrDefault(phase, 0);
                 assertTrue(phaseBindings > 0, () -> "Expected non-empty bindings for phase " + phase);
             }
+
             assertEquals(
                     summary.bindingsByPhase().values().stream().mapToInt(Integer::intValue).sum(),
                     summary.totalBindings()
@@ -122,6 +123,7 @@ class BootstrapPlanContractTest {
                         .mapToInt(Map.Entry::getValue)
                         .sum();
             }
+
             assertTrue(dataSources > 0, () -> "Expected BazaarDataSource.Source bindings in summary: " + summary.stereotypeCounts());
 
             // OnClientStopping.Dispatcher reverses stopHooks so OffHeapFolderStorage.ON_STOPPING runs strictly last.

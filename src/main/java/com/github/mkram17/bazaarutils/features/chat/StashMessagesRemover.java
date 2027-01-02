@@ -33,7 +33,6 @@ public class StashMessagesRemover implements ToggleableFeature {
     @OnlyOnSkyBlock
     private void onChat(ChatReceivedEvent.Pre event) {
         String message = event.getText();
-
         if (message.contains("You picked up") && message.contains("from your material stash")) {
             if (!stashPreviouslyClaimed) {
                 stashPreviouslyClaimed = true;
@@ -42,6 +41,7 @@ public class StashMessagesRemover implements ToggleableFeature {
                         "TIP - To claim stash more easily, use the Stash Helper keybind. " +
                                 "To disable stash messages, enable \"Disable Stash Messages\" in the Bazaar Utils config."));
             }
+
             return;
         }
 

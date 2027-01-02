@@ -25,10 +25,12 @@ public record LevelReconciliation(
         if (base == null && overlay == null) {
             throw new IllegalArgumentException("LevelReconciliation requires at least one of base/overlay, at price " + pricePerUnit);
         }
+
         if (base != null && Double.compare(base.pricePerUnit(), pricePerUnit) != 0) {
             throw new IllegalArgumentException(
                     "LevelReconciliation base price (%s) does not match pricePerUnit (%s)".formatted(base.pricePerUnit(), pricePerUnit));
         }
+
         if (overlay != null && Double.compare(overlay.pricePerUnit(), pricePerUnit) != 0) {
             throw new IllegalArgumentException(
                     "LevelReconciliation overlay price (%s) does not match pricePerUnit (%s)".formatted(overlay.pricePerUnit(), pricePerUnit));

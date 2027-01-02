@@ -26,7 +26,6 @@ public record RemovePatch(String path) implements Patch {
         String name = path.substring(path.lastIndexOf('.') + 1);
 
         JsonElement obj = JsonIO.getPath(json, parent);
-
         if (obj != null && obj.isJsonObject()) {
             obj.getAsJsonObject().remove(name);
         }

@@ -346,7 +346,6 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
         double halfStep = Math.abs(displayed) >= FOLDING_THRESHOLD ? COIN_EPSILON : 0.05;
         double loPrice = (displayed - halfStep + offset) / denom;
         double hiPrice = (displayed + halfStep + offset) / denom;
-
         if (!Double.isFinite(rawCenter) || !Double.isFinite(loPrice) || !Double.isFinite(hiPrice) || rawCenter > 1e15) {
             return Optional.empty();
         }
@@ -359,15 +358,20 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
         long lastTick = -1L;
         for (long tick = lo; tick <= hi; tick++) {
             if (!matches.test(tick / 10.0)) continue;
-            if (firstTick < 0L) firstTick = tick;
+            if (firstTick < 0L) {
+                firstTick = tick;
+            }
+
             lastTick = tick;
         }
+
         if (firstTick < 0L) return Optional.empty();
 
         double minPrice = firstTick / 10.0;
         if (firstTick == lastTick) return Optional.of(new Exact(minPrice));
 
         double maxPrice = lastTick / 10.0;
+
         return Optional.of(new Implied(Math.clamp(truncateNum(rawCenter), minPrice, maxPrice), volume, minPrice, maxPrice));
     }
 
@@ -532,7 +536,6 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
         if (!selfOutbid && position == PricingPosition.COMPETITIVE && transaction.isOrder()) {
             var own = Order.openOccupancyAt(userOrders, productId, transaction.getSide(), market);
             var ctx = new PricingPosition.PositionContext(0, best.occupancy(), own, PriceLevel.Occupancy.EMPTY);
-
             if (ctx.classify(selfOutbid) == PricingPosition.COMPETITIVE) {
                 return OptionalDouble.of(market);
             }

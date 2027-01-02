@@ -49,7 +49,6 @@ public class ContainerQuery {
     public ContainerQuery withCustomName(String... allowed) {
         return chain(filter.and(stack -> {
             Component data = stack.get(DataComponents.CUSTOM_NAME);
-
             if (data != null) {
                 for (String name : allowed) {
                     if (data.getString().contains(name)) return true;
@@ -73,10 +72,8 @@ public class ContainerQuery {
         int invSize = inventory.getContainerSize();
         int min = Math.max(0, slotRange.min().orElse(0));
         int max = Math.min(invSize - 1, slotRange.max().orElse(invSize - 1));
-
         for (int i = min; i <= max; i++) {
             ItemInfo item = new ItemInfo(i, inventory.getItem(i));
-
             if (!item.itemStack().isEmpty() && filter.test(item.itemStack())) {
                 return Optional.of(item);
             }

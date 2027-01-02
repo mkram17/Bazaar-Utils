@@ -7,7 +7,6 @@ import org.jspecify.annotations.NullMarked;
 import java.util.Arrays;
 import java.util.EnumSet;
 
-
 @NullMarked
 public final class BazaarScreenMatcher {
     private BazaarScreenMatcher() {}

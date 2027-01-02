@@ -40,6 +40,7 @@ public enum UpdateChannel implements TranslatableEnum {
         if (this != AUTO) {
             return this;
         }
+
         return switch (Tier.fromSemanticVersion(installedVersion)) {
             case STABLE -> STABLE;
             case RC, BETA -> BETA;
@@ -87,13 +88,16 @@ public enum UpdateChannel implements TranslatableEnum {
             if (prerelease.isEmpty()) {
                 return STABLE;
             }
+
             String key = prerelease.get().toLowerCase(Locale.ROOT);
             if (key.startsWith("rc")) {
                 return RC;
             }
+
             if (key.startsWith("beta")) {
                 return BETA;
             }
+
             return ALPHA;
         }
 
@@ -107,10 +111,12 @@ public enum UpdateChannel implements TranslatableEnum {
             if (versionType == null || versionType.isBlank()) {
                 return semverTier;
             }
+
             String normalized = versionType.trim().toLowerCase(Locale.ROOT);
             Tier platformTier = "release".equals(normalized)
                     ? STABLE
                     : CODEC.byName(normalized, ALPHA);
+
             return moreConservative(semverTier, platformTier);
         }
 
@@ -123,6 +129,7 @@ public enum UpdateChannel implements TranslatableEnum {
             if (githubPrerelease && semverTier == STABLE) {
                 return BETA;
             }
+
             return semverTier;
         }
 

@@ -83,7 +83,10 @@ public class BazaarUtils implements ClientModInitializer {
             String sbapiVersion = FabricEnvironment.getMod("skyblock-api").versionString();
 
             String playerName = McPlayer.INSTANCE.getName();
-            if (playerName.isBlank()) playerName = "<none>";
+            if (playerName.isBlank()) {
+                playerName = "<none>";
+            }
+
             String profileName = ProfileKey.current().map(ProfileKey::profileName).orElse("<none>");
 
             String conversionsSummary = BazaarConversions.isLoaded()

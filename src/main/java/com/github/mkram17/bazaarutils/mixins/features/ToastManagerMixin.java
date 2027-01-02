@@ -43,6 +43,7 @@ public abstract class ToastManagerMixin {
                 && accessor.bazaarutils$getToast() instanceof ToastBanner banner) {
             return banner.playVanillaSound();
         }
+
         return true;
     }
 }

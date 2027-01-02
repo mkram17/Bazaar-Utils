@@ -79,7 +79,10 @@ public record SoundEntry(
         StringBuilder builder = new StringBuilder(rawKey.length());
         for (String part : parts) {
             if (part.isEmpty()) continue;
-            if (!builder.isEmpty()) builder.append(' ');
+            if (!builder.isEmpty()) {
+                builder.append(' ');
+            }
+
             if ("ui".equalsIgnoreCase(part)) {
                 builder.append("UI");
             } else {

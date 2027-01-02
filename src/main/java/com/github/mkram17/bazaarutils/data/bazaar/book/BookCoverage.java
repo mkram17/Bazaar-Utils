@@ -37,7 +37,6 @@ public sealed interface BookCoverage
 
         double b1 = this instanceof Through(double b) ? b : ((AheadOf) this).boundary();
         double b2 = other instanceof Through(double b) ? b : ((AheadOf) other).boundary();
-
         if (type.strictlyBetter(b2, b1)) return this;
         if (type.strictlyBetter(b1, b2)) return other;
 

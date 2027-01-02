@@ -108,6 +108,7 @@ public record OrderProgress(
         if (claimed.equals(filled) || claimed.min() >= filled.max()) {
             return UnitCount.ZERO;
         }
+
         return filled.minus(claimed);
     }
 
@@ -155,12 +156,12 @@ public record OrderProgress(
             if (narrowed != null) {
                 nextFill = narrowed;
             }
+
             nextClaimed = nextFill;
         } else {
             UnitCount clampedClaimable = observedClaimable.clampMax(nextFill.max());
             UnitCount screenClaimed = nextFill.minus(clampedClaimable).clampMax(nextFill.amount());
             UnitCount narrowed = claimed.intersect(screenClaimed);
-
             if (narrowed != null) {
                 nextClaimed = narrowed;
             } else if (allowDownwardCorrection || screenClaimed.amount() > claimed.amount()) {
@@ -168,6 +169,7 @@ public record OrderProgress(
             } else {
                 nextClaimed = claimed;
             }
+
             nextClaimed = nextClaimed.clampMax(nextFill.amount());
         }
 
@@ -184,6 +186,7 @@ public record OrderProgress(
         if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) {
             return this;
         }
+
         return new OrderProgress(nextFill, nextClaimed, nextPredicted);
     }
 
@@ -209,7 +212,6 @@ public record OrderProgress(
         boolean drainedAll = drain == ClaimDrain.FULL;
         UnitCount nextClaimed = claimed.plus(exactDelta, capacity);
         UnitCount nextFill = filled;
-
         if (drainedAll && nextClaimed.isExact() && nextFill.contains(nextClaimed.amount())) {
             nextFill = nextClaimed;
         } else if (nextClaimed.amount() > nextFill.amount()) {

@@ -115,6 +115,7 @@ public final class UpdateFixtures {
                 zip.closeEntry();
             }
         }
+
         return jarPath;
     }
 
@@ -125,6 +126,7 @@ public final class UpdateFixtures {
             zip.write("sources only".getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
         }
+
         return jarPath;
     }
 
@@ -141,6 +143,7 @@ public final class UpdateFixtures {
                     digest.update(buffer, 0, read);
                 }
             }
+
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException exception) {
             throw new AssertionError(exception);
@@ -193,6 +196,7 @@ public final class UpdateFixtures {
             zip.write(json.getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
         }
+
         return buffer.toByteArray();
     }
 
@@ -213,18 +217,26 @@ public final class UpdateFixtures {
         if (!depends.isEmpty()) {
             sb.append(",\n  \"depends\": ").append(jsonObject(depends));
         }
+
         if (!breaks.isEmpty()) {
             sb.append(",\n  \"breaks\": ").append(jsonObject(breaks));
         }
+
         if (!jars.isEmpty()) {
             sb.append(",\n  \"jars\": [");
             for (int i = 0; i < jars.size(); i++) {
-                if (i > 0) sb.append(", ");
+                if (i > 0) {
+                    sb.append(", ");
+                }
+
                 sb.append("{\"file\": \"").append(jars.get(i)).append("\"}");
             }
+
             sb.append("]");
         }
+
         sb.append("\n}");
+
         return sb.toString();
     }
 
@@ -232,9 +244,13 @@ public final class UpdateFixtures {
         StringBuilder sb = new StringBuilder("{");
         int i = 0;
         for (Map.Entry<String, String> entry : entries.entrySet()) {
-            if (i++ > 0) sb.append(", ");
+            if (i++ > 0) {
+                sb.append(", ");
+            }
+
             sb.append("\"").append(entry.getKey()).append("\": \"").append(entry.getValue()).append("\"");
         }
+
         return sb.append("}").toString();
     }
 

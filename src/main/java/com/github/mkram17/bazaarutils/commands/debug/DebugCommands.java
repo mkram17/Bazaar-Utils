@@ -80,7 +80,6 @@ public final class DebugCommands implements RootCommand.Child {
                 .then(ClientCommands.argument("screenId", StringArgumentType.word())
                         .suggests((context, builder) -> {
                             Target target = TargetArgument.get(context, "target");
-
                             if (target instanceof Target.Entry(var entry)
                                     && entry instanceof DebugDumpEntry.KeyedScreen<?> keyed) {
                                 return suggestScreenIds(keyed, context, builder);

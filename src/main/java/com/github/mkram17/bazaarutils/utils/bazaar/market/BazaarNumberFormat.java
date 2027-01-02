@@ -92,6 +92,7 @@ public final class BazaarNumberFormat {
 
         long whole = scaledTenths / 10L;
         long tenths = scaledTenths % 10L;
+
         return tenths == 0L
                 ? Long.toString(whole) + scale.suffix()
                 : whole + "." + tenths + scale.suffix();

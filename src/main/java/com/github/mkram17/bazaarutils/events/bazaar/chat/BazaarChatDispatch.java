@@ -48,7 +48,6 @@ public final class BazaarChatDispatch {
 
         String body = strippedMessage.substring(BAZAAR_PREFIX.length());
         String firstToken = extractFirstToken(body);
-
         if (!firstToken.isEmpty()) {
             for (Entry entry : byFirstToken.get(firstToken)) {
                 Optional<BazaarChatEvent> matched = entry.tryMatch(body, strippedMessage, receivedAt);

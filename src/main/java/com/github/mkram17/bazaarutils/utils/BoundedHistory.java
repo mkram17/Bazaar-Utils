@@ -27,6 +27,7 @@ public final class BoundedHistory<T> {
         if (capacity <= 0) {
             throw new IllegalArgumentException("BoundedHistory capacity must be positive: " + capacity);
         }
+
         this.capacity = capacity;
         this.entries = new ArrayDeque<>(capacity);
     }
@@ -63,6 +64,7 @@ public final class BoundedHistory<T> {
                 snapshot.set(index, updater.apply(entry));
                 break;
             }
+
             index++;
         }
 
@@ -72,6 +74,7 @@ public final class BoundedHistory<T> {
 
         entries.clear();
         entries.addAll(snapshot);
+
         return true;
     }
 
@@ -159,6 +162,7 @@ public final class BoundedHistory<T> {
             if (capacity <= 0) {
                 throw new IllegalArgumentException("BoundedHistory capacity must be positive: " + capacity);
             }
+
             this.capacity = capacity;
             this.keyExtractor = keyExtractor;
             this.entries = new LinkedHashMap<>(capacity + 1, 0.75f, false);
@@ -195,6 +199,7 @@ public final class BoundedHistory<T> {
                 updated[0] = true;
                 return updater.apply(existing);
             });
+
             return updated[0];
         }
 
@@ -206,6 +211,7 @@ public final class BoundedHistory<T> {
                     return true;
                 }
             }
+
             return false;
         }
 
@@ -219,6 +225,7 @@ public final class BoundedHistory<T> {
                     return Optional.of(value);
                 }
             }
+
             return Optional.empty();
         }
 

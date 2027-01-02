@@ -71,6 +71,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
                 LOG.debug("{}: blocked sell before container loaded (0 clicks burned)", name);
                 return Result.CANCELLED;
             }
+
             return Result.UNMODIFIED;
         }
 
@@ -97,6 +98,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
         } else {
             LOG.debug("{}: unrestricted sell — action proceeding", name);
         }
+
         return Result.UNMODIFIED;
     }
 
@@ -112,7 +114,6 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
         }
 
         int remaining = getClicksOverride() - getClicks();
-
         if (!isRestricted || remaining <= 0) return false;
 
         return matchesTargetSlot(slot);

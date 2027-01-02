@@ -49,6 +49,7 @@ public final class NotificationFixtures {
     ) {
         PriceLevel.Occupancy total = PriceLevel.Occupancy.of(totalVolume, totalOrders);
         PriceLevel.Occupancy self = PriceLevel.Occupancy.of(subjectVolume, 1);
+
         return new PricingPosition.PositionContext(0, total, total, self);
     }
 
@@ -59,6 +60,7 @@ public final class NotificationFixtures {
     ) {
         PriceLevel.Occupancy total = PriceLevel.Occupancy.of(totalVolume, totalOrders);
         PriceLevel.Occupancy self = PriceLevel.Occupancy.of(subjectVolume, 1);
+
         return new PricingPosition.PositionContext(0, total, self, self);
     }
 
@@ -105,6 +107,7 @@ public final class NotificationFixtures {
                         this.count + next.count
                 );
             }
+
             return incoming;
         }
 
@@ -258,6 +261,7 @@ public final class NotificationFixtures {
             rule.soundId = id;
             rule.soundVolume = volume;
             rule.soundPitch = pitch;
+
             return this;
         }
 

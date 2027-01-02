@@ -54,6 +54,7 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
 
     public void start() {
         if (modifiersMock != null) return;
+
         clear();
 
         MockedStatic<ItemModifiers> mock = Mockito.mockStatic(
@@ -64,6 +65,7 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
             mock.when(() -> ItemModifiers.clear(any(ItemStack.class))).thenAnswer(invocation -> {
                 ClearCall call = new ClearCall(invocation.getArgument(0, ItemStack.class));
                 events.add(call);
+
                 return null;
             });
             mock.when(() -> ItemModifiers.tryModify(
@@ -78,6 +80,7 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
                                 invocation.getArgument(2, ScreenContext.class),
                                 invocation.getArgument(3, Slot.class));
                         events.add(call);
+
                         return null;
                     });
             mock.when(() -> ItemModifiers.refresh(any(AbstractItemModifier.class)))
@@ -87,6 +90,7 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
                         for (Consumer<AbstractItemModifier> listener : refreshListeners) {
                             listener.accept(modifier);
                         }
+
                         return null;
                     });
             mock.when(ItemModifiers::refreshAll)
@@ -96,7 +100,10 @@ public final class ItemModifiersFixture implements AutoCloseable, BeforeEachCall
                     });
         } catch (Throwable failure) {
             this.modifiersMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }

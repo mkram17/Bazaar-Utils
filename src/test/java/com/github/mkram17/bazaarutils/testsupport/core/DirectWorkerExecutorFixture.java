@@ -52,6 +52,7 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
 
     public void start() {
         if (executorMock != null) return;
+
         ioQueue.clear();
         executedCount.set(0);
 
@@ -86,6 +87,7 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
         if (sharedMock == null) {
             throw new IllegalStateException("DirectWorkerExecutorFixture is not started");
         }
+
         return sharedMock;
     }
 
@@ -102,6 +104,7 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
             executedCount.incrementAndGet();
             ran++;
         }
+
         return ran;
     }
 
@@ -157,6 +160,7 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
             shutdown = true;
             var remaining = List.copyOf(ioQueue);
             ioQueue.clear();
+
             return remaining;
         }
 

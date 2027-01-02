@@ -111,11 +111,15 @@ public final class ScreenSwitch<R> {
     }
 
     public void orElse(Runnable action) {
-        if (payload == null) action.run();
+        if (payload == null) {
+            action.run();
+        }
     }
 
     public void orElse(Consumer<@Nullable ScreenContext> action) {
-        if (payload == null) action.accept(context);
+        if (payload == null) {
+            action.accept(context);
+        }
     }
 
     public R orElseThrow() {
@@ -131,7 +135,9 @@ public final class ScreenSwitch<R> {
     }
 
     public ScreenSwitch<R> ifMatched(Consumer<? super R> action) {
-        if (hasValue()) action.accept((R) payload);
+        if (hasValue()) {
+            action.accept((R) payload);
+        }
 
         return this;
     }

@@ -107,6 +107,7 @@ public final class MarketDataFixture implements AutoCloseable, BeforeEachCallbac
                 List.of(level),
                 List.of(level),
                 origin);
+
         return data.getBookView();
     }
 

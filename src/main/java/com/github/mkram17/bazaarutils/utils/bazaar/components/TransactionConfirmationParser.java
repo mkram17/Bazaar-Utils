@@ -164,7 +164,6 @@ public final class TransactionConfirmationParser {
                         ? Objects.equals(productId(), other.productId())
                         : name().equals(other.name());
                 if (!sameProduct) return false;
-
                 if (Double.isNaN(rawPrice()) && Double.isNaN(other.rawPrice())) return true;
 
                 return Double.compare(rawPrice(), other.rawPrice()) == 0;
@@ -376,6 +375,7 @@ public final class TransactionConfirmationParser {
         }
 
         double truncated = PriceInfo.truncateNum(raw);
+
         return PriceInfo.isValidHypixelPrice(truncated)
                 ? new ParsedFlipPrice.Valid(truncated)
                 : new ParsedFlipPrice.Malformed(input);

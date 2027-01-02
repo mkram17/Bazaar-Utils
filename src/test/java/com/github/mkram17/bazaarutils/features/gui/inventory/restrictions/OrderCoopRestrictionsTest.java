@@ -603,6 +603,7 @@ class OrderCoopRestrictionsTest {
             if (!pre.isCancelled()) {
                 eventBus.post(container.action(slot).context(context).click(pre.getAction()).doubleClickBurst(pre.isDoubleClickBurst()).post());
             }
+
             return pre;
         }
     }

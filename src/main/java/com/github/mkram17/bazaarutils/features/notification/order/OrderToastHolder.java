@@ -133,6 +133,7 @@ final class OrderToastHolder implements ToastHolder {
         if (this.playVanillaSound == playVanillaSound) {
             return this;
         }
+
         return new OrderToastHolder(lead, orderIds, duration, playVanillaSound, onSkyBlock);
     }
 
@@ -151,8 +152,10 @@ final class OrderToastHolder implements ToastHolder {
         if (!(incoming instanceof OrderToastHolder other)) {
             return Optional.empty();
         }
+
         Set<UUID> mergedIds = new LinkedHashSet<>(this.orderIds);
         mergedIds.addAll(other.orderIds);
+
         return Optional.of(new OrderToastHolder(other.lead, mergedIds, other.duration, other.playVanillaSound, other.onSkyBlock));
     }
 }

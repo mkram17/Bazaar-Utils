@@ -65,6 +65,7 @@ public final class BootstrapPlanFixtures {
             for (var entry : entriesByPhase.entrySet()) {
                 frozenEntries.put(entry.getKey(), ImmutableList.copyOf(entry.getValue()));
             }
+
             Map<InitPhase, Supplier<List<ModuleEntry>>> frozenSuppliers = new EnumMap<>(phaseSuppliers);
             BootstrapSummary capturedSummary = summary;
 

@@ -145,6 +145,7 @@ class TransactionApiTest {
         ContainerScreen screen = container.asContainerScreen();
         screenFixture.setCurrentScreen(screen, type);
         eventBus.post(container.loadedEvent(screen, type, title));
+
         return screen;
     }
 

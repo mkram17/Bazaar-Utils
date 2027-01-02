@@ -27,6 +27,7 @@ public final class NotificationArtifact implements Describable {
             Map<NotificationBusType, BusPayload> payloads
     ) {
         if (batchSize < 1) throw new IllegalArgumentException("batchSize must be >= 1");
+
         this.subject = subject;
         this.batchSize = batchSize;
         EnumMap<NotificationBusType, BusPayload> copy = new EnumMap<>(NotificationBusType.class);
@@ -61,6 +62,7 @@ public final class NotificationArtifact implements Describable {
         for (NotificationBusType busType : payloads.keySet()) {
             keys.add(BusPayload.Key.forBusType(busType));
         }
+
         return Collections.unmodifiableSet(keys);
     }
 
@@ -95,7 +97,9 @@ public final class NotificationArtifact implements Describable {
             if (payload.key() != key) {
                 throw new IllegalArgumentException("Payload key mismatch: expected " + key + ", got " + payload.key());
             }
+
             payloads.put(key.busType(), payload);
+
             return this;
         }
 

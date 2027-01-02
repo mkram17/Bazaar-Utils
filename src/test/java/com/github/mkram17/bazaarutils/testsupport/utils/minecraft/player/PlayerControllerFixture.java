@@ -63,6 +63,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
     @SuppressWarnings("unchecked")
     public void start() {
         if (controllerMock != null) return;
+
         clear();
         MockedStatic<PlayerController> mock = Mockito.mockStatic(
                 PlayerController.class,
@@ -96,6 +97,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
                 playedSoundEvents.add(new SoundEventCall(
                         holder.value(),
                         invocation.getArgument(1, Float.class)));
+
                 return null;
             });
             mock.when(() -> PlayerController.playSound(
@@ -107,6 +109,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
                                 invocation.getArgument(1, Float.class),
                                 invocation.getArgument(2, Float.class),
                                 invocation.getArgument(3, AudioSource.class)));
+
                         return null;
                     });
             mock.when(() -> PlayerController.playSound(
@@ -118,6 +121,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
                                 invocation.getArgument(1, Float.class),
                                 invocation.getArgument(2, Float.class),
                                 invocation.getArgument(3, AudioSource.class)));
+
                         return null;
                     });
             mock.when(() -> PlayerController.playSound(
@@ -145,11 +149,15 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
                 if (instance != null) {
                     stoppedSounds.add(instance);
                 }
+
                 return null;
             });
         } catch (Throwable failure) {
             this.controllerMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -196,6 +204,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
         if (controllerMock == null) {
             throw new IllegalStateException("PlayerControllerFixture is not started");
         }
+
         return controllerMock;
     }
 

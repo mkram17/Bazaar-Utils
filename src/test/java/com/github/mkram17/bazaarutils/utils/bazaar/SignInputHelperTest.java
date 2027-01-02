@@ -212,6 +212,7 @@ class SignInputHelperTest {
                             targetSign.set(invocation.getArgument(0, SignEditScreen.class));
                             typedText.set(invocation.getArgument(1, String.class));
                             closeAfter.set(invocation.getArgument(2, Boolean.class));
+
                             return null;
                         });
 

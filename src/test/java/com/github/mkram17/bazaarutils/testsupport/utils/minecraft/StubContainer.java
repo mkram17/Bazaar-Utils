@@ -63,6 +63,7 @@ public final class StubContainer extends SimpleContainer {
     public int put(@NotNull SlotSpec spec, @NotNull ItemStack stack) {
         int slotIndex = resolveSlotIndex(spec);
         setItem(slotIndex, stack);
+
         return slotIndex;
     }
 
@@ -78,6 +79,7 @@ public final class StubContainer extends SimpleContainer {
                 return i;
             }
         }
+
         throw new IllegalStateException(
                 "SlotSpec " + spec.name() + " did not match any slot in container of size " + size);
     }
@@ -102,10 +104,12 @@ public final class StubContainer extends SimpleContainer {
             slot.index = i;
             slots.add(slot);
         }
+
         MinecraftClientReflection.setMenuSlots(menu, slots);
 
         InventoryScreen screen = Mockito.mock(InventoryScreen.class, Mockito.withSettings().stubOnly());
         Mockito.when(screen.getMenu()).thenReturn(menu);
+
         return screen;
     }
 
@@ -127,12 +131,14 @@ public final class StubContainer extends SimpleContainer {
             return null;
         }).when(inventory).setItem(Mockito.anyInt(), Mockito.any(ItemStack.class));
         Mockito.when(inventory.getNonEquipmentItems()).thenAnswer(invocation -> backing.getItems());
+
         return inventory;
     }
 
     public static @NotNull Inventory stubPlayerInventory(int slotIndex, @NotNull ItemStack stack) {
         Inventory inventory = stubPlayerInventory();
         inventory.setItem(slotIndex, stack);
+
         return inventory;
     }
 
@@ -164,6 +170,7 @@ public final class StubContainer extends SimpleContainer {
                 containerSlots.add(slot);
             }
         }
+
         return new ContainerLoadedEvent(screen, type, this, Component.literal(title), containerSlots, playerSlots);
     }
 
@@ -178,6 +185,7 @@ public final class StubContainer extends SimpleContainer {
     public static @NotNull ActionBuilder actionOn(@NotNull Container backingContainer, int slotIndex) {
         Slot slot = new Slot(backingContainer, slotIndex, 0, 0);
         slot.index = slotIndex;
+
         return new ActionBuilder(slot, slot.index, SlotZone.of(slot, slot.index));
     }
 
@@ -234,6 +242,7 @@ public final class StubContainer extends SimpleContainer {
             slot.index = i;
             slots.add(slot);
         }
+
         if (playerInventory != null) {
             // Match vanilla ChestMenu ordering: main inventory (9..35) first, then hotbar (0..8).
             for (int row = 0; row < 27; row++) {
@@ -241,12 +250,14 @@ public final class StubContainer extends SimpleContainer {
                 slot.index = containerSize + row;
                 slots.add(slot);
             }
+
             for (int hotbar = 0; hotbar < 9; hotbar++) {
                 Slot slot = new Slot(playerInventory, hotbar, 0, 0);
                 slot.index = containerSize + 27 + hotbar;
                 slots.add(slot);
             }
         }
+
         MinecraftClientReflection.setMenuSlots(menu, slots);
         MinecraftClientReflection.setMenuContainerId(menu, containerId);
         Mockito.when(menu.getSlot(Mockito.anyInt()))
@@ -254,6 +265,7 @@ public final class StubContainer extends SimpleContainer {
 
         ContainerScreen screen = Mockito.mock(ContainerScreen.class, Mockito.withSettings().stubOnly());
         Mockito.when(screen.getMenu()).thenReturn(menu);
+
         return screen;
     }
 
@@ -347,6 +359,7 @@ public final class StubContainer extends SimpleContainer {
             if (screen == null) {
                 throw new IllegalStateException("screen(...) is required for ContainerActionEvent.Pre");
             }
+
             return new ContainerActionEvent.Pre(screen, context, interaction());
         }
 

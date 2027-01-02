@@ -53,6 +53,7 @@ public final class TimeUtil {
         }
 
         int remainingMinutes = elapsed.toMinutesPart();
+
         return remainingMinutes == 0
                 ? hours + "h ago"
                 : hours + "h " + remainingMinutes + "m ago";

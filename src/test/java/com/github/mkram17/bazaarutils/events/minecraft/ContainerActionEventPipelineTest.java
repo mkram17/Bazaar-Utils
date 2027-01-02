@@ -175,6 +175,7 @@ class ContainerActionEventPipelineTest {
                             assertEquals(InteractionSource.PROGRAMMATIC, ContainerActionDispatcher.currentSource(InteractionSource.EXTERNAL));
                             assertFalse(ContainerActionDispatcher.isInDoubleClickBurst());
                             innerChecked.set(true);
+
                             throw new IllegalStateException("boom");
                         }));
 
@@ -509,6 +510,7 @@ class ContainerActionEventPipelineTest {
     private static LocalPlayer mockPlayer(AbstractContainerMenu menu) {
         LocalPlayer player = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
         player.containerMenu = menu;
+
         return player;
     }
 }

@@ -60,7 +60,6 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
         segments.add(base);
         for (String part : parts) {
             String clean = sanitizeSegment(part, "");
-
             if (!clean.isEmpty()) {
                 segments.add(clean);
             }
@@ -106,7 +105,6 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
     /** Validates non-empty paths without leading, trailing, or consecutive slashes (single-segment allowed). */
     static Identifier validatePath(Identifier id) {
         String path = id.getPath();
-
         if (path.isEmpty() || path.startsWith("/") || path.endsWith("/") || path.contains("//")) {
             throw new IllegalArgumentException("Invalid diagnostic key path: " + id);
         }
@@ -145,7 +143,6 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
 
         for (String part : parts) {
             String trimmed = part.trim();
-
             if (!trimmed.isEmpty()) {
                 cleaned.add(trimmed);
             }

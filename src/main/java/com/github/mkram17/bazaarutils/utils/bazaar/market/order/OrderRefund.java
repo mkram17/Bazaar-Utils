@@ -79,7 +79,6 @@ public sealed interface OrderRefund extends Describable permits OrderRefund.Coin
 
                 long lo = Math.max(1L, (long) Math.ceil((coins - halfCoin) / maxPrice - 1e-9));
                 long hi = Math.min(target.originalAmount(), (long) Math.floor((coins + halfCoin) / minPrice + 1e-9));
-
                 while (lo <= hi && !matchesRefundUnits(lo, target, coins)) lo++;
                 while (lo <= hi && !matchesRefundUnits(hi, target, coins)) hi--;
 

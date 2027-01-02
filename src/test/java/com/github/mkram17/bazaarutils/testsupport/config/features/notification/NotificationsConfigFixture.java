@@ -55,6 +55,7 @@ public final class NotificationsConfigFixture implements AutoCloseable, BeforeEa
 
     public void start() {
         if (saved) return;
+
         notificationsToggle = NotificationsConfig.NOTIFICATIONS_TOGGLE;
         mutedChannels = NotificationsConfig.MUTED_CHANNELS != null
                 ? NotificationsConfig.MUTED_CHANNELS.clone()
@@ -93,6 +94,7 @@ public final class NotificationsConfigFixture implements AutoCloseable, BeforeEa
     public @NotNull NotificationsConfigFixture setOrderRules(@NotNull List<OrderNotificationRule> rules) {
         NotificationsConfig.ORDER_NOTIFICATIONS.clear();
         NotificationsConfig.ORDER_NOTIFICATIONS.addAll(rules);
+
         return this;
     }
 
@@ -141,6 +143,7 @@ public final class NotificationsConfigFixture implements AutoCloseable, BeforeEa
         NotificationsConfig.BATCH_WINDOW_MS = windowMs;
         NotificationsConfig.BATCH_MAX_WAIT_MS = maxWaitMs;
         NotificationsConfig.BATCH_MAX_SIZE = maxSize;
+
         return this;
     }
 
@@ -179,6 +182,7 @@ public final class NotificationsConfigFixture implements AutoCloseable, BeforeEa
     @Override
     public void close() {
         if (!saved) return;
+
         saved = false;
 
         NotificationsConfig.NOTIFICATIONS_TOGGLE = notificationsToggle;

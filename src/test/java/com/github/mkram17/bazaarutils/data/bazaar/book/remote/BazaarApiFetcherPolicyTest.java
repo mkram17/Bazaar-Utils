@@ -152,6 +152,7 @@ class BazaarApiFetcherPolicyTest {
             for (int attempt = 0; attempt < 10; attempt++) {
                 state = state.onFailure(NO_TIMESTAMP, attempt, 1L);
             }
+
             assertEquals(0, state.consecutiveFailures());
             assertFalse(state.failureEscalated());
             assertEquals("lastUpdated <= 0", state.lastFailure().reason());
@@ -219,6 +220,7 @@ class BazaarApiFetcherPolicyTest {
             Mockito.when(reply.isSuccess()).thenReturn(success);
             Mockito.when(((SkyBlockBazaarReplyAccessor) reply).bazaarutils$getLastUpdated()).thenReturn(lastUpdated);
             Mockito.when(reply.getProducts()).thenReturn(Map.of());
+
             return reply;
         }
     }

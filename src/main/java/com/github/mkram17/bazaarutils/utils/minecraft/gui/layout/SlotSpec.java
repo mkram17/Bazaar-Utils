@@ -44,6 +44,7 @@ public record SlotSpec(
         if (!interaction.zone().isTopContainer() || interaction.slot() == null) return false;
         Container container = interaction.slot().container;
         int slotIndex = interaction.slot().getContainerSlot();
+
         return address.contains(slotIndex, container.getContainerSize())
                 && query(container).matchesStack(interaction.item());
     }

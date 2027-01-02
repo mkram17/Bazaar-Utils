@@ -38,6 +38,7 @@ public interface ProductInfo {
         if (productId == null) return false;
 
         BazaarConversions.ensureLoaded();
+
         return BazaarConversions.getProductIdToNameCache().containsKey(productId);
     }
 
@@ -45,6 +46,7 @@ public interface ProductInfo {
         if (name == null) return false;
 
         BazaarConversions.ensureLoaded();
+
         return BazaarConversions.getNameToProductIdCache().containsKey(name.toLowerCase(Locale.ROOT));
     }
 
@@ -72,6 +74,7 @@ public interface ProductInfo {
     /** Resolves an {@link ItemStack} to its Bazaar product ID. */
     static Optional<ProductInfo> fromItemStack(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
+
         BazaarConversions.ensureLoaded();
 
         String cleanName = DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getCLEAN_NAME());

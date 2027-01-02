@@ -98,8 +98,10 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
                 FixtureCleanup.closeSafely(minecraftMock);
                 minecraftMock = null;
             }
+
             configureBorrowedClient(clientFixture);
         }
+
         return this;
     }
 
@@ -127,6 +129,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         LocalPlayer localPlayer = Mockito.mock(LocalPlayer.class);
         Mockito.lenient().when(localPlayer.getInventory()).thenReturn(inventory);
         setLocalPlayer(localPlayer);
+
         return inventory;
     }
 
@@ -134,6 +137,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         if (activeProfile == null) {
             throw new IllegalStateException("No active profile configured in ProfileSessionFixture");
         }
+
         return activeProfile;
     }
 
@@ -146,7 +150,9 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         if (minecraftClient == null) {
             throw new IllegalStateException("ProfileSessionFixture is not started");
         }
+
         minecraftClient.player = localPlayer;
+
         return this;
     }
 
@@ -154,6 +160,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         if (minecraftClient == null) {
             throw new IllegalStateException("ProfileSessionFixture is not started");
         }
+
         return minecraftClient;
     }
 
@@ -227,9 +234,13 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
             mock.when(ProfileKey::current).thenAnswer(invocation -> Optional.ofNullable(activeProfile));
             mock.when(() -> ProfileKey.requireProfile(Mockito.nullable(String.class)))
                     .thenAnswer(AdditionalAnswers.answer(this::requireActiveProfileForContext));
+
             return mock;
         } catch (Throwable failure) {
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -253,9 +264,13 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
                     .thenAnswer(AdditionalAnswers.answer(this::profileFlagsData));
             mock.when(() -> ProfileFlagsStorage.peek(Mockito.any()))
                     .thenAnswer(AdditionalAnswers.answer(this::peekProfileFlagsData));
+
             return mock;
         } catch (Throwable failure) {
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -264,6 +279,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         if (!clientFixture.isStarted()) {
             clientFixture.start();
         }
+
         clientFixture.withGameProfile(
                 () -> activeProfile != null ? activeProfile.playerUuid() : fallbackUuid,
                 () -> playerName);
@@ -293,7 +309,10 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
             mock.when(Minecraft::getInstance).thenReturn(client);
             return mock;
         } catch (Throwable failure) {
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -338,10 +357,13 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         if (!coopFlags.containsKey(key) && !flipperTiers.containsKey(key)) {
             return Optional.empty();
         }
+
         return Optional.of(profileFlagsData(key));
     }
 
     private void runImmediate(@Nullable Runnable task) {
-        if (task != null) task.run();
+        if (task != null) {
+            task.run();
+        }
     }
 }

@@ -216,7 +216,6 @@ public final class ErrorReport {
     private static void appendItem(DebugBuilder report, Entry.ItemSnapshot item) {
         String slotSuffix = item.slotIndex() >= 0 ? " (slot#" + item.slotIndex() + ")" : "";
         ItemStack copy = item.copy();
-
         if (copy == null) {
             report.field(item.label(), (item.slotIndex() >= 0 ? "slot#" + item.slotIndex() + " " : "") + "<empty>");
             return;

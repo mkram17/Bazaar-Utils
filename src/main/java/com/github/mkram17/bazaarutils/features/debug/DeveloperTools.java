@@ -67,7 +67,6 @@ public final class DeveloperTools extends DevUtils {
 
         for (DebugEntry entry : entries) {
             Identifier location = entry.getLocation();
-
             if (!seen.add(location)) {
                 throw new IllegalStateException("Duplicate @DeveloperTool entry registered for " + location);
             }

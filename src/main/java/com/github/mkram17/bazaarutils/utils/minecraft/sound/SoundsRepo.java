@@ -93,6 +93,7 @@ public final class SoundsRepo {
                 for (SoundFilter filter : filters) {
                     if (filter.matches(id)) return true;
                 }
+
                 return false;
             }
         }
@@ -253,6 +254,7 @@ public final class SoundsRepo {
                     && (current.sampleId() == null || soundManager.getSoundEvent(current.sampleId()) == current.sampleEvents())) {
                 return current;
             }
+
             Snapshot rebuilt = buildFromSoundManager(soundManager, available, currentLanguage);
             cachedSnapshot = rebuilt;
 

@@ -23,7 +23,6 @@ public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor
 
     default String formatTargets() {
         RestrictionTarget[] targets = getTargets();
-
         if (targets == null || targets.length == 0) return "None";
 
         StringBuilder builder = new StringBuilder();

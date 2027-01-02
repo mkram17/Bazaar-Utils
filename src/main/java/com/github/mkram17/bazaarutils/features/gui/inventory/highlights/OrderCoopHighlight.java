@@ -129,6 +129,7 @@ public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier
         if (slot == null || !OrdersPageLayout.ORDER_GRID.contains(slot.getContainerSlot(), slot.container.getContainerSize())) {
             return null;
         }
+
         return RenderedOrdersAPI.get(slot.getContainerSlot());
     }
 

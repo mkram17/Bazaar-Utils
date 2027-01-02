@@ -126,11 +126,19 @@ public final class ApiSnapshotDataSource implements BazaarDataSource, OnClientSt
             var askCoverage = BookCoverage.of(origin, PriceType.INSTABUY, product.askLevels());
             var bidCoverage = BookCoverage.of(origin, PriceType.INSTASELL, product.bidLevels());
 
-            if (BazaarDataRegistry.get(productId) == null) registeredNewProducts = true;
-            var result = BazaarDataRegistry.getOrCreate(productId).apply(product, origin, askCoverage, bidCoverage);
+            if (BazaarDataRegistry.get(productId) == null) {
+                registeredNewProducts = true;
+            }
 
-            if (result.bookChanged()) bookChanged.add(productId);
-            if (result.summaryChanged()) summaryChanged.add(productId);
+            var result = BazaarDataRegistry.getOrCreate(productId).apply(product, origin, askCoverage, bidCoverage);
+            if (result.bookChanged()) {
+                bookChanged.add(productId);
+            }
+
+            if (result.summaryChanged()) {
+                summaryChanged.add(productId);
+            }
+
             coverages.put(productId, new ProductCoverage(result.effectiveAskCoverage(), result.effectiveBidCoverage()));
         }
 
@@ -183,6 +191,7 @@ public final class ApiSnapshotDataSource implements BazaarDataSource, OnClientSt
                     .covering(PriceType.INSTABUY, coverage.askCoverage())
                     .covering(PriceType.INSTASELL, coverage.bidCoverage()));
         }
+
         if (outcomes.isEmpty()) return Set.of();
 
         var settled = FillInference.settle(outcomes, settlement.origin(), FillInference.Eligibility.SESSION);
@@ -196,7 +205,9 @@ public final class ApiSnapshotDataSource implements BazaarDataSource, OnClientSt
 
         for (var orders : UserOrdersStorage.allKnown().values()) {
             for (Order order : orders) {
-                if (order.isOpen()) products.add(order.productId());
+                if (order.isOpen()) {
+                    products.add(order.productId());
+                }
             }
         }
 

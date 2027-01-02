@@ -57,7 +57,6 @@ public final class OrderExpiryDataSource implements BazaarDataSource {
         var changedProducts = new LinkedHashSet<String>();
 
         var profileKeys = List.copyOf(UserOrdersStorage.allKnown().keySet());
-
         for (ProfileKey key : profileKeys) {
             List<Order> storage = UserOrdersStorage.orders(key);
 
@@ -77,6 +76,7 @@ public final class OrderExpiryDataSource implements BazaarDataSource {
                         BookMutation<BazaarDataOrigin.OrderExpired> withdraw = order.unfilledAmount() > 0 && order.hasKnownPrice()
                                 ? BookMutation.withdrawn(transaction, order.pricePerItem(), order.unfilledAmount())
                                 : BookMutation.none();
+
                         return (OrderDelta<BazaarDataOrigin.OrderExpired>) OrderDelta.Update.expiry(order, expired, withdraw);
                     })
                     .toList();

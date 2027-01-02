@@ -58,9 +58,11 @@ public final class CompatFixtures {
             if (cause instanceof RuntimeException runtime) {
                 throw runtime;
             }
+
             if (cause instanceof Error error) {
                 throw error;
             }
+
             throw new AssertionError("Unexpected failure constructing CompatRegistry", cause);
         }
     }
@@ -71,6 +73,7 @@ public final class CompatFixtures {
         try {
             Constructor<CompatRegistry> ctor = CompatRegistry.class.getDeclaredConstructor(Iterable.class, Function.class);
             ctor.setAccessible(true);
+
             return ctor;
         } catch (NoSuchMethodException exception) {
             throw new ExceptionInInitializerError(exception);

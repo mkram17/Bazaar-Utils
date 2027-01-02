@@ -64,9 +64,11 @@ public class FieldEquals<T extends @Nullable Object> implements ConfigCondition 
             try {
                 Field f = c.getDeclaredField(fieldName);
                 f.setAccessible(true);
+
                 return f;
             } catch (NoSuchFieldException ignored) {}
         }
+
         return null;
     }
 }

@@ -41,7 +41,6 @@ public final class OrdersCommands implements RootCommand.Child {
         return subcommands;
     }
 
-
     @Getter
     public final String commandName = "orders";
 
@@ -54,7 +53,6 @@ public final class OrdersCommands implements RootCommand.Child {
      */
     public static Optional<Order> orderAt(int index, ProfileKey key) {
         List<Order> orders = UserOrdersStorage.orders(key);
-
         if (index < 0 || index >= orders.size()) {
             PlayerChat.warn("Invalid order index " + index + " — you have " + orders.size() + " tracked order(s).");
 
@@ -72,7 +70,6 @@ public final class OrdersCommands implements RootCommand.Child {
 
                 ProfileKey.current().ifPresent(key -> {
                     List<Order> orders = UserOrdersStorage.orders(key);
-
                     for (int index = 0; index < orders.size(); index++) {
                         Order order = orders.get(index);
 

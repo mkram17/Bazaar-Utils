@@ -91,6 +91,7 @@ public final class OrdersPageLayout implements BazaarContainerLayout {
             if (order.isFilled() && (action.isRightClick() || action.isShiftRightClick())) {
                 return ClickAction.OPTIONS;
             }
+
             if (action.isShiftLeftClick() && PageOrderParser.isSackClaimable(interaction.item())) {
                 return ClickAction.CLAIM_TO_SACKS;
             }

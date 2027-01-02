@@ -113,8 +113,10 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         if (DeveloperTools.IS_DEV && !Debug.ALLOW_IN_DEV.get()) {
             LOG.debug("Skipping automatic startup update check in development environment.");
             state.set(new State.Idle());
+
             return;
         }
+
         checkForUpdates(false, BUConfig.AUTOMATIC_UPDATES_TOGGLE);
     }
 
@@ -124,6 +126,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         if (notice == null || !sessionNoticeDelivered.compareAndSet(false, true)) {
             return;
         }
+
         TickScheduler.schedule(JOIN_NOTICE_DELAY_TICKS, () -> PlayerChat.info(notice));
     }
 
@@ -192,10 +195,12 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             if (existing != null && !existing.isDone()) {
                 return existing;
             }
+
             if (inFlightCheck.compareAndSet(existing, created)) {
                 break;
             }
         }
+
         created.whenComplete((ignored, error) -> inFlightCheck.compareAndSet(created, null));
 
         Instant startedAt = clock.instant();
@@ -229,6 +234,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         if (current instanceof State.Staged staged) {
             InstallOutcome outcome = new InstallOutcome.AlreadyStaged(staged.release());
             PlayerChat.info("Update " + staged.release().version().getFriendlyString() + " is already staged. Restart to apply.");
+
             return CompletableFuture.completedFuture(outcome);
         }
 
@@ -278,7 +284,10 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                     .map(source -> source.id().describe())
                     .collect(Collectors.joining(" -> "));
 
-            if (sourcesText.isEmpty()) sourcesText = "none";
+            if (sourcesText.isEmpty()) {
+                sourcesText = "none";
+            }
+
             if (sourceOverride != null) {
                 sourcesText += " (override=" + sourceOverride.describe() + ")";
             }
@@ -404,6 +413,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                 break;
             }
         }
+
         created.whenComplete((ignored, error) -> inFlightInstall.compareAndSet(created, null));
 
         VersionSupport.Installation install = installationSupplier.get();
@@ -539,6 +549,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         }
 
         UpdateReleaseSource source = orderedSources.get(index);
+
         return source.fetchReleases(minecraftVersion)
                 .thenApply(releases -> new FetchResult(source.id(), releases))
                 .exceptionallyCompose(error -> {
@@ -556,6 +567,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         if (override == null) {
             return sources;
         }
+
         return sources.stream()
                 .filter(source -> source.id() == override)
                 .toList();
@@ -627,7 +639,6 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     private static Throwable unwrap(Throwable throwable) {
         Throwable current = throwable;
-
         while (current.getCause() != null
                 && (current instanceof CompletionException
                 || current instanceof ExecutionException)) {

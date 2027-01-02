@@ -110,7 +110,6 @@ public final class ScreenHistoryAudit {
         ScreenManager manager = ScreenManager.getInstance();
         var activeContext = manager.current();
         boolean hasMatchedActive = activeContext.flatMap(ScreenContext::type).isPresent();
-
         if (hasMatchedActive || manager.isExpectingServerFollowUp()) {
             String activeField = "%s | Expecting Follow-Up: %s".formatted(
                     activeContext.map(screenCtx -> "%s (%s)".formatted(

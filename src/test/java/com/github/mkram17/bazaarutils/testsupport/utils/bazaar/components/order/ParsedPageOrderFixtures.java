@@ -146,6 +146,7 @@ public final class ParsedPageOrderFixtures {
             OrderStatus resolvedStatus = status != null
                     ? status
                     : OrderStatus.FillState.of(filled.amount(), volume, 0L);
+
             return new ParsedPageOrder(info, item, filled, claimable, attribution, resolvedStatus, expiry, contributors);
         }
     }

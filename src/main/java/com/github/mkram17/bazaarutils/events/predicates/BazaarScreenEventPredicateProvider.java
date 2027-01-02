@@ -38,7 +38,6 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
             return (event, ctx) -> {
                 ScreenContext context = resolveContext(event, previous);
                 if (previous && context == null) return false;
-
                 if (exclusions != null && !exclusions.matches(context)) return false;
 
                 return constrained.appliesToScreen(context);
@@ -53,7 +52,9 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
                 ? BazaarScreenMatcher.any()
                 : BazaarScreenMatcher.of(annotation.value());
 
-        if (annotation.except().length > 0) matcher = matcher.except(annotation.except());
+        if (annotation.except().length > 0) {
+            matcher = matcher.except(annotation.except());
+        }
 
         ScreenMatcher<BazaarScreenType> finalMatcher = matcher;
 

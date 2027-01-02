@@ -385,6 +385,7 @@ class ConfigConditionTest {
         Mockito.lenient().when(entry.type()).thenReturn(type);
         Mockito.lenient().when(entry.field()).thenReturn(field);
         Mockito.lenient().when(entry.options()).thenReturn(data);
+
         return entry;
     }
 

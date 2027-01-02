@@ -41,6 +41,7 @@ public class AmountHelpers implements ItemModifierSource {
         for (SignInputHelper.TransactionAmount helper : current) {
             helper.onContainerLoaded(event);
         }
+
         active = current;
         generation.bump();
     }
@@ -53,6 +54,7 @@ public class AmountHelpers implements ItemModifierSource {
         for (SignInputHelper.TransactionAmount helper : previous) {
             helper.resetState();
         }
+
         active = List.of();
         generation.bump();
     }

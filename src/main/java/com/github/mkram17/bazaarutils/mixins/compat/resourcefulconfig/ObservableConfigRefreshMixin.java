@@ -28,7 +28,11 @@ public abstract class ObservableConfigRefreshMixin {
             }
         };
 
-        if (client.isSameThread()) refresh.run();
-        else client.execute(refresh);
+        if (client.isSameThread()) {
+            refresh.run();
+        }
+        else {
+            client.execute(refresh);
+        }
     }
 }

@@ -49,7 +49,10 @@ public final class OrdersScreenParserFixture implements AutoCloseable, BeforeEac
             stubEmpty();
         } catch (Throwable failure) {
             this.parserMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -72,6 +75,7 @@ public final class OrdersScreenParserFixture implements AutoCloseable, BeforeEac
                         Mockito.anyBoolean(),
                         Mockito.any(BazaarDataOrigin.OrdersScreen.class)))
                 .thenReturn(snapshot);
+
         return this;
     }
 
@@ -100,6 +104,7 @@ public final class OrdersScreenParserFixture implements AutoCloseable, BeforeEac
         if (parserMock == null) {
             throw new IllegalStateException("OrdersScreenParserFixture is not started");
         }
+
         return parserMock;
     }
 }

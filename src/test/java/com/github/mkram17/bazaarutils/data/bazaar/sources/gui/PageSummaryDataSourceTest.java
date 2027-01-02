@@ -260,9 +260,15 @@ class PageSummaryDataSourceTest extends OrderDataSourceTestBase {
     private static ItemStack withItemType(ItemStack source, Item itemType) {
         ItemStack copy = new ItemStack(itemType, 1);
         var customName = source.get(DataComponents.CUSTOM_NAME);
-        if (customName != null) copy.set(DataComponents.CUSTOM_NAME, customName);
+        if (customName != null) {
+            copy.set(DataComponents.CUSTOM_NAME, customName);
+        }
+
         var lore = source.get(DataComponents.LORE);
-        if (lore != null) copy.set(DataComponents.LORE, lore);
+        if (lore != null) {
+            copy.set(DataComponents.LORE, lore);
+        }
+
         return copy;
     }
 }

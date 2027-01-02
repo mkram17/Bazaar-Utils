@@ -86,7 +86,9 @@ public interface LoreModifier extends AbstractItemModifier {
     default void addUntilAfter(ListMerger<Component> merger, Predicate<Component> predicate) {
         merger.addUntil(predicate);
 
-        if (merger.canRead()) merger.read();
+        if (merger.canRead()) {
+            merger.read();
+        }
     }
 
     /**
@@ -98,7 +100,9 @@ public interface LoreModifier extends AbstractItemModifier {
             merger.read();
         }
 
-        if (merger.cursor() + 1 < merger.source().size()) merger.read();
+        if (merger.cursor() + 1 < merger.source().size()) {
+            merger.read();
+        }
     }
 
     /**
@@ -131,7 +135,6 @@ public interface LoreModifier extends AbstractItemModifier {
      */
     default boolean copyThrough(ListMerger<Component> merger, String marker) {
         int index = TextSearch.indexOf(merger.source(), marker);
-
         if (index == -1) return false;
 
         merger.copyTo(index);
@@ -145,7 +148,6 @@ public interface LoreModifier extends AbstractItemModifier {
      */
     default boolean copyThroughLast(ListMerger<Component> merger, String marker) {
         int index = TextSearch.lastIndexOf(merger.source(), marker);
-
         if (index == -1) return false;
 
         merger.copyTo(index);

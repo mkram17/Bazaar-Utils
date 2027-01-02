@@ -70,7 +70,10 @@ public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEac
                     });
         } catch (Throwable failure) {
             this.registryMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }

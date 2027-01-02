@@ -22,7 +22,6 @@ public interface ScreenConstrained {
         if (context == null) return false;
 
         BazaarScreenType[] userScreens = getTargetScreens();
-
         if (userScreens.length > 0) {
             for (BazaarScreenType screenType : userScreens) {
                 if (context.is(screenType)) return true;

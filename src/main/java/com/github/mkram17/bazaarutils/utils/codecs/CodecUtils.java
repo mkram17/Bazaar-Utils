@@ -93,6 +93,7 @@ public final class CodecUtils {
         for (E constant : enumClass.getEnumConstants()) {
             builder.put(constant.name(), constant);
         }
+
         ImmutableMap<String, E> byName = builder.buildOrThrow();
 
         return Codec.STRING.comapFlatMap(
@@ -118,6 +119,7 @@ public final class CodecUtils {
         for (E constant : constants) {
             builder.put(constant.getSerializedName().toLowerCase(Locale.ROOT), constant);
         }
+
         ImmutableMap<String, E> byNormalizedName;
         try {
             byNormalizedName = builder.buildOrThrow();
@@ -128,6 +130,7 @@ public final class CodecUtils {
                             + ": " + exception.getMessage(),
                     exception);
         }
+
         return new StringRepresentable.EnumCodec<>(
                 constants,
                 raw -> raw == null ? null : byNormalizedName.get(raw.toLowerCase(Locale.ROOT))

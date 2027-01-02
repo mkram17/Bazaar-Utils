@@ -42,6 +42,7 @@ public final class TransactionApiFixture implements AutoCloseable, BeforeEachCal
 
     public void start() {
         if (apiMock != null) return;
+
         stagedSubmission = null;
         MockedStatic<TransactionAPI> mock = Mockito.mockStatic(
                 TransactionAPI.class,
@@ -51,7 +52,10 @@ public final class TransactionApiFixture implements AutoCloseable, BeforeEachCal
             mock.when(TransactionAPI::get).thenAnswer(invocation -> Optional.ofNullable(stagedSubmission));
         } catch (Throwable failure) {
             this.apiMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -65,6 +69,7 @@ public final class TransactionApiFixture implements AutoCloseable, BeforeEachCal
         if (apiMock == null) {
             throw new IllegalStateException("TransactionApiFixture is not started");
         }
+
         return apiMock;
     }
 

@@ -126,6 +126,7 @@ public final class BazaarUtilsModuleManager {
             }
 
             phaseStates.put(phase, new PhaseState.Failed(throwable));
+
             throw throwable;
         }
     }

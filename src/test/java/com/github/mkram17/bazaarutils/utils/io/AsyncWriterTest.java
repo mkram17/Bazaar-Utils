@@ -195,6 +195,7 @@ class AsyncWriterTest {
                     .thenAnswer(inv -> {
                         scheduleCalls.incrementAndGet();
                         debounceTask.set(inv.getArgument(0, Runnable.class));
+
                         return scheduled;
                     });
 
@@ -227,6 +228,7 @@ class AsyncWriterTest {
                         if (injected.compareAndSet(false, true)) {
                             writerRef.get().stage(target, "v2");
                         }
+
                         return Optional.of(value);
                     },
                     Duration.ofSeconds(5),
@@ -269,6 +271,7 @@ class AsyncWriterTest {
                             Thread.currentThread().interrupt();
                             fail(e);
                         }
+
                         return Optional.of(value);
                     },
                     Duration.ofSeconds(5),
@@ -286,6 +289,7 @@ class AsyncWriterTest {
             CompletableFuture<Optional<String>> reader = CompletableFuture.supplyAsync(() -> {
                 Optional<String> result = writer.readThroughPending(target);
                 readerReturned.set(true);
+
                 return result;
             });
             // Release after brief spin on reader future? No Thread.sleep: check reader is not done immediately,

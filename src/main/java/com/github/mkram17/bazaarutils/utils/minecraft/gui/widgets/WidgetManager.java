@@ -40,6 +40,7 @@ public class WidgetManager {
             if (activeScreen == oldScreen) {
                 activeScreen = null;
             }
+
             removeWidgetsFrom(oldScreen);
         }
 
@@ -96,7 +97,6 @@ public class WidgetManager {
         int x = screen.bazaarutils$getLeftPos();
         int y = screen.bazaarutils$getTopPos();
         int backgroundWidth = screen.bazaarutils$getImageWidth();
-
         if (backgroundWidth <= 0) {
             LOG.debug("BackgroundWidth not yet initialized for {}", ContainerManager.getTitle());
         }

@@ -55,6 +55,7 @@ class SellLoreParserTest {
             if (playerChat != null) {
                 playerChat.close();
             }
+
             if (market != null) {
                 market.close();
             }
@@ -122,6 +123,7 @@ class SellLoreParserTest {
             if (playerChat != null) {
                 playerChat.close();
             }
+
             if (market != null) {
                 market.close();
             }

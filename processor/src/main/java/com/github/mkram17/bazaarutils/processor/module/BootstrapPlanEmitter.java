@@ -263,6 +263,7 @@ final class BootstrapPlanEmitter {
         imports.freeze();
 
         Map<BindingNode, String> varNames = assignVariableNames(sorted, imports);
+
         return new EmissionPlan(
                 sorted,
                 byPhase,
@@ -418,6 +419,7 @@ final class BootstrapPlanEmitter {
         }
 
         source.append("}\n");
+
         return source.toString();
     }
 
@@ -473,6 +475,7 @@ final class BootstrapPlanEmitter {
         if (phaseNodes.isEmpty()) {
             source.append("        return ImmutableList.of();\n");
             source.append("    }\n");
+
             return;
         }
 
@@ -617,6 +620,7 @@ final class BootstrapPlanEmitter {
             }
 
             source.append("                .build()");
+
             return;
         }
 
@@ -666,6 +670,7 @@ final class BootstrapPlanEmitter {
                     .append(".class, ")
                     .append(referenceExpr(provider, plan))
                     .append(')');
+
             return;
         }
 
@@ -795,6 +800,7 @@ final class BootstrapPlanEmitter {
         }
 
         int lowerCount = upperRun > 1 ? upperRun - 1 : 1;
+
         return input.substring(0, lowerCount).toLowerCase(Locale.ROOT) + input.substring(lowerCount);
     }
 

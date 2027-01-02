@@ -43,6 +43,7 @@ public final class HandledOrderApiFixture implements AutoCloseable, BeforeEachCa
 
     public void start() {
         if (apiMock != null) return;
+
         focusedOrder = null;
         MockedStatic<HandledOrderAPI> mock = Mockito.mockStatic(
                 HandledOrderAPI.class,
@@ -53,7 +54,10 @@ public final class HandledOrderApiFixture implements AutoCloseable, BeforeEachCa
             mock.when(HandledOrderAPI::getAsInfo).thenAnswer(invocation -> Optional.ofNullable(focusedOrder).flatMap(OrderInfo::of));
         } catch (Throwable failure) {
             this.apiMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -72,6 +76,7 @@ public final class HandledOrderApiFixture implements AutoCloseable, BeforeEachCa
         if (apiMock == null) {
             throw new IllegalStateException("HandledOrderApiFixture is not started");
         }
+
         return apiMock;
     }
 

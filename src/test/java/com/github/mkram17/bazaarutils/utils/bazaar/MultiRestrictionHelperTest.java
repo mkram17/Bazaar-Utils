@@ -241,6 +241,7 @@ class MultiRestrictionHelperTest extends RestrictionHelperContractTest {
                         Map<ItemInfo, List<RestrictionControl<?>>> map = new LinkedHashMap<>();
                         map.put(null, List.of(PRICE_RULE));
                         map.put(infoA, null);
+
                         return map;
                     }, 1, true));
         }
@@ -554,6 +555,7 @@ class MultiRestrictionHelperTest extends RestrictionHelperContractTest {
             if (messageHook != null) {
                 return messageHook.format(state, item, triggeredRestrictors, remainingClicks);
             }
+
             return super.getMessage(state, item, triggeredRestrictors, remainingClicks);
         }
 

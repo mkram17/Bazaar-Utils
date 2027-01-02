@@ -78,7 +78,6 @@ public final class TransactionAPI implements ScreenConstrained {
         SlotSpec expectedSlot = layout.getConfirmSpec();
         Container container = event.getContainer();
         ItemInfo confirmItem = layout.resolveConfirm(event.asContext()).orElse(null);
-
         if (confirmItem == null) {
             clear();
             reportMissingConfirmSlot(side, expectedSlot, container);
@@ -119,7 +118,6 @@ public final class TransactionAPI implements ScreenConstrained {
 
     private static void clear() {
         ParsedConfirmation.Submitted value = PENDING.getAndSet(null);
-
         if (value != null) {
             LOG.debug("Pending transaction cleared: {}", value.name());
         }

@@ -29,13 +29,11 @@ public record AddListPatch(String path, List<JsonElement> inserts) implements Pa
         String parentPath = lastDot == -1 ? "" : path.substring(0, lastDot);
         String field = lastDot == -1 ? path : path.substring(lastDot + 1);
         JsonElement parent = JsonIO.getPath(json, parentPath);
-
         if (parent == null || !parent.isJsonObject()) {
             return;
         }
 
         JsonElement element = parent.getAsJsonObject().get(field);
-
         if (element instanceof JsonArray arr) {
             inserts.forEach(arr::add);
         }

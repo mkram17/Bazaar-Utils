@@ -192,7 +192,6 @@ public final class ProductData implements ProductInfo {
 
             var spliced = current.side(type).apply(type, incoming, origin, coverage, incomingSummary);
             var result = spliced.result();
-
             if (snapshotRef.compareAndSet(current, current.with(type, spliced.side(), result.bookChanged()))) {
                 return result;
             }
@@ -277,6 +276,7 @@ public final class ProductData implements ProductInfo {
                     changed = true;
                 }
             }
+
             if (!changed) return false;
 
             if (snapshotRef.compareAndSet(current, current.withOverlay(type, nextOverlay, origin.timestamp()))) {
@@ -304,16 +304,22 @@ public final class ProductData implements ProductInfo {
             ImmutableSet.Builder<Double> mutated = null;
             for (var level : side.tradable().valuesList()) {
                 if (remaining <= 0L) break;
+
                 double price = level.pricePerUnit();
                 if (!op.scope().covers(type, price)) break;
 
                 long taking = Math.min(remaining, level.totalVolume());
                 if (side.applyOverlay(nextOverlay, price, OverlayOp.decrement(taking, false), origin) == OverlayOutcome.CHANGED) {
-                    if (mutated == null) mutated = ImmutableSet.builder();
+                    if (mutated == null) {
+                        mutated = ImmutableSet.builder();
+                    }
+
                     mutated.add(price);
                 }
+
                 remaining -= taking;
             }
+
             if (mutated == null) return ImmutableSet.of();
 
             if (snapshotRef.compareAndSet(current, current.withOverlay(type, nextOverlay, origin.timestamp()))) {
@@ -384,7 +390,6 @@ public final class ProductData implements ProductInfo {
 
             for (var overlayLevel : overlay.valuesList()) {
                 double price = overlayLevel.pricePerUnit();
-
                 if (!base.containsKey(price)) {
                     builder.put(price, new LevelReconciliation(price, null, overlayLevel));
                 }
@@ -426,7 +431,6 @@ public final class ProductData implements ProductInfo {
             for (PriceLevel<O> next : incoming) {
                 double price = next.pricePerUnit();
                 var prevBase = nextBaseMap.get(price);
-
                 if (prevBase == null || next.origin().canAdvance(prevBase.origin())) {
                     nextBaseMap.put(price, next);
                     anyLevelAccepted = true;
@@ -434,7 +438,10 @@ public final class ProductData implements ProductInfo {
 
                     var prevOverlay = nextOverlayMap != null ? nextOverlayMap.get(price) : overlay.get(price);
                     if (prevOverlay != null && LevelReconciliation.prevailing(next, prevOverlay) == next) {
-                        if (nextOverlayMap == null) nextOverlayMap = overlay.toMutable();
+                        if (nextOverlayMap == null) {
+                            nextOverlayMap = overlay.toMutable();
+                        }
+
                         nextOverlayMap.remove(price);
                         overlayChanged = true;
                     }
@@ -477,7 +484,6 @@ public final class ProductData implements ProductInfo {
 
             boolean snapshotAccepted = anyLevelAccepted || !anyBaseRejected;
             BookCoverage effectiveCoverage = !anyBaseRejected ? coverage : BookCoverage.NONE;
-
             if (!(effectiveCoverage instanceof BookCoverage.None) && !overlay.isEmpty()) {
                 for (var ovLevel : overlay.valuesList()) {
                     double price = ovLevel.pricePerUnit();
@@ -485,8 +491,13 @@ public final class ProductData implements ProductInfo {
                     if (incomingPrices.contains(price) || nextBaseMap.containsKey(price)) continue;
 
                     if (origin.outranks(ovLevel.origin())) {
-                        if (nextOverlayMap == null) nextOverlayMap = overlay.toMutable();
-                        if (nextOverlayMap.remove(price) != null) overlayChanged = true;
+                        if (nextOverlayMap == null) {
+                            nextOverlayMap = overlay.toMutable();
+                        }
+
+                        if (nextOverlayMap.remove(price) != null) {
+                            overlayChanged = true;
+                        }
                     }
                 }
             }
@@ -505,6 +516,7 @@ public final class ProductData implements ProductInfo {
                     || (base.isEmpty() && overlay.isEmpty() && snapshotAccepted)) {
                 nextUpdatedAt = Math.max(nextUpdatedAt, origin.timestamp());
             }
+
             long nextSnapshotAt = snapshotAccepted
                     ? Math.max(lastSnapshotAt, origin.timestamp())
                     : lastSnapshotAt;
@@ -576,13 +588,18 @@ public final class ProductData implements ProductInfo {
                         break;
                     }
                 }
+
                 if (allLiquid) {
                     return (ImmutableDoubleSortedMap<PriceLevel<?>>) (ImmutableDoubleSortedMap<?>) base;
                 }
+
                 var filtered = new Double2ObjectRBTreeMap<PriceLevel<?>>(order);
                 for (var level : base.valuesList()) {
-                    if (level.hasLiquidity()) filtered.put(level.pricePerUnit(), level);
+                    if (level.hasLiquidity()) {
+                        filtered.put(level.pricePerUnit(), level);
+                    }
                 }
+
                 return ImmutableDoubleSortedMap.copyOfSorted(filtered);
             }
 
@@ -590,14 +607,20 @@ public final class ProductData implements ProductInfo {
             for (var baseLevel : base.valuesList()) {
                 double price = baseLevel.pricePerUnit();
                 var prevailing = PriceLevel.tradableOrNull(LevelReconciliation.prevailing(baseLevel, overlay.get(price)));
-                if (prevailing != null) merged.put(price, prevailing);
+                if (prevailing != null) {
+                    merged.put(price, prevailing);
+                }
             }
+
             for (var ovLevel : overlay.valuesList()) {
                 double price = ovLevel.pricePerUnit();
                 if (base.containsKey(price)) continue;
                 var prevailing = PriceLevel.tradableOrNull(ovLevel);
-                if (prevailing != null) merged.put(price, prevailing);
+                if (prevailing != null) {
+                    merged.put(price, prevailing);
+                }
             }
+
             return ImmutableDoubleSortedMap.copyOfSorted(merged);
         }
 
@@ -617,6 +640,7 @@ public final class ProductData implements ProductInfo {
                     return false;
                 }
             }
+
             return true;
         }
     }
@@ -671,6 +695,7 @@ public final class ProductData implements ProductInfo {
                     current.summary(),
                     Math.max(current.lastUpdatedAt(), timestamp),
                     current.lastSnapshotAt());
+
             return with(type, nextSide, bookChanged);
         }
     }
@@ -716,6 +741,7 @@ public final class ProductData implements ProductInfo {
         static OverlayOp place(long amount) {
             if (amount <= 0L) return seed -> null;
             var added = PriceLevel.Occupancy.of(amount, 1);
+
             return seed -> (seed != null && seed.hasLiquidity())
                     ? seed.occupancy().plus(added)
                     : added;
@@ -729,6 +755,7 @@ public final class ProductData implements ProductInfo {
         static OverlayOp decrement(long amount, boolean terminal) {
             if (amount <= 0L) return seed -> null;
             var removed = PriceLevel.Occupancy.of(amount, terminal ? 1 : 0);
+
             return seed -> (seed == null || !seed.hasLiquidity())
                     ? null
                     : seed.occupancy().monus(removed);

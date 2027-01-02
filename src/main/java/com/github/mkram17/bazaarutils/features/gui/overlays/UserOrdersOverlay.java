@@ -129,9 +129,11 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         for (int i = 0; i < shown; i++) {
             lines.add(describe(orders.get(i)));
         }
+
         if (hidden > 0) {
             lines.add(Component.literal("… +" + hidden + " more").withStyle(ChatFormatting.DARK_GRAY));
         }
+
         return List.copyOf(lines);
     }
 
@@ -149,8 +151,13 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         ButtonsConfig.WidgetButton orders = ButtonsConfig.OPEN_ORDERS_BUTTON;
 
         int width = 0;
-        if (settings.isEnabled()) width = Math.max(width, settings.size + settings.spacing);
-        if (orders.isEnabled()) width = Math.max(width, orders.size + orders.spacing);
+        if (settings.isEnabled()) {
+            width = Math.max(width, settings.size + settings.spacing);
+        }
+
+        if (orders.isEnabled()) {
+            width = Math.max(width, orders.size + orders.spacing);
+        }
 
         return width;
     }
@@ -159,7 +166,6 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
     private static int bookmarkColumnWidth() {
         ButtonsConfig.WidgetButton bookmark = ButtonsConfig.BookmarksConfig.OPEN_BOOKMARK_BUTTON;
         List<Bookmark> bookmarks = BookmarksStorage.INSTANCE.get();
-
         if (!bookmark.isEnabled() || bookmarks == null || bookmarks.isEmpty()) return 0;
 
         return bookmark.size + bookmark.spacing;

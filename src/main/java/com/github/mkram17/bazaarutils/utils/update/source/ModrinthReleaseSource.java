@@ -75,8 +75,10 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
             if (!element.isJsonObject()) {
                 continue;
             }
+
             parseSingleRelease(element.getAsJsonObject()).ifPresent(releases::add);
         }
+
         return List.copyOf(releases);
     }
 
@@ -128,12 +130,14 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         if (!obj.has("game_versions") || !obj.get("game_versions").isJsonArray()) {
             return Set.of();
         }
+
         Set<SemanticVersion> versions = new LinkedHashSet<>();
         for (JsonElement element : obj.getAsJsonArray("game_versions")) {
             if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
                 VersionSupport.parseMinecraftVersion(element.getAsString()).ifPresent(versions::add);
             }
         }
+
         return versions;
     }
 
@@ -141,6 +145,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         if (!obj.has("files") || !obj.get("files").isJsonArray()) {
             return null;
         }
+
         JsonArray files = obj.getAsJsonArray("files");
         JsonObject fallback = null;
 
@@ -148,18 +153,21 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
             if (!element.isJsonObject()) {
                 continue;
             }
+
             JsonObject file = element.getAsJsonObject();
             String fileName = getString(file, "filename");
             String url = getString(file, "url");
             if (fileName == null || !VersionSupport.isPrimaryModJar(fileName) || url == null || url.isBlank()) {
                 continue;
             }
+
             boolean isPrimary = file.has("primary")
                     && file.get("primary").isJsonPrimitive()
                     && file.get("primary").getAsBoolean();
             if (isPrimary) {
                 return toArtifact(file, fileName, url);
             }
+
             if (fallback == null) {
                 fallback = file;
             }
@@ -168,8 +176,10 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         if (fallback == null) {
             return null;
         }
+
         String fileName = getString(fallback, "filename");
         String url = getString(fallback, "url");
+
         return (fileName != null && url != null) ? toArtifact(fallback, fileName, url) : null;
     }
 
@@ -182,6 +192,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         if (downloadUri == null) {
             return null;
         }
+
         UpdateRelease.Digest digest = null;
         if (file.has("hashes") && file.get("hashes").isJsonObject()) {
             JsonObject hashes = file.getAsJsonObject("hashes");
@@ -195,6 +206,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
                 }
             }
         }
+
         long size = file.has("size") && file.get("size").isJsonPrimitive()
                 ? file.get("size").getAsLong()
                 : -1L;
@@ -206,6 +218,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) {
             return null;
         }
+
         return obj.get(key).getAsString();
     }
 

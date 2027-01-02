@@ -111,6 +111,7 @@ class NotificationPayloadAndArtifactTest {
         for (OrderNotificationTopic topic : OrderNotificationTopic.values()) {
             assertEquals("Always", topic.condition().describe());
         }
+
         NotificationRoute filledRoute = NotificationRoute.builder(OrderNotificationTopic.FILLED)
                 .enableBus(NotificationBusType.CHAT)
                 .build();

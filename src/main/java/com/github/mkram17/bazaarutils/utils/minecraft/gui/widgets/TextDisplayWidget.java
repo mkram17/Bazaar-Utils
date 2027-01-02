@@ -65,6 +65,7 @@ public class TextDisplayWidget extends AbstractWidget implements BazaarUtilsWidg
             if ((nextSource == source || Objects.equals(nextSource, source)) && nextFont == font) {
                 return this;
             }
+
             return new CachedWidth(nextSource, nextFont, nextFont.width(nextSource));
         }
     }

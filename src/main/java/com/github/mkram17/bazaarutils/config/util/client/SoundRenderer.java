@@ -59,6 +59,7 @@ public record SoundRenderer(SoundElement element) implements ResourcefulConfigEl
                     if (!allowedIds.contains(canonicalId)) return false;
 
                     entry.setString(canonicalId);
+
                     return true;
                 },
                 rawId -> {
@@ -68,6 +69,7 @@ public record SoundRenderer(SoundElement element) implements ResourcefulConfigEl
         );
 
         List<AbstractWidget> rowWidgets = List.of(selectorButton, stringWidget);
+
         return List.of(
                 selectorButton,
                 stringWidget,

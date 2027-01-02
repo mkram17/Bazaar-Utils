@@ -235,9 +235,11 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         if (NotificationsConfig.ORDER_ONLY_ON_SKYBLOCK) {
             orderGuards = orderGuards.and(NotificationCondition.onSkyBlock());
         }
+
         if (NotificationsConfig.ORDER_ONLY_CURRENT_PROFILE) {
             orderGuards = orderGuards.and(NotificationCondition.currentProfileOnly());
         }
+
         return NotificationsConfig.compileRoute(topic, ruleId, channels, batch, orderGuards);
     }
 
@@ -253,17 +255,23 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         if (topics != null) {
             for (OrderNotificationTopic topic : topics) {
                 if (topic == null) continue;
-                if (any) result.append(Component.literal(", "));
+                if (any) {
+                    result.append(Component.literal(", "));
+                }
+
                 result.append(Component.translatable(topic.getTranslationKey()));
                 any = true;
             }
         }
+
         if (!any) {
             result = Component.literal("(No topics)");
         }
+
         if (!enabled) {
             result.append(Component.literal(" (Disabled)"));
         }
+
         return result;
     }
 
@@ -274,11 +282,15 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         if (channels != null) {
             for (NotificationBusType bus : channels) {
                 if (bus == null) continue;
-                if (any) result.append(Component.literal(", "));
+                if (any) {
+                    result.append(Component.literal(", "));
+                }
+
                 result.append(Component.translatable(bus.getTranslationKey()));
                 any = true;
             }
         }
+
         return any ? result : Component.literal("No channels");
     }
 

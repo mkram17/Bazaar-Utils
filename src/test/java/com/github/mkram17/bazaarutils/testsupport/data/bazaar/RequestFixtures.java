@@ -262,6 +262,7 @@ public final class RequestFixtures {
         public @NotNull FlipBuilder sellPrice(double sellPrice) {
             this.sellPrice = sellPrice;
             this.priceInput = null;
+
             return this;
         }
 
@@ -274,6 +275,7 @@ public final class RequestFixtures {
         ) {
             this.priceInput = priceInput;
             this.sellPrice = null;
+
             return this;
         }
 
@@ -292,7 +294,9 @@ public final class RequestFixtures {
             if (priceInput != null) {
                 return new OrderRequest.Flip(id, timestamp, targetBuy, priceInput);
             }
+
             double resolvedPrice = sellPrice != null ? sellPrice : 0.0;
+
             return new OrderRequest.Flip(id, timestamp, targetBuy, resolvedPrice);
         }
     }

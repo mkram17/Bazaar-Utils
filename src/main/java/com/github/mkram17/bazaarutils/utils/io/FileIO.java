@@ -117,6 +117,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
             } catch (IOException deleteFailure) {
                 exception.addSuppressed(deleteFailure);
             }
+
             throw exception;
         }
     }

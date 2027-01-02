@@ -209,6 +209,7 @@ class BazaarUtilsExtensionLoaderAndApiTest {
                     container("fail_ext", context -> {
                         failedContext.set(context);
                         hook.register().accept(context, () -> failedRan.set(true));
+
                         throw new IllegalStateException("register boom");
                     }),
                     container("ok_ext", context -> hook.register().accept(context, () -> healthyRan.set(true)))
@@ -307,6 +308,7 @@ class BazaarUtilsExtensionLoaderAndApiTest {
                     container("late_fail", context -> {
                         failedContext.set(context);
                         context.onClientReady(() -> failedRan.set(true));
+
                         throw new RuntimeException("late register boom");
                     }),
                     container("late_ok", context -> context.onClientReady(() -> healthyRan.set(true)))
@@ -350,6 +352,7 @@ class BazaarUtilsExtensionLoaderAndApiTest {
         Mockito.when(metadata.getId()).thenReturn(modId);
         ModContainer provider = Mockito.mock(ModContainer.class);
         Mockito.when(provider.getMetadata()).thenReturn(metadata);
+
         return new FakeEntrypointContainer(provider, extension, null);
     }
 
@@ -361,6 +364,7 @@ class BazaarUtilsExtensionLoaderAndApiTest {
         Mockito.when(metadata.getId()).thenReturn(modId);
         ModContainer provider = Mockito.mock(ModContainer.class);
         Mockito.when(provider.getMetadata()).thenReturn(metadata);
+
         return new FakeEntrypointContainer(provider, null, failure);
     }
 
@@ -374,8 +378,10 @@ class BazaarUtilsExtensionLoaderAndApiTest {
             if (failure != null) {
                 if (failure instanceof Error error) throw error;
                 if (failure instanceof RuntimeException runtime) throw runtime;
+
                 throw new RuntimeException(failure);
             }
+
             return extension;
         }
 
@@ -389,29 +395,41 @@ class BazaarUtilsExtensionLoaderAndApiTest {
 
     private static final class HighestExtension implements BazaarUtilsExtension {
         private final List<String> order;
+
         private HighestExtension(List<String> order) { this.order = order; }
+
         @Override public int priority() { return 0; }
+
         @Override public void onRegister(BazaarUtilsExtensionContext context) { order.add(context.modId() + ":highest"); }
     }
 
     private static final class AlphaFirstExtension implements BazaarUtilsExtension {
         private final List<String> order;
+
         private AlphaFirstExtension(List<String> order) { this.order = order; }
+
         @Override public int priority() { return 10; }
+
         @Override public void onRegister(BazaarUtilsExtensionContext context) { order.add(context.modId() + ":A"); }
     }
 
     private static final class AlphaSecondExtension implements BazaarUtilsExtension {
         private final List<String> order;
+
         private AlphaSecondExtension(List<String> order) { this.order = order; }
+
         @Override public int priority() { return 10; }
+
         @Override public void onRegister(BazaarUtilsExtensionContext context) { order.add(context.modId() + ":B"); }
     }
 
     private static final class ZetaExtension implements BazaarUtilsExtension {
         private final List<String> order;
+
         private ZetaExtension(List<String> order) { this.order = order; }
+
         @Override public int priority() { return 10; }
+
         @Override public void onRegister(BazaarUtilsExtensionContext context) { order.add(context.modId() + ":Z"); }
     }
 }

@@ -30,6 +30,7 @@ public final class NotificationRoute implements Describable {
             if (window.isNegative()) throw new IllegalArgumentException("window must not be negative");
             if (maxWait.isNegative()) throw new IllegalArgumentException("maxWait must not be negative");
             if (maxBatchSize < 1) throw new IllegalArgumentException("maxBatchSize must be >= 1");
+
             if (enabled) {
                 if (maxBatchSize == 1 || (window.isZero() && maxWait.isZero())) {
                     enabled = false;
@@ -183,6 +184,7 @@ public final class NotificationRoute implements Describable {
         ) {
             NotificationCondition<P> existing = (NotificationCondition<P>) this.busConditions.get(key);
             this.busConditions.put(key, existing == null ? condition : existing.and(condition));
+
             return this;
         }
 

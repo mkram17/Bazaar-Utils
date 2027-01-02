@@ -112,7 +112,6 @@ public final class OrderClaimedDataSource implements BazaarDataSource {
                 : OrderProgress.ClaimDrain.FULL;
         var delta = OrderRequest.Claim.compose(matched, volume, drain, origin);
         int fillGap = delta.after().filledAmount() - matched.filledAmount();
-
         if (fillGap > 0) {
             LOG.debug("Claim Δ+{} (unclaimed={}, inferred fillGap=+{}): {}",
                     volume, matched.unclaimedFilled(), fillGap, matched);
@@ -120,6 +119,7 @@ public final class OrderClaimedDataSource implements BazaarDataSource {
             LOG.debug("Claim Δ+{} (unclaimed={}): {}",
                     volume, matched.unclaimedFilled(), matched);
         }
+
         var result = OrderSettlement.commit(key, delta, origin);
         OrderResolutionAudit.record(
                 key,

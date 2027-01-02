@@ -237,6 +237,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained {
                 if (frozen.get() != null) {
                     return frozenToken;
                 }
+
                 return new LiveStamp(frozenToken, liveGeneration.capture());
             }
 
@@ -246,6 +247,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained {
                 if (frozen.get() != null) {
                     return captured == frozenToken;
                 }
+
                 return captured instanceof LiveStamp(var ft, var lt)
                         && ft == frozenToken
                         && liveGeneration.isCurrent(lt);

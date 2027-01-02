@@ -17,7 +17,6 @@ public final class SequenceChatFilter {
         if (matchers.isEmpty()) return false;
 
         int index = indexOf(message);
-
         if (index == -1) {
             cursor = 0;
             return false;

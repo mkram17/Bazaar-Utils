@@ -78,6 +78,7 @@ class ProfileStorageTest {
         for (UUID playerUuid : createdPlayerUuids) {
             deleteRecursively(DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()));
         }
+
         createdPlayerUuids.clear();
     }
 
@@ -319,12 +320,14 @@ class ProfileStorageTest {
         List<String> next = new ArrayList<>(existing.size() + 1);
         next.addAll(existing);
         next.add(item);
+
         return List.copyOf(next);
     }
 
     private UUID newPlayerUuid() {
         UUID playerUuid = UUID.randomUUID();
         createdPlayerUuids.add(playerUuid);
+
         return playerUuid;
     }
 

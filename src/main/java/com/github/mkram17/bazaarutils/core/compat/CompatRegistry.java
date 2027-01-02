@@ -63,7 +63,6 @@ public final class CompatRegistry implements OnModuleInit {
         for (CompatEntry<?> entry : sorted) {
             String statusKey = entry.modId() + "/" + simpleName(entry.implementationName());
             Optional<Version> detectedOpt = versionLookup.apply(entry.modId());
-
             if (detectedOpt.isEmpty()) {
                 statusBuilder.put(statusKey, new CompatStatus.ModAbsent(entry.modId()));
                 continue;

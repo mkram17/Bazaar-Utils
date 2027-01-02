@@ -146,6 +146,7 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
     public boolean equals(@Nullable Object o) {
         if (this == o) return true;
         if (!(o instanceof ScreenMatcher<?> m)) return false;
+
         return anyMode == m.anyMode && included.equals(m.included) && excluded.equals(m.excluded);
     }
 

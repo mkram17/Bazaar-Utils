@@ -97,7 +97,9 @@ public final class ImmutableDoubleSortedMap<V> extends AbstractDouble2ObjectSort
         }
 
         DoubleComparator cmp = sorted.comparator();
-        if (cmp == null) cmp = DoubleComparators.NATURAL_COMPARATOR;
+        if (cmp == null) {
+            cmp = DoubleComparators.NATURAL_COMPARATOR;
+        }
 
         int len = sorted.size();
         if (len == 0) return empty(cmp);
@@ -362,10 +364,12 @@ public final class ImmutableDoubleSortedMap<V> extends AbstractDouble2ObjectSort
                 int idx = binarySearch(entry.getDoubleKey());
                 return idx >= 0 && values.get(idx).equals(entry.getValue());
             }
+
             if (o instanceof Map.Entry<?, ?> entry && entry.getKey() instanceof Double key) {
                 int idx = binarySearch(key);
                 return idx >= 0 && values.get(idx).equals(entry.getValue());
             }
+
             return false;
         }
 

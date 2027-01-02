@@ -134,6 +134,7 @@ public final class SellableApiFixture implements AutoCloseable, BeforeEachCallba
         this.instantSell = null;
         this.sellSacks = null;
         this.targets.clear();
+
         return this;
     }
 

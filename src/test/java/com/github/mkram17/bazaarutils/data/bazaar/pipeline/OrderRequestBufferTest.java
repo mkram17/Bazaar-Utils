@@ -159,6 +159,7 @@ class OrderRequestBufferTest {
                 batch.add(request);
                 assertTrue(buffer.submit(PROFILE, request));
             }
+
             assertEquals(64, buffer.pending(PROFILE).size());
             assertEquals(batch.get(1), buffer.pending(PROFILE).getFirst());
             var discardOutcome = buffer.outcomes().getFirst();

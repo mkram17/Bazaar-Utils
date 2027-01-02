@@ -214,6 +214,7 @@ class TaxApiTest {
         private static MayorChangeEvent mayorEvent(Set<MayorPerk> activePerks) {
             MayorCandidate candidate = Mockito.mock(MayorCandidate.class);
             Mockito.when(candidate.getActivePerks()).thenReturn(activePerks);
+
             return new MayorChangeEvent(candidate, null);
         }
     }

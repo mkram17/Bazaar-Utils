@@ -35,7 +35,6 @@ public final class DeveloperCommands implements RootCommand.Child {
         return subcommands;
     }
 
-
     @Getter
     public final String commandName = "developer";
 

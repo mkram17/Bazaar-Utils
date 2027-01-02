@@ -170,6 +170,7 @@ class BazaarInventoryLookupTest {
         private static ItemStack namedStack(Item item, String name, int count) {
             ItemStack stack = ItemInfoFixtures.itemStack(item, name);
             stack.setCount(count);
+
             return stack;
         }
     }

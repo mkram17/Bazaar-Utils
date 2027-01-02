@@ -124,6 +124,7 @@ class JsonIOTest {
                         .filter(path -> path.getFileName().toString().startsWith("orders.json.corrupt-"))
                         .toList();
             }
+
             assertEquals(1, backups.size());
             assertArrayEquals(rawBytes, Files.readAllBytes(backups.getFirst()));
 
@@ -174,27 +175,42 @@ class JsonIOTest {
                 case 0 -> RecordCodecBuilder.create(instance -> instance.group(
                         Codec.STRING.fieldOf("legacyName").forGetter(MigratedModel::name)
                 ).apply(instance, name -> {
-                    if (steps != null) steps.add("decode:0");
+                    if (steps != null) {
+                        steps.add("decode:0");
+                    }
+
                     return new MigratedModel(name, 0);
                 }));
                 case 1 -> RecordCodecBuilder.create(instance -> instance.group(
                         Codec.STRING.fieldOf("name").forGetter(MigratedModel::name),
                         Codec.INT.fieldOf("rev").forGetter(model -> {
-                            if (steps != null) steps.add("encode:1");
+                            if (steps != null) {
+                                steps.add("encode:1");
+                            }
+
                             return Math.max(1, model.revision());
                         })
                 ).apply(instance, (name, rev) -> {
-                    if (steps != null) steps.add("decode:1");
+                    if (steps != null) {
+                        steps.add("decode:1");
+                    }
+
                     return new MigratedModel(name + "-v1", rev);
                 }));
                 case 2 -> RecordCodecBuilder.create(instance -> instance.group(
                         Codec.STRING.fieldOf("title").forGetter(model -> {
-                            if (steps != null) steps.add("encode:2");
+                            if (steps != null) {
+                                steps.add("encode:2");
+                            }
+
                             return model.name();
                         }),
                         Codec.INT.fieldOf("rev").forGetter(model -> Math.max(2, model.revision()))
                 ).apply(instance, (title, rev) -> {
-                    if (steps != null) steps.add("decode:2");
+                    if (steps != null) {
+                        steps.add("decode:2");
+                    }
+
                     return new MigratedModel(title, rev);
                 }));
                 default -> throw new IllegalArgumentException("Unsupported version: " + version);

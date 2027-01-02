@@ -95,6 +95,7 @@ public final class DownloadedJarVerifier {
                     return new Result.Invalid("Failed to hash downloaded JAR: " + exception.getMessage());
                 }
             }
+
             if (!expectedDigest.hex().equalsIgnoreCase(actualHex.trim())) {
                 return new Result.Invalid("Checksum mismatch (" + expectedDigest.algorithm().jcaName() + ")");
             }
@@ -138,6 +139,7 @@ public final class DownloadedJarVerifier {
                 return new Result.Invalid("JAR version " + downloadedVersion.getFriendlyString()
                         + " does not match expected release " + release.version().getFriendlyString());
             }
+
             if (!forceOutdated && !VersionSupport.isNewer(downloadedVersion, installation.modVersion())) {
                 return new Result.Invalid("Downloaded version " + downloadedVersion.getFriendlyString()
                         + " is not newer than installed " + installation.modVersion().getFriendlyString());
@@ -167,10 +169,12 @@ public final class DownloadedJarVerifier {
                 if (bundledModIds.contains(targetId)) {
                     continue;
                 }
+
                 Optional<Version> installed = installedVersionLookup.apply(targetId);
                 if (installed.isEmpty()) {
                     return "Missing required dependency: " + targetId + " " + dependency.getVersionRequirements();
                 }
+
                 if (!dependency.matches(installed.get())) {
                     return "Incompatible dependency " + targetId
                             + ": installed " + installed.get().getFriendlyString()
@@ -183,6 +187,7 @@ public final class DownloadedJarVerifier {
                 }
             }
         }
+
         return null;
     }
 
@@ -199,6 +204,7 @@ public final class DownloadedJarVerifier {
             if (entry == null) {
                 continue;
             }
+
             try (InputStream outer = zip.getInputStream(entry);
                  ZipInputStream nestedZip = new ZipInputStream(outer)) {
                 ZipEntry inner;
@@ -212,6 +218,7 @@ public final class DownloadedJarVerifier {
                 // Best-effort nested jar scan; strict checks still apply to external deps.
             }
         }
+
         return ids;
     }
 
@@ -220,6 +227,7 @@ public final class DownloadedJarVerifier {
         if (!parsed.isJsonObject()) {
             return;
         }
+
         JsonObject obj = parsed.getAsJsonObject();
         if (obj.has("id") && obj.get("id").isJsonPrimitive() && obj.get("id").getAsJsonPrimitive().isString()) {
             String id = obj.get("id").getAsString();
@@ -227,6 +235,7 @@ public final class DownloadedJarVerifier {
                 ids.add(id);
             }
         }
+
         if (obj.has("provides") && obj.get("provides").isJsonArray()) {
             for (JsonElement element : obj.getAsJsonArray("provides")) {
                 if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
@@ -249,12 +258,14 @@ public final class DownloadedJarVerifier {
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("Missing digest algorithm: " + algorithm.jcaName(), exception);
         }
+
         try (InputStream in = new DigestInputStream(Files.newInputStream(file), digest)) {
             byte[] buffer = new byte[HASH_BUFFER_SIZE];
             while (in.read(buffer) != -1) {
                 // Read stream to update digest.
             }
         }
+
         return HexFormat.of().formatHex(digest.digest());
     }
 

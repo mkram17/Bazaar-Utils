@@ -120,6 +120,7 @@ class OffHeapFolderStorageTest {
             OffHeapFolderStorage.PersistedFileParser<TestEntry> parser = path -> {
                 String name = path.getFileName().toString();
                 if (!name.endsWith(".md")) return null;
+
                 String id = name.substring(0, name.length() - 3);
                 long ts = switch (id) {
                     case "p1" -> 200L; // Equal timestamp with p2 tests tie-break by id ("p1" < "p2")
@@ -127,6 +128,7 @@ class OffHeapFolderStorageTest {
                     case "p3" -> 300L;
                     default -> 50L;
                 };
+
                 return new TestEntry(id, ts, path);
             };
 

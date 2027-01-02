@@ -60,7 +60,6 @@ public class UselessBazaarNotificationsRemover implements ToggleableFeature {
     @OnlyOnSkyBlock
     private void onChat(ChatReceivedEvent.Pre event) {
         String message = event.getText();
-
         if (isNotificationUseless(message)) {
             if (firstTimeRemoved) {
                 firstTimeRemoved = false;

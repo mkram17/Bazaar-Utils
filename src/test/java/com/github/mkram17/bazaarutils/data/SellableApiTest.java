@@ -269,6 +269,7 @@ class SellableApiTest {
                 snapshot = keyed.activeSnapshot().get().orElseThrow();
                 body = DebugBuilder.build("Sellable", snapshot).toPlainBody();
             }
+
             AuditAssertions.assertDumpContains(
                     body,
                     "PRODUCT_PAGE",

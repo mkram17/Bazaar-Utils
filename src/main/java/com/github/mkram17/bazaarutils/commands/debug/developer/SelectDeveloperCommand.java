@@ -75,7 +75,6 @@ public final class SelectDeveloperCommand implements DeveloperCommands.Child {
         String rawValue = StringArgumentType.getString(context, "value").trim();
         String previous = Objects.requireNonNullElse(select.stateName(), "null");
         String normalized = DevEntryArgument.stripQuotes(rawValue);
-
         if ("reset".equalsIgnoreCase(normalized)) {
             select.reset();
         } else if (select.isNullable() && "null".equalsIgnoreCase(normalized)) {
@@ -89,6 +88,7 @@ public final class SelectDeveloperCommand implements DeveloperCommands.Child {
 
                 return 0;
             }
+
             select.setByName(matched);
         }
 

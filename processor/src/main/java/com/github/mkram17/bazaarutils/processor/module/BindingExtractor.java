@@ -338,6 +338,7 @@ final class BindingExtractor {
                             + "' (" + AptUtils.renderType(paramType, types) + ") on " + consumer.id()
                             + ": " + candidates,
                     param);
+
             return null;
         }
 
@@ -375,6 +376,7 @@ final class BindingExtractor {
                             + "' (" + AptUtils.renderType(paramType, types) + ") on " + consumer.id()
                             + ": " + candidates,
                     param);
+
             return null;
         }
 
@@ -527,6 +529,7 @@ final class BindingExtractor {
                 hasInstanceSubscriptionInHierarchy(typeElement),
                 stereotypeName
         );
+
         return new ClassBinding(binaryName, binaryName, typeElement, typeElement.asType(), ctor, meta);
     }
 

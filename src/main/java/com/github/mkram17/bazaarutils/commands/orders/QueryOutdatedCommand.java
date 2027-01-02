@@ -42,7 +42,6 @@ public final class QueryOutdatedCommand implements OrdersCommands.Child {
         if (key == null) return 0;
 
         var storage = UserOrdersStorage.orders(key);
-
         if (storage.isEmpty()) {
             PlayerChat.info("No orders loaded for the active profile.");
 

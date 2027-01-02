@@ -271,12 +271,16 @@ public class ProfileStorage<T> implements FlushableIO {
      */
     private void replaceSlot(@Nullable Slot<T> next) {
         Slot<T> outgoing = slot;
-        if (outgoing != null && onUnload != null) onUnload.accept(outgoing.data());
+        if (outgoing != null && onUnload != null) {
+            onUnload.accept(outgoing.data());
+        }
 
         slot = next;
         generation.bump();
 
-        if (next != null && onLoad != null) onLoad.accept(next.data());
+        if (next != null && onLoad != null) {
+            onLoad.accept(next.data());
+        }
     }
 
     private void load() {
@@ -312,7 +316,10 @@ public class ProfileStorage<T> implements FlushableIO {
                     var result = JsonIO.readAndMigrate(path, this.version, codec);
 
                     replaceSlot(new Slot<>(result.value(), path, playerUuid, profile));
-                    if (result.migrated()) writer.stage(path, result.value());
+                    if (result.migrated()) {
+                        writer.stage(path, result.value());
+                    }
+
                     LOG.debug("Loaded {} for profile={} (v{})", fileName, profile, this.version);
                 } catch (Exception exception) {
                     PlayerChat.error(

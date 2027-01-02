@@ -49,6 +49,7 @@ public record ItemRenderer(ItemElement element) implements ResourcefulConfigElem
                     if (!allowedIds.contains(resolvedId)) return false;
 
                     entry.setString(resolvedId);
+
                     return true;
                 },
                 rawId -> {
@@ -58,6 +59,7 @@ public record ItemRenderer(ItemElement element) implements ResourcefulConfigElem
         );
 
         List<AbstractWidget> rowWidgets = List.of(itemWidget, stringWidget);
+
         return List.of(
                 itemWidget,
                 stringWidget,

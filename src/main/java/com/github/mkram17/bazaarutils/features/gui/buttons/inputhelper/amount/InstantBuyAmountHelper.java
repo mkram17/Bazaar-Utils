@@ -123,6 +123,7 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
                 return OptionalInt.of((int) Math.floor(optionAmount.getAsDouble()));
             }
         }
+
         return OptionalInt.of(BazaarInventoryLookup.remainingInventoryCapacity(
                 state.playerInventory(),
                 state.productItem().itemStack(),

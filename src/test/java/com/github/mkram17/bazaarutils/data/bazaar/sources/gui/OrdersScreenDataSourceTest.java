@@ -1041,8 +1041,10 @@ class OrdersScreenDataSourceTest extends OrderDataSourceTestBase {
         for (ItemInfo item : items) {
             container.put(item.slotIndex(), item.itemStack());
         }
+
         ContainerScreen containerScreen = container.asContainerScreen();
         screen.setCurrentScreen(containerScreen, BazaarScreenType.ORDERS_PAGE);
+
         return container.loadedEvent(containerScreen, BazaarScreenType.ORDERS_PAGE, title);
     }
 }

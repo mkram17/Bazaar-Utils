@@ -365,6 +365,7 @@ class ToastDomainTest {
             if (elapsedMs > 0L) {
                 banner.update(manager, elapsedMs);
             }
+
             assertEquals(expectedActive, banner.isActive());
         }
 

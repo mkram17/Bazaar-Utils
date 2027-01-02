@@ -212,7 +212,10 @@ public class ItemModifiers implements OnModuleInit {
             if (!modifier.appliesTo(target.canonicalStack(), target.slot(), context)) continue;
 
             result = modifier.modifyLore(target.canonicalStack(), lines, result, target.slot(), context);
-            if (result.acted()) applied.add(modifier);
+            if (result.acted()) {
+                applied.add(modifier);
+            }
+
             if (!result.propagate()) break;
         }
 
@@ -252,8 +255,13 @@ public class ItemModifiers implements OnModuleInit {
             if (modifier instanceof DebuggableItemModifier debuggable) {
                 boolean wantDebug = debuggable.isDebugEnabled();
                 if ((showPipeline || wantDebug) && debuggable.appliesToDebug(target.canonicalStack(), target.slot(), context)) {
-                    if (showPipeline) active.add(modifier);
-                    if (wantDebug) matchingDebuggables.add(debuggable);
+                    if (showPipeline) {
+                        active.add(modifier);
+                    }
+
+                    if (wantDebug) {
+                        matchingDebuggables.add(debuggable);
+                    }
                 }
             } else if (showPipeline && modifier.appliesTo(target.canonicalStack(), target.slot(), context)) {
                 active.add(modifier);
@@ -307,7 +315,9 @@ public class ItemModifiers implements OnModuleInit {
         MODIFIED_ITEMS.remove(stack);
 
         ItemStack visual = VisualItemAccessorKt.getVisualItem(stack);
-        if (visual != null) MODIFIED_ITEMS.remove(visual);
+        if (visual != null) {
+            MODIFIED_ITEMS.remove(visual);
+        }
 
         VisualItemAccessorKt.replaceVisually(stack, (ItemStack) null);
     }
@@ -367,7 +377,9 @@ public class ItemModifiers implements OnModuleInit {
             builder.copyFrom(stack);
 
             TooltipDisplay existing = stack.get(DataComponents.TOOLTIP_DISPLAY);
-            if (existing != null) builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(false, existing.hiddenComponents()));
+            if (existing != null) {
+                builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(false, existing.hiddenComponents()));
+            }
 
             init.accept(builder);
 
@@ -411,7 +423,9 @@ public class ItemModifiers implements OnModuleInit {
                     }))
             );
 
-            if (props.size() > sizeBefore) applied.add(modifier);
+            if (props.size() > sizeBefore) {
+                applied.add(modifier);
+            }
         }
 
         replace(stack, builder -> {
@@ -463,6 +477,7 @@ public class ItemModifiers implements OnModuleInit {
                 event.cancel();
                 return;
             }
+
             if (event.isCancelled()) {
                 return;
             }
@@ -481,6 +496,7 @@ public class ItemModifiers implements OnModuleInit {
 
         ModifierSnapshot rebuilt = ModifierSnapshot.build(modifiers, dynamicSources);
         snapshot = rebuilt;
+
         return rebuilt.sorted();
     }
 
@@ -495,6 +511,7 @@ public class ItemModifiers implements OnModuleInit {
             for (int i = 0; i < tokens.length; i++) {
                 if (tokens[i] != sources.get(i).getGeneration()) return false;
             }
+
             return true;
         }
 
@@ -530,7 +547,6 @@ public class ItemModifiers implements OnModuleInit {
         }
 
         var inventory = player.getInventory();
-
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
             if (stack.isEmpty()) continue;
@@ -611,7 +627,6 @@ public class ItemModifiers implements OnModuleInit {
             var inventory = player.getInventory();
             for (int i = 0; i < inventory.getContainerSize(); i++) {
                 ItemStack item = inventory.getItem(i);
-
                 if (item == stack || VisualItemAccessorKt.getVisualItem(item) == stack) {
                     SlotZone zone = SlotZone.ofPlayerInventoryIndex(i);
                     return new TooltipTarget(zone.isSlot() ? zone : SlotZone.PLAYER_MAIN, null, item);

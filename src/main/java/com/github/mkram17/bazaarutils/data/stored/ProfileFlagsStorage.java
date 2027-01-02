@@ -61,8 +61,8 @@ public final class ProfileFlagsStorage {
     public static boolean isKnownCoop(ProfileKey key) {
         Boolean override = FORCE_COOP.get();
         if (override != null) return override;
-
         if (get(key).isCoop()) return true;
+
         return ProfileAPI.INSTANCE.getCoop() && ProfileKey.current().filter(key::equals).isPresent();
     }
 
@@ -139,7 +139,9 @@ public final class ProfileFlagsStorage {
     @DebugDump
     public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
         String playerName = McPlayer.INSTANCE.getName();
-        if (playerName == null || playerName.isBlank()) playerName = "<none>";
+        if (playerName == null || playerName.isBlank()) {
+            playerName = "<none>";
+        }
 
         Optional<ProfileKey> keyOpt = ProfileKey.current();
         String profileLabel = playerName + " / " + keyOpt.map(ProfileKey::profileName).orElse("<none>");

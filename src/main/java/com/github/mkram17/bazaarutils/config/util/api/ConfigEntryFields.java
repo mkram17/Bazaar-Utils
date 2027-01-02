@@ -22,6 +22,7 @@ public final class ConfigEntryFields {
         if (element.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed) {
             return backed.field();
         }
+
         return ConfigElementFieldStore.get(element.entry())
                 .map(ConfigElementFieldStore.Context::field)
                 .orElse(null);

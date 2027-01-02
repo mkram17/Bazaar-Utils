@@ -176,6 +176,7 @@ public final class OrderSettlement {
             if (outcome != null && outcome.hasInferenceScope()) {
                 inferenceOutcomes.add(outcome);
             }
+
             if (mutatedBook || raisedFloor) {
                 bookChangedProducts.add(batch.productId());
             }
@@ -184,6 +185,7 @@ public final class OrderSettlement {
         if (inferenceOutcomes.isEmpty()) {
             List<Order> committed = UserOrdersStorage.apply(key, storageOp);
             Set<String> changed = Set.copyOf(bookChangedProducts);
+
             return new Result(committed, committed, changed, changed, List.of(), OrderResolutionAudit.newBatch());
         }
 
@@ -225,7 +227,10 @@ public final class OrderSettlement {
                 continue;
             }
 
-            if (settling == null) settling = new LinkedHashMap<>();
+            if (settling == null) {
+                settling = new LinkedHashMap<>();
+            }
+
             PriceGroup group = PriceGroup.of(transition.before());
             long nominalDecrement = sumDecrementsAt(delta.mutation(), group);
             int afterUnfilled = staysOnSameLevel(transition.before(), transition.after())
@@ -305,11 +310,16 @@ public final class OrderSettlement {
             boolean isActive = entry.getKey().equals(activeKey);
             for (Order order : entry.getValue()) {
                 Order resolved = isActive ? replacedById.getOrDefault(order.id(), order) : order;
-                if (resolved.isOpen()) open.add(resolved);
+                if (resolved.isOpen()) {
+                    open.add(resolved);
+                }
             }
         }
+
         for (Order order : added) {
-            if (order.isOpen()) open.add(order);
+            if (order.isOpen()) {
+                open.add(order);
+            }
         }
 
         return open;
@@ -350,6 +360,7 @@ public final class OrderSettlement {
                 if (t != null && isSettlingTruncation(t.before(), t.after())) return true;
             }
         }
+
         return false;
     }
 
@@ -359,6 +370,7 @@ public final class OrderSettlement {
         for (var delta : deltas) {
             mutations.add(delta.mutation());
         }
+
         return BookMutation.all(mutations);
     }
 
@@ -444,7 +456,10 @@ public final class OrderSettlement {
 
         void addDecrement(BookMutation.Decrement<O> dec) {
             netVolumeDelta -= dec.amount();
-            if (dec.terminal()) netCountDelta -= 1;
+            if (dec.terminal()) {
+                netCountDelta -= 1;
+            }
+
             fallback = fallback.then(dec);
             if (dec.cause() instanceof BookMutation.Decrement.Cause.Fill(var orderId) && dec.amount() > 0) {
                 attributedOrders.add(orderId);

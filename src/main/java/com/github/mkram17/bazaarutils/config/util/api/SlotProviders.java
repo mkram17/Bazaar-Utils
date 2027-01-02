@@ -58,7 +58,6 @@ public final class SlotProviders {
         return REGISTRY.getOrDefault(key, (slotIndex, selectedSlotIndex) -> ItemStack.EMPTY);
     }
 
-
     public static StackBuilder stack(Item item) {
         return new StackBuilder(item, 1, null);
     }
@@ -104,12 +103,20 @@ public final class SlotProviders {
             Item resolvedItem = source != null ? source.getItem() : item;
 
             return ItemBuilder.Companion.invoke(resolvedItem, builder -> {
-                if (source != null) builder.applyFrom(source);
+                if (source != null) {
+                    builder.applyFrom(source);
+                }
 
                 builder.setCount(count);
 
-                if (name != null) builder.name(name);
-                if (locked) builder.set(CustomDataComponents.SLOT_SELECTOR_LOCKED, Unit.INSTANCE);
+                if (name != null) {
+                    builder.name(name);
+                }
+
+                if (locked) {
+                    builder.set(CustomDataComponents.SLOT_SELECTOR_LOCKED, Unit.INSTANCE);
+                }
+
                 if (hideTooltip) {
                     TooltipDisplay existing = source != null ? source.get(DataComponents.TOOLTIP_DISPLAY) : null;
                     builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, existing != null ? existing.hiddenComponents() : new LinkedHashSet<>()));

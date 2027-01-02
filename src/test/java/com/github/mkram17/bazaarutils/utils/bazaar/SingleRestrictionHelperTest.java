@@ -481,6 +481,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
                 .put(OTHER_SLOT, otherStack);
         ContainerScreen screen = container.asContainerScreen(playerInventory);
         ScreenContext context = screenFixture.setCurrentScreen(screen, screenType);
+
         return new FixtureScene(
                 container,
                 playerInventory,
@@ -600,6 +601,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
             if (!stateEnabled) return Optional.empty();
             List<RestrictionControl<?>> snapshot = List.copyOf(rules);
             ItemStack stack = event.getContainer().getItem(TARGET_SLOT);
+
             return Optional.of(new RestrictionState() {
                 @Override
                 public @NotNull ItemInfo targetItem() {

@@ -32,9 +32,13 @@ public enum ModifyIndicator implements TranslatableEnum {
                 this(true);
             }
         }
+
         record NamePrefix() implements IndicatorPlacement {}
+
         record NameSuffix() implements IndicatorPlacement {}
+
         record LoreLine() implements IndicatorPlacement {}
+
         record Disabled() implements IndicatorPlacement {}
 
         AtModification AT_MODIFICATION = new AtModification();

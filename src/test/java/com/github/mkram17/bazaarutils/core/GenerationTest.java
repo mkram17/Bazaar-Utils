@@ -206,6 +206,7 @@ class GenerationTest {
                     // Bump mid-compute: stamp captured before body must force revalidation next read.
                     counter.bump();
                 }
+
                 return "v" + run;
             });
 

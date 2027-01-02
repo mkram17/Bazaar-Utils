@@ -116,7 +116,9 @@ public final class OrderClaimCapture implements ScreenConstrained {
                 }
 
                 var player = Minecraft.getInstance().player;
-                if (player == null) yield null;
+                if (player == null) {
+                    yield null;
+                }
 
                 int free = BazaarInventoryLookup.remainingInventoryCapacity(
                         player.getInventory(),

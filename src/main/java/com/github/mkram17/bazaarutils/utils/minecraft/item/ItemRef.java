@@ -14,7 +14,9 @@ import java.util.function.Supplier;
 @NullMarked
 public sealed interface ItemRef {
     record Direct(ItemStackTemplate template) implements ItemRef {}
+
     record ById(Supplier<@Nullable String> id) implements ItemRef {}
+
     record Stateful<S>(
             Optional<ItemRef> source,
             Supplier<S> state,
@@ -49,6 +51,7 @@ public sealed interface ItemRef {
     private static @Nullable ItemStackTemplate resolveId(@Nullable String rawId, @Nullable ItemStackTemplate fallback) {
         if (rawId == null || rawId.isBlank()) return fallback;
         ItemStackTemplate resolved = ItemsRepo.resolveTemplate(rawId);
+
         return resolved != null ? resolved : fallback;
     }
 
@@ -70,6 +73,7 @@ public sealed interface ItemRef {
         for (StateItemGroup<S> group : stateful.groups()) {
             if (group.contains(resolved)) return group.forState(state, resolved);
         }
+
         return resolved;
     }
 

@@ -70,6 +70,7 @@ final class DebugRenderer {
     static String toPlainBody(DebugDocument document) {
         StringBuilder out = YamlIO.beginHeader(document.title());
         appendPlainNodes(out, document.nodes(), 0);
+
         return out.toString();
     }
 
@@ -115,6 +116,7 @@ final class DebugRenderer {
                         YamlIO.appendSectionHeader(out, depth, itemList.title());
                         itemDepth = depth + 1;
                     }
+
                     for (DebugDocument.Node.Item item : itemList.items()) {
                         YamlIO.appendListItem(out, itemDepth, item.value().plainText());
                         if (!item.children().isEmpty()) {

@@ -173,6 +173,7 @@ class OrderFlipCaptureTest extends OrderCaptureTestBase {
                 Mockito.withSettings().extraInterfaces(AbstractSignEditScreenAccessor.class));
         when(((AbstractSignEditScreenAccessor) signScreen).bazaarutils$getMessages()).thenReturn(lines);
         screenFixture.registerScreen(signScreen, BazaarScreenType.COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT);
+
         return signScreen;
     }
 }

@@ -98,6 +98,7 @@ public final class TestEventBusFixture implements AutoCloseable, BeforeEachCallb
         EventBus activeBus = requireBus();
         RegistrationScope.wrap(listener, new ScopedRegistration(() -> activeBus.register(listener)));
         registeredListeners.add(listener);
+
         return listener;
     }
 
@@ -161,6 +162,7 @@ public final class TestEventBusFixture implements AutoCloseable, BeforeEachCallb
                     activeBus.unregister(listener);
                 }
             }
+
             registeredListeners.clear();
         } finally {
             ACTIVE_SINK.compareAndSet(capturedEvents, null);
@@ -171,6 +173,7 @@ public final class TestEventBusFixture implements AutoCloseable, BeforeEachCallb
                     // Ensure static mocks still tear down even if LocationAPI failed to initialize.
                 }
             }
+
             closeSafely(skyBlockApiMock);
             skyBlockApiMock = null;
             closeSafely(registrationScopeMock);
@@ -188,6 +191,7 @@ public final class TestEventBusFixture implements AutoCloseable, BeforeEachCallb
         if (eventBus == null) {
             throw new IllegalStateException("TestEventBusFixture is not started");
         }
+
         return eventBus;
     }
 
@@ -204,8 +208,10 @@ public final class TestEventBusFixture implements AutoCloseable, BeforeEachCallb
             if (sink != null && event != null) {
                 sink.add(event);
             }
+
             return invocation.callRealMethod();
         }).when(bus).post(Mockito.any(), Mockito.any(), Mockito.any());
+
         return bus;
     }
 
@@ -230,6 +236,7 @@ public final class TestEventBusFixture implements AutoCloseable, BeforeEachCallb
         EventBus created = new EventBus();
         created.register(LocationAPI.INSTANCE);
         locationBus = created;
+
         return created;
     }
 

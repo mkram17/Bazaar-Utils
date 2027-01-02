@@ -93,6 +93,7 @@ public final class CompatProviderProcessor extends AbstractProcessor {
         }
 
         processCompatProviders(annotatedCompat);
+
         return false;
     }
 

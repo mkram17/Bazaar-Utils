@@ -147,11 +147,9 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
             Identifier id = idExtractor.apply(candidate);
             String full = id.toString();
             String path = id.getPath();
-
             if (SharedSuggestionProvider.matchesSubStr(remaining, full.toLowerCase(Locale.ROOT))
                     || SharedSuggestionProvider.matchesSubStr(remaining, path.toLowerCase(Locale.ROOT))) {
                 Message tooltip = tooltipMapper != null ? tooltipMapper.apply(candidate) : null;
-
                 if (tooltip != null) {
                     builder.suggest(full, tooltip);
                 } else {

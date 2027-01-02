@@ -156,7 +156,6 @@ public final class InstantSellParser {
             double pricePerUnit = PriceInfo.truncateNum(totalPrice / volume);
 
             Optional<OrderInfo> result = OrderInfo.of(product, TransactionType.Side.BUY, pricePerUnit, volume, false);
-
             if (result.isEmpty()) {
                 BazaarConversions.reportUnresolvedProduct(LOG, product);
 

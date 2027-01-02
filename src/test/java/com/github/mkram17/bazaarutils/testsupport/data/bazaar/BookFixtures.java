@@ -66,6 +66,7 @@ public final class BookFixtures {
         ProductData data = new ProductData(productId);
         data.apply(PriceType.INSTABUY, asks, origin, BookCoverage.of(origin, PriceType.INSTABUY, asks));
         data.apply(PriceType.INSTASELL, bids, origin, BookCoverage.of(origin, PriceType.INSTASELL, bids));
+
         return data;
     }
 
@@ -170,12 +171,14 @@ public final class BookFixtures {
         public @NotNull ProductBookBuilder summary(@NotNull ProductData.Summary summary) {
             this.explicitSummary = summary;
             this.summaryCustomizer = null;
+
             return this;
         }
 
         public @NotNull ProductBookBuilder summary(@NotNull Consumer<SummaryBuilder> customizer) {
             this.summaryCustomizer = customizer;
             this.explicitSummary = null;
+
             return this;
         }
 
@@ -213,6 +216,7 @@ public final class BookFixtures {
                 var result = data.apply(PriceType.INSTABUY, askLevels, resolvedOrigin, askCoverage, resolvedSummary);
                 bookChanged |= result.bookChanged();
             }
+
             if (applyBids) {
                 BookCoverage bidCoverage = explicitCoverage != null
                         ? explicitCoverage
@@ -221,9 +225,11 @@ public final class BookFixtures {
                 var result = data.apply(PriceType.INSTASELL, bidLevels, resolvedOrigin, bidCoverage, bidSummary);
                 bookChanged |= result.bookChanged();
             }
+
             if (registered && (created || bookChanged)) {
                 BazaarDataRegistry.bumpGeneration();
             }
+
             return data;
         }
 
@@ -231,14 +237,17 @@ public final class BookFixtures {
             if (explicitSummary != null) {
                 return explicitSummary;
             }
+
             if (summaryCustomizer == null) {
                 return null;
             }
+
             BazaarDataOrigin.ApiSnapshot summaryOrigin = resolvedOrigin instanceof BazaarDataOrigin.ApiSnapshot api
                     ? api
                     : new BazaarDataOrigin.ApiSnapshot(resolvedOrigin.timestamp());
             SummaryBuilder builder = BookFixtures.summary(summaryOrigin);
             summaryCustomizer.accept(builder);
+
             return builder.build();
         }
 

@@ -30,6 +30,7 @@ public final class KeyedThrottle<K> {
         if (maxKeys <= 0) {
             throw new IllegalArgumentException("KeyedThrottle maxKeys must be positive: " + maxKeys);
         }
+
         this.ticker = ticker;
         this.wallClockMs = wallClockMs;
         this.slots = CacheBuilder.newBuilder()

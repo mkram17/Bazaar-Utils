@@ -44,6 +44,7 @@ public final class ItemInfoFixtures {
                 ? List.of()
                 : Stream.of(loreLines).<Component>map(Component::literal).toList();
         Component name = customName != null ? Component.literal(customName) : null;
+
         return itemStack(itemType, name, lines);
     }
 
@@ -61,9 +62,11 @@ public final class ItemInfoFixtures {
         if (!loreLines.isEmpty()) {
             stack.set(DataComponents.LORE, new ItemLore(loreLines));
         }
+
         if (customName != null) {
             stack.set(DataComponents.CUSTOM_NAME, customName);
         }
+
         return stack;
     }
 
@@ -112,12 +115,14 @@ public final class ItemInfoFixtures {
                     this.lore.add(Component.literal(line));
                 }
             }
+
             return this;
         }
 
         public @NotNull Builder lore(@NotNull List<Component> lines) {
             this.lore.clear();
             this.lore.addAll(lines);
+
             return this;
         }
 
@@ -137,12 +142,15 @@ public final class ItemInfoFixtures {
             if (!lore.isEmpty()) {
                 stack.set(DataComponents.LORE, new ItemLore(List.copyOf(lore)));
             }
+
             if (customName != null) {
                 stack.set(DataComponents.CUSTOM_NAME, customName);
             }
+
             for (ComponentEntry<?> entry : components) {
                 entry.apply(stack);
             }
+
             return stack;
         }
 

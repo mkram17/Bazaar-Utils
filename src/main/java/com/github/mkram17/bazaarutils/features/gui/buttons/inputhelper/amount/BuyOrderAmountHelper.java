@@ -152,6 +152,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
         int amountCanAfford = (int) Math.min(state.purse() / competitive, 71680);
 
         int limit = TransactionOptionParser.findBuyOrderAmountLimit(state.inputSign().itemStack()).orElse(amountCanAfford);
+
         return OptionalInt.of(Math.min(amountCanAfford, limit));
     }
 

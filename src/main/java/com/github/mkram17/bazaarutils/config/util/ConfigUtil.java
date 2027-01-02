@@ -81,7 +81,9 @@ public final class ConfigUtil {
     private static void resetElementsOf(ResourcefulConfig config) {
         for (ResourcefulConfigElement element : config.elements()) {
             // Buttons and separators are their own element types, so this only touches real values.
-            if (element instanceof ResourcefulConfigEntryElement entry) entry.entry().reset();
+            if (element instanceof ResourcefulConfigEntryElement entry) {
+                entry.entry().reset();
+            }
         }
 
         config.categories().forEach((id, category) -> {
@@ -102,11 +104,15 @@ public final class ConfigUtil {
 
         client.gui.setScreen(new ConfirmScreen(
                 confirmed -> {
-                    if (confirmed) resetToDefaults();
+                    if (confirmed) {
+                        resetToDefaults();
+                    }
 
                     client.gui.setScreen(parent);
 
-                    if (confirmed && parent instanceof ConfigScreen screen) screen.updateOptions();
+                    if (confirmed && parent instanceof ConfigScreen screen) {
+                        screen.updateOptions();
+                    }
                 },
                 Component.translatable("bazaarutils.config.general.reset.confirm.title"),
                 Component.translatable("bazaarutils.config.general.reset.confirm.message")
