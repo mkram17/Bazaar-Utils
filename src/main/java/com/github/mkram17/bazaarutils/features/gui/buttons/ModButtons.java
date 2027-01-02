@@ -88,7 +88,9 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
         ButtonsConfig.WidgetButton config = ButtonsConfig.OPEN_ORDERS_BUTTON;
 
         int buttonX = dimensions.x() - config.size - config.spacing;
-        int currentButtonY = dimensions.y() + config.spacing + ((ButtonsConfig.OPEN_SETTINGS_BUTTON.enabled ? ButtonsConfig.OPEN_SETTINGS_BUTTON.size : 0) + config.spacing);
+        int currentButtonY = dimensions.y() + config.spacing
+                + ((ButtonsConfig.OPEN_SETTINGS_BUTTON.enabled ? ButtonsConfig.OPEN_SETTINGS_BUTTON.size : 0)
+                        + config.spacing);
 
         return new ItemSlotButtonWidget(
                 buttonX,

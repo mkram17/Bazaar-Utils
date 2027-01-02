@@ -240,7 +240,10 @@ public final class AsyncWriter<T> {
             }
 
             try {
-                if (!awaitBounded(CompletableFuture.runAsync(() -> {}, sequentialLane), remainingNanos(deadlineNanos), "draining sequential lane")) {
+                if (!awaitBounded(
+                        CompletableFuture.runAsync(() -> {}, sequentialLane),
+                        remainingNanos(deadlineNanos),
+                        "draining sequential lane")) {
                     return;
                 }
             } catch (RejectedExecutionException ignored) {
@@ -293,7 +296,10 @@ public final class AsyncWriter<T> {
         try {
             Optional<String> encoded = encoder.encode(staged.value());
             if (encoded.isEmpty()) {
-                onWriteFailure.accept(path, new IllegalStateException("Failed to encode " + io.format().extension() + " payload for " + path.getFileName()));
+                onWriteFailure.accept(
+                        path,
+                        new IllegalStateException(
+                                "Failed to encode " + io.format().extension() + " payload for " + path.getFileName()));
 
                 return;
             }

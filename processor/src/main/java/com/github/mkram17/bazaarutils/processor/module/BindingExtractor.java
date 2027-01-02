@@ -410,7 +410,11 @@ final class BindingExtractor {
         return new BindingModel.BindingSpec(phase, priority, dependsOnBinaryNames, contractFqcn);
     }
 
-    private BindingModel.@Nullable ClassBinding validateClassBinding(TypeElement typeElement, BindingModel.BindingSpec spec, @Nullable String stereotypeName) {
+    private BindingModel.@Nullable ClassBinding validateClassBinding(
+            TypeElement typeElement,
+            BindingModel.BindingSpec spec,
+            @Nullable String stereotypeName
+    ) {
         if (typeElement.getModifiers().contains(Modifier.ABSTRACT)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@BazaarUtilsBinding class requires a concrete class", typeElement);
             return null;
@@ -497,7 +501,11 @@ final class BindingExtractor {
         return new BindingModel.ClassBinding(binaryName, binaryName, typeElement, typeElement.asType(), ctor, meta);
     }
 
-    private BindingModel.@Nullable FieldBinding validateFieldBinding(VariableElement field, BindingModel.BindingSpec spec, @Nullable String stereotypeName) {
+    private BindingModel.@Nullable FieldBinding validateFieldBinding(
+            VariableElement field,
+            BindingModel.BindingSpec spec,
+            @Nullable String stereotypeName
+    ) {
         if (!AptUtils.isPublicStaticFinal(field)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Field binding " + field.getSimpleName() + " must be public static final", field);
             return null;
@@ -538,7 +546,11 @@ final class BindingExtractor {
         return new BindingModel.FieldBinding(ownerBinary + "#" + fieldName, enclosing, fieldName, field, fieldType, meta);
     }
 
-    private BindingModel.@Nullable BindingNode validateMethodBinding(ExecutableElement method, BindingModel.BindingSpec spec, @Nullable String stereotypeName) {
+    private BindingModel.@Nullable BindingNode validateMethodBinding(
+            ExecutableElement method,
+            BindingModel.BindingSpec spec,
+            @Nullable String stereotypeName
+    ) {
         Set<Modifier> mods = method.getModifiers();
         if (!mods.contains(Modifier.PUBLIC)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Method binding " + method.getSimpleName() + " must be public", method);

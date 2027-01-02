@@ -112,7 +112,9 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             var data = BazaarDataRegistry.get(productId);
             if (data == null) return MutationOutcome.unregistered();
 
-            boolean changed = data.updateOverlay(type, price, ProductData.OverlayOp.decrement(amount, terminal), origin) == ProductData.OverlayOutcome.CHANGED;
+            boolean changed = data.updateOverlay(
+                    type, price, ProductData.OverlayOp.decrement(amount, terminal), origin)
+                    == ProductData.OverlayOutcome.CHANGED;
             if (changed) {
                 BazaarDataRegistry.bumpGeneration();
             }
@@ -500,7 +502,9 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             Reconcile.ResidualBounds residualBounds,
             BookMutation<O> fallback,
             Collection<UUID> attributedOrders) {
-        return new Reconcile<>(type, price, netVolumeDelta, netCountDelta, target, residualBounds, fallback, ImmutableSet.copyOf(attributedOrders));
+        return new Reconcile<>(
+                type, price, netVolumeDelta, netCountDelta, target,
+                residualBounds, fallback, ImmutableSet.copyOf(attributedOrders));
     }
 
     /**
@@ -563,8 +567,14 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             if (scope instanceof BookCoverage.None) return this;
 
             return type == PriceType.INSTABUY
-                    ? new MutationOutcome(changed, summaryChanged, book, instabuyCoverage.union(PriceType.INSTABUY, scope), instasellCoverage, touchedLevels, attributedOrders)
-                    : new MutationOutcome(changed, summaryChanged, book, instabuyCoverage, instasellCoverage.union(PriceType.INSTASELL, scope), touchedLevels, attributedOrders);
+                    ? new MutationOutcome(
+                            changed, summaryChanged, book,
+                            instabuyCoverage.union(PriceType.INSTABUY, scope), instasellCoverage,
+                            touchedLevels, attributedOrders)
+                    : new MutationOutcome(
+                            changed, summaryChanged, book,
+                            instabuyCoverage, instasellCoverage.union(PriceType.INSTASELL, scope),
+                            touchedLevels, attributedOrders);
         }
 
         MutationOutcome touching(PriceType type, double price) {

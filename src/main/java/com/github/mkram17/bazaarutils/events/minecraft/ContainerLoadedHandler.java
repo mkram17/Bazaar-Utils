@@ -70,7 +70,10 @@ public final class ContainerLoadedHandler {
                         }
                     }
 
-                    new ContainerLoadedEvent(typedScreen, type, inventory, container.getTitle(), List.copyOf(containerSlots), List.copyOf(playerSlots)).post(BazaarUtils.EVENT_BUS);
+                    new ContainerLoadedEvent(
+                            typedScreen, type, inventory, container.getTitle(),
+                            List.copyOf(containerSlots), List.copyOf(playerSlots))
+                            .post(BazaarUtils.EVENT_BUS);
                 } else if (attempts.getAndIncrement() < maxAttempts) {
                     // GUI not loaded, schedule the check for the next tick
                     TickScheduler.schedule(1, this);

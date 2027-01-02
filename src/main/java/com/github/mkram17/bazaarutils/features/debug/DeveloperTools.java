@@ -138,7 +138,13 @@ public final class DeveloperTools extends DevUtils {
             String description,
             Class<T> enumClass
     ) {
-        return new DebugSelect<>(id(path), description, INSTANCE, null, value -> value == null ? "null" : value.name(), List.of(enumClass.getEnumConstants()));
+        return new DebugSelect<>(
+                id(path),
+                description,
+                INSTANCE,
+                null,
+                value -> value == null ? "null" : value.name(),
+                List.of(enumClass.getEnumConstants()));
     }
 
     public static <T> DebugSelect<T> nullableSelect(

@@ -119,7 +119,11 @@ public final class SlotProviders {
 
                 if (hideTooltip) {
                     TooltipDisplay existing = source != null ? source.get(DataComponents.TOOLTIP_DISPLAY) : null;
-                    builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, existing != null ? existing.hiddenComponents() : new LinkedHashSet<>()));
+                    builder.set(
+                            DataComponents.TOOLTIP_DISPLAY,
+                            new TooltipDisplay(
+                                    true,
+                                    existing != null ? existing.hiddenComponents() : new LinkedHashSet<>()));
                 }
 
                 return kotlin.Unit.INSTANCE;

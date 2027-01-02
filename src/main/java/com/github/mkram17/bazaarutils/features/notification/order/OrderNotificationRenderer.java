@@ -59,7 +59,11 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
     }
 
     public static OrderNotificationRenderer snapshot(OrderNotificationRule rule) {
-        return new OrderNotificationRenderer(NotificationsConfig.CHANNELS.toastDuration(), rule.snapshotSoundHolder(), rule.clickCommand, rule.autoCommand);
+        return new OrderNotificationRenderer(
+                NotificationsConfig.CHANNELS.toastDuration(),
+                rule.snapshotSoundHolder(),
+                rule.clickCommand,
+                rule.autoCommand);
     }
 
     @Override

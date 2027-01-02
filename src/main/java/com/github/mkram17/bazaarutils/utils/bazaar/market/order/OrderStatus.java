@@ -91,7 +91,9 @@ public sealed interface OrderStatus extends Describable permits
         default String describeFill() {
             return switch (this) {
                 case Set ignored -> "Waiting for fills...";
-                case Partial partial -> "Partially filled since " + TimeUtil.formatLocalTime(partial.firstFilledAt()) + ", last fill @ " + TimeUtil.formatLocalTime(partial.lastFilledAt());
+                case Partial partial -> "Partially filled since "
+                        + TimeUtil.formatLocalTime(partial.firstFilledAt())
+                        + ", last fill @ " + TimeUtil.formatLocalTime(partial.lastFilledAt());
                 case Filled filled -> "Complete — filled @ " + TimeUtil.formatLocalTime(filled.filledAt());
             };
         }
@@ -203,7 +205,13 @@ public sealed interface OrderStatus extends Describable permits
      * @throws IllegalStateException if this status is already {@link Terminal} — a
      *         reconciliation reaching here on a terminal order is a caller bug.
      */
-    default OrderStatus reconciledWith(OrderProgress priorProgress, OrderProgress reconciledProgress, int volume, boolean nowExpired, long observedAt) throws IllegalStateException {
+    default OrderStatus reconciledWith(
+            OrderProgress priorProgress,
+            OrderProgress reconciledProgress,
+            int volume,
+            boolean nowExpired,
+            long observedAt
+    ) throws IllegalStateException {
         var prior = fillState().orElseThrow(() -> new IllegalStateException("Cannot reconcile a terminal order's fill state: " + describe()));
         FillState advanced = prior.reconciledWith(priorProgress, reconciledProgress, volume, observedAt);
 
@@ -231,7 +239,9 @@ public sealed interface OrderStatus extends Describable permits
             case Set set -> set.describeFill();
             case Partial partial -> partial.describeFill();
             case Filled filled -> filled.describeFill();
-            case Expired(var expiredAt, var interrupted) -> "Expired @ " + TimeUtil.formatLocalTime(expiredAt) + " — interrupted: " + interrupted.describeFill();
+            case Expired(var expiredAt, var interrupted) -> "Expired @ "
+                    + TimeUtil.formatLocalTime(expiredAt)
+                    + " — interrupted: " + interrupted.describeFill();
             case Claimed claimed -> "Complete — claimed @ " + TimeUtil.formatLocalTime(claimed.claimedAt());
             case Cancelled cancelled -> "Complete — cancelled @ " + TimeUtil.formatLocalTime(cancelled.cancelledAt());
         };

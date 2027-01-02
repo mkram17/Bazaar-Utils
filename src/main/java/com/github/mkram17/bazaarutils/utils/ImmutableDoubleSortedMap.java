@@ -41,8 +41,10 @@ import java.util.NoSuchElementException;
 public final class ImmutableDoubleSortedMap<V> extends AbstractDouble2ObjectSortedMap<V> {
     private static final double[] EMPTY_KEYS = new double[0];
 
-    private static final ImmutableDoubleSortedMap<?> EMPTY_ASC = new ImmutableDoubleSortedMap<>(EMPTY_KEYS, 0, 0, ImmutableList.of(), DoubleComparators.NATURAL_COMPARATOR);
-    private static final ImmutableDoubleSortedMap<?> EMPTY_DESC = new ImmutableDoubleSortedMap<>(EMPTY_KEYS, 0, 0, ImmutableList.of(), DoubleComparators.OPPOSITE_COMPARATOR);
+    private static final ImmutableDoubleSortedMap<?> EMPTY_ASC = new ImmutableDoubleSortedMap<>(
+            EMPTY_KEYS, 0, 0, ImmutableList.of(), DoubleComparators.NATURAL_COMPARATOR);
+    private static final ImmutableDoubleSortedMap<?> EMPTY_DESC = new ImmutableDoubleSortedMap<>(
+            EMPTY_KEYS, 0, 0, ImmutableList.of(), DoubleComparators.OPPOSITE_COMPARATOR);
 
     private final double[] keys;
     private final int from;

@@ -76,7 +76,10 @@ public final class BazaarApiConverter {
         return builder.buildOrThrow();
     }
 
-    private static ProductData.@Nullable Summary toAskSummary(SkyBlockBazaarReply.Product.@Nullable Status status, BazaarDataOrigin.ApiSnapshot origin) {
+    private static ProductData.@Nullable Summary toAskSummary(
+            SkyBlockBazaarReply.Product.@Nullable Status status,
+            BazaarDataOrigin.ApiSnapshot origin
+    ) {
         if (status == null) return null;
 
         return new ProductData.Summary(
@@ -88,7 +91,10 @@ public final class BazaarApiConverter {
         );
     }
 
-    private static ProductData.@Nullable Summary toBidSummary(SkyBlockBazaarReply.Product.@Nullable Status status, BazaarDataOrigin.ApiSnapshot origin) {
+    private static ProductData.@Nullable Summary toBidSummary(
+            SkyBlockBazaarReply.Product.@Nullable Status status,
+            BazaarDataOrigin.ApiSnapshot origin
+    ) {
         if (status == null) return null;
 
         return new ProductData.Summary(

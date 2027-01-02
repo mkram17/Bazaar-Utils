@@ -101,8 +101,12 @@ public final class SearchBookmarkWidget {
 
         Style style = Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false);
 
-        text.append(Component.literal("\nInsta Buy: " + (instaBuy.isPresent() ? Util.getPrettyString(instaBuy.getAsDouble()) + " coins" : "N/A")).setStyle(style));
-        text.append(Component.literal("\nInsta Sell: " + (instaSell.isPresent() ? Util.getPrettyString(instaSell.getAsDouble()) + " coins" : "N/A")).setStyle(style));
+        text.append(Component.literal("\nInsta Buy: "
+                + (instaBuy.isPresent() ? Util.getPrettyString(instaBuy.getAsDouble()) + " coins" : "N/A"))
+                .setStyle(style));
+        text.append(Component.literal("\nInsta Sell: "
+                + (instaSell.isPresent() ? Util.getPrettyString(instaSell.getAsDouble()) + " coins" : "N/A"))
+                .setStyle(style));
 
         return text;
     }

@@ -5,7 +5,8 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.Restri
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor permits DoubleRestrictionControl, StringRestrictionControl, CoopRestrictionControl {
+public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor
+        permits DoubleRestrictionControl, StringRestrictionControl, CoopRestrictionControl {
     RestrictionTarget[] getTargets();
     T getRule();
     String describeRule();

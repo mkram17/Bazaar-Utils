@@ -540,7 +540,10 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     ? new OrderSlotPosition.OffScreen(OrdersPageGrid.MAX_SIDE_CAPACITY)
                     : computed;
 
-            return compose(liveBuy, buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution), origin);
+            return compose(
+                    liveBuy,
+                    buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution),
+                    origin);
         }
 
         /**
@@ -581,7 +584,10 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     liveBuy.productId(), TransactionType.SELL_OFFER, sellPrice, origin.timestamp(),
                     initialStatus instanceof OrderStatus.Filled, storage);
 
-            return compose(liveBuy, buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution), origin);
+            return compose(
+                    liveBuy,
+                    buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution),
+                    origin);
         }
 
         private static Order buildNewSell(

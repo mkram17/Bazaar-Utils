@@ -43,7 +43,9 @@ public final class ChatConfig {
     )
     @ConfigOption.Draggable()
     @ShowIf(AdvancedConfigurationMode.class)
-    public static UselessBazaarNotificationsRemover.TransientBazaarMessages[] USELESS_BAZAAR_NOTIFICATIONS_REMOVER_EXCLUDED_NOTIFICATIONS = new UselessBazaarNotificationsRemover.TransientBazaarMessages[]{
+    public static UselessBazaarNotificationsRemover.TransientBazaarMessages[]
+            USELESS_BAZAAR_NOTIFICATIONS_REMOVER_EXCLUDED_NOTIFICATIONS =
+            new UselessBazaarNotificationsRemover.TransientBazaarMessages[]{
             UselessBazaarNotificationsRemover.TransientBazaarMessages.CANCELLING_ORDER,
             UselessBazaarNotificationsRemover.TransientBazaarMessages.PUTTING_GOODS_IN_ESCROW,
             UselessBazaarNotificationsRemover.TransientBazaarMessages.SUBMITTING_BUY_ORDER,

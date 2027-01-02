@@ -265,7 +265,8 @@ public final class InventoryConfig {
                 value = "bazaarutils.config.inventory.restrictions.rules.separator.label",
                 description = "bazaarutils.config.inventory.restrictions.rules.separator.hint"
         )
-        public static final List<DoubleRestrictionControl> RESTRICTIONS_NUMERIC_RULES = new ArrayList<>(List.of((new DoubleRestrictionControl(NumericRestrictBy.PRICE, 0))));
+        public static final List<DoubleRestrictionControl> RESTRICTIONS_NUMERIC_RULES =
+                new ArrayList<>(List.of((new DoubleRestrictionControl(NumericRestrictBy.PRICE, 0))));
 
         @ConfigEntry(
                 id = "string_restrictions",

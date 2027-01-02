@@ -94,7 +94,9 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
     }
 
     public IdentifierArgument<T> withExamples(Collection<String> examples) {
-        return new IdentifierArgument<>(defaultNamespace, resolver, candidates, idExtractor, tooltipMapper, unknownException, List.copyOf(examples));
+        return new IdentifierArgument<>(
+                defaultNamespace, resolver, candidates, idExtractor,
+                tooltipMapper, unknownException, List.copyOf(examples));
     }
 
     @Override

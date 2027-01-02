@@ -195,7 +195,8 @@ public final class PlayerChat {
         private final KeyedThrottle<String> chatThrottles;
         private final KeyedThrottle<DiagnosticKey.Of<DiagnosticKey.Role.Error>> errorThrottles;
 
-        private final LoadingCache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, ReportCaptureWindow> reportCaptureWindows = CacheBuilder.newBuilder()
+        private final LoadingCache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, ReportCaptureWindow>
+                reportCaptureWindows = CacheBuilder.newBuilder()
                 .maximumSize(MAX_TRACKED_COOLDOWNS)
                 .build(CacheLoader.from(ignored -> new ReportCaptureWindow()));
 

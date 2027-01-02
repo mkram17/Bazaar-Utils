@@ -56,7 +56,8 @@ public final class OrderPlaceCapture implements ScreenConstrained {
         TransactionConfirmationParser.ParsedConfirmation.Submitted staged = TransactionAPI.get().orElse(null);
         TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation = staged != null
                 ? staged
-                : (TransactionConfirmationParser.parse(side, confirmItem) instanceof TransactionConfirmationParser.ParsedConfirmation.Submitted fallback
+                : (TransactionConfirmationParser.parse(side, confirmItem)
+                        instanceof TransactionConfirmationParser.ParsedConfirmation.Submitted fallback
                         ? fallback
                         : null);
         if (confirmation == null) {

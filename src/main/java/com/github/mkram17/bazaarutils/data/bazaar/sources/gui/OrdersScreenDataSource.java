@@ -525,7 +525,11 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             var entries = parsed.stream()
                     .filter(entry -> !claimedSlots.contains(entry.item().slotIndex()))
                     .filter(entry -> matchesSignature(productId, side, expectedVolume, price,
-                            entry.info().getProductId(), entry.info().side(), entry.info().getVolume(), entry.info().price(), entry.attribution()))
+                            entry.info().getProductId(),
+                            entry.info().side(),
+                            entry.info().getVolume(),
+                            entry.info().price(),
+                            entry.attribution()))
                     .sorted(Comparator.comparingInt(entry -> entry.item().slotIndex()))
                     .toList();
             if (entries.isEmpty()) return null;
@@ -1040,7 +1044,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                     order);
         }
 
-        return stageCommit(match, deltas, reconciledRequests, syntheticReconciled, preserved, offScreen, unchanged, deferredIds, auditBatch, origin);
+        return stageCommit(
+                match, deltas, reconciledRequests, syntheticReconciled, preserved,
+                offScreen, unchanged, deferredIds, auditBatch, origin);
     }
 
     private static void reconcileUpdatedOrder(
@@ -1096,7 +1102,8 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
             if (claimedMore) {
                 LOG.debug("Fill advanced {} → {} (Δ{}, claim +{}): {}",
-                        before.progress().describe(), after.progress().describe(), filledDelta, after.claimedAmount() - before.claimedAmount(), after);
+                        before.progress().describe(), after.progress().describe(),
+                        filledDelta, after.claimedAmount() - before.claimedAmount(), after);
             } else {
                 LOG.debug("Fill advanced {} → {} (Δ{}): {}",
                         before.progress().describe(), after.progress().describe(), filledDelta, after);
@@ -1120,7 +1127,8 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
             if (claimedMore) {
                 LOG.debug("Fill corrected {} → {} (Δ{}, claim +{}): {}",
-                        before.progress().describe(), after.progress().describe(), fillDelta, after.claimedAmount() - before.claimedAmount(), after);
+                        before.progress().describe(), after.progress().describe(),
+                        fillDelta, after.claimedAmount() - before.claimedAmount(), after);
             } else {
                 LOG.debug("Fill corrected {} → {} (Δ{}): {}",
                         before.progress().describe(), after.progress().describe(), fillDelta, after);
@@ -1196,7 +1204,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
         BookMutation<BazaarDataOrigin.OrdersScreen> mutation = BookMutation.none();
         if (filledMore) {
-            mutation = BookMutation.filled(after.id(), transaction, after.pricePerItem(), after.filledAmount() - before.filledAmount(), after.isFilled());
+            mutation = BookMutation.filled(
+                    after.id(), transaction, after.pricePerItem(),
+                    after.filledAmount() - before.filledAmount(), after.isFilled());
         }
 
         if (freshlyExpired && after.unfilledAmount() > 0) {
@@ -1291,14 +1301,28 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             long placed = deltas.stream().filter(it -> it instanceof OrderDelta.Place).count();
             long swapped = deltas.stream().filter(it -> it instanceof OrderDelta.Swap).count();
             long evicted = deltas.stream().filter(it -> it instanceof OrderDelta.Evict).count();
-            long expired = deltas.stream().filter(it -> it instanceof OrderDelta.Update<?> update && update.after().hasExpired() && !update.before().hasExpired()).count();
-            long updated = deltas.stream().filter(it -> it instanceof OrderDelta.Update<?> update && !(update.after().hasExpired() && !update.before().hasExpired())).count();
+            long expired = deltas.stream()
+                    .filter(it -> it instanceof OrderDelta.Update<?> update
+                            && update.after().hasExpired() && !update.before().hasExpired())
+                    .count();
+            long updated = deltas.stream()
+                    .filter(it -> it instanceof OrderDelta.Update<?> update
+                            && !(update.after().hasExpired() && !update.before().hasExpired()))
+                    .count();
 
             LOG.debug("{} staged: Δ{} placed, Δ{} swapped, Δ{} evicted, Δ{} updated, Δ{} expired",
                     match.productId(), placed, swapped, evicted, updated, expired);
         }
 
-        return new StagedCommit(match.productId(), next, List.copyOf(deltas), List.copyOf(reconciledRequests), List.copyOf(syntheticReconciled), floorMutation, auditBatch, orderChanged);
+        return new StagedCommit(
+                match.productId(),
+                next,
+                List.copyOf(deltas),
+                List.copyOf(reconciledRequests),
+                List.copyOf(syntheticReconciled),
+                floorMutation,
+                auditBatch,
+                orderChanged);
     }
 
     /**

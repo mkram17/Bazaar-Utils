@@ -188,7 +188,9 @@ public final class QueryRegistryCommand implements RegistryCommands.Child {
             if (other != null) {
                 String otherVolume = String.format(Locale.US, "%,d", other.totalVolume());
 
-                return line.append(Component.literal(" (other: " + otherVolume + "x [" + other.origin().describe() + "])").withStyle(ChatFormatting.YELLOW));
+                return line.append(
+                        Component.literal(" (other: " + otherVolume + "x [" + other.origin().describe() + "])")
+                                .withStyle(ChatFormatting.YELLOW));
             }
         }
 

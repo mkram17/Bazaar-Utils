@@ -103,7 +103,9 @@ public record ToastCue(
     public ToastHolder withVanillaSound(boolean playVanillaSound) {
         if (this.playVanillaSound == playVanillaSound) return this;
 
-        return new ToastCue(title, liveTitle, body, liveBody, icon, badgeIcon, progress, theme, duration, playVanillaSound, token, resetTimerOnUpdate, merger);
+        return new ToastCue(
+                title, liveTitle, body, liveBody, icon, badgeIcon, progress, theme,
+                duration, playVanillaSound, token, resetTimerOnUpdate, merger);
     }
 
     @Override

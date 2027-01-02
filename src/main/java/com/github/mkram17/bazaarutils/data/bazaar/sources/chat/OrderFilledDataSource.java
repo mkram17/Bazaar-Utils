@@ -184,7 +184,8 @@ public final class OrderFilledDataSource implements BazaarDataSource {
         }
 
         BookMutation<BazaarDataOrigin.OrderFilled> mutation = target.hasKnownPrice()
-                ? BookMutation.<BazaarDataOrigin.OrderFilled>filled(target.id(), transaction, target.pricePerItem(), unaccounted, filled.isFilled())
+                ? BookMutation.<BazaarDataOrigin.OrderFilled>filled(
+                        target.id(), transaction, target.pricePerItem(), unaccounted, filled.isFilled())
                         .then(BookMutation.evictAhead(transaction, target.pricePerItem()))
                 : BookMutation.none();
         var update = OrderDelta.Update.fill(target, filled, mutation);

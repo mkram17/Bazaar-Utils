@@ -142,7 +142,14 @@ public final class PageOrderParser {
         return false;
     }
 
-    public static List<ParsedPageOrder> parse(List<ItemInfo> items, int containerSize, ProfileKey key, String localPlayerName, boolean isKnownCoop, BazaarDataOrigin.OrdersScreen origin) {
+    public static List<ParsedPageOrder> parse(
+            List<ItemInfo> items,
+            int containerSize,
+            ProfileKey key,
+            String localPlayerName,
+            boolean isKnownCoop,
+            BazaarDataOrigin.OrdersScreen origin
+    ) {
         var result = items.stream()
                 .filter(item -> !item.isEmpty())
                 .filter(item -> OrdersPageLayout.isOrderSlot(item.slotIndex(), containerSize))
@@ -171,7 +178,13 @@ public final class PageOrderParser {
         return result;
     }
 
-    private static @Nullable ParsedPageOrder parseEntry(ItemInfo item, ProfileKey key, String localPlayerName, boolean isKnownCoop, BazaarDataOrigin.OrdersScreen origin) {
+    private static @Nullable ParsedPageOrder parseEntry(
+            ItemInfo item,
+            ProfileKey key,
+            String localPlayerName,
+            boolean isKnownCoop,
+            BazaarDataOrigin.OrdersScreen origin
+    ) {
         var name = item.itemStack().getCustomName();
         if (name == null) {
             LOG.warn("Slot#{} → null custom name (unexpected after slot filter)", item.slotIndex());

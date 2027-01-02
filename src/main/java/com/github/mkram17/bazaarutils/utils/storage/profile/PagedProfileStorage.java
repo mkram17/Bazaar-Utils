@@ -335,7 +335,8 @@ public final class PagedProfileStorage<T> implements FlushableIO {
                     cache.getUnchecked(identity);
                     generation.bump();
                 } catch (Exception exception) {
-                    if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST && exception.getCause() instanceof IllegalStateException) {
+                    if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST
+                            && exception.getCause() instanceof IllegalStateException) {
                         LOG.debug("Skipping duplicate error banner for FAIL_FAST warm failure on {} ({})", fileName, identity);
 
                         continue;

@@ -244,7 +244,6 @@ public final class DebugBuilder {
         return list("", emptyPlaceholder, elements);
     }
 
-
     DebugDocument toDocument() {
         return new DebugDocument(title, nodes);
     }

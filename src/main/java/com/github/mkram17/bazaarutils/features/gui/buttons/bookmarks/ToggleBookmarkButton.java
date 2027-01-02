@@ -44,7 +44,9 @@ public class ToggleBookmarkButton implements ItemButton {
 
     @Override
     public ItemRef getItemRef() {
-        return ItemRef.of(() -> BookmarkUtil.currentPage().map(BookmarkUtil.PageContext::isBookmarked).orElse(false), ItemGroups.BOOKMARKED_STATE_GROUP);
+        return ItemRef.of(
+                () -> BookmarkUtil.currentPage().map(BookmarkUtil.PageContext::isBookmarked).orElse(false),
+                ItemGroups.BOOKMARKED_STATE_GROUP);
     }
 
     @Override

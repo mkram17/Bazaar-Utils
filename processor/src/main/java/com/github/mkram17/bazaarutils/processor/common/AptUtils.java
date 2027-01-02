@@ -44,7 +44,12 @@ public final class AptUtils {
         return null;
     }
 
-    public static @Nullable Object getAttrValue(@Nullable AnnotationMirror mirror, String attrName, @Nullable Object fallback, Elements elements) {
+    public static @Nullable Object getAttrValue(
+            @Nullable AnnotationMirror mirror,
+            String attrName,
+            @Nullable Object fallback,
+            Elements elements
+    ) {
         if (mirror == null) return fallback;
 
         for (var entry : elements.getElementValuesWithDefaults(mirror).entrySet()) {
