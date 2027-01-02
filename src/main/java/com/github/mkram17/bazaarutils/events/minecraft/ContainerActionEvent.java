@@ -109,17 +109,17 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
             this.interaction = this.interaction.withAction(newAction);
         }
 
+        public void remap(int newMenuSlotId, ContainerAction newAction) {
+            remapSlot(newMenuSlotId);
+            remap(newAction);
+        }
+
         /**
          * Atomically remaps the target {@link Slot}, menu slot ID, and {@link SlotZone} so
          * vanilla's {@code if (slot != null) slotId = slot.index;} cannot clobber the remap.
          */
         public void remapSlot(int newMenuSlotId) {
             this.interaction = this.interaction.withSlot(resolveSlot(screen, newMenuSlotId), newMenuSlotId);
-        }
-
-        public void remap(int newMenuSlotId, ContainerAction newAction) {
-            remapSlot(newMenuSlotId);
-            remap(newAction);
         }
 
         public boolean isRemapped() {

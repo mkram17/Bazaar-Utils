@@ -106,10 +106,6 @@ public final class ScreenSwitch<R> {
         return hasValue() ? (R) payload : fallback;
     }
 
-    public R orElseGet(Supplier<? extends R> supplier) {
-        return hasValue() ? (R) payload : supplier.get();
-    }
-
     public void orElse(Runnable action) {
         if (payload == null) {
             action.run();
@@ -120,6 +116,10 @@ public final class ScreenSwitch<R> {
         if (payload == null) {
             action.accept(context);
         }
+    }
+
+    public R orElseGet(Supplier<? extends R> supplier) {
+        return hasValue() ? (R) payload : supplier.get();
     }
 
     public R orElseThrow() {

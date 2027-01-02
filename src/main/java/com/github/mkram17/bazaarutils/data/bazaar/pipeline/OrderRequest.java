@@ -544,6 +544,24 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         }
 
         /**
+         * Screen-side composer: claims {@code liveBuy} in full and composes the resting
+         * ask + crossed-bid book mutations for {@code newSell}.
+         */
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Swap<O> compose(
+                Order liveBuy,
+                Order newSell,
+                O origin) {
+            var claimedBuy = liveBuy.withClaim(liveBuy.unclaimedFilled(), origin);
+
+            BookMutation<O> mutation = newSell.hasKnownPrice()
+                    ? BookMutation.<O>place(PriceType.INSTABUY, newSell.pricePerItem(), newSell.unfilledAmount())
+                            .then(BookMutation.walkUpTo(PriceType.INSTASELL, newSell.filledAmount(), newSell.pricePerItem()))
+                    : BookMutation.none();
+
+            return new OrderDelta.Swap<>(liveBuy, claimedBuy, newSell, mutation);
+        }
+
+        /**
          * Chat-side composer: synthesizes the new sell offer for the exact {@code flipVolume}
          * reported by Hypixel and {@code sellPrice}, then delegates to
          * {@link #compose(Order, Order, BazaarDataOrigin.UserPositionEvent)}.
@@ -591,24 +609,6 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     origin.timestamp(),
                     attribution,
                     OptionalLong.of(expiresAt));
-        }
-
-        /**
-         * Screen-side composer: claims {@code liveBuy} in full and composes the resting
-         * ask + crossed-bid book mutations for {@code newSell}.
-         */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Swap<O> compose(
-                Order liveBuy,
-                Order newSell,
-                O origin) {
-            var claimedBuy = liveBuy.withClaim(liveBuy.unclaimedFilled(), origin);
-
-            BookMutation<O> mutation = newSell.hasKnownPrice()
-                    ? BookMutation.<O>place(PriceType.INSTABUY, newSell.pricePerItem(), newSell.unfilledAmount())
-                            .then(BookMutation.walkUpTo(PriceType.INSTASELL, newSell.filledAmount(), newSell.pricePerItem()))
-                    : BookMutation.none();
-
-            return new OrderDelta.Swap<>(liveBuy, claimedBuy, newSell, mutation);
         }
     }
 }

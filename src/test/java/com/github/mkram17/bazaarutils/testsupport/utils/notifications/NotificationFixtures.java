@@ -212,13 +212,13 @@ public final class NotificationFixtures {
             return this;
         }
 
-        public @NotNull OrderRuleBuilder disabled() {
-            rule.enabled = false;
+        public @NotNull OrderRuleBuilder enabled(boolean enabled) {
+            rule.enabled = enabled;
             return this;
         }
 
-        public @NotNull OrderRuleBuilder enabled(boolean enabled) {
-            rule.enabled = enabled;
+        public @NotNull OrderRuleBuilder disabled() {
+            rule.enabled = false;
             return this;
         }
 

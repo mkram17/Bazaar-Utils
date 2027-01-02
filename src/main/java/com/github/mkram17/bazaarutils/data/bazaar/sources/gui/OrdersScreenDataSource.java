@@ -835,14 +835,14 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         return canReconcile(entry, order, true);
     }
 
-    private static boolean canReconcileUnknown(ParsedPageOrder entry, Order order) {
-        return canReconcile(entry, order, false);
-    }
-
     private static boolean canReconcile(ParsedPageOrder entry, Order order, boolean requireKnownPrice) {
         return matchesIdentity(entry, order, requireKnownPrice)
                 && (!(order.isFilled() && order.progress().isConfirmed()) || entry.observedStatus().isFilled())
                 && order.canHaveAdvancedTo(entry.fill());
+    }
+
+    private static boolean canReconcileUnknown(ParsedPageOrder entry, Order order) {
+        return canReconcile(entry, order, false);
     }
 
     private static long resolvePlacedAt(ParsedPageOrder entry, BazaarDataOrigin.OrdersScreen origin, long staggerOffset) {

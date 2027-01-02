@@ -270,6 +270,12 @@ public final class RequestFixtures {
             return sellPrice(sellPrice);
         }
 
+        public @NotNull FlipBuilder price(
+                @NotNull TransactionConfirmationParser.ParsedFlipPrice.Submitted priceInput
+        ) {
+            return priceInput(priceInput);
+        }
+
         public @NotNull FlipBuilder priceInput(
                 @NotNull TransactionConfirmationParser.ParsedFlipPrice.Submitted priceInput
         ) {
@@ -277,12 +283,6 @@ public final class RequestFixtures {
             this.sellPrice = null;
 
             return this;
-        }
-
-        public @NotNull FlipBuilder price(
-                @NotNull TransactionConfirmationParser.ParsedFlipPrice.Submitted priceInput
-        ) {
-            return priceInput(priceInput);
         }
 
         public @NotNull FlipBuilder at(long timestamp) {

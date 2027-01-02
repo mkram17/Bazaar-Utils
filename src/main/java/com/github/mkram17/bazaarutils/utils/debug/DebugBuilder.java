@@ -133,6 +133,12 @@ public final class DebugBuilder {
         return this;
     }
 
+    public DebugBuilder embed(DebugDocument document) {
+        nodes.add(new DebugDocument.Node.Embedded(document));
+
+        return this;
+    }
+
     public DebugBuilder section(String sectionTitle, Debuggable body) {
         DebugBuilder nested = new DebugBuilder(sectionTitle);
 
@@ -176,21 +182,6 @@ public final class DebugBuilder {
         });
     }
 
-    public <T> DebugBuilder listIfNonEmpty(
-            String listTitle,
-            Collection<T> elements
-    ) {
-        return elements.isEmpty() ? this : list(listTitle, elements);
-    }
-
-    public <T> DebugBuilder listIfNonEmpty(
-            String listTitle,
-            Collection<T> elements,
-            BiConsumer<ListBuilder, T> itemWriter
-    ) {
-        return elements.isEmpty() ? this : list(listTitle, elements, itemWriter);
-    }
-
     public <T> DebugBuilder list(
             String listTitle,
             Collection<T> elements,
@@ -220,6 +211,21 @@ public final class DebugBuilder {
         return this;
     }
 
+    public <T> DebugBuilder listIfNonEmpty(
+            String listTitle,
+            Collection<T> elements
+    ) {
+        return elements.isEmpty() ? this : list(listTitle, elements);
+    }
+
+    public <T> DebugBuilder listIfNonEmpty(
+            String listTitle,
+            Collection<T> elements,
+            BiConsumer<ListBuilder, T> itemWriter
+    ) {
+        return elements.isEmpty() ? this : list(listTitle, elements, itemWriter);
+    }
+
     public <T> DebugBuilder items(Collection<T> elements) {
         return list("", "none", elements);
     }
@@ -238,11 +244,6 @@ public final class DebugBuilder {
         return list("", emptyPlaceholder, elements);
     }
 
-    public DebugBuilder embed(DebugDocument document) {
-        nodes.add(new DebugDocument.Node.Embedded(document));
-
-        return this;
-    }
 
     DebugDocument toDocument() {
         return new DebugDocument(title, nodes);

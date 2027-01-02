@@ -49,16 +49,16 @@ public record SlotSpec(
                 && query(container).matchesStack(interaction.item());
     }
 
+    public boolean matches(Container container, int slotIndex) {
+        return address.contains(slotIndex, container.getContainerSize())
+                && query(container).matchesStack(container.getItem(slotIndex));
+    }
+
     public ContainerQuery query(Container container) {
         return filter.apply(address.query(container));
     }
 
     public Optional<ItemInfo> resolve(Container container) {
         return query(container).first(container).filter(info -> !info.isEmpty());
-    }
-
-    public boolean matches(Container container, int slotIndex) {
-        return address.contains(slotIndex, container.getContainerSize())
-                && query(container).matchesStack(container.getItem(slotIndex));
     }
 }

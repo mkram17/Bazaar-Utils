@@ -129,16 +129,16 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
         return List.copyOf(submissions);
     }
 
-    public @NotNull List<EvictionCall> evictions() {
-        return List.copyOf(evictions);
-    }
-
     @SuppressWarnings("unchecked")
     public <S extends NotificationSubject> @NotNull List<SubmittedCall<S>> submissions(@NotNull Class<S> subjectType) {
         return submissions.stream()
                 .filter(call -> subjectType.isInstance(call.subject()))
                 .map(call -> (SubmittedCall<S>) call)
                 .toList();
+    }
+
+    public @NotNull List<EvictionCall> evictions() {
+        return List.copyOf(evictions);
     }
 
     public void clear() {
