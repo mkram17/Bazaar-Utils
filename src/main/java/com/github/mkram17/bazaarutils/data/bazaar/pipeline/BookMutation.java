@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
 import com.github.mkram17.bazaarutils.data.bazaar.book.*;
+import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.google.common.collect.ImmutableList;
@@ -54,7 +55,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
         public MutationOutcome apply(String productId, O origin) {
             var data = BazaarDataRegistry.get(productId);
 
-            return data == null ? MutationOutcome.unregistered() : MutationOutcome.of(data);
+            return data == null ? MutationOutcome.unregistered() : MutationOutcome.of(data.getBookView());
         }
     }
 
@@ -65,10 +66,11 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
     record Place<O extends BazaarDataOrigin.UserPositionEvent>(PriceType type, double price, int amount) implements BookMutation<O> {
         @Override
         public MutationOutcome apply(String productId, O origin) {
+            boolean created = BazaarDataRegistry.get(productId) == null;
             var data = BazaarDataRegistry.getOrCreate(productId);
             boolean changed = data.updateOverlay(type, price, ProductData.OverlayOp.place(amount), origin) == ProductData.OverlayOutcome.CHANGED;
 
-            return MutationOutcome.of(data).changed(changed);
+            return MutationOutcome.of(data.getBookView()).changed(changed);
         }
     }
 
@@ -102,7 +104,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             if (data == null) return MutationOutcome.unregistered();
 
             boolean changed = data.updateOverlay(type, price, ProductData.OverlayOp.decrement(amount, terminal), origin) == ProductData.OverlayOutcome.CHANGED;
-            var outcome = MutationOutcome.of(data).changed(changed);
+            var outcome = MutationOutcome.of(data.getBookView()).changed(changed);
 
             return (cause instanceof Cause.Fill(var order) && amount > 0)
                     ? outcome.touching(type, price).attributing(type, price, order)
@@ -122,8 +124,9 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             if (data == null) return MutationOutcome.unregistered();
 
             var mutatedPrices = data.walk(type, op, origin);
-            return MutationOutcome.of(data)
-                    .changed(!mutatedPrices.isEmpty())
+            boolean changed = !mutatedPrices.isEmpty();
+            return MutationOutcome.of(data.getBookView())
+                    .changed(changed)
                     .covering(type, op.evictionCoverage())
                     .touching(type, mutatedPrices);
         }
@@ -145,10 +148,12 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
 
         @Override
         public MutationOutcome apply(String productId, O origin) {
+            boolean created = BazaarDataRegistry.get(productId) == null;
             var data = BazaarDataRegistry.getOrCreate(productId);
             var ops = Maps.transformValues(floors, ProductData.OverlayOp::floor);
+            boolean changed = data.updateOverlay(type, ops, origin);
 
-            return MutationOutcome.of(data).changed(data.updateOverlay(type, ops, origin));
+            return MutationOutcome.of(data.getBookView()).changed(changed);
         }
     }
 
@@ -173,13 +178,15 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
 
         @Override
         public MutationOutcome apply(String productId, O origin) {
+            boolean created = BazaarDataRegistry.get(productId) == null;
             var data = BazaarDataRegistry.getOrCreate(productId);
+            var requestedCoverage = BookCoverage.of(origin, type, levels);
+            var result = data.apply(type, levels, origin, requestedCoverage, summary);
 
-            var coverage = BookCoverage.of(origin, type, levels);
-
-            return MutationOutcome.of(data)
-                    .changed(data.apply(type, levels, origin, coverage, summary))
-                    .covering(type, coverage);
+            return MutationOutcome.of(data.getBookView())
+                    .changed(result.bookChanged())
+                    .summaryChanged(result.summaryChanged())
+                    .covering(type, result.effectiveCoverage(type));
         }
     }
 
@@ -252,9 +259,11 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             if (data == null) return fallback.apply(productId, origin);
 
             return switch (data.updateOverlay(type, price, this::resolve, origin)) {
-                case CHANGED -> MutationOutcome.of(data).changed(true).touching(type, price).attributing(type, price, attributedOrders);
+                case CHANGED -> {
+                    yield MutationOutcome.of(data.getBookView()).changed(true).touching(type, price).attributing(type, price, attributedOrders);
+                }
                 case UNCHANGED -> {
-                    var outcome = MutationOutcome.of(data).attributing(type, price, attributedOrders);
+                    var outcome = MutationOutcome.of(data.getBookView()).attributing(type, price, attributedOrders);
                     yield attributedOrders.isEmpty() ? outcome : outcome.touching(type, price);
                 }
                 case DECLINED -> fallback.apply(productId, origin);
@@ -331,7 +340,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
                 single = mutation;
             } else {
                 builder = ImmutableList.builder();
-                builder.add(single, mutation);
+                builder.add(single).add(mutation);
             }
         }
 
@@ -479,14 +488,15 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
      */
     record MutationOutcome(
             boolean changed,
-            @Nullable ProductData book,
+            boolean summaryChanged,
+            @Nullable ProductBook book,
             BookCoverage instabuyCoverage,
             BookCoverage instasellCoverage,
             ImmutableSet<PriceGroup> touchedLevels,
             ImmutableSetMultimap<PriceGroup, UUID> attributedOrders
     ) {
         private static final MutationOutcome UNREGISTERED = new MutationOutcome(
-                false, null, BookCoverage.NONE, BookCoverage.NONE, ImmutableSet.of(), ImmutableSetMultimap.of());
+                false, false, null, BookCoverage.NONE, BookCoverage.NONE, ImmutableSet.of(), ImmutableSetMultimap.of());
 
         public sealed interface LevelObservation permits LevelObservation.Present, LevelObservation.ProvenAbsent, LevelObservation.Unknown {
             record Present(PriceLevel<?> level) implements LevelObservation {}
@@ -501,7 +511,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
         public LevelObservation observe(PriceType type, double price) {
             if (book == null) return LevelObservation.Unknown.INSTANCE;
 
-            var level = book.entryAt(type, price).flatMap(LevelReconciliation::tradable).orElse(null);
+            var level = book.side(type).at(price).orElse(null);
             if (level != null) return new LevelObservation.Present(level);
 
             return covers(type, price) ? LevelObservation.ProvenAbsent.INSTANCE : LevelObservation.Unknown.INSTANCE;
@@ -512,21 +522,25 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             return observe(group.type(), group.price());
         }
 
-        static MutationOutcome of(@Nullable ProductData book) {
+        public static MutationOutcome of(@Nullable ProductBook book) {
             return new MutationOutcome(
-                    false, book, BookCoverage.NONE, BookCoverage.NONE, ImmutableSet.of(), ImmutableSetMultimap.of());
+                    false, false, book, BookCoverage.NONE, BookCoverage.NONE, ImmutableSet.of(), ImmutableSetMultimap.of());
         }
 
-        MutationOutcome changed(boolean changed) {
-            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, touchedLevels, attributedOrders);
+        public MutationOutcome changed(boolean changed) {
+            return new MutationOutcome(changed, summaryChanged, book, instabuyCoverage, instasellCoverage, touchedLevels, attributedOrders);
         }
 
-        MutationOutcome covering(PriceType type, BookCoverage scope) {
+        public MutationOutcome summaryChanged(boolean summaryChanged) {
+            return new MutationOutcome(changed, summaryChanged, book, instabuyCoverage, instasellCoverage, touchedLevels, attributedOrders);
+        }
+
+        public MutationOutcome covering(PriceType type, BookCoverage scope) {
             if (scope instanceof BookCoverage.None) return this;
 
             return type == PriceType.INSTABUY
-                    ? new MutationOutcome(changed, book, instabuyCoverage.union(PriceType.INSTABUY, scope), instasellCoverage, touchedLevels, attributedOrders)
-                    : new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage.union(PriceType.INSTASELL, scope), touchedLevels, attributedOrders);
+                    ? new MutationOutcome(changed, summaryChanged, book, instabuyCoverage.union(PriceType.INSTABUY, scope), instasellCoverage, touchedLevels, attributedOrders)
+                    : new MutationOutcome(changed, summaryChanged, book, instabuyCoverage, instasellCoverage.union(PriceType.INSTASELL, scope), touchedLevels, attributedOrders);
         }
 
         MutationOutcome touching(PriceType type, double price) {
@@ -534,7 +548,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             if (touchedLevels.contains(group)) return this;
 
             var next = ImmutableSet.<PriceGroup>builder().addAll(touchedLevels).add(group).build();
-            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, next, attributedOrders);
+            return new MutationOutcome(changed, summaryChanged, book, instabuyCoverage, instasellCoverage, next, attributedOrders);
         }
 
         MutationOutcome touching(PriceType type, Collection<Double> prices) {
@@ -542,7 +556,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
 
             var builder = ImmutableSet.<PriceGroup>builder().addAll(touchedLevels);
             for (double price : prices) builder.add(new PriceGroup(type, price));
-            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, builder.build(), attributedOrders);
+            return new MutationOutcome(changed, summaryChanged, book, instabuyCoverage, instasellCoverage, builder.build(), attributedOrders);
         }
 
         MutationOutcome attributing(PriceType type, double price, UUID order) {
@@ -551,7 +565,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
                     .putAll(attributedOrders)
                     .put(group, order)
                     .build();
-            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, touchedLevels, next);
+            return new MutationOutcome(changed, summaryChanged, book, instabuyCoverage, instasellCoverage, touchedLevels, next);
         }
 
         MutationOutcome attributing(PriceType type, double price, Collection<UUID> orders) {
@@ -562,7 +576,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
                     .putAll(attributedOrders)
                     .putAll(group, orders)
                     .build();
-            return new MutationOutcome(changed, book, instabuyCoverage, instasellCoverage, touchedLevels, next);
+            return new MutationOutcome(changed, summaryChanged, book, instabuyCoverage, instasellCoverage, touchedLevels, next);
         }
 
         /** The product was never registered and this mutation had no standing to create it. */
@@ -610,6 +624,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
 
             return new MutationOutcome(
                     changed || next.changed(),
+                    summaryChanged || next.summaryChanged(),
                     next.book() != null ? next.book() : book,
                     instabuyCoverage.union(PriceType.INSTABUY, next.instabuyCoverage()),
                     instasellCoverage.union(PriceType.INSTASELL, next.instasellCoverage()),

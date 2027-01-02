@@ -37,7 +37,7 @@ class ProductBookAnalyticsTest {
         @MethodSource("com.github.mkram17.bazaarutils.data.bazaar.query.ProductBookAnalyticsTest#transactionTypeSides")
         @DisplayName("routes TransactionType to the matching ask/bid ladder")
         void routesTransactionTypeToExpectedLadder(TransactionType txType, PriceType expectedSide) {
-            var book = new ProductData("TEST_BOOK").asBook();
+            var book = new ProductData("TEST_BOOK").getBookView();
             assertEquals("TEST_BOOK", book.productId());
             assertSame(book.side(expectedSide), book.side(txType));
             assertSame(expectedSide == PriceType.INSTABUY ? book.asks() : book.bids(), book.side(txType));
@@ -47,7 +47,7 @@ class ProductBookAnalyticsTest {
         @DisplayName("tracks freshness and staleness across both ask and bid sides")
         void tracksBookStalenessAcrossBothSides() {
             var data = new ProductData("TEST_BOOK");
-            var book = data.asBook();
+            var book = data.getBookView();
 
             assertTrue(book.lastUpdatedAt().isEmpty());
             assertTrue(book.isStale(1_000L, 5_000L));
@@ -62,7 +62,8 @@ class ProductBookAnalyticsTest {
             data.updateOverlay(PriceType.INSTASELL, 80.0, ProductData.OverlayOp.place(10L),
                     new BazaarDataOrigin.OrderPlaced(2_000L));
             assertEquals(2_000L, book.lastUpdatedAt().orElseThrow());
-            assertFalse(book.isStale(500L, 2_500L));
+            assertEquals(1_000L, book.lastSnapshotAt().orElseThrow());
+            assertTrue(book.isStale(500L, 2_500L), "Overlay write must not mask stale market snapshot");
         }
     }
 
@@ -73,7 +74,7 @@ class ProductBookAnalyticsTest {
         @DisplayName("computes empty, normal, inverted, and locked spread metrics")
         void spreadHandlesEmptyNormalAndInvertedBooks() {
             var data = new ProductData("TEST_SPREAD");
-            var book = data.asBook();
+            var book = data.getBookView();
             var api = new BazaarDataOrigin.ApiSnapshot(1_000L);
 
             assertTrue(book.spread().isEmpty());
@@ -119,7 +120,7 @@ class ProductBookAnalyticsTest {
         @DisplayName("evaluates missing, coin-balanced, fully symmetric, and asymmetric depth windows")
         void imbalanceEvaluatesMissingSymmetricAndAsymmetricWindows() {
             var data = new ProductData("TEST_IMBALANCE");
-            var book = data.asBook();
+            var book = data.getBookView();
             var api = new BazaarDataOrigin.ApiSnapshot(1_000L);
 
             assertTrue(book.imbalance(BookDepth.Window.full()).isEmpty());
@@ -161,7 +162,7 @@ class ProductBookAnalyticsTest {
         @DisplayName("computes summary notional, days of depth, flow imbalance, ratio, and weighted spread")
         void flowAndSummaryMetricsComputePositiveFlow() {
             var data = new ProductData("TEST_FLOW");
-            var book = data.asBook();
+            var book = data.getBookView();
             var api = new BazaarDataOrigin.ApiSnapshot(1_000L);
 
             assertTrue(book.flow().isEmpty());
@@ -209,7 +210,7 @@ class ProductBookAnalyticsTest {
             zeroData.apply(PriceType.INSTABUY, List.of(), api, BookCoverage.NONE, zeroAsk);
             zeroData.apply(PriceType.INSTASELL, List.of(), api, BookCoverage.NONE, zeroBid);
 
-            var zeroFlow = zeroData.asBook().flow().orElseThrow();
+            var zeroFlow = zeroData.getBookView().flow().orElseThrow();
             assertTrue(zeroFlow.dailyTurnoverCoins().isEmpty());
             assertTrue(zeroFlow.flowImbalance().isEmpty());
             assertTrue(zeroFlow.buyToSellRatio().isEmpty());

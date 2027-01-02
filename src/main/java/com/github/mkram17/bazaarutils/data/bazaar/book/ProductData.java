@@ -2,21 +2,32 @@ package com.github.mkram17.bazaarutils.data.bazaar.book;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
+import com.github.mkram17.bazaarutils.utils.ImmutableDoubleSortedMap;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedMap;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.doubles.Double2ObjectRBTreeMap;
+import it.unimi.dsi.fastutil.doubles.DoubleComparator;
+import it.unimi.dsi.fastutil.doubles.DoubleComparators;
+import it.unimi.dsi.fastutil.doubles.DoubleOpenHashSet;
+import it.unimi.dsi.fastutil.doubles.DoubleSet;
+import it.unimi.dsi.fastutil.doubles.DoubleSets;
 import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
-import java.util.function.DoubleFunction;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A product's order book: ask and bid price levels, each held as two
- * independently written layers reconciled together only at read time.
+ * independently written layers reconciled together into a precomputed
+ * {@code tradable} view on every atomic snapshot publication.
  *
  * <p>{@code base} is fed exclusively by market-wide reads —
  * {@link BazaarDataOrigin.Snapshot} polls — and replaced wholesale, price by
@@ -34,12 +45,10 @@ import java.util.function.DoubleFunction;
  * reduces that down to what almost every caller actually wants — plain
  * {@link PriceLevel}s, kept only where real volume remains.
  *
- * <p>Every one of these operations acts on exactly one side at a time, so
- * this class holds two {@link BookSide}s — one per {@link PriceType} — and does
- * nothing itself beyond picking which one a call is about, in {@link #sideFor}.
- *
- * <p>Orientation: asks ascending, so {@code firstEntry()} is the lowest
- * ask; bids descending, so {@code firstEntry()} is the highest bid.
+ * <p>All state lives in a single immutable {@link Snapshot} published via
+ * {@link AtomicReference} CAS, giving wait-free tear-free reads across both
+ * sides. Orientation: asks ascending, so {@code firstDoubleKey()} is the lowest
+ * ask; bids descending, so {@code firstDoubleKey()} is the highest bid.
  */
 @NullMarked
 public final class ProductData implements ProductInfo {
@@ -91,91 +100,131 @@ public final class ProductData implements ProductInfo {
                     ? OptionalDouble.of(volume / dailyVolume())
                     : OptionalDouble.empty();
         }
+
+        boolean sameMetrics(Summary other) {
+            return Double.compare(weightedPrice, other.weightedPrice) == 0
+                    && totalVolume == other.totalVolume
+                    && movingWeek == other.movingWeek
+                    && totalOrders == other.totalOrders;
+        }
     }
 
     @Getter
     private final String productId;
 
-    private final BookSide asks = new BookSide(PriceType.INSTABUY);
-    private final BookSide bids = new BookSide(PriceType.INSTASELL);
+    private final AtomicReference<Snapshot> snapshotRef = new AtomicReference<>(Snapshot.EMPTY);
+
+    /** Cached live {@link ProductBook} handle over this product's order book. */
+    @Getter
     private final ProductBook bookView = new ProductBook(this);
 
     public ProductData(String productId) {
         this.productId = productId;
     }
 
-    /** Cached live {@link ProductBook} handle over this product's order book. */
-    public ProductBook asBook() {
-        return bookView;
+    /** Monotonic version counter that advances whenever the reconciled tradable book changes. */
+    public long bookVersion() {
+        return snapshotRef.get().bookVersion();
     }
 
-    /** The one and only place a {@link PriceType} gets turned into a side. */
-    private ProductData.BookSide sideFor(PriceType type) {
-        return type == PriceType.INSTABUY ? asks : bids;
+    /** Tear-free two-sided snapshot from a single volatile load. */
+    public Snapshot snapshot() {
+        return snapshotRef.get();
     }
 
-    /** Atomic read of one side's tradable levels paired with its latest {@link Summary}. */
-    public record SideSnapshot(
-            ImmutableSortedMap<Double, PriceLevel<?>> tradable,
-            ProductData.@Nullable Summary summary
-    ) {}
+    /** Tear-free single-side snapshot from a single volatile load. */
+    public Side snapshot(PriceType type) {
+        return snapshotRef.get().side(type);
+    }
 
     public ImmutableSortedMap<Double, LevelReconciliation> book(PriceType type) {
-        return sideFor(type).book();
+        return snapshot(type).book();
     }
 
     /** The single-price form of {@link #book} — the reconciliation at exactly {@code price}, if either layer has one. */
     public Optional<LevelReconciliation> entryAt(PriceType type, double price) {
-        return sideFor(type).entryAt(price);
+        return snapshot(type).entryAt(price);
     }
 
     /** Returns {@link #book}'s prevailing level at every price, kept only where it still carries real volume. */
     public ImmutableSortedMap<Double, PriceLevel<?>> tradableLevels(PriceType type) {
-        return sideFor(type).tradableLevels();
+        return snapshot(type).tradable().toImmutableSortedMap();
     }
 
-    /** Cold-safe read of the latest {@code quick_status} aggregate for {@code type}, or {@code null} if unseen. */
-    public ProductData.@Nullable Summary summary(PriceType type) {
-        return sideFor(type).summary();
+    /** Wait-free read of the latest {@code quick_status} aggregate for {@code type}, or {@code null} if unseen. */
+    public @Nullable Summary summary(PriceType type) {
+        return snapshotRef.get().side(type).summary();
     }
 
-    /** Cold-safe epoch-ms timestamp of the most recent observation or write on {@code type}, or {@code -1} if never touched. */
+    /** Wait-free epoch-ms timestamp of the most recent observation or write on {@code type}, or {@code -1} if never touched. */
     public long lastUpdatedAt(PriceType type) {
-        return sideFor(type).lastUpdatedAt();
+        return snapshot(type).lastUpdatedAt();
     }
 
-    /** Cold-safe epoch-ms timestamp of the most recent market snapshot read on {@code type}, or {@code -1} if never read. */
+    /** Wait-free epoch-ms timestamp of the most recent accepted market snapshot read on {@code type}, or {@code -1} if never read. */
     public long lastSnapshotAt(PriceType type) {
-        return sideFor(type).lastSnapshotAt();
-    }
-
-    /** Atomic single-lock snapshot of {@code type}'s tradable levels and {@link Summary}. */
-    public SideSnapshot snapshot(PriceType type) {
-        return sideFor(type).snapshot();
+        return snapshot(type).lastSnapshotAt();
     }
 
     /** Splices a market read into base without updating {@link Summary}. */
-    public <O extends BazaarDataOrigin.Snapshot> boolean apply(
+    public <O extends BazaarDataOrigin.Snapshot> SpliceResult apply(
             PriceType type,
             List<PriceLevel<O>> incoming,
             O origin,
             BookCoverage coverage) {
-        return sideFor(type).apply(incoming, origin, coverage, null);
+        return apply(type, incoming, origin, coverage, null);
     }
 
     /**
      * Splices a market read into base (and atomically refreshes {@link Summary} when provided),
-     * then evicts whatever unmentioned prices this read's coverage proves absent.
-     *
-     * @return {@code true} if the visible tradable book state changed at any price.
+     * retires superseded overlays, and evicts whatever unmentioned prices this read's coverage
+     * proves absent.
      */
-    public <O extends BazaarDataOrigin.Snapshot> boolean apply(
+    public <O extends BazaarDataOrigin.Snapshot> SpliceResult apply(
             PriceType type,
             List<PriceLevel<O>> incoming,
             O origin,
             BookCoverage coverage,
-            ProductData.@Nullable Summary incomingSummary) {
-        return sideFor(type).apply(incoming, origin, coverage, incomingSummary);
+            @Nullable Summary incomingSummary) {
+        while (true) {
+            Snapshot current = snapshotRef.get();
+
+            var spliced = current.side(type).apply(type, incoming, origin, coverage, incomingSummary);
+            var result = spliced.result();
+
+            if (snapshotRef.compareAndSet(current, current.with(type, spliced.side(), result.bookChanged()))) {
+                return result;
+            }
+        }
+    }
+
+    /**
+     * Atomically splices a two-sided {@link ProductSnapshot} (asks, bids, both summaries, and
+     * overlay retirement on both sides) in a single CAS.
+     */
+    public <O extends BazaarDataOrigin.Snapshot> SpliceResult apply(
+            ProductSnapshot<O> snapshot,
+            O origin,
+            BookCoverage askCoverage,
+            BookCoverage bidCoverage) {
+        while (true) {
+            Snapshot current = snapshotRef.get();
+
+            var asks = current.asks().apply(PriceType.INSTABUY, snapshot.askLevels(), origin, askCoverage, snapshot.askSummary());
+            var bids = current.bids().apply(PriceType.INSTASELL, snapshot.bidLevels(), origin, bidCoverage, snapshot.bidSummary());
+
+            boolean bookChanged = asks.result().bookChanged() || bids.result().bookChanged();
+            boolean summaryChanged = asks.result().summaryChanged() || bids.result().summaryChanged();
+
+            if (snapshotRef.compareAndSet(current, current.withBoth(asks.side(), bids.side(), bookChanged))) {
+                return new SpliceResult(
+                        bookChanged,
+                        summaryChanged,
+                        asks.result().snapshotAccepted() || bids.result().snapshotAccepted(),
+                        asks.result().effectiveAskCoverage(),
+                        bids.result().effectiveBidCoverage());
+            }
+        }
     }
 
     /**
@@ -188,12 +237,24 @@ public final class ProductData implements ProductInfo {
             double price,
             OverlayOp op,
             BazaarDataOrigin.UserPositionEvent origin) {
-        return sideFor(type).updateOverlay(price, op, origin);
+        while (true) {
+            Snapshot current = snapshotRef.get();
+            Side side = current.side(type);
+
+            var nextOverlay = side.overlay().toMutable();
+
+            var outcome = side.applyOverlay(nextOverlay, price, op, origin);
+            if (outcome != OverlayOutcome.CHANGED) return outcome;
+
+            if (snapshotRef.compareAndSet(current, current.withOverlay(type, nextOverlay, origin.timestamp()))) {
+                return OverlayOutcome.CHANGED;
+            }
+        }
     }
 
     /**
-     * Atomically evaluates each {@code (price, op)} entry in {@code ops} against overlay under a
-     * single side lock, invalidating the derived view at most once. Never touches base.
+     * Atomically evaluates each {@code (price, op)} entry in {@code ops} against overlay in a
+     * single CAS. Never touches base.
      *
      * @return {@code true} if at least one price level changed.
      */
@@ -201,7 +262,26 @@ public final class ProductData implements ProductInfo {
             PriceType type,
             Map<Double, ? extends OverlayOp> ops,
             BazaarDataOrigin.UserPositionEvent origin) {
-        return sideFor(type).updateOverlay(ops, origin);
+        if (ops.isEmpty()) return false;
+
+        while (true) {
+            Snapshot current = snapshotRef.get();
+            Side side = current.side(type);
+
+            var nextOverlay = side.overlay().toMutable();
+
+            boolean changed = false;
+            for (var entry : ops.entrySet()) {
+                if (side.applyOverlay(nextOverlay, entry.getKey(), entry.getValue(), origin) == OverlayOutcome.CHANGED) {
+                    changed = true;
+                }
+            }
+            if (!changed) return false;
+
+            if (snapshotRef.compareAndSet(current, current.withOverlay(type, nextOverlay, origin.timestamp()))) {
+                return true;
+            }
+        }
     }
 
     /**
@@ -210,324 +290,247 @@ public final class ProductData implements ProductInfo {
      * @return the exact set of prices whose overlay changed, or empty if no level was mutated.
      */
     public ImmutableSet<Double> walk(PriceType type, WalkOp op, BazaarDataOrigin.UserPositionEvent origin) {
-        return sideFor(type).walk(op, origin);
+        if (op.budget() <= 0L) return ImmutableSet.of();
+
+        while (true) {
+            Snapshot current = snapshotRef.get();
+            Side side = current.side(type);
+            if (side.tradable().isEmpty()) return ImmutableSet.of();
+
+            var nextOverlay = side.overlay().toMutable();
+
+            long remaining = op.budget();
+            ImmutableSet.Builder<Double> mutated = null;
+            for (var level : side.tradable().valuesList()) {
+                if (remaining <= 0L) break;
+                double price = level.pricePerUnit();
+                if (!op.scope().covers(type, price)) break;
+
+                long taking = Math.min(remaining, level.totalVolume());
+                if (side.applyOverlay(nextOverlay, price, OverlayOp.decrement(taking, false), origin) == OverlayOutcome.CHANGED) {
+                    if (mutated == null) mutated = ImmutableSet.builder();
+                    mutated.add(price);
+                }
+                remaining -= taking;
+            }
+            if (mutated == null) return ImmutableSet.of();
+
+            if (snapshotRef.compareAndSet(current, current.withOverlay(type, nextOverlay, origin.timestamp()))) {
+                return mutated.build();
+            }
+        }
     }
 
     /**
-     * One side of the book — asks or bids — holding its raw layers and its
-     * derived-view cache together, since every read and mutation acts on
-     * exactly one side as a unit.
-     *
-     * <p>Orientation is fixed once here, at construction, rather than
-     * re-derived from {@code type} on every access: asks ascending, so
-     * {@code firstEntry()} is the lowest ask; bids descending, so
-     * {@code firstEntry()} is the highest bid.
+     * Immutable state of one side of the book — asks or bids — holding its raw layers
+     * ({@code base}, {@code overlay}), its pre-reconciled {@code tradable} view, and its
+     * latest {@link Summary}.
      */
-    private static final class BookSide {
-        private final PriceType type;
+    public record Side(
+            ImmutableDoubleSortedMap<PriceLevel<? extends BazaarDataOrigin.Snapshot>> base,
+            ImmutableDoubleSortedMap<PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> overlay,
+            ImmutableDoubleSortedMap<PriceLevel<?>> tradable,
+            @Nullable Summary summary,
+            long lastUpdatedAt,
+            long lastSnapshotAt
+    ) {
+        private record Spliced(Side side, SpliceResult result) {}
 
-        // Fed only by market reads — every entry here carries a Snapshot origin,
-        // since apply(Snapshot) is the only method that ever writes to these maps.
-        private final NavigableMap<Double, PriceLevel<? extends BazaarDataOrigin.Snapshot>> base;
+        @SuppressWarnings("unchecked")
+        static Side empty(PriceType type) {
+            DoubleComparator order = type == PriceType.INSTABUY
+                    ? DoubleComparators.NATURAL_COMPARATOR
+                    : DoubleComparators.OPPOSITE_COMPARATOR;
 
-        // Fed only by the player's own confirmed activity — every entry here
-        // carries a UserPositionEvent origin, since updateOverlay and walk are
-        // the only writers. An entry reduced to zero volume is kept rather than
-        // removed: it is the player's own confirmed record that this price is
-        // empty, and it has to remain comparable against a later, staler market
-        // read — see LevelReconciliation#isVacated.
-        private final NavigableMap<Double, PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> overlay;
+            ImmutableDoubleSortedMap<PriceLevel<? extends BazaarDataOrigin.Snapshot>> emptyBase =
+                    ImmutableDoubleSortedMap.empty(order);
+
+            ImmutableDoubleSortedMap<PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> emptyOverlay =
+                    ImmutableDoubleSortedMap.empty(order);
+
+            ImmutableDoubleSortedMap<PriceLevel<?>> emptyTradable =
+                    (ImmutableDoubleSortedMap<PriceLevel<?>>) (ImmutableDoubleSortedMap<?>) emptyBase;
+
+            return new Side(emptyBase, emptyOverlay, emptyTradable, null, -1L, -1L);
+        }
+
+        public @Nullable PriceLevel<?> best() {
+            return tradable.firstValue();
+        }
+
+        Optional<LevelReconciliation> entryAt(double price) {
+            var base = this.base.get(price);
+            var overlay = this.overlay.get(price);
+
+            return (base == null && overlay == null) ? Optional.empty() : Optional.of(new LevelReconciliation(price, base, overlay));
+        }
+
+        ImmutableSortedMap<Double, LevelReconciliation> book() {
+            Comparator<Double> boxedOrder = base.comparator() == DoubleComparators.OPPOSITE_COMPARATOR
+                    ? Comparator.reverseOrder()
+                    : Comparator.naturalOrder();
+
+            if (base.isEmpty() && overlay.isEmpty()) {
+                return ImmutableSortedMap.<Double, LevelReconciliation>orderedBy(boxedOrder).build();
+            }
+
+            var builder = new ImmutableSortedMap.Builder<Double, LevelReconciliation>(boxedOrder);
+            for (var baseLevel : base.valuesList()) {
+                double price = baseLevel.pricePerUnit();
+
+                builder.put(price, new LevelReconciliation(price, baseLevel, overlay.get(price)));
+            }
+
+            for (var overlayLevel : overlay.valuesList()) {
+                double price = overlayLevel.pricePerUnit();
+
+                if (!base.containsKey(price)) {
+                    builder.put(price, new LevelReconciliation(price, null, overlayLevel));
+                }
+            }
+
+            return builder.buildOrThrow();
+        }
 
         /**
-         * This side's current derived view: {@link Cold}, holding only
-         * whatever single-price answers have been asked for since the last
-         * mutation, or {@link Warm}, holding a complete {@link BookCache}.
-         */
-        private DerivedView view;
-
-        private ProductData.@Nullable Summary summary = null;
-        private long lastUpdatedAt = -1L;
-        private long lastSnapshotAt = -1L;
-
-        private BookSide(PriceType type) {
-            this.type = type;
-
-            Comparator<Double> order = (type == PriceType.INSTABUY) ? Comparator.naturalOrder() : Comparator.reverseOrder();
-            this.base = new TreeMap<>(order);
-            this.overlay = new TreeMap<>(order);
-            this.view = new Cold();
-        }
-
-        /** One side's cached derived views, always recomputed together. */
-        private record BookCache(
-                ImmutableSortedMap<Double, LevelReconciliation> reconciled,
-                ImmutableSortedMap<Double, PriceLevel<?>> tradable
-        ) {}
-
-        private sealed interface DerivedView permits Warm, Cold {}
-
-        private record Warm(BookCache cache) implements DerivedView {}
-
-        /** Holds only what's been asked for since the last invalidation, one price at a time. */
-        private static final class Cold implements DerivedView {
-            private @Nullable Map<Double, LevelReconciliation> points;
-
-            @Nullable LevelReconciliation getOrCompute(double price, DoubleFunction<@Nullable LevelReconciliation> loader) {
-                if (points == null) {
-                    points = new HashMap<>(4);
-                }
-
-                return points.computeIfAbsent(price, loader::apply);
-            }
-        }
-
-        /** Marks this side dirty. Called only after raw layers have been mutated. */
-        private void invalidate() {
-            if (view instanceof Cold cold && cold.points == null) return;
-
-            view = new Cold();
-        }
-
-        /** This side's current {@link BookCache}, building it first if {@link #view} is {@link Cold}. */
-        private BookCache cacheFor() {
-            if (view instanceof Warm(BookCache cache)) return cache;
-
-            BookCache fresh = recompute();
-            view = new Warm(fresh);
-
-            return fresh;
-        }
-
-        /** Builds both derived views in one pass over the unioned price set (with a fast path when overlay is empty). */
-        private BookCache recompute() {
-            var reconciledBuilder = new ImmutableSortedMap.Builder<Double, LevelReconciliation>(base.comparator());
-            var tradableBuilder = new ImmutableSortedMap.Builder<Double, PriceLevel<?>>(base.comparator());
-
-            if (overlay.isEmpty()) {
-                for (var entry : base.entrySet()) {
-                    double price = entry.getKey();
-                    var baseLevel = entry.getValue();
-                    var level = new LevelReconciliation(price, baseLevel, null);
-                    reconciledBuilder.put(price, level);
-
-                    if (baseLevel.hasLiquidity()) tradableBuilder.put(price, baseLevel);
-                }
-
-                return new BookCache(reconciledBuilder.buildOrThrow(), tradableBuilder.buildOrThrow());
-            }
-
-            for (double price : Sets.union(base.keySet(), overlay.keySet())) {
-                var level = new LevelReconciliation(price, base.get(price), overlay.get(price));
-                reconciledBuilder.put(price, level);
-
-                var tradable = level.tradableOrNull();
-                if (tradable != null) tradableBuilder.put(price, tradable);
-            }
-
-            return new BookCache(reconciledBuilder.buildOrThrow(), tradableBuilder.buildOrThrow());
-        }
-
-        synchronized ImmutableSortedMap<Double, LevelReconciliation> book() {
-            return cacheFor().reconciled();
-        }
-
-        synchronized ImmutableSortedMap<Double, PriceLevel<?>> tradableLevels() {
-            return cacheFor().tradable();
-        }
-
-        synchronized ProductData.@Nullable Summary summary() {
-            return summary;
-        }
-
-        synchronized long lastUpdatedAt() {
-            return lastUpdatedAt;
-        }
-
-        synchronized long lastSnapshotAt() {
-            return lastSnapshotAt;
-        }
-
-        synchronized SideSnapshot snapshot() {
-            return new SideSnapshot(cacheFor().tradable(), summary);
-        }
-
-        synchronized Optional<LevelReconciliation> entryAt(double price) {
-            return switch (view) {
-                case Warm warm -> Optional.ofNullable(warm.cache().reconciled().get(price));
-                case Cold cold -> Optional.ofNullable(cold.getOrCompute(price, this::reconcileAt));
-            };
-        }
-
-        private @Nullable LevelReconciliation reconcileAt(double price) {
-            var b = base.get(price);
-            var o = overlay.get(price);
-
-            return (b == null && o == null) ? null : new LevelReconciliation(price, b, o);
-        }
-
-
-        /**
-         * Splices a market read into base (and atomically refreshes {@link #summary} when provided),
+         * Splices a market read into base (and refreshes {@link #summary} when provided),
          * retires any overlay entries the fresh base value now permanently outranks, and removes
          * whatever unmentioned prices this read's coverage proves no longer exist.
-         *
-         * <p>Refreshing {@link #summary} does not invalidate {@link BookCache} and does not set
-         * {@code marketChanged}, preventing downstream order-position churn when only rolling
-         * {@code quick_status} counters tick.
-         *
-         * @return {@code true} if the visible tradable book state changed at any price.
          */
-        synchronized <O extends BazaarDataOrigin.Snapshot> boolean apply(
+        <O extends BazaarDataOrigin.Snapshot> Spliced apply(
+                PriceType type,
                 List<PriceLevel<O>> incoming,
                 O origin,
                 BookCoverage coverage,
-                ProductData.@Nullable Summary incomingSummary) {
-            long prevLastUpdatedAt = lastUpdatedAt;
-            boolean summaryUpdated = false;
-            if (incomingSummary != null && (this.summary == null || incomingSummary.origin().outranks(this.summary.origin()))) {
-                this.summary = incomingSummary;
-                summaryUpdated = true;
+                @Nullable Summary incomingSummary) {
+            Summary nextSummary = summary;
+
+            boolean summaryAccepted = false;
+            boolean summaryChanged = false;
+            if (incomingSummary != null && (nextSummary == null || incomingSummary.origin().outranks(nextSummary.origin()))) {
+                summaryChanged = nextSummary == null || !nextSummary.sameMetrics(incomingSummary);
+                nextSummary = incomingSummary;
+                summaryAccepted = true;
             }
 
-            boolean hadBase = !base.isEmpty();
-            boolean hadOverlay = !overlay.isEmpty();
-            // When overlay is empty and origin is strictly fresher than any pre-existing write,
-            // every level written in Step 1 is uniquely tagged by (baseLevel.origin().equals(origin)),
-            // letting Step 2 skip allocating an incomingPrices HashSet.
-            boolean fastPath = !hadOverlay && !incoming.isEmpty() && origin.timestamp() > prevLastUpdatedAt;
-            boolean viewDirty = false;
-            boolean marketChanged = false;
+            var nextBaseMap = base.toMutable();
+            Double2ObjectRBTreeMap<PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> nextOverlayMap = null;
+            boolean baseChanged = false;
+            boolean overlayChanged = false;
+            boolean anyLevelAccepted = false;
+            boolean anyBaseRejected = false;
 
             // 1. Supersession & inline housekeeping — advance base whenever provenance
             //    improves (even when substance agrees, so stale overlays can eventually retire).
             for (PriceLevel<O> next : incoming) {
-                Double price = next.pricePerUnit();
+                double price = next.pricePerUnit();
+                var prevBase = nextBaseMap.get(price);
 
-                var prevBase = base.get(price);
                 if (prevBase == null || next.origin().canAdvance(prevBase.origin())) {
-                    var prevOverlay = hadOverlay ? overlay.get(price) : null;
-                    var before = LevelReconciliation.prevailing(prevBase, prevOverlay);
+                    nextBaseMap.put(price, next);
+                    anyLevelAccepted = true;
+                    baseChanged = true;
 
-                    base.put(price, next);
-                    viewDirty = true;
-
-                    if (fastPath && !next.origin().equals(origin)) {
-                        fastPath = false;
-                    }
-
-                    var afterOverlay = prevOverlay;
+                    var prevOverlay = nextOverlayMap != null ? nextOverlayMap.get(price) : overlay.get(price);
                     if (prevOverlay != null && LevelReconciliation.prevailing(next, prevOverlay) == next) {
-                        overlay.remove(price);
-                        afterOverlay = null;
+                        if (nextOverlayMap == null) nextOverlayMap = overlay.toMutable();
+                        nextOverlayMap.remove(price);
+                        overlayChanged = true;
                     }
-
-                    var after = LevelReconciliation.prevailing(next, afterOverlay);
-                    if (!marketChanged && !PriceLevel.sameTradableState(before, after)) {
-                        marketChanged = true;
-                    }
-                } else {
-                    fastPath = false;
+                } else if (!next.origin().outranks(prevBase.origin())) {
+                    anyBaseRejected = true;
                 }
             }
 
             // 2. Absence — evict unmentioned prices wherever this read's authority reaches.
-            if (!(coverage instanceof BookCoverage.None) && (hadBase || !overlay.isEmpty())) {
-                Set<Double> incomingPrices = null;
-                if (!fastPath) {
-                    if (incoming.isEmpty()) {
-                        incomingPrices = Set.of();
-                    } else {
-                        incomingPrices = HashSet.newHashSet(incoming.size());
-                        for (PriceLevel<O> next : incoming) {
-                            incomingPrices.add(next.pricePerUnit());
-                        }
+            DoubleSet incomingPrices = DoubleSets.EMPTY_SET;
+            if (!(coverage instanceof BookCoverage.None) && (!base.isEmpty() || !overlay.isEmpty())) {
+                if (!incoming.isEmpty()) {
+                    var set = new DoubleOpenHashSet(incoming.size());
+
+                    for (PriceLevel<O> next : incoming) {
+                        set.add(next.pricePerUnit());
                     }
+
+                    incomingPrices = set;
                 }
 
-                if (hadBase) {
-                    var it = covered(base, coverage).entrySet().iterator();
-
+                if (!base.isEmpty()) {
+                    var it = nextBaseMap.double2ObjectEntrySet().iterator();
                     while (it.hasNext()) {
                         var entry = it.next();
-                        var baseLevel = entry.getValue();
-                        if (fastPath) {
-                            if (baseLevel.origin().equals(origin)) continue;
-                        } else if (incomingPrices.contains(entry.getKey())) {
-                            continue;
-                        }
-
-                        if (origin.outranks(baseLevel.origin())) {
-                            Double price = entry.getKey();
-                            var prevOverlay = hadOverlay ? overlay.get(price) : null;
-                            var before = LevelReconciliation.prevailing(baseLevel, prevOverlay);
-                            it.remove();
-                            viewDirty = true;
-
-                            var afterOverlay = prevOverlay;
-                            if (prevOverlay != null && origin.outranks(prevOverlay.origin())) {
-                                overlay.remove(price);
-                                afterOverlay = null;
-                            }
-
-                            if (!marketChanged && !PriceLevel.sameTradableState(before, afterOverlay)) {
-                                marketChanged = true;
-                            }
-                        }
-                    }
-                }
-
-                if (!overlay.isEmpty()) {
-                    var it = covered(overlay, coverage).entrySet().iterator();
-                    while (it.hasNext()) {
-                        var entry = it.next();
-                        Double price = entry.getKey();
+                        double price = entry.getDoubleKey();
+                        if (!coverage.covers(type, price)) break;
                         if (incomingPrices.contains(price)) continue;
 
-                        var overlayLevel = entry.getValue();
-                        if (origin.outranks(overlayLevel.origin())) {
-                            var remainingBase = base.get(price);
-                            var before = LevelReconciliation.prevailing(remainingBase, overlayLevel);
+                        if (origin.outranks(entry.getValue().origin())) {
                             it.remove();
-                            viewDirty = true;
-
-                            if (!marketChanged && !PriceLevel.sameTradableState(before, remainingBase)) {
-                                marketChanged = true;
-                            }
+                            anyLevelAccepted = true;
+                            baseChanged = true;
+                        } else {
+                            anyBaseRejected = true;
                         }
                     }
                 }
             }
 
-            if (viewDirty || summaryUpdated || (!hadBase && !hadOverlay)) {
-                lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
+            boolean snapshotAccepted = anyLevelAccepted || !anyBaseRejected;
+            BookCoverage effectiveCoverage = !anyBaseRejected ? coverage : BookCoverage.NONE;
+
+            if (!(effectiveCoverage instanceof BookCoverage.None) && !overlay.isEmpty()) {
+                for (var ovLevel : overlay.valuesList()) {
+                    double price = ovLevel.pricePerUnit();
+                    if (!effectiveCoverage.covers(type, price)) break;
+                    if (incomingPrices.contains(price) || nextBaseMap.containsKey(price)) continue;
+
+                    if (origin.outranks(ovLevel.origin())) {
+                        if (nextOverlayMap == null) nextOverlayMap = overlay.toMutable();
+                        if (nextOverlayMap.remove(price) != null) overlayChanged = true;
+                    }
+                }
             }
-            lastSnapshotAt = Math.max(lastSnapshotAt, origin.timestamp());
-            if (viewDirty) invalidate();
 
-            return marketChanged;
-        }
+            var nextBase = baseChanged
+                    ? ImmutableDoubleSortedMap.copyOfSorted(nextBaseMap)
+                    : base;
+            var nextOverlay = overlayChanged && nextOverlayMap != null
+                    ? ImmutableDoubleSortedMap.copyOfSorted(nextOverlayMap)
+                    : overlay;
+            var nextTradable = (baseChanged || overlayChanged) ? reconcile(nextBase, nextOverlay) : tradable;
+            boolean bookChanged = (baseChanged || overlayChanged) && !sameTradable(tradable, nextTradable);
 
-        private <V> NavigableMap<Double, V> covered(NavigableMap<Double, V> map, BookCoverage coverage) {
-            return switch (coverage) {
-                case BookCoverage.None ignored -> Collections.emptyNavigableMap();
-                case BookCoverage.Full ignored -> map;
-                case BookCoverage.Through(double boundary) -> map.headMap(boundary, true);
-                case BookCoverage.AheadOf(double boundary) -> map.headMap(boundary, false);
-            };
+            long nextUpdatedAt = lastUpdatedAt;
+            if (baseChanged || overlayChanged || summaryAccepted
+                    || (base.isEmpty() && overlay.isEmpty() && snapshotAccepted)) {
+                nextUpdatedAt = Math.max(nextUpdatedAt, origin.timestamp());
+            }
+            long nextSnapshotAt = snapshotAccepted
+                    ? Math.max(lastSnapshotAt, origin.timestamp())
+                    : lastSnapshotAt;
+
+            Side nextSide = new Side(nextBase, nextOverlay, nextTradable, nextSummary, nextUpdatedAt, nextSnapshotAt);
+            SpliceResult result = new SpliceResult(
+                    bookChanged,
+                    summaryChanged,
+                    snapshotAccepted,
+                    type == PriceType.INSTABUY ? effectiveCoverage : BookCoverage.NONE,
+                    type == PriceType.INSTASELL ? effectiveCoverage : BookCoverage.NONE);
+
+            return new Spliced(nextSide, result);
         }
 
         /**
-         * Single overlay write primitive shared by {@link #updateOverlay} and {@link #walk}:
-         * enforces overlay-to-overlay and base-to-overlay provenance ordering, seeds from
-         * {@link LevelReconciliation#prevailing}, normalizes zero-volume results into vacated
-         * tombstones, and elides no-op writes. Caller is responsible for advancing
-         * {@link #lastUpdatedAt} and calling {@link #invalidate()}.
+         * Single overlay write primitive shared by {@link ProductData#updateOverlay} and
+         * {@link ProductData#walk}: enforces overlay-to-overlay and base-to-overlay provenance
+         * ordering, seeds from {@link LevelReconciliation#prevailing}, normalizes zero-volume
+         * results into vacated tombstones, and elides no-op writes.
          */
-        private OverlayOutcome applyOverlayUnchecked(
+        OverlayOutcome applyOverlay(
+                Double2ObjectRBTreeMap<PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> nextOverlay,
                 double price,
                 OverlayOp op,
                 BazaarDataOrigin.UserPositionEvent origin) {
-            var priorOverlay = overlay.get(price);
+            var priorOverlay = nextOverlay.get(price);
             if (priorOverlay != null && !origin.outranks(priorOverlay.origin())) {
                 return OverlayOutcome.UNCHANGED;
             }
@@ -543,81 +546,144 @@ public final class ProductData implements ProductInfo {
                 return OverlayOutcome.DECLINED;
             }
 
-            PriceLevel.Occupancy normalized = next.hasVolume()
+            PriceLevel.Occupancy target = next.hasVolume()
                     ? PriceLevel.Occupancy.of(next.totalVolume(), next.orderCount())
                     : PriceLevel.Occupancy.EMPTY;
 
             if (seed == null
-                    ? !normalized.hasVolume()
-                    : (seed.totalVolume() == normalized.totalVolume()
-                            && seed.orderCount() == normalized.orderCount())) {
+                    ? !target.hasVolume()
+                    : (seed.totalVolume() == target.totalVolume() && seed.orderCount() == target.orderCount())) {
                 return OverlayOutcome.UNCHANGED;
             }
 
-            overlay.put(price, PriceLevel.of(price, normalized, origin));
+            nextOverlay.put(price, PriceLevel.of(price, target, origin));
+
             return OverlayOutcome.CHANGED;
         }
 
-        synchronized OverlayOutcome updateOverlay(
-                double price,
-                OverlayOp op,
-                BazaarDataOrigin.UserPositionEvent origin) {
-            var outcome = applyOverlayUnchecked(price, op, origin);
-            if (outcome == OverlayOutcome.CHANGED) {
-                lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
-                invalidate();
+        /** Reconciles base and overlay into the tradable view, aliasing base zero-copy when overlay is empty and all liquid. */
+        @SuppressWarnings("unchecked")
+        static ImmutableDoubleSortedMap<PriceLevel<?>> reconcile(
+                ImmutableDoubleSortedMap<PriceLevel<? extends BazaarDataOrigin.Snapshot>> base,
+                ImmutableDoubleSortedMap<PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> overlay) {
+            DoubleComparator order = base.comparator();
+            if (overlay.isEmpty()) {
+                boolean allLiquid = true;
+                for (var level : base.valuesList()) {
+                    if (!level.hasLiquidity()) {
+                        allLiquid = false;
+                        break;
+                    }
+                }
+                if (allLiquid) {
+                    return (ImmutableDoubleSortedMap<PriceLevel<?>>) (ImmutableDoubleSortedMap<?>) base;
+                }
+                var filtered = new Double2ObjectRBTreeMap<PriceLevel<?>>(order);
+                for (var level : base.valuesList()) {
+                    if (level.hasLiquidity()) filtered.put(level.pricePerUnit(), level);
+                }
+                return ImmutableDoubleSortedMap.copyOfSorted(filtered);
             }
-            return outcome;
+
+            var merged = new Double2ObjectRBTreeMap<PriceLevel<?>>(order);
+            for (var baseLevel : base.valuesList()) {
+                double price = baseLevel.pricePerUnit();
+                var prevailing = PriceLevel.tradableOrNull(LevelReconciliation.prevailing(baseLevel, overlay.get(price)));
+                if (prevailing != null) merged.put(price, prevailing);
+            }
+            for (var ovLevel : overlay.valuesList()) {
+                double price = ovLevel.pricePerUnit();
+                if (base.containsKey(price)) continue;
+                var prevailing = PriceLevel.tradableOrNull(ovLevel);
+                if (prevailing != null) merged.put(price, prevailing);
+            }
+            return ImmutableDoubleSortedMap.copyOfSorted(merged);
         }
 
-        synchronized boolean updateOverlay(
-                Map<Double, ? extends OverlayOp> ops,
-                BazaarDataOrigin.UserPositionEvent origin) {
-            boolean changed = false;
-            for (var entry : ops.entrySet()) {
-                if (applyOverlayUnchecked(entry.getKey(), entry.getValue(), origin) == OverlayOutcome.CHANGED) {
-                    changed = true;
+        static boolean sameTradable(
+                ImmutableDoubleSortedMap<PriceLevel<?>> left,
+                ImmutableDoubleSortedMap<PriceLevel<?>> right) {
+            if (left == right) return true;
+            if (left.size() != right.size()) return false;
+
+            var leftValues = left.valuesList();
+            var rightValues = right.valuesList();
+            for (int i = 0; i < leftValues.size(); i++) {
+                var a = leftValues.get(i);
+                var b = rightValues.get(i);
+                if (Double.compare(a.pricePerUnit(), b.pricePerUnit()) != 0
+                        || !PriceLevel.sameTradableState(a, b)) {
+                    return false;
                 }
             }
-            if (changed) {
-                lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
-                invalidate();
-            }
-            return changed;
+            return true;
+        }
+    }
+
+    /** Immutable two-sided order book snapshot published atomically via {@link AtomicReference}. */
+    public record Snapshot(
+            Side asks,
+            Side bids,
+            long bookVersion
+    ) {
+        static final Snapshot EMPTY = new Snapshot(
+                Side.empty(PriceType.INSTABUY),
+                Side.empty(PriceType.INSTASELL),
+                0L);
+
+        public Side side(PriceType type) {
+            return type == PriceType.INSTABUY ? asks : bids;
         }
 
-        /**
-         * Walks this side's tradable book in price order, decrementing each
-         * level {@code op} admits by however much of its remaining budget it can
-         * take.
-         *
-         * @return the exact set of prices whose overlay changed, or empty if none.
-         */
-        synchronized ImmutableSet<Double> walk(WalkOp op, BazaarDataOrigin.UserPositionEvent origin) {
-            var book = tradableLevels();
-            long remaining = op.budget();
-            ImmutableSet.Builder<Double> mutated = null;
+        public long lastUpdatedAt() {
+            return Math.max(asks.lastUpdatedAt(), bids.lastUpdatedAt());
+        }
 
-            for (var entry : book.entrySet()) {
-                if (remaining <= 0L) break;
-                double price = entry.getKey();
-                if (!op.scope().covers(type, price)) break;
+        public long lastSnapshotAt() {
+            return Math.max(asks.lastSnapshotAt(), bids.lastSnapshotAt());
+        }
 
-                long taking = Math.min(remaining, entry.getValue().totalVolume());
-                if (applyOverlayUnchecked(price, OverlayOp.decrement(taking, false), origin) == OverlayOutcome.CHANGED) {
-                    if (mutated == null) mutated = ImmutableSet.builder();
-                    mutated.add(price);
-                }
-                remaining -= taking;
-            }
+        Snapshot with(PriceType type, Side nextSide, boolean bookChanged) {
+            long nextVersion = bookChanged ? bookVersion + 1L : bookVersion;
+            return type == PriceType.INSTABUY
+                    ? new Snapshot(nextSide, bids, nextVersion)
+                    : new Snapshot(asks, nextSide, nextVersion);
+        }
 
-            if (mutated != null) {
-                lastUpdatedAt = Math.max(lastUpdatedAt, origin.timestamp());
-                invalidate();
-                return mutated.build();
-            }
+        Snapshot withBoth(Side nextAsks, Side nextBids, boolean bookChanged) {
+            long nextVersion = bookChanged ? bookVersion + 1L : bookVersion;
+            return new Snapshot(nextAsks, nextBids, nextVersion);
+        }
 
-            return ImmutableSet.of();
+        Snapshot withOverlay(
+                PriceType type,
+                Double2ObjectRBTreeMap<PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>> nextOverlayMap,
+                long timestamp) {
+            Side current = side(type);
+            var nextOverlay = ImmutableDoubleSortedMap.<PriceLevel<? extends BazaarDataOrigin.UserPositionEvent>>copyOfSorted(nextOverlayMap);
+            var nextTradable = Side.reconcile(current.base(), nextOverlay);
+            boolean bookChanged = !Side.sameTradable(current.tradable(), nextTradable);
+            Side nextSide = new Side(
+                    current.base(),
+                    nextOverlay,
+                    nextTradable,
+                    current.summary(),
+                    Math.max(current.lastUpdatedAt(), timestamp),
+                    current.lastSnapshotAt());
+            return with(type, nextSide, bookChanged);
+        }
+    }
+
+    /** Typed outcome of a lock-free snapshot splice against {@link ProductData}. */
+    public record SpliceResult(
+            boolean bookChanged,
+            boolean summaryChanged,
+            boolean snapshotAccepted,
+            BookCoverage effectiveAskCoverage,
+            BookCoverage effectiveBidCoverage
+    ) {
+        public BookCoverage effectiveCoverage(PriceType type) {
+            return type == PriceType.INSTABUY ? effectiveAskCoverage : effectiveBidCoverage;
         }
     }
 

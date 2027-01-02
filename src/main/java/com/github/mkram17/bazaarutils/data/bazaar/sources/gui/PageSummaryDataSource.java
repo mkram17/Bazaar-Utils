@@ -3,7 +3,6 @@ package com.github.mkram17.bazaarutils.data.bazaar.sources.gui;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.FillInference;
@@ -72,7 +71,7 @@ public final class PageSummaryDataSource implements BazaarDataSource {
                 .then(BookMutation.splice(PriceType.INSTASELL, bids))
                 .apply(productId, origin);
 
-        var data = outcome.book();
+        var book = outcome.book();
 
         var settled = FillInference.settle(List.of(outcome), origin, FillInference.Eligibility.SESSION);
         settled.postEvents();
@@ -87,8 +86,7 @@ public final class PageSummaryDataSource implements BazaarDataSource {
             new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS);
         }
 
-        if (data != null && LOG.isTraceEnabled()) {
-            var book = BazaarDataQuery.of(data);
+        if (book != null && LOG.isTraceEnabled()) {
             LOG.trace("{}: askBook={} bidBook={}",
                     productId,
                     formatBestPrice(book.asks().bestPrice()),

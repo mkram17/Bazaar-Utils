@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
@@ -26,7 +26,6 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import org.jspecify.annotations.NullMarked;
 
-import java.util.List;
 import java.util.Optional;
 
 @NullMarked
@@ -124,7 +123,7 @@ public final class OrderPlacedDataSource implements BazaarDataSource {
 
         var delta = OrderRequest.Place.compose(
                 productId, transaction, price, volume, origin,
-                BazaarDataRegistry.get(productId), storage, attribution);
+                BazaarDataQuery.product(productId).orElse(null), storage, attribution);
         var order = delta.order();
 
         var type = transaction.getPriceType();

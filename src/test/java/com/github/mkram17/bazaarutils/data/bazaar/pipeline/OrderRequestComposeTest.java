@@ -34,7 +34,7 @@ class OrderRequestComposeTest {
         var placeOrigin = new BazaarDataOrigin.OrderPlaced(2_000L);
         var placeDelta = OrderRequest.Place.compose(
                 "TEST_COMP", TransactionType.BUY_ORDER, PriceInfo.exact(10.0), 100,
-                placeOrigin, book, List.of(), OrderAttribution.Self.INSTANCE);
+                placeOrigin, book.getBookView(), List.of(), OrderAttribution.Self.INSTANCE);
         assertEquals(40, placeDelta.order().filledAmount());
         assertEquals(60, placeDelta.order().unfilledAmount());
         assertInstanceOf(BookMutation.Compound.class, placeDelta.mutation());
@@ -88,13 +88,13 @@ class OrderRequestComposeTest {
                 List.of(BookFixtures.apiLevel(8.0, 30L, 1, 1_000L)),
                 new BazaarDataOrigin.ApiSnapshot(1_000L));
 
-        assertEquals(30L, OrderRequest.Flip.simulateCrossed(book, PriceInfo.exact(8.0), 50));
-        assertEquals(0L, OrderRequest.Flip.simulateCrossed(book, PriceInfo.Unknown.INSTANCE, 50));
+        assertEquals(30L, OrderRequest.Flip.simulateCrossed(book.getBookView(), PriceInfo.exact(8.0), 50));
+        assertEquals(0L, OrderRequest.Flip.simulateCrossed(book.getBookView(), PriceInfo.Unknown.INSTANCE, 50));
 
         var filledOrder = OrderFixtures.buy("TEST_COMP").price(10.0).amount(100).placedAt(1_000L).filledAt(2_000L).build();
         var flipOrigin = new BazaarDataOrigin.OrderFlipped(5_000L);
         var swap = OrderRequest.Flip.compose(
-                filledOrder, 100, PriceInfo.exact(8.0), flipOrigin, book, List.of(), OrderAttribution.Self.INSTANCE);
+                filledOrder, 100, PriceInfo.exact(8.0), flipOrigin, book.getBookView(), List.of(), OrderAttribution.Self.INSTANCE);
         assertTrue(swap.buyAfter().isTerminal());
         assertEquals(30, swap.newSell().filledAmount());
         assertInstanceOf(BookMutation.Compound.class, swap.mutation());

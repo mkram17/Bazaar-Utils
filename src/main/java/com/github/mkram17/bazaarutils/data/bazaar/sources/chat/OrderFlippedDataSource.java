@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
@@ -24,7 +24,6 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import org.jspecify.annotations.NullMarked;
 
-import java.util.List;
 
 @NullMarked
 @BazaarDataSource.Source
@@ -100,7 +99,7 @@ public final class OrderFlippedDataSource implements BazaarDataSource {
         var attribution = OrderAttribution.self(ProfileFlagsStorage.isKnownCoop(key));
 
         var delta = OrderRequest.Flip.compose(
-                matchedBuy, flipVolume, price, origin, BazaarDataRegistry.get(productId), storage, attribution);
+                matchedBuy, flipVolume, price, origin, BazaarDataQuery.product(productId).orElse(null), storage, attribution);
 
         int crossed = delta.newSell().filledAmount();
         int restingVolume = delta.newSell().originalAmount() - crossed;

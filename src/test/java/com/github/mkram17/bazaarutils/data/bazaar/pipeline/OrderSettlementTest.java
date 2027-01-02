@@ -353,7 +353,7 @@ class OrderSettlementTest {
             var outcome = compiled.apply(PRODUCT_ID, origin);
             assertTrue(outcome.hasEvictions());
             assertTrue(outcome.attributedAt(new PriceGroup(PriceType.INSTABUY, PRICE)).contains(target.id()));
-            assertTrue(outcome.book().tradableLevels(PriceType.INSTABUY).isEmpty());
+            assertTrue(outcome.book().side(PriceType.INSTABUY).isEmpty());
         }
 
         @Test

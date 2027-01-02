@@ -47,8 +47,8 @@ class PriceLadderTest {
                     BookFixtures.level(10.0, 30L, 1, api),
                     BookFixtures.level(8.0, 50L, 1, api)), api, BookCoverage.FULL);
 
-            asks = data.asBook().asks();
-            bids = data.asBook().bids();
+            asks = data.getBookView().asks();
+            bids = data.getBookView().bids();
         }
 
         @Test
@@ -116,7 +116,7 @@ class PriceLadderTest {
             assertEquals(150L, exhausted.filledVolume());
             assertEquals(350L, exhausted.unfilledVolume());
 
-            var empty = new ProductData("TEST_EMPTY").asBook().asks().simulate(10L);
+            var empty = new ProductData("TEST_EMPTY").getBookView().asks().simulate(10L);
             assertEquals(ExecutionQuote.FillCompleteness.EXHAUSTED, empty.completeness());
             assertEquals(0L, empty.filledVolume());
             assertTrue(empty.vwap().isEmpty());
@@ -155,14 +155,14 @@ class PriceLadderTest {
                     BookFixtures.level(85.0, 40L, 1, api1000),
                     BookFixtures.level(80.0, 60L, 1, api1000)), api1000, BookCoverage.FULL);
 
-            asks = data.asBook().asks();
-            bids = data.asBook().bids();
+            asks = data.getBookView().asks();
+            bids = data.getBookView().bids();
         }
 
         @Test
         @DisplayName("empty ladder returns empty depth")
         void emptyLadderReturnsEmptyDepth() {
-            assertTrue(new ProductData("TEST_EMPTY_DEPTH").asBook().asks().depth(BookDepth.Window.full()).isEmpty());
+            assertTrue(new ProductData("TEST_EMPTY_DEPTH").getBookView().asks().depth(BookDepth.Window.full()).isEmpty());
         }
 
         @Test
@@ -234,8 +234,8 @@ class PriceLadderTest {
             data.apply(PriceType.INSTASELL, List.of(
                     BookFixtures.level(100.0, 250L, 1, api1000)), api1000, BookCoverage.FULL, bidSummary);
 
-            asks = data.asBook().asks();
-            bids = data.asBook().bids();
+            asks = data.getBookView().asks();
+            bids = data.getBookView().bids();
         }
 
         @Test
@@ -289,7 +289,7 @@ class PriceLadderTest {
         @DisplayName("isStale checks lastSnapshotAt rather than overlay-driven lastUpdatedAt")
         void isStaleChecksLastSnapshotAtRatherThanLastUpdatedAt() {
             var data = new ProductData("TEST_STALE");
-            PriceLadder asks = data.asBook().asks();
+            PriceLadder asks = data.getBookView().asks();
 
             assertTrue(asks.lastSnapshotAt().isEmpty());
             assertTrue(asks.lastUpdatedAt().isEmpty());

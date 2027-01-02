@@ -18,6 +18,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@Tag("unit")
 @DisplayName("ProductData")
 class ProductDataTest {
     @AfterEach
@@ -37,6 +39,7 @@ class ProductDataTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
+    @Tag("unit")
     @DisplayName("Overlay mutations")
     class OverlayMutations {
         private ProductData data;
@@ -158,6 +161,7 @@ class ProductDataTest {
     }
 
     @Nested
+    @Tag("unit")
     @DisplayName("Snapshot grace and stuck overlay retirement")
     class SnapshotGraceAndStuckOverlay {
         private ProductData data;
@@ -170,11 +174,11 @@ class ProductDataTest {
         }
 
         @Test
-        @DisplayName("overlay prevails inside 300ms API flight grace")
+        @DisplayName("overlay prevails inside 5,000ms API flight grace")
         void overlayPrevailsInsideApiFlightGrace() {
-            var api1100 = new BazaarDataOrigin.ApiSnapshot(1_100L);
-            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, api1100)),
-                    api1100, BookCoverage.FULL);
+            var apiWithinGrace = new BazaarDataOrigin.ApiSnapshot(5_999L);
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, apiWithinGrace)),
+                    apiWithinGrace, BookCoverage.FULL);
 
             assertEquals(LevelReconciliation.Layer.OVERLAY,
                     data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().prevailingLayer());
@@ -183,14 +187,14 @@ class ProductDataTest {
         @Test
         @DisplayName("unchanged API snapshot retires stale overlay once grace elapses and advances base timestamp")
         void unchangedApiSnapshotRetiresStaleOverlayAfterGrace() {
-            var api1100 = new BazaarDataOrigin.ApiSnapshot(1_100L);
-            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, api1100)),
-                    api1100, BookCoverage.FULL);
+            var apiWithinGrace = new BazaarDataOrigin.ApiSnapshot(1_100L);
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, apiWithinGrace)),
+                    apiWithinGrace, BookCoverage.FULL);
 
-            var api1300 = new BazaarDataOrigin.ApiSnapshot(1_300L);
+            var apiPastGrace = new BazaarDataOrigin.ApiSnapshot(6_000L);
             boolean marketChanged = data.apply(
-                    PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, api1300)),
-                    api1300, BookCoverage.FULL);
+                    PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, apiPastGrace)),
+                    apiPastGrace, BookCoverage.FULL).bookChanged();
 
             assertTrue(marketChanged);
             var rec = data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow();
@@ -198,15 +202,16 @@ class ProductDataTest {
             assertEquals(LevelReconciliation.Layer.BASE, rec.prevailingLayer());
             assertEquals(150L, rec.prevailing().totalVolume());
 
-            var api1400 = new BazaarDataOrigin.ApiSnapshot(1_400L);
+            var apiLater = new BazaarDataOrigin.ApiSnapshot(6_100L);
             assertFalse(data.apply(
-                    PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, api1400)),
-                    api1400, BookCoverage.FULL));
-            assertEquals(1_400L, data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().base().origin().timestamp());
+                    PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 150L, 1, apiLater)),
+                    apiLater, BookCoverage.FULL).bookChanged());
+            assertEquals(6_100L, data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().base().origin().timestamp());
         }
     }
 
     @Nested
+    @Tag("unit")
     @DisplayName("Timestamps and summary non-churn")
     class TimestampsAndSummaryNonChurn {
         private ProductData data;
@@ -226,13 +231,13 @@ class ProductDataTest {
             var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);
             var sum1000 = BookFixtures.summary(api1000).weightedPrice(10.5).totalVolume(5_000L).movingWeek(70_000L).totalOrders(50L).build();
             assertTrue(data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 100L, 1, api1000)),
-                    api1000, BookCoverage.NONE, sum1000));
+                    api1000, BookCoverage.NONE, sum1000).bookChanged());
             assertEquals(1_000L, data.lastUpdatedAt(PriceType.INSTABUY));
             assertEquals(1_000L, data.lastSnapshotAt(PriceType.INSTABUY));
 
             var api1500 = new BazaarDataOrigin.ApiSnapshot(1_500L);
             sum1500 = BookFixtures.summary(api1500).weightedPrice(10.6).totalVolume(5_100L).movingWeek(71_000L).totalOrders(51L).build();
-            assertFalse(data.apply(PriceType.INSTABUY, List.of(), api1500, BookCoverage.NONE, sum1500));
+            assertFalse(data.apply(PriceType.INSTABUY, List.of(), api1500, BookCoverage.NONE, sum1500).bookChanged());
             assertEquals(1_500L, data.lastUpdatedAt(PriceType.INSTABUY));
             assertEquals(1_500L, data.lastSnapshotAt(PriceType.INSTABUY));
             assertEquals(sum1500, data.summary(PriceType.INSTABUY));
@@ -248,7 +253,7 @@ class ProductDataTest {
 
             var api2000 = new BazaarDataOrigin.ApiSnapshot(2_000L);
             var staleSum900 = BookFixtures.summary(new BazaarDataOrigin.ApiSnapshot(900L)).weightedPrice(9.0).totalVolume(100L).movingWeek(100L).totalOrders(1L).build();
-            assertFalse(data.apply(PriceType.INSTABUY, List.of(), api2000, BookCoverage.NONE, staleSum900));
+            assertFalse(data.apply(PriceType.INSTABUY, List.of(), api2000, BookCoverage.NONE, staleSum900).bookChanged());
             assertEquals(1_500L, data.lastUpdatedAt(PriceType.INSTABUY));
             assertEquals(2_000L, data.lastSnapshotAt(PriceType.INSTABUY));
             assertEquals(sum1500, data.summary(PriceType.INSTABUY));
@@ -265,23 +270,24 @@ class ProductDataTest {
             data.updateOverlay(PriceType.INSTABUY, 10.0, ProductData.OverlayOp.place(50L),
                     new BazaarDataOrigin.OrderPlaced(3_000L));
             var api3100 = new BazaarDataOrigin.ApiSnapshot(3_100L);
-            assertFalse(data.apply(PriceType.INSTABUY, List.of(), api3100, BookCoverage.NONE, null));
+            assertFalse(data.apply(PriceType.INSTABUY, List.of(), api3100, BookCoverage.NONE, null).bookChanged());
             assertEquals(3_000L, data.lastUpdatedAt(PriceType.INSTABUY));
             assertEquals(3_100L, data.lastSnapshotAt(PriceType.INSTABUY));
 
             data.updateOverlay(PriceType.INSTASELL, 8.0, ProductData.OverlayOp.place(25L),
                     new BazaarDataOrigin.OrderPlaced(3_000L));
-            assertFalse(data.apply(PriceType.INSTASELL, List.of(), api3100, BookCoverage.FULL, null));
+            assertFalse(data.apply(PriceType.INSTASELL, List.of(), api3100, BookCoverage.FULL, null).bookChanged());
             assertEquals(3_000L, data.lastUpdatedAt(PriceType.INSTASELL));
             assertEquals(3_100L, data.lastSnapshotAt(PriceType.INSTASELL));
 
-            var snap = data.snapshot(PriceType.INSTABUY);
-            assertEquals(150L, snap.tradable().get(10.0).totalVolume());
-            assertEquals(sum1500, snap.summary());
+            var side = data.snapshot(PriceType.INSTABUY);
+            assertEquals(150L, side.tradable().get(10.0).totalVolume());
+            assertEquals(sum1500, side.summary());
         }
     }
 
     @Nested
+    @Tag("unit")
     @DisplayName("Coverage eviction")
     class CoverageEviction {
         @Test
@@ -309,11 +315,11 @@ class ProductDataTest {
             assertTrue(fastBook.apply(PriceType.INSTABUY, List.of(
                     BookFixtures.level(10.0, 100L, 1, fastUpdateOrigin),
                     BookFixtures.level(12.0, 100L, 1, fastUpdateOrigin)),
-                    fastUpdateOrigin, new BookCoverage.Through(12.0)));
+                    fastUpdateOrigin, new BookCoverage.Through(12.0)).bookChanged());
             assertTrue(slowBook.apply(PriceType.INSTABUY, List.of(
                     BookFixtures.level(10.0, 100L, 1, slowUpdateOrigin),
                     BookFixtures.level(12.0, 100L, 1, slowUpdateOrigin)),
-                    slowUpdateOrigin, new BookCoverage.Through(12.0)));
+                    slowUpdateOrigin, new BookCoverage.Through(12.0)).bookChanged());
 
             assertEquals(List.of(10.0, 12.0, 13.0),
                     fastBook.tradableLevels(PriceType.INSTABUY).keySet().stream().toList());
@@ -343,15 +349,16 @@ class ProductDataTest {
             book.updateOverlay(PriceType.INSTABUY, 11.5, ProductData.OverlayOp.place(50L),
                     new BazaarDataOrigin.OrderPlaced(3_500L));
 
-            book.apply(PriceType.INSTABUY, List.of(), new BazaarDataOrigin.ApiSnapshot(3_799L), BookCoverage.FULL);
+            book.apply(PriceType.INSTABUY, List.of(), new BazaarDataOrigin.ApiSnapshot(8_499L), BookCoverage.FULL);
             assertTrue(book.tradableLevels(PriceType.INSTABUY).containsKey(11.5));
 
-            book.apply(PriceType.INSTABUY, List.of(), new BazaarDataOrigin.ApiSnapshot(3_800L), BookCoverage.FULL);
+            book.apply(PriceType.INSTABUY, List.of(), new BazaarDataOrigin.ApiSnapshot(8_500L), BookCoverage.FULL);
             assertTrue(book.tradableLevels(PriceType.INSTABUY).isEmpty());
         }
     }
 
     @Nested
+    @Tag("unit")
     @DisplayName("Walk operations")
     class WalkOperations {
         @Test
@@ -375,6 +382,7 @@ class ProductDataTest {
     }
 
     @Nested
+    @Tag("unit")
     @DisplayName("Reconcile overlay resolution")
     class ReconcileOverlayResolution {
         private final BookMutation.Reconcile.ResidualBounds residualBounds =
@@ -393,20 +401,20 @@ class ProductDataTest {
                     phantomData.updateOverlay(PriceType.INSTABUY, 10.0, phantomOp::resolve, origin1100));
             assertTrue(phantomData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
 
-            phantomData.apply(PriceType.INSTABUY, List.of(BookFixtures.apiLevel(10.0, 50L, 1, 1_399L)),
-                    new BazaarDataOrigin.ApiSnapshot(1_399L), BookCoverage.FULL);
+            phantomData.apply(PriceType.INSTABUY, List.of(BookFixtures.apiLevel(10.0, 50L, 1, 6_099L)),
+                    new BazaarDataOrigin.ApiSnapshot(6_099L), BookCoverage.FULL);
             assertTrue(phantomData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
 
-            phantomData.apply(PriceType.INSTABUY, List.of(BookFixtures.apiLevel(10.0, 50L, 1, 1_400L)),
-                    new BazaarDataOrigin.ApiSnapshot(1_400L), BookCoverage.FULL);
+            phantomData.apply(PriceType.INSTABUY, List.of(BookFixtures.apiLevel(10.0, 50L, 1, 6_100L)),
+                    new BazaarDataOrigin.ApiSnapshot(6_100L), BookCoverage.FULL);
             assertFalse(phantomData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
 
             phantomData.updateOverlay(PriceType.INSTABUY, 10.0, phantomOp::resolve,
-                    new BazaarDataOrigin.OrderFilled(1_500L));
+                    new BazaarDataOrigin.OrderFilled(6_200L));
             assertEquals(ProductData.OverlayOutcome.DECLINED,
                     phantomData.updateOverlay(PriceType.INSTABUY, 10.0,
                             ProductData.OverlayOp.floor(PriceLevel.Occupancy.EMPTY),
-                            new BazaarDataOrigin.OrdersScreen(1_510L, "s1")));
+                            new BazaarDataOrigin.OrdersScreen(6_210L, "s1")));
             assertTrue(phantomData.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
         }
 
@@ -516,13 +524,31 @@ class ProductDataTest {
     }
 
     @Nested
+    @Tag("unit")
     @DisplayName("Warm cache consistency")
     class WarmCacheConsistency {
+        @Test
+        @DisplayName("tradable aliases base zero-copy when overlay is empty and all levels have liquidity")
+        void tradableZeroCopyAliasWhenOverlayEmptyAndLiquid() {
+            var data = new ProductData("ENCHANTED_DIAMOND");
+            var origin = new BazaarDataOrigin.ApiSnapshot(1_000L);
+            data.apply(
+                    PriceType.INSTABUY,
+                    List.of(
+                            new PriceLevel<>(10.0, 50L, 1, origin),
+                            new PriceLevel<>(20.0, 100L, 2, origin)),
+                    origin,
+                    BookCoverage.FULL);
+
+            var side = data.snapshot(PriceType.INSTABUY);
+            assertSame(side.base(), side.tradable());
+        }
+
         @Test
         @DisplayName("asBook returns stable handle and Cold/Warm reads stay consistent across overlay mutations")
         void asBookAndColdToWarmCacheStayConsistentAcrossMutations() {
             var data = new ProductData("TEST_CACHE");
-            assertSame(data.asBook(), data.asBook());
+            assertSame(data.getBookView(), data.getBookView());
 
             var api1000 = new BazaarDataOrigin.ApiSnapshot(1_000L);
             data.apply(PriceType.INSTABUY, List.of(
@@ -537,7 +563,139 @@ class ProductDataTest {
                     new BazaarDataOrigin.OrderFilled(1_100L));
             assertTrue(data.entryAt(PriceType.INSTABUY, 10.0).orElseThrow().isVacated());
             assertEquals(1, data.tradableLevels(PriceType.INSTABUY).size());
-            assertEquals(1, data.asBook().asks().levels().size());
+            assertEquals(1, data.getBookView().asks().levels().size());
+        }
+    }
+
+    @Nested
+    @Tag("unit")
+    @DisplayName("Lock-free BaseBook CAS and book version")
+    class LockFreeBaseBookAndGenerations {
+        @Test
+        @DisplayName("rejected snapshot does not advance lastSnapshotAt and yields NONE effective coverage")
+        void rejectedSnapshotDoesNotAdvanceLastSnapshotAt() {
+            var data = new ProductData("TEST_REJECTED_SNAP");
+            var api10k = new BazaarDataOrigin.ApiSnapshot(10_000L);
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 100L, 1, api10k)),
+                    api10k, BookCoverage.FULL, null);
+            assertEquals(10_000L, data.lastSnapshotAt(PriceType.INSTABUY));
+
+            var stalePage = new BazaarDataOrigin.PageSummary(11_000L);
+            ProductData.SpliceResult rejected = data.apply(
+                    PriceType.INSTABUY, List.of(), stalePage, BookCoverage.FULL, null);
+
+            assertFalse(rejected.snapshotAccepted());
+            assertFalse(rejected.bookChanged());
+            assertEquals(BookCoverage.NONE, rejected.effectiveCoverage(PriceType.INSTABUY));
+            assertEquals(10_000L, data.lastSnapshotAt(PriceType.INSTABUY));
+        }
+
+        @Test
+        @DisplayName("mixed grace-rejected PageSummary yields NONE effective coverage while advancing lastSnapshotAt")
+        void mixedGraceRejectedPageSummaryYieldsNoneCoverage() {
+            var data = new ProductData("TEST_MIXED_REJECT");
+            var api10k = new BazaarDataOrigin.ApiSnapshot(10_000L);
+            data.apply(
+                    PriceType.INSTABUY,
+                    List.of(BookFixtures.level(10.0, 100L, 1, api10k)),
+                    api10k,
+                    BookCoverage.FULL,
+                    null);
+
+            // Fresh PageSummary level accepted at 12.0 while existing ApiSnapshot level at 10.0 is rejected.
+            var page11k = new BazaarDataOrigin.PageSummary(11_000L);
+            ProductData.SpliceResult mixed = data.apply(
+                    PriceType.INSTABUY,
+                    List.of(
+                            BookFixtures.level(10.0, 100L, 1, page11k),
+                            BookFixtures.level(12.0, 50L, 1, page11k)),
+                    page11k,
+                    BookCoverage.FULL,
+                    null);
+
+            assertTrue(mixed.snapshotAccepted());
+            assertEquals(11_000L, data.lastSnapshotAt(PriceType.INSTABUY));
+            assertEquals(BookCoverage.NONE, mixed.effectiveCoverage(PriceType.INSTABUY));
+        }
+
+        @Test
+        @DisplayName("summary-only refresh does not advance bookVersion while tradable book change does")
+        void summaryOnlyRefreshDoesNotAdvanceBookVersion() {
+            var data = new ProductData("TEST_BOOK_VERSION");
+            var api1 = new BazaarDataOrigin.ApiSnapshot(1_000L);
+            var sum1 = BookFixtures.summary(api1).weightedPrice(10.0).totalVolume(1_000L).movingWeek(10_000L).totalOrders(10L).build();
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 100L, 1, api1)),
+                    api1, BookCoverage.FULL, sum1);
+
+            long versionBefore = data.bookVersion();
+
+            var api2 = new BazaarDataOrigin.ApiSnapshot(2_000L);
+            var sum2 = BookFixtures.summary(api2).weightedPrice(10.5).totalVolume(1_200L).movingWeek(12_000L).totalOrders(12L).build();
+            ProductData.SpliceResult res = data.apply(
+                    PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 100L, 1, api2)),
+                    api2, BookCoverage.FULL, sum2);
+
+            assertFalse(res.bookChanged());
+            assertTrue(res.summaryChanged());
+            assertEquals(versionBefore, data.bookVersion());
+
+            var api3 = new BazaarDataOrigin.ApiSnapshot(3_000L);
+            ProductData.SpliceResult bookRes = data.apply(
+                    PriceType.INSTABUY, List.of(BookFixtures.level(10.5, 100L, 1, api3)),
+                    api3, BookCoverage.FULL, sum2);
+
+            assertTrue(bookRes.bookChanged());
+            assertEquals(versionBefore + 1L, data.bookVersion());
+        }
+
+    }
+
+    @Nested
+    @Tag("integration")
+    @DisplayName("Concurrent two-sided publication")
+    class ConcurrentTwoSidedPublication {
+        @Test
+        @DisplayName("concurrent two-sided apply publishes tear-free ask and bid pairs to ProductBook.spread()")
+        void concurrentTwoSidedApplyPublishesTearFreeSpread() throws Exception {
+            var data = new ProductData("TEST_NO_TEAR");
+            var book = data.getBookView();
+            var init = new BazaarDataOrigin.ApiSnapshot(1L);
+            data.apply(
+                    new ProductSnapshot<>(
+                            List.of(BookFixtures.level(100.0, 50L, 1, init)),
+                            List.of(BookFixtures.level(90.0, 50L, 1, init)),
+                            null, null),
+                    init, BookCoverage.FULL, BookCoverage.FULL);
+
+            var running = new AtomicBoolean(true);
+            var writerError = new AtomicReference<Throwable>();
+            Thread writer = Thread.ofVirtual().start(() -> {
+                try {
+                    for (long step = 2; step <= 2_000; step++) {
+                        var origin = new BazaarDataOrigin.ApiSnapshot(step);
+                        double ask = (step % 2 == 0) ? 200.0 : 100.0;
+                        double bid = ask - 10.0;
+                        data.apply(
+                                new ProductSnapshot<>(
+                                        List.of(BookFixtures.level(ask, 50L, 1, origin)),
+                                        List.of(BookFixtures.level(bid, 50L, 1, origin)),
+                                        null, null),
+                                origin, BookCoverage.FULL, BookCoverage.FULL);
+                    }
+                } catch (Throwable failure) {
+                    writerError.set(failure);
+                } finally {
+                    running.set(false);
+                }
+            });
+
+            while (running.get()) {
+                var spread = book.spread().orElseThrow();
+                assertEquals(10.0, spread.absoluteSpread(), 1e-9,
+                        "Ask and bid sides must never tear across atomic two-sided apply");
+            }
+            writer.join();
+            assertNull(writerError.get());
         }
     }
 

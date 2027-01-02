@@ -347,8 +347,8 @@ class OrderFilledDataSourceTest extends OrderDataSourceTestBase {
             conversions.seed(truncId, truncName);
 
             BookFixtures.product(truncId).apiAt(t0 - 100L).bid(12.0, 50L, 1).seed();
-            // Snapshot >= 300ms after t0 clears fly grace so Reconcile at 10.0 yields OverlayOutcome.UNCHANGED
-            BookFixtures.product(truncId).apiAt(t0 + 500L).bid(10.0, 400L, 1).seed();
+            // Snapshot >= FLY_GRACE_MS after t0 clears fly grace so Reconcile at 10.0 yields OverlayOutcome.UNCHANGED
+            BookFixtures.product(truncId).apiAt(t0 + BazaarDataOrigin.ApiSnapshot.FLY_GRACE_MS).bid(10.0, 400L, 1).seed();
 
             Order truncAhead = OrderFixtures.buyOrder(truncId, 12.0, 50, t0 - 300L);
             Order truncTarget = OrderFixtures.withFill(

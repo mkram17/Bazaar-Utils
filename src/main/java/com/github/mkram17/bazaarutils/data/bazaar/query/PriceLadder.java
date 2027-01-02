@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.BookDepth;
 import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.ExecutionQuote;
+import com.github.mkram17.bazaarutils.utils.ImmutableDoubleSortedMap;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
@@ -89,7 +90,7 @@ public final class PriceLadder {
         return new Reconciled();
     }
 
-    // ── Cold-safe lookups (never warm BookCache) ──────────────────────────────
+    // ── Wait-free single-point & metadata lookups ─────────────────────────────
 
     public Optional<PriceLevel<?>> at(double price) {
         return data.entryAt(type, price).flatMap(LevelReconciliation::tradable);
@@ -117,46 +118,43 @@ public final class PriceLadder {
         return ts < 0L || (nowMs - ts) > maxAgeMs;
     }
 
-    // ── Ordered & aggregate reads (tradable levels only) ──────────────────────
+    // ── Ordered & aggregate reads (ImmutableDoubleSortedMap-backed, zero boxing) ──
 
     public boolean isEmpty() {
-        return data.tradableLevels(type).isEmpty();
+        return data.snapshot(type).tradable().isEmpty();
     }
 
     public Optional<PriceLevel<?>> best() {
-        var entry = data.tradableLevels(type).firstEntry();
-
-        return entry != null ? Optional.of(entry.getValue()) : Optional.empty();
+        return Optional.ofNullable(data.snapshot(type).best());
     }
 
     public OptionalDouble bestPrice() {
-        var entry = data.tradableLevels(type).firstEntry();
+        var best = data.snapshot(type).best();
 
-        return entry != null ? OptionalDouble.of(entry.getKey()) : OptionalDouble.empty();
+        return best != null ? OptionalDouble.of(best.pricePerUnit()) : OptionalDouble.empty();
     }
 
     public ImmutableList<PriceLevel<?>> levels() {
-        return data.tradableLevels(type).values().asList();
+        return data.snapshot(type).tradable().valuesList();
     }
 
     public ImmutableList<PriceLevel<?>> top(int count) {
         Preconditions.checkArgument(count >= 1, "count must be at least 1: %s", count);
 
-        var values = data.tradableLevels(type).values().asList();
-
+        var values = data.snapshot(type).tradable().valuesList();
         return values.subList(0, Math.min(count, values.size()));
     }
 
-    /** Atomic single-lock standing lookup replacing separate positionOf + orderCount calls. */
+    /** Wait-free standing lookup via primitive binary search over {@link ImmutableDoubleSortedMap}. */
     public Standing standingOf(double price) {
-        var book = data.tradableLevels(type);
+        var tradable = data.snapshot(type).tradable();
 
-        return new Standing(book.headMap(price).size(), book.get(price));
+        return new Standing(tradable.headIndex(price, false), tradable.get(price));
     }
 
     /** Direct relative gap between level #1 and level #2 on this ladder, independent of any window. */
     public OptionalDouble topGap() {
-        var values = data.tradableLevels(type).values().asList();
+        var values = data.snapshot(type).tradable().valuesList();
         if (values.size() < 2) return OptionalDouble.empty();
 
         double first = values.get(0).pricePerUnit();
@@ -167,8 +165,14 @@ public final class PriceLadder {
 
     /** Single-pass depth and concentration reading over {@code window}, or empty if no liquid levels match. */
     public Optional<BookDepth> depth(BookDepth.Window window) {
-        var book = data.tradableLevels(type);
-        if (book.isEmpty()) return Optional.empty();
+        return computeDepth(data.snapshot(type).tradable(), type, window);
+    }
+
+    static Optional<BookDepth> computeDepth(
+            ImmutableDoubleSortedMap<PriceLevel<?>> tradable,
+            PriceType type,
+            BookDepth.Window window) {
+        if (tradable.isEmpty()) return Optional.empty();
 
         int levelCount = 0;
         long totalVolume = 0L;
@@ -181,7 +185,7 @@ public final class PriceLadder {
         Double secondLevelPrice = null;
         long freshestOriginTs = Long.MIN_VALUE;
 
-        for (var level : book.values()) {
+        for (var level : tradable.valuesList()) {
             double price = level.pricePerUnit();
 
             boolean admit = switch (window) {
@@ -235,7 +239,7 @@ public final class PriceLadder {
             return ExecutionQuote.empty(0L, ExecutionQuote.FillCompleteness.COMPLETE);
         }
 
-        var book = data.tradableLevels(type);
+        var tradable = data.snapshot(type).tradable();
 
         long remaining = targetVolume;
         long filled = 0L;
@@ -245,19 +249,20 @@ public final class PriceLadder {
         int levelsConsumed = 0;
         boolean hitLimit = false;
 
-        for (var level : book.values()) {
+        for (var level : tradable.valuesList()) {
             if (priceLimit != null && level.exceedsBoundary(type, priceLimit)) {
                 hitLimit = true;
                 break;
             }
 
             long take = Math.min(remaining, level.totalVolume());
+            double price = level.pricePerUnit();
             if (levelsConsumed == 0) {
-                bestPrice = level.pricePerUnit();
+                bestPrice = price;
             }
-            worstPrice = level.pricePerUnit();
+            worstPrice = price;
             filled += take;
-            totalCoins += take * level.pricePerUnit();
+            totalCoins += take * price;
             levelsConsumed++;
             remaining -= take;
 
@@ -282,12 +287,12 @@ public final class PriceLadder {
      * negative values indicate local overlay or page updates moved the live top worse than the last poll.
      */
     public OptionalDouble topVsWeightedPremium() {
-        var snapshot = data.snapshot(type);
-        var summary = snapshot.summary();
-        var bestEntry = snapshot.tradable().firstEntry();
+        var side = data.snapshot(type);
+        var summary = side.summary();
+        var bestEntry = side.best();
         if (summary == null || bestEntry == null) return OptionalDouble.empty();
 
-        double best = bestEntry.getKey();
+        double best = bestEntry.pricePerUnit();
         double weighted = summary.weightedPrice();
         if (best <= 0.0 || weighted <= 0.0) return OptionalDouble.empty();
 
@@ -300,15 +305,14 @@ public final class PriceLadder {
 
     /** Fraction of full-book volume visible in our top levels, clamped to {@code [0, 1]}. */
     public OptionalDouble visibleBookShare() {
-        var snapshot = data.snapshot(type);
-        var summary = snapshot.summary();
+        var side = data.snapshot(type);
+        var summary = side.summary();
         if (summary == null || summary.totalVolume() <= 0L) return OptionalDouble.empty();
 
         long visible = 0L;
-        for (var level : snapshot.tradable().values()) {
+        for (var level : side.tradable().valuesList()) {
             visible += level.totalVolume();
         }
 
         return OptionalDouble.of(Math.clamp((double) visible / summary.totalVolume(), 0.0, 1.0));
-    }
-}
+    }}

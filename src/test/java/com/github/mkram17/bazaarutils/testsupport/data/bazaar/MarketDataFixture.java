@@ -106,7 +106,7 @@ public final class MarketDataFixture implements AutoCloseable, BeforeEachCallbac
                 List.of(level),
                 List.of(level),
                 origin);
-        return data.asBook();
+        return data.getBookView();
     }
 
     private static ProductInfo stubProduct(@NotNull String productId, @NotNull String name) {
