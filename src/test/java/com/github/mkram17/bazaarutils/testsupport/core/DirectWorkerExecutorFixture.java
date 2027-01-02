@@ -55,6 +55,7 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
 
         ExecutorService ioLane = new ConfigurableExecutorService();
         Executor sequentialLane = ioLane::execute;
+        Executor marketLane = ioLane::execute;
         ScheduledExecutorService shared = Mockito.mock(
                 ScheduledExecutorService.class,
                 Mockito.withSettings().strictness(Strictness.LENIENT));
@@ -71,6 +72,7 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
         try {
             mock.when(BazaarUtilsWorkerExecutor::io).thenReturn(ioLane);
             mock.when(BazaarUtilsWorkerExecutor::newSequentialIo).thenReturn(sequentialLane);
+            mock.when(BazaarUtilsWorkerExecutor::market).thenReturn(marketLane);
             mock.when(BazaarUtilsWorkerExecutor::shared).thenReturn(shared);
         } catch (Throwable failure) {
             close();

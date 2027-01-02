@@ -19,6 +19,8 @@ import java.util.concurrent.ScheduledExecutorService;
  *       for update checks, async notification dispatch, and off-heap storage writes.
  *       Intentionally left open during {@link OnClientStopping} so late {@link Priority#FIRST}
  *       shutdown hooks (such as {@code OffHeapFolderStorage}) can still persist and drain final error reports.</li>
+ *   <li>{@link #market()} — dedicated sequential FIFO virtual-thread lane for off-thread Hypixel API
+ *       snapshot conversion and lock-free {@code ProductData} splicing.</li>
  * </ul>
  */
 @NullMarked
@@ -33,6 +35,13 @@ public final class BazaarUtilsWorkerExecutor {
     private static final ExecutorService IO_EXECUTOR = Executors.newThreadPerTaskExecutor(
             Thread.ofVirtual().name("BazaarUtils-IO-", 0).factory()
     );
+
+    private static final Executor MARKET_EXECUTOR = MoreExecutors.newSequentialExecutor(IO_EXECUTOR);
+
+    /** Returns the dedicated sequential virtual-thread lane for off-thread market snapshot conversion and splicing. */
+    public static Executor market() {
+        return MARKET_EXECUTOR;
+    }
 
     @BazaarUtilsBinding(priority = Priority.HIGHEST)
     public static final OnClientStopping ON_STOPPING = ignored -> SHARED_EXECUTOR.shutdown();

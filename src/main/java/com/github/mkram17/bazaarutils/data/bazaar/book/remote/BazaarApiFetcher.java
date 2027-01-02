@@ -237,7 +237,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
         APIUtil.API.getSkyBlockBazaar()
                 .orTimeout(BazaarApiFetcherSettings.getRequestTimeoutMs(), TimeUnit.MILLISECONDS)
-                .whenComplete((reply, throwable) -> {
+                .whenCompleteAsync((reply, throwable) -> {
                     if (stopping.get()) {
                         return;
                     }
@@ -269,7 +269,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
                     } catch (Throwable completionError) {
                         handleFetchFailure("Unexpected error in fetch completion", completionError, true);
                     }
-                });
+                }, BazaarUtilsWorkerExecutor.market());
     }
 
     private static void handleFetchFailure(String reason, Throwable cause, boolean countFailures) {

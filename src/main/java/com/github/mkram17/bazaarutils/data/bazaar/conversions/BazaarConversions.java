@@ -55,9 +55,16 @@ public final class BazaarConversions implements GenerationKeyed {
         return CACHE.get().idToName();
     }
 
+    private static final Object LOAD_LOCK = new Object();
+
     public static void ensureLoaded() {
         if (isLoaded()) return;
-        BazaarConversions.load(BazaarConversionsUpdater.readResourceJson());
+
+        synchronized (LOAD_LOCK) {
+            if (!isLoaded()) {
+                BazaarConversions.load(BazaarConversionsUpdater.readResourceJson());
+            }
+        }
     }
 
     public static boolean isLoaded() {

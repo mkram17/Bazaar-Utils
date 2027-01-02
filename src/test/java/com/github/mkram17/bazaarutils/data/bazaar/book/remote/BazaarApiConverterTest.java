@@ -12,10 +12,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -101,16 +100,39 @@ class BazaarApiConverterTest {
         }
 
         @Test
-        @DisplayName("Clamps negative and overflowing summary order counts to valid int range")
-        void clampsOrderCountsToValidIntRange() {
-            SkyBlockBazaarReply.Product product = product(
-                    List.of(summary(10.0, 64L, -5L), summary(11.0, 128L, Long.MAX_VALUE)),
-                    List.of(),
-                    null);
+        @DisplayName("Drops null, non-finite, non-positive, and negative summary entries while clamping overflowing order counts")
+        void dropsMalformedEntriesAndClampsOverflowingOrderCounts() {
+            var badList = new ArrayList<SkyBlockBazaarReply.Product.Summary>();
+            badList.add(null);
+            badList.add(summary(Double.NaN, 10L, 1L));
+            badList.add(summary(Double.POSITIVE_INFINITY, 10L, 1L));
+            badList.add(summary(0.0, 10L, 1L));
+            badList.add(summary(-5.0, 10L, 1L));
+            badList.add(summary(10.0, -1L, 1L));
+            badList.add(summary(10.0, 64L, -5L));
+            badList.add(summary(11.0, 128L, Long.MAX_VALUE));
+
+            SkyBlockBazaarReply.Product product = product(badList, List.of(), null);
 
             List<PriceLevel<BazaarDataOrigin.ApiSnapshot>> asks = convertSingle("BOOSTER_COOKIE", product).askLevels();
-            assertEquals(0, asks.get(0).orderCount());
-            assertEquals(Integer.MAX_VALUE, asks.get(1).orderCount());
+            assertEquals(1, asks.size());
+            assertEquals(11.0, asks.getFirst().pricePerUnit());
+            assertEquals(Integer.MAX_VALUE, asks.getFirst().orderCount());
+        }
+
+        @Test
+        @DisplayName("Pre-sorts asks ascending and bids descending off-thread")
+        void presortsAsksAscendingAndBidsDescending() {
+            SkyBlockBazaarReply.Product product = product(
+                    List.of(summary(15.0, 100L, 1L), summary(10.0, 200L, 2L), summary(12.5, 50L, 1L)),
+                    List.of(summary(7.0, 100L, 1L), summary(9.5, 300L, 3L), summary(8.0, 150L, 2L)),
+                    null);
+
+            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = convertSingle("MITHRIL", product);
+            assertEquals(List.of(10.0, 12.5, 15.0),
+                    snapshot.askLevels().stream().map(PriceLevel::pricePerUnit).toList());
+            assertEquals(List.of(9.5, 8.0, 7.0),
+                    snapshot.bidLevels().stream().map(PriceLevel::pricePerUnit).toList());
         }
     }
 
@@ -153,28 +175,6 @@ class BazaarApiConverterTest {
 
             assertNull(snapshot.askSummary());
             assertNull(snapshot.bidSummary());
-        }
-
-        @ParameterizedTest(name = "price={0} sanitizes to 0.0")
-        @DisplayName("Non-finite or non-positive quickStatus prices sanitize to zero")
-        @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, -10.5})
-        void nonFiniteOrNonPositivePriceSanitizesToZero(double badPrice) {
-            SkyBlockBazaarReply.Product.Status status = status(
-                    badPrice, -10L, -20L, -3L,
-                    badPrice, -5L, -15L, -1L);
-
-            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot =
-                    convertSingle("MITHRIL", product(List.of(), List.of(), status));
-
-            assertEquals(0.0, snapshot.askSummary().weightedPrice());
-            assertEquals(0L, snapshot.askSummary().totalVolume());
-            assertEquals(0L, snapshot.askSummary().movingWeek());
-            assertEquals(0L, snapshot.askSummary().totalOrders());
-
-            assertEquals(0.0, snapshot.bidSummary().weightedPrice());
-            assertEquals(0L, snapshot.bidSummary().totalVolume());
-            assertEquals(0L, snapshot.bidSummary().movingWeek());
-            assertEquals(0L, snapshot.bidSummary().totalOrders());
         }
     }
 
