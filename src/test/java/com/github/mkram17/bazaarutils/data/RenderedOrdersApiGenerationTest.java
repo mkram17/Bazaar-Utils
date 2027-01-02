@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.data;
 
-import com.github.mkram17.bazaarutils.core.GenerationKeyed;
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("integration")
 @Tag("headless-runtime")
-@DisplayName("RenderedOrdersAPI — GenerationKeyed contract")
+@DisplayName("RenderedOrdersAPI — pull-only Generation contract")
 class RenderedOrdersApiGenerationTest {
     @org.junit.jupiter.api.Order(1)
     @RegisterExtension
@@ -57,39 +57,37 @@ class RenderedOrdersApiGenerationTest {
     @DisplayName("Frozen page transitions")
     class FrozenPageTransitions {
         @Test
-        @DisplayName("bumps on update and matching projectRemoval, and stays unchanged on miss or wrong profile")
-        void bumpsOnlyOnActualFrozenMutations() {
+        @DisplayName("advances generation on update and matching projectRemoval, and stays current on miss or wrong profile")
+        void advancesOnlyOnActualFrozenMutations() {
             ProfileKey active = profileSession.requireActiveProfile();
             ProfileKey other = RequestFixtures.profile("OtherProfile");
             Order first = OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_000L);
             Order second = OrderFixtures.sellOrder("COAL", 5.0, 32, 2_000L);
 
             var state = new RenderedOrdersAPI.State();
-            GenerationKeyed.Token initial = state.generation();
-            assertSame(initial, state.getGeneration());
+            Generation gen = state.generation();
+            Object initial = gen.capture();
 
             state.update(Map.of(10, first, 11, second), List.of(first, second), active, List.of(), List.of(), "scr-1", "Bazaar Orders");
-            GenerationKeyed.Token afterFirstUpdate = state.generation();
-            assertNotSame(initial, afterFirstUpdate);
-            assertSame(afterFirstUpdate, state.getGeneration());
-            assertTrue(afterFirstUpdate.id() > initial.id());
+            assertFalse(gen.isCurrent(initial));
+            Object afterFirstUpdate = gen.capture();
 
-            // Non-matching orderId and wrong profile must NOT bump generation.
+            // Non-matching orderId and wrong profile must NOT advance generation.
             state.projectRemoval(active, UUID.randomUUID());
-            assertSame(afterFirstUpdate, state.generation());
+            assertTrue(gen.isCurrent(afterFirstUpdate));
             state.projectRemoval(other, first.id());
-            assertSame(afterFirstUpdate, state.generation());
+            assertTrue(gen.isCurrent(afterFirstUpdate));
 
-            // Matching removal bumps generation and removes the order.
+            // Matching removal advances generation and removes the order.
             state.projectRemoval(active, first.id());
-            GenerationKeyed.Token afterRemoval = state.generation();
-            assertNotSame(afterFirstUpdate, afterRemoval);
+            assertFalse(gen.isCurrent(afterFirstUpdate));
             assertEquals(1, state.orders().size());
             assertEquals(second.id(), state.orders().getFirst().id());
+            Object afterRemoval = gen.capture();
 
-            // Second update bumps again.
+            // Second update advances generation again.
             state.update(Map.of(11, second), List.of(second), active, List.of(), List.of(), "scr-2", "Bazaar Orders");
-            assertNotSame(afterRemoval, state.generation());
+            assertFalse(gen.isCurrent(afterRemoval));
             assertNull(state.get(10));
             assertEquals(second.id(), state.get(11).id());
         }
@@ -105,11 +103,12 @@ class RenderedOrdersApiGenerationTest {
             eventBus.register(new RenderedOrdersAPI());
 
             RenderedOrdersAPI.update(Map.of(10, partialOrder), List.of(partialOrder), active, List.of(), List.of(), "scr-1", "Bazaar Orders");
-            GenerationKeyed.Token before = RenderedOrdersAPI.generation();
+            Generation gen = RenderedOrdersAPI.generation();
+            Object before = gen.capture();
 
             eventBus.post(new UserOrderEvent.Claimed(partialOrder, 16, active));
 
-            assertSame(before, RenderedOrdersAPI.generation());
+            assertTrue(gen.isCurrent(before));
             assertEquals(partialOrder.id(), RenderedOrdersAPI.get(10).id());
         }
     }
@@ -118,45 +117,56 @@ class RenderedOrdersApiGenerationTest {
     @DisplayName("Live-view fallback and clear transitions")
     class LiveViewAndClearTransitions {
         @Test
-        @DisplayName("reuses live-view token while storage is unchanged and bumps when storage mutates or clears")
-        void cachesLiveViewTokenAndInvalidatesOnStorageMutationOrClear() {
+        @DisplayName("advances live generation when storage mutates or clears, and isolates frozen generation from background writes")
+        void liveViewAndFrozenIsolation() {
             ProfileKey active = profileSession.requireActiveProfile();
-            Order order = OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_000L);
+            Order first = OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_000L);
+            Order second = OrderFixtures.sellOrder("COAL", 5.0, 32, 2_000L);
 
             var state = new RenderedOrdersAPI.State();
-            GenerationKeyed.Token live1 = state.generation();
-            assertSame(live1, state.generation());
+            Generation gen = state.generation();
+            Object closedInitial = gen.capture();
 
-            orderStore.seed(active, order);
-            GenerationKeyed.Token live2 = state.generation();
-            assertNotSame(live1, live2);
-            assertSame(live2, state.generation());
+            // Background storage write advances generation while closed.
+            orderStore.seed(active, first);
+            assertFalse(gen.isCurrent(closedInitial));
+            assertEquals(1, state.orders().size());
+            Object closedAfterSeed = gen.capture();
 
-            state.update(Map.of(19, order), List.of(order), active, List.of(), List.of(), "scr-1", "Bazaar Orders");
-            GenerationKeyed.Token frozen = state.generation();
-            assertNotSame(live2, frozen);
+            // Freezing advances generation.
+            state.update(Map.of(10, first), List.of(first), active, List.of(), List.of(), "scr-1", "Bazaar Orders");
+            assertFalse(gen.isCurrent(closedAfterSeed));
+            Object frozenStamp = gen.capture();
 
-            // Leaving frozen page returns to the cached live-view token.
+            // Background storage mutation while frozen must NOT invalidate frozen stamp.
+            orderStore.seed(active, second);
+            assertTrue(gen.isCurrent(frozenStamp));
+            assertEquals(first.id(), state.orders().getFirst().id());
+
+            // Leaving frozen page invalidates frozen stamp and reveals live storage order.
             state.clearFrozen();
-            assertSame(live2, state.generation());
+            assertFalse(gen.isCurrent(frozenStamp));
+            assertEquals(second.id(), state.orders().getFirst().id());
+            Object closedAfterLeave = gen.capture();
 
-            // clearAll drops the cached live-view so the next lookup computes a fresh token.
+            // clearAll advances frozen generation cleanly.
             state.clearAll();
-            GenerationKeyed.Token live3 = state.generation();
-            assertNotSame(live2, live3);
-            assertSame(live3, state.generation());
+            assertFalse(gen.isCurrent(closedAfterLeave));
+            Object afterClearAll = gen.capture();
+
+            orderStore.clear();
+            assertFalse(gen.isCurrent(afterClearAll));
         }
 
         @Test
-        @DisplayName("returns stable EMPTY_GENERATION when no active profile is present")
-        void returnsEmptyGenerationWithoutActiveProfile() {
+        @DisplayName("returns empty view when no active profile is present")
+        void returnsEmptyWithoutActiveProfile() {
             profileSession.setActiveProfile(null);
             var state = new RenderedOrdersAPI.State();
 
-            GenerationKeyed.Token first = state.generation();
-            GenerationKeyed.Token second = state.generation();
-            assertSame(first, second);
-            assertEquals(0L, first.id());
+            assertTrue(state.bySlot().isEmpty());
+            assertTrue(state.orders().isEmpty());
+            assertNull(state.get(10));
         }
     }
 }

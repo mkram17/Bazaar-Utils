@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
@@ -67,6 +69,8 @@ public class ProfileStorage<T> implements FlushableIO {
     public static final FlushableIO ON_STOPPING = FlushableIO.of("ProfileStorage", ProfileStorage::flushAll);
 
     private static volatile @Nullable String currentProfile = null;
+
+    private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
 
     private final int version;
     private final Supplier<T> defaultData;
@@ -144,6 +148,10 @@ public class ProfileStorage<T> implements FlushableIO {
         for (ProfileStorage<?> storage : List.copyOf(INSTANCES)) {
             storage.flush();
         }
+    }
+
+    public Generation generation() {
+        return Generation.of(generation);
     }
 
     public @Nullable T get() {
@@ -265,6 +273,7 @@ public class ProfileStorage<T> implements FlushableIO {
         if (outgoing != null && onUnload != null) onUnload.accept(outgoing.data());
 
         slot = next;
+        generation.bump();
 
         if (next != null && onLoad != null) onLoad.accept(next.data());
     }

@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
@@ -45,6 +47,8 @@ public class DataStorage<T> implements FlushableIO {
 
     @FlushableIO.Managed
     public static final FlushableIO ON_STOPPING = FlushableIO.of("DataStorage", DataStorage::flushAll);
+
+    private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
 
     private final int version;
     private final Function<Integer, Codec<T>> codec;
@@ -155,6 +159,10 @@ public class DataStorage<T> implements FlushableIO {
         }
     }
 
+    public Generation generation() {
+        return Generation.of(generation);
+    }
+
     public T get() {
         return data;
     }
@@ -163,6 +171,7 @@ public class DataStorage<T> implements FlushableIO {
         synchronized (updateLock) {
             this.data = newData;
             writer.stage(path, newData);
+            generation.bump();
         }
     }
 
@@ -172,6 +181,7 @@ public class DataStorage<T> implements FlushableIO {
             this.data = next;
 
             writer.stage(path, next);
+            generation.bump();
 
             return next;
         }
@@ -185,6 +195,7 @@ public class DataStorage<T> implements FlushableIO {
 
             this.data = next;
             writer.stage(path, next);
+            generation.bump();
 
             return true;
         }
@@ -199,6 +210,7 @@ public class DataStorage<T> implements FlushableIO {
     public void delete() {
         synchronized (updateLock) {
             writer.delete(path);
+            generation.bump();
         }
     }
 

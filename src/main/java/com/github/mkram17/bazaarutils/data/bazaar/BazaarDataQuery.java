@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar;
 
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
@@ -46,5 +47,18 @@ public final class BazaarDataQuery {
     /** Unmodifiable view of all product IDs currently loaded in the registry. */
     public static Set<String> loadedProductIds() {
         return BazaarDataRegistry.productIds();
+    }
+
+    /** Pull-only generation advancing whenever any product's tradable book changes or a new product registers. */
+    public static Generation generation() {
+        return BazaarDataRegistry.generation();
+    }
+
+    /** Pull-only generation scoped to {@code productId}'s tradable {@link ProductData#bookVersion()}. */
+    public static Generation generation(String productId) {
+        return Generation.of(() -> {
+            ProductData data = BazaarDataRegistry.get(productId);
+            return data != null ? data.bookVersion() : -1L;
+        });
     }
 }

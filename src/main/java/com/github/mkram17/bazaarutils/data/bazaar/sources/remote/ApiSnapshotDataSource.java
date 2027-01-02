@@ -116,6 +116,7 @@ public final class ApiSnapshotDataSource implements BazaarDataSource, OnClientSt
         var bookChanged = ImmutableSet.<String>builder();
         var summaryChanged = ImmutableSet.<String>builder();
         var coverages = ImmutableMap.<String, ProductCoverage>builderWithExpectedSize(snapshot.size());
+        boolean registeredNewProducts = false;
 
         for (var entry : snapshot.entrySet()) {
             String productId = entry.getKey();
@@ -124,6 +125,7 @@ public final class ApiSnapshotDataSource implements BazaarDataSource, OnClientSt
             var askCoverage = BookCoverage.of(origin, PriceType.INSTABUY, product.askLevels());
             var bidCoverage = BookCoverage.of(origin, PriceType.INSTASELL, product.bidLevels());
 
+            if (BazaarDataRegistry.get(productId) == null) registeredNewProducts = true;
             var result = BazaarDataRegistry.getOrCreate(productId).apply(product, origin, askCoverage, bidCoverage);
 
             if (result.bookChanged()) bookChanged.add(productId);
@@ -132,6 +134,9 @@ public final class ApiSnapshotDataSource implements BazaarDataSource, OnClientSt
         }
 
         var changedBooks = bookChanged.build();
+        if (!changedBooks.isEmpty() || registeredNewProducts) {
+            BazaarDataRegistry.bumpGeneration();
+        }
 
         return new ApiSettlement(event, changedBooks, summaryChanged.build(), coverages.buildOrThrow());
     }

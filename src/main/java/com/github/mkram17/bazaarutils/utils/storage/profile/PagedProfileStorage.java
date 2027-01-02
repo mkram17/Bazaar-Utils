@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
@@ -69,6 +71,8 @@ public final class PagedProfileStorage<T> implements FlushableIO {
     @FlushableIO.Managed
     public static final FlushableIO ON_STOPPING = FlushableIO.of("PagedProfileStorage", PagedProfileStorage::flushAll);
 
+    private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
+
     private final int version;
     private final String fileName;
     private final Supplier<T> defaultValue;
@@ -124,6 +128,16 @@ public final class PagedProfileStorage<T> implements FlushableIO {
 
     // ── Public API ────────────────────────────────────────────────────────────
 
+    /** Pull-only generation advancing whenever an entry changes or completes background loading. */
+    public Generation generation() {
+        return Generation.of(generation);
+    }
+
+    /** Advances the generation after a background load completes. */
+    public void notifyLoaded() {
+        generation.bump();
+    }
+
     @Override
     public String ioName() {
         return fileName;
@@ -151,7 +165,8 @@ public final class PagedProfileStorage<T> implements FlushableIO {
     /**
      * Non-blocking lookup for UI/Render-thread readers: returns immediately if {@code identity}
      * is cached or has a pending staged snapshot; otherwise schedules a single-flight background
-     * load on {@link BazaarUtilsWorkerExecutor#io()} that populates the cache asynchronously.
+     * load on {@link BazaarUtilsWorkerExecutor#io()} that populates the cache and notifies
+     * reactive observers asynchronously.
      */
     public Optional<T> peekOrPrefetch(ProfileIdentity identity) {
         Optional<T> present = peek(identity);
@@ -168,6 +183,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
             BazaarUtilsWorkerExecutor.io().execute(() -> {
                 try {
                     cache.getUnchecked(identity);
+                    generation.bump();
                 } catch (Exception exception) {
                     LOG.warn("Failed to prefetch {} for {}", fileName, identity, exception);
                 } finally {
@@ -214,7 +230,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         return Set.copyOf(knownIdentities);
     }
 
-    /** Replaces this identity's value outright and stages an async write. */
+    /** Replaces this identity's value outright, staging an async write and bumping generation. */
     public void set(ProfileIdentity identity, T value) {
         Lock lock = locks.get(identity);
         lock.lock();
@@ -228,7 +244,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
 
     /**
      * Atomically computes and commits a replacement value for {@code identity} under its
-     * per-identity lock and staging an async write.
+     * per-identity lock, staging an async write and bumping generation.
      */
     public T replace(ProfileIdentity identity, UnaryOperator<T> updater) {
         Lock lock = locks.get(identity);
@@ -248,7 +264,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
 
     /**
      * Atomically computes a replacement value for {@code identity} under its per-identity lock,
-     * updating the cache and staging an async write only if the returned
+     * updating the cache, staging an async write, and bumping generation only if the returned
      * value differs from the prior one per {@link Objects#equals}. Ideal for immutable values.
      */
     public boolean replaceIfChanged(ProfileIdentity identity, UnaryOperator<T> updater) {
@@ -276,6 +292,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         knownIdentities.add(identity);
         cache.put(identity, value);
         writer.stage(pathFor(identity), value);
+        generation.bump();
     }
 
     private LoadingCache<ProfileIdentity, T> buildCache() {
@@ -312,6 +329,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
             for (var identity : Set.copyOf(knownIdentities)) {
                 try {
                     cache.getUnchecked(identity);
+                    generation.bump();
                 } catch (Exception exception) {
                     if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST && exception.getCause() instanceof IllegalStateException) {
                         LOG.debug("Skipping duplicate error banner for FAIL_FAST warm failure on {} ({})", fileName, identity);

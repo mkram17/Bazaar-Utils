@@ -69,6 +69,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             boolean created = BazaarDataRegistry.get(productId) == null;
             var data = BazaarDataRegistry.getOrCreate(productId);
             boolean changed = data.updateOverlay(type, price, ProductData.OverlayOp.place(amount), origin) == ProductData.OverlayOutcome.CHANGED;
+            if (created || changed) BazaarDataRegistry.bumpGeneration();
 
             return MutationOutcome.of(data.getBookView()).changed(changed);
         }
@@ -104,6 +105,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             if (data == null) return MutationOutcome.unregistered();
 
             boolean changed = data.updateOverlay(type, price, ProductData.OverlayOp.decrement(amount, terminal), origin) == ProductData.OverlayOutcome.CHANGED;
+            if (changed) BazaarDataRegistry.bumpGeneration();
             var outcome = MutationOutcome.of(data.getBookView()).changed(changed);
 
             return (cause instanceof Cause.Fill(var order) && amount > 0)
@@ -125,6 +127,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
 
             var mutatedPrices = data.walk(type, op, origin);
             boolean changed = !mutatedPrices.isEmpty();
+            if (changed) BazaarDataRegistry.bumpGeneration();
             return MutationOutcome.of(data.getBookView())
                     .changed(changed)
                     .covering(type, op.evictionCoverage())
@@ -152,6 +155,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             var data = BazaarDataRegistry.getOrCreate(productId);
             var ops = Maps.transformValues(floors, ProductData.OverlayOp::floor);
             boolean changed = data.updateOverlay(type, ops, origin);
+            if (created || changed) BazaarDataRegistry.bumpGeneration();
 
             return MutationOutcome.of(data.getBookView()).changed(changed);
         }
@@ -182,6 +186,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
             var data = BazaarDataRegistry.getOrCreate(productId);
             var requestedCoverage = BookCoverage.of(origin, type, levels);
             var result = data.apply(type, levels, origin, requestedCoverage, summary);
+            if (created || result.bookChanged()) BazaarDataRegistry.bumpGeneration();
 
             return MutationOutcome.of(data.getBookView())
                     .changed(result.bookChanged())
@@ -260,6 +265,7 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
 
             return switch (data.updateOverlay(type, price, this::resolve, origin)) {
                 case CHANGED -> {
+                    BazaarDataRegistry.bumpGeneration();
                     yield MutationOutcome.of(data.getBookView()).changed(true).touching(type, price).attributing(type, price, attributedOrders);
                 }
                 case UNCHANGED -> {

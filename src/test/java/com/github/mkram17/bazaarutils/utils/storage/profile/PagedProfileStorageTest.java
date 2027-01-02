@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
@@ -286,6 +287,33 @@ class PagedProfileStorageTest {
             assertEquals(new CounterRecord("evicted-value", 99), storage.get(first));
             workerExecutor.runIoQueue();
             assertTrue(Files.exists(storagePath(first, fileName)), "Evicted dirty entry must flush to disk");
+        }
+
+        @Test
+        @DisplayName("peekOrPrefetch returns empty non-blockingly, loads on io(), and advances generation")
+        void peekOrPrefetchLoadsAsynchronouslyAndAdvancesGeneration() throws IOException {
+            String fileName = uniqueFileName("prefetch");
+            ProfileIdentity identity = newIdentity("PrefetchProfile");
+            JsonIO.writeAtomic(storagePath(identity, fileName), 0, COUNTER_CODEC, new CounterRecord("prefetched", 77));
+
+            var storage = new PagedProfileStorage<>(
+                    0, fileName, () -> new CounterRecord("default", 0), ignoredVersion -> COUNTER_CODEC, LAZY_QUARANTINE);
+
+            workerExecutor.deferIo(true);
+            Generation gen = storage.generation();
+            Object before = gen.capture();
+
+            assertEquals(Optional.empty(), storage.peekOrPrefetch(identity));
+            assertEquals(1, workerExecutor.pendingIoCount());
+            assertTrue(gen.isCurrent(before));
+
+            // Duplicate call while in flight is single-flight.
+            assertEquals(Optional.empty(), storage.peekOrPrefetch(identity));
+            assertEquals(1, workerExecutor.pendingIoCount());
+
+            workerExecutor.runIoQueue();
+            assertFalse(gen.isCurrent(before));
+            assertEquals(Optional.of(new CounterRecord("prefetched", 77)), storage.peekOrPrefetch(identity));
         }
 
         @Test
