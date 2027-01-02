@@ -107,7 +107,6 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
         return clientMock;
     }
 
-
     public @NotNull MinecraftClientFixture setSameThread(boolean sameThread) {
         this.sameThread = sameThread;
         return this;

@@ -277,7 +277,7 @@ class PlayerControllerTest {
 
         @Test
         @DisplayName("skips undeliverable toasts")
-        void skipsUndeliverableAndUnavailable() {
+        void skipsUndeliverableToasts() {
             attachGui(true);
             PlayerController.showToast(ToastCue.of(Component.literal("   "), null));
 

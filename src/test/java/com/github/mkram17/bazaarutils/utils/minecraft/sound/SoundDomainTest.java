@@ -11,7 +11,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -37,7 +36,6 @@ class SoundDomainTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("AudioSource")
     class AudioSources {
         @Test
@@ -64,7 +62,6 @@ class SoundDomainTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("SoundRef")
     class SoundRefs {
         @ParameterizedTest(name = "raw=\"{0}\" -> SILENT")
@@ -106,7 +103,6 @@ class SoundDomainTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("SoundCue")
     class SoundCues {
         @Test
@@ -220,7 +216,6 @@ class SoundDomainTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("SoundEntry")
     class SoundEntries {
         @Test
