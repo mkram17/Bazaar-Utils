@@ -4,7 +4,6 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation.MutationOutcome.LevelObservation;
 import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
@@ -222,7 +221,7 @@ public final class FillInference {
             if (!outcome.affects(group)) return false;
             if (order.placedAt() >= sessionStart || order.lastUpdatedAt() >= sessionStart) return true;
 
-            return outcome.observe(group) instanceof LevelObservation.ProvenAbsent;
+            return outcome.observe(group) instanceof BookMutation.MutationOutcome.LevelObservation.ProvenAbsent;
         }
     }
 
@@ -265,7 +264,7 @@ public final class FillInference {
         var attributed = outcome.attributedAt(group);
 
         return switch (outcome.observe(group)) {
-            case LevelObservation.Present(var level) -> {
+            case BookMutation.MutationOutcome.LevelObservation.Present(var level) -> {
                 if (!origin.outranks(level.origin())) {
                     Order sample = sorted.getFirst();
                     LOG.trace("{} {} skipped @ {} — {} lacks standing over prevailing {}",
@@ -276,8 +275,8 @@ public final class FillInference {
 
                 yield inferVolumeDelta(group, sorted, level, attributed);
             }
-            case LevelObservation.ProvenAbsent _ -> inferVanished(group, sorted, attributed);
-            case LevelObservation.Unknown _ -> {
+            case BookMutation.MutationOutcome.LevelObservation.ProvenAbsent _ -> inferVanished(group, sorted, attributed);
+            case BookMutation.MutationOutcome.LevelObservation.Unknown _ -> {
                 Order sample = sorted.getFirst();
                 LOG.debug("{} {} has no entry @ {} ({} order(s)), read lacks standing to call it absent",
                         sample.productId(), sample.side(),

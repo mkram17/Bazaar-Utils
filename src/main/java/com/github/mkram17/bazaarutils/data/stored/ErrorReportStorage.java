@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
-import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
@@ -27,7 +26,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Cross-session persistent off-heap storage for {@link Kind#ERROR} diagnostic reports
+ * Cross-session persistent off-heap storage for {@link CapturedDump.Kind#ERROR} diagnostic reports
  * written under {@code config/bazaarutils/errors/}.
  */
 @NullMarked
@@ -72,11 +71,11 @@ public final class ErrorReportStorage implements OnModuleInit {
             long now = System.currentTimeMillis();
             String stamp = TIMESTAMP_FORMAT.format(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()));
             String id = allocateUniqueId(sourceKey.fileStem() + "-" + stamp);
-            Path filePath = Kind.ERROR.resolvePath(DIRECTORY, id);
+            Path filePath = CapturedDump.Kind.ERROR.resolvePath(DIRECTORY, id);
 
             CapturedDump entry = new CapturedDump(
                     id,
-                    Kind.ERROR,
+                    CapturedDump.Kind.ERROR,
                     sourceKey,
                     summary,
                     now,
@@ -124,7 +123,7 @@ public final class ErrorReportStorage implements OnModuleInit {
     }
 
     private static boolean isIdTaken(String candidate) {
-        return containsId(candidate) || Files.exists(Kind.ERROR.resolvePath(DIRECTORY, candidate));
+        return containsId(candidate) || Files.exists(CapturedDump.Kind.ERROR.resolvePath(DIRECTORY, candidate));
     }
 
     private static @Nullable CapturedDump parsePersistedEntry(Path filePath) {
@@ -144,7 +143,7 @@ public final class ErrorReportStorage implements OnModuleInit {
 
         return new CapturedDump(
                 stem,
-                Kind.ERROR,
+                CapturedDump.Kind.ERROR,
                 sourceKey,
                 "saved error report",
                 capturedAtMs,

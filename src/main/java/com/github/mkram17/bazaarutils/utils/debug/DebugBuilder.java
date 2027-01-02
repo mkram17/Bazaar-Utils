@@ -4,8 +4,6 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.ActionLink;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.Node;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
@@ -32,7 +30,7 @@ import java.util.function.Supplier;
 @NullMarked
 public final class DebugBuilder {
     private String title;
-    private final List<Node> nodes = new ArrayList<>();
+    private final List<DebugDocument.Node> nodes = new ArrayList<>();
 
     DebugBuilder(String title) {
         this.title = title;
@@ -77,7 +75,7 @@ public final class DebugBuilder {
         return field(name, value, suffix, null);
     }
 
-    public DebugBuilder field(String name, @Nullable Object value, @Nullable ActionLink action) {
+    public DebugBuilder field(String name, @Nullable Object value, DebugDocument.@Nullable ActionLink action) {
         return field(name, value, "", action);
     }
 
@@ -85,9 +83,9 @@ public final class DebugBuilder {
             String name,
             @Nullable Object value,
             String suffix,
-            @Nullable ActionLink action
+            DebugDocument.@Nullable ActionLink action
     ) {
-        nodes.add(new Node.Field(name, normalizeValue(value, suffix), action));
+        nodes.add(new DebugDocument.Node.Field(name, normalizeValue(value, suffix), action));
 
         return this;
     }
@@ -139,7 +137,7 @@ public final class DebugBuilder {
         DebugBuilder nested = new DebugBuilder(sectionTitle);
 
         body.writeDebug(nested);
-        nodes.add(new Node.Section(sectionTitle, nested.nodes));
+        nodes.add(new DebugDocument.Node.Section(sectionTitle, nested.nodes));
 
         return this;
     }
@@ -213,11 +211,11 @@ public final class DebugBuilder {
         ListBuilder listBuilder = new ListBuilder();
         body.accept(listBuilder);
 
-        List<Node.Item> items = listBuilder.items.isEmpty()
-                ? List.of(new Node.Item(Node.Value.placeholder(emptyPlaceholder), null, List.of()))
+        List<DebugDocument.Node.Item> items = listBuilder.items.isEmpty()
+                ? List.of(new DebugDocument.Node.Item(DebugDocument.Node.Value.placeholder(emptyPlaceholder), null, List.of()))
                 : listBuilder.items;
 
-        nodes.add(new Node.ItemList(listTitle, items));
+        nodes.add(new DebugDocument.Node.ItemList(listTitle, items));
 
         return this;
     }
@@ -241,7 +239,7 @@ public final class DebugBuilder {
     }
 
     public DebugBuilder embed(DebugDocument document) {
-        nodes.add(new Node.Embedded(document));
+        nodes.add(new DebugDocument.Node.Embedded(document));
 
         return this;
     }
@@ -252,78 +250,78 @@ public final class DebugBuilder {
 
     // ── Value Normalization ───────────────────────────────────────────────────
 
-    private static Node.Value normalizeValue(@Nullable Object raw, String suffix) {
+    private static DebugDocument.Node.Value normalizeValue(@Nullable Object raw, String suffix) {
         Object value = raw instanceof Optional<?> optional ? optional.orElse(null) : raw;
 
         return switch (value) {
-            case null -> new Node.Value(
-                    Node.ValueKind.NULL,
+            case null -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.NULL,
                     raw instanceof Optional<?> ? "none" : "null",
                     null,
                     suffix);
 
-            case Boolean flag -> new Node.Value(
-                    flag ? Node.ValueKind.BOOLEAN_TRUE : Node.ValueKind.BOOLEAN_FALSE,
+            case Boolean flag -> new DebugDocument.Node.Value(
+                    flag ? DebugDocument.Node.ValueKind.BOOLEAN_TRUE : DebugDocument.Node.ValueKind.BOOLEAN_FALSE,
                     Boolean.toString(flag),
                     null,
                     suffix);
 
-            case Number number -> new Node.Value(
-                    Node.ValueKind.NUMBER,
+            case Number number -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.NUMBER,
                     formatNumber(number),
                     null,
                     suffix);
 
-            case Describable describable -> new Node.Value(
-                    Node.ValueKind.DESCRIBABLE,
+            case Describable describable -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.DESCRIBABLE,
                     describable.describe(),
                     null,
                     suffix);
 
-            case Path path -> new Node.Value(
-                    Node.ValueKind.DESCRIBABLE,
+            case Path path -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.DESCRIBABLE,
                     FabricEnvironment.sanitizePath(path),
                     null,
                     suffix);
 
-            case Throwable throwable -> new Node.Value(
-                    Node.ValueKind.OTHER,
+            case Throwable throwable -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.OTHER,
                     Describable.formatThrowable(throwable),
                     null,
                     suffix);
 
-            case StringRepresentable representable -> new Node.Value(
-                    Node.ValueKind.ENUM,
+            case StringRepresentable representable -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.ENUM,
                     representable.getSerializedName(),
                     null,
                     suffix);
 
-            case Enum<?> enumValue -> new Node.Value(
-                    Node.ValueKind.ENUM,
+            case Enum<?> enumValue -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.ENUM,
                     enumValue.name(),
                     null,
                     suffix);
 
-            case Instant instant -> new Node.Value(
-                    Node.ValueKind.INSTANT,
+            case Instant instant -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.INSTANT,
                     TimeUtil.formatLocalTime(instant.toEpochMilli()),
                     null,
                     suffix);
 
-            case Component component -> new Node.Value(
-                    Node.ValueKind.COMPONENT,
+            case Component component -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.COMPONENT,
                     Util.stripFormatCodes(component.getString()),
                     component,
                     suffix);
 
-            case String text -> new Node.Value(
-                    Node.ValueKind.STRING,
+            case String text -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.STRING,
                     text,
                     null,
                     suffix);
 
-            default -> new Node.Value(
-                    Node.ValueKind.OTHER,
+            default -> new DebugDocument.Node.Value(
+                    DebugDocument.Node.ValueKind.OTHER,
                     value.toString(),
                     null,
                     suffix);
@@ -349,7 +347,7 @@ public final class DebugBuilder {
     // ── Nested Types ──────────────────────────────────────────────────────────
 
     public static final class ListBuilder {
-        private final List<Node.Item> items = new ArrayList<>();
+        private final List<DebugDocument.Node.Item> items = new ArrayList<>();
 
         ListBuilder() {}
 
@@ -358,15 +356,15 @@ public final class DebugBuilder {
         }
 
         public ListBuilder item(@Nullable Object value) {
-            return item(value, (ActionLink) null);
+            return item(value, (DebugDocument.ActionLink) null);
         }
 
-        public ListBuilder item(@Nullable Object value, @Nullable ActionLink action) {
+        public ListBuilder item(@Nullable Object value, DebugDocument.@Nullable ActionLink action) {
             return item(value, "", action);
         }
 
-        public ListBuilder item(@Nullable Object value, String suffix, @Nullable ActionLink action) {
-            items.add(new Node.Item(normalizeValue(value, suffix), action, List.of()));
+        public ListBuilder item(@Nullable Object value, String suffix, DebugDocument.@Nullable ActionLink action) {
+            items.add(new DebugDocument.Node.Item(normalizeValue(value, suffix), action, List.of()));
 
             return this;
         }
@@ -377,7 +375,7 @@ public final class DebugBuilder {
 
         public ListBuilder item(
                 @Nullable Object value,
-                @Nullable ActionLink action,
+                DebugDocument.@Nullable ActionLink action,
                 Debuggable children
         ) {
             return item(value, "", action, children);
@@ -386,13 +384,13 @@ public final class DebugBuilder {
         public ListBuilder item(
                 @Nullable Object value,
                 String suffix,
-                @Nullable ActionLink action,
+                DebugDocument.@Nullable ActionLink action,
                 Debuggable children
         ) {
             DebugBuilder nested = new DebugBuilder("");
 
             children.writeDebug(nested);
-            items.add(new Node.Item(normalizeValue(value, suffix), action, nested.nodes));
+            items.add(new DebugDocument.Node.Item(normalizeValue(value, suffix), action, nested.nodes));
 
             return this;
         }

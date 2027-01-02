@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.utils.NumberScale;
-import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
+import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
@@ -52,7 +52,7 @@ class PageOrderParserTest {
     @BeforeEach
     void setUp() {
         BazaarConversionsTestBridge.seedDefaults(Map.of());
-        profileSession.setFlipperTier(BazaarFlipper.NOT_UPGRADED);
+        profileSession.setFlipperTier(PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED);
         TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
     }
 

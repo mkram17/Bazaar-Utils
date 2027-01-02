@@ -6,7 +6,7 @@ import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
+import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
@@ -42,7 +42,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
     private final ProfileKey initialProfile;
     private final UUID fallbackUuid;
     private final Map<ProfileKey, Boolean> coopFlags = new LinkedHashMap<>();
-    private final Map<ProfileKey, BazaarFlipper> flipperTiers = new LinkedHashMap<>();
+    private final Map<ProfileKey, PlayerAccountUpgrades.BazaarFlipper> flipperTiers = new LinkedHashMap<>();
 
     private @Nullable ProfileKey activeProfile;
     private String playerName = DEFAULT_PLAYER_NAME;
@@ -174,12 +174,12 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         return this;
     }
 
-    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull BazaarFlipper tier) {
+    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull PlayerAccountUpgrades.BazaarFlipper tier) {
         setFlipperTier(requireActiveProfile(), tier);
         return this;
     }
 
-    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull ProfileKey key, @NotNull BazaarFlipper tier) {
+    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull ProfileKey key, @NotNull PlayerAccountUpgrades.BazaarFlipper tier) {
         flipperTiers.put(key, tier);
         return this;
     }
@@ -331,26 +331,26 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         coopFlags.put(key, true);
     }
 
-    private @NotNull BazaarFlipper effectiveFlipperTier(@NotNull ProfileKey key) {
-        BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
+    private @NotNull PlayerAccountUpgrades.BazaarFlipper effectiveFlipperTier(@NotNull ProfileKey key) {
+        PlayerAccountUpgrades.BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
         if (override != null) return override;
-        return flipperTiers.getOrDefault(key, BazaarFlipper.NOT_UPGRADED);
+        return flipperTiers.getOrDefault(key, PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED);
     }
 
-    private @NotNull Optional<BazaarFlipper> peekEffectiveFlipperTier(@NotNull ProfileKey key) {
-        BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
+    private @NotNull Optional<PlayerAccountUpgrades.BazaarFlipper> peekEffectiveFlipperTier(@NotNull ProfileKey key) {
+        PlayerAccountUpgrades.BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
         if (override != null) return Optional.of(override);
         return Optional.ofNullable(flipperTiers.get(key));
     }
 
-    private void markFlipperTier(@NotNull ProfileKey key, @NotNull BazaarFlipper tier) {
+    private void markFlipperTier(@NotNull ProfileKey key, @NotNull PlayerAccountUpgrades.BazaarFlipper tier) {
         flipperTiers.put(key, tier);
     }
 
     private @NotNull ProfileFlagsStorage.Data profileFlagsData(@NotNull ProfileKey key) {
         return new ProfileFlagsStorage.Data(
                 coopFlags.getOrDefault(key, false),
-                flipperTiers.getOrDefault(key, BazaarFlipper.NOT_UPGRADED));
+                flipperTiers.getOrDefault(key, PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED));
     }
 
     private @NotNull Optional<ProfileFlagsStorage.Data> peekProfileFlagsData(@NotNull ProfileKey key) {

@@ -2,19 +2,6 @@ package com.github.mkram17.bazaarutils.processor.module;
 
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
 import com.github.mkram17.bazaarutils.processor.common.JavaImportScope;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingNode;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassMapBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.CollectionBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.CollectionKind;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.EdgeKind;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.FieldBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.InstanceMethodBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.OptionalBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ParamBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.Phase;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.SingleBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.StaticMethodBinding;
 
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.Multimaps;
@@ -53,7 +40,7 @@ import javax.tools.StandardLocation;
 /** Emits {@code BazaarUtilsBootstrapPlan.java} and phase-clustered {@code META-INF/bazaarutils/module-graph.dot}. */
 @NullMarked
 final class BootstrapPlanEmitter {
-    private static final int IMMUTABLE_LIST_MAX_FIXED_ARITY = CollectionKind.IMMUTABLE_LIST.maxFixedArity;
+    private static final int IMMUTABLE_LIST_MAX_FIXED_ARITY = BindingModel.CollectionKind.IMMUTABLE_LIST.maxFixedArity;
 
     private final Elements elements;
     private final Types types;
@@ -70,12 +57,12 @@ final class BootstrapPlanEmitter {
     private record CollectionSummaryEntry(String erasedFqcn, TypeMirror erasedType, int maxCount) {}
 
     private record EmissionPlan(
-            List<BindingNode> sorted,
-            ImmutableListMultimap<Phase, BindingNode> byPhase,
-            Map<BindingNode, List<ParamBinding>> bindingsByNode,
-            Map<String, ClassBinding> classesByBinaryName,
-            Map<BindingNode, String> varNames,
-            Set<BindingNode> crossPhaseProviders,
+            List<BindingModel.BindingNode> sorted,
+            ImmutableListMultimap<BindingModel.Phase, BindingModel.BindingNode> byPhase,
+            Map<BindingModel.BindingNode, List<BindingModel.ParamBinding>> bindingsByNode,
+            Map<String, BindingModel.ClassBinding> classesByBinaryName,
+            Map<BindingModel.BindingNode, String> varNames,
+            Set<BindingModel.BindingNode> crossPhaseProviders,
             Map<String, Integer> stereotypeCounts,
             List<CollectionSummaryEntry> collectionSummaryEntries,
             JavaImportScope imports,
@@ -84,9 +71,9 @@ final class BootstrapPlanEmitter {
     ) {}
 
     void emitBootstrapPlan(
-            List<BindingNode> sorted,
-            Map<BindingNode, List<ParamBinding>> bindingsByNode,
-            Map<String, ClassBinding> classesByBinaryName,
+            List<BindingModel.BindingNode> sorted,
+            Map<BindingModel.BindingNode, List<BindingModel.ParamBinding>> bindingsByNode,
+            Map<String, BindingModel.ClassBinding> classesByBinaryName,
             Collection<TypeElement> stereotypeTypes
     ) {
         EmissionPlan plan = buildEmissionPlan(sorted, bindingsByNode, classesByBinaryName);
@@ -108,24 +95,24 @@ final class BootstrapPlanEmitter {
     }
 
     void emitModuleGraphDot(
-            ImmutableValueGraph<BindingNode, EdgeKind> graph,
-            List<BindingNode> sorted,
+            ImmutableValueGraph<BindingModel.BindingNode, BindingModel.EdgeKind> graph,
+            List<BindingModel.BindingNode> sorted,
             Collection<TypeElement> stereotypeTypes
     ) {
-        ImmutableListMultimap<Phase, BindingNode> byPhase = Multimaps.index(sorted, BindingNode::phase);
+        ImmutableListMultimap<BindingModel.Phase, BindingModel.BindingNode> byPhase = Multimaps.index(sorted, BindingModel.BindingNode::phase);
         StringBuilder dot = new StringBuilder();
         dot.append("digraph BazaarUtilsModules {\n");
         dot.append("    rankdir=LR;\n");
 
-        for (Phase phase : Phase.values()) {
-            List<BindingNode> phaseNodes = byPhase.get(phase);
+        for (BindingModel.Phase phase : BindingModel.Phase.values()) {
+            List<BindingModel.BindingNode> phaseNodes = byPhase.get(phase);
             if (phaseNodes.isEmpty()) {
                 continue;
             }
 
             dot.append("    subgraph cluster_").append(phase.name()).append(" {\n");
             dot.append("        label=\"").append(phase.name()).append("\";\n");
-            for (BindingNode node : phaseNodes) {
+            for (BindingModel.BindingNode node : phaseNodes) {
                 dot.append("        \"")
                         .append(AptUtils.escapeDotLabel(node.id()))
                         .append("\" [label=\"")
@@ -136,8 +123,8 @@ final class BootstrapPlanEmitter {
             dot.append("    }\n");
         }
 
-        for (EndpointPair<BindingNode> edge : graph.edges()) {
-            EdgeKind kind = graph.edgeValueOrDefault(edge.source(), edge.target(), EdgeKind.INJECTION);
+        for (EndpointPair<BindingModel.BindingNode> edge : graph.edges()) {
+            BindingModel.EdgeKind kind = graph.edgeValueOrDefault(edge.source(), edge.target(), BindingModel.EdgeKind.INJECTION);
             dot.append("    \"")
                     .append(AptUtils.escapeDotLabel(edge.source().id()))
                     .append("\" -> \"")
@@ -166,20 +153,20 @@ final class BootstrapPlanEmitter {
     // ── Pass 1: Build EmissionPlan & Freeze Imports ───────────────────────────
 
     private EmissionPlan buildEmissionPlan(
-            List<BindingNode> sorted,
-            Map<BindingNode, List<ParamBinding>> bindingsByNode,
-            Map<String, ClassBinding> classesByBinaryName
+            List<BindingModel.BindingNode> sorted,
+            Map<BindingModel.BindingNode, List<BindingModel.ParamBinding>> bindingsByNode,
+            Map<String, BindingModel.ClassBinding> classesByBinaryName
     ) {
         boolean hasNullMarked = elements.getTypeElement(AptUtils.JSPECIFY_NULL_MARKED) != null;
         boolean hasNullable = elements.getTypeElement(AptUtils.JSPECIFY_NULLABLE) != null;
 
-        ImmutableListMultimap<Phase, BindingNode> byPhase = Multimaps.index(sorted, BindingNode::phase);
-        Set<BindingNode> crossPhaseProviders = detectCrossPhaseProviders(sorted, bindingsByNode, classesByBinaryName);
+        ImmutableListMultimap<BindingModel.Phase, BindingModel.BindingNode> byPhase = Multimaps.index(sorted, BindingModel.BindingNode::phase);
+        Set<BindingModel.BindingNode> crossPhaseProviders = detectCrossPhaseProviders(sorted, bindingsByNode, classesByBinaryName);
 
         Map<String, Integer> stereotypeCounts = new TreeMap<>();
         boolean hasFieldBinding = false;
-        for (BindingNode node : sorted) {
-            if (node instanceof FieldBinding) {
+        for (BindingModel.BindingNode node : sorted) {
+            if (node instanceof BindingModel.FieldBinding) {
                 hasFieldBinding = true;
             }
 
@@ -218,40 +205,40 @@ final class BootstrapPlanEmitter {
             imports.registerFqcn(BindingModel.JAVA_UTIL_OBJECTS);
         }
 
-        for (BindingNode node : sorted) {
+        for (BindingModel.BindingNode node : sorted) {
             switch (node) {
-                case ClassBinding classBinding -> {
+                case BindingModel.ClassBinding classBinding -> {
                     imports.registerTypeElement(classBinding.element());
                     imports.registerType(classBinding.providedType());
                 }
-                case FieldBinding fieldBinding -> imports.registerTypeElement(fieldBinding.ownerType());
-                case StaticMethodBinding methodBinding -> {
+                case BindingModel.FieldBinding fieldBinding -> imports.registerTypeElement(fieldBinding.ownerType());
+                case BindingModel.StaticMethodBinding methodBinding -> {
                     imports.registerTypeElement(methodBinding.ownerType());
                     imports.registerType(methodBinding.providedType());
                 }
-                case InstanceMethodBinding methodBinding -> imports.registerType(methodBinding.providedType());
+                case BindingModel.InstanceMethodBinding methodBinding -> imports.registerType(methodBinding.providedType());
             }
 
-            for (ParamBinding binding : bindingsByNode.get(node)) {
+            for (BindingModel.ParamBinding binding : bindingsByNode.get(node)) {
                 switch (binding) {
-                    case SingleBinding _ -> {}
-                    case CollectionBinding(var kind, var elementType, var providers) -> {
+                    case BindingModel.SingleBinding _ -> {}
+                    case BindingModel.CollectionBinding(var kind, var elementType, var providers) -> {
                         imports.registerFqcn(kind.fqcn);
                         if (!providers.isEmpty()) {
                             imports.registerType(elementType);
                         }
                     }
-                    case ClassMapBinding(var baseType, var providers) -> {
+                    case BindingModel.ClassMapBinding(var baseType, var providers) -> {
                         imports.registerFqcn(BindingModel.IMMUTABLE_CLASS_TO_INSTANCE_MAP_CLASS);
                         if (providers.size() >= 2) {
                             imports.registerType(baseType);
                         }
 
-                        for (BindingNode provider : providers) {
+                        for (BindingModel.BindingNode provider : providers) {
                             imports.registerType(types.erasure(provider.providedType()));
                         }
                     }
-                    case OptionalBinding(_, _) -> imports.registerFqcn(BindingModel.JAVA_UTIL_OPTIONAL);
+                    case BindingModel.OptionalBinding(_, _) -> imports.registerFqcn(BindingModel.JAVA_UTIL_OPTIONAL);
                 }
             }
         }
@@ -262,7 +249,7 @@ final class BootstrapPlanEmitter {
 
         imports.freeze();
 
-        Map<BindingNode, String> varNames = assignVariableNames(sorted, imports);
+        Map<BindingModel.BindingNode, String> varNames = assignVariableNames(sorted, imports);
 
         return new EmissionPlan(
                 sorted,
@@ -279,34 +266,34 @@ final class BootstrapPlanEmitter {
         );
     }
 
-    private Set<BindingNode> detectCrossPhaseProviders(
-            List<BindingNode> sorted,
-            Map<BindingNode, List<ParamBinding>> bindingsByNode,
-            Map<String, ClassBinding> classesByBinaryName
+    private Set<BindingModel.BindingNode> detectCrossPhaseProviders(
+            List<BindingModel.BindingNode> sorted,
+            Map<BindingModel.BindingNode, List<BindingModel.ParamBinding>> bindingsByNode,
+            Map<String, BindingModel.ClassBinding> classesByBinaryName
     ) {
-        Set<BindingNode> crossPhaseProviders = new LinkedHashSet<>();
-        for (BindingNode consumer : sorted) {
-            if (consumer instanceof InstanceMethodBinding instanceMethod) {
-                ClassBinding owner = classesByBinaryName.get(instanceMethod.ownerBinaryName());
+        Set<BindingModel.BindingNode> crossPhaseProviders = new LinkedHashSet<>();
+        for (BindingModel.BindingNode consumer : sorted) {
+            if (consumer instanceof BindingModel.InstanceMethodBinding instanceMethod) {
+                BindingModel.ClassBinding owner = classesByBinaryName.get(instanceMethod.ownerBinaryName());
                 if (owner != null && owner.phase().ordinal() < consumer.phase().ordinal()) {
                     crossPhaseProviders.add(owner);
                 }
             }
 
-            for (ParamBinding binding : bindingsByNode.get(consumer)) {
+            for (BindingModel.ParamBinding binding : bindingsByNode.get(consumer)) {
                 switch (binding) {
-                    case SingleBinding(var provider) -> markCrossPhaseIfNeeded(provider, consumer, crossPhaseProviders);
-                    case CollectionBinding(_, _, var providers) -> {
-                        for (BindingNode provider : providers) {
+                    case BindingModel.SingleBinding(var provider) -> markCrossPhaseIfNeeded(provider, consumer, crossPhaseProviders);
+                    case BindingModel.CollectionBinding(_, _, var providers) -> {
+                        for (BindingModel.BindingNode provider : providers) {
                             markCrossPhaseIfNeeded(provider, consumer, crossPhaseProviders);
                         }
                     }
-                    case ClassMapBinding(_, var providers) -> {
-                        for (BindingNode provider : providers) {
+                    case BindingModel.ClassMapBinding(_, var providers) -> {
+                        for (BindingModel.BindingNode provider : providers) {
                             markCrossPhaseIfNeeded(provider, consumer, crossPhaseProviders);
                         }
                     }
-                    case OptionalBinding(_, var provider) -> {
+                    case BindingModel.OptionalBinding(_, var provider) -> {
                         if (provider != null) {
                             markCrossPhaseIfNeeded(provider, consumer, crossPhaseProviders);
                         }
@@ -319,24 +306,24 @@ final class BootstrapPlanEmitter {
     }
 
     private List<CollectionSummaryEntry> computeCollectionSummaryEntries(
-            List<BindingNode> sorted,
-            Map<BindingNode, List<ParamBinding>> bindingsByNode
+            List<BindingModel.BindingNode> sorted,
+            Map<BindingModel.BindingNode, List<BindingModel.ParamBinding>> bindingsByNode
     ) {
         Map<String, CollectionSummaryEntry> byErasedFqcn = new LinkedHashMap<>();
-        for (BindingNode consumer : sorted) {
-            for (ParamBinding binding : bindingsByNode.get(consumer)) {
+        for (BindingModel.BindingNode consumer : sorted) {
+            for (BindingModel.ParamBinding binding : bindingsByNode.get(consumer)) {
                 TypeMirror keyType;
                 int count;
                 switch (binding) {
-                    case CollectionBinding(_, var elementType, var providers) -> {
+                    case BindingModel.CollectionBinding(_, var elementType, var providers) -> {
                         keyType = elementType;
                         count = providers.size();
                     }
-                    case ClassMapBinding(var baseType, var providers) -> {
+                    case BindingModel.ClassMapBinding(var baseType, var providers) -> {
                         keyType = baseType;
                         count = providers.size();
                     }
-                    case SingleBinding _, OptionalBinding _ -> {
+                    case BindingModel.SingleBinding _, BindingModel.OptionalBinding _ -> {
                         continue;
                     }
                 }
@@ -381,7 +368,7 @@ final class BootstrapPlanEmitter {
         source.append('\n');
 
         if (!plan.crossPhaseProviders().isEmpty()) {
-            for (BindingNode node : plan.sorted()) {
+            for (BindingModel.BindingNode node : plan.sorted()) {
                 if (!plan.crossPhaseProviders().contains(node)) {
                     continue;
                 }
@@ -406,7 +393,7 @@ final class BootstrapPlanEmitter {
         source.append("    @Override\n");
         source.append("    public ImmutableList<ModuleEntry> createPhase(InitPhase phase) {\n");
         source.append("        return switch (phase) {\n");
-        for (Phase phase : Phase.values()) {
+        for (BindingModel.Phase phase : BindingModel.Phase.values()) {
             source.append("            case ").append(phase.name())
                     .append(" -> ").append(phase.factoryMethod).append("();\n");
         }
@@ -414,7 +401,7 @@ final class BootstrapPlanEmitter {
         source.append("        };\n");
         source.append("    }\n");
 
-        for (Phase phase : Phase.values()) {
+        for (BindingModel.Phase phase : BindingModel.Phase.values()) {
             appendPhaseMethod(source, plan, phase);
         }
 
@@ -427,8 +414,8 @@ final class BootstrapPlanEmitter {
         JavaImportScope imports = plan.imports();
         source.append("    private static final BootstrapSummary SUMMARY = new BootstrapSummary(\n");
         source.append("            ImmutableMap.<InitPhase, Integer>builderWithExpectedSize(")
-                .append(Phase.values().length).append(")\n");
-        for (Phase phase : Phase.values()) {
+                .append(BindingModel.Phase.values().length).append(")\n");
+        for (BindingModel.Phase phase : BindingModel.Phase.values()) {
             source.append("                    .put(InitPhase.").append(phase.name()).append(", ")
                     .append(plan.byPhase().get(phase).size()).append(")\n");
         }
@@ -467,9 +454,9 @@ final class BootstrapPlanEmitter {
         source.append("    );\n");
     }
 
-    private void appendPhaseMethod(StringBuilder source, EmissionPlan plan, Phase phase) {
+    private void appendPhaseMethod(StringBuilder source, EmissionPlan plan, BindingModel.Phase phase) {
         JavaImportScope imports = plan.imports();
-        List<BindingNode> phaseNodes = plan.byPhase().get(phase);
+        List<BindingModel.BindingNode> phaseNodes = plan.byPhase().get(phase);
         source.append("\n    private ImmutableList<ModuleEntry> ")
                 .append(phase.factoryMethod).append("() {\n");
         if (phaseNodes.isEmpty()) {
@@ -480,8 +467,8 @@ final class BootstrapPlanEmitter {
         }
 
         String objectsName = null;
-        for (BindingNode node : phaseNodes) {
-            if (node instanceof FieldBinding fieldBinding) {
+        for (BindingModel.BindingNode node : phaseNodes) {
+            if (node instanceof BindingModel.FieldBinding fieldBinding) {
                 if (objectsName == null) {
                     objectsName = imports.renderFqcn(BindingModel.JAVA_UTIL_OBJECTS);
                 }
@@ -509,12 +496,12 @@ final class BootstrapPlanEmitter {
 
             source.append(" = ");
             switch (node) {
-                case ClassBinding classBinding -> {
+                case BindingModel.ClassBinding classBinding -> {
                     source.append("new ").append(imports.renderTypeElement(classBinding.element())).append('(');
                     appendArguments(source, plan, plan.bindingsByNode().get(node));
                     source.append(");\n");
                 }
-                case StaticMethodBinding methodBinding -> {
+                case BindingModel.StaticMethodBinding methodBinding -> {
                     source.append(imports.renderTypeElement(methodBinding.ownerType()))
                             .append('.')
                             .append(methodBinding.methodName())
@@ -522,8 +509,8 @@ final class BootstrapPlanEmitter {
                     appendArguments(source, plan, plan.bindingsByNode().get(node));
                     source.append(");\n");
                 }
-                case InstanceMethodBinding methodBinding -> {
-                    ClassBinding owner = plan.classesByBinaryName().get(methodBinding.ownerBinaryName());
+                case BindingModel.InstanceMethodBinding methodBinding -> {
+                    BindingModel.ClassBinding owner = plan.classesByBinaryName().get(methodBinding.ownerBinaryName());
                     String ownerRef = referenceExpr(owner, plan);
                     source.append(ownerRef)
                             .append('.')
@@ -532,12 +519,12 @@ final class BootstrapPlanEmitter {
                     appendArguments(source, plan, plan.bindingsByNode().get(node));
                     source.append(");\n");
                 }
-                case FieldBinding _ -> throw new AssertionError("handled above");
+                case BindingModel.FieldBinding _ -> throw new AssertionError("handled above");
             }
         }
 
-        List<BindingNode> moduleEntries = phaseNodes.stream()
-                .filter(BindingNode::emitModuleEntry)
+        List<BindingModel.BindingNode> moduleEntries = phaseNodes.stream()
+                .filter(BindingModel.BindingNode::emitModuleEntry)
                 .toList();
 
         if (moduleEntries.isEmpty()) {
@@ -545,7 +532,7 @@ final class BootstrapPlanEmitter {
         } else if (moduleEntries.size() <= IMMUTABLE_LIST_MAX_FIXED_ARITY) {
             source.append("\n        return ImmutableList.of(\n");
             for (int index = 0; index < moduleEntries.size(); index++) {
-                BindingNode entry = moduleEntries.get(index);
+                BindingModel.BindingNode entry = moduleEntries.get(index);
                 source.append("                ");
                 appendModuleEntryExpr(source, entry, plan);
                 source.append(index + 1 < moduleEntries.size() ? "," : "").append('\n');
@@ -555,7 +542,7 @@ final class BootstrapPlanEmitter {
         } else {
             source.append("\n        return ImmutableList.<ModuleEntry>builderWithExpectedSize(")
                     .append(moduleEntries.size()).append(")\n");
-            for (BindingNode entry : moduleEntries) {
+            for (BindingModel.BindingNode entry : moduleEntries) {
                 source.append("                .add(");
                 appendModuleEntryExpr(source, entry, plan);
                 source.append(")\n");
@@ -567,7 +554,7 @@ final class BootstrapPlanEmitter {
         source.append("    }\n");
     }
 
-    private static void appendModuleEntryExpr(StringBuilder source, BindingNode entry, EmissionPlan plan) {
+    private static void appendModuleEntryExpr(StringBuilder source, BindingModel.BindingNode entry, EmissionPlan plan) {
         String ref = referenceExpr(entry, plan);
         source.append("new ModuleEntry(")
                 .append(ref)
@@ -578,19 +565,19 @@ final class BootstrapPlanEmitter {
                 .append(')');
     }
 
-    private void appendArguments(StringBuilder source, EmissionPlan plan, List<ParamBinding> bindings) {
+    private void appendArguments(StringBuilder source, EmissionPlan plan, List<BindingModel.ParamBinding> bindings) {
         for (int index = 0; index < bindings.size(); index++) {
             if (index > 0) {
                 source.append(", ");
             }
 
             switch (bindings.get(index)) {
-                case SingleBinding(var provider) -> source.append(referenceExpr(provider, plan));
-                case CollectionBinding(var kind, var elementType, var providers) ->
+                case BindingModel.SingleBinding(var provider) -> source.append(referenceExpr(provider, plan));
+                case BindingModel.CollectionBinding(var kind, var elementType, var providers) ->
                         appendCollectionArgument(source, plan, kind, elementType, providers);
-                case ClassMapBinding(var baseType, var providers) ->
+                case BindingModel.ClassMapBinding(var baseType, var providers) ->
                         appendClassMapArgument(source, plan, baseType, providers);
-                case OptionalBinding(_, var provider) ->
+                case BindingModel.OptionalBinding(_, var provider) ->
                         appendOptionalArgument(source, plan, provider);
             }
         }
@@ -599,9 +586,9 @@ final class BootstrapPlanEmitter {
     private void appendCollectionArgument(
             StringBuilder source,
             EmissionPlan plan,
-            CollectionKind kind,
+            BindingModel.CollectionKind kind,
             TypeMirror elementType,
-            List<BindingNode> providers
+            List<BindingModel.BindingNode> providers
     ) {
         JavaImportScope imports = plan.imports();
         String kindName = imports.renderFqcn(kind.fqcn);
@@ -615,7 +602,7 @@ final class BootstrapPlanEmitter {
         if (size > kind.maxFixedArity && kind.usesExpectedSizeBuilder) {
             source.append(kindName).append(".<").append(renderedElement)
                     .append(">builderWithExpectedSize(").append(size).append(")\n");
-            for (BindingNode provider : providers) {
+            for (BindingModel.BindingNode provider : providers) {
                 source.append("                .add(").append(referenceExpr(provider, plan)).append(")\n");
             }
 
@@ -652,7 +639,7 @@ final class BootstrapPlanEmitter {
             StringBuilder source,
             EmissionPlan plan,
             TypeMirror baseType,
-            List<BindingNode> providers
+            List<BindingModel.BindingNode> providers
     ) {
         JavaImportScope imports = plan.imports();
         String mapName = imports.renderFqcn(BindingModel.IMMUTABLE_CLASS_TO_INSTANCE_MAP_CLASS);
@@ -663,7 +650,7 @@ final class BootstrapPlanEmitter {
         }
 
         if (size == 1) {
-            BindingNode provider = providers.getFirst();
+            BindingModel.BindingNode provider = providers.getFirst();
             source.append(mapName)
                     .append(".of(")
                     .append(imports.renderErasedType(provider.providedType()))
@@ -677,7 +664,7 @@ final class BootstrapPlanEmitter {
         String renderedBase = imports.renderType(baseType);
         source.append(mapName).append(".<").append(renderedBase).append(">builder()");
         if (size == 2) {
-            for (BindingNode provider : providers) {
+            for (BindingModel.BindingNode provider : providers) {
                 source.append(".put(")
                         .append(imports.renderErasedType(provider.providedType()))
                         .append(".class, ")
@@ -688,7 +675,7 @@ final class BootstrapPlanEmitter {
             source.append(".build()");
         } else {
             source.append('\n');
-            for (BindingNode provider : providers) {
+            for (BindingModel.BindingNode provider : providers) {
                 source.append("                .put(")
                         .append(imports.renderErasedType(provider.providedType()))
                         .append(".class, ")
@@ -703,7 +690,7 @@ final class BootstrapPlanEmitter {
     private static void appendOptionalArgument(
             StringBuilder source,
             EmissionPlan plan,
-            @Nullable BindingNode provider
+            BindingModel.@Nullable BindingNode provider
     ) {
         String optionalName = plan.imports().renderFqcn(BindingModel.JAVA_UTIL_OPTIONAL);
         if (provider == null) {
@@ -715,21 +702,21 @@ final class BootstrapPlanEmitter {
 
     // ── Naming & Helpers ──────────────────────────────────────────────────────
 
-    private static Map<BindingNode, String> assignVariableNames(List<BindingNode> sorted, JavaImportScope imports) {
-        Map<BindingNode, String> varNames = new LinkedHashMap<>();
+    private static Map<BindingModel.BindingNode, String> assignVariableNames(List<BindingModel.BindingNode> sorted, JavaImportScope imports) {
+        Map<BindingModel.BindingNode, String> varNames = new LinkedHashMap<>();
         Set<String> usedNames = new HashSet<>();
 
-        for (BindingNode node : sorted) {
-            if (node instanceof FieldBinding fieldBinding) {
+        for (BindingModel.BindingNode node : sorted) {
+            if (node instanceof BindingModel.FieldBinding fieldBinding) {
                 varNames.put(node, imports.renderTypeElement(fieldBinding.ownerType()) + "." + fieldBinding.fieldName());
                 continue;
             }
 
             String base = switch (node) {
-                case ClassBinding classBinding -> classBindingVarBase(classBinding.element());
-                case StaticMethodBinding methodBinding -> methodBindingVarBase(methodBinding.methodName());
-                case InstanceMethodBinding methodBinding -> methodBindingVarBase(methodBinding.methodName());
-                case FieldBinding _ -> throw new AssertionError("handled above");
+                case BindingModel.ClassBinding classBinding -> classBindingVarBase(classBinding.element());
+                case BindingModel.StaticMethodBinding methodBinding -> methodBindingVarBase(methodBinding.methodName());
+                case BindingModel.InstanceMethodBinding methodBinding -> methodBindingVarBase(methodBinding.methodName());
+                case BindingModel.FieldBinding _ -> throw new AssertionError("handled above");
             };
 
             if (base.isEmpty()) {
@@ -805,11 +792,11 @@ final class BootstrapPlanEmitter {
     }
 
     private static void markCrossPhaseIfNeeded(
-            BindingNode provider,
-            BindingNode consumer,
-            Set<BindingNode> crossPhaseProviders
+            BindingModel.BindingNode provider,
+            BindingModel.BindingNode consumer,
+            Set<BindingModel.BindingNode> crossPhaseProviders
     ) {
-        if (provider instanceof FieldBinding) {
+        if (provider instanceof BindingModel.FieldBinding) {
             return;
         }
 
@@ -818,14 +805,14 @@ final class BootstrapPlanEmitter {
         }
     }
 
-    private static String referenceExpr(BindingNode node, EmissionPlan plan) {
+    private static String referenceExpr(BindingModel.BindingNode node, EmissionPlan plan) {
         String varName = plan.varNames().get(node);
         return plan.crossPhaseProviders().contains(node) ? "this." + varName : varName;
     }
 
-    private static Element[] collectOriginating(List<BindingNode> sorted, Collection<TypeElement> stereotypeTypes) {
+    private static Element[] collectOriginating(List<BindingModel.BindingNode> sorted, Collection<TypeElement> stereotypeTypes) {
         return Stream.concat(
-                        sorted.stream().map(BindingNode::element),
+                        sorted.stream().map(BindingModel.BindingNode::element),
                         stereotypeTypes.stream().sorted(Comparator.comparing(type -> type.getQualifiedName().toString())))
                 .distinct()
                 .toArray(Element[]::new);

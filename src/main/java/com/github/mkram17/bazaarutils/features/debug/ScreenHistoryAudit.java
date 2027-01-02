@@ -8,7 +8,7 @@ import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.debug.DebugDocument.ActionLink;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDocument;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
@@ -144,8 +144,8 @@ public final class ScreenHistoryAudit {
                         .map(layout -> layout.getScreen().name())
                         .orElse("none"))
                 .list("History (newest -> oldest)", RECENT_HISTORY.snapshot(), (list, summary) -> {
-                    ActionLink inspect = context.inspectCommand(summary.id())
-                            .map(command -> ActionLink.runCommand("[inspect]", command, "Click to run " + command))
+                    DebugDocument.ActionLink inspect = context.inspectCommand(summary.id())
+                            .map(command -> DebugDocument.ActionLink.runCommand("[inspect]", command, "Click to run " + command))
                             .orElse(null);
 
                     list.item(summary, " (" + TimeUtil.formatAge(nowMs, summary.openedAtMs()) + ")", inspect);

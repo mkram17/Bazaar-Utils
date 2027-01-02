@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.events.bazaar.chat.order;
 
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch;
-import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch.ChatMatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 
 import org.jspecify.annotations.NullMarked;
@@ -54,7 +53,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
         this.message = message;
     }
 
-    OrderRejectionEvent(ChatMatch match) {
+    OrderRejectionEvent(BazaarChatDispatch.ChatMatch match) {
         this(match.receivedAt(), match.message());
     }
 
@@ -92,7 +91,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             super(receivedAt, message);
         }
 
-        Placement(ChatMatch match) {
+        Placement(BazaarChatDispatch.ChatMatch match) {
             super(match);
         }
 
@@ -102,7 +101,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private PriceNotCompetitive(ChatMatch match) {
+            private PriceNotCompetitive(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -113,7 +112,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private Overbidding(ChatMatch match) {
+            private Overbidding(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -124,7 +123,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private InvalidPrice(ChatMatch match) {
+            private InvalidPrice(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -135,7 +134,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private NotEnoughCoins(ChatMatch match) {
+            private NotEnoughCoins(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -149,7 +148,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 this.limit = limit;
             }
 
-            private MaxOrdersReached(ChatMatch match) {
+            private MaxOrdersReached(BazaarChatDispatch.ChatMatch match) {
                 this(match.receivedAt(), match.message(), match.integer("limit"));
             }
         }
@@ -165,7 +164,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             super(receivedAt, message);
         }
 
-        Flip(ChatMatch match) {
+        Flip(BazaarChatDispatch.ChatMatch match) {
             super(match);
         }
 
@@ -180,7 +179,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 this.oldPrice = oldPrice;
             }
 
-            private PriceTooLow(ChatMatch match) {
+            private PriceTooLow(BazaarChatDispatch.ChatMatch match) {
                 this(match.receivedAt(), match.message(), match.decimal("price"), match.decimal("oldPrice"));
             }
         }
@@ -191,7 +190,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private Overbidding(ChatMatch match) {
+            private Overbidding(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -202,7 +201,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private InvalidPrice(ChatMatch match) {
+            private InvalidPrice(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -219,7 +218,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             super(receivedAt, message);
         }
 
-        Claim(ChatMatch match) {
+        Claim(BazaarChatDispatch.ChatMatch match) {
             super(match);
         }
 
@@ -229,7 +228,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private NotEnoughSpace(ChatMatch match) {
+            private NotEnoughSpace(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -240,7 +239,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private SacksFull(ChatMatch match) {
+            private SacksFull(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -251,7 +250,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private NothingToClaim(ChatMatch match) {
+            private NothingToClaim(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -262,7 +261,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private ErrorClaiming(ChatMatch match) {
+            private ErrorClaiming(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -277,7 +276,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             super(receivedAt, message);
         }
 
-        Cancel(ChatMatch match) {
+        Cancel(BazaarChatDispatch.ChatMatch match) {
             super(match);
         }
 
@@ -287,7 +286,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private UnclaimedGoods(ChatMatch match) {
+            private UnclaimedGoods(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -298,7 +297,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private AlreadyCancelled(ChatMatch match) {
+            private AlreadyCancelled(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -313,7 +312,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             super(receivedAt, message);
         }
 
-        DailyLimitReached(ChatMatch match) {
+        DailyLimitReached(BazaarChatDispatch.ChatMatch match) {
             super(match);
         }
 
@@ -323,7 +322,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private BuyCoins(ChatMatch match) {
+            private BuyCoins(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -334,7 +333,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
                 super(receivedAt, message);
             }
 
-            private SellItemsValue(ChatMatch match) {
+            private SellItemsValue(BazaarChatDispatch.ChatMatch match) {
                 super(match);
             }
         }
@@ -346,7 +345,7 @@ public abstract sealed class OrderRejectionEvent extends BazaarChatEvent
             super(receivedAt, message);
         }
 
-        private OrderNotFound(ChatMatch match) {
+        private OrderNotFound(BazaarChatDispatch.ChatMatch match) {
             super(match);
         }
     }

@@ -15,7 +15,7 @@ import com.github.mkram17.bazaarutils.testsupport.assertions.OrderAssertions;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedFlipPrice;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
@@ -91,7 +91,7 @@ class OrderFlippedDataSourceTest extends OrderDataSourceTestBase {
 
             Order malBuy = OrderFixtures.buy(malId).price(10.0).amount(50).placedAt(t0 - 200L).filledAt(t0 - 100L).build();
             seedOrders(malBuy);
-            var malReq = RequestFixtures.flip(malBuy).price(new ParsedFlipPrice.Malformed("bad-price")).at(t0 + 20L).build();
+            var malReq = RequestFixtures.flip(malBuy).price(new TransactionConfirmationParser.ParsedFlipPrice.Malformed("bad-price")).at(t0 + 20L).build();
             assertTrue(malReq.expectsRejection());
             assertTrue(outbox.submit(activeProfile(), malReq));
 

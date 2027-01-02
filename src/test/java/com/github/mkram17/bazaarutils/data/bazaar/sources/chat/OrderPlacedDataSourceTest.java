@@ -17,10 +17,8 @@ import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
-import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
+import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.PlacementRejection;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
@@ -100,15 +98,15 @@ class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
             long t0 = BASE_TIME_MS;
             profile.setCoop(true);
             TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
-            profile.setFlipperTier(BazaarFlipper.NOT_UPGRADED);
+            profile.setFlipperTier(PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED);
 
             String sellId = "ENCHANTED_SUGAR";
             String sellName = "Enchanted Sugar";
             conversions.seed(sellId, sellName);
 
-            var rejected = new ParsedConfirmation.Rejected(
+            var rejected = new TransactionConfirmationParser.ParsedConfirmation.Rejected(
                     new TransactionConfirmationParser.RawOrderDraft(sellName, sellId, TransactionType.Side.SELL, 999.0, 100),
-                    PlacementRejection.OVERBIDDING_TOO_MUCH);
+                    TransactionConfirmationParser.PlacementRejection.OVERBIDDING_TOO_MUCH);
             var rejectedReq = RequestFixtures.placeReq(UUID.randomUUID(), t0 + 100L, rejected);
             assertTrue(rejectedReq.expectsRejection());
             assertTrue(outbox.submit(activeProfile(), rejectedReq));
@@ -306,7 +304,7 @@ class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
         @DisplayName("Fallback SELL recovers post-tax unit price under normal tax")
         void fallbackSellRecoversNormalTax() {
             long t0 = BASE_TIME_MS;
-            profile.setFlipperTier(BazaarFlipper.NOT_UPGRADED);
+            profile.setFlipperTier(PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED);
 
             String normalId = "ENCHANTED_LAPIS_LAZULI";
             String normalName = "Enchanted Lapis Lazuli";
@@ -329,7 +327,7 @@ class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
         @DisplayName("Fallback SELL recovers post-tax unit price under quad taxes")
         void fallbackSellRecoversQuadTax() {
             long t0 = BASE_TIME_MS;
-            profile.setFlipperTier(BazaarFlipper.NOT_UPGRADED);
+            profile.setFlipperTier(PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED);
 
             String quadId = "ENCHANTED_EMERALD";
             String quadName = "Enchanted Emerald";
@@ -360,7 +358,7 @@ class OrderPlacedDataSourceTest extends OrderDataSourceTestBase {
             String productId = "ENCHANTED_QUARTZ";
             String productName = "Enchanted Quartz";
             conversions.seed(productId, productName);
-            profile.setFlipperTier(BazaarFlipper.NOT_UPGRADED);
+            profile.setFlipperTier(PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED);
             TaxAPI.QUAD_TAXES_OVERRIDE.set(false);
 
             eventBus.post(new OrderChatEvent.SellOfferCreated(t0, productName, 1_900.0, 100));

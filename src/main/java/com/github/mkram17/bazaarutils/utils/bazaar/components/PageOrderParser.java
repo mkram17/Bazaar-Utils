@@ -8,9 +8,6 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryObservation;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryPrecision;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.FillBreakdown;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.BazaarNumberFormat;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
@@ -253,8 +250,8 @@ public final class PageOrderParser {
         double price;
         int correctedFill;
         int claimableAmount;
-        FillBreakdown contributors;
-        ExpiryObservation parsedExpiry;
+        ParsedPageOrder.FillBreakdown contributors;
+        ParsedPageOrder.ExpiryObservation parsedExpiry;
         NumberScale filledScale;
         boolean claimConfirmsFullFill;
 
@@ -345,10 +342,10 @@ public final class PageOrderParser {
 
         OrderAttribution attribution = OrderAttribution.fromByLine(byUsername, localPlayerName, isKnownCoop);
 
-        ExpiryObservation finalExpiry = parsedExpiry != null
+        ParsedPageOrder.ExpiryObservation finalExpiry = parsedExpiry != null
                 ? parsedExpiry
                 : expired
-                ? new ExpiryObservation(origin.observedAt(), ExpiryPrecision.EXPIRED)
+                ? new ParsedPageOrder.ExpiryObservation(origin.observedAt(), ParsedPageOrder.ExpiryPrecision.EXPIRED)
                 : null;
 
         OrderStatus observedStatus = OrderStatus.observed(correctedFill, info.get().getVolume(), expired, origin.observedAt());
@@ -401,8 +398,8 @@ public final class PageOrderParser {
         return UnitCount.fromCoinWire(claimableAmount, pricePostTax, scale);
     }
 
-    private static FillBreakdown parseContributors(List<String> plainLore) {
-        var contributions = new ArrayList<FillBreakdown.Contribution>();
+    private static ParsedPageOrder.FillBreakdown parseContributors(List<String> plainLore) {
+        var contributions = new ArrayList<ParsedPageOrder.FillBreakdown.Contribution>();
         boolean truncated = false;
         boolean inBlock = false;
 
@@ -419,7 +416,7 @@ public final class PageOrderParser {
                 int amount = LoreParser.parseInt(entryMatcher.group("amount"));
                 String label = entryMatcher.group("username").trim();
 
-                contributions.add(new FillBreakdown.Contribution(amount, label));
+                contributions.add(new ParsedPageOrder.FillBreakdown.Contribution(amount, label));
 
                 continue;
             }
@@ -441,7 +438,7 @@ public final class PageOrderParser {
             break;
         }
 
-        return new FillBreakdown(List.copyOf(contributions), truncated);
+        return new ParsedPageOrder.FillBreakdown(List.copyOf(contributions), truncated);
     }
 
     /**
@@ -479,16 +476,16 @@ public final class PageOrderParser {
         return pricePostTax <= 0.0 ? 0 : (int) Math.clamp(Math.round(parsed / pricePostTax), 0L, Integer.MAX_VALUE);
     }
 
-    private static ExpiryObservation resolveExpiry(String amount, String unit, long observedAt) {
+    private static ParsedPageOrder.ExpiryObservation resolveExpiry(String amount, String unit, long observedAt) {
         double value = Double.parseDouble(amount);
 
-        ExpiryPrecision precision = switch (unit) {
-            case "h" -> ExpiryPrecision.HOURS;
-            case "m" -> ExpiryPrecision.MINUTES;
-            case "s" -> ExpiryPrecision.SECONDS;
+        ParsedPageOrder.ExpiryPrecision precision = switch (unit) {
+            case "h" -> ParsedPageOrder.ExpiryPrecision.HOURS;
+            case "m" -> ParsedPageOrder.ExpiryPrecision.MINUTES;
+            case "s" -> ParsedPageOrder.ExpiryPrecision.SECONDS;
             default -> throw new IllegalArgumentException("Unknown expiry unit: " + unit);
         };
 
-        return new ExpiryObservation(observedAt + (long) (value * precision.windowMs()), precision);
+        return new ParsedPageOrder.ExpiryObservation(observedAt + (long) (value * precision.windowMs()), precision);
     }
 }

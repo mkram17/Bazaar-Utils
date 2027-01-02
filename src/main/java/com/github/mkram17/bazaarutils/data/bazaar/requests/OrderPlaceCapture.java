@@ -10,7 +10,6 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEve
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.OrderConfirmLayout;
@@ -54,10 +53,10 @@ public final class OrderPlaceCapture implements ScreenConstrained {
         ItemInfo confirmItem = event.toItemInfo().orElse(null);
         if (confirmItem == null) return;
 
-        ParsedConfirmation.Submitted staged = TransactionAPI.get().orElse(null);
-        ParsedConfirmation.Submitted confirmation = staged != null
+        TransactionConfirmationParser.ParsedConfirmation.Submitted staged = TransactionAPI.get().orElse(null);
+        TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation = staged != null
                 ? staged
-                : (TransactionConfirmationParser.parse(side, confirmItem) instanceof ParsedConfirmation.Submitted fallback
+                : (TransactionConfirmationParser.parse(side, confirmItem) instanceof TransactionConfirmationParser.ParsedConfirmation.Submitted fallback
                         ? fallback
                         : null);
         if (confirmation == null) {

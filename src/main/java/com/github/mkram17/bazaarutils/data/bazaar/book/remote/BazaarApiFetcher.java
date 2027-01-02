@@ -6,7 +6,6 @@ import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStarted;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
-import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcherSettings.Settings;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.remote.ApiSnapshotDataSource;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.utils.APIUtil;
@@ -101,7 +100,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         started.set(true);
         scheduleFetch(0L);
 
-        Settings settings = BazaarApiFetcherSettings.current();
+        BazaarApiFetcherSettings.Settings settings = BazaarApiFetcherSettings.current();
         LOG.info("Initialized — base interval {}ms, post-offset {}ms", settings.baseIntervalMs(), settings.postOffsetMs());
     }
 
@@ -160,7 +159,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
     }
 
     private void poll() {
-        Settings settings = BazaarApiFetcherSettings.current();
+        BazaarApiFetcherSettings.Settings settings = BazaarApiFetcherSettings.current();
         if (settings.pollingPaused()) {
             LOG.debug("API polling paused via dev override — rescheduling in {}ms", settings.baseIntervalMs());
             scheduleFetch(settings.baseIntervalMs());
@@ -177,7 +176,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
     private void onReply(@Nullable SkyBlockBazaarReply reply, @Nullable Throwable throwable) {
         if (stopping.get()) return;
 
-        Settings settings = BazaarApiFetcherSettings.current();
+        BazaarApiFetcherSettings.Settings settings = BazaarApiFetcherSettings.current();
         try {
             switch (FetchOutcome.of(reply, throwable)) {
                 case FetchOutcome.Success success -> onSnapshot(success, settings);
@@ -188,7 +187,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         }
     }
 
-    private void onSnapshot(FetchOutcome.Success success, Settings settings) {
+    private void onSnapshot(FetchOutcome.Success success, BazaarApiFetcherSettings.Settings settings) {
         ApiSnapshotEvent event = success.event();
         long snapshotTs = event.getTimestamp();
 
@@ -228,7 +227,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         scheduleFetch(delayMs);
     }
 
-    private void onFailure(FetchOutcome.Failure failure, Settings settings) {
+    private void onFailure(FetchOutcome.Failure failure, BazaarApiFetcherSettings.Settings settings) {
         if (stopping.get()) return;
 
         PollState previous = state;
@@ -257,7 +256,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
     @DebugDump
     public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
-        Settings settings = BazaarApiFetcherSettings.current();
+        BazaarApiFetcherSettings.Settings settings = BazaarApiFetcherSettings.current();
         PollState current = state;
         PollState.LastFailure failure = current.lastFailure();
 
@@ -417,7 +416,7 @@ final class PollCadence {
      *       per identical reply, never exceeding {@code baseInterval}.</li>
      * </ul>
      */
-    static long delayAfterSnapshot(long snapshotTs, long nowMs, int identicalStreak, Settings settings) {
+    static long delayAfterSnapshot(long snapshotTs, long nowMs, int identicalStreak, BazaarApiFetcherSettings.Settings settings) {
         long expectedAtMs = snapshotTs + settings.refreshDelayMs();
         if (nowMs >= expectedAtMs) {
             int shift = Math.min(identicalStreak, MAX_STALE_BACKOFF_SHIFT);

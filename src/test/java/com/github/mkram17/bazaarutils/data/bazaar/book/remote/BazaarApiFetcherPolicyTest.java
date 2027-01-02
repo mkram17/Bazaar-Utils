@@ -1,7 +1,5 @@
 package com.github.mkram17.bazaarutils.data.bazaar.book.remote;
 
-import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcherSettings.Settings;
-import com.github.mkram17.bazaarutils.data.bazaar.book.remote.PollState.SnapshotOrder;
 import com.github.mkram17.bazaarutils.mixins.accessors.SkyBlockBazaarReplyAccessor;
 
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
@@ -29,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("BazaarApiFetcher poll policy")
 class BazaarApiFetcherPolicyTest {
     /** base=20_000, postOffset=500, staleBackoff=750, failureErrorThreshold=4. */
-    private static final Settings SETTINGS = Settings.DEFAULTS;
+    private static final BazaarApiFetcherSettings.Settings SETTINGS = BazaarApiFetcherSettings.Settings.DEFAULTS;
     private static final long SNAPSHOT_TS = 100_000L;
     private static final long EXPECTED_REFRESH_AT = SNAPSHOT_TS + 20_500L;
 
@@ -64,7 +62,7 @@ class BazaarApiFetcherPolicyTest {
         @Test
         @DisplayName("clamps on-schedule ceiling when staleBackoff exceeds refreshDelay and handles strictly overdue nowMs")
         void clampsStaleBackoffAboveRefreshDelayAndStrictlyOverdue() {
-            Settings highBackoff = new Settings(false, 1_000L, 0L, 5_000L, 1_000L, 10_000L, 4L, 5);
+            BazaarApiFetcherSettings.Settings highBackoff = new BazaarApiFetcherSettings.Settings(false, 1_000L, 0L, 5_000L, 1_000L, 10_000L, 4L, 5);
             assertEquals(5_000L, PollCadence.delayAfterSnapshot(SNAPSHOT_TS, SNAPSHOT_TS, 0, highBackoff));
             assertEquals(1_000L, PollCadence.delayAfterSnapshot(SNAPSHOT_TS, SNAPSHOT_TS + 2_000L, 0, highBackoff));
         }
@@ -82,10 +80,10 @@ class BazaarApiFetcherPolicyTest {
         @DisplayName("classifies snapshots relative to the newest seen timestamp")
         void classifiesSnapshots() {
             PollState state = PollState.INITIAL.onSnapshot(SNAPSHOT_TS, 1L);
-            assertEquals(SnapshotOrder.NEW, PollState.INITIAL.classify(SNAPSHOT_TS));
-            assertEquals(SnapshotOrder.NEW, state.classify(SNAPSHOT_TS + 1));
-            assertEquals(SnapshotOrder.UNCHANGED, state.classify(SNAPSHOT_TS));
-            assertEquals(SnapshotOrder.OUT_OF_ORDER, state.classify(SNAPSHOT_TS - 1));
+            assertEquals(PollState.SnapshotOrder.NEW, PollState.INITIAL.classify(SNAPSHOT_TS));
+            assertEquals(PollState.SnapshotOrder.NEW, state.classify(SNAPSHOT_TS + 1));
+            assertEquals(PollState.SnapshotOrder.UNCHANGED, state.classify(SNAPSHOT_TS));
+            assertEquals(PollState.SnapshotOrder.OUT_OF_ORDER, state.classify(SNAPSHOT_TS - 1));
         }
 
         @Test

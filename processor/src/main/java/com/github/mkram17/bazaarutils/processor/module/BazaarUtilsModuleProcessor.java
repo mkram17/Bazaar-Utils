@@ -1,20 +1,5 @@
 package com.github.mkram17.bazaarutils.processor.module;
 
-import com.github.mkram17.bazaarutils.processor.module.BindingExtractor.ContainerTypes;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingNode;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingSpec;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassMapBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.CollectionBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.EdgeKind;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.FieldBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.InstanceMethodBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.OptionalBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ParamBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ResolvedBindingAnnotation;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.SingleBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.StaticMethodBinding;
-
 import com.google.common.collect.ImmutableList;
 import com.google.common.graph.ElementOrder;
 import com.google.common.graph.ImmutableValueGraph;
@@ -89,12 +74,12 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
             return false;
         }
 
-        Map<TypeElement, BindingSpec> discoveredBindingAnnotations = new LinkedHashMap<>();
+        Map<TypeElement, BindingModel.BindingSpec> discoveredBindingAnnotations = new LinkedHashMap<>();
         for (TypeElement annType : annotations) {
             if (annType.getQualifiedName().contentEquals(BindingModel.BINDING_ANNOTATION)) {
-                discoveredBindingAnnotations.put(annType, BindingSpec.DEFAULTS);
+                discoveredBindingAnnotations.put(annType, BindingModel.BindingSpec.DEFAULTS);
             } else {
-                BindingSpec metaSpec = extractor.resolveStereotypeSpec(annType, new HashSet<>(), 0);
+                BindingModel.BindingSpec metaSpec = extractor.resolveStereotypeSpec(annType, new HashSet<>(), 0);
                 if (metaSpec != null) {
                     discoveredBindingAnnotations.put(annType, metaSpec);
                 }
@@ -134,27 +119,27 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
 
     private void processBindings(
             Set<Element> bindingTargets,
-            Map<TypeElement, BindingSpec> discoveredBindingAnnotations
+            Map<TypeElement, BindingModel.BindingSpec> discoveredBindingAnnotations
     ) {
-        Map<String, BindingNode> byId = new TreeMap<>();
-        Map<String, ClassBinding> classesByBinaryName = new LinkedHashMap<>();
+        Map<String, BindingModel.BindingNode> byId = new TreeMap<>();
+        Map<String, BindingModel.ClassBinding> classesByBinaryName = new LinkedHashMap<>();
         boolean hasErrors = false;
 
         for (Element target : bindingTargets) {
-            ResolvedBindingAnnotation resolved = extractor.resolveElementBinding(target, discoveredBindingAnnotations);
+            BindingModel.ResolvedBindingAnnotation resolved = extractor.resolveElementBinding(target, discoveredBindingAnnotations);
             if (resolved == null) {
                 hasErrors = true;
                 continue;
             }
 
-            BindingNode node = extractor.extractNode(target, resolved);
+            BindingModel.BindingNode node = extractor.extractNode(target, resolved);
             if (node == null) {
                 hasErrors = true;
                 continue;
             }
 
             byId.put(node.id(), node);
-            if (node instanceof ClassBinding classBinding) {
+            if (node instanceof BindingModel.ClassBinding classBinding) {
                 classesByBinaryName.put(classBinding.binaryName(), classBinding);
             }
         }
@@ -163,29 +148,29 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
             return;
         }
 
-        List<BindingNode> allNodes = byId.values().stream()
+        List<BindingModel.BindingNode> allNodes = byId.values().stream()
                 .sorted(BindingModel.BINDING_ORDER)
                 .toList();
-        ContainerTypes containers = extractor.resolveContainerTypes();
+        BindingExtractor.ContainerTypes containers = extractor.resolveContainerTypes();
 
-        MutableValueGraph<BindingNode, EdgeKind> mutableGraph = ValueGraphBuilder.directed()
+        MutableValueGraph<BindingModel.BindingNode, BindingModel.EdgeKind> mutableGraph = ValueGraphBuilder.directed()
                 .allowsSelfLoops(false)
                 .nodeOrder(ElementOrder.sorted(BindingModel.BINDING_ORDER))
                 .incidentEdgeOrder(ElementOrder.stable())
                 .build();
-        for (BindingNode node : allNodes) {
+        for (BindingModel.BindingNode node : allNodes) {
             mutableGraph.addNode(node);
         }
 
-        Map<BindingNode, List<ParamBinding>> bindingsByNode = new LinkedHashMap<>();
+        Map<BindingModel.BindingNode, List<BindingModel.ParamBinding>> bindingsByNode = new LinkedHashMap<>();
 
-        for (BindingNode consumer : allNodes) {
+        for (BindingModel.BindingNode consumer : allNodes) {
             List<? extends VariableElement> params = switch (consumer) {
-                case ClassBinding classBinding -> classBinding.constructor().getParameters();
-                case FieldBinding _ -> List.of();
-                case StaticMethodBinding methodBinding -> methodBinding.element().getParameters();
-                case InstanceMethodBinding methodBinding -> {
-                    ClassBinding owner = classesByBinaryName.get(methodBinding.ownerBinaryName());
+                case BindingModel.ClassBinding classBinding -> classBinding.constructor().getParameters();
+                case BindingModel.FieldBinding _ -> List.of();
+                case BindingModel.StaticMethodBinding methodBinding -> methodBinding.element().getParameters();
+                case BindingModel.InstanceMethodBinding methodBinding -> {
+                    BindingModel.ClassBinding owner = classesByBinaryName.get(methodBinding.ownerBinaryName());
                     if (owner == null) {
                         messager.printMessage(
                                 Diagnostic.Kind.ERROR,
@@ -194,16 +179,16 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
                                 methodBinding.element());
                         hasErrors = true;
                     } else {
-                        putMergedEdge(mutableGraph, owner, methodBinding, EdgeKind.OWNER);
+                        putMergedEdge(mutableGraph, owner, methodBinding, BindingModel.EdgeKind.OWNER);
                     }
 
                     yield methodBinding.element().getParameters();
                 }
             };
 
-            List<ParamBinding> paramBindings = new ArrayList<>();
+            List<BindingModel.ParamBinding> paramBindings = new ArrayList<>();
             for (VariableElement param : params) {
-                ParamBinding binding = extractor.resolveParameter(consumer, param, allNodes, containers);
+                BindingModel.ParamBinding binding = extractor.resolveParameter(consumer, param, allNodes, containers);
                 if (binding == null) {
                     hasErrors = true;
                     continue;
@@ -212,7 +197,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
                 paramBindings.add(binding);
 
                 switch (binding) {
-                    case SingleBinding(var provider) -> {
+                    case BindingModel.SingleBinding(var provider) -> {
                         if (provider.equals(consumer)) {
                             messager.printMessage(
                                     Diagnostic.Kind.ERROR,
@@ -220,22 +205,22 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
                                     param);
                             hasErrors = true;
                         } else {
-                            putMergedEdge(mutableGraph, provider, consumer, EdgeKind.INJECTION);
+                            putMergedEdge(mutableGraph, provider, consumer, BindingModel.EdgeKind.INJECTION);
                         }
                     }
-                    case CollectionBinding(_, _, var providers) -> {
-                        for (BindingNode provider : providers) {
-                            putMergedEdge(mutableGraph, provider, consumer, EdgeKind.INJECTION);
+                    case BindingModel.CollectionBinding(_, _, var providers) -> {
+                        for (BindingModel.BindingNode provider : providers) {
+                            putMergedEdge(mutableGraph, provider, consumer, BindingModel.EdgeKind.INJECTION);
                         }
                     }
-                    case ClassMapBinding(_, var providers) -> {
-                        for (BindingNode provider : providers) {
-                            putMergedEdge(mutableGraph, provider, consumer, EdgeKind.INJECTION);
+                    case BindingModel.ClassMapBinding(_, var providers) -> {
+                        for (BindingModel.BindingNode provider : providers) {
+                            putMergedEdge(mutableGraph, provider, consumer, BindingModel.EdgeKind.INJECTION);
                         }
                     }
-                    case OptionalBinding(_, var provider) -> {
+                    case BindingModel.OptionalBinding(_, var provider) -> {
                         if (provider != null) {
-                            putMergedEdge(mutableGraph, provider, consumer, EdgeKind.INJECTION);
+                            putMergedEdge(mutableGraph, provider, consumer, BindingModel.EdgeKind.INJECTION);
                         }
                     }
                 }
@@ -244,7 +229,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
             bindingsByNode.put(consumer, paramBindings);
 
             for (String targetBinaryName : consumer.dependsOnBinaryNames()) {
-                if (consumer instanceof ClassBinding classBinding && targetBinaryName.equals(classBinding.binaryName())) {
+                if (consumer instanceof BindingModel.ClassBinding classBinding && targetBinaryName.equals(classBinding.binaryName())) {
                     messager.printMessage(
                             Diagnostic.Kind.ERROR,
                             "Class binding " + classBinding.element().getQualifiedName()
@@ -254,7 +239,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
                     continue;
                 }
 
-                ClassBinding target = classesByBinaryName.get(targetBinaryName);
+                BindingModel.ClassBinding target = classesByBinaryName.get(targetBinaryName);
                 if (target == null) {
                     messager.printMessage(
                             Diagnostic.Kind.ERROR,
@@ -265,7 +250,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
                     continue;
                 }
 
-                putMergedEdge(mutableGraph, target, consumer, EdgeKind.EXPLICIT_DEPENDS_ON);
+                putMergedEdge(mutableGraph, target, consumer, BindingModel.EdgeKind.EXPLICIT_DEPENDS_ON);
             }
         }
 
@@ -273,13 +258,13 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
             return;
         }
 
-        ImmutableValueGraph<BindingNode, EdgeKind> graph = ImmutableValueGraph.copyOf(mutableGraph);
+        ImmutableValueGraph<BindingModel.BindingNode, BindingModel.EdgeKind> graph = ImmutableValueGraph.copyOf(mutableGraph);
 
         if (validator.validateClassMapKeys(bindingsByNode, types)) {
             return;
         }
 
-        Optional<ImmutableList<BindingNode>> maybeSorted = validator.sortOrReportCycles(graph);
+        Optional<ImmutableList<BindingModel.BindingNode>> maybeSorted = validator.sortOrReportCycles(graph);
         if (maybeSorted.isEmpty()) {
             return;
         }
@@ -291,7 +276,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
         validator.warnRedundantDependsOn(graph);
         validator.warnDeadBindings(graph);
 
-        ImmutableList<BindingNode> sorted = maybeSorted.get();
+        ImmutableList<BindingModel.BindingNode> sorted = maybeSorted.get();
         List<TypeElement> stereotypeTypes = discoveredBindingAnnotations.keySet().stream()
                 .sorted(Comparator.comparing(type -> type.getQualifiedName().toString()))
                 .toList();
@@ -301,13 +286,13 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
     }
 
     private static void putMergedEdge(
-            MutableValueGraph<BindingNode, EdgeKind> graph,
-            BindingNode source,
-            BindingNode target,
-            EdgeKind kind
+            MutableValueGraph<BindingModel.BindingNode, BindingModel.EdgeKind> graph,
+            BindingModel.BindingNode source,
+            BindingModel.BindingNode target,
+            BindingModel.EdgeKind kind
     ) {
-        Optional<EdgeKind> existing = graph.edgeValue(source, target);
-        EdgeKind merged = existing.isPresent() ? EdgeKind.merge(existing.get(), kind) : kind;
+        Optional<BindingModel.EdgeKind> existing = graph.edgeValue(source, target);
+        BindingModel.EdgeKind merged = existing.isPresent() ? BindingModel.EdgeKind.merge(existing.get(), kind) : kind;
         graph.putEdgeValue(source, target, merged);
     }
 }

@@ -1,21 +1,6 @@
 package com.github.mkram17.bazaarutils.processor.module;
 
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingMeta;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingNode;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.BindingSpec;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassMapBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.CollectionBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.CollectionKind;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.FieldBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.InstanceMethodBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.OptionalBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ParamBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.Phase;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.ResolvedBindingAnnotation;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.SingleBinding;
-import com.github.mkram17.bazaarutils.processor.module.BindingModel.StaticMethodBinding;
 
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -71,14 +56,14 @@ final class BindingExtractor {
 
     /** Erased container type mirrors resolved once per processing run (missing types are omitted/null). */
     record ContainerTypes(
-            Map<CollectionKind, TypeMirror> collectionErasures,
+            Map<BindingModel.CollectionKind, TypeMirror> collectionErasures,
             @Nullable TypeMirror classToInstanceMapErasure,
             @Nullable TypeMirror optionalErasure
     ) {}
 
     ContainerTypes resolveContainerTypes() {
-        Map<CollectionKind, TypeMirror> collectionErasures = new EnumMap<>(CollectionKind.class);
-        for (CollectionKind kind : CollectionKind.values()) {
+        Map<BindingModel.CollectionKind, TypeMirror> collectionErasures = new EnumMap<>(BindingModel.CollectionKind.class);
+        for (BindingModel.CollectionKind kind : BindingModel.CollectionKind.values()) {
             TypeMirror erasure = erasedMirrorOf(kind.fqcn);
             if (erasure != null) {
                 collectionErasures.put(kind, erasure);
@@ -92,7 +77,7 @@ final class BindingExtractor {
         );
     }
 
-    @Nullable BindingSpec resolveStereotypeSpec(TypeElement annType, Set<String> visited, int depth) {
+    BindingModel.@Nullable BindingSpec resolveStereotypeSpec(TypeElement annType, Set<String> visited, int depth) {
         if (depth > MAX_STEREOTYPE_DEPTH || !visited.add(annType.getQualifiedName().toString())) {
             return null;
         }
@@ -104,14 +89,14 @@ final class BindingExtractor {
 
             String metaFqcn = metaType.getQualifiedName().toString();
             if (BindingModel.BINDING_ANNOTATION.equals(metaFqcn)) {
-                return applyMirrorOverrides(BindingSpec.DEFAULTS, mirror, true);
+                return applyMirrorOverrides(BindingModel.BindingSpec.DEFAULTS, mirror, true);
             }
 
             if (metaFqcn.startsWith("java.lang.annotation.")) {
                 continue;
             }
 
-            BindingSpec parentSpec = resolveStereotypeSpec(metaType, visited, depth + 1);
+            BindingModel.BindingSpec parentSpec = resolveStereotypeSpec(metaType, visited, depth + 1);
             if (parentSpec != null) {
                 return applyMirrorOverrides(parentSpec, mirror, false);
             }
@@ -120,21 +105,21 @@ final class BindingExtractor {
         return null;
     }
 
-    @Nullable ResolvedBindingAnnotation resolveElementBinding(
+    BindingModel.@Nullable ResolvedBindingAnnotation resolveElementBinding(
             Element target,
-            Map<TypeElement, BindingSpec> discoveredBindingAnnotations
+            Map<TypeElement, BindingModel.BindingSpec> discoveredBindingAnnotations
     ) {
-        List<ResolvedBindingAnnotation> matches = new ArrayList<>();
+        List<BindingModel.ResolvedBindingAnnotation> matches = new ArrayList<>();
         for (AnnotationMirror mirror : target.getAnnotationMirrors()) {
             if (!(mirror.getAnnotationType().asElement() instanceof TypeElement annType)) {
                 continue;
             }
 
-            BindingSpec metaSpec = discoveredBindingAnnotations.get(annType);
+            BindingModel.BindingSpec metaSpec = discoveredBindingAnnotations.get(annType);
             if (metaSpec != null) {
                 boolean isDirectBinding = annType.getQualifiedName().contentEquals(BindingModel.BINDING_ANNOTATION);
-                BindingSpec effective = applyMirrorOverrides(metaSpec, mirror, isDirectBinding);
-                matches.add(new ResolvedBindingAnnotation(mirror, effective));
+                BindingModel.BindingSpec effective = applyMirrorOverrides(metaSpec, mirror, isDirectBinding);
+                matches.add(new BindingModel.ResolvedBindingAnnotation(mirror, effective));
             }
         }
 
@@ -158,7 +143,7 @@ final class BindingExtractor {
         return matches.getFirst();
     }
 
-    @Nullable BindingNode extractNode(Element target, ResolvedBindingAnnotation resolved) {
+    BindingModel.@Nullable BindingNode extractNode(Element target, BindingModel.ResolvedBindingAnnotation resolved) {
         String stereotypeName = resolveStereotypeName(resolved.mirror());
         return switch (target.getKind()) {
             case CLASS, RECORD -> validateClassBinding((TypeElement) target, resolved.spec(), stereotypeName);
@@ -175,10 +160,10 @@ final class BindingExtractor {
         };
     }
 
-    @Nullable ParamBinding resolveParameter(
-            BindingNode consumer,
+    BindingModel.@Nullable ParamBinding resolveParameter(
+            BindingModel.BindingNode consumer,
             VariableElement param,
-            List<BindingNode> allNodes,
+            List<BindingModel.BindingNode> allNodes,
             ContainerTypes containers
     ) {
         TypeMirror paramType = param.asType();
@@ -208,12 +193,12 @@ final class BindingExtractor {
         return resolveSingleParameter(consumer, param, paramType, allNodes);
     }
 
-    private @Nullable CollectionBinding resolveCollectionParameter(
-            BindingNode consumer,
+    private BindingModel.@Nullable CollectionBinding resolveCollectionParameter(
+            BindingModel.BindingNode consumer,
             VariableElement param,
             TypeMirror paramType,
-            CollectionKind kind,
-            List<BindingNode> allNodes
+            BindingModel.CollectionKind kind,
+            List<BindingModel.BindingNode> allNodes
     ) {
         String simpleName = simpleNameOf(kind.fqcn);
         if (!(paramType instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
@@ -248,20 +233,20 @@ final class BindingExtractor {
             return null;
         }
 
-        List<BindingNode> matches = allNodes.stream()
+        List<BindingModel.BindingNode> matches = allNodes.stream()
                 .filter(candidate -> !candidate.equals(consumer))
                 .filter(candidate -> matchesDependencyType(candidate.providedType(), elementType))
                 .sorted(BindingModel.COLLECTION_INJECTION_ORDER)
                 .toList();
 
-        return new CollectionBinding(kind, elementType, matches);
+        return new BindingModel.CollectionBinding(kind, elementType, matches);
     }
 
-    private @Nullable ClassMapBinding resolveClassMapParameter(
-            BindingNode consumer,
+    private BindingModel.@Nullable ClassMapBinding resolveClassMapParameter(
+            BindingModel.BindingNode consumer,
             VariableElement param,
             TypeMirror paramType,
-            List<BindingNode> allNodes
+            List<BindingModel.BindingNode> allNodes
     ) {
         if (!(paramType instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
             messager.printMessage(
@@ -282,20 +267,20 @@ final class BindingExtractor {
             return null;
         }
 
-        List<BindingNode> matches = allNodes.stream()
+        List<BindingModel.BindingNode> matches = allNodes.stream()
                 .filter(candidate -> !candidate.equals(consumer))
                 .filter(candidate -> matchesDependencyType(candidate.providedType(), baseType))
                 .sorted(BindingModel.COLLECTION_INJECTION_ORDER)
                 .toList();
 
-        return new ClassMapBinding(baseType, matches);
+        return new BindingModel.ClassMapBinding(baseType, matches);
     }
 
-    private @Nullable OptionalBinding resolveOptionalParameter(
-            BindingNode consumer,
+    private BindingModel.@Nullable OptionalBinding resolveOptionalParameter(
+            BindingModel.BindingNode consumer,
             VariableElement param,
             TypeMirror paramType,
-            List<BindingNode> allNodes
+            List<BindingModel.BindingNode> allNodes
     ) {
         if (!(paramType instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
             messager.printMessage(
@@ -316,19 +301,19 @@ final class BindingExtractor {
             return null;
         }
 
-        List<BindingNode> matches = allNodes.stream()
+        List<BindingModel.BindingNode> matches = allNodes.stream()
                 .filter(candidate -> !candidate.equals(consumer))
                 .filter(candidate -> matchesDependencyType(candidate.providedType(), targetType))
                 .sorted(BindingModel.COLLECTION_INJECTION_ORDER)
                 .toList();
 
         if (matches.isEmpty()) {
-            return new OptionalBinding(targetType, null);
+            return new BindingModel.OptionalBinding(targetType, null);
         }
 
         if (matches.size() > 1) {
             String candidates = matches.stream()
-                    .map(BindingNode::id)
+                    .map(BindingModel.BindingNode::id)
                     .sorted()
                     .reduce((first, second) -> first + ", " + second)
                     .orElse("");
@@ -342,16 +327,16 @@ final class BindingExtractor {
             return null;
         }
 
-        return new OptionalBinding(targetType, matches.getFirst());
+        return new BindingModel.OptionalBinding(targetType, matches.getFirst());
     }
 
-    private @Nullable SingleBinding resolveSingleParameter(
-            BindingNode consumer,
+    private BindingModel.@Nullable SingleBinding resolveSingleParameter(
+            BindingModel.BindingNode consumer,
             VariableElement param,
             TypeMirror paramType,
-            List<BindingNode> allNodes
+            List<BindingModel.BindingNode> allNodes
     ) {
-        List<BindingNode> matches = allNodes.stream()
+        List<BindingModel.BindingNode> matches = allNodes.stream()
                 .filter(candidate -> matchesDependencyType(candidate.providedType(), paramType))
                 .toList();
 
@@ -366,7 +351,7 @@ final class BindingExtractor {
 
         if (matches.size() > 1) {
             String candidates = matches.stream()
-                    .map(BindingNode::id)
+                    .map(BindingModel.BindingNode::id)
                     .sorted()
                     .reduce((first, second) -> first + ", " + second)
                     .orElse("");
@@ -380,11 +365,11 @@ final class BindingExtractor {
             return null;
         }
 
-        return new SingleBinding(matches.getFirst());
+        return new BindingModel.SingleBinding(matches.getFirst());
     }
 
-    private BindingSpec applyMirrorOverrides(BindingSpec base, AnnotationMirror mirror, boolean includeContract) {
-        Phase phase = base.phase();
+    private BindingModel.BindingSpec applyMirrorOverrides(BindingModel.BindingSpec base, AnnotationMirror mirror, boolean includeContract) {
+        BindingModel.Phase phase = base.phase();
         int priority = base.priority();
         List<String> dependsOnBinaryNames = base.dependsOnBinaryNames();
         String contractFqcn = base.contractFqcn();
@@ -397,7 +382,7 @@ final class BindingExtractor {
                     if (value instanceof VariableElement enumConst
                             && enumConst.getEnclosingElement() instanceof TypeElement enumType
                             && enumType.getQualifiedName().contentEquals(BindingModel.INIT_PHASE_ENUM)) {
-                        Phase parsed = Phase.parse(enumConst.getSimpleName().toString());
+                        BindingModel.Phase parsed = BindingModel.Phase.parse(enumConst.getSimpleName().toString());
                         if (parsed != null) {
                             phase = parsed;
                         } else {
@@ -438,10 +423,10 @@ final class BindingExtractor {
             }
         }
 
-        return new BindingSpec(phase, priority, dependsOnBinaryNames, contractFqcn);
+        return new BindingModel.BindingSpec(phase, priority, dependsOnBinaryNames, contractFqcn);
     }
 
-    private @Nullable ClassBinding validateClassBinding(TypeElement typeElement, BindingSpec spec, @Nullable String stereotypeName) {
+    private BindingModel.@Nullable ClassBinding validateClassBinding(TypeElement typeElement, BindingModel.BindingSpec spec, @Nullable String stereotypeName) {
         if (typeElement.getModifiers().contains(Modifier.ABSTRACT)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "@BazaarUtilsBinding class requires a concrete class", typeElement);
             return null;
@@ -521,7 +506,7 @@ final class BindingExtractor {
         }
 
         String binaryName = elements.getBinaryName(typeElement).toString();
-        BindingMeta meta = new BindingMeta(
+        BindingModel.BindingMeta meta = new BindingModel.BindingMeta(
                 spec.phase(),
                 spec.priority(),
                 spec.dependsOnBinaryNames(),
@@ -530,10 +515,10 @@ final class BindingExtractor {
                 stereotypeName
         );
 
-        return new ClassBinding(binaryName, binaryName, typeElement, typeElement.asType(), ctor, meta);
+        return new BindingModel.ClassBinding(binaryName, binaryName, typeElement, typeElement.asType(), ctor, meta);
     }
 
-    private @Nullable FieldBinding validateFieldBinding(VariableElement field, BindingSpec spec, @Nullable String stereotypeName) {
+    private BindingModel.@Nullable FieldBinding validateFieldBinding(VariableElement field, BindingModel.BindingSpec spec, @Nullable String stereotypeName) {
         if (!AptUtils.isPublicStaticFinal(field)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Field binding " + field.getSimpleName() + " must be public static final", field);
             return null;
@@ -564,7 +549,7 @@ final class BindingExtractor {
 
         String ownerBinary = elements.getBinaryName(enclosing).toString();
         String fieldName = field.getSimpleName().toString();
-        BindingMeta meta = new BindingMeta(
+        BindingModel.BindingMeta meta = new BindingModel.BindingMeta(
                 spec.phase(),
                 spec.priority(),
                 spec.dependsOnBinaryNames(),
@@ -573,10 +558,10 @@ final class BindingExtractor {
                 stereotypeName
         );
 
-        return new FieldBinding(ownerBinary + "#" + fieldName, enclosing, fieldName, field, fieldType, meta);
+        return new BindingModel.FieldBinding(ownerBinary + "#" + fieldName, enclosing, fieldName, field, fieldType, meta);
     }
 
-    private @Nullable BindingNode validateMethodBinding(ExecutableElement method, BindingSpec spec, @Nullable String stereotypeName) {
+    private BindingModel.@Nullable BindingNode validateMethodBinding(ExecutableElement method, BindingModel.BindingSpec spec, @Nullable String stereotypeName) {
         Set<Modifier> mods = method.getModifiers();
         if (!mods.contains(Modifier.PUBLIC)) {
             messager.printMessage(Diagnostic.Kind.ERROR, "Method binding " + method.getSimpleName() + " must be public", method);
@@ -626,7 +611,7 @@ final class BindingExtractor {
                 .reduce((first, second) -> first + "," + second)
                 .orElse("");
         String id = ownerBinary + "#" + methodName + "(" + paramSig + ")";
-        BindingMeta meta = new BindingMeta(
+        BindingModel.BindingMeta meta = new BindingModel.BindingMeta(
                 spec.phase(),
                 spec.priority(),
                 spec.dependsOnBinaryNames(),
@@ -636,10 +621,10 @@ final class BindingExtractor {
         );
 
         if (mods.contains(Modifier.STATIC)) {
-            return new StaticMethodBinding(id, enclosing, methodName, method, returnType, meta);
+            return new BindingModel.StaticMethodBinding(id, enclosing, methodName, method, returnType, meta);
         }
 
-        return new InstanceMethodBinding(id, ownerBinary, enclosing, methodName, method, returnType, meta);
+        return new BindingModel.InstanceMethodBinding(id, ownerBinary, enclosing, methodName, method, returnType, meta);
     }
 
     private @Nullable TypeMirror erasedMirrorOf(String fqcn) {

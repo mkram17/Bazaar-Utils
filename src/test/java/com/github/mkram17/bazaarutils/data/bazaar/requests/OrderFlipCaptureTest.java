@@ -8,7 +8,7 @@ import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAcc
 import com.github.mkram17.bazaarutils.testsupport.assertions.OrderAssertions;
 import com.github.mkram17.bazaarutils.testsupport.data.HandledOrderApiFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedFlipPrice;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 
@@ -55,7 +55,7 @@ class OrderFlipCaptureTest extends OrderCaptureTestBase {
                     OrderRequest.Flip.class);
             assertEquals(flippableBuy.id(), flip.target().id());
             assertFalse(flip.expectsRejection());
-            ParsedFlipPrice.Valid validPrice = assertInstanceOf(ParsedFlipPrice.Valid.class, flip.priceInput());
+            TransactionConfirmationParser.ParsedFlipPrice.Valid validPrice = assertInstanceOf(TransactionConfirmationParser.ParsedFlipPrice.Valid.class, flip.priceInput());
             assertEquals(25.5, validPrice.price());
         }
 
@@ -74,7 +74,7 @@ class OrderFlipCaptureTest extends OrderCaptureTestBase {
                     outbox.pending(activeProfile()),
                     OrderRequest.Flip.class);
             assertTrue(flip.expectsRejection());
-            assertInstanceOf(ParsedFlipPrice.Malformed.class, flip.priceInput());
+            assertInstanceOf(TransactionConfirmationParser.ParsedFlipPrice.Malformed.class, flip.priceInput());
         }
     }
 
