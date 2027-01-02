@@ -5,11 +5,15 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * Composable invalidation stamp captured on cache miss and checked with zero allocation
+ * Composable pull-only invalidation stamp captured on cache miss and checked with zero allocation
  * on cache hits.
+ *
+ * <p>Strictly pull-based for hot-loop render memoization; retained UI reconciliation runs on
+ * {@code BazaarUtils.EVENT_BUS} and direct {@code refresh(...)} calls instead.
  */
 @NullMarked
 public interface Generation {
@@ -46,7 +50,21 @@ public interface Generation {
 
             @Override
             public boolean isCurrent(@Nullable Object captured) {
-                return captured instanceof Boolean value && value.booleanValue() == source.getAsBoolean();
+                return captured instanceof Boolean value && value == source.getAsBoolean();
+            }
+        };
+    }
+
+    static Generation of(LongSupplier source) {
+        return new Generation() {
+            @Override
+            public Object capture() {
+                return source.getAsLong();
+            }
+
+            @Override
+            public boolean isCurrent(@Nullable Object captured) {
+                return captured instanceof Long value && value == source.getAsLong();
             }
         };
     }
@@ -85,6 +103,10 @@ public interface Generation {
     }
 
     default Generation and(BooleanSupplier other) {
+        return and(of(other));
+    }
+
+    default Generation and(LongSupplier other) {
         return and(of(other));
     }
 
@@ -159,11 +181,13 @@ final class CompositeGeneration implements Generation {
         if (!(captured instanceof Object[] stamps) || stamps.length != parts.length) {
             return false;
         }
+
         for (int i = 0; i < parts.length; i++) {
             if (!parts[i].isCurrent(stamps[i])) {
                 return false;
             }
         }
+
         return true;
     }
 }
