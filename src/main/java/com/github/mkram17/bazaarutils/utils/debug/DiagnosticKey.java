@@ -26,14 +26,6 @@ import java.util.Set;
  */
 @NullMarked
 public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.Of {
-    CharMatcher SAFE_FILENAME_CHARS = CharMatcher.inRange('a', 'z')
-            .or(CharMatcher.inRange('0', '9'))
-            .or(CharMatcher.anyOf("._-"));
-    CharMatcher UNSAFE_FILENAME_CHARS = SAFE_FILENAME_CHARS.negate();
-    CharMatcher DASH = CharMatcher.is('-');
-    Joiner COLON_JOINER = Joiner.on(':');
-    Joiner DASH_JOINER = Joiner.on('-');
-
     Of<Role.Dump> BUNDLE = dump("bundle");
 
     Identifier id();
@@ -67,20 +59,24 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
         segments.add(base);
         for (String part : parts) {
             String clean = sanitizeSegment(part, "");
+
             if (!clean.isEmpty()) {
                 segments.add(clean);
             }
         }
-        return ensurePortable(DASH_JOINER.join(segments));
+
+        return ensurePortable(DiagnosticKeyFormat.DASH_JOINER.join(segments));
     }
 
     /** Stable logical key used for display labels and persisted summaries (preserves foreign namespaces). */
     default String throttleKey() {
         String base = id().getNamespace().equals(BazaarUtils.MOD_ID) ? id().getPath() : id().toString();
+
         List<String> parts = qualifiers();
+
         return parts.isEmpty()
                 ? base
-                : base + ":" + COLON_JOINER.join(parts);
+                : base + ":" + DiagnosticKeyFormat.COLON_JOINER.join(parts);
     }
 
     @Override
@@ -95,32 +91,36 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
     DiagnosticKey qualified(Path path);
 
     static Of<Role.Dump> dump(Identifier id) {
-        return new Simple<>(id);
+        return new SimpleDiagnosticKey<>(id);
     }
 
     static Of<Role.Dump> dump(String path) {
-        return new Simple<>(Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, path));
+        return new SimpleDiagnosticKey<>(Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, path));
     }
 
     static Of<Role.Persisted> persisted(String stem) {
-        return new Simple<>(Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, stem));
+        return new SimpleDiagnosticKey<>(Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, stem));
     }
 
     /** Validates non-empty paths without leading, trailing, or consecutive slashes (single-segment allowed). */
     static Identifier validatePath(Identifier id) {
         String path = id.getPath();
+
         if (path.isEmpty() || path.startsWith("/") || path.endsWith("/") || path.contains("//")) {
             throw new IllegalArgumentException("Invalid diagnostic key path: " + id);
         }
+
         return id;
     }
 
     /** Validates structured {@code <group>/<leaf>} paths (at least one slash, no empty segments). */
     static Identifier validateNamespacedPath(Identifier id) {
         validatePath(id);
+
         if (id.getPath().indexOf('/') <= 0) {
             throw new IllegalArgumentException("Diagnostic key path must contain '<group>/<leaf>': " + id);
         }
+
         return id;
     }
 
@@ -128,8 +128,10 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
         if (raw == null || raw.isBlank()) {
             return fallback;
         }
-        String collapsed = UNSAFE_FILENAME_CHARS.collapseFrom(raw.toLowerCase(Locale.ROOT), '-');
-        String trimmed = DASH.trimFrom(collapsed);
+
+        String collapsed = DiagnosticKeyFormat.UNSAFE_FILENAME_CHARS.collapseFrom(raw.toLowerCase(Locale.ROOT), '-');
+        String trimmed = DiagnosticKeyFormat.DASH.trimFrom(collapsed);
+
         return trimmed.isEmpty() ? fallback : trimmed;
     }
 
@@ -139,12 +141,15 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
 
     private static List<String> cleanQualifiers(String... parts) {
         List<String> cleaned = new ArrayList<>(parts.length);
+
         for (String part : parts) {
             String trimmed = part.trim();
+
             if (!trimmed.isEmpty()) {
                 cleaned.add(trimmed);
             }
         }
+
         return cleaned;
     }
 
@@ -161,8 +166,8 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
     sealed interface Of<R extends Role> extends DiagnosticKey
             permits DebugDumpTopic,
                     ErrorSource,
-                    Simple,
-                    Qualified {
+                    SimpleDiagnosticKey,
+                    QualifiedDiagnosticKey {
         @Override
         default Of<R> qualified(String... parts) {
             List<String> cleaned = cleanQualifiers(parts);
@@ -170,10 +175,11 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
                 return this;
             }
 
-            if (this instanceof Qualified<R, ?> existing) {
+            if (this instanceof QualifiedDiagnosticKey<R, ?> existing) {
                 return existing.append(cleaned);
             }
-            return new Qualified<>(this, cleaned);
+
+            return new QualifiedDiagnosticKey<>(this, cleaned);
         }
 
         @Override
@@ -186,54 +192,73 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
             return qualified(path.toString().replace('\\', '/'));
         }
     }
+}
 
-    // ── Value Implementations ─────────────────────────────────────────────────
+@NullMarked
+final class DiagnosticKeyFormat {
+    static final CharMatcher SAFE_FILENAME_CHARS = CharMatcher.inRange('a', 'z')
+            .or(CharMatcher.inRange('0', '9'))
+            .or(CharMatcher.anyOf("._-"));
 
-    record Simple<R extends Role>(Identifier id) implements Of<R> {
-        public Simple {
-            validatePath(id);
-        }
+    static final CharMatcher UNSAFE_FILENAME_CHARS = SAFE_FILENAME_CHARS.negate();
 
-        @Override
-        public String toString() {
-            return throttleKey();
+    static final CharMatcher DASH = CharMatcher.is('-');
+    static final Joiner COLON_JOINER = Joiner.on(':');
+    static final Joiner DASH_JOINER = Joiner.on('-');
+
+    private DiagnosticKeyFormat() {}
+}
+
+@NullMarked
+record SimpleDiagnosticKey<R extends DiagnosticKey.Role>(Identifier id) implements DiagnosticKey.Of<R> {
+    SimpleDiagnosticKey {
+        DiagnosticKey.validatePath(id);
+    }
+
+    @Override
+    public String toString() {
+        return throttleKey();
+    }
+}
+
+@NullMarked
+record QualifiedDiagnosticKey<R extends DiagnosticKey.Role, B extends DiagnosticKey.Of<R>>(
+        B base,
+        List<String> qualifiers
+) implements DiagnosticKey.Of<R> {
+    QualifiedDiagnosticKey {
+        qualifiers = List.copyOf(qualifiers);
+
+        if (qualifiers.isEmpty()) {
+            throw new IllegalArgumentException("DiagnosticKey qualifiers must not be empty");
         }
     }
 
-    record Qualified<R extends Role, B extends Of<R>>(
-            B base,
-            List<String> qualifiers
-    ) implements Of<R> {
-        public Qualified {
-            qualifiers = List.copyOf(qualifiers);
-            if (qualifiers.isEmpty()) {
-                throw new IllegalArgumentException("DiagnosticKey qualifiers must not be empty");
-            }
+    QualifiedDiagnosticKey<R, B> append(List<String> extra) {
+        if (extra.isEmpty()) {
+            return this;
         }
 
-        Qualified<R, B> append(List<String> extra) {
-            if (extra.isEmpty()) {
-                return this;
-            }
-            List<String> combined = new ArrayList<>(qualifiers.size() + extra.size());
-            combined.addAll(qualifiers);
-            combined.addAll(extra);
-            return new Qualified<>(base, combined);
-        }
+        List<String> combined = new ArrayList<>(qualifiers.size() + extra.size());
 
-        @Override
-        public Identifier id() {
-            return base.id();
-        }
+        combined.addAll(qualifiers);
+        combined.addAll(extra);
 
-        @Override
-        public Set<Identifier> defaultTopics() {
-            return base.defaultTopics();
-        }
+        return new QualifiedDiagnosticKey<>(base, combined);
+    }
 
-        @Override
-        public String toString() {
-            return throttleKey();
-        }
+    @Override
+    public Identifier id() {
+        return base.id();
+    }
+
+    @Override
+    public Set<Identifier> defaultTopics() {
+        return base.defaultTopics();
+    }
+
+    @Override
+    public String toString() {
+        return throttleKey();
     }
 }

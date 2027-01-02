@@ -22,11 +22,11 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.resources.Identifier;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenKeyPressedEvent;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -47,6 +47,7 @@ import java.util.TreeMap;
 @BazaarUtilsModule
 public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, ErrorReport.TopicResolver {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DebugDumps.class);
+
     private static final Set<Identifier> RESERVED_IDS = Set.of(
             DiagnosticKey.BUNDLE.id(),
             Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "copy")
@@ -63,6 +64,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
     @Override
     public void onModuleInit() {
         ErrorReport.setDefaultResolver(this);
+
         validate(DeveloperTools.IS_DEV);
     }
 
@@ -106,6 +108,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         for (DebugDumpEntry.KeyedScreen<?> keyed : index.keyedScreens()) {
             if (tryExportSnapshot(keyed, currentScreen.get())) {
                 event.cancel();
+
                 return;
             }
         }
@@ -120,6 +123,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         if (!export.screenMatcher().matches(currentScreen)) return false;
 
         exportSnapshot(keyed, export);
+
         return true;
     }
 
@@ -131,13 +135,16 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         Optional<S> activeSnapshot = keyed.activeSnapshot().get();
         if (activeSnapshot.isEmpty()) {
             PlayerChat.warn("No active " + topic.leaf() + " screen snapshot is loaded yet.");
+
             return;
         }
 
         try {
-            String prettyJson = JsonIO.encodePretty(export.codec(), activeSnapshot.get());
             String label = topic.key() + " JSON snapshot";
+            String prettyJson = JsonIO.encodePretty(export.codec(), activeSnapshot.get());
+
             CapturedDump stored = SessionDumpStorage.storeSnapshot(topic, label, prettyJson);
+
             ClipboardIO.copyWithFeedback(stored.filePath(), prettyJson, label);
         } catch (Exception exception) {
             PlayerChat.error(
@@ -157,6 +164,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
                 return Optional.of(keyed.topic().commandPath() + " " + screenId);
             }
         }
+
         return Optional.empty();
     }
 
@@ -207,14 +215,17 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         if (group == null || group.bundledEntries().isEmpty()) {
             return Optional.empty();
         }
+
         if (group.bundledEntries().size() == 1) {
             DebugDumpEntry single = group.bundledEntries().getFirst();
+
             return Optional.of(new ResolvedDump(single.topic(), build(single)));
         }
 
         List<DebugDocument> documents = group.bundledEntries().stream()
                 .map(this::build)
                 .toList();
+
         return Optional.of(new ResolvedDump(group.key(), DebugDocument.bundle(group.documentTitle(), documents)));
     }
 
@@ -226,11 +237,9 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
 
     public DebugDocument build(DebugDumpEntry entry) {
         return switch (entry) {
-            case DebugDumpEntry.Live(_, var title, var writer, _) -> {
-                DebugBuilder builder = new DebugBuilder(title);
-                writer.writeDebug(builder, this);
-                yield builder.toDocument();
-            }
+            case DebugDumpEntry.Live(_, var title, var writer, _) ->
+                    DebugBuilder.build(title, builder -> writer.writeDebug(builder, this));
+
             case DebugDumpEntry.KeyedScreen<?> keyed -> buildLatestKeyed(keyed);
         };
     }
@@ -259,7 +268,9 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
 
     public void send(DiagnosticKey.Of<DiagnosticKey.Role.Dump> key, DebugDocument document) {
         String markdown = document.toFencedMarkdown();
+
         CapturedDump stored = SessionDumpStorage.storeDebug(key, document.title(), markdown);
+
         PlayerChat.info(document.toChatComponent(stored.id()));
     }
 
@@ -308,10 +319,12 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         Optional<String> contentOpt = readCapturedDump(entry);
         if (contentOpt.isEmpty()) {
             PlayerChat.warn("Captured dump '" + entry.id() + "' could not be read from disk.");
+
             return;
         }
 
         String label = entry.kind().label() + " " + entry.id();
+
         ClipboardIO.copyWithFeedback(entry.filePath(), contentOpt.get(), label);
     }
 
@@ -396,15 +409,19 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
 
     private static String humanizeGroupTitle(Identifier groupId) {
         String[] parts = groupId.getPath().split("[/_-]+");
+
         StringBuilder builder = new StringBuilder();
         for (String part : parts) {
             if (part.isEmpty()) continue;
             if (!builder.isEmpty()) builder.append(' ');
+
             builder.append(Character.toUpperCase(part.charAt(0)));
+
             if (part.length() > 1) {
                 builder.append(part.substring(1).toLowerCase(Locale.ROOT));
             }
         }
+
         return builder.isEmpty() ? groupId.getPath() : builder.toString();
     }
 
@@ -436,13 +453,9 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             return buildLatestKeyed(keyed);
         }
 
-        Optional<S> activeMatch = keyed.activeSnapshot().get()
-                .filter(snapshot -> screenId.equals(snapshot.screenId()));
-        if (activeMatch.isPresent()) {
-            return buildKeyedSnapshot(keyed, activeMatch.get(), "[" + screenId + "]");
-        }
-
-        return keyed.history().find(screenId)
+        return keyed.activeSnapshot().get()
+                .filter(snapshot -> screenId.equals(snapshot.screenId()))
+                .or(() -> keyed.history().find(screenId))
                 .map(snapshot -> buildKeyedSnapshot(keyed, snapshot, "[" + screenId + "]"))
                 .orElseGet(() -> DebugBuilder.build(
                         keyed.title() + " [" + screenId + "]",
@@ -455,10 +468,11 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             S snapshot,
             String subtitle
     ) {
-        DebugBuilder builder = new DebugBuilder(keyed.title());
-        snapshot.writeDebug(builder);
-        builder.subtitle(subtitle);
-        return builder.toDocument();
+        return DebugBuilder.build(keyed.title(), builder -> {
+            snapshot.writeDebug(builder);
+
+            builder.subtitle(subtitle);
+        });
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────────

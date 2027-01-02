@@ -106,7 +106,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
 
     public static void removeOldEntries() {
         BazaarLimitsStorage.INSTANCE.edit(limits ->
-                limits.removeIf(entry -> entry.time().isBefore(TimeUtil.LAST_BAZAAR_LIMIT_RESET_TIME))
+                limits.removeIf(entry -> entry.time().isBefore(TimeUtil.lastBazaarLimitReset()))
         );
     }
 

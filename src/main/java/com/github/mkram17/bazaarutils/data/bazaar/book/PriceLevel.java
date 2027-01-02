@@ -226,12 +226,16 @@ public record PriceLevel<O extends BazaarDataOrigin>(
 
     /** Active comparison basis for market-to-market level equality ({@link #agreesWith}, {@link #sameTradableState}). */
     public static Basis equalityBasis() {
-        return EQUALITY_BASIS.get();
+        Basis selected = EQUALITY_BASIS.get();
+
+        return selected != null ? selected : Basis.VOLUME_AND_COUNT;
     }
 
     /** Active comparison basis for market-to-own ownership and exclusivity ({@link #isExclusivelyOccupiedBy}). */
     public static Basis ownershipBasis() {
-        return OWNERSHIP_BASIS.get();
+        Basis selected = OWNERSHIP_BASIS.get();
+
+        return selected != null ? selected : Basis.VOLUME_AND_COUNT;
     }
 
     /** Aggregate {@code (totalVolume, orderCount)} carried by this level. */

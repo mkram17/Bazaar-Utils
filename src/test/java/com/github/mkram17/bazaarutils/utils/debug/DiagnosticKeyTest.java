@@ -44,7 +44,7 @@ class DiagnosticKeyTest {
             assertEquals("storage-profile-save-orders-apple", chained.fileStem());
             assertEquals("storage/profile/save:orders:Apple", chained.throttleKey());
 
-            DiagnosticKey.Qualified<?, ?> qualifiedBase = assertInstanceOf(DiagnosticKey.Qualified.class, chained);
+            QualifiedDiagnosticKey<?, ?> qualifiedBase = assertInstanceOf(QualifiedDiagnosticKey.class, chained);
             assertSame(profileSave, qualifiedBase.base());
 
             ErrorSource storageSave = ErrorSource.of("storage/data/save");

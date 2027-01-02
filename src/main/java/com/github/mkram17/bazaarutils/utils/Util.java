@@ -4,6 +4,7 @@ import com.google.common.math.DoubleMath;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 @NullMarked
@@ -54,6 +55,6 @@ public final class Util {
     }
 
     public static String getPrettyString(double num) {
-        return String.format("%,.1f", num);
+        return String.format(Locale.US, "%,.1f", num);
     }
 }

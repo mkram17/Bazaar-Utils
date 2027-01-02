@@ -10,7 +10,6 @@ import org.jspecify.annotations.NullMarked;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -19,12 +18,10 @@ import java.time.format.DateTimeFormatter;
 @NullMarked
 public final class TimeUtil {
     @Getter
-    private static volatile ZonedDateTime modInitTime;
+    private static volatile ZonedDateTime modInitTime = ZonedDateTime.now(ZoneOffset.UTC);
 
     @Getter
     private static volatile long modInitEpochMs;
-
-    public static final ZonedDateTime LAST_BAZAAR_LIMIT_RESET_TIME = ZonedDateTime.of(LocalDate.now(ZoneOffset.UTC), LocalTime.MIDNIGHT, ZoneOffset.UTC);
 
     private static final DateTimeFormatter LOCAL_TIME_FORMAT =
             DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
@@ -82,13 +79,25 @@ public final class TimeUtil {
         return () -> formatTimestampWithAge(epochMs);
     }
 
+    public static ZonedDateTime lastBazaarLimitReset() {
+        return lastBazaarLimitReset(Instant.now());
+    }
+
+    public static ZonedDateTime lastBazaarLimitReset(Instant now) {
+        return LocalDate.ofInstant(now, ZoneOffset.UTC).atStartOfDay(ZoneOffset.UTC);
+    }
+
     public static ZonedDateTime getNextBazaarLimitReset() {
-        return LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC);
+        return getNextBazaarLimitReset(Instant.now());
+    }
+
+    public static ZonedDateTime getNextBazaarLimitReset(Instant now) {
+        return LocalDate.ofInstant(now, ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC);
     }
 
     public static long getTimeToBazaarLimitReset() {
-        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+        Instant now = Instant.now();
 
-        return Duration.between(now, getNextBazaarLimitReset()).toSeconds();
+        return Duration.between(now, getNextBazaarLimitReset(now)).toSeconds();
     }
 }

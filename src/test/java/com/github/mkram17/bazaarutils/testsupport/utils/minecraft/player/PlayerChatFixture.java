@@ -77,6 +77,10 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
         return List.copyOf(infoMessages);
     }
 
+    public @NotNull List<WarnCall> warnMessages() {
+        return List.copyOf(warnMessages);
+    }
+
     public @NotNull List<ThrottledWarnCall> throttledWarnings() {
         return List.copyOf(throttledWarnings);
     }

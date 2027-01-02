@@ -64,25 +64,33 @@ public enum NumberScale {
     }
 
     public static NumberScale forMagnitude(double value) {
-        if (value >= BILLION.divisor) return BILLION;
-        if (value >= MILLION.divisor) return MILLION;
+        double magnitude = Math.abs(value);
+        if (magnitude >= BILLION.divisor) return BILLION;
+        if (magnitude >= MILLION.divisor) return MILLION;
         return THOUSAND;
     }
 
     /**
      * Formats {@code count} as an integer-truncated lowercase {@code k/m/b} label when at or above
-     * {@link #THOUSAND}, or its exact decimal string below that threshold (e.g. {@code 1_500 -> "1k"}).
+     * {@link #THOUSAND} in magnitude, or its exact decimal string below that threshold
+     * (e.g. {@code 1_500 -> "1k"}, {@code -1_500 -> "-1k"}).
      */
     public static String formatCompact(long count) {
-        if (count < THOUSAND.divisor) return Long.toString(count);
+        if (count == Long.MIN_VALUE) {
+            return Long.toString(count / BILLION.divisor) + BILLION.lowerSuffix();
+        }
 
-        NumberScale scale = forMagnitude(count);
+        long magnitude = Math.abs(count);
+        if (magnitude < THOUSAND.divisor) return Long.toString(count);
+
+        NumberScale scale = forMagnitude(magnitude);
+
         return Long.toString(count / scale.divisor) + scale.lowerSuffix();
     }
 
     /**
      * Formats {@code exactValue} with fixed decimal places and an explicit minimum scale
-     * (e.g. {@code "15.00B"}, {@code "0.50M"}).
+     * (e.g. {@code "15.00B"}, {@code "0.50M"}, {@code "-1.00M"}).
      */
     public static String formatFixed(double exactValue, int decimals, NumberScale minScale) {
         if (!Double.isFinite(exactValue)) return Double.toString(exactValue);
@@ -91,7 +99,7 @@ public enum NumberScale {
         BigDecimal rounded = scaledDecimal(exactValue, scale, decimals);
 
         NumberScale promoted = scale.next();
-        if (promoted != null && rounded.compareTo(ROLLOVER_LIMIT) >= 0) {
+        if (promoted != null && rounded.abs().compareTo(ROLLOVER_LIMIT) >= 0) {
             scale = promoted;
             rounded = scaledDecimal(exactValue, scale, decimals);
         }
