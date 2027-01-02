@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
-import com.github.mkram17.bazaarutils.data.bazaar.DataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.FillInference;
@@ -21,7 +20,7 @@ import org.jspecify.annotations.NullMarked;
 import java.util.List;
 
 @NullMarked
-@DataSource
+@BazaarDataSource.Source
 public final class InstantDealDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(InstantDealDataSource.class);
 

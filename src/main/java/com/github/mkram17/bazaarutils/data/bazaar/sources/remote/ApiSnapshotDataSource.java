@@ -3,7 +3,6 @@ package com.github.mkram17.bazaarutils.data.bazaar.sources.remote;
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
-import com.github.mkram17.bazaarutils.data.bazaar.DataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.FillInference;
@@ -20,7 +19,7 @@ import org.jspecify.annotations.NullMarked;
 import java.util.*;
 
 @NullMarked
-@DataSource
+@BazaarDataSource.Source
 public final class ApiSnapshotDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ApiSnapshotDataSource.class);
 

@@ -13,7 +13,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.LinkedHashSet;
@@ -22,7 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 
 @NullMarked
-@ItemModifier
+@AbstractItemModifier.Modifier
 public class SellSacksRestrictions extends SingleRestrictionHelper<SellSacksRestrictions.SellSacksState> {
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(SellableLayout.class);
 

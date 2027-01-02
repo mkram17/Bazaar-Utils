@@ -15,10 +15,10 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.StackStateCache;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
@@ -35,7 +35,7 @@ import java.util.List;
 import java.util.Optional;
 
 @NullMarked
-@ItemModifier
+@AbstractItemModifier.Modifier
 public class PriceCharts implements LoreModifier {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PriceCharts.class);
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.any();

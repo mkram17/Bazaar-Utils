@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
@@ -20,6 +21,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
 // Adapted from https://github.com/meowdding/SkyOcean/blob/main/src/main/kotlin/me/owdding/skyocean/features/item/modifier/ItemModifier.kt
 
@@ -106,5 +111,15 @@ public interface AbstractItemModifier extends ToggleableFeature, ScreenConstrain
 
     default Result onClick(ItemStack stack, ContainerActionEvent.Pre event) {
         return Result.UNMODIFIED;
+    }
+
+    // ── Nested Types ──────────────────────────────────────────────────────
+
+    /** Registers an {@link AbstractItemModifier} class, field, or factory method with {@code ItemModifiers}. */
+    @BazaarUtilsBinding(contract = AbstractItemModifier.class)
+    @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD})
+    @Retention(RetentionPolicy.CLASS)
+    @interface Modifier {
+        int priority() default 0;
     }
 }

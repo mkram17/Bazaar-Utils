@@ -2,7 +2,6 @@ package com.github.mkram17.bazaarutils.utils.storage.profile;
 
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
-import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
@@ -59,7 +58,7 @@ public class ProfileStorage<T> implements FlushableIO {
         }
     }
 
-    @BazaarUtilsBinding
+    @FlushableIO.Managed
     public static final FlushableIO ON_STOPPING = FlushableIO.of("ProfileStorage", ProfileStorage::flushAll);
 
     private static volatile @Nullable String currentProfile = null;

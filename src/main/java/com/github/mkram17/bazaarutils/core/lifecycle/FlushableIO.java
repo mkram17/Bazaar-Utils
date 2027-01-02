@@ -4,13 +4,19 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NullMarked;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
 /**
  * General shutdown-flushable IO contract extending {@link OnClientStopping}.
  * Config, JSON storages, and persistent off-heap folders bind instances directly via
- * {@code @BazaarUtilsBinding} without any central coordinator module.
+ * {@link Managed @FlushableIO.Managed} without any central coordinator module.
  */
 @NullMarked
 public interface FlushableIO extends OnClientStopping {
@@ -79,5 +85,15 @@ public interface FlushableIO extends OnClientStopping {
                 return "FlushableIO[" + ioName + "]";
             }
         };
+    }
+
+    // ── Nested Types ──────────────────────────────────────────────────────
+
+    /** Registers a {@link FlushableIO} shutdown hook ordered by priority (lower runs earlier). */
+    @BazaarUtilsBinding(contract = FlushableIO.class)
+    @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD})
+    @Retention(RetentionPolicy.CLASS)
+    @interface Managed {
+        int priority() default 0;
     }
 }

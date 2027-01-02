@@ -13,7 +13,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.LinkedHashSet;
@@ -23,7 +23,7 @@ import java.util.Set;
 
 //TODO maybe color chest if it is locked
 @NullMarked
-@ItemModifier
+@AbstractItemModifier.Modifier
 public class InstantSellRestrictions extends SingleRestrictionHelper<InstantSellRestrictions.InstantSellState> {
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(SellableLayout.class);
 

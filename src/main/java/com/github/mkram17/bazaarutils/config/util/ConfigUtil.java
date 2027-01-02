@@ -6,7 +6,6 @@ import com.github.mkram17.bazaarutils.config.patcher.ConfigPatches;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
-import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.google.gson.JsonObject;
@@ -44,7 +43,7 @@ public final class ConfigUtil {
     private static final AtomicBoolean CONFIG_SAVE_SCHEDULED = new AtomicBoolean(false);
 
     /** Ensures scheduled config edits are written to disk before client shutdown. */
-    @BazaarUtilsBinding(priority = Priority.HIGH)
+    @FlushableIO.Managed(priority = Priority.HIGH)
     public static final FlushableIO ON_STOPPING = FlushableIO.of("config", ConfigUtil::flushPendingSave);
 
     private ConfigUtil() {}

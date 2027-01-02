@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
-import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
@@ -47,7 +46,7 @@ public class DataStorage<T> implements FlushableIO {
         }
     }
 
-    @BazaarUtilsBinding
+    @FlushableIO.Managed
     public static final FlushableIO ON_STOPPING = FlushableIO.of("DataStorage", DataStorage::flushAll);
 
     private final int version;
