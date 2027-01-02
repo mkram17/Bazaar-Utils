@@ -21,10 +21,11 @@ import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvider;
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.stream.IntStream;
 
+@NullMarked
 @Getter
 @ConfigObject
 public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implements ListEntryInfoProvider {
@@ -105,7 +106,7 @@ public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implem
 
     public TransactionType transactionType = TransactionType.SELL_OFFER;
 
-    public SellOfferPriceHelper(int slotIndex, @NotNull PricingPosition pricingPosition) {
+    public SellOfferPriceHelper(int slotIndex, PricingPosition pricingPosition) {
         super("Sell Offer Price Helper", SellOfferLayouts.Price.INSTANCE);
         this.slotIndex = slotIndex;
         this.pricingPosition = pricingPosition;

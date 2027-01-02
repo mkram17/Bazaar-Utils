@@ -11,7 +11,7 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -31,6 +31,7 @@ import java.util.function.Predicate;
  * debounce windowing, max-wait ceiling, and max-batch-size flushes.
  * Condition evaluation and rendering always run outside the buffer lock.
  */
+@NullMarked
 public final class NotificationBatchBuffer {
     public static final int ADMISSION_SKIP_HISTORY_CAPACITY = 16;
 
@@ -42,30 +43,30 @@ public final class NotificationBatchBuffer {
      */
     @FunctionalInterface
     public interface Renderer<S extends NotificationSubject> {
-        @NotNull NotificationArtifact render(@NotNull List<S> subjects, @NotNull NotificationRoute route);
+        NotificationArtifact render(List<S> subjects, NotificationRoute route);
     }
 
     /** Immutable observability snapshot of an open batching window inside {@link NotificationBatchBuffer}. */
     public record Window(
-            @NotNull Object batchKey,
-            @NotNull NotificationTopic topic,
-            @NotNull NotificationRoute.BatchPolicy policy,
-            @NotNull Instant openedAt,
-            @NotNull Instant lastUpdatedAt,
+            Object batchKey,
+            NotificationTopic topic,
+            NotificationRoute.BatchPolicy policy,
+            Instant openedAt,
+            Instant lastUpdatedAt,
             int subjectCount
     ) implements Describable, Debuggable.Item {
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return topic.id() + "(" + batchKey + ", count=" + subjectCount + ", " + policy.describe() + ")";
         }
 
         @Override
-        public @NotNull Object debugHeader() {
+        public Object debugHeader() {
             return describe();
         }
 
         @Override
-        public void writeDebug(@NotNull DebugBuilder item) {
+        public void writeDebug(DebugBuilder item) {
             item.field("openedAt", TimeUtil.formatTimestampWithAge(openedAt.toEpochMilli()))
                     .field("lastUpdatedAt", TimeUtil.formatTimestampWithAge(lastUpdatedAt.toEpochMilli()))
                     .field("subjects", subjectCount);
@@ -74,32 +75,32 @@ public final class NotificationBatchBuffer {
 
     /** Immutable observability snapshot of a submission rejected at admission by a route condition. */
     public record AdmissionSkip(
-            @NotNull Instant skippedAt,
-            @NotNull NotificationTopic topic,
-            @NotNull String subject,
-            @NotNull String condition
+            Instant skippedAt,
+            NotificationTopic topic,
+            String subject,
+            String condition
     ) implements Describable, Debuggable.Item {
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return topic.id() + "(" + subject + ", condition=" + condition + ")";
         }
 
         @Override
-        public @NotNull Object debugHeader() {
+        public Object debugHeader() {
             return "[%s] %s".formatted(TimeUtil.formatTimestampWithAge(skippedAt.toEpochMilli()), topic.id());
         }
 
         @Override
-        public void writeDebug(@NotNull DebugBuilder item) {
+        public void writeDebug(DebugBuilder item) {
             item.field("subject", subject)
                     .field("condition", condition);
         }
     }
 
     public record ReadyNotification(
-            @NotNull NotificationArtifact artifact,
-            @NotNull NotificationRoute route,
-            @NotNull FlushReason reason
+            NotificationArtifact artifact,
+            NotificationRoute route,
+            FlushReason reason
     ) {}
 
     public enum FlushReason implements StringRepresentable {
@@ -109,46 +110,46 @@ public final class NotificationBatchBuffer {
         MAX_WAIT_ELAPSED,
         FORCED;
 
-        private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
+        private final String serializedName = name().toLowerCase(Locale.ROOT);
 
         @Override
-        public @NotNull String getSerializedName() {
+        public String getSerializedName() {
             return serializedName;
         }
     }
 
     private record BatchSlot(
-            @NotNull Object routeKey,
-            @NotNull NotificationTopic topic,
-            @NotNull Class<?> subjectType,
-            @NotNull Object key
+            Object routeKey,
+            NotificationTopic topic,
+            Class<?> subjectType,
+            Object key
     ) {}
 
-    private record DetachedWindow(@NotNull PendingWindow<?> window, @NotNull FlushReason reason) {}
+    private record DetachedWindow(PendingWindow<?> window, FlushReason reason) {}
 
-    private final @NotNull Clock clock;
-    private final @NotNull Map<BatchSlot, PendingWindow<?>> pendingWindows = new LinkedHashMap<>();
-    private final @NotNull BoundedHistory<AdmissionSkip> recentAdmissionSkips = new BoundedHistory<>(ADMISSION_SKIP_HISTORY_CAPACITY);
+    private final Clock clock;
+    private final Map<BatchSlot, PendingWindow<?>> pendingWindows = new LinkedHashMap<>();
+    private final BoundedHistory<AdmissionSkip> recentAdmissionSkips = new BoundedHistory<>(ADMISSION_SKIP_HISTORY_CAPACITY);
     private final AtomicLong totalAdmissionSkipped = new AtomicLong();
 
-    public NotificationBatchBuffer(@NotNull Clock clock) {
+    public NotificationBatchBuffer(Clock clock) {
         this.clock = clock;
     }
 
     private static final class PendingWindow<S extends NotificationSubject> {
-        final @NotNull Object batchKey;
-        final @NotNull NotificationRoute route;
-        final @NotNull Renderer<S> renderer;
-        final @NotNull Instant openedAt;
-        @NotNull Instant lastUpdatedAt;
-        final @NotNull Map<Object, S> subjectsByEntity = new LinkedHashMap<>();
+        final Object batchKey;
+        final NotificationRoute route;
+        final Renderer<S> renderer;
+        final Instant openedAt;
+        Instant lastUpdatedAt;
+        final Map<Object, S> subjectsByEntity = new LinkedHashMap<>();
 
         PendingWindow(
-                @NotNull Object batchKey,
-                @NotNull NotificationRoute route,
-                @NotNull Renderer<S> renderer,
-                @NotNull Instant openedAt,
-                @NotNull S firstSubject
+                Object batchKey,
+                NotificationRoute route,
+                Renderer<S> renderer,
+                Instant openedAt,
+                S firstSubject
         ) {
             this.batchKey = batchKey;
             this.route = route;
@@ -158,19 +159,19 @@ public final class NotificationBatchBuffer {
             this.subjectsByEntity.put(entryKey(firstSubject), firstSubject);
         }
 
-        private static @NotNull Object entryKey(@NotNull NotificationSubject subject) {
+        private static Object entryKey(NotificationSubject subject) {
             return subject.entityKey().orElseGet(Object::new);
         }
 
         @SuppressWarnings("unchecked")
-        void append(@NotNull NotificationSubject subject, @NotNull Instant now) {
+        void append(NotificationSubject subject, Instant now) {
             Object key = entryKey(subject);
             S incoming = (S) subject;
             subjectsByEntity.merge(key, incoming, (existing, next) -> (S) existing.coalesceWith(next));
             lastUpdatedAt = now;
         }
 
-        boolean removeEntity(@NotNull Object entityKey) {
+        boolean removeEntity(Object entityKey) {
             return subjectsByEntity.remove(entityKey) != null;
         }
 
@@ -182,13 +183,13 @@ public final class NotificationBatchBuffer {
             return subjectsByEntity.size();
         }
 
-        @NotNull ReadyNotification render(@NotNull FlushReason reason) {
+        ReadyNotification render(FlushReason reason) {
             List<S> immutableSubjects = List.copyOf(subjectsByEntity.values());
             NotificationArtifact artifact = renderer.render(immutableSubjects, route);
             return new ReadyNotification(artifact, route, reason);
         }
 
-        @NotNull Window snapshot() {
+        Window snapshot() {
             return new Window(
                     batchKey,
                     route.topic(),
@@ -206,10 +207,10 @@ public final class NotificationBatchBuffer {
      * Returns a {@link ReadyNotification} immediately when batching is disabled or when the active
      * window reaches {@link NotificationRoute.BatchPolicy#maxBatchSize()}.
      */
-    public <S extends NotificationSubject> @NotNull Optional<ReadyNotification> submit(
-            @NotNull S subject,
-            @NotNull NotificationRoute route,
-            @NotNull Renderer<S> renderer
+    public <S extends NotificationSubject> Optional<ReadyNotification> submit(
+            S subject,
+            NotificationRoute route,
+            Renderer<S> renderer
     ) {
         if (!route.routeCondition().testSubject(subject)) {
             totalAdmissionSkipped.incrementAndGet();
@@ -267,9 +268,9 @@ public final class NotificationBatchBuffer {
      * @return the number of buffered entity entries removed
      */
     public synchronized int evict(
-            @NotNull Class<? extends NotificationSubject> subjectType,
-            @NotNull Object entityKey,
-            @NotNull Predicate<NotificationTopic> topicFilter
+            Class<? extends NotificationSubject> subjectType,
+            Object entityKey,
+            Predicate<NotificationTopic> topicFilter
     ) {
         return evictLocked(subjectType, entityKey, routeKey -> true, topicFilter);
     }
@@ -282,19 +283,19 @@ public final class NotificationBatchBuffer {
      * @return the number of buffered entity entries removed
      */
     public synchronized int evict(
-            @NotNull Class<? extends NotificationSubject> subjectType,
-            @NotNull Object entityKey,
-            @NotNull Predicate<Object> routeKeyFilter,
-            @NotNull Predicate<NotificationTopic> topicFilter
+            Class<? extends NotificationSubject> subjectType,
+            Object entityKey,
+            Predicate<Object> routeKeyFilter,
+            Predicate<NotificationTopic> topicFilter
     ) {
         return evictLocked(subjectType, entityKey, routeKeyFilter, topicFilter);
     }
 
     private int evictLocked(
-            @NotNull Class<? extends NotificationSubject> subjectType,
-            @NotNull Object entityKey,
-            @NotNull Predicate<Object> routeKeyFilter,
-            @NotNull Predicate<NotificationTopic> topicFilter
+            Class<? extends NotificationSubject> subjectType,
+            Object entityKey,
+            Predicate<Object> routeKeyFilter,
+            Predicate<NotificationTopic> topicFilter
     ) {
         if (pendingWindows.isEmpty()) return 0;
 
@@ -320,7 +321,7 @@ public final class NotificationBatchBuffer {
     }
 
     /** Drains all windows whose debounce {@code window} or {@code maxWait} ceiling has elapsed. */
-    public @NotNull List<ReadyNotification> drainExpired() {
+    public List<ReadyNotification> drainExpired() {
         List<DetachedWindow> detached = new ArrayList<>();
         synchronized (this) {
             if (pendingWindows.isEmpty()) return List.of();
@@ -352,7 +353,7 @@ public final class NotificationBatchBuffer {
     }
 
     /** Drains and renders all open windows unconditionally (e.g. on profile swap). */
-    public @NotNull List<ReadyNotification> flushAll() {
+    public List<ReadyNotification> flushAll() {
         List<DetachedWindow> detached;
         synchronized (this) {
             if (pendingWindows.isEmpty()) return List.of();
@@ -370,7 +371,7 @@ public final class NotificationBatchBuffer {
         pendingWindows.clear();
     }
 
-    private static @NotNull List<ReadyNotification> renderDetached(@NotNull List<DetachedWindow> detached) {
+    private static List<ReadyNotification> renderDetached(List<DetachedWindow> detached) {
         if (detached.isEmpty()) return List.of();
         List<ReadyNotification> ready = new ArrayList<>(detached.size());
         for (DetachedWindow entry : detached) {
@@ -392,7 +393,7 @@ public final class NotificationBatchBuffer {
         return ready;
     }
 
-    public synchronized @NotNull List<Window> activeWindows() {
+    public synchronized List<Window> activeWindows() {
         if (pendingWindows.isEmpty()) return List.of();
         List<Window> snapshots = new ArrayList<>(pendingWindows.size());
         for (PendingWindow<?> window : pendingWindows.values()) {
@@ -409,7 +410,7 @@ public final class NotificationBatchBuffer {
         return totalAdmissionSkipped.get();
     }
 
-    public @NotNull List<AdmissionSkip> recentAdmissionSkips() {
+    public List<AdmissionSkip> recentAdmissionSkips() {
         return recentAdmissionSkips.snapshot();
     }
 }

@@ -3,12 +3,14 @@ package com.github.mkram17.bazaarutils.utils.minecraft.item.groups;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStackTemplate;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+@NullMarked
 public record StateItemGroup<S>(Set<Item> recognized, Map<S, StateItem> states) {
     /**
      * Unit type for StateGroup recognition — matches any configured item regardless of family.

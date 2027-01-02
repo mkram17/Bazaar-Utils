@@ -6,7 +6,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringUtil;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.time.Duration;
 import java.util.List;
@@ -17,13 +17,14 @@ import java.util.List;
  * <p>Every nested record forms a 1-to-1 bijection with a canonical {@link Key} and enforces
  * its own value invariants in its compact constructor.
  */
+@NullMarked
 public sealed interface BusPayload extends Describable {
 
     /** Canonical type-safe key identifying this payload's target bus and runtime class. */
-    @NotNull Key<? extends BusPayload> key();
+    Key<? extends BusPayload> key();
 
     /** Target bus type derived from {@link #key()}. */
-    default @NotNull NotificationBusType busType() {
+    default NotificationBusType busType() {
         return key().busType();
     }
 
@@ -37,35 +38,35 @@ public sealed interface BusPayload extends Describable {
      * Closed, type-safe token binding each {@link NotificationBusType} to its exact {@link BusPayload} class.
      */
     final class Key<P extends BusPayload> {
-        public static final @NotNull Key<Toast> TOAST = new Key<>(NotificationBusType.TOAST, Toast.class);
-        public static final @NotNull Key<Chat> CHAT = new Key<>(NotificationBusType.CHAT, Chat.class);
-        public static final @NotNull Key<Sound> SOUND = new Key<>(NotificationBusType.SOUND, Sound.class);
-        public static final @NotNull Key<Os> OS = new Key<>(NotificationBusType.OS, Os.class);
-        public static final @NotNull Key<Command> COMMAND = new Key<>(NotificationBusType.COMMAND, Command.class);
+        public static final Key<Toast> TOAST = new Key<>(NotificationBusType.TOAST, Toast.class);
+        public static final Key<Chat> CHAT = new Key<>(NotificationBusType.CHAT, Chat.class);
+        public static final Key<Sound> SOUND = new Key<>(NotificationBusType.SOUND, Sound.class);
+        public static final Key<Os> OS = new Key<>(NotificationBusType.OS, Os.class);
+        public static final Key<Command> COMMAND = new Key<>(NotificationBusType.COMMAND, Command.class);
 
-        private static final @NotNull List<Key<?>> ALL = List.of(TOAST, CHAT, SOUND, OS, COMMAND);
+        private static final List<Key<?>> ALL = List.of(TOAST, CHAT, SOUND, OS, COMMAND);
 
-        private final @NotNull NotificationBusType busType;
-        private final @NotNull Class<P> payloadType;
+        private final NotificationBusType busType;
+        private final Class<P> payloadType;
 
-        private Key(@NotNull NotificationBusType busType, @NotNull Class<P> payloadType) {
+        private Key(NotificationBusType busType, Class<P> payloadType) {
             this.busType = busType;
             this.payloadType = payloadType;
         }
 
-        public @NotNull NotificationBusType busType() {
+        public NotificationBusType busType() {
             return busType;
         }
 
-        public @NotNull Class<P> payloadType() {
+        public Class<P> payloadType() {
             return payloadType;
         }
 
-        public static @NotNull List<Key<?>> all() {
+        public static List<Key<?>> all() {
             return ALL;
         }
 
-        public static @NotNull Key<?> forBusType(@NotNull NotificationBusType busType) {
+        public static Key<?> forBusType(NotificationBusType busType) {
             return switch (busType) {
                 case TOAST -> TOAST;
                 case CHAT -> CHAT;
@@ -76,16 +77,16 @@ public sealed interface BusPayload extends Describable {
         }
 
         @Override
-        public @NotNull String toString() {
+        public String toString() {
             return "BusPayload.Key[" + busType.id() + " -> " + payloadType.getSimpleName() + "]";
         }
     }
 
-    record Toast(@NotNull ToastHolder toast) implements BusPayload {
-        public static final @NotNull Duration DEFAULT_DURATION = ToastHolder.DEFAULT_DURATION;
+    record Toast(ToastHolder toast) implements BusPayload {
+        public static final Duration DEFAULT_DURATION = ToastHolder.DEFAULT_DURATION;
 
         @Override
-        public @NotNull Key<Toast> key() {
+        public Key<Toast> key() {
             return Key.TOAST;
         }
 
@@ -95,14 +96,14 @@ public sealed interface BusPayload extends Describable {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return toast.describe();
         }
     }
 
-    record Chat(@NotNull Component message) implements BusPayload {
+    record Chat(Component message) implements BusPayload {
         @Override
-        public @NotNull Key<Chat> key() {
+        public Key<Chat> key() {
             return Key.CHAT;
         }
 
@@ -112,14 +113,14 @@ public sealed interface BusPayload extends Describable {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return "chat(\"" + message.getString() + "\")";
         }
     }
 
-    record Sound(@NotNull SoundHolder sound) implements BusPayload {
+    record Sound(SoundHolder sound) implements BusPayload {
         @Override
-        public @NotNull Key<Sound> key() {
+        public Key<Sound> key() {
             return Key.SOUND;
         }
 
@@ -129,7 +130,7 @@ public sealed interface BusPayload extends Describable {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return sound.resolveSound()
                     .map(soundId -> "sound(" + soundId + ")")
                     .orElse("sound(silent)");
@@ -137,9 +138,9 @@ public sealed interface BusPayload extends Describable {
     }
 
     record Os(
-            @NotNull String title,
-            @NotNull String body,
-            @NotNull Urgency urgency
+            String title,
+            String body,
+            Urgency urgency
     ) implements BusPayload {
         public Os {
             title = title.strip();
@@ -153,7 +154,7 @@ public sealed interface BusPayload extends Describable {
         }
 
         @Override
-        public @NotNull Key<Os> key() {
+        public Key<Os> key() {
             return Key.OS;
         }
 
@@ -163,7 +164,7 @@ public sealed interface BusPayload extends Describable {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return "os(" + urgency.name().toLowerCase() + ", \"" + title + "\")";
         }
     }
@@ -172,17 +173,17 @@ public sealed interface BusPayload extends Describable {
      * Normalized Minecraft command payload stored without surrounding whitespace, leading slashes,
      * legacy {@code §} formatting codes, or illegal chat characters.
      */
-    record Command(@NotNull String command) implements BusPayload {
+    record Command(String command) implements BusPayload {
         public Command {
             command = normalize(command);
         }
 
-        public @NotNull String normalizedCommand() {
+        public String normalizedCommand() {
             return command;
         }
 
         @Override
-        public @NotNull Key<Command> key() {
+        public Key<Command> key() {
             return Key.COMMAND;
         }
 
@@ -192,11 +193,11 @@ public sealed interface BusPayload extends Describable {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return "command(/" + command + ")";
         }
 
-        private static @NotNull String normalize(@NotNull String raw) {
+        private static String normalize(String raw) {
             String stripped = ChatFormatting.stripFormatting(raw);
             if (stripped == null) {
                 return "";

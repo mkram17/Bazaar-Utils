@@ -42,8 +42,8 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
@@ -74,6 +74,7 @@ import java.util.function.Predicate;
  * ({@link #commitAll}) delegates book settlement and storage persistence to
  * {@link OrderSettlement}, reconciles requests, and posts events.
  */
+@NullMarked
 @DataSource
 public final class OrdersScreenDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrdersScreenDataSource.class);
@@ -85,13 +86,13 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
      */
     private static final long EVICTION_GRACE_MS = 600L;
 
-    private final @NotNull LongSupplier clock;
+    private final LongSupplier clock;
 
     public OrdersScreenDataSource() {
         this(System::currentTimeMillis);
     }
 
-    OrdersScreenDataSource(@NotNull LongSupplier clock) {
+    OrdersScreenDataSource(LongSupplier clock) {
         this.clock = clock;
     }
 
@@ -101,7 +102,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     @Subscription(priority = Priority.HIGHEST)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
-    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    private void onContainerLoaded(ContainerLoadedEvent event) {
         String screenId = ScreenManager.getInstance().currentScreenId().orElse(ScreenManager.UNKNOWN_SCREEN_ID);
         var origin = new BazaarDataOrigin.OrdersScreen(clock.getAsLong(), screenId);
 
@@ -205,19 +206,19 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         RenderedOrdersAPI.update(finalOnScreenBySlot, finalOrders, key, parsedSnapshots, requestSnapshots, screenId, event.getTitle());
     }
 
-    private static @NotNull String screenPath(@NotNull String kind, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+    private static String screenPath(String kind, BazaarDataOrigin.OrdersScreen origin) {
         return kind + "(" + origin.screenId() + ")";
     }
 
     // ── Phase 0: Buffer projection ───────────────────────────────────────────
 
     /** Per-side {@link OrdersPageGrid.RenderScope} derived from this tick's screen entries. */
-    private record RenderScopes(@NotNull OrdersPageGrid.RenderScope buy, @NotNull OrdersPageGrid.RenderScope sell) {
-        @NotNull OrdersPageGrid.RenderScope forSide(@NotNull TransactionType.Side side) {
+    private record RenderScopes(OrdersPageGrid.RenderScope buy, OrdersPageGrid.RenderScope sell) {
+        OrdersPageGrid.RenderScope forSide(TransactionType.Side side) {
             return side == TransactionType.Side.BUY ? buy : sell;
         }
 
-        static @NotNull RenderScopes of(@NotNull List<ParsedPageOrder> parsed, boolean reliable) {
+        static RenderScopes of(List<ParsedPageOrder> parsed, boolean reliable) {
             var buys = parsed.stream().filter(entry -> entry.info().side() == TransactionType.Side.BUY).toList();
             var sells = parsed.stream().filter(entry -> entry.info().side() == TransactionType.Side.SELL).toList();
 
@@ -235,12 +236,12 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     /** A pending request fully settled in Phase 0 without needing Phase 1 matching. */
-    private record SettledRequest(@NotNull OrderRequest<?> request, @NotNull OrderDelta<BazaarDataOrigin.OrdersScreen> delta) {
-        @NotNull String productId() {
+    private record SettledRequest(OrderRequest<?> request, OrderDelta<BazaarDataOrigin.OrdersScreen> delta) {
+        String productId() {
             return request.productId();
         }
 
-        void log(@NotNull ProfileKey key, @NotNull BazaarDataOrigin.OrdersScreen origin, @NotNull OrderResolutionAudit.Batch auditBatch) {
+        void log(ProfileKey key, BazaarDataOrigin.OrdersScreen origin, OrderResolutionAudit.Batch auditBatch) {
             switch (delta) {
                 case OrderDelta.Place<BazaarDataOrigin.OrdersScreen> place -> {
                     LOG.debug("Placed via request [{}]: {}", request, place.order());
@@ -295,24 +296,24 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
     /** Complete post-request layout state produced by Phase 0 before Phase 1 matching runs. */
     private record BufferProjection(
-            @NotNull Map<UUID, Order> projectedById,
-            @NotNull ImmutableListMultimap<String, Order> deferredByProduct,
-            @NotNull ImmutableListMultimap<String, SettledRequest> settledByProduct,
-            @NotNull Map<UUID, OrderRequest.Claim> onScreenClaimsByOrderId,
-            @NotNull Int2ObjectMap<Order> settledOnScreenBySlot,
-            @NotNull List<Order> settledAdditions
+            Map<UUID, Order> projectedById,
+            ImmutableListMultimap<String, Order> deferredByProduct,
+            ImmutableListMultimap<String, SettledRequest> settledByProduct,
+            Map<UUID, OrderRequest.Claim> onScreenClaimsByOrderId,
+            Int2ObjectMap<Order> settledOnScreenBySlot,
+            List<Order> settledAdditions
     ) {
-        private record VanishedFlip(@NotNull OrderRequest.Flip request, @NotNull Order liveBuy) {}
+        private record VanishedFlip(OrderRequest.Flip request, Order liveBuy) {}
 
-        @NotNull List<SettledRequest> settledFor(@NotNull String productId) {
+        List<SettledRequest> settledFor(String productId) {
             return settledByProduct.get(productId);
         }
 
-        @NotNull List<Order> deferredFor(@NotNull String productId) {
+        List<Order> deferredFor(String productId) {
             return deferredByProduct.get(productId);
         }
 
-        @Nullable OrderRequest.Claim onScreenClaimFor(@NotNull UUID orderId) {
+        OrderRequest.@Nullable Claim onScreenClaimFor(UUID orderId) {
             return onScreenClaimsByOrderId.get(orderId);
         }
 
@@ -320,7 +321,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             return settledOnScreenBySlot.containsKey(slot);
         }
 
-        boolean shouldFreezeClaim(@NotNull UUID orderId, @NotNull ParsedPageOrder entry) {
+        boolean shouldFreezeClaim(UUID orderId, ParsedPageOrder entry) {
             return onScreenClaimsByOrderId.containsKey(orderId) && !entry.claimIsExact();
         }
 
@@ -330,12 +331,12 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
          * once when any layout change was realized.
          */
         static @Nullable BufferProjection project(
-                @NotNull List<Order> storage,
-                @NotNull List<ParsedPageOrder> parsed,
-                @NotNull List<OrderRequest<?>> pendingRequests,
-                @NotNull RenderScopes scopes,
-                @NotNull OrderAttribution localAttribution,
-                @NotNull BazaarDataOrigin.OrdersScreen origin) {
+                List<Order> storage,
+                List<ParsedPageOrder> parsed,
+                List<OrderRequest<?>> pendingRequests,
+                RenderScopes scopes,
+                OrderAttribution localAttribution,
+                BazaarDataOrigin.OrdersScreen origin) {
             Map<UUID, Order> storedById = Maps.uniqueIndex(storage, Order::id);
             if (pendingRequests.isEmpty()) {
                 return new BufferProjection(
@@ -494,14 +495,14 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         }
 
         private static @Nullable ParsedPageOrder pickSurplusEntry(
-                @NotNull String productId,
-                @NotNull TransactionType.Side side,
-                @NotNull UnitCount expectedVolume,
-                @NotNull PriceInfo price,
-                @NotNull Collection<Order> workingActive,
-                @NotNull List<ParsedPageOrder> parsed,
-                @NotNull IntSet claimedSlots,
-                @NotNull RenderScopes scopes) {
+                String productId,
+                TransactionType.Side side,
+                UnitCount expectedVolume,
+                PriceInfo price,
+                Collection<Order> workingActive,
+                List<ParsedPageOrder> parsed,
+                IntSet claimedSlots,
+                RenderScopes scopes) {
             var entries = parsed.stream()
                     .filter(entry -> !claimedSlots.contains(entry.item().slotIndex()))
                     .filter(entry -> matchesSignature(productId, side, expectedVolume, price,
@@ -539,15 +540,15 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             return candidates.get(Math.min(liveInBucket, candidates.size() - 1));
         }
 
-        private static @NotNull Order materializePlaced(
-                @NotNull ParsedPageOrder entry, long placedAt, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+        private static Order materializePlaced(
+                ParsedPageOrder entry, long placedAt, BazaarDataOrigin.OrdersScreen origin) {
             return buildObservedOrder(entry, placedAt, OptionalLong.of(placedAt + Order.ORDER_EXPIRY_MS), origin);
         }
 
         private static boolean matchesSignature(
-                @NotNull String productId, @NotNull TransactionType.Side side, @NotNull UnitCount expectedVolume, @NotNull PriceInfo price,
-                @NotNull String candidateProductId, @NotNull TransactionType.Side candidateSide, int candidateVolume,
-                @NotNull PriceInfo candidatePrice, @NotNull OrderAttribution candidateAttribution) {
+                String productId, TransactionType.Side side, UnitCount expectedVolume, PriceInfo price,
+                String candidateProductId, TransactionType.Side candidateSide, int candidateVolume,
+                PriceInfo candidatePrice, OrderAttribution candidateAttribution) {
             return candidateProductId.equals(productId)
                     && candidateSide == side
                     && expectedVolume.contains(candidateVolume)
@@ -556,7 +557,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         }
 
         private static boolean isAbsentFromScope(
-                @NotNull Order target, @NotNull Collection<Order> liveOrders, @NotNull List<ParsedPageOrder> parsed, @NotNull RenderScopes scopes) {
+                Order target, Collection<Order> liveOrders, List<ParsedPageOrder> parsed, RenderScopes scopes) {
             var scope = scopes.forSide(target.side());
             if (!scope.contains(target)) return false;
 
@@ -574,9 +575,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         }
 
         private static @Nullable Order findLiveTarget(
-                @NotNull Map<UUID, Order> storedById,
-                @NotNull Map<UUID, Order> liveById,
-                @NotNull OrderRequest.Targeted<?> request) {
+                Map<UUID, Order> storedById,
+                Map<UUID, Order> liveById,
+                OrderRequest.Targeted<?> request) {
             Order requestTarget = request.target();
             if (storedById.containsKey(requestTarget.id())) return liveById.get(requestTarget.id());
 
@@ -596,17 +597,17 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     // ── Phase 1: Screen matching ─────────────────────────────────────────────
 
     private record ProductMatch(
-            @NotNull String productId,
-            @NotNull Map<UUID, Order> storedById,
-            @NotNull Map<UUID, Order> projectedById,
-            @NotNull Map<UUID, Order> observedById,
-            @NotNull Int2ObjectMap<Order> observedBySlot
+            String productId,
+            Map<UUID, Order> storedById,
+            Map<UUID, Order> projectedById,
+            Map<UUID, Order> observedById,
+            Int2ObjectMap<Order> observedBySlot
     ) {
-        @NotNull MapDifference<UUID, Order> diff() {
+        MapDifference<UUID, Order> diff() {
             return Maps.difference(projectedById, observedById);
         }
 
-        @NotNull Order stored(@NotNull UUID id) {
+        Order stored(UUID id) {
             return Objects.requireNonNull(storedById.get(id), () -> "Projected order missing from storedById: " + id);
         }
     }
@@ -616,13 +617,13 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
      * Entries are visited in ascending fill-ceiling order ({@link ParsedPageOrder#fillCeiling})
      * so nested threshold compatibility avoids stranding higher-fill siblings on a shift.
      */
-    private @NotNull ProductMatch matchScreenEntries(
-            @NotNull String productId,
-            @NotNull List<Order> stored,
-            @NotNull List<Order> projected,
-            @NotNull List<ParsedPageOrder> entries,
-            @NotNull BufferProjection projection,
-            @NotNull BazaarDataOrigin.OrdersScreen origin) {
+    private ProductMatch matchScreenEntries(
+            String productId,
+            List<Order> stored,
+            List<Order> projected,
+            List<ParsedPageOrder> entries,
+            BufferProjection projection,
+            BazaarDataOrigin.OrdersScreen origin) {
         Map<UUID, Order> storedById = Maps.uniqueIndex(stored, Order::id);
         Map<UUID, Order> projectedById = Maps.uniqueIndex(projected, Order::id);
         if (entries.isEmpty()) return new ProductMatch(productId, storedById, projectedById, Map.of(), Int2ObjectMaps.emptyMap());
@@ -668,8 +669,8 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         return new ProductMatch(productId, storedById, projectedById, Collections.unmodifiableMap(observedById), indexBySlot(observedById));
     }
 
-    private record DisplayTieGroup(@NotNull TransactionType.Side side, long priceBits) {
-        static @NotNull DisplayTieGroup of(@NotNull Order order) {
+    private record DisplayTieGroup(TransactionType.Side side, long priceBits) {
+        static DisplayTieGroup of(Order order) {
             long priceBits = order.isBuyOrder() ? Double.doubleToLongBits(order.pricePerItem()) : 0L;
             return new DisplayTieGroup(order.side(), priceBits);
         }
@@ -681,7 +682,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
      * slot order, pulling inverted earlier-slot timestamps downward so screen-synthesized or
      * coarse-expiry orders preserve newer chat timestamps.
      */
-    private static void normalizeMonotonicPlacedAt(@NotNull Map<UUID, Order> observedById) {
+    private static void normalizeMonotonicPlacedAt(Map<UUID, Order> observedById) {
         var byGroup = new HashMap<DisplayTieGroup, List<Order>>();
         for (Order order : observedById.values()) {
             if (order.isFilled() || !order.hasKnownPrice()) continue;
@@ -714,7 +715,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     /**
      * Lazy tiered match: slot+exact → slot+fuzzy → exact → compatible → {@code Unknown}.
      */
-    private static @Nullable Order findMatch(@NotNull Map<UUID, Order> candidates, @NotNull ParsedPageOrder entry) {
+    private static @Nullable Order findMatch(Map<UUID, Order> candidates, ParsedPageOrder entry) {
         Predicate<Order> compatible = order -> canReconcile(entry, order);
         Predicate<Order> exactPrice = Order.forExactPrice(entry.info().getPricePerItem());
         Predicate<Order> onThisSlot = order -> order.slotPosition().isOnScreenAt(entry.item().slotIndex());
@@ -731,7 +732,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 .orElse(null);
     }
 
-    private static boolean isWithinChatSettleGrace(@NotNull Order order, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+    private static boolean isWithinChatSettleGrace(Order order, BazaarDataOrigin.OrdersScreen origin) {
         return (origin.observedAt() - order.lastUpdatedAt()) < EVICTION_GRACE_MS;
     }
 
@@ -739,8 +740,8 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
      * Advances a matched order's state from its screen entry, returning the original
      * reference when no field changed (relied upon by {@link Maps#difference}).
      */
-    private static @NotNull Order reconcileExisting(
-            @Nullable Order found, @NotNull ParsedPageOrder entry, @NotNull BazaarDataOrigin.OrdersScreen origin, boolean freezeClaim) {
+    private static Order reconcileExisting(
+            @Nullable Order found, ParsedPageOrder entry, BazaarDataOrigin.OrdersScreen origin, boolean freezeClaim) {
         boolean allowDownwardCorrection = !isWithinChatSettleGrace(found, origin);
         OrderProgress reconciledProgress = found.progress().reconcileScreen(
                 entry.fill(), entry.claimable(), found.originalAmount(), freezeClaim, allowDownwardCorrection);
@@ -780,8 +781,8 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 reconciledAttribution, reconciledExpiresAt);
     }
 
-    private static @NotNull Order buildObservedOrder(
-            @NotNull ParsedPageOrder entry, long placedAt, @NotNull OptionalLong expiresAt, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+    private static Order buildObservedOrder(
+            ParsedPageOrder entry, long placedAt, OptionalLong expiresAt, BazaarDataOrigin.OrdersScreen origin) {
         var info = entry.info();
 
         return new Order(
@@ -791,11 +792,11 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 placedAt, origin.observedAt(), entry.attribution(), expiresAt);
     }
 
-    private static boolean matchesIdentity(@NotNull ParsedPageOrder entry, @NotNull Order order) {
+    private static boolean matchesIdentity(ParsedPageOrder entry, Order order) {
         return matchesIdentity(entry, order, true);
     }
 
-    private static boolean matchesIdentity(@NotNull ParsedPageOrder entry, @NotNull Order order, boolean requireKnownPrice) {
+    private static boolean matchesIdentity(ParsedPageOrder entry, Order order, boolean requireKnownPrice) {
         var info = entry.info();
         boolean priceMatches = requireKnownPrice
                 ? Order.forPrice(info.price()).test(order)
@@ -809,21 +810,21 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 && order.attribution().compatibleWith(entry.attribution());
     }
 
-    private static boolean canReconcile(@NotNull ParsedPageOrder entry, @NotNull Order order) {
+    private static boolean canReconcile(ParsedPageOrder entry, Order order) {
         return canReconcile(entry, order, true);
     }
 
-    private static boolean canReconcileUnknown(@NotNull ParsedPageOrder entry, @NotNull Order order) {
+    private static boolean canReconcileUnknown(ParsedPageOrder entry, Order order) {
         return canReconcile(entry, order, false);
     }
 
-    private static boolean canReconcile(@NotNull ParsedPageOrder entry, @NotNull Order order, boolean requireKnownPrice) {
+    private static boolean canReconcile(ParsedPageOrder entry, Order order, boolean requireKnownPrice) {
         return matchesIdentity(entry, order, requireKnownPrice)
                 && (!(order.isFilled() && order.progress().isConfirmed()) || entry.observedStatus().isFilled())
                 && order.canHaveAdvancedTo(entry.fill());
     }
 
-    private static long resolvePlacedAt(@NotNull ParsedPageOrder entry, @NotNull BazaarDataOrigin.OrdersScreen origin, long staggerOffset) {
+    private static long resolvePlacedAt(ParsedPageOrder entry, BazaarDataOrigin.OrdersScreen origin, long staggerOffset) {
         long base = entry.expiresAt().isPresent()
                 ? entry.expiresAt().getAsLong() - Order.ORDER_EXPIRY_MS
                 : origin.observedAt();
@@ -831,7 +832,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         return base - staggerOffset;
     }
 
-    private static @NotNull Int2ObjectMap<Order> indexBySlot(@NotNull Map<UUID, Order> observedById) {
+    private static Int2ObjectMap<Order> indexBySlot(Map<UUID, Order> observedById) {
         var bySlot = new Int2ObjectOpenHashMap<Order>(observedById.size());
 
         for (var order : observedById.values()) {
@@ -844,13 +845,13 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     // ── Phase 2–3: Pure per-product diff & staging ───────────────────────────
 
     private @Nullable StagedCommit reconcileProduct(
-            @NotNull ProfileKey key,
-            @NotNull ProductMatch match,
-            @NotNull BufferProjection projection,
-            @NotNull Int2ObjectMap<Order> onScreenBySlot,
-            @NotNull List<Order> layoutContext,
-            @NotNull BazaarDataOrigin.OrdersScreen origin,
-            @NotNull RenderScopes scopes) {
+            ProfileKey key,
+            ProductMatch match,
+            BufferProjection projection,
+            Int2ObjectMap<Order> onScreenBySlot,
+            List<Order> layoutContext,
+            BazaarDataOrigin.OrdersScreen origin,
+            RenderScopes scopes) {
         String productId = match.productId();
 
         var diff = match.diff();
@@ -1020,9 +1021,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     private static void reconcileUpdatedOrder(
-            @NotNull ProfileKey key, @NotNull Order before, @NotNull Order after, @Nullable OrderRequest.Claim pendingClaim,
-            @NotNull List<OrderRequest<?>> reconciledRequests, @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
-            @NotNull OrderResolutionAudit.Batch auditBatch, @NotNull BazaarDataOrigin.OrdersScreen origin) {
+            ProfileKey key, Order before, Order after, OrderRequest.@Nullable Claim pendingClaim,
+            List<OrderRequest<?>> reconciledRequests, List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            OrderResolutionAudit.Batch auditBatch, BazaarDataOrigin.OrdersScreen origin) {
         String productId = before.productId();
 
         boolean freshlyExpired = after.hasExpired() && !before.hasExpired();
@@ -1137,8 +1138,8 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         }
     }
 
-    private static @NotNull BookMutation<BazaarDataOrigin.OrdersScreen> composeDiffBookMutation(
-            @NotNull Order before, @NotNull Order after, @NotNull TransactionType transaction, @NotNull BazaarDataOrigin.OrdersScreen origin,
+    private static BookMutation<BazaarDataOrigin.OrdersScreen> composeDiffBookMutation(
+            Order before, Order after, TransactionType transaction, BazaarDataOrigin.OrdersScreen origin,
             boolean pricedDifferently, boolean freshlyExpired, boolean filledMore) {
         if (!before.isOpen() || !before.hasKnownPrice()) return BookMutation.none();
 
@@ -1164,7 +1165,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         return mutation;
     }
 
-    private static @NotNull BookMutation<BazaarDataOrigin.OrdersScreen> affirmBookFloors(@NotNull List<Order> open) {
+    private static BookMutation<BazaarDataOrigin.OrdersScreen> affirmBookFloors(List<Order> open) {
         BookMutation<BazaarDataOrigin.OrdersScreen> floor = BookMutation.none();
 
         for (var side : TransactionType.Side.values()) {
@@ -1184,13 +1185,13 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     private static void evictCancelled(
-            @NotNull Order order, @NotNull BazaarDataOrigin.OrdersScreen origin,
-            @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas) {
+            Order order, BazaarDataOrigin.OrdersScreen origin,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas) {
         deltas.add(OrderRequest.Cancel.compose(order, origin));
         logBookDecrement(order, origin, "evicted");
     }
 
-    private static void logBookDecrement(@NotNull Order order, @NotNull BazaarDataOrigin.OrdersScreen origin, @NotNull String reason) {
+    private static void logBookDecrement(Order order, BazaarDataOrigin.OrdersScreen origin, String reason) {
         if (order.isOpen() && order.hasKnownPrice() && order.unfilledAmount() > 0) {
             var transaction = TransactionType.of(order.side(), TransactionType.Method.ORDER);
 
@@ -1203,27 +1204,27 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     // ── Phase 3–4: Staging & commit boundary ─────────────────────────────────
 
     private record StagedCommit(
-            @NotNull String productId,
-            @NotNull List<Order> orders,
-            @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
-            @NotNull List<OrderRequest<?>> reconciledRequests,
-            @NotNull List<OrderRequest<?>> syntheticReconciled,
-            @NotNull BookMutation<BazaarDataOrigin.OrdersScreen> floorMutation,
-            @NotNull OrderResolutionAudit.Batch auditBatch,
+            String productId,
+            List<Order> orders,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            List<OrderRequest<?>> reconciledRequests,
+            List<OrderRequest<?>> syntheticReconciled,
+            BookMutation<BazaarDataOrigin.OrdersScreen> floorMutation,
+            OrderResolutionAudit.Batch auditBatch,
             boolean orderChanged
     ) {}
 
-    private @NotNull StagedCommit stageCommit(
-            @NotNull ProductMatch match,
-            @NotNull List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
-            @NotNull List<OrderRequest<?>> reconciledRequests,
-            @NotNull List<OrderRequest<?>> syntheticReconciled,
-            @NotNull List<Order> preserved,
-            @NotNull List<Order> offScreen,
-            @NotNull List<Order> unchanged,
-            @NotNull Set<UUID> deferredIds,
-            @NotNull OrderResolutionAudit.Batch auditBatch,
-            @NotNull BazaarDataOrigin.OrdersScreen origin) {
+    private StagedCommit stageCommit(
+            ProductMatch match,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            List<OrderRequest<?>> reconciledRequests,
+            List<OrderRequest<?>> syntheticReconciled,
+            List<Order> preserved,
+            List<Order> offScreen,
+            List<Order> unchanged,
+            Set<UUID> deferredIds,
+            OrderResolutionAudit.Batch auditBatch,
+            BazaarDataOrigin.OrdersScreen origin) {
         var next = new ArrayList<Order>(preserved.size() + offScreen.size() + unchanged.size() + deltas.size());
 
         next.addAll(preserved);
@@ -1263,7 +1264,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
      * reconciles matched requests, and posts events.
      */
     private @Nullable List<Order> commitAll(
-            @NotNull List<StagedCommit> staged, @NotNull BazaarDataOrigin.OrdersScreen origin, @NotNull ProfileKey key) {
+            List<StagedCommit> staged, BazaarDataOrigin.OrdersScreen origin, ProfileKey key) {
         boolean anyOrderChanged = staged.stream().anyMatch(StagedCommit::orderChanged);
         var batches = staged.stream()
                 .map(commit -> new OrderSettlement.ProductBatch<>(commit.productId(), commit.deltas(), commit.floorMutation()))

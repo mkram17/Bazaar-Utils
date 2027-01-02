@@ -11,13 +11,14 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+@NullMarked
 public final class PageSummaryParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PageSummaryParser.class);
 
@@ -28,15 +29,15 @@ public final class PageSummaryParser {
      */
     private static final Pattern PRICE_LEVEL_PATTERN = Pattern.compile("^- (?<price>[\\d,]+(?:\\.\\d+)?) coins each \\| (?<volume>[\\d,]+)x (?:in|from) (?<orders>[\\d,]+) (?:orders?|offers?)$");
 
-    public record PageSummaryResult(@NotNull List<ParsedLevel> bidLevels, @NotNull List<ParsedLevel> askLevels) {
+    public record PageSummaryResult(List<ParsedLevel> bidLevels, List<ParsedLevel> askLevels) {
         public record ParsedLevel(double pricePerUnit, long volume, int orderCount) {
-            public <O extends BazaarDataOrigin> @NotNull PriceLevel<O> toPriceLevel(@NotNull O origin) {
+            public <O extends BazaarDataOrigin> PriceLevel<O> toPriceLevel(O origin) {
                 return new PriceLevel<>(pricePerUnit, volume, orderCount, origin);
             }
         }
     }
 
-    public static @NotNull PageSummaryResult parseItemPage(@NotNull ItemInfo buyOrderItem, @NotNull ItemInfo sellOfferItem) {
+    public static PageSummaryResult parseItemPage(ItemInfo buyOrderItem, ItemInfo sellOfferItem) {
         var result = new PageSummaryResult(
                 parsePriceLevels(buyOrderItem),
                 parsePriceLevels(sellOfferItem));
@@ -47,7 +48,7 @@ public final class PageSummaryParser {
         return result;
     }
 
-    private static @NotNull List<PageSummaryResult.ParsedLevel> parsePriceLevels(@NotNull ItemInfo item) {
+    private static List<PageSummaryResult.ParsedLevel> parsePriceLevels(ItemInfo item) {
         var levels = new ArrayList<PageSummaryResult.ParsedLevel>();
         for (Component line : LoreParser.lines(item.itemStack())) {
             String plain = Util.stripFormatCodes(line.getString()).trim();

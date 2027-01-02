@@ -4,8 +4,7 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
@@ -19,6 +18,7 @@ import java.util.Optional;
  * resting in the live book — and {@link Settled}, which has left the book but may still
  * need a claim or, for {@link Expired}, a cancellation.
  */
+@NullMarked
 @GenerateDispatchCodec
 public sealed interface OrderStatus extends Describable permits
         OrderStatus.Actionable,
@@ -56,7 +56,7 @@ public sealed interface OrderStatus extends Describable permits
          * deltas ({@link Order#withConfirmedFill}, {@link Order#withEstimatedFill}) and
          * screen/chat reconciliation ({@link OrderStatus#reconciledWith}) build on this.
          */
-        default @NotNull FillState reconciledWith(@NotNull OrderProgress priorProgress, @NotNull OrderProgress nextProgress, int volume, long timestamp) {
+        default FillState reconciledWith(OrderProgress priorProgress, OrderProgress nextProgress, int volume, long timestamp) {
             int currentTotal = priorProgress.filledAmount();
             int newTotal = nextProgress.filledAmount();
 
@@ -81,14 +81,14 @@ public sealed interface OrderStatus extends Describable permits
         }
 
         /** Constructs the shape {@code filledAmount} (out of {@code volume}) implies, with no prior state to advance from — the synthesis-time case. */
-        static @NotNull FillState of(int filledAmount, int volume, long observedAt) {
+        static FillState of(int filledAmount, int volume, long observedAt) {
             if (volume <= 0 || filledAmount <= 0) return Set.INSTANCE;
             if (filledAmount >= volume) return new Filled(observedAt);
 
             return new Partial(observedAt, observedAt);
         }
 
-        default @NotNull String describeFill() {
+        default String describeFill() {
             return switch (this) {
                 case Set ignored -> "Waiting for fills...";
                 case Partial partial -> "Partially filled since " + TimeUtil.formatLocalTime(partial.firstFilledAt()) + ", last fill @ " + TimeUtil.formatLocalTime(partial.lastFilledAt());
@@ -141,7 +141,7 @@ public sealed interface OrderStatus extends Describable permits
      * then cancel via Options, to recover the escrow held for whatever never filled.
      */
     @GenerateCodec
-    record Expired(long expiredAt, @NotNull FillState interrupted) implements Settled {}
+    record Expired(long expiredAt, FillState interrupted) implements Settled {}
 
     /** Terminal — {@link Cancelled} or {@link Claimed}. Nothing further ever happens to the order. */
     sealed interface Terminal extends OrderStatus permits Cancelled, Claimed {}
@@ -159,7 +159,7 @@ public sealed interface OrderStatus extends Describable permits
      * present for {@link Set}, {@link Partial}, and {@link Filled} directly, and for
      * {@link Expired} via its {@code interrupted} value; empty only for {@link Terminal}.
      */
-    default @NotNull Optional<FillState> fillState() {
+    default Optional<FillState> fillState() {
         return switch (this) {
             case Set set -> Optional.of(set);
             case Partial partial -> Optional.of(partial);
@@ -203,7 +203,7 @@ public sealed interface OrderStatus extends Describable permits
      * @throws IllegalStateException if this status is already {@link Terminal} — a
      *         reconciliation reaching here on a terminal order is a caller bug.
      */
-    default @Nullable OrderStatus reconciledWith(@NotNull OrderProgress priorProgress, @NotNull OrderProgress reconciledProgress, int volume, boolean nowExpired, long observedAt) throws IllegalStateException {
+    default OrderStatus reconciledWith(OrderProgress priorProgress, OrderProgress reconciledProgress, int volume, boolean nowExpired, long observedAt) throws IllegalStateException {
         var prior = fillState().orElseThrow(() -> new IllegalStateException("Cannot reconcile a terminal order's fill state: " + describe()));
         FillState advanced = prior.reconciledWith(priorProgress, reconciledProgress, volume, observedAt);
 
@@ -219,14 +219,14 @@ public sealed interface OrderStatus extends Describable permits
     }
 
     /** Constructs the status a first-ever observation implies, with no prior order to reconcile against — the synthesis-time case. */
-    static @NotNull OrderStatus observed(int filledAmount, int volume, boolean expired, long observedAt) {
+    static OrderStatus observed(int filledAmount, int volume, boolean expired, long observedAt) {
         var fillState = FillState.of(filledAmount, volume, observedAt);
 
         return expired ? new Expired(observedAt, fillState) : fillState;
     }
 
     @Override
-    default @NotNull String describe() {
+    default String describe() {
         return switch (this) {
             case Set set -> set.describeFill();
             case Partial partial -> partial.describeFill();

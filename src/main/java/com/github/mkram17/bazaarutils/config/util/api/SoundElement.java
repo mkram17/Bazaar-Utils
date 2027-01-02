@@ -9,22 +9,23 @@ import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfig
 import com.teamresourceful.resourcefulconfig.api.types.options.EntryType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.util.function.Predicate;
 
+@NullMarked
 public final class SoundElement implements ResourcefulConfigEntryElement {
     private final ResourcefulConfigEntryElement delegate;
     private final SoundsRepo.SoundFilter filter;
 
-    private SoundElement(@NotNull ResourcefulConfigEntryElement delegate, @NotNull SoundsRepo.SoundFilter filter) {
+    private SoundElement(ResourcefulConfigEntryElement delegate, SoundsRepo.SoundFilter filter) {
         this.delegate = delegate;
         this.filter = filter;
     }
 
-    public static @Nullable SoundElement wrap(@NotNull ResourcefulConfigElement element) {
+    public static @Nullable SoundElement wrap(ResourcefulConfigElement element) {
         if (!(element instanceof ResourcefulConfigEntryElement entry)) return null;
         if (!(entry.entry() instanceof ResourcefulConfigValueEntry value)) return null;
         if (value.type() != EntryType.STRING) return null;
@@ -39,19 +40,19 @@ public final class SoundElement implements ResourcefulConfigEntryElement {
         return new SoundElement(entry, SoundsRepo.SoundFilter.parse(rawTags));
     }
 
-    public @NotNull ResourcefulConfigValueEntry valueEntry() {
+    public ResourcefulConfigValueEntry valueEntry() {
         return (ResourcefulConfigValueEntry) delegate.entry();
     }
 
-    public @NotNull SoundsRepo.SoundFilter filter() {
+    public SoundsRepo.SoundFilter filter() {
         return filter;
     }
 
-    public @NotNull Component title() {
+    public Component title() {
         return delegate.entry().options().title().toComponent();
     }
 
-    public @NotNull Component description() {
+    public Component description() {
         return delegate.entry().options().comment().toComponent();
     }
 

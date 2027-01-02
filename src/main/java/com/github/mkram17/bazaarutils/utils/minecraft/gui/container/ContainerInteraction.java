@@ -3,8 +3,8 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -17,40 +17,41 @@ import java.util.OptionalInt;
  * {@code SlotRegion}) and domain helpers operate on pure interaction values with no
  * {@code events.*} dependency.
  */
+@NullMarked
 public record ContainerInteraction(
         @Nullable Slot slot,
         int slotId,
-        @NotNull SlotZone zone,
-        @NotNull ContainerAction action,
-        @NotNull InteractionSource source,
+        SlotZone zone,
+        ContainerAction action,
+        InteractionSource source,
         boolean doubleClickBurst
 ) {
-    public static @NotNull ContainerInteraction of(
+    public static ContainerInteraction of(
             @Nullable Slot slot,
             int slotId,
-            @NotNull ContainerAction action,
-            @NotNull InteractionSource source,
+            ContainerAction action,
+            InteractionSource source,
             boolean doubleClickBurst) {
         return new ContainerInteraction(slot, slotId, SlotZone.of(slot, slotId), action, source, doubleClickBurst);
     }
 
-    public @NotNull ItemStack item() {
+    public ItemStack item() {
         return slot != null ? slot.getItem() : ItemStack.EMPTY;
     }
 
-    public @NotNull OptionalInt containerSlot() {
+    public OptionalInt containerSlot() {
         return slot != null ? OptionalInt.of(slot.getContainerSlot()) : OptionalInt.empty();
     }
 
-    public @NotNull Optional<ItemInfo> toItemInfo() {
+    public Optional<ItemInfo> toItemInfo() {
         return slot != null ? Optional.of(new ItemInfo(slot.getContainerSlot(), slot.getItem())) : Optional.empty();
     }
 
-    public @NotNull ContainerInteraction withAction(@NotNull ContainerAction newAction) {
+    public ContainerInteraction withAction(ContainerAction newAction) {
         return new ContainerInteraction(slot, slotId, zone, newAction, source, doubleClickBurst);
     }
 
-    public @NotNull ContainerInteraction withSlot(@Nullable Slot newSlot, int newSlotId) {
+    public ContainerInteraction withSlot(@Nullable Slot newSlot, int newSlotId) {
         return new ContainerInteraction(newSlot, newSlotId, SlotZone.of(newSlot, newSlotId), action, source, doubleClickBurst);
     }
 }

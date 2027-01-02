@@ -4,8 +4,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  *
  * @see CustomSize
  */
+@NullMarked
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class GuiGraphicsExtractorMixin {
 
@@ -28,8 +29,8 @@ public abstract class GuiGraphicsExtractorMixin {
     )
     private @Nullable String bazaarutils$modifyStackCountString(
             @Nullable String text,
-            @NotNull Font font,
-            @NotNull ItemStack stack,
+            Font font,
+            ItemStack stack,
             int x,
             int y) {
         return CustomSize.resolve(stack, text);

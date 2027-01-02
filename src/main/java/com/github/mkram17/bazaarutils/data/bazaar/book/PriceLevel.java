@@ -6,8 +6,8 @@ import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 
 import java.util.function.Function;
@@ -19,11 +19,12 @@ import java.util.stream.Collectors;
  * distinct orders resting there, and the {@link BazaarDataOrigin} of whichever
  * write most recently confirmed those figures.
  */
+@NullMarked
 public record PriceLevel<O extends BazaarDataOrigin>(
         double pricePerUnit,
         long totalVolume,
         int orderCount,
-        @NotNull O origin
+        O origin
 ) implements Describable {
     @DeveloperTool
     public static final DebugSelect<Basis> OWNERSHIP_BASIS = DeveloperTools.select(
@@ -55,8 +56,8 @@ public record PriceLevel<O extends BazaarDataOrigin>(
      * Constructs a {@link PriceLevel} at {@code pricePerUnit} from its aggregate
      * {@link Occupancy} and provenance {@code origin}.
      */
-    public static <O extends BazaarDataOrigin> @NotNull PriceLevel<O> of(
-            double pricePerUnit, @NotNull Occupancy occupancy, @NotNull O origin) {
+    public static <O extends BazaarDataOrigin> PriceLevel<O> of(
+            double pricePerUnit, Occupancy occupancy, O origin) {
         return new PriceLevel<>(pricePerUnit, occupancy.totalVolume(), occupancy.orderCount(), origin);
     }
 
@@ -89,17 +90,17 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             this(totalVolume, totalVolume, totalVolume, orderCount);
         }
 
-        public static @NotNull Occupancy of(long totalVolume, int orderCount) {
+        public static Occupancy of(long totalVolume, int orderCount) {
             return of(totalVolume, totalVolume, totalVolume, orderCount);
         }
 
-        public static @NotNull Occupancy of(long minVolume, long totalVolume, long maxVolume, int orderCount) {
+        public static Occupancy of(long minVolume, long totalVolume, long maxVolume, int orderCount) {
             return (minVolume == 0L && totalVolume == 0L && maxVolume == 0L && orderCount == 0)
                     ? EMPTY
                     : new Occupancy(minVolume, totalVolume, maxVolume, orderCount);
         }
 
-        public static @NotNull Occupancy of(@NotNull UnitCount volume, int orderCount) {
+        public static Occupancy of(UnitCount volume, int orderCount) {
             return of(volume.min(), volume.amount(), volume.max(), orderCount);
         }
 
@@ -120,7 +121,7 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         }
 
         /** Commutative monoid sum under identity {@link #EMPTY}. */
-        public @NotNull Occupancy plus(@NotNull Occupancy other) {
+        public Occupancy plus(Occupancy other) {
             if (this.equals(EMPTY)) return other;
             if (other.equals(EMPTY)) return this;
 
@@ -132,7 +133,7 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         }
 
         /** Residuated truncated subtraction {@code max(0, this - other)} along volume interval and order count. */
-        public @NotNull Occupancy monus(@NotNull Occupancy other) {
+        public Occupancy monus(Occupancy other) {
             if (other.equals(EMPTY)) return this;
 
             long newTotal = Math.max(0L, totalVolume - other.totalVolume);
@@ -142,7 +143,7 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         }
 
         /** Bounded join-semilattice supremum {@code (max(minVolume), max(totalVolume), max(maxVolume), max(orderCount))}. */
-        public @NotNull Occupancy join(@NotNull Occupancy other) {
+        public Occupancy join(Occupancy other) {
             if (this.equals(EMPTY)) return other;
             if (other.equals(EMPTY)) return this;
 
@@ -154,26 +155,26 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         }
 
         /** {@code true} when {@code this}'s upper envelope covers {@code floor} along every coordinate observed by {@code basis}. */
-        public boolean covers(@NotNull Occupancy floor, @NotNull Basis basis) {
+        public boolean covers(Occupancy floor, Basis basis) {
             return maxVolume >= floor.totalVolume
                     && (basis == Basis.VOLUME_ONLY || orderCount >= floor.orderCount);
         }
 
         /** {@code true} when {@code this}'s upper envelope covers {@code level} along every coordinate observed by {@code basis}. */
-        public boolean covers(@NotNull PriceLevel<?> level, @NotNull Basis basis) {
+        public boolean covers(PriceLevel<?> level, Basis basis) {
             return maxVolume >= level.totalVolume()
                     && (basis == Basis.VOLUME_ONLY || orderCount >= level.orderCount());
         }
 
         /** Componentwise {@code >=} check across both volume and order count. */
-        public boolean covers(@NotNull Occupancy floor) {
+        public boolean covers(Occupancy floor) {
             return covers(floor, Basis.VOLUME_AND_COUNT);
         }
 
         /** Folds {@code items} into a single {@link Occupancy} using the additive monoid. */
-        public static <T> @NotNull Occupancy foldMap(
-                @NotNull Iterable<? extends T> items,
-                @NotNull Function<? super T, Occupancy> mapper) {
+        public static <T> Occupancy foldMap(
+                Iterable<? extends T> items,
+                Function<? super T, Occupancy> mapper) {
             long min = 0L;
             long volume = 0L;
             long max = 0L;
@@ -190,12 +191,12 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         }
 
         /** Stream {@link Collector} folding mapped {@link Occupancy} values under {@link #plus}. */
-        public static <T> @NotNull Collector<T, ?, Occupancy> summing(@NotNull Function<? super T, Occupancy> mapper) {
+        public static <T> Collector<T, ?, Occupancy> summing(Function<? super T, Occupancy> mapper) {
             return Collectors.reducing(EMPTY, mapper, Occupancy::plus);
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return !isExact()
                     ? "%d (%d..%d)x in %d orders".formatted(totalVolume, minVolume, maxVolume, orderCount)
                     : "%dx in %d orders".formatted(totalVolume, orderCount);
@@ -213,28 +214,28 @@ public record PriceLevel<O extends BazaarDataOrigin>(
 
         private final String label;
 
-        Basis(@NotNull String label) {
+        Basis(String label) {
             this.label = label;
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return label;
         }
     }
 
     /** Active comparison basis for market-to-market level equality ({@link #agreesWith}, {@link #sameTradableState}). */
-    public static @NotNull Basis equalityBasis() {
+    public static Basis equalityBasis() {
         return EQUALITY_BASIS.get();
     }
 
     /** Active comparison basis for market-to-own ownership and exclusivity ({@link #isExclusivelyOccupiedBy}). */
-    public static @NotNull Basis ownershipBasis() {
+    public static Basis ownershipBasis() {
         return OWNERSHIP_BASIS.get();
     }
 
     /** Aggregate {@code (totalVolume, orderCount)} carried by this level. */
-    public @NotNull Occupancy occupancy() {
+    public Occupancy occupancy() {
         return Occupancy.of(totalVolume, orderCount);
     }
 
@@ -243,7 +244,7 @@ public record PriceLevel<O extends BazaarDataOrigin>(
      * direction a walk over {@code type}'s side is allowed to travel,
      * signaling that the walk should stop rather than consume it.
      */
-    public boolean exceedsBoundary(@NotNull PriceType type, double boundary) {
+    public boolean exceedsBoundary(PriceType type, double boundary) {
         return !type.atLeastAsGood(pricePerUnit, boundary);
     }
 
@@ -276,7 +277,7 @@ public record PriceLevel<O extends BazaarDataOrigin>(
      * state as this level under {@link #equalityBasis()}. Deliberately narrower than
      * {@link #equals}, which also compares {@code pricePerUnit} and provenance.
      */
-    public boolean agreesWith(@NotNull PriceLevel<?> other) {
+    public boolean agreesWith(PriceLevel<?> other) {
         return switch (equalityBasis()) {
             case VOLUME_AND_COUNT -> this.totalVolume == other.totalVolume && this.orderCount == other.orderCount;
             case VOLUME_ONLY -> this.totalVolume == other.totalVolume;
@@ -284,12 +285,12 @@ public record PriceLevel<O extends BazaarDataOrigin>(
     }
 
     /** {@code true} when {@code expected} covers this level under {@link #ownershipBasis()}, allowing safe shortfall inference. */
-    public boolean isExclusivelyOccupiedBy(@NotNull Occupancy expected) {
+    public boolean isExclusivelyOccupiedBy(Occupancy expected) {
         return expected.covers(this, ownershipBasis());
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         return "%dx in %d orders @ %s (%s)".formatted(
                 totalVolume, orderCount, Describable.formatPrice(pricePerUnit), origin.describe());
     }

@@ -8,26 +8,27 @@ import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfig
 import com.teamresourceful.resourcefulconfig.api.types.options.EntryType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.util.function.Predicate;
 
+@NullMarked
 public final class SlotElement implements ResourcefulConfigEntryElement {
     private final ResourcefulConfigEntryElement delegate;
     private final int rows;
     private final int cols;
     private final SlotProvider provider;
 
-    private SlotElement(@NotNull ResourcefulConfigEntryElement delegate, int rows, int cols, @NotNull SlotProvider provider) {
+    private SlotElement(ResourcefulConfigEntryElement delegate, int rows, int cols, SlotProvider provider) {
         this.delegate = delegate;
         this.rows = rows;
         this.cols = cols;
         this.provider = provider;
     }
 
-    public static @Nullable SlotElement wrap(@NotNull ResourcefulConfigElement element) {
+    public static @Nullable SlotElement wrap(ResourcefulConfigElement element) {
         if (!(element instanceof ResourcefulConfigEntryElement entry)) return null;
         if (!(entry.entry() instanceof ResourcefulConfigValueEntry value)) return null;
         if (value.type() != EntryType.INTEGER) return null;
@@ -53,19 +54,19 @@ public final class SlotElement implements ResourcefulConfigEntryElement {
         return rows * cols;
     }
 
-    public @NotNull SlotProvider provider() {
+    public SlotProvider provider() {
         return provider;
     }
 
-    public @NotNull ResourcefulConfigValueEntry valueEntry() {
+    public ResourcefulConfigValueEntry valueEntry() {
         return (ResourcefulConfigValueEntry) delegate.entry();
     }
 
-    public @NotNull Component title() {
+    public Component title() {
         return delegate.entry().options().title().toComponent();
     }
 
-    public @NotNull Component description() {
+    public Component description() {
         return delegate.entry().options().comment().toComponent();
     }
 

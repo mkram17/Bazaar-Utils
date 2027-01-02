@@ -17,7 +17,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,10 +28,11 @@ import java.util.regex.Pattern;
 /**
  * Shared parsed output for sellable item-line lists (Instant Sell overview and Sell Sacks).
  */
+@NullMarked
 @GenerateCodec
 public record SellableItemList(
-        @NotNull List<OrderInfo> items,
-        @NotNull Optional<OtherItems> otherItems
+        List<OrderInfo> items,
+        Optional<OtherItems> otherItems
 ) implements Describable, Debuggable {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SellableItemList.class);
 
@@ -42,14 +43,14 @@ public record SellableItemList(
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         return "%d items%s".formatted(
                 items.size(),
                 otherItems.map(other -> " + other " + other.describe()).orElse(""));
     }
 
     @Override
-    public void writeDebug(@NotNull DebugBuilder out) {
+    public void writeDebug(DebugBuilder out) {
         out.items("empty", list -> {
             for (OrderInfo item : items) {
                 double estTotal = item.volume() * item.getPricePerItem();
@@ -67,7 +68,7 @@ public record SellableItemList(
     @GenerateCodec
     public record OtherItems(int volume, double totalValue) implements Describable {
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return "%dx (%s coins)".formatted(volume, Describable.formatPrice(totalValue));
         }
     }
@@ -80,7 +81,7 @@ public record SellableItemList(
             Pattern.compile("(?<volume>[\\d,]+)x (?<product>.+?) for (?<price>[\\d,.]+) coins");
 
     /** Shared item-line parser used by both {@link InstantSellParser#parseInstantSellOrders} and {@link SellSacksParser#parseSackOrders}. */
-    static @NotNull SellableItemList parse(@NotNull ItemInfo item, @NotNull String logContext) {
+    static SellableItemList parse(ItemInfo item, String logContext) {
         List<OrderInfo> items = new ArrayList<>();
         Optional<OtherItems> otherItems = Optional.empty();
 

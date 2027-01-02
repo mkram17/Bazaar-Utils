@@ -15,11 +15,12 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
+@NullMarked
 public abstract class InputHelper<T> implements ItemButton {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(InputHelper.class);
 
@@ -27,10 +28,9 @@ public abstract class InputHelper<T> implements ItemButton {
     protected String name;
 
     @Getter
-    @NotNull
     private transient Optional<T> state = Optional.empty();
 
-    public InputHelper(@NotNull String name) {
+    public InputHelper(String name) {
         this.name = name;
     }
 
@@ -52,7 +52,7 @@ public abstract class InputHelper<T> implements ItemButton {
     }
 
     @Override
-    public Result onButtonClicked(@NotNull ContainerAction action) {
+    public Result onButtonClicked(ContainerAction action) {
         if (state.isEmpty()) {
             LOG.warn("Cannot handle action for {}, state is empty.", name);
 
@@ -66,7 +66,7 @@ public abstract class InputHelper<T> implements ItemButton {
         return Result.CONSUMED;
     }
 
-    public void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    public void onContainerLoaded(ContainerLoadedEvent event) {
         if (!inCorrectScreen(event)) {
             resetState();
 
@@ -88,13 +88,13 @@ public abstract class InputHelper<T> implements ItemButton {
      */
     protected abstract TransactionType getTransactionType();
 
-    protected abstract Optional<T> makeState(@NotNull ContainerLoadedEvent event);
+    protected abstract Optional<T> makeState(ContainerLoadedEvent event);
 
-    protected abstract Component getButtonItemText(@NotNull T state);
+    protected abstract Component getButtonItemText(T state);
 
-    protected abstract String getButtonItemStackSize(@NotNull T state);
+    protected abstract String getButtonItemStackSize(T state);
 
-    protected abstract void handleAction(@NotNull T state, @NotNull ContainerAction action, @NotNull Runnable resetState);
+    protected abstract void handleAction(T state, ContainerAction action, Runnable resetState);
 
     /** Hook invoked right before {@link #makeState} replaces state on a matching container reload. */
     protected void onStateReset() {}

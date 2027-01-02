@@ -4,11 +4,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.ColorCollection;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+@NullMarked
 public final class ItemGroups {
     private ItemGroups() {}
 

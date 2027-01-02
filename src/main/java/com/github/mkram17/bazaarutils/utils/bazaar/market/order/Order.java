@@ -13,7 +13,7 @@ import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.mojang.serialization.Codec;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Comparator;
 import java.util.List;
@@ -34,20 +34,21 @@ import java.util.function.Predicate;
  * Exact prices compare strictly; implied prices compare within their combined tolerance bands via
  * {@link PriceInfo#matches}; unknown prices match nothing until observed on screen.
  */
+@NullMarked
 @GenerateCodec
 public record Order(
-        @NotNull UUID id,
-        @NotNull String productId,
-        @NotNull TransactionType.Side side,
-        @NotNull PriceInfo price,
+        UUID id,
+        String productId,
+        TransactionType.Side side,
+        PriceInfo price,
         int originalAmount,
-        @NotNull OrderProgress progress,
-        @NotNull OrderSlotPosition slotPosition,
-        @NotNull OrderStatus status,
+        OrderProgress progress,
+        OrderSlotPosition slotPosition,
+        OrderStatus status,
         long placedAt,
         long lastUpdatedAt,
-        @NotNull OrderAttribution attribution,
-        @NotNull OptionalLong expiresAt
+        OrderAttribution attribution,
+        OptionalLong expiresAt
 ) implements Describable, Debuggable.Item {
     /** Standard Hypixel Bazaar order lifetime: 7 days in milliseconds. */
     public static final long ORDER_EXPIRY_MS = 7L * 24 * 3_600_000L;
@@ -97,7 +98,7 @@ public record Order(
     }
 
     /** Remaining unfilled units with closed interval bounds preserved when confirmed fill is truncated. */
-    public @NotNull UnitCount unfilled() {
+    public UnitCount unfilled() {
         return progress.unfilled(originalAmount);
     }
 
@@ -132,7 +133,7 @@ public record Order(
      * on the {@code INSTASELL} (bid) side, so pass {@link TransactionType#getPriceType()} of the
      * order transaction rather than reasoning from "buy" or "sell".
      */
-    public static @NotNull Comparator<Order> byFillPriority(@NotNull PriceType type) {
+    public static Comparator<Order> byFillPriority(PriceType type) {
         Comparator<Order> byPrice = Comparator.comparing(Order::hasKnownPrice, Comparator.reverseOrder())
                 .thenComparing((a, b) -> {
                     if (!a.hasKnownPrice()) return 0;
@@ -149,37 +150,37 @@ public record Order(
     // ── Status & filter predicates ────────────────────────────────────────────
 
     /** Finds the first order in {@code list} matching {@code id}. */
-    public static @NotNull Optional<Order> findById(@NotNull List<Order> list, @NotNull UUID id) {
+    public static Optional<Order> findById(List<Order> list, UUID id) {
         return list.stream().filter(order -> order.id().equals(id)).findFirst();
     }
 
     /** Matches orders for {@code productId}, regardless of side. */
-    public static @NotNull Predicate<Order> forProduct(@NotNull String productId) {
+    public static Predicate<Order> forProduct(String productId) {
         return order -> order.productId().equals(productId);
     }
 
     /** @see #forProduct(String) — narrowed to orders on {@code side}. */
-    public static @NotNull Predicate<Order> forProduct(@NotNull String productId, @NotNull TransactionType.Side side) {
+    public static Predicate<Order> forProduct(String productId, TransactionType.Side side) {
         return forProduct(productId).and(order -> order.side() == side);
     }
 
     /** Matches orders with exact IEEE equality on {@code pricePerItem}. */
-    public static @NotNull Predicate<Order> forExactPrice(double price) {
+    public static Predicate<Order> forExactPrice(double price) {
         return order -> order.hasKnownPrice() && Double.compare(order.pricePerItem(), price) == 0;
     }
 
     /** Matches orders resting at {@code price} using the order's {@link PriceInfo#matches(double)} precision. */
-    public static @NotNull Predicate<Order> forPrice(double price) {
+    public static Predicate<Order> forPrice(double price) {
         return order -> order.price().matches(price);
     }
 
     /** Matches orders resting at {@code reference}'s price using symmetric {@link PriceInfo#matches(PriceInfo)} precision. */
-    public static @NotNull Predicate<Order> forPrice(@NotNull PriceInfo reference) {
+    public static Predicate<Order> forPrice(PriceInfo reference) {
         return order -> order.price().matches(reference);
     }
 
     /** Aggregate {@link PriceLevel.Occupancy} contributed by this single order's unfilled units. */
-    public @NotNull PriceLevel.Occupancy occupancy() {
+    public PriceLevel.Occupancy occupancy() {
         if (isFilled()) return PriceLevel.Occupancy.EMPTY;
 
         UnitCount rem = unfilled();
@@ -190,10 +191,10 @@ public record Order(
      * Folds the {@link PriceLevel.Occupancy} across every open order in {@code orders}
      * matching {@code productId}, {@code side}, and exact unit {@code price}.
      */
-    public static @NotNull PriceLevel.Occupancy openOccupancyAt(
-            @NotNull List<Order> orders,
-            @NotNull String productId,
-            @NotNull TransactionType.Side side,
+    public static PriceLevel.Occupancy openOccupancyAt(
+            List<Order> orders,
+            String productId,
+            TransactionType.Side side,
             double price) {
         return orders.stream()
                 .filter(Order::isOpen)
@@ -294,7 +295,7 @@ public record Order(
      * Whether {@code observed} — a screen-confirmed fill reading — is a value this order's
      * {@link #progress()} could legally have advanced (or settled) to.
      */
-    public boolean canHaveAdvancedTo(@NotNull UnitCount observed) {
+    public boolean canHaveAdvancedTo(UnitCount observed) {
         boolean notRegressed = progress.canAdvanceTo(observed);
         boolean frozenRespected = status.hasUnfilledRemainder()
                 || !progress.isConfirmed()
@@ -308,7 +309,7 @@ public record Order(
      * {@code true} when {@code other} represents the same economic order identity
      * (product, side, original volume, matching price, and mutually compatible attribution).
      */
-    public boolean isEquivalentTo(@NotNull Order other) {
+    public boolean isEquivalentTo(Order other) {
         return productId.equals(other.productId)
                 && side == other.side
                 && originalAmount == other.originalAmount
@@ -321,7 +322,7 @@ public record Order(
      * {@code true} when every persisted field except {@code id} and {@code lastUpdatedAt}
      * matches {@code other}.
      */
-    public boolean hasSameStateAs(@NotNull Order other) {
+    public boolean hasSameStateAs(Order other) {
         return productId.equals(other.productId)
                 && side == other.side
                 && originalAmount == other.originalAmount
@@ -348,7 +349,7 @@ public record Order(
      *
      * @return the raw market context, or empty if the product has no book data
      */
-    public @NotNull Optional<PricingPosition.PositionContext> positionContext(@NotNull List<Order> userOrders) {
+    public Optional<PricingPosition.PositionContext> positionContext(List<Order> userOrders) {
         if (!hasKnownPrice()) return Optional.empty();
 
         var transaction = TransactionType.of(this.side(), TransactionType.Method.ORDER);
@@ -381,14 +382,14 @@ public record Order(
      *
      * @return the evaluated standing, or empty if the product has no book data
      */
-    public @NotNull Optional<PricingPosition> position(@NotNull List<Order> userOrders, boolean selfOutbid) {
+    public Optional<PricingPosition> position(List<Order> userOrders, boolean selfOutbid) {
         return positionContext(userOrders).map(ctx -> ctx.classify(selfOutbid));
     }
 
     // ── Mutation-returning helpers ─────────────────────────────────────────────
 
     /** Returns a copy with a different {@code id}. */
-    public @NotNull Order withId(@NotNull UUID id) {
+    public Order withId(UUID id) {
         return new Order(id, productId, side, price, originalAmount,
                 progress, slotPosition, status, placedAt, lastUpdatedAt, attribution, expiresAt);
     }
@@ -397,7 +398,7 @@ public record Order(
      * Returns a copy with a refined {@code expiresAt} stamp. Does not advance
      * {@code lastUpdatedAt} — a metadata correction, not a state transition.
      */
-    public @NotNull Order withExpiresAt(long timestamp) {
+    public Order withExpiresAt(long timestamp) {
         return new Order(id, productId, side, price, originalAmount,
                 progress, slotPosition, status,
                 placedAt, lastUpdatedAt, attribution, OptionalLong.of(timestamp));
@@ -408,7 +409,7 @@ public record Order(
      * {@code lastUpdatedAt} — a metadata correction, not a state transition,
      * matching {@link #withExpiresAt}'s own reasoning.
      */
-    public @NotNull Order withPlacedAt(long placedAt) {
+    public Order withPlacedAt(long placedAt) {
         return new Order(id, productId, side, price, originalAmount,
                 progress, slotPosition, status,
                 placedAt, lastUpdatedAt, attribution, expiresAt);
@@ -420,7 +421,7 @@ public record Order(
      * <p>{@code lastUpdatedAt} is intentionally preserved — slot reanchoring is
      * positional bookkeeping, not a data event, and must not affect eviction logic.
      */
-    public @NotNull Order reanchored(@NotNull OrderSlotPosition slot) {
+    public Order reanchored(OrderSlotPosition slot) {
         return new Order(id, productId, side, price, originalAmount,
                 progress, slot, status, placedAt, lastUpdatedAt, attribution, expiresAt);
     }
@@ -434,7 +435,7 @@ public record Order(
      *         {@link OrderStatus.Expired} order is still cancellable: that is how the
      *         player recovers its unfilled escrow via Options.
      */
-    public @NotNull Order cancelled(@NotNull BazaarDataOrigin origin) throws IllegalStateException {
+    public Order cancelled(BazaarDataOrigin origin) throws IllegalStateException {
         requireActionable("cancel");
         return toTerminal(progress, new OrderStatus.Cancelled(origin.timestamp()), origin);
     }
@@ -447,7 +448,7 @@ public record Order(
      *
      * @throws IllegalStateException if the order is already {@link OrderStatus.Terminal}
      */
-    public @NotNull Order expired(@NotNull BazaarDataOrigin origin) throws IllegalStateException {
+    public Order expired(BazaarDataOrigin origin) throws IllegalStateException {
         if (status instanceof OrderStatus.Expired) return this;
 
         var previous = status.fillState().orElseThrow(() -> new IllegalStateException("Cannot expire an order that isn't currently on the market: " + describe()));
@@ -460,7 +461,7 @@ public record Order(
      *
      * @throws IllegalStateException if the order is already {@link OrderStatus.Terminal}
      */
-    public @NotNull Order withConfirmedFill(int amount, @NotNull BazaarDataOrigin origin) throws IllegalStateException {
+    public Order withConfirmedFill(int amount, BazaarDataOrigin origin) throws IllegalStateException {
         requireActionable("fill");
         return amount <= 0 ? this : applyProgress(progress.withChatFill(amount, originalAmount), origin);
     }
@@ -471,7 +472,7 @@ public record Order(
      *
      * @throws IllegalStateException if the order is already {@link OrderStatus.Terminal}
      */
-    public @NotNull Order withEstimatedFill(int amount, @NotNull BazaarDataOrigin origin) throws IllegalStateException {
+    public Order withEstimatedFill(int amount, BazaarDataOrigin origin) throws IllegalStateException {
         requireActionable("fill");
         return amount <= 0 ? this : applyProgress(progress.withPredictedFill(amount, originalAmount), origin);
     }
@@ -481,7 +482,7 @@ public record Order(
      *
      * @throws IllegalStateException if the order is already {@link OrderStatus.Terminal}
      */
-    public @NotNull Order confirmFill(@NotNull BazaarDataOrigin origin) throws IllegalStateException {
+    public Order confirmFill(BazaarDataOrigin origin) throws IllegalStateException {
         requireActionable("confirm fill on");
         return progress.isConfirmed() ? this : applyProgress(progress.confirmPredicted(), origin);
     }
@@ -497,11 +498,11 @@ public record Order(
      * @throws IllegalStateException    if the order is already {@link OrderStatus.Terminal}
      * @throws IllegalArgumentException if {@code amount} is negative
      */
-    public @NotNull Order withClaim(int amount, @NotNull BazaarDataOrigin origin) {
+    public Order withClaim(int amount, BazaarDataOrigin origin) {
         return withClaim(amount, true, origin);
     }
 
-    public @NotNull Order withClaim(int amount, boolean drainedAll, @NotNull BazaarDataOrigin origin) {
+    public Order withClaim(int amount, boolean drainedAll, BazaarDataOrigin origin) {
         requireActionable("claim");
         if (amount < 0) {
             throw new IllegalArgumentException("Claim amount must be non-negative: " + amount);
@@ -514,39 +515,39 @@ public record Order(
                 : withState(nextProgress, slotPosition, status, origin);
     }
 
-    private void requireActionable(@NotNull String verb) {
+    private void requireActionable(String verb) {
         if (!(status instanceof OrderStatus.Actionable)) {
             throw new IllegalStateException("Cannot " + verb + " an order that's already terminal: " + describe());
         }
     }
 
-    private @NotNull Order applyProgress(@NotNull OrderProgress nextProgress, @NotNull BazaarDataOrigin origin) {
+    private Order applyProgress(OrderProgress nextProgress, BazaarDataOrigin origin) {
         if (nextProgress.equals(progress)) return this;
         OrderStatus nextStatus = status.reconciledWith(progress, nextProgress, originalAmount, hasExpired(), origin.timestamp());
         return withState(nextProgress, slotPosition, nextStatus, origin);
     }
 
-    private @NotNull Order toTerminal(@NotNull OrderProgress nextProgress, @NotNull OrderStatus.Terminal terminalStatus, @NotNull BazaarDataOrigin origin) {
+    private Order toTerminal(OrderProgress nextProgress, OrderStatus.Terminal terminalStatus, BazaarDataOrigin origin) {
         return withState(nextProgress, OrderSlotPosition.Terminal.INSTANCE, terminalStatus, origin);
     }
 
-    private @NotNull Order withState(
-            @NotNull OrderProgress nextProgress,
-            @NotNull OrderSlotPosition nextSlot,
-            @NotNull OrderStatus nextStatus,
-            @NotNull BazaarDataOrigin origin) {
+    private Order withState(
+            OrderProgress nextProgress,
+            OrderSlotPosition nextSlot,
+            OrderStatus nextStatus,
+            BazaarDataOrigin origin) {
         return new Order(id, productId, side, price, originalAmount,
                 nextProgress, nextSlot, nextStatus, placedAt, origin.timestamp(), attribution, expiresAt);
     }
 
     // ── Display ───────────────────────────────────────────────────────────────
 
-    public @NotNull String shortId() {
+    public String shortId() {
         return id().toString().substring(0, 6);
     }
 
     @Override
-    public @NotNull Object debugHeader() {
+    public Object debugHeader() {
         return "#%s %s %s @%s".formatted(
                 shortId(),
                 productId(),
@@ -556,7 +557,7 @@ public record Order(
     }
 
     @Override
-    public void writeDebug(@NotNull DebugBuilder out) {
+    public void writeDebug(DebugBuilder out) {
         out.field("fill", "%s/%dx (claimed=%d, unclaimed=%d)".formatted(
                 progress().describe(),
                 originalAmount(),
@@ -570,7 +571,7 @@ public record Order(
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         return "#%s %s %s %s/%dx@%s %s %s | %s".formatted(
                 shortId(),
                 productId(), side(), progress().describe(), originalAmount(),

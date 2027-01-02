@@ -22,8 +22,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenKeyPressedEvent;
@@ -43,17 +43,18 @@ import java.util.TreeMap;
  * Host module, interpreter, F9 snapshot exporter, and lookup registry over injected
  * {@link DebugDumpEntry} instances and captured dump/error stores.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, ErrorReport.TopicResolver {
-    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DebugDumps.class);
-    private static final @NotNull Set<Identifier> RESERVED_IDS = Set.of(
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(DebugDumps.class);
+    private static final Set<Identifier> RESERVED_IDS = Set.of(
             DiagnosticKey.BUNDLE.id(),
             Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "copy")
     );
 
-    private final @NotNull Index index;
+    private final Index index;
 
-    public DebugDumps(@NotNull List<DebugDumpEntry> entries) {
+    public DebugDumps(List<DebugDumpEntry> entries) {
         this.index = buildIndex(entries);
     }
 
@@ -66,12 +67,12 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
     }
 
     @Override
-    public @NotNull Optional<DebugDocument> resolve(@NotNull Identifier topicId) {
+    public Optional<DebugDocument> resolve(Identifier topicId) {
         return resolveTopic(topicId);
     }
 
     @Override
-    public @NotNull List<Identifier> baselineTopics() {
+    public List<Identifier> baselineTopics() {
         return index.baselineTopics();
     }
 
@@ -79,7 +80,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         validateIndex(index, failFast);
     }
 
-    static void validateIndex(@NotNull Index index, boolean failFast) {
+    static void validateIndex(Index index, boolean failFast) {
         if (index.validationErrors().isEmpty()) return;
 
         String summary = String.join("; ", index.validationErrors());
@@ -96,7 +97,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onScreenKeyPressed(@NotNull ScreenKeyPressedEvent.Pre event) {
+    private void onScreenKeyPressed(ScreenKeyPressedEvent.Pre event) {
         if (event.getKey() != InputConstants.KEY_F9) return;
 
         var currentScreen = ScreenManager.getInstance().current();
@@ -111,8 +112,8 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
     }
 
     private <S extends Debuggable.ScreenSnapshot> boolean tryExportSnapshot(
-            @NotNull DebugDumpEntry.KeyedScreen<S> keyed,
-            @NotNull ScreenContext currentScreen
+            DebugDumpEntry.KeyedScreen<S> keyed,
+            ScreenContext currentScreen
     ) {
         DebugDumpEntry.SnapshotExport<S> export = keyed.export();
         if (export == null || !export.hotkeyToggle().get()) return false;
@@ -123,8 +124,8 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
     }
 
     public <S extends Debuggable.ScreenSnapshot> void exportSnapshot(
-            @NotNull DebugDumpEntry.KeyedScreen<S> keyed,
-            @NotNull DebugDumpEntry.SnapshotExport<S> export
+            DebugDumpEntry.KeyedScreen<S> keyed,
+            DebugDumpEntry.SnapshotExport<S> export
     ) {
         DebugDumpTopic topic = keyed.topic();
         Optional<S> activeSnapshot = keyed.activeSnapshot().get();
@@ -150,7 +151,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
     // ── Context & Registry Queries ────────────────────────────────────────────
 
     @Override
-    public @NotNull Optional<String> inspectCommand(@NotNull String screenId) {
+    public Optional<String> inspectCommand(String screenId) {
         for (DebugDumpEntry.KeyedScreen<?> keyed : index.keyedScreens()) {
             if (keyed.history().find(screenId).isPresent()) {
                 return Optional.of(keyed.topic().commandPath() + " " + screenId);
@@ -159,49 +160,49 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         return Optional.empty();
     }
 
-    public @NotNull List<DebugDumpEntry> all() {
+    public List<DebugDumpEntry> all() {
         return index.all();
     }
 
-    public @NotNull List<DebugDumpEntry> bundled() {
+    public List<DebugDumpEntry> bundled() {
         return index.bundled();
     }
 
-    public @NotNull List<DebugGroup> groups() {
+    public List<DebugGroup> groups() {
         return index.groups();
     }
 
-    public @NotNull Optional<DebugDumpEntry> byId(@NotNull Identifier id) {
+    public Optional<DebugDumpEntry> byId(Identifier id) {
         return Optional.ofNullable(index.byId().get(id));
     }
 
-    public @NotNull Optional<DebugDumpEntry> byTopic(@NotNull DebugDumpTopic topic) {
+    public Optional<DebugDumpEntry> byTopic(DebugDumpTopic topic) {
         return byId(topic.id());
     }
 
-    public @NotNull Optional<DebugGroup> groupById(@NotNull Identifier id) {
+    public Optional<DebugGroup> groupById(Identifier id) {
         return Optional.ofNullable(index.groupsById().get(id));
     }
 
-    public @NotNull Optional<DebugDumpEntry.KeyedScreen<?>> keyedScreen(@NotNull Identifier id) {
+    public Optional<DebugDumpEntry.KeyedScreen<?>> keyedScreen(Identifier id) {
         return byId(id)
                 .filter(DebugDumpEntry.KeyedScreen.class::isInstance)
                 .map(entry -> (DebugDumpEntry.KeyedScreen<?>) entry);
     }
 
-    public @NotNull Optional<DebugDumpEntry.KeyedScreen<?>> keyedScreen(@NotNull DebugDumpTopic topic) {
+    public Optional<DebugDumpEntry.KeyedScreen<?>> keyedScreen(DebugDumpTopic topic) {
         return keyedScreen(topic.id());
     }
 
-    public @NotNull Optional<DebugDocument> resolveTopic(@NotNull Identifier id) {
+    public Optional<DebugDocument> resolveTopic(Identifier id) {
         return byId(id).map(this::build);
     }
 
-    public @NotNull Optional<DebugDocument> resolveTopic(@NotNull DebugDumpTopic topic) {
+    public Optional<DebugDocument> resolveTopic(DebugDumpTopic topic) {
         return resolveTopic(topic.id());
     }
 
-    public @NotNull Optional<ResolvedDump> resolveGroup(@NotNull Identifier id) {
+    public Optional<ResolvedDump> resolveGroup(Identifier id) {
         DebugGroup group = index.groupsById().get(id);
         if (group == null || group.bundledEntries().isEmpty()) {
             return Optional.empty();
@@ -217,13 +218,13 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         return Optional.of(new ResolvedDump(group.key(), DebugDocument.bundle(group.documentTitle(), documents)));
     }
 
-    public @NotNull List<String> validationErrors() {
+    public List<String> validationErrors() {
         return index.validationErrors();
     }
 
     // ── Entry Interpreters & Delivery ─────────────────────────────────────────
 
-    public @NotNull DebugDocument build(@NotNull DebugDumpEntry entry) {
+    public DebugDocument build(DebugDumpEntry entry) {
         return switch (entry) {
             case DebugDumpEntry.Live(_, var title, var writer, _) -> {
                 DebugBuilder builder = new DebugBuilder(title);
@@ -234,29 +235,29 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         };
     }
 
-    public void sendTopic(@NotNull Identifier id) {
+    public void sendTopic(Identifier id) {
         byId(id).ifPresentOrElse(
                 entry -> send(entry.topic(), build(entry)),
                 () -> PlayerChat.warn("Debug topic '" + id + "' is not registered.")
         );
     }
 
-    public void sendTopic(@NotNull DebugDumpTopic topic) {
+    public void sendTopic(DebugDumpTopic topic) {
         sendTopic(topic.id());
     }
 
-    public void sendGroup(@NotNull Identifier id) {
+    public void sendGroup(Identifier id) {
         resolveGroup(id).ifPresentOrElse(
                 resolved -> send(resolved.key(), resolved.document()),
                 () -> PlayerChat.warn("Debug group '" + id + "' has no registered bundled topics.")
         );
     }
 
-    public void sendScreenId(@NotNull DebugDumpEntry.KeyedScreen<?> keyed, @NotNull String screenId) {
+    public void sendScreenId(DebugDumpEntry.KeyedScreen<?> keyed, String screenId) {
         send(keyed.topic().qualified(screenId), buildForScreenId(keyed, screenId));
     }
 
-    public void send(@NotNull DiagnosticKey.Of<DiagnosticKey.Role.Dump> key, @NotNull DebugDocument document) {
+    public void send(DiagnosticKey.Of<DiagnosticKey.Role.Dump> key, DebugDocument document) {
         String markdown = document.toFencedMarkdown();
         CapturedDump stored = SessionDumpStorage.storeDebug(key, document.title(), markdown);
         PlayerChat.info(document.toChatComponent(stored.id()));
@@ -264,14 +265,14 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
 
     // ── Captured Dump History ─────────────────────────────────────────────────
 
-    public @NotNull Optional<CapturedDump> findCapturedDump(@NotNull String id) {
+    public Optional<CapturedDump> findCapturedDump(String id) {
         Optional<CapturedDump> sessionMatch = SessionDumpStorage.get(id);
         if (sessionMatch.isPresent()) return sessionMatch;
 
         return ErrorReportStorage.get(id);
     }
 
-    public @NotNull Optional<CapturedDump> latestCapturedDump() {
+    public Optional<CapturedDump> latestCapturedDump() {
         var lastSession = SessionDumpStorage.latest();
         var lastError = ErrorReportStorage.latest();
 
@@ -284,7 +285,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
     }
 
     /** Returns indexed session dumps and persisted error reports newest-first (zero disk I/O). */
-    public @NotNull List<CapturedDump> recentCapturedDumps() {
+    public List<CapturedDump> recentCapturedDumps() {
         List<CapturedDump> sessionEntries = SessionDumpStorage.recent();
         List<CapturedDump> errorEntries = ErrorReportStorage.recent();
 
@@ -296,14 +297,14 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         return List.copyOf(combined);
     }
 
-    public @NotNull Optional<String> readCapturedDump(@NotNull CapturedDump entry) {
+    public Optional<String> readCapturedDump(CapturedDump entry) {
         return switch (entry.kind().tier()) {
             case SESSION -> SessionDumpStorage.readContent(entry);
             case PERSISTENT -> ErrorReportStorage.readContent(entry);
         };
     }
 
-    public void copyCapturedDump(@NotNull CapturedDump entry) {
+    public void copyCapturedDump(CapturedDump entry) {
         Optional<String> contentOpt = readCapturedDump(entry);
         if (contentOpt.isEmpty()) {
             PlayerChat.warn("Captured dump '" + entry.id() + "' could not be read from disk.");
@@ -316,7 +317,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
-    private static @NotNull Index buildIndex(@NotNull List<DebugDumpEntry> injectedEntries) {
+    private static Index buildIndex(List<DebugDumpEntry> injectedEntries) {
         List<DebugDumpEntry> entries = new ArrayList<>();
         Map<Identifier, DebugDumpEntry> byId = new LinkedHashMap<>();
         List<DebugDumpEntry.KeyedScreen<?>> keyedScreens = new ArrayList<>();
@@ -393,7 +394,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         );
     }
 
-    private static @NotNull String humanizeGroupTitle(@NotNull Identifier groupId) {
+    private static String humanizeGroupTitle(Identifier groupId) {
         String[] parts = groupId.getPath().split("[/_-]+");
         StringBuilder builder = new StringBuilder();
         for (String part : parts) {
@@ -407,8 +408,8 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         return builder.isEmpty() ? groupId.getPath() : builder.toString();
     }
 
-    private static <S extends Debuggable.ScreenSnapshot> @NotNull DebugDocument buildLatestKeyed(
-            @NotNull DebugDumpEntry.KeyedScreen<S> keyed
+    private static <S extends Debuggable.ScreenSnapshot> DebugDocument buildLatestKeyed(
+            DebugDumpEntry.KeyedScreen<S> keyed
     ) {
         Optional<S> active = keyed.activeSnapshot().get();
         if (active.isPresent()) {
@@ -427,8 +428,8 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         );
     }
 
-    static <S extends Debuggable.ScreenSnapshot> @NotNull DebugDocument buildForScreenId(
-            @NotNull DebugDumpEntry.KeyedScreen<S> keyed,
+    static <S extends Debuggable.ScreenSnapshot> DebugDocument buildForScreenId(
+            DebugDumpEntry.KeyedScreen<S> keyed,
             @Nullable String screenId
     ) {
         if (screenId == null || screenId.isBlank()) {
@@ -449,10 +450,10 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
                 ));
     }
 
-    private static <S extends Debuggable.ScreenSnapshot> @NotNull DebugDocument buildKeyedSnapshot(
-            @NotNull DebugDumpEntry.KeyedScreen<S> keyed,
-            @NotNull S snapshot,
-            @NotNull String subtitle
+    private static <S extends Debuggable.ScreenSnapshot> DebugDocument buildKeyedSnapshot(
+            DebugDumpEntry.KeyedScreen<S> keyed,
+            S snapshot,
+            String subtitle
     ) {
         DebugBuilder builder = new DebugBuilder(keyed.title());
         snapshot.writeDebug(builder);
@@ -464,34 +465,34 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
 
     /** Group auto-derived from ancestor path prefixes of registered {@link DebugDumpTopic}s. */
     public record DebugGroup(
-            @NotNull Identifier id,
-            @NotNull String displayTitle,
-            @NotNull List<DebugDumpEntry> entries,
-            @NotNull List<DebugDumpEntry> bundledEntries
+            Identifier id,
+            String displayTitle,
+            List<DebugDumpEntry> entries,
+            List<DebugDumpEntry> bundledEntries
     ) {
-        public @NotNull DiagnosticKey.Of<DiagnosticKey.Role.Dump> key() {
+        public DiagnosticKey.Of<DiagnosticKey.Role.Dump> key() {
             return DiagnosticKey.dump(id);
         }
 
-        public @NotNull String documentTitle() {
+        public String documentTitle() {
             return "Bazaar Utils - " + displayTitle + " Bundle";
         }
 
-        public @NotNull String commandPath() {
+        public String commandPath() {
             return "/bu debug " + id;
         }
     }
 
-    public record ResolvedDump(@NotNull DiagnosticKey.Of<DiagnosticKey.Role.Dump> key, @NotNull DebugDocument document) {}
+    public record ResolvedDump(DiagnosticKey.Of<DiagnosticKey.Role.Dump> key, DebugDocument document) {}
 
     private record Index(
-            @NotNull List<DebugDumpEntry> all,
-            @NotNull List<DebugDumpEntry> bundled,
-            @NotNull List<Identifier> baselineTopics,
-            @NotNull Map<Identifier, DebugDumpEntry> byId,
-            @NotNull List<DebugGroup> groups,
-            @NotNull Map<Identifier, DebugGroup> groupsById,
-            @NotNull List<DebugDumpEntry.KeyedScreen<?>> keyedScreens,
-            @NotNull List<String> validationErrors
+            List<DebugDumpEntry> all,
+            List<DebugDumpEntry> bundled,
+            List<Identifier> baselineTopics,
+            Map<Identifier, DebugDumpEntry> byId,
+            List<DebugGroup> groups,
+            Map<Identifier, DebugGroup> groupsById,
+            List<DebugDumpEntry.KeyedScreen<?>> keyedScreens,
+            List<String> validationErrors
     ) {}
 }

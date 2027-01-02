@@ -15,7 +15,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Optional;
@@ -27,9 +27,10 @@ import java.util.regex.Pattern;
  *
  * @see com.github.mkram17.bazaarutils.data.SellableAPI
  */
+@NullMarked
 public final class InstantSellParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(InstantSellParser.class);
-    private static final @NotNull ErrorSource.Scope ERRORS =
+    private static final ErrorSource.Scope ERRORS =
             ErrorSource.scopeIds("parsers/instant_sell", DebugDumpTopic.id("screen/history"));
 
     /** "Amount: 896x" — the "x" is a separate sibling but getString() concatenates */
@@ -61,7 +62,7 @@ public final class InstantSellParser {
      *  <li>{@code PRODUCT_PAGE}: {@code ProductLayouts.Page.SELL_INSTANTLY}</li>
      * </ul>
      */
-    public static @NotNull SellableItemList parseInstantSellOrders(@NotNull ItemInfo instantSellItem) {
+    public static SellableItemList parseInstantSellOrders(ItemInfo instantSellItem) {
         var parsed = SellableItemList.parse(instantSellItem, "parseInstantSellOrders");
 
         LOG.debug("InstantSell (overview page) parsed: {} known items | {} folded to \"Other Items\"",
@@ -79,7 +80,7 @@ public final class InstantSellParser {
      *  <li>{@code PRODUCT_PAGE}: {@code ProductLayouts.Page.SELL_INSTANTLY}</li>
      * </ul>
      */
-    public static @NotNull Optional<ProductSellResult> parseProductPageOrder(@NotNull ItemInfo sellInstantlyItem) {
+    public static Optional<ProductSellResult> parseProductPageOrder(ItemInfo sellInstantlyItem) {
         List<Component> lines = LoreParser.lines(sellInstantlyItem.itemStack());
 
         String product = lines.isEmpty() ? null : Util.stripFormatCodes(lines.getFirst().getString()).trim();
@@ -198,8 +199,8 @@ public final class InstantSellParser {
     }
 
     /** Parsed result from a product page's Instant Sell button. */
-    public record ProductSellResult(@NotNull OrderInfo item, @NotNull Optional<TaxRate> observedTax) {
-        public @NotNull SellableItemList toSellableList() {
+    public record ProductSellResult(OrderInfo item, Optional<TaxRate> observedTax) {
+        public SellableItemList toSellableList() {
             return new SellableItemList(List.of(item), Optional.empty());
         }
     }

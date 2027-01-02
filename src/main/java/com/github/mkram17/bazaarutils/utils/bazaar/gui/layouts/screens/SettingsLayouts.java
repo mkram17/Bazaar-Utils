@@ -8,13 +8,14 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotRegion;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import lombok.Getter;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
 /**
  * 1:1 layouts for Bazaar settings screens ({@code SETTINGS_PAGE}, {@code INSTASELL_IGNORE_LIST}).
  */
+@NullMarked
 public final class SettingsLayouts {
     private SettingsLayouts() {}
 
@@ -36,12 +37,12 @@ public final class SettingsLayouts {
         public static final Main INSTANCE = new Main();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(INSTASELL_IGNORE_LIST, SWITCH_VIEW_MODE, GO_BACK, CLOSE);
+        private final List<SlotSpec> slots = List.of(INSTASELL_IGNORE_LIST, SWITCH_VIEW_MODE, GO_BACK, CLOSE);
 
         private Main() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.SETTINGS_PAGE;
         }
     }
@@ -56,15 +57,15 @@ public final class SettingsLayouts {
         public static final InstasellIgnoreList INSTANCE = new InstasellIgnoreList();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(GO_BACK, CLOSE);
+        private final List<SlotSpec> slots = List.of(GO_BACK, CLOSE);
 
         @Getter
-        private final @NotNull List<SlotRegion> regions = List.of(IGNORED_ITEMS_GRID);
+        private final List<SlotRegion> regions = List.of(IGNORED_ITEMS_GRID);
 
         private InstasellIgnoreList() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.INSTASELL_IGNORE_LIST;
         }
     }

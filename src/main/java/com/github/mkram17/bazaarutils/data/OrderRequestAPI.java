@@ -14,8 +14,8 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
@@ -36,6 +36,7 @@ import java.util.function.Predicate;
  * ({@link OrderRejectionEvent}) or profile switch. Pre-submit UI state lives strictly in
  * {@link TransactionAPI} and {@link HandledOrderAPI}, never here.
  */
+@NullMarked
 @BazaarUtilsModule(priority = Priority.HIGH)
 public final class OrderRequestAPI {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderRequestAPI.class);
@@ -44,7 +45,7 @@ public final class OrderRequestAPI {
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    public static boolean submit(@NotNull ProfileKey key, @NotNull OrderRequest<?> request) {
+    public static boolean submit(ProfileKey key, OrderRequest<?> request) {
         if (request instanceof OrderRequest.Targeted<?> targeted
                 && Order.findById(UserOrdersStorage.orders(key), targeted.target().id())
                         .filter(Order::isActionable)
@@ -62,74 +63,74 @@ public final class OrderRequestAPI {
         return true;
     }
 
-    public static @NotNull List<OrderRequest<?>> pending(@NotNull ProfileKey key) {
+    public static List<OrderRequest<?>> pending(ProfileKey key) {
         return BUFFER.pending(key);
     }
 
-    public static <R extends OrderRequest<?>> @NotNull OrderRequestBuffer.Lookup<R> resolve(
-            @NotNull ProfileKey key,
-            @NotNull Class<R> type,
-            @NotNull Predicate<R> match,
-            @NotNull BazaarDataOrigin.UserPositionEvent caller,
-            @NotNull Class<?> callerSource
+    public static <R extends OrderRequest<?>> OrderRequestBuffer.Lookup<R> resolve(
+            ProfileKey key,
+            Class<R> type,
+            Predicate<R> match,
+            BazaarDataOrigin.UserPositionEvent caller,
+            Class<?> callerSource
     ) {
         return BUFFER.resolve(key, type, match, caller, callerSource);
     }
 
     public static void reconcile(
-            @NotNull ProfileKey key,
-            @NotNull UUID requestId,
-            @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source
+            ProfileKey key,
+            UUID requestId,
+            BazaarDataOrigin.UserPositionEvent by,
+            Class<?> source
     ) {
         BUFFER.reconcile(key, requestId, by, source);
     }
 
     public static void reconcileAll(
-            @NotNull ProfileKey key,
-            @NotNull Collection<UUID> requestIds,
-            @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source
+            ProfileKey key,
+            Collection<UUID> requestIds,
+            BazaarDataOrigin.UserPositionEvent by,
+            Class<?> source
     ) {
         BUFFER.reconcileAll(key, requestIds, by, source);
     }
 
     public static void recordReconciledAll(
-            @NotNull ProfileKey key,
-            @NotNull Collection<? extends OrderRequest<?>> requests,
-            @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source
+            ProfileKey key,
+            Collection<? extends OrderRequest<?>> requests,
+            BazaarDataOrigin.UserPositionEvent by,
+            Class<?> source
     ) {
         BUFFER.recordReconciledAll(key, requests, by, source);
     }
 
-    public static @NotNull Optional<OrderRequest<?>> discard(
-            @NotNull ProfileKey key,
-            @NotNull UUID requestId
+    public static Optional<OrderRequest<?>> discard(
+            ProfileKey key,
+            UUID requestId
     ) {
         return BUFFER.discard(key, requestId);
     }
 
-    public static @NotNull Optional<OrderRequest<?>> abort(
-            @NotNull ProfileKey key,
+    public static Optional<OrderRequest<?>> abort(
+            ProfileKey key,
             @Nullable String reason
     ) {
         var aborted = BUFFER.abort(key, reason);
         return reportAbort(aborted, reason, "pending request");
     }
 
-    public static @NotNull Optional<OrderRequest<?>> abort(
-            @NotNull ProfileKey key,
-            @NotNull Predicate<OrderRequest<?>> match,
+    public static Optional<OrderRequest<?>> abort(
+            ProfileKey key,
+            Predicate<OrderRequest<?>> match,
             @Nullable String reason
     ) {
         var aborted = BUFFER.abort(key, match, reason);
         return reportAbort(aborted, reason, "matching pending request");
     }
 
-    public static <R extends OrderRequest<?>> @NotNull Optional<R> abort(
-            @NotNull ProfileKey key,
-            @NotNull Class<R> type,
+    public static <R extends OrderRequest<?>> Optional<R> abort(
+            ProfileKey key,
+            Class<R> type,
             @Nullable String reason
     ) {
         var aborted = BUFFER.abort(key, type, reason);
@@ -139,7 +140,7 @@ public final class OrderRequestAPI {
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     @Subscription(priority = Priority.FIRST)
-    private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+    private void onProfileChange(ProfileChangeEvent ignored) {
         OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
 
         if (cleared.pending() > 0 || cleared.tombstones() > 0) {
@@ -149,7 +150,7 @@ public final class OrderRequestAPI {
     }
 
     @Subscription(priority = Priority.HIGH)
-    private void onServerDisconnect(@NotNull ServerDisconnectEvent ignored) {
+    private void onServerDisconnect(ServerDisconnectEvent ignored) {
         OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
 
         if (cleared.pending() > 0 || cleared.tombstones() > 0) {
@@ -160,7 +161,7 @@ public final class OrderRequestAPI {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onDailyLimitReached(@NotNull OrderRejectionEvent.DailyLimitReached event) {
+    private void onDailyLimitReached(OrderRejectionEvent.DailyLimitReached event) {
         Predicate<OrderRequest<?>> match = switch (event) {
             case OrderRejectionEvent.DailyLimitReached.BuyCoins _ ->
                     request -> request instanceof OrderRequest.Place place && place.side() == TransactionType.Side.BUY;
@@ -173,7 +174,7 @@ public final class OrderRequestAPI {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onOrderNotFound(@NotNull OrderRejectionEvent.OrderNotFound event) {
+    private void onOrderNotFound(OrderRejectionEvent.OrderNotFound event) {
         ProfileKey.current().ifPresent(key -> abort(
                 key,
                 request -> request instanceof OrderRequest.Targeted<?>,
@@ -182,7 +183,7 @@ public final class OrderRequestAPI {
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
-    public static final @NotNull DebugDumpTopic TOPIC =
+    public static final DebugDumpTopic TOPIC =
             DebugDumpTopic.of("orders/requests", "Request Buffer");
 
     @DebugDump
@@ -192,10 +193,10 @@ public final class OrderRequestAPI {
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
-    private static <R extends OrderRequest<?>> @NotNull Optional<R> reportAbort(
-            @NotNull Optional<R> aborted,
+    private static <R extends OrderRequest<?>> Optional<R> reportAbort(
+            Optional<R> aborted,
             @Nullable String reason,
-            @NotNull String missingLabel
+            String missingLabel
     ) {
         if (aborted.isEmpty()) {
             LOG.debug("Abort missed ({}) — no {}", reason, missingLabel);
@@ -206,7 +207,7 @@ public final class OrderRequestAPI {
         return aborted;
     }
 
-    private static void logAbort(@NotNull OrderRequest<?> request, @Nullable String reason) {
+    private static void logAbort(OrderRequest<?> request, @Nullable String reason) {
         if (reason != null && !reason.isBlank()) {
             LOG.warn("Aborted request ({}): {}", reason, request);
         } else {

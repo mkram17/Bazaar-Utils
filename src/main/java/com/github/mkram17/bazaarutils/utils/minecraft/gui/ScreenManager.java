@@ -22,8 +22,8 @@ import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.*;
@@ -31,16 +31,17 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /** Tracks screen history before assignment; recognised screen types do not guarantee loaded contents. */
+@NullMarked
 @BazaarUtilsModule
 public class ScreenManager implements OnModuleInit {
     public static final String UNKNOWN_SCREEN_ID = "unknown";
 
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ScreenManager.class);
-    private static final @NotNull ErrorSource.Scope ERRORS =
+    private static final ErrorSource.Scope ERRORS =
             ErrorSource.scopeIds("gui/screen", DebugDumpTopic.id("screen/history"));
     private static final Set<ScreenType> types = ConcurrentHashMap.newKeySet();
 
-    private static volatile ScreenManager instance;
+    private static volatile @Nullable ScreenManager instance;
 
     private final Function<Screen, Optional<ScreenType>> matcher;
     private final ScreenHistory history = new ScreenHistory();
@@ -71,11 +72,11 @@ public class ScreenManager implements OnModuleInit {
         instance = this;
     }
 
-    ScreenManager(@NotNull Function<Screen, Optional<ScreenType>> matcher) {
+    ScreenManager(Function<Screen, Optional<ScreenType>> matcher) {
         this.matcher = matcher;
     }
 
-    public static @NotNull ScreenManager getInstance() {
+    public static ScreenManager getInstance() {
         ScreenManager current = instance;
         if (current == null) {
             current = new ScreenManager();
@@ -83,7 +84,7 @@ public class ScreenManager implements OnModuleInit {
         return current;
     }
 
-    public static void register(@NotNull ScreenType type) {
+    public static void register(ScreenType type) {
         if (!types.add(type)) {
             PlayerChat.errorSilent(
                     LOG,
@@ -94,7 +95,7 @@ public class ScreenManager implements OnModuleInit {
         }
     }
 
-    public static @NotNull Optional<ScreenType> matchType(@NotNull Screen screen) {
+    public static Optional<ScreenType> matchType(Screen screen) {
         ScreenType fallback = null;
 
         for (ScreenType type : types) {
@@ -127,7 +128,7 @@ public class ScreenManager implements OnModuleInit {
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onScreenChange(@NotNull ScreenChangeEvent.Pre event) {
+    private void onScreenChange(ScreenChangeEvent.Pre event) {
         Screen next = event.getNewScreen();
         Screen prev = event.getOldScreen();
 
@@ -158,7 +159,7 @@ public class ScreenManager implements OnModuleInit {
     }
 
     @Subscription(priority = Priority.LAST)
-    private void onScreenChangePost(@NotNull ScreenChangeEvent.Post event) {
+    private void onScreenChangePost(ScreenChangeEvent.Post event) {
         Screen next = event.getNewScreen();
         if (next == null) {
             this.lastClosed = null;
@@ -176,7 +177,7 @@ public class ScreenManager implements OnModuleInit {
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    private void onContainerLoaded(ContainerLoadedEvent event) {
         ContainerManager.onContainerLoaded(event);
 
         AbstractContainerScreen<ChestMenu> screen = event.getScreen();
@@ -205,11 +206,11 @@ public class ScreenManager implements OnModuleInit {
         logHistory("PUSH");
     }
 
-    public @NotNull Optional<String> currentScreenId() {
+    public Optional<String> currentScreenId() {
         return current().map(ScreenContext::id);
     }
 
-    public @NotNull String getBreadcrumb() {
+    public String getBreadcrumb() {
         return history.toBreadcrumb();
     }
 
@@ -217,7 +218,7 @@ public class ScreenManager implements OnModuleInit {
         return expectingServerFollowUp;
     }
 
-    public @NotNull Optional<ScreenContext> current() {
+    public Optional<ScreenContext> current() {
         return Optional.ofNullable(history.peek());
     }
 
@@ -225,17 +226,17 @@ public class ScreenManager implements OnModuleInit {
         return current().orElse(null);
     }
 
-    public @NotNull Optional<ScreenContext> getAtDepth(int depth) {
+    public Optional<ScreenContext> getAtDepth(int depth) {
         if (depth < 0 || depth >= history.size()) return Optional.empty();
 
         return Optional.ofNullable(history.get(depth));
     }
 
-    public @NotNull Optional<ScreenContext> previous() {
+    public Optional<ScreenContext> previous() {
         return getAtDepth(1);
     }
 
-    public @NotNull Optional<ScreenContext> find(@Nullable Screen screen) {
+    public Optional<ScreenContext> find(@Nullable Screen screen) {
         if (screen == null) return Optional.empty();
 
         Optional<ScreenContext> inHistory = getAtDepth(indexOf(screen));
@@ -248,7 +249,7 @@ public class ScreenManager implements OnModuleInit {
         return Optional.empty();
     }
 
-    public @NotNull Optional<ScreenContext> findBack(@NotNull ScreenType... wanted) {
+    public Optional<ScreenContext> findBack(ScreenType... wanted) {
         for (int i = 1; i < history.size(); i++) {
             ScreenContext ctx = history.get(i);
             if (ctx == null) continue;
@@ -261,7 +262,7 @@ public class ScreenManager implements OnModuleInit {
         return Optional.empty();
     }
 
-    public @NotNull List<ScreenContext> getHistorySnapshot() {
+    public List<ScreenContext> getHistorySnapshot() {
         List<ScreenContext> list = new ArrayList<>(history.size());
 
         for (int i = 0; i < history.size(); i++) list.add(history.get(i));
@@ -269,7 +270,7 @@ public class ScreenManager implements OnModuleInit {
         return list;
     }
 
-    public boolean isCurrent(@NotNull ScreenType... wanted) {
+    public boolean isCurrent(ScreenType... wanted) {
         return current().map(ctx -> ctx.isAnyOf(wanted)).orElse(false);
     }
 
@@ -277,11 +278,11 @@ public class ScreenManager implements OnModuleInit {
      * Returns true for screens that are known to cause the server to immediately open
      * a follow-up screen after they close, resulting in a prev=null arrival.
      */
-    private static boolean isFollowUpScreen(@NotNull Screen screen) {
+    private static boolean isFollowUpScreen(Screen screen) {
         return screen instanceof SignEditScreen;
     }
 
-    private void logHistory(@NotNull String trigger) {
+    private void logHistory(String trigger) {
         LOG.trace(() -> "[" + trigger.strip() + "] " + history.toBreadcrumb());
     }
 
@@ -297,7 +298,7 @@ public class ScreenManager implements OnModuleInit {
         return -1;
     }
 
-    public static <T extends AbstractContainerMenu> @NotNull Optional<T> getMenu(@NotNull Class<T> type) {
+    public static <T extends AbstractContainerMenu> Optional<T> getMenu(Class<T> type) {
         Minecraft client = Minecraft.getInstance();
 
         if (client == null || client.player == null) {
@@ -309,7 +310,7 @@ public class ScreenManager implements OnModuleInit {
                 : Optional.empty();
     }
 
-    public static <T extends Screen> @NotNull Optional<T> getScreen(@NotNull Class<T> type) {
+    public static <T extends Screen> Optional<T> getScreen(Class<T> type) {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.gui == null) {
             return Optional.empty();

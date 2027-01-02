@@ -22,17 +22,18 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
+@NullMarked
 @DataSource
 public final class OrderFlippedDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderFlippedDataSource.class);
 
     @Subscription(priority = Priority.FIRST)
-    private void onOrderFlipped(@NotNull OrderChatEvent.BuyOrderFlipped event) {
+    private void onOrderFlipped(OrderChatEvent.BuyOrderFlipped event) {
         var origin = new BazaarDataOrigin.OrderFlipped(event.receivedAt);
 
         var key = ProfileKey.requireProfile(origin.describe());

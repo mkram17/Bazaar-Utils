@@ -11,8 +11,8 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -26,12 +26,13 @@ import java.util.Map;
  * maps them to {@link ProductSnapshot#askLevels()}/{@link ProductSnapshot#askSummary()}
  * and {@link ProductSnapshot#bidLevels()}/{@link ProductSnapshot#bidSummary()} respectively.
  */
+@NullMarked
 public final class BazaarApiConverter {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarApiConverter.class);
 
     private BazaarApiConverter() {}
 
-    public static @NotNull ApiSnapshotEvent convert(@NotNull SkyBlockBazaarReply reply) {
+    public static ApiSnapshotEvent convert(SkyBlockBazaarReply reply) {
         long timestamp = ((SkyBlockBazaarReplyAccessor) reply).bazaarutils$getLastUpdated();
         BazaarDataOrigin.ApiSnapshot origin = new BazaarDataOrigin.ApiSnapshot(timestamp);
 
@@ -44,7 +45,7 @@ public final class BazaarApiConverter {
         return new ApiSnapshotEvent(batch, origin);
     }
 
-    private static @NotNull Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> transformProducts(@Nullable Map<String, SkyBlockBazaarReply.Product> products, @NotNull BazaarDataOrigin.ApiSnapshot origin) {
+    private static Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> transformProducts(@Nullable Map<String, SkyBlockBazaarReply.Product> products, BazaarDataOrigin.ApiSnapshot origin) {
         if (products == null || products.isEmpty()) return ImmutableMap.of();
 
         var builder = ImmutableMap.<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>>builderWithExpectedSize(products.size());
@@ -66,7 +67,7 @@ public final class BazaarApiConverter {
         return builder.buildOrThrow();
     }
 
-    private static @Nullable ProductData.Summary toAskSummary(@Nullable SkyBlockBazaarReply.Product.Status status, @NotNull BazaarDataOrigin.ApiSnapshot origin) {
+    private static ProductData.@Nullable Summary toAskSummary(SkyBlockBazaarReply.@Nullable Product.Status status, BazaarDataOrigin.ApiSnapshot origin) {
         if (status == null) return null;
 
         return new ProductData.Summary(
@@ -78,7 +79,7 @@ public final class BazaarApiConverter {
         );
     }
 
-    private static @Nullable ProductData.Summary toBidSummary(@Nullable SkyBlockBazaarReply.Product.Status status, @NotNull BazaarDataOrigin.ApiSnapshot origin) {
+    private static ProductData.@Nullable Summary toBidSummary(SkyBlockBazaarReply.@Nullable Product.Status status, BazaarDataOrigin.ApiSnapshot origin) {
         if (status == null) return null;
 
         return new ProductData.Summary(
@@ -94,7 +95,7 @@ public final class BazaarApiConverter {
         return Double.isFinite(price) && price > 0.0 ? price : 0.0;
     }
 
-    private static @NotNull ImmutableList<PriceLevel<BazaarDataOrigin.ApiSnapshot>> toPriceLevels(@Nullable List<SkyBlockBazaarReply.Product.Summary> summaries, @NotNull BazaarDataOrigin.ApiSnapshot origin) {
+    private static ImmutableList<PriceLevel<BazaarDataOrigin.ApiSnapshot>> toPriceLevels(@Nullable List<SkyBlockBazaarReply.Product.Summary> summaries, BazaarDataOrigin.ApiSnapshot origin) {
         if (summaries == null || summaries.isEmpty()) return ImmutableList.of();
 
         var builder = ImmutableList.<PriceLevel<BazaarDataOrigin.ApiSnapshot>>builderWithExpectedSize(summaries.size());

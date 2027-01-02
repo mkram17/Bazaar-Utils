@@ -6,8 +6,8 @@ import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -33,6 +33,7 @@ import java.util.function.Predicate;
  * rapid repeat observations) so {@link #RECONCILED_TTL_MS} acts strictly as a
  * garbage-collection ceiling.
  */
+@NullMarked
 public final class OrderRequestBuffer implements Debuggable {
     public static final long PENDING_TTL_MS = 6_000L;
     public static final long RECONCILED_TTL_MS = 3_000L;
@@ -44,7 +45,7 @@ public final class OrderRequestBuffer implements Debuggable {
     private final Map<ProfileKey, Deque<Tombstone>> reconciled = new HashMap<>();
     private final BoundedHistory<Outcome> outcomes = new BoundedHistory<>(OUTCOME_HISTORY_CAPACITY);
 
-    public OrderRequestBuffer(@NotNull LongSupplier clock) {
+    public OrderRequestBuffer(LongSupplier clock) {
         this.clock = clock;
     }
 
@@ -60,7 +61,7 @@ public final class OrderRequestBuffer implements Debuggable {
      *
      * @return {@code true} if the request was recorded, {@code false} if ignored as a duplicate
      */
-    public synchronized boolean submit(@NotNull ProfileKey key, @NotNull OrderRequest<?> request) {
+    public synchronized boolean submit(ProfileKey key, OrderRequest<?> request) {
         long now = clock.getAsLong();
         prune(now);
 
@@ -88,7 +89,7 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Returns an immutable snapshot of live pending requests for {@code key} in FIFO order. */
-    public synchronized @NotNull List<OrderRequest<?>> pending(@NotNull ProfileKey key) {
+    public synchronized List<OrderRequest<?>> pending(ProfileKey key) {
         prune(clock.getAsLong());
 
         var deque = pending.get(key);
@@ -98,7 +99,7 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Returns an immutable snapshot of live reconciled tombstones for {@code key} in FIFO order. */
-    public synchronized @NotNull List<Tombstone> tombstones(@NotNull ProfileKey key) {
+    public synchronized List<Tombstone> tombstones(ProfileKey key) {
         prune(clock.getAsLong());
 
         var deque = reconciled.get(key);
@@ -114,12 +115,12 @@ public final class OrderRequestBuffer implements Debuggable {
      * matching tombstone. Otherwise returns the oldest matching live pending request (FIFO),
      * or {@link Lookup.None} when none matches.
      */
-    public synchronized <R extends OrderRequest<?>> @NotNull Lookup<R> resolve(
-            @NotNull ProfileKey key,
-            @NotNull Class<R> type,
-            @NotNull Predicate<R> match,
-            @NotNull BazaarDataOrigin.UserPositionEvent caller,
-            @NotNull Class<?> callerSource
+    public synchronized <R extends OrderRequest<?>> Lookup<R> resolve(
+            ProfileKey key,
+            Class<R> type,
+            Predicate<R> match,
+            BazaarDataOrigin.UserPositionEvent caller,
+            Class<?> callerSource
     ) {
         long now = clock.getAsLong();
         prune(now);
@@ -180,10 +181,10 @@ public final class OrderRequestBuffer implements Debuggable {
 
     /** Moves the pending request with {@code requestId} for {@code key} into a reconciled tombstone. */
     public synchronized void reconcile(
-            @NotNull ProfileKey key,
-            @NotNull UUID requestId,
-            @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source
+            ProfileKey key,
+            UUID requestId,
+            BazaarDataOrigin.UserPositionEvent by,
+            Class<?> source
     ) {
         reconcileAll(key, List.of(requestId), by, source);
     }
@@ -193,10 +194,10 @@ public final class OrderRequestBuffer implements Debuggable {
      * reconciled tombstones under a single lock and prune pass.
      */
     public synchronized void reconcileAll(
-            @NotNull ProfileKey key,
-            @NotNull Collection<UUID> requestIds,
-            @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source
+            ProfileKey key,
+            Collection<UUID> requestIds,
+            BazaarDataOrigin.UserPositionEvent by,
+            Class<?> source
     ) {
         if (requestIds.isEmpty()) return;
 
@@ -245,10 +246,10 @@ public final class OrderRequestBuffer implements Debuggable {
      * consumes the tombstone instead of falling back to double-match a sibling order.
      */
     public synchronized void recordReconciledAll(
-            @NotNull ProfileKey key,
-            @NotNull Collection<? extends OrderRequest<?>> requests,
-            @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source
+            ProfileKey key,
+            Collection<? extends OrderRequest<?>> requests,
+            BazaarDataOrigin.UserPositionEvent by,
+            Class<?> source
     ) {
         if (requests.isEmpty()) return;
 
@@ -276,9 +277,9 @@ public final class OrderRequestBuffer implements Debuggable {
      * Removes a specific pending request by {@code requestId} without recording a reconciled
      * tombstone — used when an orphaned pending request's target and fallback are both absent.
      */
-    public synchronized @NotNull Optional<OrderRequest<?>> discard(
-            @NotNull ProfileKey key,
-            @NotNull UUID requestId
+    public synchronized Optional<OrderRequest<?>> discard(
+            ProfileKey key,
+            UUID requestId
     ) {
         long now = clock.getAsLong();
         prune(now);
@@ -305,43 +306,43 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     /** Removes and returns the newest live pending request for {@code key}, if any. */
-    public synchronized @NotNull Optional<OrderRequest<?>> abort(@NotNull ProfileKey key) {
+    public synchronized Optional<OrderRequest<?>> abort(ProfileKey key) {
         return abort(key, (String) null);
     }
 
     /** Removes and returns the newest live pending request for {@code key}, recording {@code reason}. */
-    public synchronized @NotNull Optional<OrderRequest<?>> abort(@NotNull ProfileKey key, @Nullable String reason) {
+    public synchronized Optional<OrderRequest<?>> abort(ProfileKey key, @Nullable String reason) {
         return abortFirst(key, ignored -> true, reason);
     }
 
     /** Removes and returns the newest live pending request of {@code type} for {@code key}, if any. */
-    public synchronized <R extends OrderRequest<?>> @NotNull Optional<R> abort(
-            @NotNull ProfileKey key,
-            @NotNull Class<R> type
+    public synchronized <R extends OrderRequest<?>> Optional<R> abort(
+            ProfileKey key,
+            Class<R> type
     ) {
         return abort(key, type, null);
     }
 
     /** Removes and returns the newest live pending request of {@code type} for {@code key}, recording {@code reason}. */
-    public synchronized <R extends OrderRequest<?>> @NotNull Optional<R> abort(
-            @NotNull ProfileKey key,
-            @NotNull Class<R> type,
+    public synchronized <R extends OrderRequest<?>> Optional<R> abort(
+            ProfileKey key,
+            Class<R> type,
             @Nullable String reason
     ) {
         return abortFirst(key, type::isInstance, reason).map(type::cast);
     }
 
     /** Removes and returns the newest live pending request matching {@code match} for {@code key}, recording {@code reason}. */
-    public synchronized @NotNull Optional<OrderRequest<?>> abort(
-            @NotNull ProfileKey key,
-            @NotNull Predicate<OrderRequest<?>> match,
+    public synchronized Optional<OrderRequest<?>> abort(
+            ProfileKey key,
+            Predicate<OrderRequest<?>> match,
             @Nullable String reason
     ) {
         return abortFirst(key, match, reason);
     }
 
     /** Prunes, counts, and clears all pending, reconciled, and outcome history entries across all profiles. */
-    public synchronized @NotNull ClearCounts clear() {
+    public synchronized ClearCounts clear() {
         prune(clock.getAsLong());
         int pendingCount = pending.values().stream().mapToInt(Deque::size).sum();
         int tombstoneCount = reconciled.values().stream().mapToInt(Deque::size).sum();
@@ -356,14 +357,14 @@ public final class OrderRequestBuffer implements Debuggable {
     // ── Debug ─────────────────────────────────────────────────────────────────
 
     /** Prunes expired entries and returns an immutable newest-first snapshot of recent request outcomes. */
-    public synchronized @NotNull List<Outcome> outcomes() {
+    public synchronized List<Outcome> outcomes() {
         prune(clock.getAsLong());
         return outcomes.snapshot();
     }
 
     /** Atomically prunes and writes live pending, live tombstones, and recent outcomes to {@code dump}. */
     @Override
-    public synchronized void writeDebug(@NotNull DebugBuilder dump) {
+    public synchronized void writeDebug(DebugBuilder dump) {
         long now = clock.getAsLong();
         prune(now);
 
@@ -393,9 +394,9 @@ public final class OrderRequestBuffer implements Debuggable {
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
-    private @NotNull Optional<OrderRequest<?>> abortFirst(
-            @NotNull ProfileKey key,
-            @NotNull Predicate<OrderRequest<?>> match,
+    private Optional<OrderRequest<?>> abortFirst(
+            ProfileKey key,
+            Predicate<OrderRequest<?>> match,
             @Nullable String reason
     ) {
         long now = clock.getAsLong();
@@ -413,10 +414,10 @@ public final class OrderRequestBuffer implements Debuggable {
         return removeNewestMatching(key, pendDeque, match, reason, now);
     }
 
-    private @NotNull Optional<OrderRequest<?>> removeNewestMatching(
-            @NotNull ProfileKey key,
-            @NotNull Deque<PendingEntry> pendDeque,
-            @NotNull Predicate<OrderRequest<?>> match,
+    private Optional<OrderRequest<?>> removeNewestMatching(
+            ProfileKey key,
+            Deque<PendingEntry> pendDeque,
+            Predicate<OrderRequest<?>> match,
             @Nullable String reason,
             long now
     ) {
@@ -470,39 +471,39 @@ public final class OrderRequestBuffer implements Debuggable {
     /** Result of resolving an observed event against pending and reconciled requests. */
     public sealed interface Lookup<R extends OrderRequest<?>>
             permits Lookup.Pending, Lookup.Reconciled, Lookup.None {
-        record Pending<R extends OrderRequest<?>>(@NotNull R request) implements Lookup<R> {}
+        record Pending<R extends OrderRequest<?>>(R request) implements Lookup<R> {}
 
         record Reconciled<R extends OrderRequest<?>>(
-                @NotNull R request,
-                @NotNull BazaarDataOrigin.UserPositionEvent by,
-                @NotNull Class<?> source
+                R request,
+                BazaarDataOrigin.UserPositionEvent by,
+                Class<?> source
         ) implements Lookup<R> {}
 
         record None<R extends OrderRequest<?>>() implements Lookup<R> {
-            public static final @NotNull None<?> INSTANCE = new None<>();
+            public static final None<?> INSTANCE = new None<>();
         }
 
         @SuppressWarnings("unchecked")
-        static <R extends OrderRequest<?>> @NotNull Lookup<R> none() {
+        static <R extends OrderRequest<?>> Lookup<R> none() {
             return (Lookup<R>) None.INSTANCE;
         }
     }
 
     public record Tombstone(
-            @NotNull OrderRequest<?> request,
-            @NotNull BazaarDataOrigin.UserPositionEvent by,
-            @NotNull Class<?> source,
+            OrderRequest<?> request,
+            BazaarDataOrigin.UserPositionEvent by,
+            Class<?> source,
             long reconciledAtMs
     ) {}
 
     public record Outcome(
-            @NotNull OrderRequest<?> request,
+            OrderRequest<?> request,
             long submittedAtMs,
             long finishedAtMs,
-            @NotNull OutcomeKind kind
+            OutcomeKind kind
     ) implements Debuggable.Item {
         @Override
-        public @NotNull Object debugHeader() {
+        public Object debugHeader() {
             return "[%s] [%s] %s".formatted(
                     TimeUtil.formatTimestampWithAge(finishedAtMs),
                     request.shortId(),
@@ -510,7 +511,7 @@ public final class OrderRequestBuffer implements Debuggable {
         }
 
         @Override
-        public void writeDebug(@NotNull DebugBuilder item) {
+        public void writeDebug(DebugBuilder item) {
             item.field("outcome", kind.label())
                     .field("submitted", "%s (%s)".formatted(TimeUtil.formatLocalTime(submittedAtMs), kind.timingSummary()))
                     .embed(kind);
@@ -519,12 +520,12 @@ public final class OrderRequestBuffer implements Debuggable {
 
     public sealed interface OutcomeKind extends Debuggable
             permits OutcomeKind.Reconciled, OutcomeKind.Aborted, OutcomeKind.Discarded, OutcomeKind.Expired {
-        @NotNull String label();
+        String label();
 
-        @NotNull String timingSummary();
+        String timingSummary();
 
         @Override
-        default void writeDebug(@NotNull DebugBuilder out) {
+        default void writeDebug(DebugBuilder out) {
             switch (this) {
                 case Reconciled reconciled -> {
                     out.field("winner", reconciled.winnerSource());
@@ -542,54 +543,54 @@ public final class OrderRequestBuffer implements Debuggable {
         }
 
         record Reconciled(
-                @NotNull String winnerSource,
+                String winnerSource,
                 long elapsedMs,
                 @Nullable String siblingSource,
                 @Nullable Long siblingDeltaMs
         ) implements OutcomeKind {
             @Override
-            public @NotNull String label() {
+            public String label() {
                 return "reconciled";
             }
 
             @Override
-            public @NotNull String timingSummary() {
+            public String timingSummary() {
                 return "latency=" + elapsedMs + "ms";
             }
         }
 
         record Aborted(@Nullable String reason, long elapsedMs) implements OutcomeKind {
             @Override
-            public @NotNull String label() {
+            public String label() {
                 return "aborted";
             }
 
             @Override
-            public @NotNull String timingSummary() {
+            public String timingSummary() {
                 return "latency=" + elapsedMs + "ms";
             }
         }
 
         record Discarded(long elapsedMs) implements OutcomeKind {
             @Override
-            public @NotNull String label() {
+            public String label() {
                 return "discarded";
             }
 
             @Override
-            public @NotNull String timingSummary() {
+            public String timingSummary() {
                 return "latency=" + elapsedMs + "ms";
             }
         }
 
         record Expired(long ttlMs) implements OutcomeKind {
             @Override
-            public @NotNull String label() {
+            public String label() {
                 return "expired";
             }
 
             @Override
-            public @NotNull String timingSummary() {
+            public String timingSummary() {
                 return "ttl=" + ttlMs + "ms";
             }
         }
@@ -597,20 +598,20 @@ public final class OrderRequestBuffer implements Debuggable {
 
     public record ClearCounts(int pending, int tombstones) {}
 
-    private record PendingEntry(@NotNull OrderRequest<?> request, long submittedAt) {}
+    private record PendingEntry(OrderRequest<?> request, long submittedAt) {}
 
     private record LivePendingItem(
-            @NotNull ProfileKey profile,
-            @NotNull PendingEntry entry,
+            ProfileKey profile,
+            PendingEntry entry,
             long nowMs
     ) implements Debuggable.Item {
         @Override
-        public @NotNull Object debugHeader() {
+        public Object debugHeader() {
             return "[%s] %s".formatted(entry.request().shortId(), entry.request().describe());
         }
 
         @Override
-        public void writeDebug(@NotNull DebugBuilder item) {
+        public void writeDebug(DebugBuilder item) {
             long ageMs = Math.max(0L, nowMs - entry.submittedAt());
             long remainingTtlMs = Math.max(0L, PENDING_TTL_MS - ageMs);
             item.field("profile", profile.profileName())
@@ -622,17 +623,17 @@ public final class OrderRequestBuffer implements Debuggable {
     }
 
     private record LiveTombstoneItem(
-            @NotNull ProfileKey profile,
-            @NotNull Tombstone tombstone,
+            ProfileKey profile,
+            Tombstone tombstone,
             long nowMs
     ) implements Debuggable.Item {
         @Override
-        public @NotNull Object debugHeader() {
+        public Object debugHeader() {
             return "[%s] %s".formatted(tombstone.request().shortId(), tombstone.request().describe());
         }
 
         @Override
-        public void writeDebug(@NotNull DebugBuilder item) {
+        public void writeDebug(DebugBuilder item) {
             long ageMs = Math.max(0L, nowMs - tombstone.reconciledAtMs());
             long remainingTtlMs = Math.max(0L, RECONCILED_TTL_MS - ageMs);
             item.field("profile", profile.profileName())

@@ -8,10 +8,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Unit;
 import net.minecraft.world.item.component.TooltipDisplay;
 import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.*;
 import java.util.function.Supplier;
 
+@NullMarked
 public final class SlotProviders {
     private static final Map<String, SlotProvider> REGISTRY = new HashMap<>();
 

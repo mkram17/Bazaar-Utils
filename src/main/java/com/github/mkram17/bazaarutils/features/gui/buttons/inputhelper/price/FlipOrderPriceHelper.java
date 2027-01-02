@@ -21,10 +21,11 @@ import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvider;
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.stream.IntStream;
 
+@NullMarked
 @Getter
 @ConfigObject
 public class FlipOrderPriceHelper extends SignInputHelper.TransactionFlip implements ListEntryInfoProvider {
@@ -105,7 +106,7 @@ public class FlipOrderPriceHelper extends SignInputHelper.TransactionFlip implem
 
     public TransactionType transactionType = TransactionType.SELL_OFFER;
 
-    public FlipOrderPriceHelper(int slotIndex, @NotNull PricingPosition pricingPosition) {
+    public FlipOrderPriceHelper(int slotIndex, PricingPosition pricingPosition) {
         super("Flip Order Price Helper", OrderOptionsLayouts.CompletedBuyOrder.INSTANCE);
         this.slotIndex = slotIndex;
         this.pricingPosition = pricingPosition;

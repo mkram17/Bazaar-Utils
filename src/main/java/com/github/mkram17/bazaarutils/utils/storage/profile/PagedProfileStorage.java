@@ -16,10 +16,10 @@ import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.google.common.cache.*;
 import com.google.common.util.concurrent.Striped;
 import com.mojang.serialization.Codec;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
 import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
+import org.jspecify.annotations.NullMarked;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -55,35 +55,36 @@ import java.util.stream.Stream;
  * load via {@link JsonIO#readAndMigrate}. Corrupted or future-version files are
  * handled per {@link StoragePolicy.CorruptionPolicy}.
  */
+@NullMarked
 public final class PagedProfileStorage<T> implements FlushableIO {
-    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PagedProfileStorage.class);
-    private final @NotNull ErrorSource.Scope errors =
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PagedProfileStorage.class);
+    private final ErrorSource.Scope errors =
             ErrorSource.scopeIds("storage/profile/paged", DebugDumpTopic.id("data/profile"));
 
-    private static final @NotNull Set<PagedProfileStorage<?>> INSTANCES = ConcurrentHashMap.newKeySet();
+    private static final Set<PagedProfileStorage<?>> INSTANCES = ConcurrentHashMap.newKeySet();
 
     @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
     public static final class Listener {
         @Subscription
         @TimePassed(duration = "5s")
-        private void onTick(@NotNull TickEvent ignored) {
+        private void onTick(TickEvent ignored) {
             flushAll();
         }
     }
 
     @BazaarUtilsBinding
-    public static final @NotNull FlushableIO ON_STOPPING = FlushableIO.of("PagedProfileStorage", PagedProfileStorage::flushAll);
+    public static final FlushableIO ON_STOPPING = FlushableIO.of("PagedProfileStorage", PagedProfileStorage::flushAll);
 
     private final int version;
-    private final @NotNull String fileName;
-    private final @NotNull Supplier<@NotNull T> defaultValue;
-    private final @NotNull Function<Integer, Codec<T>> codec;
-    private final @NotNull StoragePolicy policy;
+    private final String fileName;
+    private final Supplier<T> defaultValue;
+    private final Function<Integer, Codec<T>> codec;
+    private final StoragePolicy policy;
 
-    private final @NotNull LoadingCache<ProfileIdentity, T> cache;
-    private final @NotNull Set<ProfileIdentity> knownIdentities = ConcurrentHashMap.newKeySet();
-    private final @NotNull Set<ProfileIdentity> dirty = ConcurrentHashMap.newKeySet();
-    private final @NotNull Striped<Lock> locks = Striped.lock(64);
+    private final LoadingCache<ProfileIdentity, T> cache;
+    private final Set<ProfileIdentity> knownIdentities = ConcurrentHashMap.newKeySet();
+    private final Set<ProfileIdentity> dirty = ConcurrentHashMap.newKeySet();
+    private final Striped<Lock> locks = Striped.lock(64);
 
     /**
      * @param version      current schema version; {@code codec} must be able to decode
@@ -98,8 +99,8 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      *                     an existing file at its recorded version and to write at {@code version}
      * @param policy       retention, load timing, and corruption handling for this instance
      */
-    public PagedProfileStorage(int version, @NotNull String fileName, @NotNull Supplier<@NotNull T> defaultValue,
-                               @NotNull Function<Integer, Codec<T>> codec, @NotNull StoragePolicy policy) {
+    public PagedProfileStorage(int version, String fileName, Supplier<T> defaultValue,
+                               Function<Integer, Codec<T>> codec, StoragePolicy policy) {
         this.version = version;
         this.fileName = fileName;
         this.defaultValue = defaultValue;
@@ -136,7 +137,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
 
         this.cache = builder.build(new CacheLoader<>() {
             @Override
-            public @NotNull T load(@NotNull ProfileIdentity identity) {
+            public T load(ProfileIdentity identity) {
                 return loadFromDisk(identity);
             }
         });
@@ -172,12 +173,12 @@ public final class PagedProfileStorage<T> implements FlushableIO {
     }
 
     /** @see #PagedProfileStorage(int, String, Supplier, Function, StoragePolicy) — version 0, {@link StoragePolicy#DEFAULT}. */
-    public PagedProfileStorage(@NotNull String fileName, @NotNull Supplier<@NotNull T> defaultValue, @NotNull Codec<T> codec) {
+    public PagedProfileStorage(String fileName, Supplier<T> defaultValue, Codec<T> codec) {
         this(0, fileName, defaultValue, ignoredVersion -> codec, StoragePolicy.DEFAULT);
     }
 
     @Override
-    public @NotNull String ioName() {
+    public String ioName() {
         return fileName;
     }
 
@@ -192,12 +193,12 @@ public final class PagedProfileStorage<T> implements FlushableIO {
     }
 
     /** Returns the currently cached value for {@code identity} without triggering disk I/O or mutation. */
-    public @NotNull Optional<T> peek(@NotNull ProfileIdentity identity) {
+    public Optional<T> peek(ProfileIdentity identity) {
         return Optional.ofNullable(cache.getIfPresent(identity));
     }
 
     /** Returns the value for {@code identity}, loading from disk if not yet cached. */
-    public @NotNull T get(@NotNull ProfileIdentity identity) {
+    public T get(ProfileIdentity identity) {
         knownIdentities.add(identity);
         return cache.getUnchecked(identity);
     }
@@ -206,7 +207,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      * Returns every known identity (persisted on disk or touched in memory this session),
      * each loaded to its current value, without performing directory scans on the caller thread.
      */
-    public @NotNull Map<ProfileIdentity, T> allKnown() {
+    public Map<ProfileIdentity, T> allKnown() {
         Map<ProfileIdentity, T> result = new LinkedHashMap<>();
 
         for (var identity : Set.copyOf(knownIdentities)) {
@@ -220,12 +221,12 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      * Returns every identity known to this storage (discovered on disk at startup plus
      * every identity touched in memory this session), without scanning the filesystem.
      */
-    public @NotNull Set<ProfileIdentity> knownKeys() {
+    public Set<ProfileIdentity> knownKeys() {
         return Set.copyOf(knownIdentities);
     }
 
     /** Replaces this identity's value outright, unconditionally marking it dirty. */
-    public void set(@NotNull ProfileIdentity identity, @NotNull T value) {
+    public void set(ProfileIdentity identity, T value) {
         Lock lock = locks.get(identity);
         lock.lock();
         try {
@@ -241,7 +242,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      * Loads (if absent) this identity's value and hands it to {@code modifier} for IN-PLACE
      * mutation, then unconditionally marks it dirty.
      */
-    public void edit(@NotNull ProfileIdentity identity, @NotNull Consumer<T> modifier) {
+    public void edit(ProfileIdentity identity, Consumer<T> modifier) {
         Lock lock = locks.get(identity);
         lock.lock();
         try {
@@ -258,7 +259,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      * Loads (if absent) this identity's value and hands it to {@code modifier} for conditional
      * in-place mutation, marking the identity dirty only when {@code modifier} returns {@code true}.
      */
-    public boolean editIfChanged(@NotNull ProfileIdentity identity, @NotNull Predicate<T> modifier) {
+    public boolean editIfChanged(ProfileIdentity identity, Predicate<T> modifier) {
         Lock lock = locks.get(identity);
         lock.lock();
         try {
@@ -278,7 +279,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      * updating the cache and marking dirty only if the returned value differs from the prior one
      * per {@link Objects#equals}. Ideal for immutable {@code record} values.
      */
-    public boolean replaceIfChanged(@NotNull ProfileIdentity identity, @NotNull UnaryOperator<T> updater) {
+    public boolean replaceIfChanged(ProfileIdentity identity, UnaryOperator<T> updater) {
         Lock lock = locks.get(identity);
         lock.lock();
         try {
@@ -296,7 +297,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
     }
 
     /** Walks the storage directory once at startup to discover all persisted identities for {@link #fileName}. */
-    private @NotNull Set<ProfileIdentity> scanDiskKeys() {
+    private Set<ProfileIdentity> scanDiskKeys() {
         if (!Files.isDirectory(DataStorage.DEFAULT_PATH)) return Set.of();
 
         try (Stream<Path> playerDirs = Files.list(DataStorage.DEFAULT_PATH)) {
@@ -318,7 +319,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
     }
 
     /** The identities under one player directory that have a persisted {@code fileName}.json. */
-    private @NotNull Stream<ProfileIdentity> listProfilesFor(@NotNull Path playerDir) {
+    private Stream<ProfileIdentity> listProfilesFor(Path playerDir) {
         UUID playerUuid;
 
         try {
@@ -340,7 +341,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         }
     }
 
-    private @NotNull Path pathFor(@NotNull ProfileIdentity identity) {
+    private Path pathFor(ProfileIdentity identity) {
         return FileIO.Format.JSON.resolve(
                 DataStorage.DEFAULT_PATH
                         .resolve(identity.playerUuid().toString())
@@ -353,7 +354,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      * file exists. A read, decode, or future-version failure is handled per
      * {@link StoragePolicy.CorruptionPolicy}.
      */
-    private @NotNull T loadFromDisk(@NotNull ProfileIdentity identity) {
+    private T loadFromDisk(ProfileIdentity identity) {
         Path path = pathFor(identity);
         if (!Files.exists(path)) return defaultValue.get();
 
@@ -402,7 +403,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         }
     }
 
-    private boolean saveToSystem(@NotNull ProfileIdentity identity, @NotNull T value) {
+    private boolean saveToSystem(ProfileIdentity identity, T value) {
         Path path = pathFor(identity);
 
         try {

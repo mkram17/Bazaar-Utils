@@ -15,30 +15,31 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
+@NullMarked
 @DataSource
 public final class InstantDealDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(InstantDealDataSource.class);
 
     @Subscription(priority = Priority.FIRST)
-    private void onInstantBuy(@NotNull InstantDealChatEvent.InstantBuy event) {
+    private void onInstantBuy(InstantDealChatEvent.InstantBuy event) {
         if (event.amount <= 0) return;
 
         applyDeal(event.product, TransactionType.INSTANT_BUY, event.totalCoins, event.amount, event.receivedAt);
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onInstantSell(@NotNull InstantDealChatEvent.InstantSell event) {
+    private void onInstantSell(InstantDealChatEvent.InstantSell event) {
         if (event.amount <= 0) return;
 
         applyDeal(event.product, TransactionType.INSTANT_SELL, event.totalCoins, event.amount, event.receivedAt);
     }
 
-    private void applyDeal(@NotNull String productDisplayName, @NotNull TransactionType transaction, double totalCoins, int volume, long receivedAt) {
+    private void applyDeal(String productDisplayName, TransactionType transaction, double totalCoins, int volume, long receivedAt) {
         var origin = new BazaarDataOrigin.InstantDeal(receivedAt);
 
         var product = ProductInfo.fromDisplayName(productDisplayName).orElse(null);

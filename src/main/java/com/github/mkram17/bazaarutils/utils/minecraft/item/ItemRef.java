@@ -3,22 +3,23 @@ package com.github.mkram17.bazaarutils.utils.minecraft.item;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.StateItemGroup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+@NullMarked
 public sealed interface ItemRef {
-    record Direct(@NotNull ItemStackTemplate template) implements ItemRef {}
-    record ById(@NotNull Supplier<@Nullable String> id) implements ItemRef {}
+    record Direct(ItemStackTemplate template) implements ItemRef {}
+    record ById(Supplier<@Nullable String> id) implements ItemRef {}
     record Stateful<S>(
-            @NotNull Optional<ItemRef> source,
-            @NotNull Supplier<S> state,
-            @NotNull List<StateItemGroup<S>> groups
+            Optional<ItemRef> source,
+            Supplier<S> state,
+            List<StateItemGroup<S>> groups
     ) implements ItemRef {
-        static <S> @NotNull Stateful<S> of(@NotNull Supplier<S> state, @NotNull List<StateItemGroup<S>> groups) {
+        static <S> Stateful<S> of(Supplier<S> state, List<StateItemGroup<S>> groups) {
             return new Stateful<>(Optional.empty(), state, groups);
         }
     }
@@ -28,11 +29,11 @@ public sealed interface ItemRef {
      * when a {@link ById} lookup misses {@link ItemsRepo} or a {@link Stateful} reference has no source
      * and no matching group.
      */
-    default @NotNull Optional<ItemStackTemplate> resolveTemplate() {
+    default Optional<ItemStackTemplate> resolveTemplate() {
         return resolveTemplate(null);
     }
 
-    default @NotNull Optional<ItemStackTemplate> resolveTemplate(@Nullable ItemStackTemplate fallback) {
+    default Optional<ItemStackTemplate> resolveTemplate(@Nullable ItemStackTemplate fallback) {
         return switch (this) {
             case Direct(ItemStackTemplate template) -> Optional.of(template);
             case ById(var id) -> Optional.ofNullable(resolveId(id.get(), fallback));
@@ -40,7 +41,7 @@ public sealed interface ItemRef {
         };
     }
 
-    default @NotNull Optional<ItemStack> resolveStack() {
+    default Optional<ItemStack> resolveStack() {
         return resolveTemplate().map(ItemStackTemplate::create);
     }
 
@@ -51,7 +52,7 @@ public sealed interface ItemRef {
     }
 
     private static <S> @Nullable ItemStackTemplate resolveStatefulTemplate(
-            @NotNull Stateful<S> stateful,
+            Stateful<S> stateful,
             @Nullable ItemStackTemplate fallback
     ) {
         ItemStackTemplate resolved = stateful.source()
@@ -71,37 +72,37 @@ public sealed interface ItemRef {
         return resolved;
     }
 
-    static @NotNull ItemRef of(@NotNull ItemStackTemplate template) {
+    static ItemRef of(ItemStackTemplate template) {
         return new Direct(template);
     }
 
-    static @NotNull ItemRef of(@NotNull ItemStack stack) {
+    static ItemRef of(ItemStack stack) {
         return new Direct(ItemStackTemplate.fromNonEmptyStack(stack));
     }
 
-    static @NotNull ItemRef of(@NotNull String id) {
+    static ItemRef of(String id) {
         return new ById(() -> id);
     }
 
-    static @NotNull ItemRef of(@NotNull Supplier<@Nullable String> id) {
+    static ItemRef of(Supplier<@Nullable String> id) {
         return new ById(id);
     }
 
     @SafeVarargs
-    static <S> @NotNull ItemRef of(
-            @NotNull ItemRef source,
-            @NotNull Supplier<S> state,
-            @NotNull StateItemGroup<S>... groups
+    static <S> ItemRef of(
+            ItemRef source,
+            Supplier<S> state,
+            StateItemGroup<S>... groups
     ) {
         return new Stateful<>(Optional.of(source), state, List.of(groups));
     }
 
-    static <S> @NotNull ItemRef of(@NotNull Supplier<S> state, @NotNull StateItemGroup<S> group) {
+    static <S> ItemRef of(Supplier<S> state, StateItemGroup<S> group) {
         return Stateful.of(state, List.of(group));
     }
 
     @SafeVarargs
-    static <S> @NotNull ItemRef of(@NotNull Supplier<S> state, @NotNull StateItemGroup<S>... groups) {
+    static <S> ItemRef of(Supplier<S> state, StateItemGroup<S>... groups) {
         return Stateful.of(state, List.of(groups));
     }
 }

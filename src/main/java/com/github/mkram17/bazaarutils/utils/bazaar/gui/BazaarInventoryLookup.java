@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.OptionalInt;
@@ -15,10 +15,11 @@ import java.util.OptionalInt;
  * Bazaar-domain inventory lookup helpers (kept out of {@code utils.minecraft}
  * so the Minecraft layer stays free of {@code utils.bazaar} dependencies).
  */
+@NullMarked
 public final class BazaarInventoryLookup {
     private BazaarInventoryLookup() {}
 
-    public static @NotNull OptionalInt findScreenSlotByProductId(@NotNull String productId) {
+    public static OptionalInt findScreenSlotByProductId(String productId) {
         ContainerScreen screen = ScreenManager.getInstance()
                 .current()
                 .flatMap(context -> context.as(ContainerScreen.class))
@@ -56,9 +57,9 @@ public final class BazaarInventoryLookup {
      * non-equipment slots, using {@code referenceStack.getMaxStackSize()} as the stack limit.
      */
     public static int remainingInventoryCapacity(
-            @NotNull Inventory inventory,
-            @NotNull ItemStack referenceStack,
-            @NotNull String productId) {
+            Inventory inventory,
+            ItemStack referenceStack,
+            String productId) {
         int maxStackSize = Math.max(1, referenceStack.getMaxStackSize());
         int capacity = 0;
 

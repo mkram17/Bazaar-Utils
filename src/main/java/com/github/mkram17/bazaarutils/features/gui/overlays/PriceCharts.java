@@ -25,8 +25,8 @@ import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -34,6 +34,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
+@NullMarked
 @ItemModifier
 public class PriceCharts implements LoreModifier {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PriceCharts.class);
@@ -106,7 +107,7 @@ public class PriceCharts implements LoreModifier {
     }
 
     @Override
-    public Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
+    public Result onClick(ItemStack stack, ContainerActionEvent.Pre event) {
         if (!(event.getAction() instanceof ContainerAction.Click(var ignored, boolean shift) && shift)
                 || !Minecraft.getInstance().hasControlDown()) {
             return Result.UNMODIFIED;
@@ -139,7 +140,7 @@ public class PriceCharts implements LoreModifier {
         return Result.CONSUMED;
     }
 
-    private @NotNull Optional<ProductInfo> resolveProduct(@NotNull ItemStack stack) {
+    private Optional<ProductInfo> resolveProduct(ItemStack stack) {
         return productCache.get(stack, ProductInfo::fromItemStack);
     }
 }

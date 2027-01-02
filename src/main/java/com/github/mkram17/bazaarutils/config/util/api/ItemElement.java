@@ -8,22 +8,23 @@ import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfig
 import com.teamresourceful.resourcefulconfig.api.types.options.EntryType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.util.function.Predicate;
 
+@NullMarked
 public final class ItemElement implements ResourcefulConfigEntryElement {
     private final ResourcefulConfigEntryElement delegate;
     private final String tag;
 
-    private ItemElement(@NotNull ResourcefulConfigEntryElement delegate, @NotNull String tag) {
+    private ItemElement(ResourcefulConfigEntryElement delegate, String tag) {
         this.delegate = delegate;
         this.tag = tag;
     }
 
-    public static @Nullable ItemElement wrap(@NotNull ResourcefulConfigElement element) {
+    public static @Nullable ItemElement wrap(ResourcefulConfigElement element) {
         if (!(element instanceof ResourcefulConfigEntryElement entry)) return null;
         if (!(entry.entry() instanceof ResourcefulConfigValueEntry value)) return null;
         if (value.type() != EntryType.STRING) return null;
@@ -36,19 +37,19 @@ public final class ItemElement implements ResourcefulConfigEntryElement {
         return new ItemElement(entry, tag);
     }
 
-    public @NotNull String tag() {
+    public String tag() {
         return tag;
     }
 
-    public @NotNull ResourcefulConfigValueEntry valueEntry() {
+    public ResourcefulConfigValueEntry valueEntry() {
         return (ResourcefulConfigValueEntry) delegate.entry();
     }
 
-    public @NotNull Component title() {
+    public Component title() {
         return delegate.entry().options().title().toComponent();
     }
 
-    public @NotNull Component description() {
+    public Component description() {
         return delegate.entry().options().comment().toComponent();
     }
 

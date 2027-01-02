@@ -24,30 +24,31 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.UUID;
 
+@NullMarked
 @DataSource
 public final class OrderFilledDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderFilledDataSource.class);
 
     @Subscription(priority = Priority.FIRST)
-    private void onBuyOrderFilled(@NotNull OrderChatEvent.BuyOrderFilled event) {
+    private void onBuyOrderFilled(OrderChatEvent.BuyOrderFilled event) {
         applyFill(event.product, TransactionType.BUY_ORDER, event.amount, event.coopPeer, event.receivedAt);
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onSellOfferFilled(@NotNull OrderChatEvent.SellOfferFilled event) {
+    private void onSellOfferFilled(OrderChatEvent.SellOfferFilled event) {
         applyFill(event.product, TransactionType.SELL_OFFER, event.amount, event.coopPeer, event.receivedAt);
     }
 
     private void applyFill(
-            @NotNull String productDisplayName,
-            @NotNull TransactionType transaction,
+            String productDisplayName,
+            TransactionType transaction,
             int volume,
             boolean coopPeer,
             long receivedAt) {

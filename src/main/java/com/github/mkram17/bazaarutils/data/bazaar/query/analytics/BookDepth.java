@@ -1,12 +1,13 @@
 package com.github.mkram17.bazaarutils.data.bazaar.query.analytics;
 
 import com.google.common.base.Preconditions;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.OptionalDouble;
 
 /** Non-empty single-pass liquidity and concentration reading over a {@link Window} of tradable levels. */
+@NullMarked
 public record BookDepth(
         int levelCount,
         long totalVolume,
@@ -50,19 +51,19 @@ public record BookDepth(
             public static final Full INSTANCE = new Full();
         }
 
-        static @NotNull TopLevels topLevels(int count) {
+        static TopLevels topLevels(int count) {
             return new TopLevels(count);
         }
 
-        static @NotNull WithinPercent withinPercent(double maxDeviation) {
+        static WithinPercent withinPercent(double maxDeviation) {
             return new WithinPercent(maxDeviation);
         }
 
-        static @NotNull UpToPrice upToPrice(double priceLimit) {
+        static UpToPrice upToPrice(double priceLimit) {
             return new UpToPrice(priceLimit);
         }
 
-        static @NotNull Full full() {
+        static Full full() {
             return Full.INSTANCE;
         }
     }
@@ -78,7 +79,7 @@ public record BookDepth(
     }
 
     /** Relative price gap between level #1 and level #2 within this window, or empty if fewer than 2 levels. */
-    public @NotNull OptionalDouble topGap() {
+    public OptionalDouble topGap() {
         if (secondLevelPrice == null || bestPrice <= 0.0) return OptionalDouble.empty();
 
         return OptionalDouble.of(Math.abs(bestPrice - secondLevelPrice) / bestPrice);

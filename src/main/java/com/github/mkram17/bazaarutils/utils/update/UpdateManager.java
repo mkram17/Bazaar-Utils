@@ -34,8 +34,8 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
@@ -58,16 +58,17 @@ import java.util.function.Supplier;
  * Coordinates update discovery, failover across {@link UpdateReleaseSource} providers, verified
  * pre-exit staging via {@link UpdateInstaller}, session-safe chat delivery, and diagnostics.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class UpdateManager implements OnModuleInit, OnClientStarted, OnClientJoin {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(UpdateManager.class);
     private static final int JOIN_NOTICE_DELAY_TICKS = 60;
 
-    private final @NotNull List<UpdateReleaseSource> sources;
-    private final @NotNull Supplier<VersionSupport.Installation> installationSupplier;
-    private final @NotNull UpdateHttpClient httpClient;
-    private final @NotNull UpdateInstaller installer;
-    private final @NotNull Clock clock;
+    private final List<UpdateReleaseSource> sources;
+    private final Supplier<VersionSupport.Installation> installationSupplier;
+    private final UpdateHttpClient httpClient;
+    private final UpdateInstaller installer;
+    private final Clock clock;
 
     private final AtomicReference<CompletableFuture<CheckOutcome>> inFlightCheck = new AtomicReference<>();
     private final AtomicReference<CompletableFuture<InstallOutcome>> inFlightInstall = new AtomicReference<>();
@@ -75,7 +76,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     private final AtomicReference<Component> pendingSessionNotice = new AtomicReference<>();
     private final AtomicBoolean sessionNoticeDelivered = new AtomicBoolean(false);
 
-    public UpdateManager(@NotNull List<UpdateReleaseSource> sources, @NotNull UpdateHttpClient httpClient) {
+    public UpdateManager(List<UpdateReleaseSource> sources, UpdateHttpClient httpClient) {
         this(
                 sources,
                 VersionSupport.Installation::current,
@@ -86,11 +87,11 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     }
 
     UpdateManager(
-            @NotNull List<UpdateReleaseSource> sources,
-            @NotNull Supplier<VersionSupport.Installation> installationSupplier,
-            @NotNull UpdateHttpClient httpClient,
-            @NotNull UpdateInstaller installer,
-            @NotNull Clock clock
+            List<UpdateReleaseSource> sources,
+            Supplier<VersionSupport.Installation> installationSupplier,
+            UpdateHttpClient httpClient,
+            UpdateInstaller installer,
+            Clock clock
     ) {
         this.sources = List.copyOf(sources);
         this.installationSupplier = installationSupplier;
@@ -108,7 +109,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     }
 
     @Override
-    public void onClientStarted(@NotNull Minecraft client) {
+    public void onClientStarted(Minecraft client) {
         if (DeveloperTools.IS_DEV && !Debug.ALLOW_IN_DEV.get()) {
             LOG.debug("Skipping automatic startup update check in development environment.");
             state.set(new State.Idle());
@@ -118,7 +119,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     }
 
     @Override
-    public void onClientJoin(@NotNull Minecraft client) {
+    public void onClientJoin(Minecraft client) {
         Component notice = pendingSessionNotice.get();
         if (notice == null || !sessionNoticeDelivered.compareAndSet(false, true)) {
             return;
@@ -128,24 +129,24 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     // ── Public API ────────────────────────────────────────────────────────
 
-    public @NotNull State state() {
+    public State state() {
         return state.get();
     }
 
-    public @NotNull VersionSupport.Installation installation() {
+    public VersionSupport.Installation installation() {
         return installationSupplier.get();
     }
 
-    public @NotNull List<UpdateReleaseSource> sources() {
+    public List<UpdateReleaseSource> sources() {
         return sources;
     }
 
-    public @NotNull UpdateChannel configuredChannel() {
+    public UpdateChannel configuredChannel() {
         UpdateChannel override = Debug.CHANNEL_OVERRIDE.get();
         return override != null ? override : Objects.requireNonNullElse(BUConfig.UPDATE_CHANNEL, UpdateChannel.AUTO);
     }
 
-    public @NotNull UpdateChannel effectiveChannel() {
+    public UpdateChannel effectiveChannel() {
         return configuredChannel().resolveEffective(installation().modVersion());
     }
 
@@ -176,11 +177,11 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
      * Checks configured {@link UpdateReleaseSource} providers in priority order with failover.
      * Concurrent invocations share the active in-flight future (single-flight guard).
      */
-    public @NotNull CompletableFuture<CheckOutcome> checkForUpdates(boolean manual, boolean allowAutoInstall) {
+    public CompletableFuture<CheckOutcome> checkForUpdates(boolean manual, boolean allowAutoInstall) {
         return checkForUpdatesInternal(manual, allowAutoInstall, true);
     }
 
-    private @NotNull CompletableFuture<CheckOutcome> checkForUpdatesInternal(
+    private CompletableFuture<CheckOutcome> checkForUpdatesInternal(
             boolean manual,
             boolean allowAutoInstall,
             boolean announceAvailable
@@ -223,7 +224,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     /**
      * Downloads, verifies, and stages the available update (or checks first if none is cached).
      */
-    public @NotNull CompletableFuture<InstallOutcome> installAvailableUpdate() {
+    public CompletableFuture<InstallOutcome> installAvailableUpdate() {
         State current = state.get();
         if (current instanceof State.Staged staged) {
             InstallOutcome outcome = new InstallOutcome.AlreadyStaged(staged.release());
@@ -255,11 +256,11 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     // ── Diagnostics ───────────────────────────────────────────────────────
 
-    public static final @NotNull DebugDumpTopic TOPIC =
+    public static final DebugDumpTopic TOPIC =
             DebugDumpTopic.of("system/updates", "Updates");
 
     @DebugDump
-    public static @NotNull DebugDumpEntry debugDump(@NotNull UpdateManager manager) {
+    public static DebugDumpEntry debugDump(UpdateManager manager) {
         return DebugDumpEntry.live(TOPIC, dump -> {
             VersionSupport.Installation install = manager.installation();
             UpdateChannel channelOverride = Debug.CHANNEL_OVERRIDE.get();
@@ -296,7 +297,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             boolean manual,
             boolean allowAutoInstall,
             boolean announceAvailable,
-            @NotNull CompletableFuture<CheckOutcome> promise
+            CompletableFuture<CheckOutcome> promise
     ) {
         VersionSupport.Installation install = installationSupplier.get();
         UpdateChannel channel = configuredChannel();
@@ -365,8 +366,8 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                 });
     }
 
-    private @NotNull CompletableFuture<InstallOutcome> installRelease(
-            @NotNull UpdateRelease release,
+    private CompletableFuture<InstallOutcome> installRelease(
+            UpdateRelease release,
             boolean manual
     ) {
         CompletableFuture<InstallOutcome> created = new CompletableFuture<>();
@@ -447,8 +448,8 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     }
 
     private void handleInstallOutcome(
-            @NotNull UpdateRelease release,
-            @NotNull InstallOutcome outcome,
+            UpdateRelease release,
+            InstallOutcome outcome,
             boolean manual
     ) {
         Instant now = clock.instant();
@@ -482,10 +483,10 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         }
     }
 
-    private @NotNull CompletableFuture<FetchResult> fetchWithFailover(
-            @NotNull List<UpdateReleaseSource> orderedSources,
+    private CompletableFuture<FetchResult> fetchWithFailover(
+            List<UpdateReleaseSource> orderedSources,
             int index,
-            @NotNull SemanticVersion minecraftVersion,
+            SemanticVersion minecraftVersion,
             @Nullable Throwable lastError
     ) {
         if (index >= orderedSources.size()) {
@@ -504,7 +505,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                 });
     }
 
-    private @NotNull List<UpdateReleaseSource> selectSources() {
+    private List<UpdateReleaseSource> selectSources() {
         UpdateRelease.SourceId override = Debug.SOURCE_OVERRIDE.get();
         if (override == null) {
             return sources;
@@ -516,7 +517,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     // ── Chat Delivery & Formatting ────────────────────────────────────────
 
-    private void deliverOrQueue(boolean manual, @NotNull Component message) {
+    private void deliverOrQueue(boolean manual, Component message) {
         if (manual || isPlayerInWorld()) {
             sessionNoticeDelivered.set(true);
             pendingSessionNotice.set(null);
@@ -531,8 +532,8 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         return client != null && client.player != null;
     }
 
-    private static @NotNull Component buildAvailableNotice(
-            @NotNull UpdateRelease release,
+    private static Component buildAvailableNotice(
+            UpdateRelease release,
             @Nullable String detail
     ) {
         MutableComponent text = Component.literal(
@@ -551,14 +552,14 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         return text;
     }
 
-    private static @NotNull Component buildStagedNotice(@NotNull UpdateRelease release) {
+    private static Component buildStagedNotice(UpdateRelease release) {
         return Component.literal(
                 "Update " + release.version().getFriendlyString() + " downloaded and verified! Restart to apply. "
         ).withStyle(ChatFormatting.GREEN)
                 .append(openLinkButton(release.source(), release.pageUrl()));
     }
 
-    public static @NotNull Component openLinkButton(@NotNull UpdateRelease.SourceId source, @NotNull URI pageUrl) {
+    public static Component openLinkButton(UpdateRelease.SourceId source, URI pageUrl) {
         return Component.literal("[Open " + source.describe() + "]")
                 .withStyle(style -> style
                         .withBold(true)
@@ -567,7 +568,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal(pageUrl.toString()))));
     }
 
-    private static @NotNull Component installButton() {
+    private static Component installButton() {
         return Component.literal("[Install]")
                 .withStyle(style -> style
                         .withBold(true)
@@ -578,7 +579,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                         )));
     }
 
-    private static @NotNull Throwable unwrap(@NotNull Throwable throwable) {
+    private static Throwable unwrap(Throwable throwable) {
         Throwable current = throwable;
         while (current.getCause() != null
                 && (current instanceof CompletionException
@@ -588,12 +589,12 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         return current;
     }
 
-    private static @NotNull String describeThrowable(@NotNull Throwable throwable) {
+    private static String describeThrowable(Throwable throwable) {
         String message = throwable.getMessage();
         return (message != null && !message.isBlank()) ? message : throwable.getClass().getSimpleName();
     }
 
-    private static void deleteQuietly(@NotNull Path path) {
+    private static void deleteQuietly(Path path) {
         try {
             Files.deleteIfExists(path);
         } catch (IOException ignored) {
@@ -604,8 +605,8 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     // ── Nested Types ──────────────────────────────────────────────────────
 
     private record FetchResult(
-            @NotNull UpdateRelease.SourceId sourceId,
-            @NotNull List<UpdateRelease> releases
+            UpdateRelease.SourceId sourceId,
+            List<UpdateRelease> releases
     ) {}
 
     public sealed interface State extends Describable permits
@@ -619,53 +620,53 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
         record Idle() implements State {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Idle";
             }
         }
 
-        record Checking(@NotNull Instant startedAt) implements State {
+        record Checking(Instant startedAt) implements State {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Checking (since " + startedAt + ")";
             }
         }
 
-        record UpToDate(@NotNull UpdateRelease.SourceId source, @NotNull Instant checkedAt) implements State {
+        record UpToDate(UpdateRelease.SourceId source, Instant checkedAt) implements State {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "UpToDate via " + source.describe() + " at " + checkedAt;
             }
         }
 
-        record Available(@NotNull UpdateRelease release, @NotNull Instant checkedAt) implements State {
+        record Available(UpdateRelease release, Instant checkedAt) implements State {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Available: " + release.describe();
             }
         }
 
-        record Downloading(@NotNull UpdateRelease release, @NotNull Instant startedAt) implements State {
+        record Downloading(UpdateRelease release, Instant startedAt) implements State {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Downloading: " + release.describe();
             }
         }
 
         record Staged(
-                @NotNull UpdateRelease release,
-                @NotNull Path targetJar,
-                @NotNull Instant stagedAt
+                UpdateRelease release,
+                Path targetJar,
+                Instant stagedAt
         ) implements State {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Staged: " + release.describe() + " -> " + FabricEnvironment.sanitizePath(targetJar);
             }
         }
 
-        record Failed(@NotNull String reason, @NotNull Instant failedAt) implements State {
+        record Failed(String reason, Instant failedAt) implements State {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Failed: " + reason + " at " + failedAt;
             }
         }
@@ -677,30 +678,30 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             CheckOutcome.Skipped,
             CheckOutcome.Failed {
 
-        record UpToDate(@NotNull UpdateRelease.SourceId source) implements CheckOutcome {
+        record UpToDate(UpdateRelease.SourceId source) implements CheckOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "UpToDate via " + source.describe();
             }
         }
 
-        record Available(@NotNull UpdateRelease release) implements CheckOutcome {
+        record Available(UpdateRelease release) implements CheckOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Available: " + release.describe();
             }
         }
 
-        record Skipped(@NotNull String reason) implements CheckOutcome {
+        record Skipped(String reason) implements CheckOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Skipped: " + reason;
             }
         }
 
-        record Failed(@NotNull String reason) implements CheckOutcome {
+        record Failed(String reason) implements CheckOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Failed: " + reason;
             }
         }
@@ -715,47 +716,47 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             InstallOutcome.Failed {
 
         record Staged(
-                @NotNull UpdateRelease release,
-                @NotNull Path replacedJar,
-                @NotNull Path targetJar
+                UpdateRelease release,
+                Path replacedJar,
+                Path targetJar
         ) implements InstallOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Staged " + release.describe();
             }
         }
 
-        record AlreadyStaged(@NotNull UpdateRelease release) implements InstallOutcome {
+        record AlreadyStaged(UpdateRelease release) implements InstallOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Already staged " + release.describe();
             }
         }
 
-        record DryRunVerified(@NotNull UpdateRelease release, @NotNull String verifiedVersion) implements InstallOutcome {
+        record DryRunVerified(UpdateRelease release, String verifiedVersion) implements InstallOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return "Dry-run verified " + verifiedVersion;
             }
         }
 
-        record NotInstallable(@NotNull String reason) implements InstallOutcome {
+        record NotInstallable(String reason) implements InstallOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return reason;
             }
         }
 
-        record VerificationFailed(@NotNull String reason) implements InstallOutcome {
+        record VerificationFailed(String reason) implements InstallOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return reason;
             }
         }
 
-        record Failed(@NotNull String reason) implements InstallOutcome {
+        record Failed(String reason) implements InstallOutcome {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 return reason;
             }
         }

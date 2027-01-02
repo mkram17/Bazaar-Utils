@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
@@ -29,6 +29,7 @@ import java.util.Optional;
  * @see MethodEquals
  * @see ShowIf
  */
+@NullMarked
 @FunctionalInterface
 public interface ConfigCondition {
     /** ⊤ — identity for AND. A field is shown unless something hides it. */
@@ -47,14 +48,14 @@ public interface ConfigCondition {
      * @param instance the owner of the annotated field, or {@code Optional.empty()} if
      *                 the field is static and has no owning instance
      */
-    boolean shouldShow(@NotNull Optional<?> instance);
+    boolean shouldShow(Optional<?> instance);
 
     /**
      * Returns a condition that evaluates to {@code true} only when both this condition
      * and {@code other} do. Short-circuits: {@code other} is not evaluated if this
      * condition returns {@code false}.
      */
-    default @NotNull ConfigCondition and(@NotNull ConfigCondition other) {
+    default ConfigCondition and(ConfigCondition other) {
         return instance -> this.shouldShow(instance) && other.shouldShow(instance);
     }
 
@@ -63,14 +64,14 @@ public interface ConfigCondition {
      * or {@code other} does. Short-circuits: {@code other} is not evaluated if this
      * condition returns {@code true}.
      */
-    default @NotNull ConfigCondition or(@NotNull ConfigCondition other) {
+    default ConfigCondition or(ConfigCondition other) {
         return instance -> this.shouldShow(instance) || other.shouldShow(instance);
     }
 
     /**
      * Returns a condition that evaluates to the logical negation of this condition.
      */
-    default @NotNull ConfigCondition negate() {
+    default ConfigCondition negate() {
         return instance -> !this.shouldShow(instance);
     }
 
@@ -91,7 +92,7 @@ public interface ConfigCondition {
      *
      * @param cls a concrete {@code ConfigCondition} class with a public no-arg constructor
      */
-    static @NotNull ConfigCondition of(@NotNull Class<? extends ConfigCondition> cls) {
+    static ConfigCondition of(Class<? extends ConfigCondition> cls) {
         try {
             return cls.getDeclaredConstructor().newInstance();
         } catch (Exception exception) {
@@ -106,7 +107,7 @@ public interface ConfigCondition {
      * ConfigCondition.all() == TOP (empty fold returns identity, correct behaviour).
      */
     @SafeVarargs
-    static @NotNull ConfigCondition all(@NotNull Class<? extends ConfigCondition>... classes) {
+    static ConfigCondition all(Class<? extends ConfigCondition>... classes) {
         ConfigCondition acc = TOP;
 
         for (var cls : classes) acc = acc.and(ConfigCondition.of(cls));
@@ -116,7 +117,7 @@ public interface ConfigCondition {
 
     /** foldMap over the OR-monoid. */
     @SafeVarargs
-    static @NotNull ConfigCondition any(@NotNull Class<? extends ConfigCondition>... classes) {
+    static ConfigCondition any(Class<? extends ConfigCondition>... classes) {
         ConfigCondition acc = BOTTOM;
 
         for (var cls : classes) acc = acc.or(ConfigCondition.of(cls));

@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Competitive standing of an order relative to the current top of book on its side.
@@ -16,13 +16,14 @@ import org.jetbrains.annotations.NotNull;
  *   <li>{@link #OUTBID} — at least one order is strictly ahead in the queue.</li>
  * </ul>
  */
+@NullMarked
 public enum PricingPosition implements TranslatableEnum {
     COMPETITIVE,
     MATCHED,
     OUTBID;
 
     @Override
-    public @NotNull String translationPrefix() {
+    public String translationPrefix() {
         return "bazaarutils.bazaar.pricing_position";
     }
 
@@ -39,7 +40,7 @@ public enum PricingPosition implements TranslatableEnum {
      * @param transaction the transaction type and method context
      * @return the adjusted price
      */
-    public double adjust(double market, @NotNull TransactionType transaction) {
+    public double adjust(double market, TransactionType transaction) {
         boolean higherIsBetter = transaction.higherIsBetter();
 
         double raw = PriceInfo.truncateNum(switch (this) {
@@ -62,10 +63,10 @@ public enum PricingPosition implements TranslatableEnum {
      * Evaluates competitive standing from ahead-level count, market {@link PriceLevel.Occupancy},
      * and the player's own tolerated occupancy under {@link PriceLevel#ownershipBasis()}.
      */
-    public static @NotNull PricingPosition of(
+    public static PricingPosition of(
             int ahead,
-            @NotNull PriceLevel.Occupancy market,
-            @NotNull PriceLevel.Occupancy toleratedSelf) {
+            PriceLevel.Occupancy market,
+            PriceLevel.Occupancy toleratedSelf) {
         if (ahead > 0) return OUTBID;
 
         return !toleratedSelf.covers(market, PriceLevel.ownershipBasis()) ? MATCHED : COMPETITIVE;
@@ -84,11 +85,11 @@ public enum PricingPosition implements TranslatableEnum {
      */
     public record PositionContext(
             int ahead,
-            @NotNull PriceLevel.Occupancy market,
-            @NotNull PriceLevel.Occupancy own,
-            @NotNull PriceLevel.Occupancy subject
+            PriceLevel.Occupancy market,
+            PriceLevel.Occupancy own,
+            PriceLevel.Occupancy subject
     ) implements Describable {
-        public static @NotNull PositionContext outbid(int ahead) {
+        public static PositionContext outbid(int ahead) {
             return new PositionContext(ahead, PriceLevel.Occupancy.EMPTY, PriceLevel.Occupancy.EMPTY, PriceLevel.Occupancy.EMPTY);
         }
 
@@ -100,12 +101,12 @@ public enum PricingPosition implements TranslatableEnum {
          *
          * @return the resulting competitive position
          */
-        public @NotNull PricingPosition classify(boolean selfOutbid) {
+        public PricingPosition classify(boolean selfOutbid) {
             return of(ahead, market, selfOutbid ? subject : own);
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             if (ahead > 0
                     && market.equals(PriceLevel.Occupancy.EMPTY)
                     && own.equals(PriceLevel.Occupancy.EMPTY)

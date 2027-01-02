@@ -9,13 +9,14 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.ScreenLayout;
 import lombok.Getter;
 import net.minecraft.client.gui.screens.Screen;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 
 import java.util.Optional;
 import java.util.function.Predicate;
 
+@NullMarked
 public enum BazaarScreenType implements ScreenType {
 
     // ── Eager structural placeholders ─────────────────
@@ -257,22 +258,22 @@ public enum BazaarScreenType implements ScreenType {
     );
 
     @Getter private final boolean eager;
-    @Nullable @Getter private final BazaarScreenType page;
+    @Getter private final @Nullable BazaarScreenType page;
     private final ScreenType delegate;
 
-    BazaarScreenType(boolean eager, @NotNull ScreenType delegate) {
+    BazaarScreenType(boolean eager, ScreenType delegate) {
         this.eager = eager;
         this.page = null;
         this.delegate = delegate;
     }
 
-    BazaarScreenType(@NotNull ScreenType delegate) {
+    BazaarScreenType(ScreenType delegate) {
         this.eager = false;
         this.page = null;
         this.delegate = delegate;
     }
 
-    BazaarScreenType(@NotNull BazaarScreenType page, @NotNull ScreenType delegate) {
+    BazaarScreenType(BazaarScreenType page, ScreenType delegate) {
         this.eager = false;
         this.page = page;
         this.delegate = delegate;
@@ -296,7 +297,7 @@ public enum BazaarScreenType implements ScreenType {
         return other instanceof BazaarScreenType bst && bst.getPage() == this;
     }
 
-    public @NotNull Optional<ScreenLayout<BazaarScreenType>> layout() {
+    public Optional<ScreenLayout<BazaarScreenType>> layout() {
         return BazaarLayouts.forScreen(this);
     }
 
@@ -306,7 +307,7 @@ public enum BazaarScreenType implements ScreenType {
         }
     }
 
-    private static @NotNull Predicate<Screen> inBazaarFlow() {
+    private static Predicate<Screen> inBazaarFlow() {
         return screen -> ScreenManager.getInstance().current()
                 .flatMap(ScreenContext::type)
                 .map(it -> it instanceof BazaarScreenType)

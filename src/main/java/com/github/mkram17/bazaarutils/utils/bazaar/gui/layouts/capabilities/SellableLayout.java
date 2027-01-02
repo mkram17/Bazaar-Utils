@@ -4,23 +4,24 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.BazaarContainerLa
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
 /**
  * Capability interface for Bazaar container screens exposing instant-sell and optional sell-sacks controls.
  */
+@NullMarked
 public interface SellableLayout extends BazaarContainerLayout {
-    @NotNull SlotSpec getInstantSellSpec();
+    SlotSpec getInstantSellSpec();
 
-    @NotNull Optional<SlotSpec> getSellSacksSpec();
+    Optional<SlotSpec> getSellSacksSpec();
 
-    default @NotNull Optional<ItemInfo> resolveInstantSell(@NotNull ScreenContext context) {
+    default Optional<ItemInfo> resolveInstantSell(ScreenContext context) {
         return resolve(context, getInstantSellSpec());
     }
 
-    default @NotNull Optional<ItemInfo> resolveSellSacks(@NotNull ScreenContext context) {
+    default Optional<ItemInfo> resolveSellSacks(ScreenContext context) {
         return getSellSacksSpec().flatMap(spec -> resolve(context, spec));
     }
 }

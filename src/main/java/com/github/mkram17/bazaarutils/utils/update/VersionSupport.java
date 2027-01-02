@@ -10,8 +10,8 @@ import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import net.fabricmc.loader.api.metadata.version.VersionComparisonOperator;
 import net.fabricmc.loader.impl.game.minecraft.McVersionLookup;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,6 +24,7 @@ import java.util.regex.Pattern;
 /**
  * Semantic version, Minecraft version, and JAR installation helpers backed directly by Fabric Loader.
  */
+@NullMarked
 public final class VersionSupport {
     private static final Pattern ASSET_MC_PATTERN = Pattern.compile(
             "(?:[-+.]mc)([0-9]+(?:\\.[0-9]+)+(?:-[A-Za-z0-9.]+)?)\\.jar$",
@@ -45,7 +46,7 @@ public final class VersionSupport {
     // ── Version Parsing & Comparison ──────────────────────────────────────
 
     /** Parses a mod version string (with optional leading {@code v}/{@code V}) as SemVer. */
-    public static @NotNull Optional<SemanticVersion> parseModVersion(@Nullable String raw) {
+    public static Optional<SemanticVersion> parseModVersion(@Nullable String raw) {
         if (raw == null) {
             return Optional.empty();
         }
@@ -64,7 +65,7 @@ public final class VersionSupport {
      * Normalizes a Minecraft version string through Fabric's {@link McVersionLookup}
      * (falling back to direct SemVer parsing) so release/snapshot tokens compare uniformly.
      */
-    public static @NotNull Optional<SemanticVersion> parseMinecraftVersion(@Nullable String raw) {
+    public static Optional<SemanticVersion> parseMinecraftVersion(@Nullable String raw) {
         if (raw == null) {
             return Optional.empty();
         }
@@ -92,11 +93,11 @@ public final class VersionSupport {
         }
     }
 
-    public static boolean isNewer(@NotNull SemanticVersion candidate, @NotNull SemanticVersion current) {
+    public static boolean isNewer(SemanticVersion candidate, SemanticVersion current) {
         return VersionComparisonOperator.GREATER.test(candidate, current);
     }
 
-    public static boolean isSameMinecraftVersion(@NotNull SemanticVersion a, @NotNull SemanticVersion b) {
+    public static boolean isSameMinecraftVersion(SemanticVersion a, SemanticVersion b) {
         return VersionComparisonOperator.EQUAL.test(a, b);
     }
 
@@ -104,7 +105,7 @@ public final class VersionSupport {
      * Returns {@code true} only when {@code current} is strictly newer than {@code previous} and represents
      * either a major/minor bump or graduation from a prerelease to the matching stable release.
      */
-    public static boolean isSignificantUpgrade(@NotNull SemanticVersion previous, @NotNull SemanticVersion current) {
+    public static boolean isSignificantUpgrade(SemanticVersion previous, SemanticVersion current) {
         if (!VersionComparisonOperator.GREATER.test(current, previous)) {
             return false;
         }
@@ -140,8 +141,8 @@ public final class VersionSupport {
      * Extracts a normalized Minecraft version from a primary JAR asset name supporting
      * SkyHanni-style ({@code -mc26.2.jar}) and legacy ({@code +mc26.2.jar}, {@code .mc26.2.jar}) tags.
      */
-    public static @NotNull Optional<SemanticVersion> extractMcVersionFromAssetName(@Nullable String fileName) {
-        if (!isPrimaryModJar(fileName)) {
+    public static Optional<SemanticVersion> extractMcVersionFromAssetName(@Nullable String fileName) {
+        if (fileName == null || !isPrimaryModJar(fileName)) {
             return Optional.empty();
         }
         Matcher matcher = ASSET_MC_PATTERN.matcher(fileName.trim());
@@ -152,7 +153,7 @@ public final class VersionSupport {
     }
 
     /** Extracts a normalized Minecraft version from a SemVer build key (e.g. {@code +mc26.2} or {@code +26.2}). */
-    public static @NotNull Optional<SemanticVersion> extractMcVersionFromBuildKey(@NotNull SemanticVersion version) {
+    public static Optional<SemanticVersion> extractMcVersionFromBuildKey(SemanticVersion version) {
         Optional<String> buildKey = version.getBuildKey();
         if (buildKey.isEmpty()) {
             return Optional.empty();
@@ -164,7 +165,7 @@ public final class VersionSupport {
         return parseMinecraftVersion(raw);
     }
 
-    public static @NotNull String stripLeadingV(@NotNull String version) {
+    public static String stripLeadingV(String version) {
         return (version.startsWith("v") || version.startsWith("V"))
                 ? version.substring(1)
                 : version;
@@ -172,7 +173,7 @@ public final class VersionSupport {
 
     // ── Internal Helpers ──────────────────────────────────────────────────
 
-    private static @NotNull SemanticVersion toSemanticModVersion(@Nullable Version version) {
+    private static SemanticVersion toSemanticModVersion(@Nullable Version version) {
         if (version instanceof SemanticVersion semantic) {
             return semantic;
         }
@@ -181,7 +182,7 @@ public final class VersionSupport {
                 : parseModVersion(version.getFriendlyString()).orElse(FALLBACK_VERSION);
     }
 
-    private static @NotNull SemanticVersion toSemanticMcVersion(@Nullable Version version) {
+    private static SemanticVersion toSemanticMcVersion(@Nullable Version version) {
         if (version instanceof SemanticVersion semantic) {
             return semantic;
         }
@@ -190,7 +191,7 @@ public final class VersionSupport {
                 : parseMinecraftVersion(version.getFriendlyString()).orElse(FALLBACK_VERSION);
     }
 
-    private static @NotNull SemanticVersion parseUnchecked(@NotNull String value) {
+    private static SemanticVersion parseUnchecked(String value) {
         try {
             return SemanticVersion.parse(value);
         } catch (VersionParsingException exception) {
@@ -204,10 +205,10 @@ public final class VersionSupport {
      * Snapshot of the currently running mod installation derived from Fabric's {@link ModContainer} and {@link ModOrigin}.
      */
     public record Installation(
-            @NotNull String modId,
-            @NotNull SemanticVersion modVersion,
-            @NotNull SemanticVersion minecraftVersion,
-            @NotNull ModOrigin.Kind originKind,
+            String modId,
+            SemanticVersion modVersion,
+            SemanticVersion minecraftVersion,
+            ModOrigin.Kind originKind,
             @Nullable Path jarPath,
             @Nullable String nonInstallableReason
     ) implements Describable {
@@ -216,7 +217,7 @@ public final class VersionSupport {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             String location = jarPath != null
                     ? FabricEnvironment.sanitizePath(jarPath)
                     : (nonInstallableReason != null ? nonInstallableReason : originKind.name());
@@ -226,7 +227,7 @@ public final class VersionSupport {
         }
 
         /** Reads the live Fabric installation defensively so headless test mocks never throw. */
-        public static @NotNull Installation current() {
+        public static Installation current() {
             FabricEnvironment.Mod self = FabricEnvironment.self();
             SemanticVersion modVersion = toSemanticModVersion(self.version().orElse(null));
             SemanticVersion mcVersion = FabricEnvironment.getMod("minecraft").version()
@@ -236,10 +237,10 @@ public final class VersionSupport {
             return fromOrigin(BazaarUtils.MOD_ID, modVersion, mcVersion, self.origin().orElse(null));
         }
 
-        static @NotNull Installation fromOrigin(
-                @NotNull String modId,
-                @NotNull SemanticVersion modVersion,
-                @NotNull SemanticVersion mcVersion,
+        static Installation fromOrigin(
+                String modId,
+                SemanticVersion modVersion,
+                SemanticVersion mcVersion,
                 @Nullable ModOrigin origin
         ) {
             if (origin == null) {

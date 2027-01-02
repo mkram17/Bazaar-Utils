@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.function.Predicate;
 
@@ -9,6 +9,7 @@ import java.util.function.Predicate;
  * Named input-acceptance profiles encoding the live-verified Hypixel SkyBlock v0.28 Bazaar
  * container input matrix.
  */
+@NullMarked
 public enum BazaarInputProfile implements Predicate<ContainerAction> {
     /**
      * Profile A: Standard Bazaar chest controls (Left, Right, Hotbar 1..9, Drop 1).
@@ -16,7 +17,7 @@ public enum BazaarInputProfile implements Predicate<ContainerAction> {
      */
     STANDARD_BUTTON {
         @Override
-        public boolean test(@NotNull ContainerAction action) {
+        public boolean test(ContainerAction action) {
             return action.isLeftClick()
                     || action.isRightClick()
                     || action.isHotbarSwap()
@@ -29,7 +30,7 @@ public enum BazaarInputProfile implements Predicate<ContainerAction> {
      */
     CLAIM_ALL_COINS {
         @Override
-        public boolean test(@NotNull ContainerAction action) {
+        public boolean test(ContainerAction action) {
             return STANDARD_BUTTON.test(action) || action.equals(ContainerAction.DROP_STACK);
         }
     },
@@ -40,7 +41,7 @@ public enum BazaarInputProfile implements Predicate<ContainerAction> {
      */
     ORDER_SLOT {
         @Override
-        public boolean test(@NotNull ContainerAction action) {
+        public boolean test(ContainerAction action) {
             return action.isClick() || action.isSwap() || action.isDrop();
         }
     },
@@ -50,7 +51,7 @@ public enum BazaarInputProfile implements Predicate<ContainerAction> {
      */
     PLAYER_INVENTORY_JUMP {
         @Override
-        public boolean test(@NotNull ContainerAction action) {
+        public boolean test(ContainerAction action) {
             return action.isClick() || action.isSwap() || action.isDrop();
         }
     },
@@ -58,7 +59,7 @@ public enum BazaarInputProfile implements Predicate<ContainerAction> {
     /** Non-interactive display slots that accept no container actions. */
     NONE {
         @Override
-        public boolean test(@NotNull ContainerAction action) {
+        public boolean test(ContainerAction action) {
             return false;
         }
     }

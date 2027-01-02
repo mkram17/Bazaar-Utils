@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
 import com.google.common.base.Preconditions;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -25,7 +27,8 @@ import java.util.function.Function;
  * @param <T> the return type of the accessor
  * @see FieldEquals
  */
-public class MethodEquals<O, T> implements ConfigCondition {
+@NullMarked
+public class MethodEquals<O, T extends @Nullable Object> implements ConfigCondition {
 
     private final Class<O> type;
     private final Function<O, T> accessor;

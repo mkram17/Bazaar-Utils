@@ -13,8 +13,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
@@ -26,6 +26,7 @@ import java.util.OptionalInt;
 /**
  * @see Result
  */
+@NullMarked
 public interface AbstractItemModifier extends ToggleableFeature, ScreenConstrained {
     /**
      * @see Priority
@@ -34,60 +35,60 @@ public interface AbstractItemModifier extends ToggleableFeature, ScreenConstrain
         return Priority.NORMAL;
     }
 
-    default @NotNull Collection<SlotZone> getSlotZones() {
+    default Collection<SlotZone> getSlotZones() {
         return SlotZone.SLOTS;
     }
 
-    boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context);
+    boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context);
 
-    default @NotNull Optional<Item> itemOverride(@NotNull ItemStack stack, @Nullable Slot slot) {
+    default Optional<Item> itemOverride(ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default @NotNull Optional<ItemStack> stackOverride(@NotNull ItemStack stack, @Nullable Slot slot) {
+    default Optional<ItemStack> stackOverride(ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default @NotNull Optional<ItemStack> backgroundItem(@NotNull ItemStack stack, @Nullable Slot slot) {
+    default Optional<ItemStack> backgroundItem(ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default @NotNull Optional<Component> nameOverride(@NotNull ItemStack stack, @Nullable Slot slot) {
+    default Optional<Component> nameOverride(ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default @NotNull Optional<Component> itemCountOverride(@NotNull ItemStack stack, @Nullable Slot slot) {
+    default Optional<Component> itemCountOverride(ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default @NotNull OptionalInt borderColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+    default OptionalInt borderColor(ItemStack stack, @Nullable Slot slot) {
         return OptionalInt.empty();
     }
 
-    default @NotNull OptionalInt backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+    default OptionalInt backgroundColor(ItemStack stack, @Nullable Slot slot) {
         return OptionalInt.empty();
     }
 
-    default @NotNull OptionalInt foregroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
+    default OptionalInt foregroundColor(ItemStack stack, @Nullable Slot slot) {
         return OptionalInt.empty();
     }
 
-    default @NotNull Optional<DataComponentPatch> patchComponents(@NotNull ItemStack stack, @Nullable Slot slot) {
+    default Optional<DataComponentPatch> patchComponents(ItemStack stack, @Nullable Slot slot) {
         return Optional.empty();
     }
 
-    default @NotNull Result appendComponents(
-            @NotNull ItemStack stack,
-            @NotNull List<ClientTooltipComponent> components,
+    default Result appendComponents(
+            ItemStack stack,
+            List<ClientTooltipComponent> components,
             @Nullable Slot slot,
             @Nullable ScreenContext context
     ) {
         return Result.UNMODIFIED;
     }
 
-    default @NotNull Result modifyLore(
-            @NotNull ItemStack stack,
-            @NotNull List<Component> lore,
+    default Result modifyLore(
+            ItemStack stack,
+            List<Component> lore,
             @Nullable Result previous,
             @Nullable Slot slot,
             @Nullable ScreenContext context
@@ -99,11 +100,11 @@ public interface AbstractItemModifier extends ToggleableFeature, ScreenConstrain
      * Declares where this modifier prefers the indicator to be stamped when the
      * global config is {@link ModifyIndicator#AT_MODIFICATION}.
      */
-    default @NotNull ModifyIndicator.IndicatorPlacement indicatorPlacement() {
+    default ModifyIndicator.IndicatorPlacement indicatorPlacement() {
         return ModifyIndicator.IndicatorPlacement.LORE_LINE;
     }
 
-    default @NotNull Result onClick(@NotNull ItemStack stack, @NotNull ContainerActionEvent.Pre event) {
+    default Result onClick(ItemStack stack, ContainerActionEvent.Pre event) {
         return Result.UNMODIFIED;
     }
 }

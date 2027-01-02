@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
@@ -9,6 +10,7 @@ import java.util.Optional;
  * mode is enabled. Reads a static config flag; the {@code instance} parameter
  * is ignored.
  */
+@NullMarked
 public final class AdvancedConfigurationMode implements ConfigCondition {
     @Override
     public boolean shouldShow(Optional<?> instance) {

@@ -17,8 +17,8 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -32,6 +32,7 @@ import java.util.Optional;
  * <p>Strictly operates on top-container slots and interactions (never player inventory):
  * player-inventory slots share container index space ({@code 0–35}) and are never restricted.
  */
+@NullMarked
 public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(MultiRestrictionHelper.class);
 
@@ -40,7 +41,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
     @Getter
     private transient Map<ItemInfo, List<RestrictionControl<?>>> computedRestrictions = Map.of();
 
-    public MultiRestrictionHelper(@NotNull String name) {
+    public MultiRestrictionHelper(String name) {
         super(name);
     }
 
@@ -97,7 +98,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
     }
 
     @Override
-    protected Result handleSlotClicked(@NotNull ContainerActionEvent.Pre event) {
+    protected Result handleSlotClicked(ContainerActionEvent.Pre event) {
         Slot slot = event.getSlot();
         Optional<TrackedItem> trackedOpt = findTracked(slot);
         if (trackedOpt.isEmpty()) return Result.UNMODIFIED;
@@ -180,17 +181,17 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
      * <p>An entry with an empty restrictor list is treated as tracked-but-clear: clicks are not
      * blocked, while debug tooltips still display a {@code clear} status for that item.
      */
-    protected abstract Map<ItemInfo, List<RestrictionControl<?>>> computeRestrictions(@NotNull T state);
+    protected abstract Map<ItemInfo, List<RestrictionControl<?>>> computeRestrictions(T state);
 
     public int getClicks(int slotIndex) {
         TrackedItem tracked = trackedBySlot.get(slotIndex);
         return tracked != null ? tracked.clicks : 0;
     }
 
-    protected @NotNull String getMessage(
+    protected String getMessage(
             @Nullable T state,
-            @NotNull ItemInfo item,
-            @NotNull List<RestrictionControl<?>> triggeredRestrictors,
+            ItemInfo item,
+            List<RestrictionControl<?>> triggeredRestrictors,
             int remainingClicks) {
         return formatMessage(triggeredRestrictors, remainingClicks);
     }
@@ -200,15 +201,15 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
         computedRestrictions = Map.of();
     }
 
-    private int remainingClicks(@NotNull TrackedItem tracked) {
+    private int remainingClicks(TrackedItem tracked) {
         return getClicksOverride() - tracked.clicks;
     }
 
-    private boolean hasRemainingSafetyClicks(@NotNull TrackedItem tracked) {
+    private boolean hasRemainingSafetyClicks(TrackedItem tracked) {
         return tracked.isRestricted() && remainingClicks(tracked) > 0;
     }
 
-    private @NotNull Optional<TrackedItem> findTracked(@Nullable Slot slot) {
+    private Optional<TrackedItem> findTracked(@Nullable Slot slot) {
         if (slot == null || !SlotZone.of(slot, slot.index).isTopContainer()) return Optional.empty();
 
         return Optional.ofNullable(trackedBySlot.get(slot.getContainerSlot()));
@@ -219,7 +220,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
         private final List<RestrictionControl<?>> triggeredRestrictors;
         private int clicks = 0;
 
-        private TrackedItem(@NotNull ItemInfo item, @NotNull List<RestrictionControl<?>> triggeredRestrictors) {
+        private TrackedItem(ItemInfo item, List<RestrictionControl<?>> triggeredRestrictors) {
             this.item = item;
             this.triggeredRestrictors = triggeredRestrictors;
         }

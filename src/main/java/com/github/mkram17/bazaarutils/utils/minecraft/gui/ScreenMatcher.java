@@ -9,8 +9,8 @@ import com.google.common.base.Objects;
 import com.google.common.collect.Sets;
 import lombok.Getter;
 import net.minecraft.client.gui.screens.Screen;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Comparator;
@@ -27,6 +27,7 @@ import java.util.EnumSet;
  * All matching routes through {@link ScreenContext#is} → {@link ScreenType#includes},
  * so eager group types (e.g. {@code CATALOG}) correctly cover their concrete members.
  */
+@NullMarked
 public final class ScreenMatcher<T extends Enum<T> & ScreenType>
         implements Comparable<ScreenMatcher<T>> {
 
@@ -41,21 +42,21 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
     @Getter
     private final boolean anyMode;
 
-    private ScreenMatcher(@NotNull Class<T> enumClass, @NotNull EnumSet<T> included, @NotNull EnumSet<T> excluded, boolean anyMode) {
+    private ScreenMatcher(Class<T> enumClass, EnumSet<T> included, EnumSet<T> excluded, boolean anyMode) {
         this.enumClass = enumClass;
         this.included = included;
         this.excluded = excluded;
         this.anyMode = anyMode;
     }
 
-    public static <T extends Enum<T> & ScreenType> @NotNull ScreenMatcher<T> any(@NotNull Class<T> enumClass) {
+    public static <T extends Enum<T> & ScreenType> ScreenMatcher<T> any(Class<T> enumClass) {
         return new ScreenMatcher<>(enumClass,
                 EnumSet.noneOf(enumClass),
                 EnumSet.noneOf(enumClass),
                 true);
     }
 
-    public static <T extends Enum<T> & ScreenType> @NotNull ScreenMatcher<T> of(@NotNull Class<T> enumClass, @NotNull EnumSet<T> included) {
+    public static <T extends Enum<T> & ScreenType> ScreenMatcher<T> of(Class<T> enumClass, EnumSet<T> included) {
         return new ScreenMatcher<>(enumClass, included, EnumSet.noneOf(enumClass), false);
     }
 
@@ -67,16 +68,16 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
      * without mutating either set.
      */
     @SafeVarargs
-    public final @NotNull ScreenMatcher<T> except(@NotNull T first, @NotNull T... rest) {
+    public final ScreenMatcher<T> except(T first, T... rest) {
         return withExcluded(EnumSet.of(first, rest));
     }
 
-    public @NotNull ScreenMatcher<T> except(@NotNull T[] types) {
+    public ScreenMatcher<T> except(T[] types) {
         if (types.length == 0) return this;
         return withExcluded(EnumSet.copyOf(Arrays.asList(types)));
     }
 
-    private @NotNull ScreenMatcher<T> withExcluded(@NotNull EnumSet<T> next) {
+    private ScreenMatcher<T> withExcluded(EnumSet<T> next) {
         return new ScreenMatcher<>(enumClass, included, EnumSet.copyOf(Sets.union(excluded, next)), anyMode);
     }
 
@@ -96,7 +97,7 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
         return false;
     }
 
-    public boolean matches(@NotNull ContainerLoadedEvent event) {
+    public boolean matches(ContainerLoadedEvent event) {
         return matches(event.asContext());
     }
 
@@ -110,7 +111,7 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
      * it was open. Returns {@code false} when nothing was open before it, or when no entry
      * survives for it.
      */
-    public boolean matchesPrevious(@NotNull ScreenChangeEvent event) {
+    public boolean matchesPrevious(ScreenChangeEvent event) {
         return matches(ScreenManager.getInstance().find(event.getOldScreen()).orElse(null));
     }
 
@@ -124,24 +125,24 @@ public final class ScreenMatcher<T extends Enum<T> & ScreenType>
     }
 
     /** Defensive copy of included types; empty in any mode. */
-    public @NotNull EnumSet<T> includesAsEnumSet() {
+    public EnumSet<T> includesAsEnumSet() {
         return included.isEmpty() ? EnumSet.noneOf(enumClass) : EnumSet.copyOf(included);
     }
 
     /** Defensive copy of excluded types, which apply in any mode too. */
-    public @NotNull EnumSet<T> excludesAsEnumSet() {
+    public EnumSet<T> excludesAsEnumSet() {
         return excluded.isEmpty() ? EnumSet.noneOf(enumClass) : EnumSet.copyOf(excluded);
     }
 
     @Override
-    public int compareTo(@NotNull ScreenMatcher<T> other) {
+    public int compareTo(ScreenMatcher<T> other) {
         return COMPARATOR.compare(this, other);
     }
 
     // ── Object ────────────────────────────────────────────────────────────────
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) return true;
         if (!(o instanceof ScreenMatcher<?> m)) return false;
         return anyMode == m.anyMode && included.equals(m.included) && excluded.equals(m.excluded);

@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
@@ -13,12 +13,13 @@ import java.util.Optional;
  * Immutable snapshot of one Bazaar order interaction: product display name, product ID,
  * side, unit {@link PriceInfo} (exact or total-derived), and volume.
  */
+@NullMarked
 @GenerateCodec
 public record OrderInfo(
-        @NotNull String name,
-        @NotNull String productId,
-        @NotNull TransactionType.Side side,
-        @NotNull PriceInfo price,
+        String name,
+        String productId,
+        TransactionType.Side side,
+        PriceInfo price,
         int volume
 ) implements ProductInfo, Describable {
 
@@ -26,9 +27,9 @@ public record OrderInfo(
      * Resolves {@code productDisplayName} to a product ID via {@link ProductInfo#fromDisplayName}
      * and constructs an instance using the canonical display name. Returns empty when unknown.
      */
-    public static @NotNull Optional<OrderInfo> of(
-            @NotNull String productDisplayName,
-            @NotNull TransactionType.Side side,
+    public static Optional<OrderInfo> of(
+            String productDisplayName,
+            TransactionType.Side side,
             double pricePerItem,
             int volume,
             boolean priceExact) {
@@ -37,32 +38,32 @@ public record OrderInfo(
     }
 
     /** Constructs directly from a known product ID, bypassing name resolution. */
-    public static @NotNull OrderInfo of(
-            @NotNull String name,
-            @NotNull String productId,
-            @NotNull TransactionType.Side side,
+    public static OrderInfo of(
+            String name,
+            String productId,
+            TransactionType.Side side,
             double pricePerItem,
             int volume,
             boolean priceExact) {
         return new OrderInfo(name, productId, side, PriceInfo.of(pricePerItem, volume, priceExact), volume);
     }
 
-    public static @NotNull Optional<OrderInfo> of(@NotNull Order order) {
+    public static Optional<OrderInfo> of(Order order) {
         return ProductInfo.fromProductId(order.productId())
                 .map(info -> new OrderInfo(info.getName(), order.productId(), order.side(), order.price(), order.originalAmount()));
     }
 
     @Override
-    public @NotNull String getProductId() {
+    public String getProductId() {
         return productId;
     }
 
     @Override
-    public @NotNull String getName() {
+    public String getName() {
         return name;
     }
 
-    public @NotNull TransactionType getTransaction() {
+    public TransactionType getTransaction() {
         return TransactionType.of(side, TransactionType.Method.ORDER);
     }
 
@@ -79,7 +80,7 @@ public record OrderInfo(
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         return "%s %s %dx@%s".formatted(productId, side, volume, price.describe());
     }
 }

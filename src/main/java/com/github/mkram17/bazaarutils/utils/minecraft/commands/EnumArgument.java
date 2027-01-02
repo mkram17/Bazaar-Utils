@@ -8,8 +8,8 @@ import com.mojang.serialization.Codec;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.StringRepresentableArgument;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -20,13 +20,14 @@ import java.util.function.Supplier;
  * Reusable Brigadier argument backed by Minecraft's {@link StringRepresentableArgument},
  * with optional tooltip mapping for tab completions.
  */
+@NullMarked
 public final class EnumArgument<E extends Enum<E> & StringRepresentable> extends StringRepresentableArgument<E> {
-    private final @NotNull Supplier<E[]> valuesSupplier;
+    private final Supplier<E[]> valuesSupplier;
     private final @Nullable Function<E, @Nullable Message> tooltipMapper;
 
     private EnumArgument(
-            @NotNull Codec<E> codec,
-            @NotNull Supplier<E[]> valuesSupplier,
+            Codec<E> codec,
+            Supplier<E[]> valuesSupplier,
             @Nullable Function<E, @Nullable Message> tooltipMapper
     ) {
         super(codec, valuesSupplier);
@@ -34,33 +35,33 @@ public final class EnumArgument<E extends Enum<E> & StringRepresentable> extends
         this.tooltipMapper = tooltipMapper;
     }
 
-    public static <E extends Enum<E> & StringRepresentable> @NotNull EnumArgument<E> of(
-            @NotNull Codec<E> codec,
-            @NotNull Supplier<E[]> valuesSupplier
+    public static <E extends Enum<E> & StringRepresentable> EnumArgument<E> of(
+            Codec<E> codec,
+            Supplier<E[]> valuesSupplier
     ) {
         return new EnumArgument<>(codec, valuesSupplier, null);
     }
 
-    public static <E extends Enum<E> & StringRepresentable> @NotNull EnumArgument<E> of(
-            @NotNull Codec<E> codec,
-            @NotNull Supplier<E[]> valuesSupplier,
-            @NotNull Function<E, @Nullable Message> tooltipMapper
+    public static <E extends Enum<E> & StringRepresentable> EnumArgument<E> of(
+            Codec<E> codec,
+            Supplier<E[]> valuesSupplier,
+            Function<E, @Nullable Message> tooltipMapper
     ) {
         return new EnumArgument<>(codec, valuesSupplier, tooltipMapper);
     }
 
-    public static <E extends Enum<E> & StringRepresentable> @NotNull E get(
-            @NotNull CommandContext<?> context,
-            @NotNull String name,
-            @NotNull Class<E> enumClass
+    public static <E extends Enum<E> & StringRepresentable> E get(
+            CommandContext<?> context,
+            String name,
+            Class<E> enumClass
     ) {
         return context.getArgument(name, enumClass);
     }
 
     @Override
-    public <S> @NotNull CompletableFuture<Suggestions> listSuggestions(
-            @NotNull CommandContext<S> context,
-            @NotNull SuggestionsBuilder builder
+    public <S> CompletableFuture<Suggestions> listSuggestions(
+            CommandContext<S> context,
+            SuggestionsBuilder builder
     ) {
         if (tooltipMapper == null) {
             return super.listSuggestions(context, builder);

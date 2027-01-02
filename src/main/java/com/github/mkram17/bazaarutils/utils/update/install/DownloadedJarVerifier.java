@@ -18,8 +18,8 @@ import net.fabricmc.loader.impl.metadata.ModMetadataParser;
 import net.fabricmc.loader.impl.metadata.NestedJarEntry;
 import net.fabricmc.loader.impl.metadata.ParseMetadataException;
 import net.fabricmc.loader.impl.metadata.VersionOverrides;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,12 +44,13 @@ import java.util.zip.ZipInputStream;
  * Verifies cryptographic digests, Fabric metadata integrity, SemVer progression, and dependency
  * compatibility of a downloaded JAR before any post-exit replacement hook is armed.
  */
+@NullMarked
 public final class DownloadedJarVerifier {
     private static final String FABRIC_MOD_JSON = "fabric.mod.json";
     private static final int HASH_BUFFER_SIZE = 8192;
 
-    private final @NotNull Function<String, Optional<Version>> installedVersionLookup;
-    private final @NotNull Path configDir;
+    private final Function<String, Optional<Version>> installedVersionLookup;
+    private final Path configDir;
     private final boolean devEnvironment;
 
     public DownloadedJarVerifier() {
@@ -61,8 +62,8 @@ public final class DownloadedJarVerifier {
     }
 
     DownloadedJarVerifier(
-            @NotNull Function<String, Optional<Version>> installedVersionLookup,
-            @NotNull Path configDir,
+            Function<String, Optional<Version>> installedVersionLookup,
+            Path configDir,
             boolean devEnvironment
     ) {
         this.installedVersionLookup = installedVersionLookup;
@@ -70,10 +71,10 @@ public final class DownloadedJarVerifier {
         this.devEnvironment = devEnvironment;
     }
 
-    public @NotNull Result verify(
-            @NotNull Path jarPath,
-            @NotNull UpdateRelease release,
-            @NotNull VersionSupport.Installation installation,
+    public Result verify(
+            Path jarPath,
+            UpdateRelease release,
+            VersionSupport.Installation installation,
             @Nullable String computedDigestHex,
             boolean forceOutdated
     ) {
@@ -82,7 +83,8 @@ public final class DownloadedJarVerifier {
         }
 
         // 1. Cryptographic digest verification
-        UpdateRelease.Digest expectedDigest = release.artifact() != null ? release.artifact().expectedDigest() : null;
+        UpdateRelease.Artifact artifact = release.artifact();
+        UpdateRelease.Digest expectedDigest = artifact != null ? artifact.expectedDigest() : null;
         if (expectedDigest != null) {
             String actualHex = computedDigestHex;
             if (actualHex == null || actualHex.isBlank()) {
@@ -157,7 +159,7 @@ public final class DownloadedJarVerifier {
 
     // ── Internal Helpers ──────────────────────────────────────────────────
 
-    private @Nullable String checkDependencies(@NotNull ModMetadata metadata, @NotNull Set<String> bundledModIds) {
+    private @Nullable String checkDependencies(ModMetadata metadata, Set<String> bundledModIds) {
         for (ModDependency dependency : metadata.getDependencies()) {
             String targetId = dependency.getModId();
             if (dependency.getKind() == ModDependency.Kind.DEPENDS) {
@@ -183,10 +185,10 @@ public final class DownloadedJarVerifier {
         return null;
     }
 
-    private static @NotNull Set<String> collectBundledModIds(
-            @NotNull ZipFile zip,
-            @NotNull LoaderModMetadata metadata,
-            @NotNull String rootModId
+    private static Set<String> collectBundledModIds(
+            ZipFile zip,
+            LoaderModMetadata metadata,
+            String rootModId
     ) {
         Set<String> ids = new HashSet<>();
         ids.add(rootModId);
@@ -212,7 +214,7 @@ public final class DownloadedJarVerifier {
         return ids;
     }
 
-    private static void collectNestedModIds(@NotNull InputStream stream, @NotNull Set<String> ids) {
+    private static void collectNestedModIds(InputStream stream, Set<String> ids) {
         JsonElement parsed = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
         if (!parsed.isJsonObject()) {
             return;
@@ -236,9 +238,9 @@ public final class DownloadedJarVerifier {
         }
     }
 
-    private static @NotNull String computeDigestHex(
-            @NotNull Path file,
-            @NotNull UpdateRelease.Algorithm algorithm
+    private static String computeDigestHex(
+            Path file,
+            UpdateRelease.Algorithm algorithm
     ) throws IOException {
         MessageDigest digest;
         try {
@@ -258,8 +260,8 @@ public final class DownloadedJarVerifier {
     // ── Nested Types ──────────────────────────────────────────────────────
 
     public sealed interface Result permits Result.Valid, Result.Invalid {
-        record Valid(@NotNull ModMetadata metadata) implements Result {}
+        record Valid(ModMetadata metadata) implements Result {}
 
-        record Invalid(@NotNull String reason) implements Result {}
+        record Invalid(String reason) implements Result {}
     }
 }

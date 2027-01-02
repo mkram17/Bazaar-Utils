@@ -7,7 +7,9 @@ import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public class ItemSlotButtonWidget extends ImageButton implements BazaarUtilsWidget {
     private final ItemStack itemStack;
 

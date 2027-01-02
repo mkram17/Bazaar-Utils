@@ -20,7 +20,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.time.Duration;
 import java.time.ZonedDateTime;
@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.List;
 
 /** Estimates limits from locally observed transactions per profile; no server history is fetched. */
+@NullMarked
 @BazaarUtilsModule
 public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, OnRegisterHudWidgets {
     private static final double COIN_LIMIT = 15_000_000_000d;
@@ -38,7 +39,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
 
     private final CompatRegistry compatRegistry;
 
-    public BazaarLimitsVisualizer(@NotNull CompatRegistry compatRegistry) {
+    public BazaarLimitsVisualizer(CompatRegistry compatRegistry) {
         this.compatRegistry = compatRegistry;
     }
 
@@ -59,7 +60,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
     }
 
     @Override
-    public @NotNull List<? extends AbstractWidget> createWidgets() {
+    public List<? extends AbstractWidget> createWidgets() {
         if (!this.isEnabled()) {
             return Collections.emptyList();
         }
@@ -87,7 +88,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
      * empty list until then rather than {@code null}. Use {@link BazaarLimitsStorage#INSTANCE} directly
      * (via {@code edit}) when the list needs to be modified.
      */
-    public static @NotNull List<OrderLimitEntry> limits() {
+    public static List<OrderLimitEntry> limits() {
         List<OrderLimitEntry> limits = BazaarLimitsStorage.INSTANCE.get();
 
         return limits != null ? limits : List.of();
@@ -109,7 +110,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
         );
     }
 
-    private static @NotNull TextDisplayWidget createLimitWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions, int spacing) {
+    private static TextDisplayWidget createLimitWidget(WidgetManager.ScreenWidgetDimensions dimensions, int spacing) {
         double ordered = BazaarLimitsVisualizer.getTotalOrderedCoins();
         String current = NumberScale.formatFixed(ordered, 2, NumberScale.MILLION);
         String max = NumberScale.formatFixed(BazaarLimitsVisualizer.COIN_LIMIT, 2, NumberScale.MILLION);
@@ -125,7 +126,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
         return new TextDisplayWidget(x, y, OVERLAY_WIDTH, TEXT_HEIGHT, message, TextAlignment.LEFT);
     }
 
-    private static @NotNull TextDisplayWidget createTimeUntilResetWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions, int spacing) {
+    private static TextDisplayWidget createTimeUntilResetWidget(WidgetManager.ScreenWidgetDimensions dimensions, int spacing) {
         ZonedDateTime nextReset = TimeUtil.getNextBazaarLimitReset();
         Duration duration = Duration.between(ZonedDateTime.now(), nextReset);
 
@@ -152,5 +153,5 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
     }
 
     @GenerateCodec
-    public record OrderLimitEntry(double price, @NotNull ZonedDateTime time) {}
+    public record OrderLimitEntry(double price, ZonedDateTime time) {}
 }

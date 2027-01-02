@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -24,6 +24,7 @@ import java.util.function.Supplier;
  * Each {@code when()} either returns {@code this} (guard didn't match, or
  * already matched) or a new matched instance.
  */
+@NullMarked
 @SuppressWarnings("unchecked")
 public final class ScreenSwitch<R> {
     /** Sentinel: a branch fired but produced no value (side-effecting). */
@@ -46,17 +47,17 @@ public final class ScreenSwitch<R> {
         this.payload = payload;
     }
 
-    public static <R> @NotNull ScreenSwitch<R> on(@Nullable ScreenContext context) {
+    public static <R> ScreenSwitch<R> on(@Nullable ScreenContext context) {
         return context == null
                 ? (ScreenSwitch<R>) NO_CONTEXT
                 : new ScreenSwitch<>(context, null);
     }
 
-    public static <R> @NotNull ScreenSwitch<R> on(@NotNull ContainerLoadedEvent event) {
+    public static <R> ScreenSwitch<R> on(ContainerLoadedEvent event) {
         return on(event.asContext());
     }
 
-    public static <R> @NotNull ScreenSwitch<R> onCurrent() {
+    public static <R> ScreenSwitch<R> onCurrent() {
         return on(ScreenManager.getInstance().currentOrNull());
     }
 
@@ -68,19 +69,19 @@ public final class ScreenSwitch<R> {
         return payload != null && payload != VOID;
     }
 
-    public @NotNull ScreenSwitch<R> when(@NotNull ScreenType type, @NotNull Function<ScreenContext, ? extends R> mapper) {
+    public ScreenSwitch<R> when(ScreenType type, Function<ScreenContext, ? extends R> mapper) {
         if (payload != null || context == null || !context.is(type)) return this;
 
         return new ScreenSwitch<>(context, mapper.apply(context));
     }
 
-    public <T extends Enum<T> & ScreenType> @NotNull ScreenSwitch<R> when(@NotNull ScreenMatcher<T> matcher, @NotNull Function<ScreenContext, ? extends R> mapper) {
+    public <T extends Enum<T> & ScreenType> ScreenSwitch<R> when(ScreenMatcher<T> matcher, Function<ScreenContext, ? extends R> mapper) {
         if (payload != null || !matcher.matches(context)) return this;
 
         return new ScreenSwitch<>(context, mapper.apply(context));
     }
 
-    public @NotNull ScreenSwitch<R> then(@NotNull ScreenType type, @NotNull Consumer<ScreenContext> action) {
+    public ScreenSwitch<R> then(ScreenType type, Consumer<ScreenContext> action) {
         if (payload != null || context == null || !context.is(type)) return this;
 
         action.accept(context);
@@ -88,7 +89,7 @@ public final class ScreenSwitch<R> {
         return new ScreenSwitch<>(context, VOID);
     }
 
-    public <T extends Enum<T> & ScreenType> @NotNull ScreenSwitch<R> then(@NotNull ScreenMatcher<T> matcher, @NotNull Consumer<ScreenContext> action) {
+    public <T extends Enum<T> & ScreenType> ScreenSwitch<R> then(ScreenMatcher<T> matcher, Consumer<ScreenContext> action) {
         if (payload != null || !matcher.matches(context)) return this;
 
         action.accept(context);
@@ -96,54 +97,54 @@ public final class ScreenSwitch<R> {
         return new ScreenSwitch<>(context, VOID);
     }
 
-    public @NotNull Optional<R> toOptional() {
+    public Optional<R> toOptional() {
         return hasValue() ? Optional.of((R) payload) : Optional.empty();
     }
 
-    public @NotNull R orElse(@Nullable R fallback) {
+    public @Nullable R orElse(@Nullable R fallback) {
         return hasValue() ? (R) payload : fallback;
     }
 
-    public @NotNull R orElseGet(@NotNull Supplier<? extends R> supplier) {
+    public R orElseGet(Supplier<? extends R> supplier) {
         return hasValue() ? (R) payload : supplier.get();
     }
 
-    public void orElse(@NotNull Runnable action) {
+    public void orElse(Runnable action) {
         if (payload == null) action.run();
     }
 
-    public void orElse(@NotNull Consumer<@Nullable ScreenContext> action) {
+    public void orElse(Consumer<@Nullable ScreenContext> action) {
         if (payload == null) action.accept(context);
     }
 
-    public @NotNull R orElseThrow() {
+    public R orElseThrow() {
         if (!hasValue()) throw new NoSuchElementException("No matching screen type");
 
         return (R) payload;
     }
 
-    public <X extends Throwable> @NotNull R orElseThrow(@NotNull Supplier<? extends X> supplier) throws X {
+    public <X extends Throwable> R orElseThrow(Supplier<? extends X> supplier) throws X {
         if (!hasValue()) throw supplier.get();
 
         return (R) payload;
     }
 
-    public @NotNull ScreenSwitch<R> ifMatched(@NotNull Consumer<? super R> action) {
+    public ScreenSwitch<R> ifMatched(Consumer<? super R> action) {
         if (hasValue()) action.accept((R) payload);
 
         return this;
     }
 
-    public <U> @NotNull Optional<U> map(@NotNull Function<? super R, ? extends U> mapper) {
+    public <U> Optional<U> map(Function<? super R, ? extends U> mapper) {
         return toOptional().map(mapper);
     }
 
-    public <U> @NotNull Optional<U> flatMap(@NotNull Function<? super R, Optional<? extends U>> mapper) {
+    public <U> Optional<U> flatMap(Function<? super R, Optional<? extends U>> mapper) {
         return toOptional().flatMap(mapper);
     }
 
     @Override
-    public @NotNull String toString() {
+    public String toString() {
         if (payload == null)  return "ScreenSwitch.unmatched";
         if (payload == VOID)  return "ScreenSwitch.matched[void]";
 

@@ -4,8 +4,8 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,6 +29,7 @@ import java.util.function.Supplier;
 /**
  * Shared HTTP transport for update checks and JAR downloads running on {@link BazaarUtilsWorkerExecutor#io()}.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class UpdateHttpClient {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
@@ -36,28 +37,28 @@ public final class UpdateHttpClient {
     private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(60);
     private static final int COPY_BUFFER_SIZE = 8192;
 
-    private final @NotNull Supplier<String> userAgentSupplier;
+    private final Supplier<String> userAgentSupplier;
     private volatile @Nullable HttpClient client;
 
     public UpdateHttpClient() {
         this(() -> defaultUserAgent(VersionSupport.Installation.current().modVersion().getFriendlyString()));
     }
 
-    UpdateHttpClient(@NotNull String userAgent) {
+    UpdateHttpClient(String userAgent) {
         this(() -> userAgent);
     }
 
-    private UpdateHttpClient(@NotNull Supplier<String> userAgentSupplier) {
+    private UpdateHttpClient(Supplier<String> userAgentSupplier) {
         this.userAgentSupplier = userAgentSupplier;
         this.client = null;
     }
 
-    UpdateHttpClient(@NotNull HttpClient client, @NotNull String userAgent) {
+    UpdateHttpClient(HttpClient client, String userAgent) {
         this.userAgentSupplier = () -> userAgent;
         this.client = client;
     }
 
-    private @NotNull HttpClient client() {
+    private HttpClient client() {
         HttpClient current = client;
         if (current != null) {
             return current;
@@ -76,13 +77,13 @@ public final class UpdateHttpClient {
         }
     }
 
-    public static @NotNull String defaultUserAgent(@NotNull String modVersion) {
+    public static String defaultUserAgent(String modVersion) {
         return "Bazaar-Utils/" + modVersion + " (https://github.com/mkram17/Bazaar-Utils)";
     }
 
-    public @NotNull CompletableFuture<String> getJson(
-            @NotNull URI uri,
-            @NotNull Map<String, String> extraHeaders
+    public CompletableFuture<String> getJson(
+            URI uri,
+            Map<String, String> extraHeaders
     ) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
                 .GET()
@@ -100,10 +101,10 @@ public final class UpdateHttpClient {
                 });
     }
 
-    public @NotNull CompletableFuture<DownloadedFile> downloadToFile(
-            @NotNull URI uri,
-            @NotNull Path destination,
-            @Nullable UpdateRelease.Algorithm digestAlgorithm
+    public CompletableFuture<DownloadedFile> downloadToFile(
+            URI uri,
+            Path destination,
+            UpdateRelease.@Nullable Algorithm digestAlgorithm
     ) {
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .GET()
@@ -139,10 +140,10 @@ public final class UpdateHttpClient {
                 });
     }
 
-    private static @NotNull DownloadedFile streamToDisk(
-            @NotNull InputStream input,
-            @NotNull Path destination,
-            @Nullable UpdateRelease.Algorithm digestAlgorithm
+    private static DownloadedFile streamToDisk(
+            InputStream input,
+            Path destination,
+            UpdateRelease.@Nullable Algorithm digestAlgorithm
     ) throws IOException {
         MessageDigest digest = digestAlgorithm != null ? createDigest(digestAlgorithm) : null;
         long totalBytes = 0L;
@@ -161,7 +162,7 @@ public final class UpdateHttpClient {
         return new DownloadedFile(destination, totalBytes, digestHex);
     }
 
-    private static @NotNull MessageDigest createDigest(@NotNull UpdateRelease.Algorithm algorithm) {
+    private static MessageDigest createDigest(UpdateRelease.Algorithm algorithm) {
         try {
             return MessageDigest.getInstance(algorithm.jcaName());
         } catch (NoSuchAlgorithmException exception) {
@@ -169,7 +170,7 @@ public final class UpdateHttpClient {
         }
     }
 
-    private static @NotNull IOException httpFailure(@NotNull URI uri, @NotNull HttpResponse<?> response) {
+    private static IOException httpFailure(URI uri, HttpResponse<?> response) {
         int status = response.statusCode();
         if (status == 429 || (status == 403 && "0".equals(response.headers().firstValue("x-ratelimit-remaining").orElse("")))) {
             String reset = response.headers().firstValue("x-ratelimit-reset").orElse("unknown");
@@ -181,7 +182,7 @@ public final class UpdateHttpClient {
     // ── Nested Types ──────────────────────────────────────────────────────
 
     public record DownloadedFile(
-            @NotNull Path path,
+            Path path,
             long sizeBytes,
             @Nullable String digestHex
     ) {}

@@ -11,13 +11,14 @@ import net.minecraft.world.Container;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.Slot;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
 
 /** Last loaded chest state; may remain stale after the screen closes. */
+@NullMarked
 public class ContainerManager {
     @Nullable
     private static AbstractContainerScreen<ChestMenu> screen = null;
@@ -32,14 +33,12 @@ public class ContainerManager {
     private static Component titleComponent = null;
 
     @Getter
-    @NotNull
     private static List<Slot> containerSlots = List.of();
 
     @Getter
-    @NotNull
     private static List<Slot> playerSlots = List.of();
 
-    public static void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    public static void onContainerLoaded(ContainerLoadedEvent event) {
         screen = event.getScreen();
         container = event.getContainer();
         title = event.getTitle();
@@ -48,19 +47,19 @@ public class ContainerManager {
         playerSlots = event.getPlayerSlots();
     }
 
-    public static @NotNull Optional<Container> getContainer() {
+    public static Optional<Container> getContainer() {
         return Optional.ofNullable(container);
     }
 
-    public static @NotNull Optional<String> getTitle() {
+    public static Optional<String> getTitle() {
         return Optional.ofNullable(title);
     }
 
-    public static @NotNull Optional<Component> getTitleComponent() {
+    public static Optional<Component> getTitleComponent() {
         return Optional.ofNullable(titleComponent);
     }
 
-    public static @NotNull Optional<AbstractContainerScreen<ChestMenu>> getScreen() {
+    public static Optional<AbstractContainerScreen<ChestMenu>> getScreen() {
         return Optional.ofNullable(screen);
     }
 
@@ -77,7 +76,7 @@ public class ContainerManager {
      * Dispatches {@code action} against {@code slotIndex} after one tick via
      * {@link ContainerActionDispatcher#dispatchProgrammatic(int, int, ContainerAction)}.
      */
-    public static void interact(int slotIndex, @NotNull ContainerAction action) {
+    public static void interact(int slotIndex, ContainerAction action) {
         Optional<AbstractContainerMenu> menuOpt = ScreenManager.getMenu(AbstractContainerMenu.class);
         if (menuOpt.isEmpty()) return;
 

@@ -17,7 +17,7 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.UUID;
 
@@ -26,6 +26,7 @@ import java.util.UUID;
  * {@link HandledOrderAPI} into the {@link OrderRequestAPI} outbox when the player clicks Cancel
  * inside an Options menu, and aborts the in-flight request on venue rejection.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class OrderCancelCapture implements ScreenConstrained {
 
@@ -41,7 +42,7 @@ public final class OrderCancelCapture implements ScreenConstrained {
     @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onCancelClick(@NotNull ContainerActionEvent.Post event) {
+    private void onCancelClick(ContainerActionEvent.Post event) {
         OrderOptionsLayout layout = BazaarLayouts.as(event.getScreenContext(), OrderOptionsLayout.class).orElse(null);
         if (layout == null || !layout.getCancelSpec().accepts(event.getInteraction())) return;
 
@@ -75,7 +76,7 @@ public final class OrderCancelCapture implements ScreenConstrained {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onCancelRejected(@NotNull OrderRejectionEvent.Cancel event) {
+    private void onCancelRejected(OrderRejectionEvent.Cancel event) {
         ProfileKey.current()
                 .ifPresent(key -> OrderRequestAPI.abort(key, OrderRequest.Cancel.class, event.message));
     }

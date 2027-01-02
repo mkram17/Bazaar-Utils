@@ -183,14 +183,12 @@ class SoundDomainTest {
     @DisplayName("SoundHolder")
     class SoundHolders {
         @Test
-        @DisplayName("returns empty from resolveSound() for null ref, Silent, or blank ById")
+        @DisplayName("returns empty from resolveSound() for Silent or blank/null ById")
         void resolveSoundReturnsEmptyForSilentVariants() {
-            SoundHolder nullRef = () -> null;
             SoundHolder silentRef = SoundRef::silent;
             SoundHolder blankById = () -> SoundRef.of(() -> "   ");
             SoundHolder nullById = () -> SoundRef.of(() -> null);
 
-            assertEquals(Optional.empty(), nullRef.resolveSound());
             assertEquals(Optional.empty(), silentRef.resolveSound());
             assertEquals(Optional.empty(), blankById.resolveSound());
             assertEquals(Optional.empty(), nullById.resolveSound());

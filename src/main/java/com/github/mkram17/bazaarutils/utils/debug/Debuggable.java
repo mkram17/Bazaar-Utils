@@ -1,28 +1,29 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Self-rendering diagnostic trait for domain structures that can append their state directly
  * into a {@link DebugBuilder} without external formatter utility classes.
  */
+@NullMarked
 @FunctionalInterface
 public interface Debuggable {
-    void writeDebug(@NotNull DebugBuilder out);
+    void writeDebug(DebugBuilder out);
 
     /**
      * Diagnostic list-item trait carrying a header value, optional plain suffix,
      * optional clickable chat {@link DebugDocument.ActionLink}, and nested child fields.
      */
     interface Item extends Debuggable {
-        @NotNull Object debugHeader();
+        Object debugHeader();
 
-        default @NotNull String debugHeaderSuffix() {
+        default String debugHeaderSuffix() {
             return "";
         }
 
-        default @Nullable DebugDocument.ActionLink debugAction() {
+        default DebugDocument.@Nullable ActionLink debugAction() {
             return null;
         }
     }
@@ -32,13 +33,13 @@ public interface Debuggable {
      * tab-completion summaries, and {@link Debuggable} rendering.
      */
     interface ScreenSnapshot extends Debuggable {
-        @NotNull String screenId();
+        String screenId();
 
-        @NotNull String title();
+        String title();
 
         long capturedAtMs();
 
         /** Summary prefix (without relative age) shown in command suggestion tooltips. */
-        @NotNull String suggestionSummary();
+        String suggestionSummary();
     }
 }

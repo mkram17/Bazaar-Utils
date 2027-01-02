@@ -1,14 +1,16 @@
 package com.github.mkram17.bazaarutils.utils.minecraft;
 
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Encapsulates lightweight UI metadata for an item shown in the Bazaar orders screen,
  * such as the originating slot index and the rendered {@link ItemStack}.
  */
-public record ItemInfo(int slotIndex, @NotNull ItemStack itemStack) {
-    public static @NotNull ItemInfo empty(int slotIndex) {
+@NullMarked
+public record ItemInfo(int slotIndex, ItemStack itemStack) {
+    public static ItemInfo empty(int slotIndex) {
         return new ItemInfo(slotIndex, ItemStack.EMPTY);
     }
 
@@ -17,7 +19,7 @@ public record ItemInfo(int slotIndex, @NotNull ItemStack itemStack) {
     }
 
     @Override
-    public boolean equals(Object other) {
+    public boolean equals(@Nullable Object other) {
         if (!(other instanceof ItemInfo(int index, ItemStack stack))) {
             return false;
         }

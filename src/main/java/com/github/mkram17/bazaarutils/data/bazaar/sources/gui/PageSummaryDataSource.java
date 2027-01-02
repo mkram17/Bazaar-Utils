@@ -18,32 +18,33 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.function.LongSupplier;
 
+@NullMarked
 @DataSource
 public final class PageSummaryDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PageSummaryDataSource.class);
 
-    private final @NotNull LongSupplier clock;
+    private final LongSupplier clock;
 
     public PageSummaryDataSource() {
         this(System::currentTimeMillis);
     }
 
-    PageSummaryDataSource(@NotNull LongSupplier clock) {
+    PageSummaryDataSource(LongSupplier clock) {
         this.clock = clock;
     }
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.PRODUCT_PAGE)
-    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    private void onContainerLoaded(ContainerLoadedEvent event) {
         var origin = new BazaarDataOrigin.PageSummary(clock.getAsLong());
 
         ScreenContext context = event.asContext();
@@ -96,7 +97,7 @@ public final class PageSummaryDataSource implements BazaarDataSource {
         }
     }
 
-    private static @NotNull String formatBestPrice(@NotNull OptionalDouble price) {
+    private static String formatBestPrice(OptionalDouble price) {
         return price.isPresent() ? String.valueOf(price.getAsDouble()) : "N/A";
     }
 }

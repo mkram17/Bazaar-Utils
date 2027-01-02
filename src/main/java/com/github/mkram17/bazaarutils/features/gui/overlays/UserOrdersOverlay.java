@@ -28,8 +28,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.ArrayList;
@@ -42,6 +42,7 @@ import java.util.function.Supplier;
  * Lists the player's tracked orders beside the main Bazaar screen, so their status is readable
  * without opening the orders menu.
  */
+@NullMarked
 @BazaarUtilsModule
 public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidgets {
     /** Which flank of the Bazaar GUI the list is anchored to. */
@@ -50,7 +51,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         RIGHT;
 
         @Override
-        public @NotNull String translationPrefix() {
+        public String translationPrefix() {
             return "bazaarutils.overlays.user_orders.side";
         }
     }
@@ -63,9 +64,9 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
     private final GenerationKeyed.Counter positionGeneration = GenerationKeyed.counter();
 
     /** An order paired with its current competitive standing, computed on generation change. */
-    private record Tracked(@NotNull Order order, @Nullable PricingPosition position) {
+    private record Tracked(Order order, @Nullable PricingPosition position) {
         /** {@code position} is only meaningful while the order still rests in the book; {@code null} otherwise. */
-        static @NotNull Tracked of(@NotNull Order order, @NotNull List<Order> userOrders, boolean selfOutbid) {
+        static Tracked of(Order order, List<Order> userOrders, boolean selfOutbid) {
             PricingPosition position = order.isOpen()
                     ? order.position(userOrders, selfOutbid).orElse(null)
                     : null;
@@ -80,7 +81,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
                     .thenComparing(Comparator.<Tracked>comparingDouble(tracked -> fillFraction(tracked.order())).reversed());
 
     @Subscription
-    private void onOrderPosition(@NotNull UserOrderPositionEvent event) {
+    private void onOrderPosition(UserOrderPositionEvent event) {
         positionGeneration.bump();
     }
 
@@ -90,7 +91,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
     }
 
     @Override
-    public @NotNull List<? extends AbstractWidget> createWidgets() {
+    public List<? extends AbstractWidget> createWidgets() {
         if (!this.isEnabled()) {
             return Collections.emptyList();
         }
@@ -118,7 +119,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         return List.of(new TextColumnWidget(x, y, OVERLAY_WIDTH, LINE_HEIGHT, lines, alignment));
     }
 
-    private static @NotNull List<Component> buildLines(@NotNull ProfileKey profileKey, int maxRows) {
+    private static List<Component> buildLines(ProfileKey profileKey, int maxRows) {
         List<Order> userOrders = UserOrdersStorage.active(profileKey);
         if (userOrders.isEmpty()) return List.of();
 
@@ -143,7 +144,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         return List.copyOf(lines);
     }
 
-    private static int originX(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
+    private static int originX(WidgetManager.ScreenWidgetDimensions dimensions) {
         if (OverlaysConfig.USER_ORDERS_OVERLAY_SIDE == Side.LEFT) {
             return dimensions.x() - SPACING - modButtonColumnWidth() - OVERLAY_WIDTH;
         }
@@ -173,13 +174,13 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         return bookmark.size + bookmark.spacing;
     }
 
-    private static @NotNull Component header(int total) {
+    private static Component header(int total) {
         return Component.literal("Your Orders ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                 .append(Component.literal("(" + total + ")")
                         .setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false)));
     }
 
-    private static @NotNull Component describe(@NotNull Tracked tracked) {
+    private static Component describe(Tracked tracked) {
         Order order = tracked.order();
         boolean buying = order.isBuyOrder();
 
@@ -205,7 +206,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
      * Masked to 24 bits — those config values carry an alpha byte that {@link TextColor} would
      * otherwise fold into the hue.
      */
-    private static @NotNull Style styleOf(@NotNull Tracked tracked) {
+    private static Style styleOf(Tracked tracked) {
         if (tracked.order().isFilled() || tracked.order().hasExpired()) {
             return Style.EMPTY.withColor(TextColor.fromRgb(InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_SETTLED_COLOR & 0xFFFFFF));
         }
@@ -222,21 +223,21 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         return Style.EMPTY.withColor(TextColor.fromRgb(argb & 0xFFFFFF));
     }
 
-    private static @NotNull String shorten(@Nullable String name) {
+    private static String shorten(@Nullable String name) {
         if (name == null) return "?";
         if (name.length() <= MAX_NAME_LENGTH) return name;
 
         return name.substring(0, MAX_NAME_LENGTH - 1) + "…";
     }
 
-    private static int rank(@NotNull Tracked tracked) {
+    private static int rank(Tracked tracked) {
         if (tracked.position() == PricingPosition.OUTBID) return 0;
         if (tracked.order().hasExpired() || tracked.order().unclaimedFilled() > 0) return 1;
 
         return 2;
     }
 
-    private static double fillFraction(@NotNull Order order) {
+    private static double fillFraction(Order order) {
         int volume = order.originalAmount();
         if (volume <= 0) return 0;
 

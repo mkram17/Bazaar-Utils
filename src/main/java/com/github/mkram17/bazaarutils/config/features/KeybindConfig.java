@@ -5,8 +5,10 @@ import com.github.mkram17.bazaarutils.features.keybinds.StashHelper;
 import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.NullMarked;
 import org.lwjgl.glfw.GLFW;
 
+@NullMarked
 public class KeybindConfig {
 
     public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(

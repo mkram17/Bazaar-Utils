@@ -19,11 +19,12 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
+@NullMarked
 @ItemModifier
 public class ToggleBookmarkButton implements ItemButton {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ToggleBookmarkButton.class);
@@ -65,7 +66,7 @@ public class ToggleBookmarkButton implements ItemButton {
     }
 
     @Override
-    public Result onButtonClicked(@NotNull ContainerAction action) {
+    public Result onButtonClicked(ContainerAction action) {
         PlayerController.playSound(this);
 
         BookmarkUtil.currentPage().ifPresent(this::toggleBookmark);
@@ -73,7 +74,7 @@ public class ToggleBookmarkButton implements ItemButton {
         return Result.CONSUMED;
     }
 
-    private void toggleBookmark(@NotNull BookmarkUtil.PageContext page) {
+    private void toggleBookmark(BookmarkUtil.PageContext page) {
         if (page.isBookmarked()) {
             BookmarksStorage.remove(page.bookmark());
             BookmarkUtil.setCurrentBookmark(null);

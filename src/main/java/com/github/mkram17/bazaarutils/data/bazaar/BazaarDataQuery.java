@@ -4,8 +4,8 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.Set;
@@ -18,13 +18,14 @@ import java.util.Set;
  * directly). Distinguishing an unloaded/unknown product from an empty book side happens once
  * at {@link #product(String)}.
  */
+@NullMarked
 public final class BazaarDataQuery {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarDataQuery.class);
 
     private BazaarDataQuery() {}
 
     /** Resolves {@code productId} to a live {@link ProductBook}, or empty if unknown or not yet loaded. */
-    public static @NotNull Optional<ProductBook> product(@Nullable String productId) {
+    public static Optional<ProductBook> product(@Nullable String productId) {
         if (productId == null || productId.isBlank()) return Optional.empty();
 
         ProductData data = BazaarDataRegistry.get(productId);
@@ -38,12 +39,12 @@ public final class BazaarDataQuery {
     }
 
     /** Wraps an already-resolved {@link ProductData} reference without touching {@link BazaarDataRegistry}. */
-    public static @NotNull ProductBook of(@NotNull ProductData data) {
+    public static ProductBook of(ProductData data) {
         return data.asBook();
     }
 
     /** Unmodifiable view of all product IDs currently loaded in the registry. */
-    public static @NotNull Set<String> loadedProductIds() {
+    public static Set<String> loadedProductIds() {
         return BazaarDataRegistry.productIds();
     }
 }

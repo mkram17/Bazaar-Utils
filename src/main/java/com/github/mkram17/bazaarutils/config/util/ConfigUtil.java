@@ -21,7 +21,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Map;
@@ -30,6 +30,7 @@ import java.util.function.UnaryOperator;
 
 import static com.github.mkram17.bazaarutils.BazaarUtils.CONFIGURATOR;
 
+@NullMarked
 public final class ConfigUtil {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ConfigUtil.class);
 
@@ -48,7 +49,7 @@ public final class ConfigUtil {
 
     private ConfigUtil() {}
 
-    public static @NotNull Screen createGUI(@NotNull Screen parent) {
+    public static Screen createGUI(Screen parent) {
         return ResourcefulConfigScreen.make(BazaarUtils.CONFIG)
                 .withParent(parent)
                 .build();
@@ -77,7 +78,7 @@ public final class ConfigUtil {
         CONFIGURATOR.saveConfig(BUConfig.class);
     }
 
-    private static void resetElementsOf(@NotNull ResourcefulConfig config) {
+    private static void resetElementsOf(ResourcefulConfig config) {
         for (ResourcefulConfigElement element : config.elements()) {
             // Buttons and separators are their own element types, so this only touches real values.
             if (element instanceof ResourcefulConfigEntryElement entry) entry.entry().reset();
@@ -130,11 +131,11 @@ public final class ConfigUtil {
     }
 
     /** Returns fresh widgets materialized by every registered {@code OnRegisterHudWidgets} module. */
-    public static @NotNull List<AbstractWidget> getWidgets() {
+    public static List<AbstractWidget> getWidgets() {
         return OnRegisterHudWidgets.materializeWidgets();
     }
 
-    public static @NotNull ResourcefulConfig register(@NotNull Configurator configurator) {
+    public static ResourcefulConfig register(Configurator configurator) {
         if (PATCHES.size() + 1 != VERSION) {
             throw new IllegalStateException(
                     "BUConfig VERSION (" + VERSION + ") is out of sync with patch count " +

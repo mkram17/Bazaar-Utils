@@ -12,7 +12,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Collections;
 import java.util.List;
@@ -20,9 +20,10 @@ import java.util.List;
 /**
  * Marks Bazaar screens with the mod's logo and name in the top left corner.
  */
+@NullMarked
 @BazaarUtilsModule
 public class BazaarUtilsWatermark implements ToggleableFeature, OnRegisterHudWidgets {
-    public static final Identifier LOGO = Identifier.tryBuild(BazaarUtils.MOD_ID, "logo");
+    public static final Identifier LOGO = Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "logo");
 
     private static final int MARGIN = 4;
     private static final int LOGO_SIZE = 16;
@@ -33,7 +34,7 @@ public class BazaarUtilsWatermark implements ToggleableFeature, OnRegisterHudWid
     }
 
     @Override
-    public @NotNull List<? extends AbstractWidget> createWidgets() {
+    public List<? extends AbstractWidget> createWidgets() {
         if (!this.isEnabled()) {
             return Collections.emptyList();
         }

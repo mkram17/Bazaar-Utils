@@ -24,7 +24,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +37,7 @@ import java.util.UUID;
  * <p>Runs on {@link ScreenChangeEvent.Pre} (after {@link ScreenManager}'s {@link Priority#FIRST}
  * handler), strictly before {@link HandledOrderAPI} clears focus on {@link ScreenChangeEvent.Post}.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class OrderFlipCapture implements ScreenConstrained {
 
@@ -52,7 +53,7 @@ public final class OrderFlipCapture implements ScreenConstrained {
     @Subscription(priority = Priority.NORMAL)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true, previous = true)
-    private void onFlipPriceInputClosed(@NotNull ScreenChangeEvent.Pre event) {
+    private void onFlipPriceInputClosed(ScreenChangeEvent.Pre event) {
         ScreenContext context = ScreenManager.getInstance().find(event.getOldScreen()).orElse(null);
 
         ParsedFlipPrice parsedPrice = Optional.ofNullable(context)
@@ -83,14 +84,14 @@ public final class OrderFlipCapture implements ScreenConstrained {
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onFlipRejected(@NotNull OrderRejectionEvent.Flip event) {
+    private void onFlipRejected(OrderRejectionEvent.Flip event) {
         ProfileKey.current()
                 .ifPresent(key -> OrderRequestAPI.abort(key, OrderRequest.Flip.class, event.message));
     }
 
     @Subscription
     @OnlyOnSkyBlock
-    private void onFlipAllowedUnitPrice(@NotNull FlipAllowedUnitPriceEvent event) {
+    private void onFlipAllowedUnitPrice(FlipAllowedUnitPriceEvent event) {
         LOG.debug("Flip rejection allowed unit price hint: {} ({})",
                 Describable.price(event.allowedPrice), event.message);
     }

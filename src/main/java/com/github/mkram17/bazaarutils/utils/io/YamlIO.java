@@ -1,44 +1,45 @@
 package com.github.mkram17.bazaarutils.utils.io;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * {@link FileIO} implementation and low-level indentation formatting helpers for YAML documents.
  */
+@NullMarked
 public final class YamlIO implements FileIO {
-    public static final @NotNull YamlIO INSTANCE = new YamlIO();
+    public static final YamlIO INSTANCE = new YamlIO();
 
-    private static final @NotNull String INDENT_UNIT = "  ";
+    private static final String INDENT_UNIT = "  ";
 
     private YamlIO() {}
 
     @Override
-    public @NotNull FileIO.Format format() {
+    public FileIO.Format format() {
         return FileIO.Format.YAML;
     }
 
-    public static @NotNull StringBuilder beginHeader(@NotNull String title) {
+    public static StringBuilder beginHeader(String title) {
         return new StringBuilder("# ").append(title);
     }
 
-    public static void appendLine(@NotNull StringBuilder out, int depth, @NotNull String line) {
+    public static void appendLine(StringBuilder out, int depth, String line) {
         out.append('\n').append(INDENT_UNIT.repeat(depth)).append(line);
     }
 
     public static void appendKeyValue(
-            @NotNull StringBuilder out,
+            StringBuilder out,
             int depth,
-            @NotNull String key,
-            @NotNull String value
+            String key,
+            String value
     ) {
         appendLine(out, depth, key + ": " + value);
     }
 
-    public static void appendSectionHeader(@NotNull StringBuilder out, int depth, @NotNull String title) {
+    public static void appendSectionHeader(StringBuilder out, int depth, String title) {
         appendLine(out, depth, title + ":");
     }
 
-    public static void appendListItem(@NotNull StringBuilder out, int depth, @NotNull String value) {
+    public static void appendListItem(StringBuilder out, int depth, String value) {
         appendLine(out, depth, "- " + value);
     }
 }

@@ -2,11 +2,12 @@ package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * @see com.github.mkram17.bazaarutils.data.SellableAPI
  */
+@NullMarked
 public final class SellSacksParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SellSacksParser.class);
 
@@ -24,7 +25,7 @@ public final class SellSacksParser {
      *  <li>{@code PRODUCT_PAGE}: {@code ProductLayouts.Page.SELL_SACKS}</li>
      * </ul>
      */
-    public static @NotNull SellableItemList parseSackOrders(@NotNull ItemInfo sellSacksItem) {
+    public static SellableItemList parseSackOrders(ItemInfo sellSacksItem) {
         var parsed = SellableItemList.parse(sellSacksItem, "parseSackOrders");
 
         LOG.debug("SellSacks parsed: {} known items | {} folded to \"Other Items\"",

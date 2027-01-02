@@ -3,7 +3,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.DefaultInt;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Coupled fill and claim state for a tracked Bazaar order, separating authoritative
@@ -16,10 +16,11 @@ import org.jetbrains.annotations.NotNull;
  *   <li>{@code predictedFill == 0 || predictedFill > filled.amount()}</li>
  * </ul>
  */
+@NullMarked
 @GenerateCodec
 public record OrderProgress(
-        @NotNull UnitCount filled,
-        @NotNull UnitCount claimed,
+        UnitCount filled,
+        UnitCount claimed,
         @DefaultInt int predictedFill
 ) implements Describable {
     public static final OrderProgress EMPTY = new OrderProgress(UnitCount.ZERO, UnitCount.ZERO, 0);
@@ -34,21 +35,21 @@ public record OrderProgress(
 
     // ── Factories ────────────────────────────────────────────────────────────
 
-    public static @NotNull OrderProgress exact(int filled, int claimed) {
+    public static OrderProgress exact(int filled, int claimed) {
         if (filled == 0 && claimed == 0) return EMPTY;
         return new OrderProgress(UnitCount.exact(filled), UnitCount.exact(claimed), 0);
     }
 
-    public static @NotNull OrderProgress predicted(int predictedFill) {
+    public static OrderProgress predicted(int predictedFill) {
         return predictedFill > 0
                 ? new OrderProgress(UnitCount.ZERO, UnitCount.ZERO, predictedFill)
                 : EMPTY;
     }
 
     /** Synthesizes initial progress state directly from an Orders screen entry. */
-    public static @NotNull OrderProgress fromScreen(
-            @NotNull UnitCount observedFill,
-            @NotNull UnitCount observedClaimable,
+    public static OrderProgress fromScreen(
+            UnitCount observedFill,
+            UnitCount observedClaimable,
             int capacity) {
         return EMPTY.reconcileScreen(observedFill, observedClaimable, capacity, false, false);
     }
@@ -64,7 +65,7 @@ public record OrderProgress(
     }
 
     /** Effective fill seen by UI and book settlement: speculative if active, else confirmed. */
-    public @NotNull UnitCount effectiveFill() {
+    public UnitCount effectiveFill() {
         return isPredicted() ? UnitCount.exact(predictedFill) : filled;
     }
 
@@ -93,7 +94,7 @@ public record OrderProgress(
     }
 
     /** Remaining unfilled units on the effective (possibly predicted) fill basis. */
-    public @NotNull UnitCount unfilled(int capacity) {
+    public UnitCount unfilled(int capacity) {
         return UnitCount.exact(capacity).minus(effectiveFill().clampMax(capacity));
     }
 
@@ -101,7 +102,7 @@ public record OrderProgress(
      * Authoritative filled-but-unclaimed units, preserving the interval-dependency identity
      * {@code X - X = 0} when {@code claimed} and {@code filled} share the same truncated reading.
      */
-    public @NotNull UnitCount confirmedUnclaimed() {
+    public UnitCount confirmedUnclaimed() {
         if (claimed.equals(filled) || claimed.min() >= filled.max()) {
             return UnitCount.ZERO;
         }
@@ -109,7 +110,7 @@ public record OrderProgress(
     }
 
     /** Effective unclaimed units including any speculative {@link #predictedFill}. */
-    public @NotNull UnitCount predictedUnclaimed() {
+    public UnitCount predictedUnclaimed() {
         if (!isPredicted()) return confirmedUnclaimed();
         return UnitCount.exact(predictedFill).minus(claimed);
     }
@@ -122,7 +123,7 @@ public record OrderProgress(
         return confirmedUnclaimed().isZero();
     }
 
-    public boolean canAdvanceTo(@NotNull UnitCount observedFill) {
+    public boolean canAdvanceTo(UnitCount observedFill) {
         return observedFill.max() >= filled.min() && observedFill.max() >= claimed.amount();
     }
 
@@ -132,9 +133,9 @@ public record OrderProgress(
      * Reconciles confirmed fill, confirmed claim, and speculative prediction against an
      * Orders screen observation in a single coupled step.
      */
-    public @NotNull OrderProgress reconcileScreen(
-            @NotNull UnitCount observedFill,
-            @NotNull UnitCount observedClaimable,
+    public OrderProgress reconcileScreen(
+            UnitCount observedFill,
+            UnitCount observedClaimable,
             int capacity,
             boolean freezeClaim,
             boolean allowDownwardCorrection) {
@@ -194,7 +195,7 @@ public record OrderProgress(
      *   <li>a truncated claim whose band reaches an exact fill snaps {@code claimed} to exact (Bug 1A).</li>
      * </ul>
      */
-    public @NotNull OrderProgress withChatClaim(int exactDelta, boolean drainedAll, int capacity) {
+    public OrderProgress withChatClaim(int exactDelta, boolean drainedAll, int capacity) {
         if (exactDelta <= 0) return this;
 
         UnitCount nextClaimed = claimed.plus(exactDelta, capacity);
@@ -222,7 +223,7 @@ public record OrderProgress(
     }
 
     /** Advances authoritative {@link #filled} by an exact chat-confirmed delta. */
-    public @NotNull OrderProgress withChatFill(int exactDelta, int capacity) {
+    public OrderProgress withChatFill(int exactDelta, int capacity) {
         if (exactDelta <= 0) return this;
 
         UnitCount nextFill = filled.plus(exactDelta, capacity);
@@ -238,7 +239,7 @@ public record OrderProgress(
     }
 
     /** Advances speculative Valve prediction without mutating authoritative {@link #filled}. */
-    public @NotNull OrderProgress withPredictedFill(int estimatedDelta, int capacity) {
+    public OrderProgress withPredictedFill(int estimatedDelta, int capacity) {
         if (estimatedDelta <= 0) return this;
 
         int nextPredicted = (int) Math.min((long) filledAmount() + estimatedDelta, capacity);
@@ -249,14 +250,14 @@ public record OrderProgress(
     }
 
     /** Promotes active speculative prediction to authoritative exact fill. */
-    public @NotNull OrderProgress confirmPredicted() {
+    public OrderProgress confirmPredicted() {
         return isPredicted()
                 ? new OrderProgress(UnitCount.exact(predictedFill), claimed, 0)
                 : this;
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         return isPredicted()
                 ? "%d?(base=%s)".formatted(predictedFill, filled.describe())
                 : filled.describe();

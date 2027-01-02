@@ -4,17 +4,18 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.BazaarContainerLa
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
 /**
  * Capability interface for Bazaar confirmation screens exposing a primary confirm control.
  */
+@NullMarked
 public interface ConfirmableLayout extends BazaarContainerLayout {
-    @NotNull SlotSpec getConfirmSpec();
+    SlotSpec getConfirmSpec();
 
-    default @NotNull Optional<ItemInfo> resolveConfirm(@NotNull ScreenContext context) {
+    default Optional<ItemInfo> resolveConfirm(ScreenContext context) {
         return resolve(context, getConfirmSpec());
     }
 }

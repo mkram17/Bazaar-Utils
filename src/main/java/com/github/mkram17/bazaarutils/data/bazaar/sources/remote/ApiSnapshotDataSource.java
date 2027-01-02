@@ -14,17 +14,18 @@ import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.*;
 
+@NullMarked
 @DataSource
 public final class ApiSnapshotDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ApiSnapshotDataSource.class);
 
     @Subscription(priority = Priority.FIRST)
-    private void onApiSnapshot(@NotNull ApiSnapshotEvent event) {
+    private void onApiSnapshot(ApiSnapshotEvent event) {
         var origin = event.getOrigin();
 
         var trackedProducts = openOrderProducts();
@@ -66,7 +67,7 @@ public final class ApiSnapshotDataSource implements BazaarDataSource {
         }
     }
 
-    private static @NotNull Set<String> openOrderProducts() {
+    private static Set<String> openOrderProducts() {
         var allKnown = UserOrdersStorage.allKnown();
         if (allKnown.isEmpty()) return Set.of();
 

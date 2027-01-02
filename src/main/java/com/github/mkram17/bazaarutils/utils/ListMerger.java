@@ -1,9 +1,12 @@
 package com.github.mkram17.bazaarutils.utils;
 
+import org.jspecify.annotations.NullMarked;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
+@NullMarked
 public final class ListMerger<T> {
     private final List<T> source;
     private final List<T> output = new ArrayList<>();

@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,25 +25,26 @@ import java.util.OptionalLong;
  *       {@code Expired!} was seen without a prior warning, or empty when neither token was present.</dd>
  * </dl>
  */
+@NullMarked
 public record ParsedPageOrder(
-        @NotNull OrderInfo info,
-        @NotNull ItemInfo item,
-        @NotNull UnitCount fill,
-        @NotNull UnitCount claimable,
-        @NotNull OrderAttribution attribution,
-        @NotNull OrderStatus observedStatus,
-        @NotNull Optional<ExpiryObservation> expiry,
-        @NotNull FillBreakdown contributors
+        OrderInfo info,
+        ItemInfo item,
+        UnitCount fill,
+        UnitCount claimable,
+        OrderAttribution attribution,
+        OrderStatus observedStatus,
+        Optional<ExpiryObservation> expiry,
+        FillBreakdown contributors
 ) {
     /**
      * The per-contributor fill breakdown parsed from a "Vendors:"/"Single vendor:"
      * (or "Customers:"/"Single customer:") lore block, if the item had one at all.
      */
-    public record FillBreakdown(@NotNull List<Contribution> contributions, boolean truncated) {
+    public record FillBreakdown(List<Contribution> contributions, boolean truncated) {
         public static final FillBreakdown EMPTY = new FillBreakdown(List.of(), false);
 
         /** One contributor's exact unit count and a best-effort, cosmetic name/rank label. */
-        public record Contribution(int amount, @NotNull String label) {}
+        public record Contribution(int amount, String label) {}
 
         private int rawSum() {
             return contributions.stream().mapToInt(Contribution::amount).sum();
@@ -54,7 +55,7 @@ public record ParsedPageOrder(
          * when the visible list is complete ({@link #truncated} is {@code false}) and
          * at least one contribution was parsed.
          */
-        public @NotNull OptionalInt exactFillTotal() {
+        public OptionalInt exactFillTotal() {
             return !truncated && !contributions.isEmpty() ? OptionalInt.of(rawSum()) : OptionalInt.empty();
         }
     }
@@ -78,9 +79,9 @@ public record ParsedPageOrder(
     }
 
     /** Screen-observed expiry timestamp paired with the precision of the lore token it came from. */
-    public record ExpiryObservation(long expiresAt, @NotNull ExpiryPrecision precision) {}
+    public record ExpiryObservation(long expiresAt, ExpiryPrecision precision) {}
 
-    public @NotNull OptionalLong expiresAt() {
+    public OptionalLong expiresAt() {
         return expiry.isPresent() ? OptionalLong.of(expiry.get().expiresAt()) : OptionalLong.empty();
     }
 

@@ -10,13 +10,14 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.Restri
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import com.teamresourceful.resourcefulconfig.api.annotations.*;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+@NullMarked
 @Category(
         value = "inventory_config",
         categories = {
@@ -271,7 +272,7 @@ public final class InventoryConfig {
         )
         public static final List<StringRestrictionControl> RESTRICTIONS_STRING_RULES = new ArrayList<>();
 
-        public static @NotNull List<RestrictionControl<?>> restrictors(@NotNull RestrictionTarget target) {
+        public static List<RestrictionControl<?>> restrictors(RestrictionTarget target) {
             return Stream.concat(RESTRICTIONS_NUMERIC_RULES.stream(), RESTRICTIONS_STRING_RULES.stream())
                     .filter(rule -> rule.appliesTo(target))
                     .collect(Collectors.toList());

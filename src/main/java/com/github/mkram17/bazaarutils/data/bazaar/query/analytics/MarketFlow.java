@@ -1,13 +1,14 @@
 package com.github.mkram17.bazaarutils.data.bazaar.query.analytics;
 
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 import java.util.OptionalDouble;
 
 /** Two-sided rolling flow and weighted-price aggregates derived from Hypixel's {@code quick_status}. */
-public record MarketFlow(@NotNull ProductData.Summary askSummary, @NotNull ProductData.Summary bidSummary) {
+@NullMarked
+public record MarketFlow(ProductData.Summary askSummary, ProductData.Summary bidSummary) {
     /** 7-day instant-buy volume (demand hitting sell offers). */
     public long buyMovingWeek() {
         return askSummary.movingWeek();
@@ -22,7 +23,7 @@ public record MarketFlow(@NotNull ProductData.Summary askSummary, @NotNull Produ
         return buyMovingWeek() + sellMovingWeek();
     }
 
-    public @NotNull OptionalDouble dailyTurnoverCoins() {
+    public OptionalDouble dailyTurnoverCoins() {
         var askDaily = askSummary.dailyNotional();
         var bidDaily = bidSummary.dailyNotional();
         if (askDaily.isEmpty() && bidDaily.isEmpty()) return OptionalDouble.empty();
@@ -31,7 +32,7 @@ public record MarketFlow(@NotNull ProductData.Summary askSummary, @NotNull Produ
     }
 
     /** {@code (buyMovingWeek - sellMovingWeek) / totalMovingWeek} in {@code [-1, +1]}. */
-    public @NotNull OptionalDouble flowImbalance() {
+    public OptionalDouble flowImbalance() {
         long total = totalMovingWeek();
 
         return total > 0L
@@ -39,7 +40,7 @@ public record MarketFlow(@NotNull ProductData.Summary askSummary, @NotNull Produ
                 : OptionalDouble.empty();
     }
 
-    public @NotNull OptionalDouble buyToSellRatio() {
+    public OptionalDouble buyToSellRatio() {
         long sell = sellMovingWeek();
 
         return sell > 0L
@@ -48,7 +49,7 @@ public record MarketFlow(@NotNull ProductData.Summary askSummary, @NotNull Produ
     }
 
     /** Spread computed from Hypixel's top-2% weighted prices — resistant to 1x top-of-book spoofing. */
-    public @NotNull Optional<MarketSpread> weightedSpread() {
+    public Optional<MarketSpread> weightedSpread() {
         double ask = askSummary.weightedPrice();
         double bid = bidSummary.weightedPrice();
 

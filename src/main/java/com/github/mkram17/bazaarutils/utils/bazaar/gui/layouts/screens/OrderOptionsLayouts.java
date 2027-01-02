@@ -9,13 +9,14 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import lombok.Getter;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
 /**
  * 1:1 layouts for Bazaar Order Options menus and the flip-price sign screen.
  */
+@NullMarked
 public final class OrderOptionsLayouts {
     private OrderOptionsLayouts() {}
 
@@ -33,15 +34,15 @@ public final class OrderOptionsLayouts {
         public static final SellOffer INSTANCE = new SellOffer();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(CANCEL, GO_BACK, CLOSE);
+        private final List<SlotSpec> slots = List.of(CANCEL, GO_BACK, CLOSE);
 
         @Getter
-        private final @NotNull SlotSpec cancelSpec = CANCEL;
+        private final SlotSpec cancelSpec = CANCEL;
 
         private SellOffer() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.SELL_OFFER_OPTIONS;
         }
     }
@@ -67,15 +68,15 @@ public final class OrderOptionsLayouts {
         public static final PendingBuyOrder INSTANCE = new PendingBuyOrder();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(CANCEL, FLIP, GO_BACK, CLOSE);
+        private final List<SlotSpec> slots = List.of(CANCEL, FLIP, GO_BACK, CLOSE);
 
         @Getter
-        private final @NotNull SlotSpec cancelSpec = CANCEL;
+        private final SlotSpec cancelSpec = CANCEL;
 
         private PendingBuyOrder() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.PENDING_BUY_ORDER_OPTIONS;
         }
     }
@@ -101,16 +102,16 @@ public final class OrderOptionsLayouts {
         public static final CompletedBuyOrder INSTANCE = new CompletedBuyOrder();
 
         @Getter
-        private final @NotNull List<SlotSpec> slots = List.of(CANCEL, FLIP, GO_BACK, CLOSE);
+        private final List<SlotSpec> slots = List.of(CANCEL, FLIP, GO_BACK, CLOSE);
 
         @Getter
-        private final @NotNull SlotSpec cancelSpec = CANCEL;
+        private final SlotSpec cancelSpec = CANCEL;
 
         @Getter
-        private final @NotNull SlotSpec signTriggerSpec = FLIP;
+        private final SlotSpec signTriggerSpec = FLIP;
 
         @Getter
-        private final @NotNull BazaarSignLayout signLayout = FlipPriceSign.INSTANCE;
+        private final BazaarSignLayout signLayout = FlipPriceSign.INSTANCE;
 
         private CompletedBuyOrder() {}
 
@@ -120,7 +121,7 @@ public final class OrderOptionsLayouts {
         }
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.COMPLETED_BUY_ORDER_OPTIONS;
         }
     }
@@ -129,12 +130,12 @@ public final class OrderOptionsLayouts {
         public static final FlipPriceSign INSTANCE = new FlipPriceSign();
 
         @Getter
-        private final @NotNull List<String> promptLines = List.of("", "^^Flipping^^", "Previous price:");
+        private final List<String> promptLines = List.of("", "^^Flipping^^", "Previous price:");
 
         private FlipPriceSign() {}
 
         @Override
-        public @NotNull BazaarScreenType getScreen() {
+        public BazaarScreenType getScreen() {
             return BazaarScreenType.COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT;
         }
     }

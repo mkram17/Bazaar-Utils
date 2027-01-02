@@ -6,8 +6,8 @@ import com.google.common.base.CharMatcher;
 import com.google.common.base.Joiner;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FileUtil;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -24,35 +24,36 @@ import java.util.Set;
  * separation between {@link Role.Dump}, {@link Role.Error}, and {@link Role.Persisted} keys
  * at compile time.
  */
+@NullMarked
 public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.Of {
-    @NotNull CharMatcher SAFE_FILENAME_CHARS = CharMatcher.inRange('a', 'z')
+    CharMatcher SAFE_FILENAME_CHARS = CharMatcher.inRange('a', 'z')
             .or(CharMatcher.inRange('0', '9'))
             .or(CharMatcher.anyOf("._-"));
-    @NotNull CharMatcher UNSAFE_FILENAME_CHARS = SAFE_FILENAME_CHARS.negate();
-    @NotNull CharMatcher DASH = CharMatcher.is('-');
-    @NotNull Joiner COLON_JOINER = Joiner.on(':');
-    @NotNull Joiner DASH_JOINER = Joiner.on('-');
+    CharMatcher UNSAFE_FILENAME_CHARS = SAFE_FILENAME_CHARS.negate();
+    CharMatcher DASH = CharMatcher.is('-');
+    Joiner COLON_JOINER = Joiner.on(':');
+    Joiner DASH_JOINER = Joiner.on('-');
 
-    @NotNull Of<Role.Dump> BUNDLE = dump("bundle");
+    Of<Role.Dump> BUNDLE = dump("bundle");
 
-    @NotNull Identifier id();
+    Identifier id();
 
-    default @NotNull List<String> qualifiers() {
+    default List<String> qualifiers() {
         return List.of();
     }
 
     /** Default {@link DebugDumpTopic} IDs attached automatically when an {@link ErrorReport} renders this key. */
-    default @NotNull Set<Identifier> defaultTopics() {
+    default Set<Identifier> defaultTopics() {
         return Set.of();
     }
 
     /** Compares logical key identity ({@link #id()} and {@link #qualifiers()}) independent of wrapper type. */
-    default boolean sameKeyAs(@NotNull DiagnosticKey other) {
+    default boolean sameKeyAs(DiagnosticKey other) {
         return id().equals(other.id()) && qualifiers().equals(other.qualifiers());
     }
 
     /** Canonical, OS-portable filename stem (never strips mod prefixes; preserves foreign namespaces). */
-    default @NotNull String fileStem() {
+    default String fileStem() {
         String rawBase = id().getNamespace().equals(BazaarUtils.MOD_ID)
                 ? id().getPath().replace('/', '-')
                 : id().getNamespace() + "-" + id().getPath().replace('/', '-');
@@ -74,7 +75,7 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
     }
 
     /** Stable logical key used for display labels and persisted summaries (preserves foreign namespaces). */
-    default @NotNull String throttleKey() {
+    default String throttleKey() {
         String base = id().getNamespace().equals(BazaarUtils.MOD_ID) ? id().getPath() : id().toString();
         List<String> parts = qualifiers();
         return parts.isEmpty()
@@ -83,30 +84,30 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
     }
 
     @Override
-    default @NotNull String describe() {
+    default String describe() {
         return throttleKey();
     }
 
-    @NotNull DiagnosticKey qualified(@NotNull String... parts);
+    DiagnosticKey qualified(String... parts);
 
-    @NotNull DiagnosticKey qualified(@NotNull Describable qualifier);
+    DiagnosticKey qualified(Describable qualifier);
 
-    @NotNull DiagnosticKey qualified(@NotNull Path path);
+    DiagnosticKey qualified(Path path);
 
-    static @NotNull Of<Role.Dump> dump(@NotNull Identifier id) {
+    static Of<Role.Dump> dump(Identifier id) {
         return new Simple<>(id);
     }
 
-    static @NotNull Of<Role.Dump> dump(@NotNull String path) {
+    static Of<Role.Dump> dump(String path) {
         return new Simple<>(Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, path));
     }
 
-    static @NotNull Of<Role.Persisted> persisted(@NotNull String stem) {
+    static Of<Role.Persisted> persisted(String stem) {
         return new Simple<>(Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, stem));
     }
 
     /** Validates non-empty paths without leading, trailing, or consecutive slashes (single-segment allowed). */
-    static @NotNull Identifier validatePath(@NotNull Identifier id) {
+    static Identifier validatePath(Identifier id) {
         String path = id.getPath();
         if (path.isEmpty() || path.startsWith("/") || path.endsWith("/") || path.contains("//")) {
             throw new IllegalArgumentException("Invalid diagnostic key path: " + id);
@@ -115,7 +116,7 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
     }
 
     /** Validates structured {@code <group>/<leaf>} paths (at least one slash, no empty segments). */
-    static @NotNull Identifier validateNamespacedPath(@NotNull Identifier id) {
+    static Identifier validateNamespacedPath(Identifier id) {
         validatePath(id);
         if (id.getPath().indexOf('/') <= 0) {
             throw new IllegalArgumentException("Diagnostic key path must contain '<group>/<leaf>': " + id);
@@ -123,7 +124,7 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
         return id;
     }
 
-    static @NotNull String sanitizeSegment(@Nullable String raw, @NotNull String fallback) {
+    static String sanitizeSegment(@Nullable String raw, String fallback) {
         if (raw == null || raw.isBlank()) {
             return fallback;
         }
@@ -132,11 +133,11 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
         return trimmed.isEmpty() ? fallback : trimmed;
     }
 
-    private static @NotNull String ensurePortable(@NotNull String segment) {
+    private static String ensurePortable(String segment) {
         return FileUtil.isPathPartPortable(segment) ? segment : segment + "_";
     }
 
-    private static @NotNull List<String> cleanQualifiers(@NotNull String... parts) {
+    private static List<String> cleanQualifiers(String... parts) {
         List<String> cleaned = new ArrayList<>(parts.length);
         for (String part : parts) {
             String trimmed = part.trim();
@@ -163,7 +164,7 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
                     Simple,
                     Qualified {
         @Override
-        default @NotNull Of<R> qualified(@NotNull String... parts) {
+        default Of<R> qualified(String... parts) {
             List<String> cleaned = cleanQualifiers(parts);
             if (cleaned.isEmpty()) {
                 return this;
@@ -176,32 +177,32 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
         }
 
         @Override
-        default @NotNull Of<R> qualified(@NotNull Describable qualifier) {
+        default Of<R> qualified(Describable qualifier) {
             return qualified(qualifier.describe());
         }
 
         @Override
-        default @NotNull Of<R> qualified(@NotNull Path path) {
+        default Of<R> qualified(Path path) {
             return qualified(path.toString().replace('\\', '/'));
         }
     }
 
     // ── Value Implementations ─────────────────────────────────────────────────
 
-    record Simple<R extends Role>(@NotNull Identifier id) implements Of<R> {
+    record Simple<R extends Role>(Identifier id) implements Of<R> {
         public Simple {
             validatePath(id);
         }
 
         @Override
-        public @NotNull String toString() {
+        public String toString() {
             return throttleKey();
         }
     }
 
     record Qualified<R extends Role, B extends Of<R>>(
-            @NotNull B base,
-            @NotNull List<String> qualifiers
+            B base,
+            List<String> qualifiers
     ) implements Of<R> {
         public Qualified {
             qualifiers = List.copyOf(qualifiers);
@@ -210,7 +211,7 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
             }
         }
 
-        @NotNull Qualified<R, B> append(@NotNull List<String> extra) {
+        Qualified<R, B> append(List<String> extra) {
             if (extra.isEmpty()) {
                 return this;
             }
@@ -221,17 +222,17 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
         }
 
         @Override
-        public @NotNull Identifier id() {
+        public Identifier id() {
             return base.id();
         }
 
         @Override
-        public @NotNull Set<Identifier> defaultTopics() {
+        public Set<Identifier> defaultTopics() {
             return base.defaultTopics();
         }
 
         @Override
-        public @NotNull String toString() {
+        public String toString() {
             return throttleKey();
         }
     }

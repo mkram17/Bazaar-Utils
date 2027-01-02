@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.api.v1;
 
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Registration context passed to each {@link BazaarUtilsExtension} during late initialization.
@@ -9,6 +10,7 @@ import org.jetbrains.annotations.ApiStatus;
  * {@link #onClientStopping(Runnable)} are only kept if
  * {@link BazaarUtilsExtension#onRegister(BazaarUtilsExtensionContext)} completes normally.
  */
+@NullMarked
 @ApiStatus.NonExtendable
 public interface BazaarUtilsExtensionContext {
     /** The Fabric mod ID declaring this extension entrypoint. */

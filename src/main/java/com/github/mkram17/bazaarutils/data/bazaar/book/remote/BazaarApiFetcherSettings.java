@@ -4,10 +4,12 @@ import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 import java.util.Objects;
 
+@NullMarked
 public final class BazaarApiFetcherSettings {
     public static final long DEFAULT_BASE_INTERVAL_MS = 20_000L;
     public static final long DEFAULT_POST_OFFSET_MS = 500L;

@@ -2,7 +2,7 @@ package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import net.fabricmc.loader.api.SemanticVersion;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -14,10 +14,11 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Contract for a pluggable release metadata provider queried by {@link UpdateManager}.
  */
+@NullMarked
 public interface UpdateReleaseSource {
-    @NotNull UpdateRelease.SourceId id();
+    UpdateRelease.SourceId id();
 
-    @NotNull CompletableFuture<List<UpdateRelease>> fetchReleases(@NotNull SemanticVersion minecraftVersion);
+    CompletableFuture<List<UpdateRelease>> fetchReleases(SemanticVersion minecraftVersion);
 
     // ── Nested Types ──────────────────────────────────────────────────────
 

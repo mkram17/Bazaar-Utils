@@ -11,8 +11,8 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -31,19 +31,20 @@ import java.util.stream.Collectors;
  * Evaluates route and bus {@link NotificationCondition}s and delivers payloads to each enabled {@link NotificationBus}.
  * Bus lookup is lock-free via copy-on-write snapshot; failures in one bus never block remaining buses.
  */
+@NullMarked
 public final class NotificationDispatcher {
     public static final int TRACE_HISTORY_CAPACITY = 64;
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(NotificationDispatcher.class);
-    private final @NotNull ErrorSource.Scope errors =
+    private final ErrorSource.Scope errors =
             ErrorSource.scopeIds("notifications/dispatcher", DebugDumpTopic.id("system/notifications"));
 
     /** Immutable audit record for a single {@link NotificationArtifact} dispatch pass. */
     public record Trace(
-            @NotNull Instant dispatchedAt,
-            @NotNull NotificationTopic topic,
-            @NotNull NotificationBatchBuffer.FlushReason flushReason,
+            Instant dispatchedAt,
+            NotificationTopic topic,
+            NotificationBatchBuffer.FlushReason flushReason,
             int batchSize,
-            @NotNull List<BusOutcome> outcomes
+            List<BusOutcome> outcomes
     ) implements Describable, Debuggable.Item {
         public enum OutcomeStatus implements StringRepresentable {
             DELIVERED,
@@ -52,21 +53,21 @@ public final class NotificationDispatcher {
             SKIPPED_NO_BUS,
             FAILED;
 
-            private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
+            private final String serializedName = name().toLowerCase(Locale.ROOT);
 
             @Override
-            public @NotNull String getSerializedName() {
+            public String getSerializedName() {
                 return serializedName;
             }
         }
 
         public record BusOutcome(
-                @NotNull NotificationBusType busType,
-                @NotNull OutcomeStatus status,
+                NotificationBusType busType,
+                OutcomeStatus status,
                 @Nullable String detail
         ) implements Describable {
             @Override
-            public @NotNull String describe() {
+            public String describe() {
                 String base = status.getSerializedName();
                 if (detail == null || detail.isBlank()) {
                     return base;
@@ -80,7 +81,7 @@ public final class NotificationDispatcher {
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             String summary = outcomes.stream()
                     .map(outcome -> outcome.busType().id() + "=" + outcome.describe())
                     .collect(Collectors.joining(", "));
@@ -88,12 +89,12 @@ public final class NotificationDispatcher {
         }
 
         @Override
-        public @NotNull Object debugHeader() {
+        public Object debugHeader() {
             return "[%s] %s".formatted(TimeUtil.formatTimestampWithAge(dispatchedAt.toEpochMilli()), topic.id());
         }
 
         @Override
-        public void writeDebug(@NotNull DebugBuilder item) {
+        public void writeDebug(DebugBuilder item) {
             item.field("batchSize", batchSize)
                     .field("flushReason", flushReason);
             for (BusOutcome outcome : outcomes) {
@@ -102,20 +103,20 @@ public final class NotificationDispatcher {
         }
     }
 
-    private final @NotNull Clock clock;
-    private volatile @NotNull Map<NotificationBusType, NotificationBus<?>> buses = Map.of();
-    private final @NotNull BoundedHistory<Trace> traceHistory = new BoundedHistory<>(TRACE_HISTORY_CAPACITY);
+    private final Clock clock;
+    private volatile Map<NotificationBusType, NotificationBus<?>> buses = Map.of();
+    private final BoundedHistory<Trace> traceHistory = new BoundedHistory<>(TRACE_HISTORY_CAPACITY);
 
     private final AtomicLong totalDispatched = new AtomicLong();
     private final AtomicLong totalDelivered = new AtomicLong();
     private final AtomicLong totalSkipped = new AtomicLong();
     private final AtomicLong totalFailed = new AtomicLong();
 
-    public NotificationDispatcher(@NotNull Clock clock) {
+    public NotificationDispatcher(Clock clock) {
         this.clock = clock;
     }
 
-    public synchronized void register(@NotNull NotificationBus<?> bus) {
+    public synchronized void register(NotificationBus<?> bus) {
         NotificationBus<?> previous = buses.get(bus.type());
         if (previous != null) {
             PlayerChat.errorSilent(
@@ -138,24 +139,24 @@ public final class NotificationDispatcher {
         buses = Collections.unmodifiableMap(updated);
     }
 
-    public synchronized void registerAll(@NotNull Collection<? extends NotificationBus<?>> toRegister) {
+    public synchronized void registerAll(Collection<? extends NotificationBus<?>> toRegister) {
         for (NotificationBus<?> bus : toRegister) {
             register(bus);
         }
     }
 
-    public @NotNull Set<NotificationBusType> registeredBusTypes() {
+    public Set<NotificationBusType> registeredBusTypes() {
         return Set.copyOf(buses.keySet());
     }
 
-    public @NotNull Trace dispatch(@NotNull NotificationBatchBuffer.ReadyNotification ready) {
+    public Trace dispatch(NotificationBatchBuffer.ReadyNotification ready) {
         return dispatch(ready.artifact(), ready.route(), ready.reason());
     }
 
-    public @NotNull Trace dispatch(
-            @NotNull NotificationArtifact artifact,
-            @NotNull NotificationRoute route,
-            @NotNull NotificationBatchBuffer.FlushReason flushReason
+    public Trace dispatch(
+            NotificationArtifact artifact,
+            NotificationRoute route,
+            NotificationBatchBuffer.FlushReason flushReason
     ) {
         NotificationSubject subject = artifact.subject();
         Map<NotificationBusType, Trace.BusOutcome> outcomeByBus = new EnumMap<>(NotificationBusType.class);
@@ -195,11 +196,11 @@ public final class NotificationDispatcher {
         return trace;
     }
 
-    private @NotNull Trace.BusOutcome dispatchBusType(
-            @NotNull NotificationBusType busType,
-            @NotNull Map<NotificationBusType, NotificationBus<?>> snapshot,
-            @NotNull NotificationArtifact artifact,
-            @NotNull NotificationRoute route,
+    private Trace.BusOutcome dispatchBusType(
+            NotificationBusType busType,
+            Map<NotificationBusType, NotificationBus<?>> snapshot,
+            NotificationArtifact artifact,
+            NotificationRoute route,
             boolean soundDelivered
     ) {
         NotificationBus<?> bus = snapshot.get(busType);
@@ -210,10 +211,10 @@ public final class NotificationDispatcher {
         return dispatchToBus(bus, artifact, route, soundDelivered);
     }
 
-    private <P extends BusPayload> @NotNull Trace.BusOutcome dispatchToBus(
-            @NotNull NotificationBus<P> bus,
-            @NotNull NotificationArtifact artifact,
-            @NotNull NotificationRoute route,
+    private <P extends BusPayload> Trace.BusOutcome dispatchToBus(
+            NotificationBus<P> bus,
+            NotificationArtifact artifact,
+            NotificationRoute route,
             boolean soundDelivered
     ) {
         Optional<P> payloadOpt = artifact.payload(bus.payloadKey());
@@ -268,8 +269,8 @@ public final class NotificationDispatcher {
     }
 
     @SuppressWarnings("unchecked")
-    private static <P extends BusPayload> @NotNull P suppressToastSoundIfDelivered(
-            @NotNull P payload,
+    private static <P extends BusPayload> P suppressToastSoundIfDelivered(
+            P payload,
             boolean soundDelivered
     ) {
         if (soundDelivered && payload instanceof BusPayload.Toast(var toast) && toast.playVanillaSound()) {
@@ -278,7 +279,7 @@ public final class NotificationDispatcher {
         return payload;
     }
 
-    public @NotNull List<Trace> recentTraces() {
+    public List<Trace> recentTraces() {
         return traceHistory.snapshot();
     }
 

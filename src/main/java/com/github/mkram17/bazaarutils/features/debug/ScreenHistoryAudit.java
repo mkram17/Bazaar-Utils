@@ -21,18 +21,19 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ChestMenu;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 /**
  * Bounded audit trail for recent screen transitions.
  * Observes {@link ScreenChangeEvent.Pre} and {@link ContainerLoadedEvent} after {@link ScreenManager}.
  */
+@NullMarked
 @BazaarUtilsModule
 public final class ScreenHistoryAudit {
     private static final int CAPACITY = 64;
-    private static final @NotNull BoundedHistory.Keyed<String, ScreenSummary> RECENT_HISTORY =
+    private static final BoundedHistory.Keyed<String, ScreenSummary> RECENT_HISTORY =
             BoundedHistory.keyed(CAPACITY, ScreenSummary::id);
 
     private static volatile @Nullable ScreenSummary lastClosedSummary = null;
@@ -40,7 +41,7 @@ public final class ScreenHistoryAudit {
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     @Subscription(priority = Priority.LOW)
-    private void onScreenChange(@NotNull ScreenChangeEvent.Pre event) {
+    private void onScreenChange(ScreenChangeEvent.Pre event) {
         Screen next = event.getNewScreen();
         Screen prev = event.getOldScreen();
 
@@ -72,7 +73,7 @@ public final class ScreenHistoryAudit {
     }
 
     @Subscription(priority = Priority.LOW)
-    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    private void onContainerLoaded(ContainerLoadedEvent event) {
         AbstractContainerScreen<ChestMenu> screen = event.getScreen();
         ScreenType resolved = ScreenManager.getInstance().find(screen)
                 .flatMap(ScreenContext::type)
@@ -97,7 +98,7 @@ public final class ScreenHistoryAudit {
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
-    public static final @NotNull DebugDumpTopic TOPIC =
+    public static final DebugDumpTopic TOPIC =
             DebugDumpTopic.of("screen/history", "Screen: History");
 
     @DebugDump
@@ -148,7 +149,7 @@ public final class ScreenHistoryAudit {
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
-    private static @NotNull String extractTitle(@NotNull Screen screen) {
+    private static String extractTitle(Screen screen) {
         Component title = screen.getTitle();
         return title != null ? Util.stripFormatCodes(title.getString()).trim() : "";
     }
@@ -156,17 +157,17 @@ public final class ScreenHistoryAudit {
     // ── Nested Types ──────────────────────────────────────────────────────────
 
     public record ScreenSummary(
-            @NotNull String id,
+            String id,
             @Nullable ScreenType type,
-            @NotNull String title,
+            String title,
             long openedAtMs
     ) implements Describable {
-        public @NotNull ScreenSummary withLoaded(@Nullable ScreenType resolvedType, @NotNull String loadedTitle) {
+        public ScreenSummary withLoaded(@Nullable ScreenType resolvedType, String loadedTitle) {
             return new ScreenSummary(id, resolvedType, loadedTitle, openedAtMs);
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             String typeName = type != null ? type.name() : "???";
             return "[%s] %s \"%s\"".formatted(id, typeName, title);
         }

@@ -3,8 +3,8 @@ package com.github.mkram17.bazaarutils.utils.update;
 import com.github.mkram17.bazaarutils.core.Describable;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.Comparator;
@@ -16,13 +16,14 @@ import java.util.Set;
 /**
  * Normalized release candidate returned by an {@link UpdateReleaseSource}.
  */
+@NullMarked
 public record UpdateRelease(
-        @NotNull SourceId source,
-        @NotNull SemanticVersion version,
-        @NotNull String displayName,
-        @NotNull UpdateChannel.Tier tier,
-        @NotNull Set<SemanticVersion> supportedMcVersions,
-        @NotNull URI pageUrl,
+        SourceId source,
+        SemanticVersion version,
+        String displayName,
+        UpdateChannel.Tier tier,
+        Set<SemanticVersion> supportedMcVersions,
+        URI pageUrl,
         @Nullable Artifact artifact
 ) implements Describable {
     public UpdateRelease {
@@ -30,7 +31,7 @@ public record UpdateRelease(
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         return displayName + " [" + source.describe() + ", " + tier + "]";
     }
 
@@ -38,11 +39,11 @@ public record UpdateRelease(
      * Pure deterministic update selector: enforces allowed release tiers, exact Minecraft version
      * matching (no discontinued-MC nudge), and strict SemVer 2.0.0 precedence (never {@code publishedAt}).
      */
-    public static @NotNull Optional<UpdateRelease> selectBest(
-            @NotNull SemanticVersion currentModVersion,
-            @NotNull SemanticVersion currentMcVersion,
-            @NotNull UpdateChannel channel,
-            @NotNull List<UpdateRelease> candidates,
+    public static Optional<UpdateRelease> selectBest(
+            SemanticVersion currentModVersion,
+            SemanticVersion currentMcVersion,
+            UpdateChannel channel,
+            List<UpdateRelease> candidates,
             boolean forceOutdated
     ) {
         Set<UpdateChannel.Tier> allowedTiers = channel.allowedTiers(currentModVersion);
@@ -62,52 +63,52 @@ public record UpdateRelease(
         MODRINTH("Modrinth"),
         GITHUB("GitHub");
 
-        private final @NotNull String displayName;
-        private final @NotNull String serializedName = name().toLowerCase(Locale.ROOT);
+        private final String displayName;
+        private final String serializedName = name().toLowerCase(Locale.ROOT);
 
-        SourceId(@NotNull String displayName) {
+        SourceId(String displayName) {
             this.displayName = displayName;
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return displayName;
         }
 
         @Override
-        public @NotNull String getSerializedName() {
+        public String getSerializedName() {
             return serializedName;
         }
     }
 
     public record Artifact(
-            @NotNull String fileName,
-            @NotNull URI downloadUrl,
+            String fileName,
+            URI downloadUrl,
             @Nullable Digest expectedDigest,
             long sizeBytes
     ) {}
 
     public record Digest(
-            @NotNull Algorithm algorithm,
-            @NotNull String hex
+            Algorithm algorithm,
+            String hex
     ) {}
 
     public enum Algorithm implements StringRepresentable {
         SHA_512("SHA-512"),
         SHA_256("SHA-256");
 
-        private final @NotNull String jcaName;
+        private final String jcaName;
 
-        Algorithm(@NotNull String jcaName) {
+        Algorithm(String jcaName) {
             this.jcaName = jcaName;
         }
 
-        public @NotNull String jcaName() {
+        public String jcaName() {
             return jcaName;
         }
 
         @Override
-        public @NotNull String getSerializedName() {
+        public String getSerializedName() {
             return jcaName;
         }
     }

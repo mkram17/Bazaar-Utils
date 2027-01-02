@@ -7,13 +7,14 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.PriorityQueue;
 
 /** Schedules actions to run on client end-of-tick after a tick delay. */
+@NullMarked
 public final class TickScheduler {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TickScheduler.class);
 
@@ -26,7 +27,7 @@ public final class TickScheduler {
 
     private TickScheduler() {}
 
-    static void onClientTick(@NotNull Minecraft client) {
+    static void onClientTick(Minecraft client) {
         List<Runnable> actionsToRun;
 
         synchronized (tasks) {
@@ -53,18 +54,20 @@ public final class TickScheduler {
     }
 
     /** Queues an action for END_CLIENT_TICK on the client thread; delays are ticks, not milliseconds. */
-    public static void schedule(int ticks, @NotNull Runnable action) {
+    public static void schedule(int ticks, Runnable action) {
         synchronized (tasks) {
             long runAtTick = currentTick + Math.max(1, ticks);
+
             tasks.add(new ScheduledTask(runAtTick, nextSeq++, action));
         }
     }
 
-    private record ScheduledTask(long runAtTick, long seq, @NotNull Runnable action)
+    private record ScheduledTask(long runAtTick, long seq, Runnable action)
             implements Comparable<ScheduledTask> {
         @Override
-        public int compareTo(@NotNull ScheduledTask other) {
+        public int compareTo(ScheduledTask other) {
             int byTick = Long.compare(this.runAtTick, other.runAtTick);
+
             return byTick != 0 ? byTick : Long.compare(this.seq, other.seq);
         }
     }

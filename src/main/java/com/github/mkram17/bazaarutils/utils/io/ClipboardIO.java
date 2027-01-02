@@ -5,8 +5,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.helpers.McClient;
+import org.jspecify.annotations.NullMarked;
 
 import java.nio.file.Path;
 import java.util.Locale;
@@ -14,11 +14,12 @@ import java.util.Locale;
 /**
  * Clipboard copy helpers with OOM protection and clickable {@code [Open file]} chat feedback.
  */
+@NullMarked
 public final class ClipboardIO {
     private ClipboardIO() {}
 
     /** Attempts to copy {@code content} to the system clipboard, returning {@code false} on runtime/OOM failure. */
-    public static boolean copy(@NotNull String content) {
+    public static boolean copy(String content) {
         try {
             McClient.INSTANCE.setClipboard(content);
             return true;
@@ -29,9 +30,9 @@ public final class ClipboardIO {
 
     /** Copies {@code content} to the clipboard and sends chat feedback containing an {@code [Open file]} link. */
     public static void copyWithFeedback(
-            @NotNull Path filePath,
-            @NotNull String content,
-            @NotNull String label
+            Path filePath,
+            String content,
+            String label
     ) {
         boolean copied;
         try {
@@ -51,7 +52,7 @@ public final class ClipboardIO {
         }
     }
 
-    public static @NotNull Component openFileLink(@NotNull Path filePath) {
+    public static Component openFileLink(Path filePath) {
         String openPath = filePath.toAbsolutePath().toString();
 
         return Component.literal("[Open file]")

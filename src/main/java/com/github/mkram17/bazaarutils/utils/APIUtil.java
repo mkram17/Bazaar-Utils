@@ -2,9 +2,11 @@ package com.github.mkram17.bazaarutils.utils;
 
 import net.hypixel.api.HypixelAPI;
 import net.hypixel.api.apache.ApacheHttpClient;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.UUID;
 
+@NullMarked
 public class APIUtil {
 
     public static String getApiKey() {

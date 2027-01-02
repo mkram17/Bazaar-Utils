@@ -22,7 +22,7 @@ import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.UUID;
 
@@ -32,6 +32,7 @@ import java.util.UUID;
  * Global filtering, channel defaults, batching timings, and mute overrides live on
  * {@link NotificationsConfig}.
  */
+@NullMarked
 @ConfigObject
 public final class OrderNotificationRule implements ListEntryInfoProvider, SoundHolder {
     private static final String DEFAULT_SOUND_ID = "minecraft:ui.cartography_table.take_result";
@@ -168,7 +169,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     @ShowIf(WhenCommandSelected.class)
     public BazaarChatCommand autoCommand = BazaarChatCommand.OPEN_ORDERS;
 
-    private final transient @NotNull UUID ruleId = UUID.randomUUID();
+    private final transient UUID ruleId = UUID.randomUUID();
 
     public OrderNotificationRule(
             boolean enabled,
@@ -195,7 +196,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         );
     }
 
-    public boolean appliesToTopic(@NotNull OrderNotificationTopic topic) {
+    public boolean appliesToTopic(OrderNotificationTopic topic) {
         if (topics == null) return false;
 
         for (OrderNotificationTopic configured : topics) {
@@ -215,7 +216,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         return false;
     }
 
-    public boolean isChannelEnabled(@NotNull NotificationBusType target) {
+    public boolean isChannelEnabled(NotificationBusType target) {
         if (channels == null) return false;
 
         for (NotificationBusType configured : channels) {
@@ -226,12 +227,12 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     }
 
     /** Stable runtime identity for batch keying so list edits never cross-coalesce unrelated rules. */
-    public @NotNull UUID ruleId() {
+    public UUID ruleId() {
         return ruleId;
     }
 
     /** Compiles an immutable runtime {@link NotificationRoute} snapshot for the given triggering topic. */
-    public @NotNull NotificationRoute toRoute(@NotNull OrderNotificationTopic topic) {
+    public NotificationRoute toRoute(OrderNotificationTopic topic) {
         NotificationCondition<BusPayload> orderGuards = NotificationCondition.always();
         if (NotificationsConfig.ORDER_ONLY_ON_SKYBLOCK) {
             orderGuards = orderGuards.and(NotificationCondition.onSkyBlock());
@@ -243,12 +244,12 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     }
 
     /** Captures an immutable {@link SoundHolder} snapshot safe for deferred batch flushes. */
-    public @NotNull SoundHolder snapshotSoundHolder() {
+    public SoundHolder snapshotSoundHolder() {
         return SoundCue.of(SoundRef.of(soundId), getAudioSource(), getSoundVolume(), getSoundPitch());
     }
 
     @Override
-    public @NotNull Component getTitle(int index) {
+    public Component getTitle(int index) {
         MutableComponent result = Component.empty();
         boolean any = false;
         if (topics != null) {
@@ -269,7 +270,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     }
 
     @Override
-    public @NotNull Component getDescription(int index) {
+    public Component getDescription(int index) {
         MutableComponent result = Component.literal("Channels: ");
         boolean any = false;
         if (channels != null) {
@@ -284,12 +285,12 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     }
 
     @Override
-    public @NotNull SoundRef getSoundRef() {
+    public SoundRef getSoundRef() {
         return SoundRef.of(() -> soundId);
     }
 
     @Override
-    public @NotNull AudioSource getAudioSource() {
+    public AudioSource getAudioSource() {
         return NotificationsConfig.CHANNELS.effectiveAudioSource();
     }
 
@@ -304,7 +305,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     }
 
     private abstract static class WhenTopicSelected extends MethodEquals<OrderNotificationRule, Boolean> {
-        protected WhenTopicSelected(@NotNull OrderNotificationTopic topic) {
+        protected WhenTopicSelected(OrderNotificationTopic topic) {
             super(OrderNotificationRule.class, rule -> rule.appliesToTopic(topic), Boolean.TRUE);
         }
     }

@@ -5,8 +5,8 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Unregistered, purely client-side {@link DataComponentType} for visual-only {@code ItemStack}
@@ -19,11 +19,12 @@ import org.jetbrains.annotations.Nullable;
  * {@code DataComponentPatch.CODEC} strips it automatically on NBT/JSON serialization, and
  * {@link #streamCodec()} fails fast if a visual stack is ever accidentally sent over the network.
  */
+@NullMarked
 public final class ClientDataComponentType<T> implements DataComponentType<T> {
-    private final @NotNull Identifier id;
-    private final @NotNull StreamCodec<RegistryFriendlyByteBuf, T> streamCodec;
+    private final Identifier id;
+    private final StreamCodec<RegistryFriendlyByteBuf, T> streamCodec;
 
-    public ClientDataComponentType(@NotNull Identifier id) {
+    public ClientDataComponentType(Identifier id) {
         this.id = id;
         this.streamCodec = StreamCodec.of(
                 (buf, value) -> {
@@ -35,7 +36,7 @@ public final class ClientDataComponentType<T> implements DataComponentType<T> {
         );
     }
 
-    public @NotNull Identifier id() {
+    public Identifier id() {
         return id;
     }
 
@@ -50,12 +51,12 @@ public final class ClientDataComponentType<T> implements DataComponentType<T> {
     }
 
     @Override
-    public @NotNull StreamCodec<? super RegistryFriendlyByteBuf, T> streamCodec() {
+    public StreamCodec<? super RegistryFriendlyByteBuf, T> streamCodec() {
         return streamCodec;
     }
 
     @Override
-    public @NotNull String toString() {
+    public String toString() {
         return id.toString();
     }
 }

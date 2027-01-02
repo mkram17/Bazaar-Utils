@@ -1,13 +1,17 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
 
+@NullMarked
 public final class ScreenHistory {
     private static final int CAPACITY = 8;
 
-    private final ScreenContext[] slots = new ScreenContext[CAPACITY];
+    private final @Nullable ScreenContext[] slots = new @Nullable ScreenContext[CAPACITY];
     private int head = 0;
     private int size = 0;
 
@@ -17,11 +21,11 @@ public final class ScreenHistory {
         if (size < CAPACITY) size++;
     }
 
-    ScreenContext peek() {
+    @Nullable ScreenContext peek() {
         return size == 0 ? null : slots[head];
     }
 
-    ScreenContext get(int depth) {
+    @Nullable ScreenContext get(int depth) {
         if (depth < 0 || depth >= size) return null;
         return slots[(head + depth) % CAPACITY];
     }
@@ -59,7 +63,8 @@ public final class ScreenHistory {
     /** For findBack iteration — skips depth 0 (current). */
     void forEachFrom(Consumer<ScreenContext> action) {
         for (int i = 1; i < size; i++) {
-            action.accept(get(i));
+            ScreenContext ctx = get(i);
+            if (ctx != null) action.accept(ctx);
         }
     }
 }

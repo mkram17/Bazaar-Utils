@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerQuery;
 import net.minecraft.world.Container;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -17,18 +17,19 @@ import java.util.function.UnaryOperator;
  * <p>Combines a {@link SlotAddress}, a {@link ContainerQuery} item filter, and an input-acceptance
  * predicate over {@link ContainerAction}s, implementing {@link SlotTarget} for O(1) click matching.
  */
+@NullMarked
 public record SlotSpec(
-        @NotNull String name,
-        @NotNull SlotAddress address,
-        @NotNull UnaryOperator<ContainerQuery> filter,
-        @NotNull Predicate<ContainerAction> acceptedInputs
+        String name,
+        SlotAddress address,
+        UnaryOperator<ContainerQuery> filter,
+        Predicate<ContainerAction> acceptedInputs
 ) implements InteractiveTarget {
 
-    public static @NotNull SlotSpec of(
-            @NotNull String name,
-            @NotNull SlotAddress address,
-            @NotNull UnaryOperator<ContainerQuery> filter,
-            @NotNull Predicate<ContainerAction> acceptedInputs) {
+    public static SlotSpec of(
+            String name,
+            SlotAddress address,
+            UnaryOperator<ContainerQuery> filter,
+            Predicate<ContainerAction> acceptedInputs) {
         return new SlotSpec(name, address, filter, acceptedInputs);
     }
 
@@ -38,7 +39,7 @@ public record SlotSpec(
     }
 
     @Override
-    public boolean matches(@NotNull ContainerInteraction interaction) {
+    public boolean matches(ContainerInteraction interaction) {
         if (!interaction.zone().isTopContainer() || interaction.slot() == null) return false;
         Container container = interaction.slot().container;
         int slotIndex = interaction.slot().getContainerSlot();
@@ -46,15 +47,15 @@ public record SlotSpec(
                 && query(container).matchesStack(interaction.item());
     }
 
-    public @NotNull ContainerQuery query(@NotNull Container container) {
+    public ContainerQuery query(Container container) {
         return filter.apply(address.query(container));
     }
 
-    public @NotNull Optional<ItemInfo> resolve(@NotNull Container container) {
+    public Optional<ItemInfo> resolve(Container container) {
         return query(container).first(container).filter(info -> !info.isEmpty());
     }
 
-    public boolean matches(@NotNull Container container, int slotIndex) {
+    public boolean matches(Container container, int slotIndex) {
         return address.contains(slotIndex, container.getContainerSize())
                 && query(container).matchesStack(container.getItem(slotIndex));
     }

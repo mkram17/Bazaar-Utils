@@ -42,8 +42,8 @@ import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
@@ -79,6 +79,7 @@ import java.util.stream.Collectors;
  * reference to index via {@link SacksAPI}, because Hypixel doesn't offer a proper endpoint of
  * the Bazaar Catalogs/Products.
  */
+@NullMarked
 @BazaarUtilsModule(priority = Priority.HIGH)
 public final class SellableAPI implements ScreenConstrained {
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(SellableLayout.class);
@@ -91,14 +92,14 @@ public final class SellableAPI implements ScreenConstrained {
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     @Override
-    public @NotNull ScreenMatcher<BazaarScreenType> screenConstraints() {
+    public ScreenMatcher<BazaarScreenType> screenConstraints() {
         return SCREENS;
     }
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onContainerLoaded(@NotNull ContainerLoadedEvent event) {
+    private void onContainerLoaded(ContainerLoadedEvent event) {
         clearAll();
 
         var keyOpt = ProfileKey.current();
@@ -127,7 +128,7 @@ public final class SellableAPI implements ScreenConstrained {
 
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
-    private void onInventoryChange(@NotNull PlayerInventoryChangeEvent event) {
+    private void onInventoryChange(PlayerInventoryChangeEvent event) {
         if (!InstantSell.hasResult()) return;
 
         ItemStack item = event.getItem();
@@ -152,12 +153,12 @@ public final class SellableAPI implements ScreenConstrained {
     }
 
     @Subscription
-    private void onScreenChange(@NotNull ScreenChangeEvent.Post ignored) {
+    private void onScreenChange(ScreenChangeEvent.Post ignored) {
         clearAll();
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+    private void onProfileChange(ProfileChangeEvent ignored) {
         clearAll();
         SNAPSHOTS.clear();
     }
@@ -170,7 +171,7 @@ public final class SellableAPI implements ScreenConstrained {
             "Enables pressing F9 on Sellable screens to copy a JSON snapshot to the clipboard."
     );
 
-    public static final @NotNull DebugDumpTopic TOPIC =
+    public static final DebugDumpTopic TOPIC =
             DebugDumpTopic.of("screen/sellable", "Screen: Sellable", false);
 
     @DebugDump
@@ -180,7 +181,7 @@ public final class SellableAPI implements ScreenConstrained {
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
-    private static @NotNull Optional<SellableSnapshot> captureActiveSnapshot() {
+    private static Optional<SellableSnapshot> captureActiveSnapshot() {
         ScreenContext context = ScreenManager.getInstance().current()
                 .filter(SCREENS::matches)
                 .orElse(null);
@@ -198,7 +199,7 @@ public final class SellableAPI implements ScreenConstrained {
         STATE.set(SellDataState.empty());
     }
 
-    private static @NotNull List<TargetEntry> captureTargets(@NotNull Map<ItemStack, TransactionType> targets) {
+    private static List<TargetEntry> captureTargets(Map<ItemStack, TransactionType> targets) {
         if (targets.isEmpty()) return List.of();
 
         Reference2IntMap<ItemStack> slotByStack = new Reference2IntOpenHashMap<>();
@@ -233,11 +234,11 @@ public final class SellableAPI implements ScreenConstrained {
         return List.copyOf(captured);
     }
 
-    private static @NotNull SellableSnapshot snapshotOf(
-            @NotNull SellDataState state,
-            @NotNull String screenId,
+    private static SellableSnapshot snapshotOf(
+            SellDataState state,
+            String screenId,
             @Nullable String screenType,
-            @NotNull String title
+            String title
     ) {
         return new SellableSnapshot(
                 screenId,
@@ -259,17 +260,17 @@ public final class SellableAPI implements ScreenConstrained {
             return STATE.get().instantSell() != null;
         }
 
-        public static @NotNull List<OrderInfo> orders() {
+        public static List<OrderInfo> orders() {
             var cache = STATE.get().instantSell();
             return cache != null ? cache.items() : List.of();
         }
 
-        public static @NotNull Optional<SellableItemList.OtherItems> otherItems() {
+        public static Optional<SellableItemList.OtherItems> otherItems() {
             var cache = STATE.get().instantSell();
             return cache != null ? cache.otherItems() : Optional.empty();
         }
 
-        public static void parse(@NotNull ItemInfo item, @NotNull ScreenContext context, @NotNull Optional<ProfileKey> keyOpt) {
+        public static void parse(ItemInfo item, ScreenContext context, Optional<ProfileKey> keyOpt) {
             TaxRate observedTax = null;
             SellableItemList result;
 
@@ -302,17 +303,17 @@ public final class SellableAPI implements ScreenConstrained {
             return STATE.get().sellSacks() != null;
         }
 
-        public static @NotNull List<OrderInfo> orders() {
+        public static List<OrderInfo> orders() {
             var cache = STATE.get().sellSacks();
             return cache != null ? cache.items() : List.of();
         }
 
-        public static @NotNull Optional<SellableItemList.OtherItems> otherItems() {
+        public static Optional<SellableItemList.OtherItems> otherItems() {
             var cache = STATE.get().sellSacks();
             return cache != null ? cache.otherItems() : Optional.empty();
         }
 
-        public static void parse(@NotNull ItemInfo item) {
+        public static void parse(ItemInfo item) {
             var result = SellSacksParser.parseSackOrders(item);
             STATE.updateAndGet(data -> new SellDataState(data.instantSell(), result, data.observedTax(), data.targets()));
         }
@@ -321,15 +322,15 @@ public final class SellableAPI implements ScreenConstrained {
     public static final class Targets {
         private Targets() {}
 
-        static void stamp(@NotNull ItemStack stack, @NotNull TransactionType type) {
+        static void stamp(ItemStack stack, TransactionType type) {
             STATE.get().targets().put(stack, type);
         }
 
-        public static @NotNull Optional<TransactionType> get(@NotNull ItemStack stack) {
+        public static Optional<TransactionType> get(ItemStack stack) {
             return Optional.ofNullable(STATE.get().targets().get(stack));
         }
 
-        public static boolean containsKey(@NotNull ItemStack stack) {
+        public static boolean containsKey(ItemStack stack) {
             return STATE.get().targets().containsKey(stack);
         }
 
@@ -337,7 +338,7 @@ public final class SellableAPI implements ScreenConstrained {
             return STATE.get().targets().size();
         }
 
-        public static void parse(@NotNull ContainerLoadedEvent event, @NotNull List<OrderInfo> orders, @NotNull TransactionType type) {
+        public static void parse(ContainerLoadedEvent event, List<OrderInfo> orders, TransactionType type) {
             if (orders.isEmpty()) return;
 
             Minecraft client = Minecraft.getInstance();
@@ -357,7 +358,7 @@ public final class SellableAPI implements ScreenConstrained {
             }
         }
 
-        public static void parseOtherItems(@NotNull ContainerLoadedEvent event, int volumeBound, @NotNull TransactionType type) {
+        public static void parseOtherItems(ContainerLoadedEvent event, int volumeBound, TransactionType type) {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null) return;
 
@@ -378,7 +379,7 @@ public final class SellableAPI implements ScreenConstrained {
             }
         }
 
-        private static boolean hasActiveBuyOrders(@NotNull ProductInfo productInfo) {
+        private static boolean hasActiveBuyOrders(ProductInfo productInfo) {
             OptionalDouble topPrice = PriceInfo.marketPrice(productInfo.getProductId(), TransactionType.BUY_ORDER);
             if (topPrice.isEmpty() || topPrice.getAsDouble() == 0.0) return false;
 
@@ -392,13 +393,13 @@ public final class SellableAPI implements ScreenConstrained {
     @GenerateCodec
     public record TargetEntry(
             int slot,
-            @NotNull String productId,
-            @NotNull String displayName,
+            String productId,
+            String displayName,
             int count,
-            @NotNull TransactionType transactionType
+            TransactionType transactionType
     ) implements Describable {
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             if (slot >= 0) {
                 return "[slot %d] %s (\"%s\") x%d [%s]".formatted(slot, productId, displayName, count, transactionType);
             }
@@ -408,14 +409,14 @@ public final class SellableAPI implements ScreenConstrained {
 
     @GenerateCodec
     public record SellableSnapshot(
-            @NotNull String screenId,
+            String screenId,
             @Nullable String screenType,
-            @NotNull String title,
+            String title,
             long capturedAtMs,
             @Nullable SellableItemList instantSell,
             @Nullable SellableItemList sellSacks,
             @Nullable TaxRate observedTax,
-            @NotNull List<TargetEntry> targets
+            List<TargetEntry> targets
     ) implements Debuggable.ScreenSnapshot {
         public SellableSnapshot {
             targets = List.copyOf(targets);
@@ -426,13 +427,13 @@ public final class SellableAPI implements ScreenConstrained {
         }
 
         @Override
-        public @NotNull String suggestionSummary() {
+        public String suggestionSummary() {
             String typeName = screenType != null ? screenType : "UNKNOWN";
             return "%s (\"%s\") · %d targets".formatted(typeName, title, targetCount());
         }
 
         @Override
-        public void writeDebug(@NotNull DebugBuilder dump) {
+        public void writeDebug(DebugBuilder dump) {
             String typeLabel = screenType != null ? screenType : "unknown";
             String screenLabel = "[%s] %s (\"%s\")".formatted(screenId, typeLabel, title);
 
@@ -447,8 +448,8 @@ public final class SellableAPI implements ScreenConstrained {
         }
 
         private static void appendSellableSection(
-                @NotNull DebugBuilder dump,
-                @NotNull String label,
+                DebugBuilder dump,
+                String label,
                 @Nullable SellableItemList listData
         ) {
             if (listData == null) {
@@ -463,13 +464,13 @@ public final class SellableAPI implements ScreenConstrained {
             @Nullable SellableItemList instantSell,
             @Nullable SellableItemList sellSacks,
             @Nullable TaxRate observedTax,
-            @NotNull Map<ItemStack, TransactionType> targets
+            Map<ItemStack, TransactionType> targets
     ) {
-        static @NotNull Map<ItemStack, TransactionType> newTargetsMap() {
+        static Map<ItemStack, TransactionType> newTargetsMap() {
             return new MapMaker().weakKeys().concurrencyLevel(1).makeMap();
         }
 
-        static @NotNull SellDataState empty() {
+        static SellDataState empty() {
             return new SellDataState(null, null, null, newTargetsMap());
         }
     }

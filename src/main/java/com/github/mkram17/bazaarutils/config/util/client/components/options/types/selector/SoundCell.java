@@ -9,12 +9,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
+@NullMarked
 public class SoundCell extends BaseWidget implements ListWidget.Item {
     public static final int HEIGHT = 16;
     private static final int PLAY_ZONE_WIDTH = 16;
@@ -33,12 +34,12 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
     private final Runnable onSelect;
 
     public SoundCell(
-            @NotNull SoundEntry sound,
+            SoundEntry sound,
             boolean selected,
-            @NotNull SoundCategoryHeader.SoundListViewport viewport,
-            @NotNull BooleanSupplier isPlaying,
-            @NotNull Runnable onPreview,
-            @NotNull Runnable onSelect
+            SoundCategoryHeader.SoundListViewport viewport,
+            BooleanSupplier isPlaying,
+            Runnable onPreview,
+            Runnable onSelect
     ) {
         super(100, HEIGHT);
         this.sound = sound;
@@ -50,7 +51,7 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
     }
 
     @Override
-    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         if (!viewport.isRowVisible(getY(), getHeight())) return;
 
         boolean playing = isPlaying.getAsBoolean();
@@ -123,7 +124,7 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
     }
 
     @Override
-    public void onClick(@NotNull MouseButtonEvent event, boolean doubled) {
+    public void onClick(MouseButtonEvent event, boolean doubled) {
         if (event.x() - getX() < PLAY_ZONE_WIDTH) {
             onPreview.run();
         } else {
@@ -132,7 +133,7 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
     }
 
     @Override
-    public void playDownSound(@NotNull net.minecraft.client.sounds.SoundManager soundManager) {
+    public void playDownSound(net.minecraft.client.sounds.SoundManager soundManager) {
         // Suppress the default UI button click sound so it does not overlap sound previews.
     }
 

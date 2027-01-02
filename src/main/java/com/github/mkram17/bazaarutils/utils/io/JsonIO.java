@@ -9,8 +9,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,26 +22,27 @@ import java.util.function.Function;
  * {@link FileIO} implementation for JSON files, plus shared pretty-printing {@link Codec}
  * encoding, versioned envelope I/O, and forward schema migration.
  */
+@NullMarked
 public final class JsonIO implements FileIO {
-    public static final @NotNull JsonIO INSTANCE = new JsonIO();
+    public static final JsonIO INSTANCE = new JsonIO();
 
-    private static final @NotNull BazaarUtilsLogger LOG = BazaarUtilsLogger.of(JsonIO.class);
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(JsonIO.class);
 
-    private static final @NotNull String VERSION_KEY = "@bazaarutils:version";
-    private static final @NotNull String DATA_KEY = "@bazaarutils:data";
+    private static final String VERSION_KEY = "@bazaarutils:version";
+    private static final String DATA_KEY = "@bazaarutils:data";
 
-    private static final @NotNull Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final @NotNull Splitter DOT_SPLITTER = Splitter.on('.');
+    private static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Splitter DOT_SPLITTER = Splitter.on('.');
 
     private JsonIO() {}
 
     @Override
-    public @NotNull FileIO.Format format() {
+    public FileIO.Format format() {
         return FileIO.Format.JSON;
     }
 
     /** Navigates a dot-separated {@code path} under {@code root}, returning {@code null} if any segment is missing or non-object. */
-    public static @Nullable JsonElement getPath(@NotNull JsonObject root, @Nullable String path) {
+    public static @Nullable JsonElement getPath(JsonObject root, @Nullable String path) {
         if (path == null || path.isEmpty()) return root;
 
         JsonElement current = root;
@@ -54,7 +55,7 @@ public final class JsonIO implements FileIO {
     }
 
     /** Navigates or creates intermediate JSON objects along a dot-separated {@code path} under {@code root}. */
-    public static @NotNull JsonObject getOrCreatePath(@NotNull JsonObject root, @Nullable String path) {
+    public static JsonObject getOrCreatePath(JsonObject root, @Nullable String path) {
         if (path == null || path.isEmpty()) return root;
 
         JsonObject current = root;
@@ -69,18 +70,18 @@ public final class JsonIO implements FileIO {
     }
 
     /** Encodes {@code value} with {@code codec} and renders pretty-printed JSON using the shared {@link Gson} instance. */
-    public static <T> @NotNull String encodePretty(@NotNull Codec<T> codec, @NotNull T value) {
+    public static <T> String encodePretty(Codec<T> codec, T value) {
         JsonElement encoded = codec.encodeStart(JsonOps.INSTANCE, value)
                 .getOrThrow(message -> new IllegalStateException("Failed to encode JSON: " + message));
         return toPrettyJson(encoded);
     }
 
-    public static @NotNull String toPrettyJson(@NotNull JsonElement element) {
+    public static String toPrettyJson(JsonElement element) {
         return PRETTY_GSON.toJson(element);
     }
 
     /** Decoded value along with its persisted schema version and whether migration ran. */
-    public record ReadResult<T>(@NotNull T value, int fileVersion, boolean migrated) {}
+    public record ReadResult<T>(T value, int fileVersion, boolean migrated) {}
 
     /**
      * Reads a versioned JSON envelope from {@code path}, migrating forward one version
@@ -89,10 +90,10 @@ public final class JsonIO implements FileIO {
      * @throws IllegalStateException if the file records a schema version newer than
      *                               {@code targetVersion} or is missing required envelope fields
      */
-    public static <T> @NotNull ReadResult<T> readAndMigrate(
-            @NotNull Path path,
+    public static <T> ReadResult<T> readAndMigrate(
+            Path path,
             int targetVersion,
-            @NotNull Function<Integer, Codec<T>> codec) throws IOException {
+            Function<Integer, Codec<T>> codec) throws IOException {
         JsonElement parsed = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8));
         if (!parsed.isJsonObject()) {
             throw new IllegalStateException("Expected JSON object root in " + path);
@@ -140,10 +141,10 @@ public final class JsonIO implements FileIO {
      * moves it into place at {@code path} via {@link FileIO#writeStringAtomic(Path, String)}.
      */
     public static <T> void writeAtomic(
-            @NotNull Path path,
+            Path path,
             int version,
-            @NotNull Codec<T> codec,
-            @NotNull T value) throws IOException {
+            Codec<T> codec,
+            T value) throws IOException {
         JsonElement encoded = codec.encodeStart(JsonOps.INSTANCE, value)
                 .getOrThrow(err -> new IllegalStateException(
                         "Failed to encode " + path.getFileName() + " at v" + version + ": " + err));

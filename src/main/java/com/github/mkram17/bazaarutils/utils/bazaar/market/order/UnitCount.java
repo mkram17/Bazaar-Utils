@@ -8,8 +8,8 @@ import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import net.minecraft.util.InclusiveRange;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Closed integer unit interval {@code [min, max]} backed by Mojang's {@link InclusiveRange},
@@ -20,8 +20,9 @@ import org.jetbrains.annotations.Nullable;
  * at parse time via {@link #fromItemWire} / {@link #fromCoinWire}, so downstream matching and
  * reconciliation operate purely on closed integer intervals.
  */
+@NullMarked
 @GenerateCodec
-public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) implements Describable {
+public record UnitCount(int amount, InclusiveRange<Integer> bounds) implements Describable {
     public static final UnitCount ZERO = new UnitCount(0, new InclusiveRange<>(0));
 
     /** Half-step and step of Hypixel's unabbreviated 0.1-coin display rounding. */
@@ -46,14 +47,14 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
 
     // ── Factories ────────────────────────────────────────────────────────────
 
-    public static @NotNull UnitCount exact(int amount) {
+    public static UnitCount exact(int amount) {
         if (amount < 0) {
             throw new IllegalArgumentException("Exact UnitCount must be non-negative: " + amount);
         }
         return amount == 0 ? ZERO : new UnitCount(amount, new InclusiveRange<>(amount));
     }
 
-    public static @NotNull UnitCount of(int amount, int min, int max) {
+    public static UnitCount of(int amount, int min, int max) {
         return min == max ? exact(min) : new UnitCount(amount, new InclusiveRange<>(min, max));
     }
 
@@ -62,7 +63,7 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
      * {@code [nominal - halfStep, nominal + step - 1]} covering both Hypixel rounding and
      * floor-truncation.
      */
-    public static @NotNull UnitCount fromItemWire(int amount, @Nullable String wireToken) {
+    public static UnitCount fromItemWire(int amount, @Nullable String wireToken) {
         if (amount < 0) {
             throw new IllegalArgumentException("Wire UnitCount amount must be non-negative: " + amount);
         }
@@ -79,7 +80,7 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
      * Parses a coin-derived claimable unit count into the convex hull of integer units whose
      * post-tax coin total quantizes to the displayed token.
      */
-    public static @NotNull UnitCount fromCoinWire(
+    public static UnitCount fromCoinWire(
             int amount,
             double pricePostTax,
             @Nullable NumberScale coinScale) {
@@ -147,14 +148,14 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
         return units >= low && units <= high;
     }
 
-    public boolean overlaps(@NotNull UnitCount other) {
+    public boolean overlaps(UnitCount other) {
         return min() <= other.max() && other.min() <= max();
     }
 
     // ── Interval & lattice operations ────────────────────────────────────────
 
     /** Meet (intersection) of two overlapping intervals, or {@code null} when disjoint. */
-    public @Nullable UnitCount intersect(@NotNull UnitCount other) {
+    public @Nullable UnitCount intersect(UnitCount other) {
         int lo = Math.max(min(), other.min());
         int hi = Math.min(max(), other.max());
         if (lo > hi) return null;
@@ -171,7 +172,7 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
      * and tightening uncertainty), advances when {@code incoming} sits strictly above {@code this},
      * and ignores stale strictly-lower readings.
      */
-    public @NotNull UnitCount advanceWith(@NotNull UnitCount incoming) {
+    public UnitCount advanceWith(UnitCount incoming) {
         UnitCount narrowed = intersect(incoming);
         if (narrowed != null) return narrowed;
 
@@ -179,12 +180,12 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
     }
 
     /** Convex hull spanning both {@code this} and {@code other}. */
-    public @NotNull UnitCount spanWith(@NotNull UnitCount other) {
+    public UnitCount spanWith(UnitCount other) {
         return of(Math.max(amount, other.amount), Math.min(min(), other.min()), Math.max(max(), other.max()));
     }
 
     /** Adds an exact non-negative {@code delta}, clamped at {@code ceiling}. */
-    public @NotNull UnitCount plus(int exactDelta, int ceiling) {
+    public UnitCount plus(int exactDelta, int ceiling) {
         if (exactDelta <= 0) return this;
 
         int nextMin = (int) Math.min((long) min() + exactDelta, ceiling);
@@ -195,7 +196,7 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
     }
 
     /** Non-negative closed-interval difference {@code max(0, this - subtrahend)}. */
-    public @NotNull UnitCount minus(@NotNull UnitCount subtrahend) {
+    public UnitCount minus(UnitCount subtrahend) {
         if (subtrahend.isZero()) return this;
 
         int nominal = Math.max(0, amount - subtrahend.amount);
@@ -206,7 +207,7 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
     }
 
     /** Tightens {@code amount}, {@code min()}, and {@code max()} to sit at or below {@code ceiling}. */
-    public @NotNull UnitCount clampMax(int ceiling) {
+    public UnitCount clampMax(int ceiling) {
         if (ceiling < 0) {
             throw new IllegalArgumentException("Ceiling must be non-negative: " + ceiling);
         }
@@ -216,13 +217,13 @@ public record UnitCount(int amount, @NotNull InclusiveRange<Integer> bounds) imp
     }
 
     @Override
-    public @NotNull String describe() {
+    public String describe() {
         return isExact() ? Integer.toString(amount) : amount + "~";
     }
 
     // ── Private wire helpers ─────────────────────────────────────────────────
 
-    private static @NotNull NumberScale scaleFor(int amount, @Nullable String wireToken) {
+    private static NumberScale scaleFor(int amount, @Nullable String wireToken) {
         NumberScale fromToken = NumberScale.fromSuffix(wireToken);
         return fromToken != null ? fromToken : NumberScale.forMagnitude(amount);
     }

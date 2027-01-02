@@ -20,8 +20,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
@@ -42,6 +42,7 @@ import java.util.stream.Collectors;
  * screen. Once the player clicks Confirm, {@link com.github.mkram17.bazaarutils.data.bazaar.requests.OrderPlaceCapture}
  * promotes the staged ticket across the wire into {@link OrderRequestAPI}.
  */
+@NullMarked
 @BazaarUtilsModule(priority = Priority.HIGH)
 public final class TransactionAPI implements ScreenConstrained {
 
@@ -59,7 +60,7 @@ public final class TransactionAPI implements ScreenConstrained {
     @Subscription(priority = Priority.HIGH)
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
-    private void onConfirmationScreen(@NotNull ContainerLoadedEvent event) {
+    private void onConfirmationScreen(ContainerLoadedEvent event) {
         OrderConfirmLayout layout = BazaarLayouts.as(event.asContext(), OrderConfirmLayout.class).orElse(null);
         if (layout == null) return;
 
@@ -94,24 +95,24 @@ public final class TransactionAPI implements ScreenConstrained {
     }
 
     @Subscription(priority = Priority.LOW)
-    private void onScreenChange(@NotNull ScreenChangeEvent.Post event) {
+    private void onScreenChange(ScreenChangeEvent.Post event) {
         if (event.getNewScreen() == null || !inCorrectScreen()) {
             clear();
         }
     }
 
     @Subscription(priority = Priority.FIRST)
-    private void onProfileChange(@NotNull ProfileChangeEvent ignored) {
+    private void onProfileChange(ProfileChangeEvent ignored) {
         clear();
     }
 
     @Subscription(priority = Priority.HIGH)
-    private void onServerDisconnect(@NotNull ServerDisconnectEvent ignored) {
+    private void onServerDisconnect(ServerDisconnectEvent ignored) {
         clear();
     }
 
     /** Returns the {@link ParsedConfirmation.Submitted} staged on the open confirmation screen, if any. */
-    public static @NotNull Optional<ParsedConfirmation.Submitted> get() {
+    public static Optional<ParsedConfirmation.Submitted> get() {
         return Optional.ofNullable(PENDING.get());
     }
 
@@ -121,7 +122,7 @@ public final class TransactionAPI implements ScreenConstrained {
     }
 
     private static void reportMissingConfirmSlot(
-            @NotNull TransactionType.Side side, @NotNull SlotSpec expectedSlot, @NotNull Container container, @NotNull ItemStack carried) {
+            TransactionType.Side side, SlotSpec expectedSlot, Container container, ItemStack carried) {
         ItemInfo rawSlot = expectedSlot.address().query(container).first(container).orElse(null);
         if (rawSlot != null && TransactionConfirmationParser.isInvalidConfirmationLore(rawSlot)) {
             LOG.debug("{} confirmation screen shows invalid/rejected order at slot#{}: {}",
@@ -134,7 +135,7 @@ public final class TransactionAPI implements ScreenConstrained {
                 side, describeSlot(rawSlot), describeStack(carried));
     }
 
-    private static @NotNull String describeSlot(@Nullable ItemInfo item) {
+    private static String describeSlot(@Nullable ItemInfo item) {
         if (item == null || item.isEmpty()) return "<empty>";
 
         String lore = LoreParser.lines(item.itemStack()).stream()
@@ -144,7 +145,7 @@ public final class TransactionAPI implements ScreenConstrained {
         return "slot#" + item.slotIndex() + " [" + describeStack(item.itemStack()) + "] lore=[" + lore + "]";
     }
 
-    private static @NotNull String describeStack(@NotNull ItemStack stack) {
+    private static String describeStack(ItemStack stack) {
         return stack.isEmpty() ? "<empty>" : stack.getHoverName().getString();
     }
 }

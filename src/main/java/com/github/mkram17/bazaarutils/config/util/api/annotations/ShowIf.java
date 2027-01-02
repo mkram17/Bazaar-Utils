@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.config.util.api.annotations;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.FieldEquals;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.MethodEquals;
+import org.jspecify.annotations.NullMarked;
 
 import java.lang.annotation.*;
 
@@ -23,6 +24,7 @@ import java.lang.annotation.*;
  * @see FieldEquals
  * @see MethodEquals
  */
+@NullMarked
 @Target(ElementType.FIELD)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface ShowIf {

@@ -23,11 +23,11 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
 import com.teamresourceful.resourcefulconfig.api.loader.Configurator;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
 import net.fabricmc.api.ClientModInitializer;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.repolib.api.RepoAPI;
 import tech.thatgravyboat.skyblockapi.api.SkyBlockAPI;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
+import org.jspecify.annotations.NullMarked;
 
 import java.time.Instant;
 import java.util.Map;
@@ -38,6 +38,7 @@ import java.util.stream.Stream;
  * Client entrypoint bootstrapping {@code @BazaarUtilsModule} instances through a phased
  * compile-time-generated {@link BazaarUtilsBootstrapPlan}.
  */
+@NullMarked
 public class BazaarUtils implements ClientModInitializer {
     public static final String MOD_ID = "bazaarutils";
     public static final String MOD_NAME = "Bazaar Utils";
@@ -69,11 +70,11 @@ public class BazaarUtils implements ClientModInitializer {
 
     // ── Debug ─────────────────────────────────────────────────────────────────
 
-    public static final @NotNull DebugDumpTopic GENERAL_TOPIC =
+    public static final DebugDumpTopic GENERAL_TOPIC =
             DebugDumpTopic.of("system/general", "General");
 
     @DebugDump(priority = Priority.FIRST)
-    public static @NotNull DebugDumpEntry generalDump(@NotNull CompatRegistry compatRegistry) {
+    public static DebugDumpEntry generalDump(CompatRegistry compatRegistry) {
         return DebugDumpEntry.live(GENERAL_TOPIC, dump -> {
             String modVersion = FabricEnvironment.self().versionString();
             String mcVersion = FabricEnvironment.getMod("minecraft").versionString();
@@ -133,7 +134,7 @@ public class BazaarUtils implements ClientModInitializer {
         }).includeInErrorReports();
     }
 
-    private static @NotNull String formatStatusMap(@NotNull Map<String, ? extends Describable> statuses) {
+    private static String formatStatusMap(Map<String, ? extends Describable> statuses) {
         if (statuses.isEmpty()) return "none";
 
         return statuses.entrySet().stream()

@@ -4,8 +4,8 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypeItemStackKt;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypes;
 
@@ -24,10 +24,10 @@ import java.util.Optional;
  * name↔ID caches loaded from packaged resource data. Name lookups are case-insensitive. Unknown
  * names or IDs return {@link java.util.Optional#empty()}; callers must guard.
  */
+@NullMarked
 public interface ProductInfo {
-    @NotNull String getProductId();
+    String getProductId();
 
-    @NotNull
     default String getName() {
         BazaarConversions.ensureLoaded();
 
@@ -48,7 +48,7 @@ public interface ProductInfo {
         return BazaarConversions.getNameToProductIdCache().containsKey(name.toLowerCase(Locale.ROOT));
     }
 
-    static @NotNull Optional<ProductInfo> fromDisplayName(@Nullable String name) {
+    static Optional<ProductInfo> fromDisplayName(@Nullable String name) {
         if (name == null) return Optional.empty();
 
         BazaarConversions.ensureLoaded();
@@ -60,7 +60,7 @@ public interface ProductInfo {
         return Optional.of(new SimpleProduct(id, canonicalName));
     }
 
-    static @NotNull Optional<ProductInfo> fromProductId(@Nullable String productId) {
+    static Optional<ProductInfo> fromProductId(@Nullable String productId) {
         if (productId == null) return Optional.empty();
 
         BazaarConversions.ensureLoaded();
@@ -70,7 +70,7 @@ public interface ProductInfo {
     }
 
     /** Resolves an {@link ItemStack} to its Bazaar product ID. */
-    static @NotNull Optional<ProductInfo> fromItemStack(@Nullable ItemStack stack) {
+    static Optional<ProductInfo> fromItemStack(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
         BazaarConversions.ensureLoaded();
 
@@ -101,12 +101,12 @@ public interface ProductInfo {
 }
 
 // Package-private record so subsequent #getName calls don't hit the cache again
-record SimpleProduct(@NotNull String productId, @NotNull String name) implements ProductInfo {
-    public @NotNull String getProductId() {
+record SimpleProduct(String productId, String name) implements ProductInfo {
+    public String getProductId() {
         return productId;
     }
 
-    public @NotNull String getName() {
+    public String getName() {
         return name;
     }
 }

@@ -9,8 +9,8 @@ import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecCreator;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.FieldName;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -32,6 +32,7 @@ import java.util.function.DoublePredicate;
  * ({@link #MINIMUM_PRICE}, {@link #minimumBid}, {@link #maximumAsk}) and live market
  * queries routed through {@link BazaarDataQuery}.
  */
+@NullMarked
 @GenerateDispatchCodec
 public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, PriceInfo.Implied, PriceInfo.Unknown {
     /** Absolute game floor — {@code 0.0} is never a valid Bazaar order price. */
@@ -67,7 +68,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
     }
 
     @Override
-    default @NotNull String describe() {
+    default String describe() {
         return switch (this) {
             case Exact(double price) -> Describable.formatPrice(price);
             case Implied implied -> Describable.formatPrice(implied.pricePerItem()) + (implied.isExact() ? "" : "~");
@@ -119,7 +120,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
             double maxPrice
     ) implements PriceInfo {
         @CodecCreator
-        static @NotNull Implied decode(
+        static Implied decode(
                 double pricePerItem,
                 int volume,
                 @Nullable Double minPrice,
@@ -134,14 +135,16 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
             requireNonNegative(pricePerItem, "Implied price");
             requireNonNegative(minPrice, "Implied minPrice");
             requireNonNegative(maxPrice, "Implied maxPrice");
+
             if (minPrice > pricePerItem || pricePerItem > maxPrice) {
                 throw new IllegalArgumentException("Implied bounds must contain price: price=%s [%s, %s]"
                         .formatted(pricePerItem, minPrice, maxPrice));
             }
         }
 
-        static @NotNull Implied symmetric(double pricePerItem, int volume) {
+        static Implied symmetric(double pricePerItem, int volume) {
             double tol = computeTolerance(pricePerItem, volume);
+
             return new Implied(pricePerItem, volume, Math.max(0.0, pricePerItem - tol), pricePerItem + tol);
         }
 
@@ -185,20 +188,21 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
         }
     }
 
-    private static double requireNonNegative(double value, @NotNull String label) {
+    private static double requireNonNegative(double value, String label) {
         if (!Double.isFinite(value) || value < 0.0) {
             throw new IllegalArgumentException(label + " must be finite and non-negative: " + value);
         }
+
         return value;
     }
 
     /** Returns an {@link Exact} reading truncated to one decimal place. */
-    static @NotNull Exact exact(double pricePerItem) {
+    static Exact exact(double pricePerItem) {
         return new Exact(truncateNum(requireNonNegative(pricePerItem, "Price")));
     }
 
     /** Returns an {@link Implied} reading truncated to one decimal place with symmetric tolerance. */
-    static @NotNull Implied implied(double pricePerItem, int volume) {
+    static Implied implied(double pricePerItem, int volume) {
         return Implied.symmetric(truncateNum(requireNonNegative(pricePerItem, "Price")), volume);
     }
 
@@ -223,13 +227,14 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * below {@link #FOLDING_THRESHOLD}, and the exact {@code HALF_EVEN} neighbor interval
      * for whole-coin prices at or above it ({@code ±0.5} for even, {@code ±0.4} for odd).
      */
-    static @NotNull PriceInfo displayed(double pricePerItem) {
+    static PriceInfo displayed(double pricePerItem) {
         requireNonNegative(pricePerItem, "Price");
         if (pricePerItem < FOLDING_THRESHOLD || pricePerItem != Math.rint(pricePerItem)) {
             return exact(pricePerItem);
         }
 
         double half = (pricePerItem % 2.0 == 0.0) ? 0.5 : 0.4;
+
         return new Implied(pricePerItem, 1, Math.max(FOLDING_THRESHOLD, pricePerItem - half), pricePerItem + half);
     }
 
@@ -238,7 +243,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * ({@link Exact}) when unique ({@code volume >= 10} or below the rounding fold) or a
      * tight {@link Implied} closed interval otherwise.
      */
-    static @NotNull Optional<PriceInfo> fromDisplayedTotal(double displayedTotal, int volume) {
+    static Optional<PriceInfo> fromDisplayedTotal(double displayedTotal, int volume) {
         return fromDisplayedTotal(displayedTotal, volume, 0.0);
     }
 
@@ -248,7 +253,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * or a closed {@link Implied} interval otherwise. Evaluates all three binary64 tax
      * association orders so floating-point tie differences cannot cause false negatives.
      */
-    static @NotNull Optional<PriceInfo> fromDisplayedTotal(double displayedTotal, int volume, double taxFraction) {
+    static Optional<PriceInfo> fromDisplayedTotal(double displayedTotal, int volume, double taxFraction) {
         if (!Double.isFinite(displayedTotal) || displayedTotal <= 0.0
                 || volume <= 0
                 || !Double.isFinite(taxFraction) || taxFraction < 0.0 || taxFraction >= 1.0) {
@@ -260,6 +265,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
                 ? candidate -> hypixelDisplay(volume * candidate) == displayedTotal
                 : candidate -> {
                     double gross = volume * candidate;
+
                     return hypixelDisplay(gross * netMultiplier) == displayedTotal
                             || hypixelDisplay(gross - gross * taxFraction) == displayedTotal
                             || hypixelDisplay(volume * (candidate * netMultiplier)) == displayedTotal;
@@ -273,7 +279,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * price when uniquely determined or a closed {@link Implied} interval otherwise. Supports
      * negative, zero, and partial flips.
      */
-    static @NotNull Optional<PriceInfo> fromDisplayedFlipProfit(
+    static Optional<PriceInfo> fromDisplayedFlipProfit(
             double displayedProfit, int flipVolume, double buyPrice, int buyOriginalAmount) {
         if (!Double.isFinite(displayedProfit) || flipVolume <= 0
                 || !Double.isFinite(buyPrice) || buyPrice < MINIMUM_PRICE || buyOriginalAmount <= 0) {
@@ -293,7 +299,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * Recovers a buy-order unit price from a Hypixel {@code Buy Order Setup!} total, falling
      * back to an {@link #implied(double, int)} reading when no 0.1-coin tick matches.
      */
-    static @NotNull PriceInfo fromBuyOrderTotal(double totalCoins, int volume) {
+    static PriceInfo fromBuyOrderTotal(double totalCoins, int volume) {
         return fromDisplayedTotal(totalCoins, volume)
                 .orElseGet(() -> implied(totalCoins / volume, volume));
     }
@@ -302,7 +308,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * Recovers a sell-offer unit price from a Hypixel {@code Sell Offer Setup!} post-tax total,
      * returning empty when no 0.1-coin tick matches (e.g., misconfigured tax rate).
      */
-    static @NotNull Optional<PriceInfo> fromSellOfferTotal(double totalCoins, int volume, double taxFraction) {
+    static Optional<PriceInfo> fromSellOfferTotal(double totalCoins, int volume, double taxFraction) {
         return fromDisplayedTotal(totalCoins, volume, taxFraction);
     }
 
@@ -311,8 +317,8 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * profit, returning {@link Unknown#INSTANCE} when the buy price is unknown or recovery
      * yields a non-positive/non-finite price.
      */
-    static @NotNull PriceInfo fromFlipProfit(
-            @NotNull PriceInfo buyPrice, int buyOriginalAmount, double totalProfit, int flipVolume) {
+    static PriceInfo fromFlipProfit(
+            PriceInfo buyPrice, int buyOriginalAmount, double totalProfit, int flipVolume) {
         if (buyPrice instanceof Unknown || flipVolume <= 0 || buyOriginalAmount <= 0) {
             return Unknown.INSTANCE;
         }
@@ -331,8 +337,8 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
         return implied(truncateNum(raw), flipVolume);
     }
 
-    private static @NotNull Optional<PriceInfo> invertLinear(
-            double displayed, int volume, double denom, double offset, @NotNull DoublePredicate matches) {
+    private static Optional<PriceInfo> invertLinear(
+            double displayed, int volume, double denom, double offset, DoublePredicate matches) {
         if (!Double.isFinite(denom) || denom <= 0.0) return Optional.empty();
 
         double rawCenter = (displayed + offset) / denom;
@@ -365,7 +371,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
     }
 
     /** Returns an {@link Exact} or {@link Implied} reading depending on {@code exact}. */
-    static @NotNull PriceInfo of(double pricePerItem, int volume, boolean exact) {
+    static PriceInfo of(double pricePerItem, int volume, boolean exact) {
         return exact ? exact(pricePerItem) : implied(pricePerItem, volume);
     }
 
@@ -395,7 +401,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * sides are exact, or ULP-guarded closed-interval overlap on {@code [minPrice, maxPrice]}
      * otherwise. Returns {@code false} if either side is {@link Unknown}.
      */
-    default boolean matches(@NotNull PriceInfo other) {
+    default boolean matches(PriceInfo other) {
         if (this instanceof Unknown || other instanceof Unknown) return false;
 
         if (this.isExact() && other.isExact()) {
@@ -468,7 +474,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * Returns the top-of-book price for {@code productId} on this side, or
      * empty if no tradable data exists.
      */
-    static @NotNull OptionalDouble marketPrice(@Nullable String productId, @NotNull TransactionType transaction) {
+    static OptionalDouble marketPrice(@Nullable String productId, TransactionType transaction) {
         return BazaarDataQuery.product(productId)
                 .map(book -> book.side(transaction).bestPrice())
                 .orElseGet(OptionalDouble::empty);
@@ -478,7 +484,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * Returns the open order count at {@code pricePerUnit}, or empty if
      * the level is absent or carries no live volume.
      */
-    static @NotNull OptionalInt orderCount(@Nullable String productId, @NotNull TransactionType transaction, double pricePerUnit) {
+    static OptionalInt orderCount(@Nullable String productId, TransactionType transaction, double pricePerUnit) {
         return BazaarDataQuery.product(productId)
                 .flatMap(book -> book.side(transaction).at(pricePerUnit))
                 .map(level -> OptionalInt.of(level.orderCount()))
@@ -489,7 +495,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * Returns the total volume at {@code pricePerUnit}, or empty if the
      * level is absent or carries no live volume.
      */
-    static @NotNull OptionalLong totalVolume(@Nullable String productId, @NotNull TransactionType transaction, double pricePerUnit) {
+    static OptionalLong totalVolume(@Nullable String productId, TransactionType transaction, double pricePerUnit) {
         return BazaarDataQuery.product(productId)
                 .flatMap(book -> book.side(transaction).at(pricePerUnit))
                 .map(level -> OptionalLong.of(level.totalVolume()))
@@ -502,7 +508,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      *
      * @see PricingPosition#adjust(double, TransactionType)
      */
-    static @NotNull OptionalDouble priceForPosition(@Nullable String productId, @NotNull TransactionType transaction, @NotNull PricingPosition position) {
+    static OptionalDouble priceForPosition(@Nullable String productId, TransactionType transaction, PricingPosition position) {
         OptionalDouble marketOpt = marketPrice(productId, transaction);
         if (marketOpt.isEmpty()) return OptionalDouble.empty();
 
@@ -513,11 +519,10 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * Self-outbid-aware variant of {@link #priceForPosition(String, TransactionType, PricingPosition)}
      * evaluated under {@link PriceLevel#ownershipBasis()}.
      */
-    static @NotNull OptionalDouble priceForPosition(
-            @NotNull String productId, @NotNull TransactionType transaction,
-            @NotNull PricingPosition position, @NotNull List<Order> userOrders, boolean selfOutbid) {
-        var bestOpt = BazaarDataQuery.product(productId)
-                .flatMap(book -> book.side(transaction).best());
+    static OptionalDouble priceForPosition(
+            String productId, TransactionType transaction,
+            PricingPosition position, List<Order> userOrders, boolean selfOutbid) {
+        var bestOpt = BazaarDataQuery.product(productId).flatMap(book -> book.side(transaction).best());
         if (bestOpt.isEmpty()) return OptionalDouble.empty();
 
         var best = bestOpt.get();
@@ -538,7 +543,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
     /**
      * Evaluates the competitive standing of a specific price against the current book.
      */
-    static @NotNull Optional<PricingPosition> position(@Nullable String productId, @NotNull TransactionType transaction, double pricePerUnit) {
+    static Optional<PricingPosition> position(@Nullable String productId, TransactionType transaction, double pricePerUnit) {
         return BazaarDataQuery.product(productId).map(book -> {
             var standing = book.side(transaction).standingOf(pricePerUnit);
             if (standing.levelsAhead() > 0) return PricingPosition.OUTBID;

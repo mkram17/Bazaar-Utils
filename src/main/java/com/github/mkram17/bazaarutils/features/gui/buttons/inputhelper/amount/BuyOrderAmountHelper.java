@@ -24,10 +24,12 @@ import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvider;
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
+@NullMarked
 @Getter
 @ConfigObject
 public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount implements ListEntryInfoProvider {

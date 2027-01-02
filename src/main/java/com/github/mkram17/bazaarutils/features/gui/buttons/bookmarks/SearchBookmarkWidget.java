@@ -26,7 +26,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
+@NullMarked
 public final class SearchBookmarkWidget {
     public static final Identifier DEFAULT_WIDGET_TEXTURE = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/bookmark_widget_base");
     public static final Identifier HOVER_WIDGET_TEXTURE = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/bookmark_widget_hover");
@@ -45,7 +46,7 @@ public final class SearchBookmarkWidget {
 
     private SearchBookmarkWidget() {}
 
-    private static @NotNull List<? extends AbstractWidget> createWidgets() {
+    private static List<? extends AbstractWidget> createWidgets() {
         var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.values());
         if (dimensions.isEmpty()) return Collections.emptyList();
 
@@ -99,11 +100,11 @@ public final class SearchBookmarkWidget {
     }
 
     /** Deletes the stored bookmark; existing widgets remain until the screen is reopened. */
-    public static void onWidgetShiftClick(@NotNull Bookmark bookmark) {
+    public static void onWidgetShiftClick(Bookmark bookmark) {
         BookmarksStorage.remove(bookmark);
     }
 
-    public static void onWidgetLeftClick(@NotNull Bookmark bookmark) {
+    public static void onWidgetLeftClick(Bookmark bookmark) {
         PlayerController.playSound(ItemButton.DEFAULT_CLICK_SOUND);
 
         OptionalInt inventorySlot = BazaarInventoryLookup.findScreenSlotByProductId(bookmark.productId());

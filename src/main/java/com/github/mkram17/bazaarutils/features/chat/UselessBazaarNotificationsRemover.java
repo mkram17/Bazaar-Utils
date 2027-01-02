@@ -12,10 +12,11 @@ import net.minecraft.network.chat.Component;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.chat.ChatReceivedEvent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Arrays;
 
+@NullMarked
 @BazaarUtilsModule
 public class UselessBazaarNotificationsRemover implements ToggleableFeature {
     public enum TransientBazaarMessages implements TooltipProvider {
@@ -31,7 +32,7 @@ public class UselessBazaarNotificationsRemover implements ToggleableFeature {
         @Getter
         private final String message;
 
-        TransientBazaarMessages(@NotNull String message) {
+        TransientBazaarMessages(String message) {
             this.message = message;
         }
 
@@ -56,7 +57,7 @@ public class UselessBazaarNotificationsRemover implements ToggleableFeature {
     @Subscription
     @OnlyWhenEnabled
     @OnlyOnSkyBlock
-    private void onChat(@NotNull ChatReceivedEvent.Pre event) {
+    private void onChat(ChatReceivedEvent.Pre event) {
         String message = event.getText();
 
         if (isNotificationUseless(message)) {
@@ -71,7 +72,7 @@ public class UselessBazaarNotificationsRemover implements ToggleableFeature {
         }
     }
 
-    private boolean isNotificationUseless(@NotNull String message) {
+    private boolean isNotificationUseless(String message) {
         return Arrays.stream(getExcludedNotifications()).anyMatch(n -> message.contains(n.getMessage()));
     }
 }

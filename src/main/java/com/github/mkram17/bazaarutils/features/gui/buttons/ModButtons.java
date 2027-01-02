@@ -14,25 +14,27 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+@NullMarked
 @BazaarUtilsModule
 public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
-    private static final Identifier DEFAULT_ORDERS = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/generic_widget_base");
-    private static final Identifier HOVERED_ORDERS = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/generic_widget_hover");
+    private static final Identifier DEFAULT_ORDERS = Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "widget/generic_widget_base");
+    private static final Identifier HOVERED_ORDERS = Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "widget/generic_widget_hover");
 
     public static final WidgetSprites SLOT_ORDERS_BUTTON_TEXTURES = new WidgetSprites(
             DEFAULT_ORDERS,
             HOVERED_ORDERS
     );
 
-    private static final Identifier DEFAULT_SETTINGS = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/settings_widget_base");
-    private static final Identifier HOVERED_SETTINGS = Identifier.tryBuild(BazaarUtils.MOD_ID, "widget/settings_widget_hover");
+    private static final Identifier DEFAULT_SETTINGS = Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "widget/settings_widget_base");
+    private static final Identifier HOVERED_SETTINGS = Identifier.fromNamespaceAndPath(BazaarUtils.MOD_ID, "widget/settings_widget_hover");
 
     public static final WidgetSprites SLOT_SETTINGS_BUTTON_TEXTURES = new WidgetSprites(
             DEFAULT_SETTINGS,
@@ -45,7 +47,7 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
     }
 
     @Override
-    public @NotNull List<? extends AbstractWidget> createWidgets() {
+    public List<? extends AbstractWidget> createWidgets() {
         if (!this.isEnabled()) {
             return Collections.emptyList();
         }
@@ -66,7 +68,7 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
         return result;
     }
 
-    private static @NotNull ItemSlotButtonWidget createModSettingsButtonWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
+    private static ItemSlotButtonWidget createModSettingsButtonWidget(WidgetManager.ScreenWidgetDimensions dimensions) {
         ButtonsConfig.WidgetButton config = ButtonsConfig.OPEN_SETTINGS_BUTTON;
 
         int buttonX = dimensions.x() - config.size - config.spacing;
@@ -78,12 +80,12 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
                 config.size, config.size,
                 SLOT_SETTINGS_BUTTON_TEXTURES,
                 (widget) -> ConfigUtil.openGUI(),
-                null,
+                ItemStack.EMPTY,
                 Component.literal("Bazaar Utils Settings")
         );
     }
 
-    private static @NotNull ItemSlotButtonWidget createBazaarOrdersButtonWidget(@NotNull WidgetManager.ScreenWidgetDimensions dimensions) {
+    private static ItemSlotButtonWidget createBazaarOrdersButtonWidget(WidgetManager.ScreenWidgetDimensions dimensions) {
         ButtonsConfig.WidgetButton config = ButtonsConfig.OPEN_ORDERS_BUTTON;
 
         int buttonX = dimensions.x() - config.size - config.spacing;

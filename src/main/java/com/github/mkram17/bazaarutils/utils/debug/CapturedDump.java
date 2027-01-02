@@ -7,19 +7,20 @@ import com.google.common.base.CharMatcher;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.nio.file.Path;
 
 /** Metadata descriptor for disk-captured debug dumps, JSON snapshots, and error reports. */
+@NullMarked
 public record CapturedDump(
-        @NotNull String id,
-        @NotNull Kind kind,
-        @NotNull DiagnosticKey sourceKey,
-        @NotNull String summary,
+        String id,
+        Kind kind,
+        DiagnosticKey sourceKey,
+        String summary,
         long capturedAtMs,
         int charCount,
-        @NotNull Path filePath
+        Path filePath
 ) implements OffHeapFolderStorage.Entry {
     private static final int MAX_SUMMARY_LENGTH = 60;
 
@@ -33,15 +34,15 @@ public record CapturedDump(
     }
 
     @Override
-    public @NotNull FileIO.Format format() {
+    public FileIO.Format format() {
         return kind.format();
     }
 
-    public @NotNull Component suggestionTooltip(long nowMs) {
+    public Component suggestionTooltip(long nowMs) {
         return kind.suggestionTooltip(this, nowMs);
     }
 
-    private static @NotNull String normalizeSummary(@NotNull String raw) {
+    private static String normalizeSummary(String raw) {
         String singleLine = CharMatcher.whitespace().collapseFrom(raw.trim(), ' ');
         if (singleLine.length() <= MAX_SUMMARY_LENGTH) {
             return singleLine;
@@ -61,16 +62,16 @@ public record CapturedDump(
         SNAPSHOT("snapshot", FileIO.Format.JSON, ChatFormatting.AQUA, Tier.SESSION),
         ERROR("error", FileIO.Format.MARKDOWN, ChatFormatting.RED, Tier.PERSISTENT);
 
-        private final @NotNull String label;
-        private final @NotNull FileIO.Format format;
-        private final @NotNull ChatFormatting chatColor;
-        private final @NotNull Tier tier;
+        private final String label;
+        private final FileIO.Format format;
+        private final ChatFormatting chatColor;
+        private final Tier tier;
 
         Kind(
-                @NotNull String label,
-                @NotNull FileIO.Format format,
-                @NotNull ChatFormatting chatColor,
-                @NotNull Tier tier
+                String label,
+                FileIO.Format format,
+                ChatFormatting chatColor,
+                Tier tier
         ) {
             this.label = label;
             this.format = format;
@@ -78,28 +79,28 @@ public record CapturedDump(
             this.tier = tier;
         }
 
-        public @NotNull String label() {
+        public String label() {
             return label;
         }
 
         @Override
-        public @NotNull String getSerializedName() {
+        public String getSerializedName() {
             return label;
         }
 
-        public @NotNull FileIO.Format format() {
+        public FileIO.Format format() {
             return format;
         }
 
-        public @NotNull String extension() {
+        public String extension() {
             return format.extension();
         }
 
-        public @NotNull ChatFormatting chatColor() {
+        public ChatFormatting chatColor() {
             return chatColor;
         }
 
-        public @NotNull Tier tier() {
+        public Tier tier() {
             return tier;
         }
 
@@ -107,12 +108,13 @@ public record CapturedDump(
             return tier == Tier.PERSISTENT;
         }
 
-        public @NotNull Path resolvePath(@NotNull Path directory, @NotNull String id) {
+        public Path resolvePath(Path directory, String id) {
             return format.resolve(directory, id);
         }
 
-        public @NotNull Component suggestionTooltip(@NotNull CapturedDump entry, long nowMs) {
+        public Component suggestionTooltip(CapturedDump entry, long nowMs) {
             String age = TimeUtil.formatAge(nowMs, entry.capturedAtMs());
+
             return Component.literal("[%s] %s — %s (%s, %,d chars)".formatted(
                     label, entry.sourceKey().describe(), entry.summary(), age, entry.charCount()
             )).withStyle(chatColor);

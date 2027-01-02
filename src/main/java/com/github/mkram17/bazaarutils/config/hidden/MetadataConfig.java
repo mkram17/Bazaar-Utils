@@ -3,7 +3,9 @@ package com.github.mkram17.bazaarutils.config.hidden;
 import com.teamresourceful.resourcefulconfig.api.annotations.Category;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @Category("metadata_config")
 @ConfigOption.Hidden
 public final class MetadataConfig {

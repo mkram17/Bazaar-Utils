@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Locale;
 
@@ -12,9 +12,10 @@ import java.util.Locale;
  * Immutable value implementation of {@link SoundHolder}, useful for static defaults
  * or features that need multiple distinct sounds without implementing {@link SoundHolder} directly.
  */
+@NullMarked
 public record SoundCue(
-        @NotNull SoundRef sound,
-        @NotNull AudioSource source,
+        SoundRef sound,
+        AudioSource source,
         float volume,
         float pitch
 ) implements SoundHolder, Describable {
@@ -24,23 +25,23 @@ public record SoundCue(
         pitch = Float.isFinite(pitch) ? Math.max(0.0f, pitch) : DEFAULT_PITCH;
     }
 
-    public static @NotNull SoundCue of(@NotNull SoundRef sound, @NotNull AudioSource source, float volume, float pitch) {
+    public static SoundCue of(SoundRef sound, AudioSource source, float volume, float pitch) {
         return new SoundCue(sound, source, volume, pitch);
     }
 
-    public static @NotNull SoundCue ui(@NotNull SoundEvent event, float volume) {
+    public static SoundCue ui(SoundEvent event, float volume) {
         return new SoundCue(SoundRef.of(event), AudioSource.UI, volume, DEFAULT_PITCH);
     }
 
-    public static @NotNull SoundCue ui(@NotNull Holder<SoundEvent> holder, float volume) {
+    public static SoundCue ui(Holder<SoundEvent> holder, float volume) {
         return new SoundCue(SoundRef.of(holder), AudioSource.UI, volume, DEFAULT_PITCH);
     }
 
-    public static @NotNull SoundCue ui(@NotNull Identifier id, float volume, float pitch) {
+    public static SoundCue ui(Identifier id, float volume, float pitch) {
         return new SoundCue(SoundRef.of(id), AudioSource.UI, volume, pitch);
     }
 
-    public static @NotNull SoundCue silent() {
+    public static SoundCue silent() {
         return new SoundCue(SoundRef.silent(), DEFAULT_SOURCE, 0.0f, DEFAULT_PITCH);
     }
 

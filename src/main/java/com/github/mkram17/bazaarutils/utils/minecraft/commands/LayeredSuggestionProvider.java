@@ -6,7 +6,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,16 +15,17 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Composes multiple {@link SuggestionProvider}s into a single merged suggestion response.
  */
+@NullMarked
 public final class LayeredSuggestionProvider implements CommandSuggestionProvider {
     private final List<SuggestionProvider<FabricClientCommandSource>> providers;
 
-    private LayeredSuggestionProvider(@NotNull List<SuggestionProvider<FabricClientCommandSource>> providers) {
+    private LayeredSuggestionProvider(List<SuggestionProvider<FabricClientCommandSource>> providers) {
         this.providers = List.copyOf(providers);
     }
 
     @SafeVarargs
-    public static @NotNull LayeredSuggestionProvider of(
-            @NotNull SuggestionProvider<FabricClientCommandSource>... providers
+    public static LayeredSuggestionProvider of(
+            SuggestionProvider<FabricClientCommandSource>... providers
     ) {
         return new LayeredSuggestionProvider(List.of(providers));
     }

@@ -26,8 +26,8 @@ import lombok.Getter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.profile.currency.CurrencyAPI;
 
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
@@ -38,16 +38,17 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
+@NullMarked
 public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> extends InputHelper<T> {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SignInputHelper.class);
 
     @Getter
-    protected final transient @NotNull SignTriggerLayout layout;
+    protected final transient SignTriggerLayout layout;
 
     @Nullable
     private transient WorkingValue workingValue;
 
-    protected SignInputHelper(@NotNull String name, @NotNull SignTriggerLayout layout) {
+    protected SignInputHelper(String name, SignTriggerLayout layout) {
         super(name);
         this.layout = layout;
     }
@@ -58,7 +59,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
     }
 
     @Override
-    protected void handleAction(T state, @NotNull ContainerAction action, Runnable resetState) {
+    protected void handleAction(T state, ContainerAction action, Runnable resetState) {
         Optional<ResolvedInput> input = getWorkingValue(state).get();
 
         // Opening a sign we have nothing to type into it just strands the player on it.
@@ -76,13 +77,13 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
         });
     }
 
-    protected abstract Optional<ResolvedInput> resolveInput(@NotNull T state);
+    protected abstract Optional<ResolvedInput> resolveInput(T state);
 
     /**
      * Returns the live {@link WorkingValue} for this container load, rebuilding whenever
      * {@code state} changes across container reloads.
      */
-    protected @NotNull WorkingValue getWorkingValue(@NotNull T state) {
+    protected WorkingValue getWorkingValue(T state) {
         if (workingValue == null || workingValue.state != state) {
             workingValue = createWorkingValue(state);
         }
@@ -95,7 +96,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
      * The default implementation returns a plain {@link WorkingValue} backed by
      * {@link #resolveInput}.
      */
-    protected @NotNull WorkingValue createWorkingValue(@NotNull T state) {
+    protected WorkingValue createWorkingValue(T state) {
         return new WorkingValue(state);
     }
 
@@ -103,18 +104,18 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
      * The working value as the button's stack-size overlay, or blank while it cannot be resolved —
      * a button showing nothing reads better than one showing a placeholder that isn't a real amount.
      */
-    protected @NotNull String formatWorkingValue(@NotNull T state) {
+    protected String formatWorkingValue(T state) {
         return getWorkingValue(state).get().map(ResolvedInput::format).orElse("");
     }
 
     public interface SignInputState {
-        @NotNull ItemInfo inputSign();
+        ItemInfo inputSign();
     }
 
     public sealed interface ResolvedInput permits ResolvedInput.Value, ResolvedInput.ItemSearch {
         String format();
 
-        record Value(@NotNull Number amount) implements ResolvedInput {
+        record Value(Number amount) implements ResolvedInput {
             @Override
             public String format() {
                 double d = amount.doubleValue();
@@ -129,7 +130,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
             }
         }
 
-        record ItemSearch(@NotNull String searchTerm) implements ResolvedInput {
+        record ItemSearch(String searchTerm) implements ResolvedInput {
             @Override
             public String format() {
                 return searchTerm;
@@ -151,7 +152,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
         @Nullable
         private ResolvedInput resolved;
 
-        WorkingValue(@NotNull T state) {
+        WorkingValue(T state) {
             this.state = state;
         }
 
@@ -163,7 +164,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
     }
 
     public abstract static class TransactionAmount extends SignInputHelper<TransactionAmount.TransactionState> {
-        protected TransactionAmount(@NotNull String name, @NotNull SignTriggerLayout layout) {
+        protected TransactionAmount(String name, SignTriggerLayout layout) {
             super(name, layout);
         }
 
@@ -215,27 +216,27 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
         /** The prospect with which to resolve the output value. */
         protected abstract AmountStrategy getAmountStrategy();
 
-        protected abstract int computeFixedValue(@NotNull TransactionState state);
+        protected abstract int computeFixedValue(TransactionState state);
 
-        protected abstract OptionalInt computeMaxValue(@NotNull TransactionState state);
+        protected abstract OptionalInt computeMaxValue(TransactionState state);
 
         public enum AmountStrategy implements TranslatableEnum {
             FIXED,
             MAX;
 
             @Override
-            public @NotNull String translationPrefix() {
+            public String translationPrefix() {
                 return "bazaarutils.bazaar.amount_strategy";
             }
         }
 
         public record TransactionState(
-                @NotNull Double purse,
-                @NotNull ProductInfo productInfo,
-                @NotNull ItemInfo productItem,
-                @NotNull ItemInfo inputSign,
-                @NotNull Inventory playerInventory,
-                @NotNull ScreenContext context
+                Double purse,
+                ProductInfo productInfo,
+                ItemInfo productItem,
+                ItemInfo inputSign,
+                Inventory playerInventory,
+                ScreenContext context
         ) implements SignInputState {}
 
         public static final class WhenFixedStrategy extends MethodEquals<TransactionAmount, AmountStrategy> {
@@ -246,7 +247,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
     }
 
     public abstract static class TransactionCost extends SignInputHelper<TransactionCost.TransactionState> {
-        protected TransactionCost(@NotNull String name, @NotNull SignTriggerLayout layout) {
+        protected TransactionCost(String name, SignTriggerLayout layout) {
             super(name, layout);
         }
 
@@ -317,17 +318,17 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
          */
         protected abstract double getEmptyMarketPrice();
 
-        protected @NotNull Optional<ProductInfo> getItemProductInfo() {
+        protected Optional<ProductInfo> getItemProductInfo() {
             return ScreenManager.getInstance()
                     .findBack(BazaarScreenType.PRODUCT_PAGE)
                     .flatMap(ProductLayouts.Page::displayProduct);
         }
 
         public record TransactionState(
-                @NotNull ProfileKey key,
-                @NotNull ProductInfo productInfo,
-                @NotNull ItemInfo inputSign,
-                @NotNull ScreenContext context
+                ProfileKey key,
+                ProductInfo productInfo,
+                ItemInfo inputSign,
+                ScreenContext context
         ) implements SignInputState {}
 
         public static final class WhenCompetitivePosition extends MethodEquals<TransactionCost, PricingPosition> {
@@ -349,7 +350,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
     }
 
     public abstract static class TransactionFlip extends TransactionCost {
-        protected TransactionFlip(@NotNull String name, @NotNull SignTriggerLayout layout) {
+        protected TransactionFlip(String name, SignTriggerLayout layout) {
             super(name, layout);
         }
 

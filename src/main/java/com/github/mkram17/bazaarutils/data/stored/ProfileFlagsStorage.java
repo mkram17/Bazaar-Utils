@@ -11,10 +11,10 @@ import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
-import org.jetbrains.annotations.NotNull;
 import tech.thatgravyboat.skyblockapi.api.profile.profile.ProfileAPI;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
@@ -22,6 +22,7 @@ import java.util.Optional;
  * Every small, standalone per-(player, profile) fact the mod tracks that isn't a
  * growing collection, bundled into one file rather than one file per flag.
  */
+@NullMarked
 public final class ProfileFlagsStorage {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ProfileFlagsStorage.class);
 
@@ -39,12 +40,12 @@ public final class ProfileFlagsStorage {
     // ── Public API ────────────────────────────────────────────────────────────
 
     /** Returns this profile's cached flags without triggering disk I/O, if already loaded. */
-    public static @NotNull Optional<Data> peek(@NotNull ProfileKey key) {
+    public static Optional<Data> peek(ProfileKey key) {
         return STORAGE.peek(key.toIdentity());
     }
 
     /** Returns this profile's current flags. */
-    public static @NotNull Data get(@NotNull ProfileKey key) {
+    public static Data get(ProfileKey key) {
         return STORAGE.get(key.toIdentity());
     }
 
@@ -57,7 +58,7 @@ public final class ProfileFlagsStorage {
      * for the active profile, so any other profile falls back to whatever was
      * last persisted for it.
      */
-    public static boolean isKnownCoop(@NotNull ProfileKey key) {
+    public static boolean isKnownCoop(ProfileKey key) {
         Boolean override = FORCE_COOP.get();
         if (override != null) return override;
 
@@ -70,7 +71,7 @@ public final class ProfileFlagsStorage {
     }
 
     /** Returns the effective {@link PlayerAccountUpgrades.BazaarFlipper} tier for {@code key}, applying dev overrides if active. */
-    public static @NotNull PlayerAccountUpgrades.BazaarFlipper effectiveBazaarFlipperTier(@NotNull ProfileKey key) {
+    public static PlayerAccountUpgrades.BazaarFlipper effectiveBazaarFlipperTier(ProfileKey key) {
         PlayerAccountUpgrades.BazaarFlipper override = FORCE_FLIPPER_TIER.get();
         return override != null ? override : get(key).bazaarFlipperTier();
     }
@@ -79,7 +80,7 @@ public final class ProfileFlagsStorage {
      * Non-blocking counterpart to {@link #effectiveBazaarFlipperTier(ProfileKey)} for diagnostics:
      * returns any active override or the currently cached tier without triggering disk I/O.
      */
-    public static @NotNull Optional<PlayerAccountUpgrades.BazaarFlipper> peekEffectiveBazaarFlipperTier(@NotNull ProfileKey key) {
+    public static Optional<PlayerAccountUpgrades.BazaarFlipper> peekEffectiveBazaarFlipperTier(ProfileKey key) {
         PlayerAccountUpgrades.BazaarFlipper override = FORCE_FLIPPER_TIER.get();
         if (override != null) return Optional.of(override);
 
@@ -87,7 +88,7 @@ public final class ProfileFlagsStorage {
     }
 
     /** Records this profile as coop. A no-op (does not mark dirty) once already recorded. */
-    public static void markObservedCoop(@NotNull ProfileKey key) {
+    public static void markObservedCoop(ProfileKey key) {
         if (STORAGE.replaceIfChanged(key.toIdentity(),
                 current -> current.isCoop() ? current : new Data(true, current.bazaarFlipperTier()))) {
             LOG.info("[{}] Profile marked as co-op", key.profileName());
@@ -95,7 +96,7 @@ public final class ProfileFlagsStorage {
     }
 
     /** Records this profile's currently observed {@code BazaarFlipper} tier. A no-op if unchanged. */
-    public static void markBazaarFlipperTier(@NotNull ProfileKey key, @NotNull PlayerAccountUpgrades.BazaarFlipper tier) {
+    public static void markBazaarFlipperTier(ProfileKey key, PlayerAccountUpgrades.BazaarFlipper tier) {
         STORAGE.replaceIfChanged(key.toIdentity(),
                 current -> current.bazaarFlipperTier() == tier ? current : new Data(current.isCoop(), tier));
     }
@@ -115,7 +116,7 @@ public final class ProfileFlagsStorage {
             PlayerAccountUpgrades.BazaarFlipper.class
     );
 
-    public static final @NotNull DebugDumpTopic TOPIC =
+    public static final DebugDumpTopic TOPIC =
             DebugDumpTopic.of("data/profile", "Profile");
 
     @DebugDump
@@ -165,7 +166,7 @@ public final class ProfileFlagsStorage {
      * {@code bazaarFlipperTier} can move to any observed tier — see {@link #markBazaarFlipperTier}.
      */
     @GenerateCodec
-    public record Data(boolean isCoop, @DefaultEnum("NOT_UPGRADED") @NotNull PlayerAccountUpgrades.BazaarFlipper bazaarFlipperTier) {
+    public record Data(boolean isCoop, @DefaultEnum("NOT_UPGRADED") PlayerAccountUpgrades.BazaarFlipper bazaarFlipperTier) {
         public static final Data DEFAULT = new Data(false, PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED);
     }
 }

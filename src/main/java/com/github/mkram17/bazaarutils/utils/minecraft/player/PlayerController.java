@@ -18,12 +18,13 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.function.Supplier;
 
+@NullMarked
 public final class PlayerController {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(PlayerController.class);
 
@@ -34,7 +35,7 @@ public final class PlayerController {
 
     private PlayerController() {}
 
-    public static void runCommand(@NotNull String command) {
+    public static void runCommand(String command) {
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
 
@@ -46,7 +47,7 @@ public final class PlayerController {
         });
     }
 
-    public static void showToast(@NotNull ToastHolder holder) {
+    public static void showToast(ToastHolder holder) {
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
 
@@ -86,7 +87,7 @@ public final class PlayerController {
         }
     }
 
-    public static void dismissToast(@NotNull Object token) {
+    public static void dismissToast(Object token) {
         if (token == Toast.NO_TOKEN) return;
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
@@ -109,7 +110,7 @@ public final class PlayerController {
         }
     }
 
-    public static boolean isToastActive(@NotNull Object token) {
+    public static boolean isToastActive(Object token) {
         if (token == Toast.NO_TOKEN) return false;
         Minecraft client = Minecraft.getInstance();
         if (client == null || !client.isSameThread() || client.gui == null) return false;
@@ -119,12 +120,12 @@ public final class PlayerController {
         return active != null && active.isActive();
     }
 
-    private static @Nullable Object extractToken(@NotNull ToastHolder holder) {
+    private static @Nullable Object extractToken(ToastHolder holder) {
         Object token = holder.getToken().orElse(null);
         return (token == null || token == Toast.NO_TOKEN) ? null : token;
     }
 
-    public static void playSound(@NotNull SoundHolder holder) {
+    public static void playSound(SoundHolder holder) {
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
 
@@ -133,23 +134,23 @@ public final class PlayerController {
         ));
     }
 
-    public static void playSound(@NotNull SoundEvent sound, float volume) {
+    public static void playSound(SoundEvent sound, float volume) {
         playSound(sound.location(), volume, DEFAULT_PITCH, AudioSource.AMBIENT);
     }
 
-    public static void playSound(@NotNull Holder<SoundEvent> soundEntry, float volume) {
+    public static void playSound(Holder<SoundEvent> soundEntry, float volume) {
         playSound(soundEntry.value().location(), volume, DEFAULT_PITCH, AudioSource.AMBIENT);
     }
 
-    public static void playSound(@NotNull SoundEvent sound, float volume, float pitch, @NotNull AudioSource source) {
+    public static void playSound(SoundEvent sound, float volume, float pitch, AudioSource source) {
         playSound(sound.location(), volume, pitch, source);
     }
 
-    public static void playSound(@NotNull Holder<SoundEvent> soundEntry, float volume, float pitch, @NotNull AudioSource source) {
+    public static void playSound(Holder<SoundEvent> soundEntry, float volume, float pitch, AudioSource source) {
         playSound(soundEntry.value().location(), volume, pitch, source);
     }
 
-    public static void playSound(@NotNull Identifier soundId, float volume, float pitch, @NotNull AudioSource source) {
+    public static void playSound(Identifier soundId, float volume, float pitch, AudioSource source) {
         boolean requiresWorld = source != AudioSource.UI;
         playSoundWithRetry(
                 requiresWorld ? "sound-unavailable" : "ui-sound-unavailable",
@@ -169,10 +170,10 @@ public final class PlayerController {
      * callers can query {@link #isSoundActive(SoundInstance)} or cancel it via {@link #stopSound(SoundInstance)}.
      */
     public static @Nullable SoundInstance playSoundPreview(
-            @NotNull Identifier soundId,
+            Identifier soundId,
             float volume,
             float pitch,
-            @NotNull AudioSource source
+            AudioSource source
     ) {
         Minecraft client = Minecraft.getInstance();
         if (client == null) return null;
@@ -204,9 +205,9 @@ public final class PlayerController {
         return client != null && client.getSoundManager() != null && client.getSoundManager().isActive(instance);
     }
 
-    private static @NotNull SimpleSoundInstance createLocalInstance(
-            @NotNull Identifier soundId,
-            @NotNull AudioSource source,
+    private static SimpleSoundInstance createLocalInstance(
+            Identifier soundId,
+            AudioSource source,
             float volume,
             float pitch
     ) {
@@ -227,13 +228,13 @@ public final class PlayerController {
     }
 
     private static void playSoundWithRetry(
-            @NotNull String throttleKey,
-            @NotNull Identifier soundId,
-            @NotNull AudioSource source,
+            String throttleKey,
+            Identifier soundId,
+            AudioSource source,
             float volume,
             float pitch,
             boolean requiresWorld,
-            @NotNull Supplier<SimpleSoundInstance> instanceFactory,
+            Supplier<SimpleSoundInstance> instanceFactory,
             int attempt
     ) {
         Minecraft client = Minecraft.getInstance();
@@ -266,7 +267,7 @@ public final class PlayerController {
     private static final class PreviewSoundInstance extends AbstractSoundInstance implements TickableSoundInstance {
         private boolean stopped;
 
-        PreviewSoundInstance(@NotNull Identifier soundId, @NotNull AudioSource source, float volume, float pitch) {
+        PreviewSoundInstance(Identifier soundId, AudioSource source, float volume, float pitch) {
             super(soundId, source.vanilla(), SoundInstance.createUnseededRandom());
             this.volume = volume;
             this.pitch = pitch;

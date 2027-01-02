@@ -16,8 +16,8 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -36,6 +36,7 @@ import java.util.UUID;
  * sources apply identical {@link com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage}
  * and {@link com.github.mkram17.bazaarutils.data.bazaar.book.ProductData} mutations.
  */
+@NullMarked
 public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> extends Describable
         permits OrderRequest.Place, OrderRequest.Targeted {
 
@@ -55,9 +56,9 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
     sealed interface Targeted<O extends BazaarDataOrigin.OrderAction> extends OrderRequest<O>
             permits Claim, Cancel, Flip {
 
-        @NotNull Order target();
+        Order target();
 
-        boolean isTargetValid(@NotNull Order live);
+        boolean isTargetValid(Order live);
 
         @Override
         default String productId() {
@@ -65,7 +66,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         }
 
         /** Finds the live order in {@code storage} matching {@link #target()}'s ID if still valid for this request. */
-        default @NotNull Optional<Order> resolveTarget(@NotNull List<Order> storage) {
+        default Optional<Order> resolveTarget(List<Order> storage) {
             return Order.findById(storage, target().id()).filter(this::isTargetValid);
         }
     }
@@ -76,12 +77,12 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
 
         private final String label;
 
-        CancelHint(@NotNull String label) {
+        CancelHint(String label) {
             this.label = label;
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return label;
         }
     }
@@ -91,12 +92,12 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
 
         private final String label;
 
-        ClaimHint(@NotNull String label) {
+        ClaimHint(String label) {
             this.label = label;
         }
 
         @Override
-        public @NotNull String describe() {
+        public String describe() {
             return label;
         }
     }
@@ -118,7 +119,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
      * {@code true} when {@code this} and {@code other} represent the same in-flight user action
      * (e.g. spam-clicking the same confirm, cancel, claim, or flip control before settlement).
      */
-    default boolean sameSubject(@NotNull OrderRequest<?> other) {
+    default boolean sameSubject(OrderRequest<?> other) {
         if (this.expectsRejection() != other.expectsRejection()) return false;
 
         return switch (this) {
@@ -132,12 +133,12 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         };
     }
 
-    default @NotNull String shortId() {
+    default String shortId() {
         return id().toString().substring(0, 8);
     }
 
     @Override
-    default @NotNull String describe() {
+    default String describe() {
         return switch (this) {
             case Place place -> "Place[%s]".formatted(place.confirmation().describe());
             case Claim claim -> "Claim[#%s %s %s%s projected=%s%s]".formatted(
@@ -162,14 +163,14 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
 
     /** Request to place a new buy order or sell offer (carrying either a valid or UI-rejected draft). */
     record Place(
-            @NotNull UUID id,
+            UUID id,
             long timestamp,
-            @NotNull TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation
+            TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation
     ) implements OrderRequest<BazaarDataOrigin.OrderPlaced> {
         /** Debounce window preventing confirm-button spam clicks without dropping rapid repeat orders. */
         public static final long DEDUP_WINDOW_MS = 500L;
 
-        public Place(@NotNull UUID id, long timestamp, @NotNull OrderInfo info) {
+        public Place(UUID id, long timestamp, OrderInfo info) {
             this(id, timestamp, new TransactionConfirmationParser.ParsedConfirmation.Valid(info));
         }
 
@@ -178,15 +179,15 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             return Objects.requireNonNullElse(confirmation.productId(), confirmation.name());
         }
 
-        public @NotNull TransactionType.Side side() {
+        public TransactionType.Side side() {
             return confirmation.side();
         }
 
-        public @NotNull Optional<OrderInfo> orderInfo() {
+        public Optional<OrderInfo> orderInfo() {
             return confirmation.orderInfo();
         }
 
-        public @NotNull Optional<OrderInfo> validInfo() {
+        public Optional<OrderInfo> validInfo() {
             return confirmation.validInfo();
         }
 
@@ -201,7 +202,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         }
 
         /** Matches this placement request against observed product, side, and volume. */
-        public boolean matches(@NotNull String productId, @NotNull TransactionType transaction, int volume) {
+        public boolean matches(String productId, TransactionType transaction, int volume) {
             if (expectsRejection()) return false;
 
             var info = orderInfo().orElse(null);
@@ -217,15 +218,15 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
          * immediate crossed fill against the opposite book side and composing the matching
          * resting + walk book mutations.
          */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull OrderDelta.Place<O> compose(
-                @NotNull String productId,
-                @NotNull TransactionType transaction,
-                @NotNull PriceInfo price,
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Place<O> compose(
+                String productId,
+                TransactionType transaction,
+                PriceInfo price,
                 int volume,
-                @NotNull O origin,
+                O origin,
                 @Nullable ProductData book,
-                @NotNull List<Order> storage,
-                @NotNull OrderAttribution attribution) {
+                List<Order> storage,
+                OrderAttribution attribution) {
             var type = transaction.getPriceType();
             var oppositeType = type.opposite();
             boolean knownPrice = !(price instanceof PriceInfo.Unknown);
@@ -265,7 +266,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         }
 
         /** Screen-side composer for an observed newly placed order matching a pending placement request. */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull OrderDelta.Place<O> compose(@NotNull Order placedOrder) {
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Place<O> compose(Order placedOrder) {
             if (!placedOrder.hasKnownPrice()) {
                 return new OrderDelta.Place<>(placedOrder, BookMutation.none());
             }
@@ -280,14 +281,14 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
 
     /** Request to claim filled items or coins from an existing order. */
     record Claim(
-            @NotNull UUID id,
+            UUID id,
             long timestamp,
-            @NotNull Order target,
-            @NotNull OptionalInt projectedClaim,
-            @NotNull ClaimDestination destination,
+            Order target,
+            OptionalInt projectedClaim,
+            ClaimDestination destination,
             @Nullable ClaimHint rejectionHint
     ) implements Targeted<BazaarDataOrigin.OrderClaimed> {
-        public Claim(@NotNull UUID id, long timestamp, @NotNull Order target, @NotNull OptionalInt projectedClaim) {
+        public Claim(UUID id, long timestamp, Order target, OptionalInt projectedClaim) {
             this(id, timestamp, target, projectedClaim, ClaimDestination.INVENTORY, null);
         }
 
@@ -297,7 +298,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         }
 
         @Override
-        public boolean isTargetValid(@NotNull Order live) {
+        public boolean isTargetValid(Order live) {
             return live.isActionable();
         }
 
@@ -308,9 +309,9 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
 
         /** Matches this claim request against observed product, side, price, and claimed volume capacity. */
         public boolean matches(
-                @NotNull String productId,
-                @NotNull TransactionType transaction,
-                @NotNull PriceInfo price,
+                String productId,
+                TransactionType transaction,
+                PriceInfo price,
                 int volume) {
             if (expectsRejection()) return false;
 
@@ -321,7 +322,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         }
 
         /** {@code true} when this claim's projected capacity covers all unclaimed fill on {@code liveTarget}. */
-        public boolean covers(@NotNull Order liveTarget) {
+        public boolean covers(Order liveTarget) {
             return projectedClaim.isEmpty() || projectedClaim.getAsInt() >= liveTarget.unclaimedFilled();
         }
 
@@ -330,10 +331,10 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
          * {@code liveTarget}. If the claim reveals fill volume not yet recorded, advances
          * fill first and attaches a {@link BookMutation#filled} decrement when still open.
          */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull OrderDelta.Update<O> compose(
-                @NotNull Order liveTarget,
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Update<O> compose(
+                Order liveTarget,
                 int claimedVolume,
-                @NotNull O origin) {
+                O origin) {
             int targetClaimed = (int) Math.min(liveTarget.originalAmount(), (long) liveTarget.claimedAmount() + claimedVolume);
             int fillGap = Math.max(0, targetClaimed - liveTarget.filledAmount());
 
@@ -356,12 +357,12 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
 
     /** Request to cancel an existing order with unfilled remainder (or UI-rejected filled cancel click). */
     record Cancel(
-            @NotNull UUID id,
+            UUID id,
             long timestamp,
-            @NotNull Order target,
+            Order target,
             @Nullable CancelHint rejectionHint
     ) implements Targeted<BazaarDataOrigin.OrderCancelled> {
-        public Cancel(@NotNull UUID id, long timestamp, @NotNull Order target) {
+        public Cancel(UUID id, long timestamp, Order target) {
             this(id, timestamp, target, null);
         }
 
@@ -370,7 +371,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             return rejectionHint != null;
         }
         @Override
-        public boolean isTargetValid(@NotNull Order live) {
+        public boolean isTargetValid(Order live) {
             return live.isCancellable();
         }
 
@@ -382,8 +383,8 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         /** Matches this cancel request against optional product, side, and refunded amount. */
         public boolean matches(
                 @Nullable String productId,
-                @NotNull TransactionType transaction,
-                @NotNull OrderRefund refunded) {
+                TransactionType transaction,
+                OrderRefund refunded) {
             if (expectsRejection()) return false;
 
             return OrderMatcher.matchesCancelRefund(target, productId, transaction.getSide(), refunded);
@@ -394,16 +395,16 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
          * any unclaimed fill first and withdrawing {@code unfilledAmount()} from the book
          * only when {@code liveTarget.isOpen()}.
          */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull OrderDelta.Evict<O> compose(
-                @NotNull Order liveTarget,
-                @NotNull O origin) {
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Evict<O> compose(
+                Order liveTarget,
+                O origin) {
             return compose(liveTarget, origin, null);
         }
 
         /** Refund-aware overload using {@link OrderRefund#unitsFor(Order)} when available. */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull OrderDelta.Evict<O> compose(
-                @NotNull Order liveTarget,
-                @NotNull O origin,
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Evict<O> compose(
+                Order liveTarget,
+                O origin,
                 @Nullable OrderRefund refunded) {
             Order settled = liveTarget.unclaimedFilled() > 0
                     ? liveTarget.withClaim(liveTarget.unclaimedFilled(), origin)
@@ -424,16 +425,16 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
 
     /** Request to flip a filled buy order into a new sell offer using {@code priceInput}. */
     record Flip(
-            @NotNull UUID id,
+            UUID id,
             long timestamp,
-            @NotNull Order target,
-            @NotNull TransactionConfirmationParser.ParsedFlipPrice.Submitted priceInput
+            Order target,
+            TransactionConfirmationParser.ParsedFlipPrice.Submitted priceInput
     ) implements Targeted<BazaarDataOrigin.OrderFlipped> {
-        public Flip(@NotNull UUID id, long timestamp, @NotNull Order target, double sellPrice) {
+        public Flip(UUID id, long timestamp, Order target, double sellPrice) {
             this(id, timestamp, target, new TransactionConfirmationParser.ParsedFlipPrice.Valid(sellPrice));
         }
 
-        public @NotNull OptionalDouble validSellPrice() {
+        public OptionalDouble validSellPrice() {
             return priceInput.validPrice();
         }
 
@@ -442,7 +443,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             return priceInput.expectsRejection();
         }
         @Override
-        public boolean isTargetValid(@NotNull Order live) {
+        public boolean isTargetValid(Order live) {
             return live.isFlippable();
         }
 
@@ -452,7 +453,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         }
 
         /** Matches this flip request against observed product and flipped volume within truncation bounds. */
-        public boolean matches(@NotNull String productId, int flipVolume) {
+        public boolean matches(String productId, int flipVolume) {
             if (expectsRejection()) return false;
 
             return target().productId().equals(productId)
@@ -460,7 +461,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         }
 
         /** Simulates immediate crossed volume against resting bids for a flipped sell offer. */
-        public static long simulateCrossed(@Nullable ProductData book, @NotNull PriceInfo sellPrice, int flipVolume) {
+        public static long simulateCrossed(@Nullable ProductData book, PriceInfo sellPrice, int flipVolume) {
             if (book == null || sellPrice instanceof PriceInfo.Unknown) return 0L;
 
             return BazaarDataQuery.of(book)
@@ -474,13 +475,13 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
          * sort past {@link OrdersPageGrid#MAX_SIDE_CAPACITY}, clamping its slot off-screen
          * even if untracked co-op offers caused {@code activeOrders} to undercount visible sells.
          */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull OrderDelta.Swap<O> composeOffScreen(
-                @NotNull Order liveBuy,
-                @NotNull PriceInfo sellPrice,
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Swap<O> composeOffScreen(
+                Order liveBuy,
+                PriceInfo sellPrice,
                 long crossed,
-                @NotNull O origin,
-                @NotNull List<Order> activeOrders,
-                @NotNull OrderAttribution attribution) {
+                O origin,
+                List<Order> activeOrders,
+                OrderAttribution attribution) {
             int flipVolume = liveBuy.unclaimedFilled();
             OrderStatus initialStatus = OrderStatus.FillState.of((int) crossed, flipVolume, origin.timestamp());
 
@@ -499,14 +500,14 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
          * reported by Hypixel and {@code sellPrice}, then delegates to
          * {@link #compose(Order, Order, BazaarDataOrigin.UserPositionEvent)}.
          */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull OrderDelta.Swap<O> compose(
-                @NotNull Order liveBuy,
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Swap<O> compose(
+                Order liveBuy,
                 int flipVolume,
-                @NotNull PriceInfo sellPrice,
-                @NotNull O origin,
+                PriceInfo sellPrice,
+                O origin,
                 @Nullable ProductData book,
-                @NotNull List<Order> storage,
-                @NotNull OrderAttribution attribution) {
+                List<Order> storage,
+                OrderAttribution attribution) {
             long crossed = simulateCrossed(book, sellPrice, flipVolume);
             OrderStatus initialStatus = OrderStatus.FillState.of((int) crossed, flipVolume, origin.timestamp());
 
@@ -517,15 +518,15 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             return compose(liveBuy, buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution), origin);
         }
 
-        private static @NotNull Order buildNewSell(
-                @NotNull Order liveBuy,
+        private static Order buildNewSell(
+                Order liveBuy,
                 int flipVolume,
-                @NotNull PriceInfo sellPrice,
+                PriceInfo sellPrice,
                 long crossed,
-                @NotNull OrderStatus initialStatus,
-                @NotNull OrderSlotPosition slotPosition,
-                @NotNull BazaarDataOrigin.UserPositionEvent origin,
-                @NotNull OrderAttribution attribution) {
+                OrderStatus initialStatus,
+                OrderSlotPosition slotPosition,
+                BazaarDataOrigin.UserPositionEvent origin,
+                OrderAttribution attribution) {
             OrderProgress initialProgress = OrderProgress.predicted((int) crossed);
             long expiresAt = origin.timestamp() + Order.ORDER_EXPIRY_MS;
 
@@ -548,10 +549,10 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
          * Screen-side composer: claims {@code liveBuy} in full and composes the resting
          * ask + crossed-bid book mutations for {@code newSell}.
          */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> @NotNull OrderDelta.Swap<O> compose(
-                @NotNull Order liveBuy,
-                @NotNull Order newSell,
-                @NotNull O origin) {
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Swap<O> compose(
+                Order liveBuy,
+                Order newSell,
+                O origin) {
             var claimedBuy = liveBuy.withClaim(liveBuy.unclaimedFilled(), origin);
 
             BookMutation<O> mutation = newSell.hasKnownPrice()

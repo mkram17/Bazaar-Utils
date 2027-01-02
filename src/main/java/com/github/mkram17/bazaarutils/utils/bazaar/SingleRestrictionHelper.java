@@ -14,12 +14,13 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
 
+@NullMarked
 public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.RestrictionState> extends RestrictionHelper<T> {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SingleRestrictionHelper.class);
 
@@ -27,7 +28,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
     private transient int clicks = 0;
     private transient boolean isRestricted = true;
 
-    public SingleRestrictionHelper(@NotNull String name) {
+    public SingleRestrictionHelper(String name) {
         super(name);
     }
 
@@ -60,7 +61,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
     }
 
     @Override
-    protected Result handleSlotClicked(@NotNull ContainerActionEvent.Pre event) {
+    protected Result handleSlotClicked(ContainerActionEvent.Pre event) {
         Slot slot = event.getSlot();
         if (slot == null) return Result.UNMODIFIED;
 
@@ -135,7 +136,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
         return safetyClicksPatch(getClicksOverride() - getClicks());
     }
 
-    protected @NotNull String getMessage(@NotNull T state) {
+    protected String getMessage(T state) {
         return formatMessage(state.triggeredRestrictors(), getClicksOverride() - getClicks());
     }
 
@@ -149,8 +150,8 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
     }
 
     public interface RestrictionState {
-        @NotNull ItemInfo targetItem();
+        ItemInfo targetItem();
 
-        @NotNull List<RestrictionControl<?>> triggeredRestrictors();
+        List<RestrictionControl<?>> triggeredRestrictors();
     }
 }

@@ -19,7 +19,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+@NullMarked
 public class ItemOptionWidget extends SelectorOptionWidget {
     protected static final Component SEARCH = Component.translatable("bazaarutils.ui.selector.search");
     protected static final Component NO_RESULTS = Component.translatable("bazaarutils.ui.selector.no_results");
@@ -39,7 +40,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
     private String lastResolvedId;
     private ItemStack lastResolvedStack;
 
-    public ItemOptionWidget(@NotNull List<ItemStack> items, @NotNull Supplier<String> getter, @NotNull Consumer<String> setter) {
+    public ItemOptionWidget(List<ItemStack> items, Supplier<String> getter, Consumer<String> setter) {
         super(ModSprites.BUTTON, SELECT);
         this.items = items;
         this.getter = getter;
@@ -47,7 +48,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
     }
 
     @Override
-    protected void extractContents(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractContents(graphics, mouseX, mouseY, delta);
 
         String id = getter.get();
@@ -62,7 +63,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
     }
 
     @Override
-    public void onPress(@NotNull InputWithModifiers modifiers) {
+    public void onPress(InputWithModifiers modifiers) {
         Minecraft.getInstance().gui.setScreen(new ItemSelector(this));
     }
 
@@ -87,7 +88,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
         private TextBox searchBox;
         private ItemGridListWidget gridList;
 
-        public ItemSelector(@NotNull ItemOptionWidget source) {
+        public ItemSelector(ItemOptionWidget source) {
             this.source = source;
             this.setter = source.setter;
             this.allItems = source.items;
@@ -117,7 +118,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
             gridList.resetScroll();
         }
 
-        private void applySearch(@NotNull String query) {
+        private void applySearch(String query) {
             String normalizedQuery = query.toLowerCase(Locale.ROOT).trim();
 
             filteredItems = allItems.stream().filter(stack -> {
@@ -149,7 +150,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
 
             this.searchBox = new TextBox(ow - PADDING * 2, SEARCH_HEIGHT, searchState) {
                 @Override
-                public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+                public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ModSprites.BUTTON, getX(), getY(), getWidth(), getHeight());
                     super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
                 }
@@ -169,7 +170,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
         }
 
         @Override
-        public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
             super.extractBackground(graphics, mouseX, mouseY, delta);
 
             if (filteredItems.isEmpty()) {
@@ -179,7 +180,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
         }
 
         @Override
-        public boolean charTyped(@NotNull CharacterEvent input) {
+        public boolean charTyped(CharacterEvent input) {
             if (searchBox != null && !searchBox.isFocused()) {
                 setInitialFocus(searchBox);
                 return searchBox.charTyped(input);
@@ -213,7 +214,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
         private final ItemGridListWidget parentList;
         private final List<ItemCell> cells;
 
-        public ItemGridRow(@NotNull List<ItemStack> stacks, @NotNull ItemGridListWidget parentList, @NotNull Consumer<ItemStack> onSelect) {
+        public ItemGridRow(List<ItemStack> stacks, ItemGridListWidget parentList, Consumer<ItemStack> onSelect) {
             super(0, 0, stacks.size() * ContainerCell.CELL_SIZE, ContainerCell.CELL_SIZE);
             this.parentList = parentList;
             this.cells = new ArrayList<>(stacks.size());
@@ -233,7 +234,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
         }
 
         @Override
-        public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+        public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
             if (!parentList.isRowVisible(getY(), getHeight())) return;
             int effectiveMouseX = parentList.isMouseOver(mouseX, mouseY) ? mouseX : -1;
             int effectiveMouseY = parentList.isMouseOver(mouseX, mouseY) ? mouseY : -1;

@@ -6,8 +6,8 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +20,7 @@ import java.util.function.Supplier;
  * {@link OrderRequestAPI} outbox lookups with {@link OrderMatcher} storage fallbacks
  * and {@link PriceInfo} inversion without owning logging or storage commit boundaries.
  */
+@NullMarked
 public final class OrderResolver {
     private OrderResolver() {}
 
@@ -34,11 +35,11 @@ public final class OrderResolver {
 
             private final String label;
 
-            Path(@NotNull String label) {
+            Path(String label) {
                 this.label = label;
             }
 
-            public @NotNull String label() {
+            public String label() {
                 return label;
             }
         }
@@ -48,12 +49,12 @@ public final class OrderResolver {
             NO_CANDIDATE
         }
 
-        record AlreadyReconciled<T>(@NotNull Class<?> bySource) implements Resolution<T> {}
+        record AlreadyReconciled<T>(Class<?> bySource) implements Resolution<T> {}
 
         record Resolved<T>(
-                @NotNull T value,
+                T value,
                 @Nullable UUID requestId,
-                @NotNull Path path,
+                Path path,
                 @Nullable OrderRequest<?> request,
                 int candidateCount
         ) implements Resolution<T> {
@@ -63,26 +64,26 @@ public final class OrderResolver {
         }
 
         record Skipped<T>(
-                @NotNull SkipReason reason,
+                SkipReason reason,
                 @Nullable OrderRequest<?> discardedRequest
         ) implements Resolution<T> {}
     }
 
     /** Resolved buy-order target paired with the sell price for a flipped offer. */
-    public record FlipTarget(@NotNull Order buyOrder, @NotNull PriceInfo sellPrice) {}
+    public record FlipTarget(Order buyOrder, PriceInfo sellPrice) {}
 
     /**
      * Resolves a targeted order event (claim or cancel) through the outbox first, falling
      * back to {@code fallback} when no pending request matches or its snapshot target is stale.
      */
-    public static <R extends OrderRequest.Targeted<?>> @NotNull Resolution<Order> resolveTarget(
-            @NotNull ProfileKey key,
-            @NotNull List<Order> storage,
-            @NotNull Class<R> requestType,
-            @NotNull Predicate<R> requestMatch,
-            @NotNull Supplier<Optional<OrderMatcher.Match>> fallback,
-            @NotNull BazaarDataOrigin.UserPositionEvent origin,
-            @NotNull Class<?> source) {
+    public static <R extends OrderRequest.Targeted<?>> Resolution<Order> resolveTarget(
+            ProfileKey key,
+            List<Order> storage,
+            Class<R> requestType,
+            Predicate<R> requestMatch,
+            Supplier<Optional<OrderMatcher.Match>> fallback,
+            BazaarDataOrigin.UserPositionEvent origin,
+            Class<?> source) {
         var lookup = OrderRequestAPI.resolve(key, requestType, requestMatch, origin, source);
 
         return switch (lookup) {
@@ -121,14 +122,14 @@ public final class OrderResolver {
      * Resolves a flip event's target buy order and resulting sell price through the outbox,
      * falling back to {@link OrderMatcher#matchFlip} and {@link PriceInfo#fromFlipProfit}.
      */
-    public static @NotNull Resolution<FlipTarget> resolveFlip(
-            @NotNull ProfileKey key,
-            @NotNull List<Order> storage,
-            @NotNull String productId,
+    public static Resolution<FlipTarget> resolveFlip(
+            ProfileKey key,
+            List<Order> storage,
+            String productId,
             int flipVolume,
             double totalProfit,
-            @NotNull BazaarDataOrigin.UserPositionEvent origin,
-            @NotNull Class<?> source) {
+            BazaarDataOrigin.UserPositionEvent origin,
+            Class<?> source) {
         var lookup = OrderRequestAPI.resolve(
                 key,
                 OrderRequest.Flip.class,
@@ -181,14 +182,14 @@ public final class OrderResolver {
      * Resolves a new order placement's unit price through the outbox, falling back to
      * {@code fallbackPrice} when no pending placement request matches.
      */
-    public static @NotNull Resolution<PriceInfo> resolvePlacement(
-            @NotNull ProfileKey key,
-            @NotNull String productId,
-            @NotNull TransactionType transaction,
+    public static Resolution<PriceInfo> resolvePlacement(
+            ProfileKey key,
+            String productId,
+            TransactionType transaction,
             int volume,
-            @NotNull Supplier<Optional<PriceInfo>> fallbackPrice,
-            @NotNull BazaarDataOrigin.UserPositionEvent origin,
-            @NotNull Class<?> source) {
+            Supplier<Optional<PriceInfo>> fallbackPrice,
+            BazaarDataOrigin.UserPositionEvent origin,
+            Class<?> source) {
         var lookup = OrderRequestAPI.resolve(
                 key,
                 OrderRequest.Place.class,

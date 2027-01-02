@@ -2,42 +2,43 @@ package com.github.mkram17.bazaarutils.utils.storage;
 
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import net.minecraft.util.StringRepresentable;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
 
 import java.nio.file.Path;
 import java.util.function.Supplier;
 
 /** How and when a storage engine's data gets persisted, loaded, and recovered from corruption. */
+@NullMarked
 public record StoragePolicy(
-        @NotNull RetentionPolicy retention,
-        @NotNull LoadPolicy load,
-        @NotNull CorruptionPolicy corruption
+        RetentionPolicy retention,
+        LoadPolicy load,
+        CorruptionPolicy corruption
 ) {
     /** Resident retention, eager loading, and quarantine-on-corruption. */
-    public static final @NotNull StoragePolicy DEFAULT =
+    public static final StoragePolicy DEFAULT =
             new StoragePolicy(RetentionPolicy.RESIDENT, LoadPolicy.EAGER, CorruptionPolicy.QUARANTINE);
 
     /** Resident retention, lazy loading, and quarantine-on-corruption. */
-    public static final @NotNull StoragePolicy LAZY_DEFAULT =
+    public static final StoragePolicy LAZY_DEFAULT =
             new StoragePolicy(RetentionPolicy.RESIDENT, LoadPolicy.LAZY, CorruptionPolicy.QUARANTINE);
 
-    public @NotNull StoragePolicy withRetention(@NotNull RetentionPolicy retention) {
+    public StoragePolicy withRetention(RetentionPolicy retention) {
         return new StoragePolicy(retention, load, corruption);
     }
 
-    public @NotNull StoragePolicy withLoad(@NotNull LoadPolicy load) {
+    public StoragePolicy withLoad(LoadPolicy load) {
         return new StoragePolicy(retention, load, corruption);
     }
 
-    public @NotNull StoragePolicy withCorruption(@NotNull CorruptionPolicy corruption) {
+    public StoragePolicy withCorruption(CorruptionPolicy corruption) {
         return new StoragePolicy(retention, load, corruption);
     }
 
     /** Retention contract specifying whether entries stay resident indefinitely or evict beyond a bound. */
     public sealed interface RetentionPolicy permits RetentionPolicy.Resident, RetentionPolicy.Bounded {
-        @NotNull RetentionPolicy RESIDENT = new Resident();
+        RetentionPolicy RESIDENT = new Resident();
 
-        static @NotNull Bounded bounded(long maxEntries) {
+        static Bounded bounded(long maxEntries) {
             return new Bounded(maxEntries);
         }
 
@@ -71,10 +72,10 @@ public record StoragePolicy(
     public enum CorruptionPolicy implements StringRepresentable {
         QUARANTINE("quarantine") {
             @Override
-            public <T> @NotNull T recover(
-                    @NotNull Path path,
-                    @NotNull Throwable cause,
-                    @NotNull Supplier<@NotNull T> fallback
+            public <T> T recover(
+                    Path path,
+                    Throwable cause,
+                    Supplier<T> fallback
             ) {
                 FileIO.quarantineFile(path);
                 return fallback.get();
@@ -82,30 +83,30 @@ public record StoragePolicy(
         },
         FAIL_FAST("fail_fast") {
             @Override
-            public <T> @NotNull T recover(
-                    @NotNull Path path,
-                    @NotNull Throwable cause,
-                    @NotNull Supplier<@NotNull T> fallback
+            public <T> T recover(
+                    Path path,
+                    Throwable cause,
+                    Supplier<T> fallback
             ) {
                 throw new IllegalStateException("Refusing to silently discard unreadable data at " + path, cause);
             }
         };
 
-        private final @NotNull String serializedName;
+        private final String serializedName;
 
-        CorruptionPolicy(@NotNull String serializedName) {
+        CorruptionPolicy(String serializedName) {
             this.serializedName = serializedName;
         }
 
         @Override
-        public @NotNull String getSerializedName() {
+        public String getSerializedName() {
             return serializedName;
         }
 
-        public abstract <T> @NotNull T recover(
-                @NotNull Path path,
-                @NotNull Throwable cause,
-                @NotNull Supplier<@NotNull T> fallback
+        public abstract <T> T recover(
+                Path path,
+                Throwable cause,
+                Supplier<T> fallback
         );
     }
 }
