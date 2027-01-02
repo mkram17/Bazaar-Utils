@@ -42,7 +42,7 @@ public class PriceCharts implements LoreModifier {
     private static final EnumSet<SlotZone> SLOT_ZONES = EnumSet.of(
             SlotZone.TOP_CONTAINER, SlotZone.PLAYER_MAIN, SlotZone.PLAYER_HOTBAR, SlotZone.PLAYER_OFFHAND);
 
-    private final StackStateCache<ProductInfo> productCache = StackStateCache.of(BazaarConversions.INSTANCE);
+    private final StackStateCache<ProductInfo> productCache = StackStateCache.of(BazaarConversions.generation());
 
     @Override
     public boolean isEnabled() {

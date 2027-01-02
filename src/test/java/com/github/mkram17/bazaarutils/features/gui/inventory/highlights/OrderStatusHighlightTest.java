@@ -28,7 +28,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -98,7 +97,6 @@ class OrderStatusHighlightTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Highlight states and lore")
     class HighlightStatesAndLore {
         @ParameterizedTest(name = "{0}")
@@ -133,7 +131,7 @@ class OrderStatusHighlightTest {
             }
         }
 
-        Stream<HighlightCase> highlightCases() {
+        static Stream<HighlightCase> highlightCases() {
             Order openBuy = OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_000L);
             Order filledBuy = OrderFixtures.buy("MITHRIL").price(10.0).amount(64).placedAt(1_000L).filledAt(2_000L).build();
             Order expiredBuy = OrderFixtures.buy("MITHRIL")
@@ -206,8 +204,8 @@ class OrderStatusHighlightTest {
         }
 
         @Test
-        @DisplayName("invalidates when selfOutbid flips and carries forward highlight when id and status stay equal")
-        void invalidatesOnSelfOutbidAndCarriesForwardOnMetadataUpdate() {
+        @DisplayName("invalidates when selfOutbid flips and live-recomputes when market book updates")
+        void invalidatesOnSelfOutbidAndRecomputesOnLiveBookUpdate() {
             // Two open self-orders at 10.0 (total 64 + 64 = 128) match market occupancy 128, count 2.
             Order primary = OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_000L);
             Order sibling = OrderFixtures.buyOrder("MITHRIL", 10.0, 64, 1_100L);
@@ -221,15 +219,14 @@ class OrderStatusHighlightTest {
             config.setOrderStatusSelfOutbid(true);
             assertEquals(OptionalInt.of(MATCHED_COLOR), modifier.highlightColor(stack, slot));
 
-            // Same id + same status + same selfOutbid with bumped generation carries forward highlight while refreshing Order in debug tooltip.
+            // Live market book update recomputes highlight (MATCHED -> OUTBID) even when order id and status stay equal.
             Order updatedClaim = OrderFixtures.buy("MITHRIL")
                     .price(10.0).amount(64).fill(0).claimed(0)
                     .placedAt(1_000L).lastUpdatedAt(2_000L)
                     .build().withId(primary.id());
             BookFixtures.product("MITHRIL").apiAt(2_000L).bid(99.0, 64, 1).seed();
             screenFixture.bindRenderedOrder(ORDER_SLOT, updatedClaim);
-            // Because id, status, and selfOutbid are unchanged, highlight carries forward as MATCHED instead of recomputing OUTBID.
-            assertEquals(OptionalInt.of(MATCHED_COLOR), modifier.highlightColor(stack, slot));
+            assertEquals(OptionalInt.of(OUTBID_COLOR), modifier.highlightColor(stack, slot));
 
             // Status transition (Set -> Filled) forces recomputation to SETTLED_COLOR.
             Order filledSameId = OrderFixtures.buy("MITHRIL").price(10.0).amount(64).placedAt(1_000L).filledAt(3_000L).build().withId(primary.id());

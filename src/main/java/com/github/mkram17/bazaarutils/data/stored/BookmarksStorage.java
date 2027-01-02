@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.BookmarkCodec;
+import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.google.common.collect.ImmutableList;
 import org.jspecify.annotations.NullMarked;
@@ -21,21 +22,27 @@ public final class BookmarksStorage {
     private BookmarksStorage() {}
 
     public static void add(Bookmark bookmark) {
-        INSTANCE.replaceIfChanged(current -> ImmutableList.<Bookmark>builderWithExpectedSize(current.size() + 1)
+        if (INSTANCE.replaceIfChanged(current -> ImmutableList.<Bookmark>builderWithExpectedSize(current.size() + 1)
                 .addAll(current)
                 .add(bookmark)
-                .build());
+                .build())) {
+            WidgetManager.refresh();
+        }
     }
 
     public static void remove(Bookmark bookmark) {
-        INSTANCE.replaceIfChanged(current -> {
+        if (INSTANCE.replaceIfChanged(current -> {
             List<Bookmark> updated = new ArrayList<>(current);
             if (!updated.remove(bookmark)) return current;
             return ImmutableList.copyOf(updated);
-        });
+        })) {
+            WidgetManager.refresh();
+        }
     }
 
     public static void clear() {
-        INSTANCE.replaceIfChanged(current -> current.isEmpty() ? current : ImmutableList.of());
+        if (INSTANCE.replaceIfChanged(current -> current.isEmpty() ? current : ImmutableList.of())) {
+            WidgetManager.refresh();
+        }
     }
 }

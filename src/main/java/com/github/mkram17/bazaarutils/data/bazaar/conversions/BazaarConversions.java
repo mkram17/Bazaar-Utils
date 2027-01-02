@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
@@ -20,9 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * In-memory lookup cache for Bazaar product conversions.
  */
 @NullMarked
-public final class BazaarConversions implements GenerationKeyed {
-    public static final BazaarConversions INSTANCE = new BazaarConversions();
-
+public final class BazaarConversions {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarConversions.class);
 
     private static final String UNRESOLVED_HINT_KEY = "unresolved-product-hint";
@@ -30,13 +29,9 @@ public final class BazaarConversions implements GenerationKeyed {
 
     private BazaarConversions() {}
 
-    public static GenerationKeyed.Token generation() {
-        return GENERATION.getGeneration();
-    }
-
-    @Override
-    public GenerationKeyed.Token getGeneration() {
-        return GENERATION.getGeneration();
+    /** Pull-only generation advancing whenever the resource conversion cache reloads successfully. */
+    public static Generation generation() {
+        return Generation.of(GENERATION);
     }
 
     private record ConversionCache(Map<String, String> nameToId, Map<String, String> idToName) {

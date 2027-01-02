@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.data.stored;
 
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
@@ -20,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * In-memory fake backing {@link UserOrdersStorage} for isolated tests.
@@ -30,7 +31,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final Map<ProfileKey, List<Order>> ordersByProfile = new LinkedHashMap<>();
-    private final AtomicLong storageVersion = new AtomicLong(0L);
+    private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
 
     private @Nullable MockedStatic<UserOrdersStorage> userOrdersMock;
 
@@ -58,6 +59,8 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
                 Mockito.withSettings().strictness(Strictness.LENIENT));
         this.userOrdersMock = mock;
         try {
+            mock.when(UserOrdersStorage::generation)
+                    .thenAnswer(invocation -> Generation.of(generation));
             mock.when(() -> UserOrdersStorage.orders(Mockito.any()))
                     .thenAnswer(AdditionalAnswers.<List<Order>, ProfileKey>answer(this::orders));
             mock.when(() -> UserOrdersStorage.active(Mockito.any()))
@@ -66,8 +69,6 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
                     .thenAnswer(invocation -> Set.copyOf(ordersByProfile.keySet()));
             mock.when(UserOrdersStorage::allKnown)
                     .thenAnswer(invocation -> snapshotAllKnown());
-            mock.when(UserOrdersStorage::version)
-                    .thenAnswer(invocation -> storageVersion.get());
             mock.when(() -> UserOrdersStorage.apply(Mockito.any(), Mockito.any()))
                     .thenAnswer(AdditionalAnswers.answer(this::applyStorageOp));
             mock.when(() -> UserOrdersStorage.findById(Mockito.any(), Mockito.any()))
@@ -86,7 +87,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
 
     public @NotNull InMemoryOrderStore seed(@NotNull ProfileKey key, @NotNull List<Order> orders) {
         ordersByProfile.put(key, List.copyOf(orders));
-        storageVersion.incrementAndGet();
+        generation.bump();
         return this;
     }
 
@@ -94,13 +95,9 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
         return List.copyOf(ordersByProfile.getOrDefault(key, List.of()));
     }
 
-    public long version() {
-        return storageVersion.get();
-    }
-
     public @NotNull InMemoryOrderStore clear() {
         ordersByProfile.clear();
-        storageVersion.set(0L);
+        generation.bump();
         return this;
     }
 
@@ -148,7 +145,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
         List<Order> transformed = operation.apply(new ArrayList<>(current));
         List<Order> filtered = List.copyOf(transformed.stream().filter(Order::isActionable).toList());
         ordersByProfile.put(key, filtered);
-        storageVersion.incrementAndGet();
+        generation.bump();
         return filtered;
     }
 }

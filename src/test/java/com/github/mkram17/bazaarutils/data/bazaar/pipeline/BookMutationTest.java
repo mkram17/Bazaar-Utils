@@ -152,17 +152,21 @@ class BookMutationTest {
             assertNull(unregOutcome.book());
             assertFalse(unregOutcome.changed());
 
-            // 2. CHANGED -> sets changed=true and preserves Reconcile's attributed fills
+            // 2. CHANGED -> sets changed=true, bumps generation, and preserves Reconcile's attributed fills
             BookFixtures.product("REC_CHANGED").apiAt(1_000L).bid(100.0, 8_580L, 1).seed();
+            Object beforeChanged = BazaarDataRegistry.generation().capture();
             var changedOutcome = recChanged.apply("REC_CHANGED", new BazaarDataOrigin.OrderClaimed(2_000L));
             assertTrue(changedOutcome.changed());
+            assertFalse(BazaarDataRegistry.generation().isCurrent(beforeChanged));
             assertEquals(8_553L, changedOutcome.book().side(PriceType.INSTASELL).at(100.0).orElseThrow().totalVolume());
             assertTrue(changedOutcome.attributedAt(new PriceGroup(PriceType.INSTASELL, 100.0)).contains(orderId));
 
-            // 3. UNCHANGED -> sets changed=false and still preserves attributedOrders
+            // 3. UNCHANGED -> sets changed=false, does not bump generation, and still preserves attributedOrders
             BookFixtures.product("REC_UNCHANGED").apiAt(1_000L).bid(100.0, 8_553L, 1).seed();
+            Object beforeUnchanged = BazaarDataRegistry.generation().capture();
             var unchangedOutcome = recChanged.apply("REC_UNCHANGED", new BazaarDataOrigin.OrderClaimed(2_000L));
             assertFalse(unchangedOutcome.changed());
+            assertTrue(BazaarDataRegistry.generation().isCurrent(beforeUnchanged));
             assertTrue(unchangedOutcome.attributedAt(new PriceGroup(PriceType.INSTASELL, 100.0)).contains(orderId));
 
             // 4. DECLINED -> executes fallback chain unchanged (uses fallback's attributed fill)
@@ -208,9 +212,11 @@ class BookMutationTest {
             var floor1 = BookMutation.<BazaarDataOrigin.OrdersScreen>floor(
                     PriceType.INSTASELL,
                     Map.of(50.0, PriceLevel.Occupancy.of(300L, 1)));
+            Object beforeFloorCreate = BazaarDataRegistry.generation().capture();
             var outcome1 = floor1.apply(productId, origin1);
 
             assertTrue(outcome1.changed());
+            assertFalse(BazaarDataRegistry.generation().isCurrent(beforeFloorCreate));
             assertNotNull(BazaarDataRegistry.get(productId));
             var level1 = outcome1.book().side(PriceType.INSTASELL).at(50.0).orElseThrow();
             assertEquals(300L, level1.totalVolume());
@@ -219,8 +225,10 @@ class BookMutationTest {
             var lowerFloor = BookMutation.<BazaarDataOrigin.OrdersScreen>floor(
                     PriceType.INSTASELL,
                     Map.of(50.0, PriceLevel.Occupancy.of(100L, 1)));
+            Object beforeNoopFloor = BazaarDataRegistry.generation().capture();
             var outcome2 = lowerFloor.apply(productId, new BazaarDataOrigin.OrdersScreen(2_000L, "s2"));
             assertFalse(outcome2.changed());
+            assertTrue(BazaarDataRegistry.generation().isCurrent(beforeNoopFloor));
             assertEquals(300L, outcome2.book().side(PriceType.INSTASELL).at(50.0).orElseThrow().totalVolume());
         }
 

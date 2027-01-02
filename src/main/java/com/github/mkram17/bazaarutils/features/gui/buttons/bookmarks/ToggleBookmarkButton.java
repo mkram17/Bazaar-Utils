@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks;
 
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
+import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -75,8 +76,9 @@ public class ToggleBookmarkButton implements ItemButton {
     }
 
     private void toggleBookmark(BookmarkUtil.PageContext page) {
-        if (page.isBookmarked()) {
-            BookmarksStorage.remove(page.bookmark());
+        Bookmark existing = page.bookmark();
+        if (existing != null) {
+            BookmarksStorage.remove(existing);
             BookmarkUtil.setCurrentBookmark(null);
         } else {
             Bookmark bookmark = page.toBookmark();
@@ -84,8 +86,7 @@ public class ToggleBookmarkButton implements ItemButton {
             BookmarkUtil.setCurrentBookmark(bookmark);
         }
 
-        LOG.debug("{} bookmark: {}", page.isBookmarked() ? "removed" : "added", page.name());
-
-        retriggerModifier();
+        ItemModifiers.refresh(this);
+        LOG.debug("{} bookmark: {}", existing != null ? "removed" : "added", page.name());
     }
 }

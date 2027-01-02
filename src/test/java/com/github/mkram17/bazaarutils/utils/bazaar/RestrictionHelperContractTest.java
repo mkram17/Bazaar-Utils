@@ -30,12 +30,11 @@ public abstract class RestrictionHelperContractTest {
     @RegisterExtension
     protected final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 
-
-    @Order(6)
+    @Order(5)
     @RegisterExtension
     protected final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
 
-    @Order(7)
+    @Order(6)
     @RegisterExtension
     protected final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
 }

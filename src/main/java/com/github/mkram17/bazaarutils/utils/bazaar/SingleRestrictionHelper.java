@@ -46,7 +46,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
 
         if (LOG.isDebugEnabled()) {
             if (loaded.isEmpty()) {
-                LOG.debug("{}: state empty — fail-closed restricted", name);
+                LOG.debug("{}: state empty — button absent (no slot restricted)", name);
             } else {
                 T current = loaded.get();
                 if (!isRestricted) {
@@ -65,18 +65,24 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
         Slot slot = event.getSlot();
         if (slot == null) return Result.UNMODIFIED;
 
-        boolean isRestrictedSlot = getState().map(RestrictionState::targetItem)
-                .map(info -> info.slotIndex() == slot.getContainerSlot())
-                .orElse(false);
+        if (!isContainerLoaded()) {
+            if (isPreloadRestricted(event.getScreenContext(), slot)) {
+                LOG.debug("{}: blocked sell before container loaded (0 clicks burned)", name);
+                return Result.CANCELLED;
+            }
+            return Result.UNMODIFIED;
+        }
+
+        T currentState = getState().orElse(null);
+        boolean isRestrictedSlot = currentState != null
+                && currentState.targetItem().slotIndex() == slot.getContainerSlot();
 
         if (!isRestrictedSlot) return Result.UNMODIFIED;
 
         if (isRestricted && clicks < getClicksOverride()) {
             clicks++;
-            bumpGeneration();
+            ItemModifiers.refresh(this);
 
-            ItemModifiers.retrigger(slot);
-            T currentState = getState().get();
             PlayerChat.info(getMessage(currentState));
             LOG.debug("{}: blocked sell ({}/{} clicks; rules={})",
                     name, clicks, getClicksOverride(),
@@ -93,8 +99,17 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
         return Result.UNMODIFIED;
     }
 
+    /** Identifies the restricted slot before {@code ContainerLoadedEvent} finishes so clicks fail closed. */
+    protected boolean matchesPreloadSlot(ScreenContext context, Slot slot) {
+        return false;
+    }
+
     @Override
     public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
+        if (!isContainerLoaded()) {
+            return isPreloadRestricted(context, slot);
+        }
+
         int remaining = getClicksOverride() - getClicks();
 
         if (!isRestricted || remaining <= 0) return false;
@@ -124,20 +139,29 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
             @Nullable Slot slot,
             @Nullable ScreenContext context
     ) {
-        if (!isRestricted) return Result.UNMODIFIED;
+        if (!isContainerLoaded() || !isRestricted) return Result.UNMODIFIED;
 
         return applySafetyClicksLore(lore, getClicksOverride() - getClicks());
     }
 
     @Override
     public Optional<DataComponentPatch> patchComponents(ItemStack stack, @Nullable Slot slot) {
-        if (!isRestricted) return Optional.empty();
+        if (!isContainerLoaded() || !isRestricted) return Optional.empty();
 
         return safetyClicksPatch(getClicksOverride() - getClicks());
     }
 
     protected String getMessage(T state) {
         return formatMessage(state.triggeredRestrictors(), getClicksOverride() - getClicks());
+    }
+
+    private boolean isPreloadRestricted(@Nullable ScreenContext context, @Nullable Slot slot) {
+        return context != null
+                && slot != null
+                && SlotZone.of(slot, slot.index).isTopContainer()
+                && getClicksOverride() > 0
+                && !getRestrictors().isEmpty()
+                && matchesPreloadSlot(context, slot);
     }
 
     private boolean matchesTargetSlot(@Nullable Slot slot) {

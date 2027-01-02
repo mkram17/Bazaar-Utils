@@ -108,9 +108,8 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
 
         if (tracked.isRestricted() && tracked.clicks < threshold) {
             tracked.clicks++;
-            bumpGeneration();
+            ItemModifiers.refresh(this);
 
-            ItemModifiers.retrigger(slot);
             int remaining = threshold - tracked.clicks;
             T currentState = getState().orElse(null);
             PlayerChat.info(getMessage(currentState, tracked.item, tracked.triggeredRestrictors, remaining));

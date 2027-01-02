@@ -27,33 +27,37 @@ public abstract class InputHelper<T> implements ItemButton {
     @Getter
     protected String name;
 
-    @Getter
     private transient Optional<T> state = Optional.empty();
 
     public InputHelper(String name) {
         this.name = name;
     }
 
+    public Optional<T> getState() {
+        return state;
+    }
+
     @Override
     public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        return state.isPresent() && ItemButton.super.appliesTo(stack, slot, context);
+        return getState().isPresent() && ItemButton.super.appliesTo(stack, slot, context);
     }
 
     @Override
     public Optional<Component> nameOverride(ItemStack stack, @Nullable Slot slot) {
-        return state.map(this::getButtonItemText);
+        return getState().map(this::getButtonItemText);
     }
 
     @Override
     public Optional<DataComponentPatch> patchComponents(ItemStack stack, @Nullable Slot slot) {
-        return state.map(state -> DataComponentPatch.builder()
+        return getState().map(state -> DataComponentPatch.builder()
                 .set(CustomDataComponents.CUSTOM_SIZE, CustomSize.parse(getButtonItemStackSize(state)))
                 .build());
     }
 
     @Override
     public Result onButtonClicked(ContainerAction action) {
-        if (state.isEmpty()) {
+        Optional<T> current = getState();
+        if (current.isEmpty()) {
             LOG.warn("Cannot handle action for {}, state is empty.", name);
 
             return Result.CANCELLED;
@@ -61,26 +65,22 @@ public abstract class InputHelper<T> implements ItemButton {
 
         PlayerController.playSound(this);
 
-        handleAction(state.get(), action, this::resetState);
+        handleAction(current.get(), action, this::resetState);
 
         return Result.CONSUMED;
     }
 
     public void onContainerLoaded(ContainerLoadedEvent event) {
-        if (!inCorrectScreen(event)) {
-            resetState();
-
-            return;
-        }
-
-        onStateReset();
-        state = makeState(event);
+        setState(inCorrectScreen(event) ? makeState(event) : Optional.empty());
     }
 
     public void resetState() {
-        onStateReset();
-        state = Optional.empty();
-        retriggerModifier();
+        setState(Optional.empty());
+    }
+
+    private void setState(Optional<T> next) {
+        this.state = next;
+        onStateChanged(next.orElse(null));
     }
 
     /**
@@ -96,6 +96,6 @@ public abstract class InputHelper<T> implements ItemButton {
 
     protected abstract void handleAction(T state, ContainerAction action, Runnable resetState);
 
-    /** Hook invoked right before {@link #makeState} replaces state on a matching container reload. */
-    protected void onStateReset() {}
+    /** Hook invoked whenever {@link #getState()} transitions on container load or reset. */
+    protected void onStateChanged(@Nullable T next) {}
 }

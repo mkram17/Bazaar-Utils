@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.data;
 
 import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.ScreenConstrained;
@@ -19,11 +20,11 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.DefaultEmpty;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
@@ -54,6 +55,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * O(1) slot → order view of the Bazaar Orders page.
@@ -66,7 +68,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @NullMarked
 @BazaarUtilsModule(priority = Priority.HIGH)
-public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKeyed {
+public final class RenderedOrdersAPI implements ScreenConstrained {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(RenderedOrdersAPI.class);
 
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
@@ -105,14 +107,9 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
         return STATE.isOpen();
     }
 
-    /** Bumped atomically every time the active slot → order mapping changes. */
-    public static GenerationKeyed.Token generation() {
+    /** Pull-only generation insulated from background storage writes while a frozen page is open. */
+    public static Generation generation() {
         return STATE.generation();
-    }
-
-    @Override
-    public GenerationKeyed.Token getGeneration() {
-        return generation();
     }
 
     /**
@@ -198,33 +195,65 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
      * {@link Generation}-memoized projection of {@link UserOrdersStorage} while closed,
      * and tracks recent screen snapshots.
      */
-    public static final class State implements GenerationKeyed {
-        private static final GenerationKeyed.Token EMPTY_GENERATION = GenerationKeyed.Token.initial();
+    public static final class State {
         private static final int SNAPSHOT_CAPACITY = 16;
 
-        private record LiveView(GenerationKeyed.Token generation, long storageVersion, PageView view) {}
+        private record LiveStamp(GenerationKeyed.Token frozenToken, @Nullable Object liveToken) {}
 
-        private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
-        private volatile GenerationKeyed.@Nullable Token frozenToken;
+        private final GenerationKeyed.Counter frozenGeneration = GenerationKeyed.counter();
+        private final Generation liveGeneration = new Generation() {
+            @Override
+            public @Nullable Object capture() {
+                return UserOrdersStorage.generation().capture();
+            }
+
+            @Override
+            public boolean isCurrent(@Nullable Object captured) {
+                return UserOrdersStorage.generation().isCurrent(captured);
+            }
+        }.and(Generation.ofValue(() -> ProfileKey.current().orElse(null)));
 
         private final AtomicReference<@Nullable FrozenPage> frozen = new AtomicReference<>();
-        private final AtomicReference<@Nullable LiveView> liveCache = new AtomicReference<>();
 
         private final BoundedHistory.Keyed<String, OrdersScreenSnapshot> snapshots =
                 BoundedHistory.keyed(SNAPSHOT_CAPACITY, OrdersScreenSnapshot::screenId);
 
-        public GenerationKeyed.Token generation() {
-            if (frozen.get() != null) {
-                GenerationKeyed.Token token = frozenToken;
-                if (token != null) return token;
-            }
-            LiveView live = liveView();
-            return live != null ? live.generation() : EMPTY_GENERATION;
-        }
+        private final Supplier<@Nullable PageView> liveView = liveGeneration.memoize(() -> {
+            ProfileKey key = ProfileKey.current().orElse(null);
+            if (key == null) return null;
 
-        @Override
-        public GenerationKeyed.Token getGeneration() {
-            return generation();
+            List<Order> orders = UserOrdersStorage.active(key);
+            OrdersPageGrid.SlotIndex indexed = OrdersPageGrid.indexVisible(orders);
+            reportCollisions(indexed.collisions(), key, orders, snapshots.latest().map(OrdersScreenSnapshot::screenId).orElse(null));
+
+            return new PageView(key, indexed.bySlot(), orders);
+        });
+
+        private final Generation generation = new Generation() {
+            @Override
+            public Object capture() {
+                GenerationKeyed.Token frozenToken = frozenGeneration.getGeneration();
+                if (frozen.get() != null) {
+                    return frozenToken;
+                }
+                return new LiveStamp(frozenToken, liveGeneration.capture());
+            }
+
+            @Override
+            public boolean isCurrent(@Nullable Object captured) {
+                GenerationKeyed.Token frozenToken = frozenGeneration.getGeneration();
+                if (frozen.get() != null) {
+                    return captured == frozenToken;
+                }
+                return captured instanceof LiveStamp(var ft, var lt)
+                        && ft == frozenToken
+                        && liveGeneration.isCurrent(lt);
+            }
+        };
+
+        /** Pull-only generation tracking frozen transitions when open, or live storage/profile while closed. */
+        public Generation generation() {
+            return generation;
         }
 
         public @Nullable Order get(int slot) {
@@ -265,7 +294,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
                     OrdersScreenSnapshot.LoadContext.of(screenId, title, parsedEntries, pendingRequests));
 
             frozen.set(next);
-            frozenToken = generation.bump();
+            frozenGeneration.bump();
 
             snapshots.record(next.snapshotNow());
             LOG.info("[{}] Orders screen [{}] \"{}\" — {} slot(s) confirmed ({} parsed, {} pending request(s))",
@@ -282,7 +311,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
                 if (updated == current) return;
 
                 if (frozen.compareAndSet(current, updated)) {
-                    frozenToken = generation.bump();
+                    frozenGeneration.bump();
                     return;
                 }
             }
@@ -290,15 +319,14 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
 
         public void clearFrozen() {
             if (frozen.getAndSet(null) != null) {
-                frozenToken = generation.bump();
+                frozenGeneration.bump();
             }
         }
 
         public void clearAll() {
             frozen.set(null);
-            frozenToken = null;
-            liveCache.set(null);
             snapshots.clear();
+            frozenGeneration.bump();
         }
 
         BoundedHistory.KeyedView<String, OrdersScreenSnapshot> snapshots() {
@@ -312,29 +340,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
 
         private @Nullable PageView activeView() {
             FrozenPage page = frozen.get();
-            if (page != null) return page.view();
-            LiveView live = liveView();
-            return live != null ? live.view() : null;
-        }
-
-        private @Nullable LiveView liveView() {
-            ProfileKey key = ProfileKey.current().orElse(null);
-            if (key == null) return null;
-
-            long storageVersion = UserOrdersStorage.version();
-            LiveView cached = liveCache.get();
-            if (cached != null && cached.storageVersion() == storageVersion && key.equals(cached.view().key())) {
-                return cached;
-            }
-
-            List<Order> orders = UserOrdersStorage.active(key);
-            OrdersPageGrid.SlotIndex indexed = OrdersPageGrid.indexVisible(orders);
-            PageView view = new PageView(key, indexed.bySlot(), orders);
-            LiveView next = new LiveView(generation.bump(), storageVersion, view);
-            if (liveCache.compareAndSet(cached, next)) {
-                reportCollisions(indexed.collisions(), key, orders, snapshots.latest().map(OrdersScreenSnapshot::screenId).orElse(null));
-            }
-            return next;
+            return page != null ? page.view() : liveView.get();
         }
 
         private static void reportCollisions(

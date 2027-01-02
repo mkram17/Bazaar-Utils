@@ -4,6 +4,10 @@ import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
+import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
+import com.github.mkram17.bazaarutils.events.predicates.OnlyCurrentProfile;
+import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
+import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
@@ -20,6 +24,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -32,7 +38,17 @@ public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
     private static final EnumSet<SlotZone> SLOT_ZONES = EnumSet.of(SlotZone.TOP_CONTAINER);
 
-    private final StackStateCache<Boolean> cache = StackStateCache.of(RenderedOrdersAPI::generation);
+    private final StackStateCache<Boolean> cache = StackStateCache.of(RenderedOrdersAPI.generation());
+
+    @Subscription(priority = Priority.LOW)
+    @OnlyWhenEnabled
+    @OnlyOnSkyBlock
+    @OnlyCurrentProfile
+    private void onUserOrderClaimed(UserOrderEvent.Claimed event) {
+        if (event.getOrder().isTerminal() && RenderedOrdersAPI.isOpen()) {
+            ItemModifiers.refresh(this);
+        }
+    }
 
     @Override
     public int getPriority() {

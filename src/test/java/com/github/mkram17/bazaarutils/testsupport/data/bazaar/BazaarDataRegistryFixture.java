@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.data.bazaar;
 
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
@@ -24,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final ConcurrentHashMap<String, ProductData> registry = new ConcurrentHashMap<>();
+    private final GenerationKeyed.Counter marketGeneration = GenerationKeyed.counter();
 
     private @Nullable MockedStatic<BazaarDataRegistry> registryMock;
 
@@ -57,6 +60,13 @@ public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEac
                     .thenAnswer(AdditionalAnswers.answer(this::getProduct));
             mock.when(BazaarDataRegistry::productIds)
                     .thenAnswer(invocation -> productIds());
+            mock.when(BazaarDataRegistry::generation)
+                    .thenAnswer(invocation -> Generation.of(marketGeneration));
+            mock.when(BazaarDataRegistry::bumpGeneration)
+                    .thenAnswer(invocation -> {
+                        marketGeneration.bump();
+                        return null;
+                    });
         } catch (Throwable failure) {
             this.registryMock = null;
             if (!mock.isClosed()) mock.close();
@@ -74,6 +84,7 @@ public final class BazaarDataRegistryFixture implements AutoCloseable, BeforeEac
 
     public void clear() {
         registry.clear();
+        marketGeneration.bump();
     }
 
     // ── JUnit Callbacks ───────────────────────────────────────────────────

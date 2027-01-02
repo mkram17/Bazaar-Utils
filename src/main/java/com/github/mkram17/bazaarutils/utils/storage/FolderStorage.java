@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
@@ -47,6 +49,8 @@ public class FolderStorage<T> implements FlushableIO {
 
     @FlushableIO.Managed
     public static final FlushableIO ON_STOPPING = FlushableIO.of("FolderStorage", FolderStorage::flushAll);
+
+    private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
 
     private final int version;
     private final String folder;
@@ -97,6 +101,10 @@ public class FolderStorage<T> implements FlushableIO {
         }
     }
 
+    public Generation generation() {
+        return Generation.of(generation);
+    }
+
     public void add(T value) {
         set(String.valueOf(value.hashCode()), value);
     }
@@ -105,6 +113,7 @@ public class FolderStorage<T> implements FlushableIO {
         synchronized (entriesLock) {
             entries.put(id, value);
             writer.stage(pathFor(id), value);
+            generation.bump();
         }
     }
 
@@ -114,6 +123,7 @@ public class FolderStorage<T> implements FlushableIO {
             T next = updater.apply(current != null ? current : defaultValue.get());
             entries.put(id, next);
             writer.stage(pathFor(id), next);
+            generation.bump();
 
             return next;
         }
@@ -128,6 +138,7 @@ public class FolderStorage<T> implements FlushableIO {
 
             entries.put(id, next);
             writer.stage(pathFor(id), next);
+            generation.bump();
 
             return true;
         }
@@ -144,6 +155,7 @@ public class FolderStorage<T> implements FlushableIO {
             if (entries.remove(id) == null) return;
 
             writer.delete(pathFor(id));
+            generation.bump();
         }
     }
 
@@ -164,6 +176,7 @@ public class FolderStorage<T> implements FlushableIO {
             writer.cancelAll();
             entries.clear();
             load();
+            generation.bump();
         }
     }
 

@@ -2,9 +2,9 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.highlights;
 
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.core.Describable;
-import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.Util;
@@ -53,7 +53,8 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     private static final EnumSet<SlotZone> SLOT_ZONES = EnumSet.of(SlotZone.TOP_CONTAINER);
 
     private final StackStateCache<ResolvedOrder> cache = StackStateCache.of(
-            Generation.of(RenderedOrdersAPI::generation)
+            BazaarDataQuery.generation()
+                    .and(RenderedOrdersAPI.generation())
                     .and(() -> InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE));
 
     @Override
@@ -175,22 +176,16 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         return price.isPresent() ? Describable.formatPrice(price.getAsDouble()) : "—";
     }
 
-    private static @Nullable Optional<ResolvedOrder> computeState(ItemStack ignored, Slot slot, Optional<ResolvedOrder> previous) {
+    private static Optional<ResolvedOrder> computeState(ItemStack ignored, Slot slot, Optional<ResolvedOrder> previous) {
+        boolean selfOutbid = InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE;
+
         if (!OrdersPageLayout.ORDER_GRID.contains(slot.getContainerSlot(), slot.container.getContainerSize())) {
             return Optional.empty();
         }
         Order order = RenderedOrdersAPI.get(slot.getContainerSlot());
         if (order == null) return Optional.empty();
 
-        boolean selfOutbid = InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE;
-        if (previous.isPresent()
-                && previous.get().selfOutbid() == selfOutbid
-                && previous.get().order().id().equals(order.id())
-                && previous.get().order().status().equals(order.status())) {
-            return Optional.of(previous.get().withOrder(order));
-        }
-
-        Optional<HighlightState> highlight = HighlightState.create(order);
+        Optional<HighlightState> highlight = HighlightState.create(order, selfOutbid);
         OptionalDouble outbidMarketPrice = highlight
                 .filter(state -> state instanceof HighlightState.Unsettled(var pos) && pos == PricingPosition.OUTBID)
                 .map(ignoredState -> PriceInfo.marketPrice(
@@ -212,9 +207,9 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     private sealed interface HighlightState permits
             HighlightState.Unsettled,
             HighlightState.Settled {
-        static Optional<HighlightState> create(Order order) {
+        static Optional<HighlightState> create(Order order, boolean selfOutbid) {
             return switch (order.status()) {
-                case OrderStatus.Set _, OrderStatus.Partial _ -> order.position(RenderedOrdersAPI.orders(), InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE).map(Unsettled::new);
+                case OrderStatus.Set _, OrderStatus.Partial _ -> order.position(RenderedOrdersAPI.orders(), selfOutbid).map(Unsettled::new);
                 case OrderStatus.Settled settled -> Optional.of(new Settled(settled));
                 case OrderStatus.Cancelled _, OrderStatus.Claimed _ -> Optional.empty();
             };

@@ -86,7 +86,6 @@ class SellRestrictionsTest {
     @RegisterExtension
     final VisualItemFixture visualItems = VisualItemFixture.extension();
 
-
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
 
@@ -226,6 +225,34 @@ class SellRestrictionsTest {
             eventBus.post(emptyContainer.loadedEvent(emptyScreen, BazaarScreenType.MAIN_PAGE, "Bazaar ➜ Main"));
             assertTrue(instantSell.getState().isEmpty());
             assertTrue(sellSacks.getState().isEmpty());
+        }
+
+        @Test
+        @DisplayName("fails closed before ContainerLoadedEvent on matching sell button slots only")
+        void failsClosedPreloadOnConcreteSellButtonSlots() {
+            config.setRestrictionsEnabled(true)
+                    .enableFeatures(RestrictionFeature.INSTANT_SELL, RestrictionFeature.SELL_SACKS)
+                    .setClicksOverride(2)
+                    .clearRules()
+                    .addRule(RestrictionFixtures.priceAbove(10).build());
+
+            var instantSell = eventBus.register(new InstantSellRestrictions());
+            var sellSacks = eventBus.register(new SellSacksRestrictions());
+
+            StubContainer container = StubContainer.chest(6)
+                    .put(47, RestrictionFixtures.instantSellChest())
+                    .put(48, RestrictionFixtures.sellSacksCauldron())
+                    .put(10, RestrictionFixtures.instantSellChest());
+            ContainerScreen screen = container.asContainerScreen();
+            var context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+
+            assertTrue(instantSell.appliesTo(container.slot(screen, 47).getItem(), container.slot(screen, 47), context));
+            assertFalse(instantSell.appliesTo(container.slot(screen, 48).getItem(), container.slot(screen, 48), context));
+            assertFalse(instantSell.appliesTo(container.slot(screen, 10).getItem(), container.slot(screen, 10), context));
+
+            assertTrue(sellSacks.appliesTo(container.slot(screen, 48).getItem(), container.slot(screen, 48), context));
+            assertFalse(sellSacks.appliesTo(container.slot(screen, 47).getItem(), container.slot(screen, 47), context));
+            assertFalse(sellSacks.appliesTo(container.slot(screen, 10).getItem(), container.slot(screen, 10), context));
         }
 
         static Stream<LayoutCase> layoutCases() {

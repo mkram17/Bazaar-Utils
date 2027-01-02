@@ -114,7 +114,7 @@ public final class ItemModifiersRegistryFixture implements AutoCloseable, Before
     }
 
     private static final class FixtureModifierSource implements ItemModifierSource {
-        private final GenerationKeyed.Counter generation = new GenerationKeyed.Counter();
+        private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
         private final List<AbstractItemModifier> modifiers = new ArrayList<>();
 
         void add(@NotNull AbstractItemModifier modifier) {

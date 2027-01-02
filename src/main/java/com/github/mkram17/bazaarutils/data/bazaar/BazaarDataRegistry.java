@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.data.bazaar;
 
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -19,7 +21,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class BazaarDataRegistry {
     private static final ConcurrentHashMap<String, ProductData> REGISTRY = new ConcurrentHashMap<>();
 
+    private static final GenerationKeyed.Counter MARKET_GENERATION = GenerationKeyed.counter();
+
     private BazaarDataRegistry() {}
+
+    // ── Registry Lookups ─────────────────────────────────────────────────────
 
     /** Returns the data for {@code productId}, creating and registering an empty entry if none exists yet. */
     public static ProductData getOrCreate(String productId) {
@@ -34,5 +40,17 @@ public final class BazaarDataRegistry {
     /** Unmodifiable view of every product ID currently loaded in the registry. */
     public static Set<String> productIds() {
         return Collections.unmodifiableSet(REGISTRY.keySet());
+    }
+
+    // ── Market Generation ────────────────────────────────────────────────────
+
+    /** Pull-only generation advancing whenever any product's tradable book changes or a new product registers. */
+    public static Generation generation() {
+        return Generation.of(MARKET_GENERATION);
+    }
+
+    /** Advances the market-wide pull generation after a committed book or registry membership change. */
+    public static void bumpGeneration() {
+        MARKET_GENERATION.bump();
     }
 }

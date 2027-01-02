@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.data.bazaar.conversions;
 
-import com.github.mkram17.bazaarutils.core.GenerationKeyed;
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
@@ -181,29 +181,26 @@ class BazaarConversionsTest {
     }
 
     @Nested
-    @DisplayName("GenerationKeyed tracking")
+    @DisplayName("Generation tracking")
     class GenerationTracking {
         @Test
-        @DisplayName("bumps generation on successful load and does not bump when load fails before cache replacement")
-        void bumpsOnlyOnSuccessfulLoad() {
-            GenerationKeyed.Token before = BazaarConversions.generation();
-            assertSame(before, BazaarConversions.INSTANCE.getGeneration());
+        @DisplayName("advances generation on successful load and stays current when load fails before cache replacement")
+        void advancesOnlyOnSuccessfulLoad() {
+            Generation gen = BazaarConversions.generation();
+            Object before = gen.capture();
 
             JsonObject valid = new JsonObject();
             valid.addProperty("MITHRIL", "Mithril");
             BazaarConversions.load(valid);
+            assertFalse(gen.isCurrent(before));
 
-            GenerationKeyed.Token afterValid = BazaarConversions.generation();
-            assertNotSame(before, afterValid);
-            assertSame(afterValid, BazaarConversions.INSTANCE.getGeneration());
-            assertTrue(afterValid.id() > before.id());
-
+            Object afterValid = gen.capture();
             JsonObject corrupt = mock(JsonObject.class);
             when(corrupt.size()).thenReturn(1);
             when(corrupt.keySet()).thenThrow(new IllegalStateException("corrupt json"));
 
             BazaarConversions.load(corrupt);
-            assertSame(afterValid, BazaarConversions.generation());
+            assertTrue(gen.isCurrent(afterValid));
             playerChat.assertError(ErrorSource.of("data/conversions/load"));
         }
     }

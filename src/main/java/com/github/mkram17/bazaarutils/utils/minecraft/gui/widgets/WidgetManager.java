@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets;
 
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.core.Priority;
+import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,34 +29,50 @@ public class WidgetManager {
 
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(WidgetManager.class);
 
+    private static @Nullable Screen activeScreen;
+
     public record ScreenWidgetDimensions(int x, int y, int backgroundWidth) {}
 
     @Subscription
-    private void onScreenChange(ScreenChangeEvent.Pre event) {
-        if (event.getOldScreen() != null) removeWidgetsFrom(event.getOldScreen());
+    private void onScreenChange(ScreenChangeEvent.Post event) {
+        Screen oldScreen = event.getOldScreen();
+        if (oldScreen != null) {
+            if (activeScreen == oldScreen) {
+                activeScreen = null;
+            }
+            removeWidgetsFrom(oldScreen);
+        }
 
-        // causes a flash when onContainerLoaded removes and re-adds immediately after.
+        // ContainerScreen waits for ContainerLoadedEvent; adding here causes a flash.
         Screen next = event.getNewScreen();
         if (next == null || next instanceof ContainerScreen) return;
 
-        addWidgetsTo(next);
+        mountWidgets(next);
     }
 
     @Subscription(priority = Priority.LOW)
     private void onContainerLoaded(ContainerLoadedEvent event) {
-        AbstractContainerScreen<?> screen = event.getScreen();
-
-        removeWidgetsFrom(screen);
-        addWidgetsTo(screen);
+        mountWidgets(event.getScreen());
     }
 
-    private static void addWidgetsTo(Screen screen) {
+    /** Rebuilds all BazaarUtils HUD widgets on the currently mounted screen, if one is open. */
+    public static void refresh() {
+        Screen screen = activeScreen;
+        if (screen == null) return;
+
+        mountWidgets(screen);
+    }
+
+    private static void mountWidgets(Screen screen) {
         if (!(screen instanceof ScreenAccessor accessor)) return;
 
-        List<AbstractWidget> widgets = ConfigUtil.getWidgets();
-        if (widgets.isEmpty()) return;
+        activeScreen = screen;
+        removeWidgetsFrom(screen);
 
-        widgets.forEach(accessor::bazaarutils$addRenderableWidget);
+        List<AbstractWidget> widgets = OnRegisterHudWidgets.materializeWidgets();
+        if (!widgets.isEmpty()) {
+            widgets.forEach(accessor::bazaarutils$addRenderableWidget);
+        }
     }
 
     private static void removeWidgetsFrom(Screen screen) {

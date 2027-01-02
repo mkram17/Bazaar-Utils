@@ -1,12 +1,13 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.SignOpenEvent;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.RestrictionAssertions;
-import com.github.mkram17.bazaarutils.testsupport.features.ItemModifiersFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.LocaleFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
@@ -72,10 +73,6 @@ class SignInputHelperTest {
     @RegisterExtension
     final PlayerControllerFixture playerController = PlayerControllerFixture.extension();
 
-    @Order(5)
-    @RegisterExtension
-    final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
-
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeEach
@@ -124,7 +121,7 @@ class SignInputHelperTest {
     @DisplayName("WorkingValue, InputHelper, and SignInputHelper#handleAction lifecycle")
     class LifecycleAndHandleAction {
         @Test
-        @DisplayName("loads state on matching screen, patches name/CUSTOM_SIZE, and resets on wrong screen")
+        @DisplayName("loads state on matching screen, patches name/CUSTOM_SIZE, and clears on mismatched screen")
         void loadsAndResetsAcrossScreens() {
             StubContainer container = StubContainer.chest(4).put(16, ItemInfoFixtures.itemStack(Items.OAK_SIGN, "Custom Amount"));
             ContainerScreen screen = container.asContainerScreen();
@@ -141,11 +138,10 @@ class SignInputHelperTest {
 
             helper.onContainerLoaded(container.loadedEvent(screen, BazaarScreenType.MAIN_PAGE, "Bazaar"));
             assertTrue(helper.getState().isEmpty());
-            assertFalse(itemModifiers.retriggerAddressCalls().isEmpty());
         }
 
         @Test
-        @DisplayName("memoizes resolved values while retrying Optional.empty() misses until data lands")
+        @DisplayName("memoizes resolved values while retrying Optional.empty() misses and recomputes when inputGeneration bumps")
         void memoizesSuccessAndRetriesMisses() {
             StubContainer container = StubContainer.chest(4).put(16, ItemInfoFixtures.itemStack(Items.OAK_SIGN, "Custom Amount"));
             ContainerScreen screen = container.asContainerScreen();
@@ -165,6 +161,11 @@ class SignInputHelperTest {
             assertEquals("25", helper.getWorkingValue(state).get().orElseThrow().format());
             assertEquals("25", helper.getWorkingValue(state).get().orElseThrow().format());
             assertEquals(4, helper.resolveCalls.get());
+
+            helper.nextResult = Optional.of(new SignInputHelper.ResolvedInput.Value(99));
+            helper.upstreamGeneration.bump();
+            assertEquals("99", helper.getWorkingValue(state).get().orElseThrow().format());
+            assertEquals(5, helper.resolveCalls.get());
         }
 
         @Test
@@ -232,6 +233,7 @@ class SignInputHelperTest {
 
     private static final class TestSignHelper extends SignInputHelper<TestSignHelper.SimpleState> {
         private final AtomicInteger resolveCalls = new AtomicInteger();
+        private final GenerationKeyed.Counter upstreamGeneration = GenerationKeyed.counter();
 
         private Optional<ResolvedInput> nextResult = Optional.empty();
 
@@ -259,6 +261,10 @@ class SignInputHelperTest {
 
         @Override protected String getButtonItemStackSize(@NotNull SimpleState state) {
             return formatWorkingValue(state);
+        }
+
+        @Override protected Generation inputGeneration(@NotNull SimpleState state) {
+            return Generation.of(upstreamGeneration);
         }
 
         @Override protected Optional<ResolvedInput> resolveInput(@NotNull SimpleState state) {

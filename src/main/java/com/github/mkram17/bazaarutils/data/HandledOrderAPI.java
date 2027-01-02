@@ -1,5 +1,7 @@
 package com.github.mkram17.bazaarutils.data;
 
+import com.github.mkram17.bazaarutils.core.Generation;
+import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.ScreenConstrained;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
@@ -55,7 +57,13 @@ public final class HandledOrderAPI implements ScreenConstrained {
             BazaarScreenType.ORDER_OPTIONS,
             BazaarScreenType.COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT);
 
+    private static final GenerationKeyed.Counter GENERATION = GenerationKeyed.counter();
     private static volatile @Nullable FocusedOrder focused;
+
+    /** Pull-only generation advancing whenever the focused order changes or clears. */
+    public static Generation generation() {
+        return Generation.of(GENERATION);
+    }
 
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
@@ -83,6 +91,7 @@ public final class HandledOrderAPI implements ScreenConstrained {
         if (action == OrdersPageLayout.ClickAction.OPTIONS) {
             ProfileKey key = RenderedOrdersAPI.key().orElseGet(() -> ProfileKey.current().orElse(null));
             focused = new FocusedOrder(key, order.id(), order);
+            GENERATION.bump();
 
             LOG.debug("Focused order captured for options: {}", order);
         } else {
@@ -145,6 +154,7 @@ public final class HandledOrderAPI implements ScreenConstrained {
         FocusedOrder value = focused;
         if (value != null) {
             focused = null;
+            GENERATION.bump();
             LOG.debug("Focused order cleared: {}", value.fallback());
         }
     }

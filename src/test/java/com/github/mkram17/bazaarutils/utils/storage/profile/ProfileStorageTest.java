@@ -198,6 +198,30 @@ class ProfileStorageTest {
                     events);
         }
 
+        @Test
+        @DisplayName("Advances generation on load, set, replace, and changed replaceIfChanged")
+        void advancesGenerationOnMutations() {
+            UUID playerUuid = newPlayerUuid();
+            activePlayerUuid.set(playerUuid);
+            var storage = new ProfileStorage<List<String>>(List::of, "gen_test", LIST_CODEC);
+
+            var gen = storage.generation();
+            Object initialStamp = gen.capture();
+            switchProfile("Berry");
+            storage.get();
+            assertFalse(gen.isCurrent(initialStamp));
+
+            Object afterLoadStamp = gen.capture();
+            assertFalse(storage.replaceIfChanged(entries -> entries));
+            assertTrue(gen.isCurrent(afterLoadStamp));
+
+            assertTrue(storage.replaceIfChanged(entries -> append(entries, "one")));
+            assertFalse(gen.isCurrent(afterLoadStamp));
+
+            Object afterChangeStamp = gen.capture();
+            storage.delete();
+            assertFalse(gen.isCurrent(afterChangeStamp));
+        }
     }
 
     @Nested

@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.LinkedHashSet;
@@ -55,6 +56,13 @@ public class InstantSellRestrictions extends SingleRestrictionHelper<InstantSell
     @Override
     protected String getMessagePrefix() {
         return "Sell protected by rules:";
+    }
+
+    @Override
+    protected boolean matchesPreloadSlot(ScreenContext context, Slot slot) {
+        return BazaarLayouts.as(context, SellableLayout.class)
+                .map(layout -> layout.getInstantSellSpec().contains(slot.getContainerSlot(), slot.container.getContainerSize()))
+                .orElse(false);
     }
 
     @Override

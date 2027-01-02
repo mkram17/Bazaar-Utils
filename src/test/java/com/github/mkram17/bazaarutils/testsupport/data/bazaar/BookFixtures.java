@@ -178,17 +178,20 @@ public final class BookFixtures {
             return this;
         }
 
-        public @NotNull ProductData build() {
-            return applyWithOrigin(new ProductData(productId), origin);
+        public @NotNull ProductData seed() {
+            boolean created = BazaarDataRegistry.get(productId) == null;
+            return applyWithOrigin(BazaarDataRegistry.getOrCreate(productId), origin, true, created);
         }
 
-        public @NotNull ProductData seed() {
-            return applyWithOrigin(BazaarDataRegistry.getOrCreate(productId), origin);
+        public @NotNull ProductData build() {
+            return applyWithOrigin(new ProductData(productId), origin, false, false);
         }
 
         private <O extends BazaarDataOrigin.Snapshot> @NotNull ProductData applyWithOrigin(
                 @NotNull ProductData data,
-                @NotNull O resolvedOrigin
+                @NotNull O resolvedOrigin,
+                boolean registered,
+                boolean created
         ) {
             List<PriceLevel<O>> askLevels = asks.stream()
                     .map(raw -> level(raw.price(), raw.vol(), raw.count(), resolvedOrigin))
@@ -200,19 +203,25 @@ public final class BookFixtures {
 
             boolean applyAsks = !askLevels.isEmpty() || (bidLevels.isEmpty() && resolvedSummary != null);
             boolean applyBids = !bidLevels.isEmpty();
+            boolean bookChanged = false;
 
             if (applyAsks) {
                 BookCoverage askCoverage = explicitCoverage != null
                         ? explicitCoverage
                         : BookCoverage.of(resolvedOrigin, PriceType.INSTABUY, askLevels);
-                data.apply(PriceType.INSTABUY, askLevels, resolvedOrigin, askCoverage, resolvedSummary);
+                var result = data.apply(PriceType.INSTABUY, askLevels, resolvedOrigin, askCoverage, resolvedSummary);
+                bookChanged |= result.bookChanged();
             }
             if (applyBids) {
                 BookCoverage bidCoverage = explicitCoverage != null
                         ? explicitCoverage
                         : BookCoverage.of(resolvedOrigin, PriceType.INSTASELL, bidLevels);
                 ProductData.Summary bidSummary = applyAsks ? null : resolvedSummary;
-                data.apply(PriceType.INSTASELL, bidLevels, resolvedOrigin, bidCoverage, bidSummary);
+                var result = data.apply(PriceType.INSTASELL, bidLevels, resolvedOrigin, bidCoverage, bidSummary);
+                bookChanged |= result.bookChanged();
+            }
+            if (registered && (created || bookChanged)) {
+                BazaarDataRegistry.bumpGeneration();
             }
             return data;
         }

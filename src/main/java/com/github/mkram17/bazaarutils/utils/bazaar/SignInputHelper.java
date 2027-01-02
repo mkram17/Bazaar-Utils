@@ -1,10 +1,13 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
+import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AllOf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.MethodEquals;
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.remote.ApiSnapshotDataSource;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
@@ -30,7 +33,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.profile.currency.CurrencyAPI;
 
-import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Optional;
@@ -52,7 +54,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
     }
 
     @Override
-    protected void onStateReset() {
+    protected void onStateChanged(@Nullable T next) {
         workingValue = null;
     }
 
@@ -77,16 +79,23 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
 
     protected abstract Optional<ResolvedInput> resolveInput(T state);
 
+    /** Pull-only generation invalidating {@link WorkingValue} when upstream inputs change. */
+    protected Generation inputGeneration(T state) {
+        return Generation.constant();
+    }
+
     /**
      * Returns the live {@link WorkingValue} for this container load, rebuilding whenever
      * {@code state} changes across container reloads.
      */
     protected WorkingValue getWorkingValue(T state) {
-        if (workingValue == null || workingValue.state != state) {
-            workingValue = createWorkingValue(state);
+        WorkingValue current = workingValue;
+        if (current == null || current.state != state) {
+            current = createWorkingValue(state);
+            workingValue = current;
         }
 
-        return workingValue;
+        return current;
     }
 
     /**
@@ -145,18 +154,34 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
      * button showing — and the sign filled with — a value that never recovers.
      */
     protected class WorkingValue {
-        private final T state;
+        private static final Object UNSET = new Object();
 
-        private @Nullable ResolvedInput resolved;
+        private final T state;
+        private final Generation generation;
+        private @Nullable Object stamp = UNSET;
+        private Optional<ResolvedInput> cached = Optional.empty();
 
         WorkingValue(T state) {
             this.state = state;
+            this.generation = inputGeneration(state);
         }
 
         public Optional<ResolvedInput> get() {
-            if (resolved == null) resolved = resolveInput(state).orElse(null);
+            if (stamp != UNSET && generation.isCurrent(stamp)) {
+                return cached;
+            }
 
-            return Optional.ofNullable(resolved);
+            Object nextStamp = generation.capture();
+            Optional<ResolvedInput> value = resolveInput(state);
+            if (value.isPresent()) {
+                this.stamp = nextStamp;
+                this.cached = value;
+            } else {
+                this.stamp = UNSET;
+                this.cached = Optional.empty();
+            }
+
+            return value;
         }
     }
 
@@ -271,6 +296,13 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
         }
 
         @Override
+        protected Generation inputGeneration(TransactionState state) {
+            return BazaarDataQuery.generation(state.productInfo().getProductId())
+                    .and(UserOrdersStorage.generation())
+                    .and(ApiSnapshotDataSource::hasAppliedSnapshot);
+        }
+
+        @Override
         protected Optional<ResolvedInput> resolveInput(TransactionState state) {
             var storage = UserOrdersStorage.orders(state.key());
 
@@ -347,6 +379,11 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
     public abstract static class TransactionFlip extends TransactionCost {
         protected TransactionFlip(String name, SignTriggerLayout layout) {
             super(name, layout);
+        }
+
+        @Override
+        protected Generation inputGeneration(TransactionState state) {
+            return super.inputGeneration(state).and(HandledOrderAPI.generation());
         }
 
         @Override

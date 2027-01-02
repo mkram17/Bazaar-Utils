@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils.data.bazaar.sources.remote;
 
+import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
 import com.github.mkram17.bazaarutils.data.bazaar.book.BookCoverage;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
@@ -273,6 +275,8 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
             minecraft.runTasksImmediately(false);
             long baseTs = Math.max(BASE_TIME_MS, ApiSnapshotDataSource.getLastAppliedSnapshotTs() + 10_000L);
             long coalescedBefore = ApiSnapshotDataSource.getCoalescedDeliveries();
+            Generation marketGen = BazaarDataQuery.generation();
+            Object stampBefore = marketGen.capture();
 
             var origin1 = new BazaarDataOrigin.ApiSnapshot(baseTs);
             var event1 = new ApiSnapshotEvent(Map.of(
@@ -298,6 +302,8 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
             assertEquals(1, minecraft.queuedTasks().size());
             assertEquals(coalescedBefore + 1, ApiSnapshotDataSource.getCoalescedDeliveries());
             assertTrue(ApiSnapshotDataSource.getLastSpliceNanos() >= 0L);
+            // Pull generation advances immediately after splice; events and applied watermark wait for Render thread.
+            assertFalse(marketGen.isCurrent(stampBefore));
             assertTrue(eventBus.emittedEvents(BazaarDataUpdateEvent.class).isEmpty());
             assertTrue(eventBus.emittedEvents(ApiSnapshotEvent.class).isEmpty());
 

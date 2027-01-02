@@ -55,19 +55,19 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
     class SafetyClickLifecycle {
         @ParameterizedTest(name = "safetyClicks={0}")
         @ValueSource(ints = {0, 1, 3})
-        @DisplayName("cancels first N clicks, refreshes modifier after incrementing count, then lets next click proceed")
+        @DisplayName("cancels first N clicks, calls ItemModifiers.refresh after incrementing count, then lets next click proceed")
         void cancelsFirstNClicksThenAllowsNext(int safetyClicks) {
             FixtureScene scene = openScene(BazaarScreenType.MAIN_PAGE);
             TestSingleRestrictionHelper helper = eventBus.register(
                     new TestSingleRestrictionHelper("Test sell", safetyClicks, List.of(PRICE_RULE, NAME_RULE)));
-            AtomicInteger hookInvocations = new AtomicInteger();
-            itemModifiers.onRetrigger(call -> {
-                int count = hookInvocations.incrementAndGet();
-                assertEquals(count, helper.getClicks(), "clicks must be incremented before ItemModifiers.retrigger runs");
-                assertSame(scene.targetSlot(), call.slot());
-            });
-
             loadContainer(scene);
+
+            AtomicInteger hookInvocations = new AtomicInteger();
+            itemModifiers.onRefresh(refreshed -> {
+                assertSame(helper, refreshed);
+                int count = hookInvocations.incrementAndGet();
+                assertEquals(count, helper.getClicks(), "clicks must be incremented before ItemModifiers.refresh");
+            });
 
             for (int i = 0; i < safetyClicks; i++) {
                 Result result = click(helper, scene, scene.targetSlot());
@@ -82,12 +82,11 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
 
             assertEquals(safetyClicks, hookInvocations.get());
             playerChat.clear();
-            itemModifiers.clear();
 
             assertEquals(Result.UNMODIFIED, click(helper, scene, scene.targetSlot()));
             assertEquals(safetyClicks, helper.getClicks());
+            assertEquals(safetyClicks, hookInvocations.get());
             playerChat.assertNoInfo();
-            itemModifiers.assertNoInteractions();
         }
 
         @ParameterizedTest(name = "action={0}")
@@ -120,7 +119,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
         }
 
         @Test
-        @DisplayName("allows unrestricted and unloaded states without blocking, chatting, or retriggering")
+        @DisplayName("allows unrestricted and unloaded states without blocking, chatting, or refreshing ItemModifiers")
         void allowsUnrestrictedAndFailsSafeWhenStateEmpty() {
             FixtureScene scene = openScene(BazaarScreenType.MAIN_PAGE);
 
@@ -364,44 +363,108 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
             assertEquals(1, mainOnlyEnabled.getClicks());
             assertEquals(1, ordersOnlyDisabled.getClicks());
         }
+
+        @Test
+        @DisplayName("fails closed before ContainerLoadedEvent via matchesPreloadSlot with 0 clicks burned and no preload lore/patch")
+        void failsClosedPreloadWithoutBurningClicksOrShowingBadges() {
+            FixtureScene scene = openScene(BazaarScreenType.MAIN_PAGE);
+            TestSingleRestrictionHelper helper = eventBus.register(
+                    new TestSingleRestrictionHelper("Preload sell", 2, List.of(PRICE_RULE)));
+            helper.preloadMatchSlot = TARGET_SLOT;
+            helper.stateEnabled = false;
+
+            eventBus.register(new ItemModifiers(List.of(), List.of()));
+            modifierRegistry.setStaticModifiers(helper);
+
+            assertTrue(helper.appliesTo(scene.targetStack(), scene.targetSlot(), scene.context()));
+            assertFalse(helper.appliesTo(scene.otherStack(), scene.otherSlot(), scene.context()));
+            assertEquals(Result.UNMODIFIED, modifyLoreFor(
+                    helper, scene.targetStack(), RestrictionFixtures.mutableLore("Loading..."), scene.targetSlot(), scene.context()));
+            RestrictionAssertions.assertNoPatch(helper.patchComponents(scene.targetStack(), scene.targetSlot()));
+
+            ContainerActionEvent.Pre preloadClick = scene.container().preClick(scene.screen(), scene.context(), scene.targetSlot());
+            eventBus.post(preloadClick);
+            assertTrue(preloadClick.isCancelled());
+            assertEquals(0, helper.getClicks());
+
+            // Once ContainerLoadedEvent completes with empty state (button absent), clicks proceed.
+            loadContainer(scene);
+            assertFalse(helper.appliesTo(scene.targetStack(), scene.targetSlot(), scene.context()));
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.targetSlot()));
+            assertEquals(0, helper.getClicks());
+        }
+
+        @Test
+        @DisplayName("preload respects clicksOverride == 0, empty rules, overlapping player slots, ScreenInitializedEvent re-arm, and post-load full budget")
+        void preloadRespectsEdgeCasesAndPostLoadFullBudget() {
+            FixtureScene scene = openScene(BazaarScreenType.MAIN_PAGE);
+            ItemModifiers itemMods = eventBus.register(new ItemModifiers(List.of(), List.of()));
+
+            // clicksOverride == 0 allows preload click through immediately.
+            TestSingleRestrictionHelper zeroBudget = eventBus.register(
+                    new TestSingleRestrictionHelper("Zero budget", 0, List.of(PRICE_RULE)));
+            zeroBudget.preloadMatchSlot = TARGET_SLOT;
+            modifierRegistry.setStaticModifiers(zeroBudget);
+            assertEquals(Result.UNMODIFIED, click(zeroBudget, scene, scene.targetSlot()));
+            eventBus.unregister(zeroBudget);
+
+            TestSingleRestrictionHelper helper = eventBus.register(
+                    new TestSingleRestrictionHelper("Preload full budget", 2, List.of(PRICE_RULE)));
+            helper.preloadMatchSlot = TARGET_SLOT;
+            modifierRegistry.setStaticModifiers(helper);
+
+            // Overlapping player slot is never blocked during preload.
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.overlappingPlayerSlot()));
+            assertEquals(0, helper.getClicks());
+
+            // Preload cancels without burning click budget.
+            ContainerActionEvent.Pre pre = scene.container().preClick(scene.screen(), scene.context(), scene.targetSlot());
+            eventBus.post(pre);
+            assertTrue(pre.isCancelled());
+            assertEquals(0, helper.getClicks());
+
+            // ScreenInitializedEvent re-arms cleanly, and post-load still gets the full N=2 budget.
+            eventBus.unregister(itemMods);
+            eventBus.post(new ScreenInitializedEvent(scene.screen()));
+            loadContainer(scene);
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.targetSlot()));
+            assertEquals(1, helper.getClicks());
+            assertEquals(Result.CANCELLED, click(helper, scene, scene.targetSlot()));
+            assertEquals(2, helper.getClicks());
+            assertEquals(Result.UNMODIFIED, click(helper, scene, scene.targetSlot()));
+        }
     }
 
     @Nested
-    @DisplayName("GenerationKeyed tracking")
-    class GenerationTracking {
+    @DisplayName("Direct ItemModifiers.refresh gating")
+    class DirectRefreshGating {
         @Test
-        @DisplayName("bumps generation on load, init, and blocking clicks, but not on allowed or unrelated clicks")
-        void bumpsGenerationOnlyOnStateChangingEvents() {
+        @DisplayName("refreshes ItemModifiers only on blocking clicks, not on load, init, allowed, or unrelated clicks")
+        void refreshesOnlyOnBlockingClicks() {
             FixtureScene scene = openScene(BazaarScreenType.MAIN_PAGE);
             TestSingleRestrictionHelper helper = eventBus.register(
                     new TestSingleRestrictionHelper("Tracked sell", 1, List.of(PRICE_RULE)));
 
-            var g0 = helper.getGeneration();
             loadContainer(scene);
-            var g1 = helper.getGeneration();
-            assertNotSame(g0, g1);
+            itemModifiers.assertNoInteractions();
 
             click(helper, scene, scene.otherSlot());
             click(helper, scene, scene.overlappingPlayerSlot());
-            assertSame(g1, helper.getGeneration());
+            itemModifiers.assertNoInteractions();
 
             click(helper, scene, scene.targetSlot());
-            var g2 = helper.getGeneration();
-            assertNotSame(g1, g2);
+            assertEquals(List.of(helper), itemModifiers.refreshedModifiers());
 
             click(helper, scene, scene.targetSlot());
-            assertSame(g2, helper.getGeneration());
+            assertEquals(List.of(helper), itemModifiers.refreshedModifiers());
 
             eventBus.post(new ScreenInitializedEvent(scene.screen()));
-            var g3 = helper.getGeneration();
-            assertNotSame(g2, g3);
+            assertEquals(List.of(helper), itemModifiers.refreshedModifiers());
 
             helper.rules = List.of();
             loadContainer(scene);
-            var g4 = helper.getGeneration();
-            assertNotSame(g3, g4);
             click(helper, scene, scene.targetSlot());
-            assertSame(g4, helper.getGeneration());
+            assertEquals(List.of(helper), itemModifiers.refreshedModifiers());
         }
     }
 
@@ -493,6 +556,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
         private List<RestrictionControl<?>> rules;
         private boolean enabled = true;
         private boolean stateEnabled = true;
+        private int preloadMatchSlot = -1;
 
         private TestSingleRestrictionHelper(String name, int safetyClicks, List<RestrictionControl<?>> rules) {
             this(name, safetyClicks, rules, BazaarScreenMatcher.of(BazaarScreenType.MAIN_PAGE));
@@ -523,6 +587,11 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
         @Override
         protected List<RestrictionControl<?>> getRestrictors() {
             return rules;
+        }
+
+        @Override
+        protected boolean matchesPreloadSlot(@NotNull ScreenContext context, @NotNull Slot slot) {
+            return preloadMatchSlot >= 0 && slot.getContainerSlot() == preloadMatchSlot;
         }
 
         @Override

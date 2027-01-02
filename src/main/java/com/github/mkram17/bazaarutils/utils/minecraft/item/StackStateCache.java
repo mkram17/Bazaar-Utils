@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 
 /**
  * Weak-keyed, reference-identity per-{@link ItemStack} memoization cache with optional
- * generation-based invalidation and stale-entry carry-forward revalidation.
+ * pull-only {@link Generation} invalidation and stale-entry carry-forward revalidation.
  *
  * <p>Caches both present and absent ({@link Optional#empty()}) resolutions so non-matching
  * stacks are not recomputed across repeated queries. {@code null} and empty stacks are never

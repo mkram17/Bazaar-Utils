@@ -18,7 +18,6 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.InteractionSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
-import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifierSource;
@@ -39,8 +38,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.TooltipDisplay;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.MustBeContainer;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
@@ -55,8 +52,11 @@ import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
 import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
 import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -129,15 +129,10 @@ public class ItemModifiers implements OnModuleInit {
     @Subscription
     @OnlyOnSkyBlock
     private void onPlayerInventoryChange(PlayerInventoryChangeEvent event) {
-        var context = ScreenManager.getInstance().currentOrNull();
         Slot slot = event.getInventorySlot();
-        SlotZone zone = slot != null
-                ? SlotZone.of(slot, slot.index)
-                : (event.getSlotIndex() >= PlayerHotbarChangeEvent.FIRST_HOTBAR_SLOT
-                        && event.getSlotIndex() < PlayerHotbarChangeEvent.FIRST_HOTBAR_SLOT + 9
-                        ? SlotZone.PLAYER_HOTBAR
-                        : SlotZone.PLAYER_MAIN);
-        tryModify(event.getItem(), zone, context, slot);
+        SlotZone zone = SlotZone.of(slot, slot.index);
+
+        tryModify(event.getItem(), zone, ScreenManager.getInstance().currentOrNull(), slot);
     }
 
     @Subscription
@@ -181,8 +176,8 @@ public class ItemModifiers implements OnModuleInit {
     // Some DataTypes/ItemModifiers depend on the ChestLoadedEvent to have fired before they
     // can assert their data. InventoryChangeEvent fires before ChestLoadedEvent, so those
     // modifiers are skipped on first pass — including on stacks a broader modifier already
-    // claimed. This clears and re-runs every slot at LOWEST priority, after all parsers
-    // have stamped their components.
+    // claimed. Reapplying here at LOWEST priority runs after all parsers have stamped their
+    // components.
     @Subscription(priority = Subscription.LOWEST)
     @OnlyOnSkyBlock
     private void onContainerLoaded(ContainerLoadedEvent event) {
@@ -316,31 +311,54 @@ public class ItemModifiers implements OnModuleInit {
         VisualItemAccessorKt.replaceVisually(stack, (ItemStack) null);
     }
 
-    /** Clears and re-applies all matching modifiers for {@code slot} in the current screen context. */
-    public static void retrigger(Slot slot) {
-        retrigger(slot, ScreenManager.getInstance().currentOrNull());
-    }
+    /** Re-evaluates only slots currently claimed by or newly matching {@code modifier} on the open container screen. */
+    public static void refresh(AbstractItemModifier modifier) {
+        if (active.modifiers.isEmpty() && active.dynamicSources.isEmpty() && MODIFIED_ITEMS.isEmpty()) return;
 
-    /** Clears and re-applies modifiers on top-container slots matching {@code address}. */
-    public static void retrigger(@Nullable ScreenContext context, SlotAddress address) {
-        if (context == null || !(context.screen() instanceof AbstractContainerScreen<?> screen)) return;
+        ScreenContext context = ScreenManager.getInstance().currentOrNull();
+        if (context == null || !(context.screen() instanceof AbstractContainerScreen<?> containerScreen)) return;
 
-        for (Slot slot : screen.getMenu().slots) {
-            if (!SlotZone.of(slot, slot.index).isTopContainer()) continue;
-            if (!address.contains(slot.getContainerSlot(), slot.container.getContainerSize())) continue;
-            retrigger(slot, context);
+        Collection<SlotZone> zones = modifier.getSlotZones();
+        boolean matchesScreen = modifier.isEnabled() && modifier.appliesToScreen(context);
+
+        for (Slot slot : containerScreen.getMenu().slots) {
+            if (!slot.hasItem()) continue;
+
+            SlotZone zone = SlotZone.of(slot, slot.index);
+            if (!zone.isSlot() || !zones.contains(zone)) continue;
+
+            ItemStack stack = slot.getItem();
+            boolean wasApplied = modifiersFor(stack).contains(modifier);
+            boolean appliesNow = matchesScreen && modifier.appliesTo(stack, slot, context);
+            if (!wasApplied && !appliesNow) continue;
+
+            clear(stack);
+            tryModify(stack, zone, context, slot);
         }
     }
 
-    private static void retrigger(Slot slot, @Nullable ScreenContext context) {
-        SlotZone zone = SlotZone.of(slot, slot.index);
-        if (!zone.isSlot()) return;
+    /** Clears and re-applies all active modifiers on every occupied slot of the open container screen. */
+    public static void refreshAll() {
+        if (active.modifiers.isEmpty() && active.dynamicSources.isEmpty() && MODIFIED_ITEMS.isEmpty()) return;
 
-        ItemStack stack = slot.getItem();
-        if (stack.isEmpty()) return;
+        ScreenContext context = ScreenManager.getInstance().currentOrNull();
+        if (context == null || !(context.screen() instanceof AbstractContainerScreen<?> containerScreen)) return;
 
-        clear(stack);
-        tryModify(stack, zone, context, slot);
+        reapplySlots(containerScreen.getMenu().slots, context);
+    }
+
+    private static void reapplySlots(List<Slot> slots, @Nullable ScreenContext context) {
+        for (Slot slot : slots) {
+            if (!slot.hasItem()) continue;
+
+            SlotZone zone = SlotZone.of(slot, slot.index);
+            if (!zone.isSlot()) continue;
+
+            ItemStack stack = slot.getItem();
+
+            clear(stack);
+            tryModify(stack, zone, context, slot);
+        }
     }
 
     public static void replace(ItemStack stack, Consumer<ItemBuilder> init) {
@@ -485,27 +503,16 @@ public class ItemModifiers implements OnModuleInit {
         ) {
             GenerationKeyed.Token[] captured = new GenerationKeyed.Token[sources.size()];
             List<AbstractItemModifier> combined = new ArrayList<>(staticModifiers);
+
             for (int i = 0; i < sources.size(); i++) {
                 ItemModifierSource source = sources.get(i);
                 captured[i] = source.getGeneration();
                 combined.addAll(source.activeModifiers());
             }
+
             combined.sort(Comparator.comparingInt(AbstractItemModifier::getPriority));
+
             return new ModifierSnapshot(captured, ImmutableList.copyOf(combined));
-        }
-    }
-
-    private static void reapplySlots(List<Slot> slots, @Nullable ScreenContext context) {
-        for (Slot slot : slots) {
-            if (!slot.hasItem()) continue;
-
-            SlotZone zone = SlotZone.of(slot, slot.index);
-            if (!zone.isSlot()) continue;
-
-            ItemStack stack = slot.getItem();
-
-            clear(stack);
-            tryModify(stack, zone, context, slot);
         }
     }
 
