@@ -14,7 +14,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.NullMarked;
@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @NullMarked
-@ItemModifier
+@AbstractItemModifier.Modifier
 public class OrderCoopRestrictions extends MultiRestrictionHelper<OrderCoopRestrictions.OrderCoopState> {
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
 

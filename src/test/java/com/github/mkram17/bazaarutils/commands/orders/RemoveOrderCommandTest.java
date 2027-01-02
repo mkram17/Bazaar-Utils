@@ -12,7 +12,6 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerC
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
-import com.google.common.collect.ImmutableListMultimap;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -60,7 +59,7 @@ class RemoveOrderCommandTest {
     void setUp() {
         RemoveOrderCommand command = new RemoveOrderCommand();
         dispatcher = new CommandDispatcher<>();
-        command.getCommandBuilders(ImmutableListMultimap.of()).forEach(dispatcher::register);
+        command.getCommandBuilders().forEach(dispatcher::register);
         source = Mockito.mock(FabricClientCommandSource.class);
     }
 

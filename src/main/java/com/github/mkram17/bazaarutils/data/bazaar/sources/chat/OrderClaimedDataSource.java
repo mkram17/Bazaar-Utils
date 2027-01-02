@@ -7,7 +7,6 @@ import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
-import com.github.mkram17.bazaarutils.data.bazaar.DataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -25,7 +24,7 @@ import org.jspecify.annotations.NullMarked;
 import java.util.List;
 
 @NullMarked
-@DataSource
+@BazaarDataSource.Source
 public final class OrderClaimedDataSource implements BazaarDataSource {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrderClaimedDataSource.class);
 

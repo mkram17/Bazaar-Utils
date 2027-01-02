@@ -3,7 +3,6 @@ package com.github.mkram17.bazaarutils.utils.storage;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
-import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
@@ -48,7 +47,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
      * Highest-priority shutdown listener so {@link OnClientStopping.Dispatcher}'s reverse-order
      * shutdown drains persistent off-heap folders strictly last with {@code captureShutdownErrors = false}.
      */
-    @BazaarUtilsBinding(priority = Priority.FIRST)
+    @FlushableIO.Managed(priority = Priority.FIRST)
     public static final FlushableIO ON_STOPPING =
             FlushableIO.of("off-heap-storage", false, OffHeapFolderStorage::flushAllPersistent);
 

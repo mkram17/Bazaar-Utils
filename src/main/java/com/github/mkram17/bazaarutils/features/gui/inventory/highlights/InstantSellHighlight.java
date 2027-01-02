@@ -13,7 +13,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.OptionalInt;
 
 @NullMarked
-@ItemModifier
+@AbstractItemModifier.Modifier
 public class InstantSellHighlight implements SlotHighlight, DebuggableItemModifier {
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarLayouts.screensOf(SellableLayout.class);
     private static final EnumSet<SlotZone> SLOT_ZONES = EnumSet.of(SlotZone.PLAYER_MAIN, SlotZone.PLAYER_HOTBAR);

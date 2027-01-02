@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
-import com.google.common.collect.ImmutableListMultimap;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -30,7 +29,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,24 +43,17 @@ class CommandHierarchyTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @DisplayName("@Command metadata & indexing")
-    class MetadataAndIndexing {
+    @DisplayName("Tree flattening")
+    class TreeFlattening {
         @Test
-        void separatesTopLevelAndNestedCommandsViaRuntimeAnnotation() {
-            ParentCmd parent = new ParentCmd(true);
+        void flattensTopLevelCommandsAndNestedChildrenDepthFirst() {
             ChildCmd child = new ChildCmd(true);
-            UnannotatedCmd plain = new UnannotatedCmd();
+            ParentCmd parent = new ParentCmd(true, List.of(child));
+            PlainCmd plain = new PlainCmd();
 
-            List<BazaarUtilsCommand> all = List.of(parent, child, plain);
-            assertEquals(List.of(parent, plain), BazaarUtilsCommand.topLevel(all));
-            assertNull(parent.parentCommand());
-            assertNull(plain.parentCommand());
-            assertEquals(ParentCmd.class, child.parentCommand());
-
-            ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> children =
-                    BazaarUtilsCommand.indexChildren(all);
-            assertEquals(List.of(child), children.get(ParentCmd.class));
-            assertTrue(children.get(ChildCmd.class).isEmpty());
+            assertEquals(List.of(parent, child, plain), BazaarUtilsCommand.flatten(List.of(parent, plain)));
+            assertEquals(List.of(child), parent.children());
+            assertTrue(plain.children().isEmpty());
         }
     }
 
@@ -72,12 +63,11 @@ class CommandHierarchyTest {
         @Test
         void mountsAliasesAndNestedChildrenInBrigadierDispatcher() throws CommandSyntaxException {
             AtomicBoolean childExecuted = new AtomicBoolean(false);
-            ParentCmd parent = new ParentCmd(true);
             ChildCmd child = new ChildCmd(true, () -> childExecuted.set(true));
+            ParentCmd parent = new ParentCmd(true, List.of(child));
 
             CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
-            var children = BazaarUtilsCommand.indexChildren(List.of(parent, child));
-            parent.getCommandBuilders(children).forEach(dispatcher::register);
+            parent.getCommandBuilders().forEach(dispatcher::register);
 
             FabricClientCommandSource source = Mockito.mock(FabricClientCommandSource.class);
             assertEquals(1, dispatcher.execute("parent child", source));
@@ -98,7 +88,7 @@ class CommandHierarchyTest {
             AtomicBoolean customAllowed = new AtomicBoolean(true);
             AtomicBoolean executed = new AtomicBoolean(false);
 
-            BazaarUtilsCommand gated = new BazaarUtilsCommand() {
+            RootCommand.Child gated = new RootCommand.Child() {
                 @Override
                 public String getCommandName() {
                     return "gated";
@@ -121,7 +111,7 @@ class CommandHierarchyTest {
             };
 
             CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
-            gated.getCommandBuilders(ImmutableListMultimap.of()).forEach(dispatcher::register);
+            gated.getCommandBuilders().forEach(dispatcher::register);
             FabricClientCommandSource source = Mockito.mock(FabricClientCommandSource.class);
 
             var node = dispatcher.getRoot().getChild("gated");
@@ -149,17 +139,15 @@ class CommandHierarchyTest {
 
         @Test
         void helpCommandListsRegisteredCommandsAndSkipsGatedSubtrees() throws CommandSyntaxException {
-            ParentCmd visibleParent = new ParentCmd(true);
             ChildCmd visibleChild = new ChildCmd(true);
             HiddenChildCmd hiddenChild = new HiddenChildCmd();
-            HiddenParentCmd hiddenParent = new HiddenParentCmd();
-            ChildOfHiddenParentCmd orphanedChild = new ChildOfHiddenParentCmd();
+            ParentCmd visibleParent = new ParentCmd(true, List.of(visibleChild, hiddenChild));
+            HiddenParentCmd hiddenParent = new HiddenParentCmd(List.of(new ChildOfHiddenParentCmd()));
 
-            HelpCommand help = new HelpCommand(List.of(
-                    visibleParent, visibleChild, hiddenChild, hiddenParent, orphanedChild));
+            HelpCommand help = new HelpCommand(List.of(visibleParent, hiddenParent));
 
             CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
-            help.getCommandBuilders(ImmutableListMultimap.of()).forEach(dispatcher::register);
+            help.getCommandBuilders().forEach(dispatcher::register);
 
             try (PlayerChatFixture chat = new PlayerChatFixture()) {
                 dispatcher.execute("help", Mockito.mock(FabricClientCommandSource.class));
@@ -177,7 +165,7 @@ class CommandHierarchyTest {
 
         @Test
         void rootCommandOpensConfigGuiForPrimaryAndAliasNames() throws CommandSyntaxException {
-            RootCommand root = new RootCommand(List.of(new ParentCmd(true)));
+            RootCommand root = new RootCommand(List.of(new ParentCmd(true, List.of())));
 
             CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
             dispatcher.register(root.buildRootLiteral("bazaarutils"));
@@ -213,10 +201,9 @@ class CommandHierarchyTest {
         }
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
+    // ── Nested Types ──────────────────────────────────────────────────────
 
-    @Command(parent = ParentCmd.class)
-    private static class ChildCmd implements BazaarUtilsCommand {
+    private static final class ChildCmd implements BazaarUtilsCommand {
         private final boolean enabled;
         private final Runnable onExecute;
 
@@ -260,8 +247,7 @@ class CommandHierarchyTest {
         }
     }
 
-    @Command(parent = ParentCmd.class)
-    private static class HiddenChildCmd implements BazaarUtilsCommand {
+    private static final class HiddenChildCmd implements BazaarUtilsCommand {
         @Override
         public String getCommandName() {
             return "hidden-child";
@@ -273,22 +259,20 @@ class CommandHierarchyTest {
         }
     }
 
-    @Command(parent = HiddenParentCmd.class)
-    private static class ChildOfHiddenParentCmd implements BazaarUtilsCommand {
+    private static final class ChildOfHiddenParentCmd implements BazaarUtilsCommand {
         @Override
         public String getCommandName() {
             return "under-hidden";
         }
     }
 
-    // ── Nested Types ──────────────────────────────────────────────────────
-
-    @Command
-    private static class ParentCmd implements BazaarUtilsCommand {
+    private static final class ParentCmd implements RootCommand.Child {
         private final boolean enabled;
+        private final List<? extends BazaarUtilsCommand> children;
 
-        private ParentCmd(boolean enabled) {
+        private ParentCmd(boolean enabled, List<? extends BazaarUtilsCommand> children) {
             this.enabled = enabled;
+            this.children = List.copyOf(children);
         }
 
         @Override
@@ -310,10 +294,20 @@ class CommandHierarchyTest {
         public boolean shouldRegister() {
             return enabled;
         }
+
+        @Override
+        public List<? extends BazaarUtilsCommand> children() {
+            return children;
+        }
     }
 
-    @Command
-    private static class HiddenParentCmd implements BazaarUtilsCommand {
+    private static final class HiddenParentCmd implements RootCommand.Child {
+        private final List<? extends BazaarUtilsCommand> children;
+
+        private HiddenParentCmd(List<? extends BazaarUtilsCommand> children) {
+            this.children = List.copyOf(children);
+        }
+
         @Override
         public String getCommandName() {
             return "hidden-parent";
@@ -323,9 +317,14 @@ class CommandHierarchyTest {
         public boolean shouldRegister() {
             return false;
         }
+
+        @Override
+        public List<? extends BazaarUtilsCommand> children() {
+            return children;
+        }
     }
 
-    private static class UnannotatedCmd implements BazaarUtilsCommand {
+    private static final class PlainCmd implements RootCommand.Child {
         @Override
         public String getCommandName() {
             return "plain";

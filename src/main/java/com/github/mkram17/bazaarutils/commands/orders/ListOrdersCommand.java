@@ -1,8 +1,5 @@
 package com.github.mkram17.bazaarutils.commands.orders;
 
-import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
-import com.github.mkram17.bazaarutils.commands.Command;
-import com.github.mkram17.bazaarutils.commands.OrdersCommands;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
@@ -18,8 +15,8 @@ import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-@Command(parent = OrdersCommands.class)
-public final class ListOrdersCommand implements BazaarUtilsCommand {
+@OrdersCommands.Subcommand
+public final class ListOrdersCommand implements OrdersCommands.Child {
 
     @Getter
     public final String commandName = "list";

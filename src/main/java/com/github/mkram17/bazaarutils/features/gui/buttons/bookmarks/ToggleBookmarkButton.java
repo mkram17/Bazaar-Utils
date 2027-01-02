@@ -13,8 +13,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.ItemGroups;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 @NullMarked
-@ItemModifier
+@AbstractItemModifier.Modifier
 public class ToggleBookmarkButton implements ItemButton {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ToggleBookmarkButton.class);
     private static final ScreenMatcher<BazaarScreenType> SCREENS = BazaarScreenMatcher.of(BazaarScreenType.PRODUCT_PAGE);

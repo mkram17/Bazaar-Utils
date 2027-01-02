@@ -1,8 +1,5 @@
-package com.github.mkram17.bazaarutils.commands.developer;
+package com.github.mkram17.bazaarutils.commands.debug.developer;
 
-import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
-import com.github.mkram17.bazaarutils.commands.Command;
-import com.github.mkram17.bazaarutils.commands.DeveloperCommands;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IterableSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -19,8 +16,8 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
 import java.util.List;
 
 @NullMarked
-@Command(parent = DeveloperCommands.class)
-public final class MultiSelectDeveloperCommand implements BazaarUtilsCommand {
+@DeveloperCommands.Subcommand
+public final class MultiSelectDeveloperCommand implements DeveloperCommands.Child {
 
     @Getter
     public final String commandName = "multiselect";

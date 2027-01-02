@@ -1,7 +1,6 @@
 package com.github.mkram17.bazaarutils.commands;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import com.google.common.collect.ImmutableListMultimap;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -10,30 +9,24 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.NullMarked;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /** Lists all registered {@code /bu} commands. */
 @NullMarked
-@Command
-public final class HelpCommand implements BazaarUtilsCommand {
+@RootCommand.Subcommand
+public final class HelpCommand implements RootCommand.Child {
     private static final String COMMAND_NAME = "help";
 
     private static final Component DESCRIPTION = Component.literal("Lists all available commands.").withStyle(ChatFormatting.GRAY);
 
-    private final List<BazaarUtilsCommand> topLevelCommands;
-    private final ImmutableListMultimap<Class<? extends BazaarUtilsCommand>, BazaarUtilsCommand> childrenByParent;
+    private final List<RootCommand.Child> topLevelCommands;
 
-    public HelpCommand(List<BazaarUtilsCommand> commands) {
-        this.topLevelCommands = BazaarUtilsCommand.topLevel(commands);
-        this.childrenByParent = BazaarUtilsCommand.indexChildren(commands);
+    public HelpCommand(List<RootCommand.Child> commands) {
+        this.topLevelCommands = List.copyOf(commands);
     }
 
     public List<BazaarUtilsCommand> commands() {
-        List<BazaarUtilsCommand> all = new ArrayList<>(topLevelCommands.size() + childrenByParent.size());
-        all.addAll(topLevelCommands);
-        all.addAll(childrenByParent.values());
-        return List.copyOf(all);
+        return BazaarUtilsCommand.flatten(topLevelCommands);
     }
 
     @Override
@@ -83,7 +76,7 @@ public final class HelpCommand implements BazaarUtilsCommand {
         message.append(command.getDescription());
         message.append(Component.literal("\n"));
 
-        for (BazaarUtilsCommand subcommand : childrenByParent.get(command.getClass())) {
+        for (BazaarUtilsCommand subcommand : command.children()) {
             if (!subcommand.shouldRegister()) continue;
 
             appendCommand(message, subcommand, fullPath);

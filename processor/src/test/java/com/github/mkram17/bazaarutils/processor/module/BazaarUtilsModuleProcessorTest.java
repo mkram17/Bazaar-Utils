@@ -191,6 +191,47 @@ class BazaarUtilsModuleProcessorTest {
         }
 
         @Test
+        void supportsNestedStereotypeBindingTargetingNestedChildContract() throws IOException {
+            Compilation compilation = compile(
+                    JavaFileObjects.forSourceString(
+                            "test.Parent",
+                            """
+                            package test;
+                            import com.github.mkram17.bazaarutils.core.module.*;
+                            import java.lang.annotation.Retention;
+                            import java.lang.annotation.RetentionPolicy;
+                            import java.util.List;
+                            @BazaarUtilsModule(phase = InitPhase.MAIN)
+                            public final class Parent {
+                                private final List<Child> children;
+                                public Parent(List<Child> children) { this.children = children; }
+                                public List<Child> children() { return children; }
+
+                                public interface Child {}
+
+                                @BazaarUtilsBinding(contract = Child.class)
+                                @Retention(RetentionPolicy.SOURCE)
+                                public @interface Subcommand {}
+                            }
+                            """),
+                    JavaFileObjects.forSourceString(
+                            "test.LeafCmd",
+                            """
+                            package test;
+                            @Parent.Subcommand
+                            public final class LeafCmd implements Parent.Child {
+                                public LeafCmd() {}
+                            }
+                            """)
+            );
+
+            assertThat(compilation).succeeded();
+            String plan = ProcessorTestStubs.generatedSource(compilation, PLAN_FQCN);
+            assertTrue(plan.contains("new LeafCmd()"), () -> plan);
+            assertTrue(plan.contains("new Parent(List.<Parent.Child>of(leafCmd))"), () -> plan);
+        }
+
+        @Test
         void bindsStereotypeFieldsFromAbstractAndNonModuleClassesIntoPreInitRegistry() throws IOException {
             Compilation compilation = compile(
                     JavaFileObjects.forSourceString(

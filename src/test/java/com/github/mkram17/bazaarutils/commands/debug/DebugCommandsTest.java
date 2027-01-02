@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.commands;
+package com.github.mkram17.bazaarutils.commands.debug;
 
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;

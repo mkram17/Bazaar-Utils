@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
-import com.github.mkram17.bazaarutils.commands.UpdateCommand;
+import com.github.mkram17.bazaarutils.commands.general.UpdateCommand;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
