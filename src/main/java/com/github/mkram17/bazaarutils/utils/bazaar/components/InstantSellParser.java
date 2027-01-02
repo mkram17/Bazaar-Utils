@@ -103,7 +103,7 @@ public final class InstantSellParser {
                 break;
             }
 
-            if (!noInventory && (matcher = INVENTORY_PATTERN.matcher(plain)).find()) {
+            if ((matcher = INVENTORY_PATTERN.matcher(plain)).find()) {
                 noInventory = matcher.group("inv").trim().startsWith("None");
                 if (noInventory) break;
             } else if (amountStr == null && (matcher = AMOUNT_PATTERN.matcher(plain)).find()) {

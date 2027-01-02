@@ -45,7 +45,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
             value = "Whether this notification rule is active.",
             translation = "bazaarutils.config.notifications.rule.enabled.hint"
     )
-    public boolean enabled = true;
+    public boolean enabled;
 
     @ConfigEntry(
             id = "topics",
@@ -57,7 +57,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     )
     @ConfigOption.Select("bazaarutils.ui.selector.select")
     @ConfigOption.SearchTerm({"topics", "events", "outbid", "matched", "competitive", "filled", "expired"})
-    public OrderNotificationTopic[] topics = new OrderNotificationTopic[] { OrderNotificationTopic.OUTBID };
+    public OrderNotificationTopic[] topics;
 
     @ConfigEntry(
             id = "channels",
@@ -69,10 +69,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     )
     @ConfigOption.Select("bazaarutils.ui.selector.select")
     @ConfigOption.SearchTerm({"channels", "toast", "chat", "sound", "os", "command"})
-    public NotificationBusType[] channels = new NotificationBusType[] {
-            NotificationBusType.TOAST,
-            NotificationBusType.CHAT
-    };
+    public NotificationBusType[] channels;
 
     @ConfigEntry(
             id = "batch",
@@ -126,7 +123,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     )
     @ConfigOption.Renderer("bazaarutils:sound")
     @ShowIf(WhenSoundSelected.class)
-    public String soundId = DEFAULT_SOUND_ID;
+    public String soundId;
 
     @ConfigEntry(
             id = "sound_volume",
@@ -332,7 +329,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] {
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] {
                     WhenCompetitiveSelected.class,
                     WhenMatchedSelected.class,
                     WhenOutbidSelected.class

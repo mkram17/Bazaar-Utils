@@ -245,7 +245,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
              MockedStatic<SkyBlockAPI> skyBlockApiMock = Mockito.mockStatic(
                      SkyBlockAPI.class,
                      Mockito.withSettings().strictness(Strictness.LENIENT));
-             MockedConstruction<BazaarUtilsBootstrapPlan> bootstrapPlanMock = Mockito.mockConstruction(
+             MockedConstruction<BazaarUtilsBootstrapPlan> _ = Mockito.mockConstruction(
                      BazaarUtilsBootstrapPlan.class,
                      Mockito.withSettings().strictness(Strictness.LENIENT),
                      (mock, context) -> {

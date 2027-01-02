@@ -116,7 +116,7 @@ public final class UpdateHttpClient {
                 .thenApply(response -> {
                     int status = response.statusCode();
                     if (status < 200 || status >= 300) {
-                        try (InputStream body = response.body()) {
+                        try (InputStream _ = response.body()) {
                             // Drain/close response stream on non-2xx responses.
                         } catch (IOException ignored) {
                             // Best-effort close.

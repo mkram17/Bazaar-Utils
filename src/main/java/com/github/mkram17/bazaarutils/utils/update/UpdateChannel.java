@@ -93,9 +93,6 @@ public enum UpdateChannel implements TranslatableEnum {
             if (key.startsWith("beta")) {
                 return BETA;
             }
-            if (key.startsWith("alpha")) {
-                return ALPHA;
-            }
             return ALPHA;
         }
 

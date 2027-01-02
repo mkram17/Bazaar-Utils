@@ -6,9 +6,9 @@ import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 
 import java.util.function.Function;
 import java.util.stream.Collector;
@@ -137,7 +137,7 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             if (other.equals(EMPTY)) return this;
 
             long newTotal = Math.max(0L, totalVolume - other.totalVolume);
-            long newMin = Math.min(newTotal, Math.max(0L, minVolume - other.maxVolume));
+            long newMin = Math.clamp(minVolume - other.maxVolume, 0L, newTotal);
             long newMax = Math.max(newTotal, maxVolume - other.minVolume);
             return of(newMin, newTotal, newMax, Math.max(0, orderCount - other.orderCount));
         }

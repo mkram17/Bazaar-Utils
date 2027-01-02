@@ -17,8 +17,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 import org.jspecify.annotations.NullMarked;
+import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 
 import java.time.Duration;
 import java.util.LinkedHashSet;
@@ -58,10 +58,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
     }
 
     public static OrderNotificationRenderer snapshot(OrderNotificationRule rule) {
-        Duration duration = NotificationsConfig.CHANNELS.toastDuration();
-        BazaarChatCommand click = rule.clickCommand != null ? rule.clickCommand : BazaarChatCommand.SEARCH_ITEM;
-        BazaarChatCommand auto = rule.autoCommand != null ? rule.autoCommand : BazaarChatCommand.OPEN_ORDERS;
-        return new OrderNotificationRenderer(duration, rule.snapshotSoundHolder(), click, auto);
+        return new OrderNotificationRenderer(NotificationsConfig.CHANNELS.toastDuration(), rule.snapshotSoundHolder(), rule.clickCommand, rule.autoCommand);
     }
 
     @Override
@@ -75,10 +72,12 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
 
         OrderNotificationSubject lead = subjects.getLast();
         int batchSize = subjects.size();
+
         Set<UUID> orderIds = new LinkedHashSet<>();
         for (OrderNotificationSubject subject : subjects) {
             orderIds.add(subject.order().id());
         }
+
         int distinctOrders = orderIds.size();
         int totalFilledDelta = subjects.stream().mapToInt(OrderNotificationSubject::filledDelta).sum();
         boolean singleOrder = distinctOrders <= 1;
@@ -143,6 +142,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         if (isCurrentProfile) {
             return content;
         }
+
         return Component.literal("[" + profileKey.profileName() + "] ")
                 .withStyle(ChatFormatting.GRAY)
                 .append(content);
@@ -167,6 +167,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         if (filled >= original) return "100%";
 
         long pct = (long) filled * 100L / original;
+
         return pct == 0L ? "<1%" : pct + "%";
     }
 
@@ -181,12 +182,15 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         if (!Double.isFinite(price)) {
             return Double.toString(price);
         }
+
         double normalized = price == 0.0 ? 0.0 : price;
+
         return String.format(Locale.US, "%,.1f", normalized);
     }
 
     static Component formatToastTitle(OrderNotificationSubject lead, int distinctOrders) {
         TopicStyle style = styleOf(lead.topic());
+
         MutableComponent core;
         if (distinctOrders <= 1) {
             core = lead.topic() == OrderNotificationTopic.PARTIALLY_FILLED
@@ -194,19 +198,23 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
                     : Component.literal(style.titleLabel()).withStyle(style.color());
         } else {
             String pluralSide = lead.order().side() == TransactionType.Side.BUY ? "Buy Orders" : "Sell Offers";
+
             core = Component.literal(style.titleLabel()).withStyle(style.color())
                     .append(Component.literal(String.format(Locale.US, " (%,d %s)", distinctOrders, pluralSide))
                             .withStyle(ChatFormatting.GRAY));
         }
+
         return withProfilePrefix(core, lead.profileKey(), lead.isCurrentProfile());
     }
 
     static Component formatToastBody(OrderNotificationSubject lead, int distinctOrders) {
         Order order = lead.order();
+
         MutableComponent body = Component.literal(lead.productDisplayName()).withStyle(sideColor(order));
         if (distinctOrders <= 1) {
             appendPrice(body, order);
         }
+
         return body;
     }
 
@@ -222,8 +230,10 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
                     .append(Component.literal(String.format(Locale.US, "+%,d× ", filledDelta)).withStyle(ChatFormatting.GREEN))
                     .append(Component.literal(product).withStyle(ChatFormatting.WHITE));
             appendPrice(chat, order);
+
             chat.append(Component.literal(String.format(Locale.US, " (%,d/%,d)", order.filledAmount(), order.originalAmount()))
                     .withStyle(ChatFormatting.DARK_GRAY));
+
             return chat;
         }
 
@@ -243,7 +253,9 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
                 .append(Component.literal(verbPhrase).withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(String.format(Locale.US, "%,d× ", order.originalAmount())).withStyle(ChatFormatting.GREEN))
                 .append(Component.literal(product).withStyle(ChatFormatting.WHITE));
+
         appendPrice(chat, order);
+
         return chat;
     }
 
@@ -267,6 +279,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
             chat.append(Component.literal(String.format(Locale.US, " (+%,d×)", totalFilledDelta))
                     .withStyle(ChatFormatting.GREEN));
         }
+
         return chat;
     }
 
@@ -278,6 +291,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
         if (!isCurrentProfile || !LocationAPI.INSTANCE.isOnSkyBlock()) {
             return chatLine;
         }
+
         return Component.empty()
                 .append(chatLine)
                 .append(Component.literal(" "))

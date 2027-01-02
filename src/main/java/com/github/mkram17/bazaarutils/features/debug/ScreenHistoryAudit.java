@@ -33,8 +33,8 @@ import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 @BazaarUtilsModule
 public final class ScreenHistoryAudit {
     private static final int CAPACITY = 64;
-    private static final BoundedHistory.Keyed<String, ScreenSummary> RECENT_HISTORY =
-            BoundedHistory.keyed(CAPACITY, ScreenSummary::id);
+
+    private static final BoundedHistory.Keyed<String, ScreenSummary> RECENT_HISTORY = BoundedHistory.keyed(CAPACITY, ScreenSummary::id);
 
     private static volatile @Nullable ScreenSummary lastClosedSummary = null;
 
@@ -49,12 +49,13 @@ public final class ScreenHistoryAudit {
             if (prev == null) return;
 
             String prevId = ScreenContext.idOf(prev);
-            RECENT_HISTORY.find(prevId)
-                    .ifPresent(summary -> lastClosedSummary = summary);
+            RECENT_HISTORY.find(prevId).ifPresent(summary -> lastClosedSummary = summary);
+
             return;
         }
 
         String nextId = ScreenContext.idOf(next);
+
         boolean alreadyRecorded = RECENT_HISTORY.latest()
                 .map(summary -> summary.id().equals(nextId))
                 .orElse(false);
@@ -104,6 +105,7 @@ public final class ScreenHistoryAudit {
     @DebugDump
     public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, (dump, context) -> {
         long nowMs = System.currentTimeMillis();
+
         ScreenManager manager = ScreenManager.getInstance();
         var activeContext = manager.current();
         boolean hasMatchedActive = activeContext.flatMap(ScreenContext::type).isPresent();
@@ -114,6 +116,7 @@ public final class ScreenHistoryAudit {
                             screenCtx.type().map(ScreenType::name).orElse("unmatched"),
                             screenCtx.id())).orElse("none"),
                     manager.isExpectingServerFollowUp());
+
             dump.field("Active", activeField);
         }
 
@@ -135,6 +138,7 @@ public final class ScreenHistoryAudit {
         } else {
             dump.field("Last Closed", "none");
         }
+
         dump.field("Last Container Cache", containerText)
                 .field("Pending Sign", SignManager.pendingLayout()
                         .map(layout -> layout.getScreen().name())
@@ -143,6 +147,7 @@ public final class ScreenHistoryAudit {
                     ActionLink inspect = context.inspectCommand(summary.id())
                             .map(command -> ActionLink.runCommand("[inspect]", command, "Click to run " + command))
                             .orElse(null);
+
                     list.item(summary, " (" + TimeUtil.formatAge(nowMs, summary.openedAtMs()) + ")", inspect);
                 });
     });
@@ -151,7 +156,8 @@ public final class ScreenHistoryAudit {
 
     private static String extractTitle(Screen screen) {
         Component title = screen.getTitle();
-        return title != null ? Util.stripFormatCodes(title.getString()).trim() : "";
+
+        return Util.stripFormatCodes(title.getString()).trim();
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────────
@@ -169,6 +175,7 @@ public final class ScreenHistoryAudit {
         @Override
         public String describe() {
             String typeName = type != null ? type.name() : "???";
+
             return "[%s] %s \"%s\"".formatted(id, typeName, title);
         }
     }

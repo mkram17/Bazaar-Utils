@@ -62,7 +62,7 @@ public final class BazaarUtilsModuleManager {
     public synchronized ImmutableMap<InitPhase, Integer> phaseCounts() {
         ImmutableMap.Builder<InitPhase, Integer> counts = ImmutableMap.builder();
         for (InitPhase phase : InitPhase.values()) {
-            int count = phaseStates.get(phase) instanceof PhaseState.Active active ? active.entries().size() : 0;
+            int count = phaseStates.get(phase) instanceof PhaseState.Active(var entries) ? entries.size() : 0;
             counts.put(phase, count);
         }
 
@@ -72,8 +72,8 @@ public final class BazaarUtilsModuleManager {
     public synchronized int totalCount() {
         int total = 0;
         for (PhaseState state : phaseStates.values()) {
-            if (state instanceof PhaseState.Active active) {
-                total += active.entries().size();
+            if (state instanceof PhaseState.Active(var entries)) {
+                total += entries.size();
             }
         }
 

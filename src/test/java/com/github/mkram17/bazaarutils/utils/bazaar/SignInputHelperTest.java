@@ -109,7 +109,7 @@ class SignInputHelperTest {
         @Test
         @DisplayName("stays locale-invariant under Locale.GERMANY and passes ItemSearch through verbatim")
         void formatsLocaleInvariantly() {
-            try (LocaleFixture ignored = LocaleFixture.using(Locale.GERMANY)) {
+            try (LocaleFixture _ = LocaleFixture.using(Locale.GERMANY)) {
                 assertEquals("1234.5", new SignInputHelper.ResolvedInput.Value(1234.5).format());
                 assertEquals("100", new SignInputHelper.ResolvedInput.Value(100.0).format());
                 assertEquals("Enchanted Mithril", new SignInputHelper.ResolvedInput.ItemSearch("Enchanted Mithril").format());

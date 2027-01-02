@@ -88,9 +88,9 @@ public interface UpdateInstaller {
                     computedDigestHex,
                     forceOutdated
             );
-            if (verification instanceof DownloadedJarVerifier.Result.Invalid invalid) {
+            if (verification instanceof DownloadedJarVerifier.Result.Invalid(var reason)) {
                 deleteQuietly(downloadedJar);
-                return new UpdateManager.InstallOutcome.VerificationFailed(invalid.reason());
+                return new UpdateManager.InstallOutcome.VerificationFailed(reason);
             }
 
             DownloadedJarVerifier.Result.Valid valid = (DownloadedJarVerifier.Result.Valid) verification;

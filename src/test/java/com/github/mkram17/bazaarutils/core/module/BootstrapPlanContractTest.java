@@ -48,8 +48,8 @@ class BootstrapPlanContractTest {
         // Instantiate real BazaarUtilsBootstrapPlan BEFORE FabricRuntimeFixture installs mockConstruction.
         BazaarUtilsBootstrapPlan realPlan = new BazaarUtilsBootstrapPlan();
 
-        try (FabricRuntimeFixture fabric = new FabricRuntimeFixture();
-             TestEventBusFixture eventBus = new TestEventBusFixture()) {
+        try (FabricRuntimeFixture _ = new FabricRuntimeFixture();
+             TestEventBusFixture _ = new TestEventBusFixture()) {
             BootstrapSummary summary = realPlan.summary();
             for (InitPhase phase : InitPhase.values()) {
                 int phaseBindings = summary.bindingsByPhase().getOrDefault(phase, 0);

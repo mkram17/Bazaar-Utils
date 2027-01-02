@@ -142,7 +142,6 @@ public final class ProfileFlagsStorage {
 
         Optional<ProfileKey> keyOpt = ProfileKey.current();
         String profileLabel = playerName + " / " + keyOpt.map(ProfileKey::profileName).orElse("<none>");
-        Optional<Data> storedOpt = keyOpt.flatMap(ProfileFlagsStorage::peek);
 
         Boolean rawCoopOverride = FORCE_COOP.get();
         PlayerAccountUpgrades.BazaarFlipper rawTierOverride = FORCE_FLIPPER_TIER.get();
@@ -152,20 +151,23 @@ public final class ProfileFlagsStorage {
         dump.field("Profile", profileLabel);
         if (keyOpt.isEmpty()) {
             dump.field("Profile Data", "not loaded");
+
             if (rawCoopOverride != null || rawTierOverride != null) {
                 dump.field("Profile Overrides", "coop=%s, flipperTier=%s".formatted(coopOverride, tierOverride));
             }
+
             return;
         }
 
+        ProfileKey key = keyOpt.get();
+        Optional<Data> storedOpt = peek(key);
         boolean coopLive = ProfileAPI.INSTANCE.getCoop();
         Data stored = storedOpt.orElse(Data.DEFAULT);
-        String storedTag = storedOpt.isPresent() ? String.valueOf(stored.isCoop()) : "unloaded";
         boolean coopEffective = rawCoopOverride != null ? rawCoopOverride : (stored.isCoop() || coopLive);
-        PlayerAccountUpgrades.BazaarFlipper effectiveTier = rawTierOverride != null ? rawTierOverride : stored.bazaarFlipperTier();
+        PlayerAccountUpgrades.BazaarFlipper effectiveTier = peekEffectiveBazaarFlipperTier(key).orElse(Data.DEFAULT.bazaarFlipperTier());
 
         dump.field("Co-op", "effective=%s (stored=%s, live=%s, override=%s)"
-                        .formatted(coopEffective, storedTag, coopLive, coopOverride))
+                        .formatted(coopEffective, storedOpt.isPresent() ? stored.isCoop() : "unloaded", coopLive, coopOverride))
                 .field("Bazaar Flipper", "effective=%s [%s, %d orders] (stored=%s, override=%s)".formatted(
                         effectiveTier.name(),
                         effectiveTier.getBaseTax().format(),
