@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.sources.remote;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.BookCoverage;
+import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -11,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -77,5 +79,25 @@ class ApiSettlementTest {
 
         ApiSnapshotDataSource.recordSnapshotApplied(baseline + 2_500L);
         assertEquals(baseline + 2_500L, ApiSnapshotDataSource.getLastAppliedSnapshotTs());
+    }
+
+    @Test
+    @DisplayName("BazaarDataUpdateEvent tracks book and summary product sets independently")
+    void bazaarDataUpdateEventPredicatesAndFactories() {
+        var origin = new BazaarDataOrigin.ApiSnapshot(10_000L);
+        var bookOnly = BazaarDataUpdateEvent.ofBook("MITHRIL", origin);
+        assertTrue(bookOnly.affectsBook("MITHRIL"));
+        assertFalse(bookOnly.affectsSummary("MITHRIL"));
+        assertTrue(bookOnly.affects("MITHRIL"));
+        assertFalse(bookOnly.affects("COAL"));
+
+        var split = BazaarDataUpdateEvent.of(Set.of("MITHRIL"), Set.of("BOOSTER_COOKIE"), origin);
+        assertTrue(split.affectsBook("MITHRIL"));
+        assertFalse(split.affectsSummary("MITHRIL"));
+        assertFalse(split.affectsBook("BOOSTER_COOKIE"));
+        assertTrue(split.affectsSummary("BOOSTER_COOKIE"));
+        assertTrue(split.affects("MITHRIL"));
+        assertTrue(split.affects("BOOSTER_COOKIE"));
+        assertFalse(split.affects("DIAMOND"));
     }
 }

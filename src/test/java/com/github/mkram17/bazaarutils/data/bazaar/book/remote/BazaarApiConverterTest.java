@@ -106,6 +106,7 @@ class BazaarApiConverterTest {
             badList.add(null);
             badList.add(summary(Double.NaN, 10L, 1L));
             badList.add(summary(Double.POSITIVE_INFINITY, 10L, 1L));
+            badList.add(summary(Double.NEGATIVE_INFINITY, 10L, 1L));
             badList.add(summary(0.0, 10L, 1L));
             badList.add(summary(-5.0, 10L, 1L));
             badList.add(summary(10.0, -1L, 1L));
@@ -134,10 +135,25 @@ class BazaarApiConverterTest {
             assertEquals(List.of(9.5, 8.0, 7.0),
                     snapshot.bidLevels().stream().map(PriceLevel::pricePerUnit).toList());
         }
+
+        @Test
+        @DisplayName("Preserves already-sorted order and handles duplicate prices stably")
+        void handlesAlreadySortedAndDuplicatePrices() {
+            SkyBlockBazaarReply.Product alreadySorted = product(
+                    List.of(summary(10.0, 10L, 1L), summary(10.0, 20L, 2L), summary(12.0, 30L, 3L)),
+                    List.of(summary(9.0, 10L, 1L), summary(9.0, 20L, 2L), summary(7.0, 30L, 3L)),
+                    null);
+
+            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = convertSingle("COAL", alreadySorted);
+            assertEquals(List.of(10.0, 10.0, 12.0),
+                    snapshot.askLevels().stream().map(PriceLevel::pricePerUnit).toList());
+            assertEquals(List.of(9.0, 9.0, 7.0),
+                    snapshot.bidLevels().stream().map(PriceLevel::pricePerUnit).toList());
+        }
     }
 
     @Nested
-    @DisplayName("QuickStatus summary conversion and sanitization")
+    @DisplayName("QuickStatus summary conversion and clamping")
     class QuickStatusSummaries {
         @Test
         @DisplayName("Maps quickStatus buy fields to askSummary and sell fields to bidSummary")
@@ -175,6 +191,24 @@ class BazaarApiConverterTest {
 
             assertNull(snapshot.askSummary());
             assertNull(snapshot.bidSummary());
+        }
+
+        @Test
+        @DisplayName("Clamps negative quickStatus volumes, movingWeek, and order counts to 0")
+        void clampsNegativeQuickStatusCountsToZero() {
+            SkyBlockBazaarReply.Product.Status negative = status(
+                    15.5, -10L, -20L, -3L,
+                    14.0, -5L, -15L, -1L);
+
+            ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot =
+                    convertSingle("MITHRIL", product(List.of(), List.of(), negative));
+
+            assertEquals(0L, snapshot.askSummary().totalVolume());
+            assertEquals(0L, snapshot.askSummary().movingWeek());
+            assertEquals(0L, snapshot.askSummary().totalOrders());
+            assertEquals(0L, snapshot.bidSummary().totalVolume());
+            assertEquals(0L, snapshot.bidSummary().movingWeek());
+            assertEquals(0L, snapshot.bidSummary().totalOrders());
         }
     }
 

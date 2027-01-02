@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -545,8 +544,8 @@ class ProductDataTest {
         }
 
         @Test
-        @DisplayName("asBook returns stable handle and Cold/Warm reads stay consistent across overlay mutations")
-        void asBookAndColdToWarmCacheStayConsistentAcrossMutations() {
+        @DisplayName("getBookView returns stable handle and Cold/Warm reads stay consistent across overlay mutations")
+        void getBookViewAndColdToWarmCacheStayConsistentAcrossMutations() {
             var data = new ProductData("TEST_CACHE");
             assertSame(data.getBookView(), data.getBookView());
 
@@ -694,8 +693,51 @@ class ProductDataTest {
                 assertEquals(10.0, spread.absoluteSpread(), 1e-9,
                         "Ask and bid sides must never tear across atomic two-sided apply");
             }
-            writer.join();
+            writer.join(5_000L);
+            assertFalse(writer.isAlive(), "Writer virtual thread must terminate within timeout");
             assertNull(writerError.get());
+        }
+
+        @Test
+        @DisplayName("concurrent apply and overlay writes preserve both mutations under CAS retries")
+        void concurrentApplyAndOverlayPreserveBothMutations() throws Exception {
+            var data = new ProductData("TEST_CAS_CONTENTION");
+            var init = new BazaarDataOrigin.ApiSnapshot(1L);
+            data.apply(PriceType.INSTABUY, List.of(BookFixtures.level(10.0, 100L, 1, init)), init, BookCoverage.FULL);
+
+            var error = new AtomicReference<Throwable>();
+            int iterations = 500;
+            Thread snapshotWriter = Thread.ofVirtual().start(() -> {
+                try {
+                    for (int i = 2; i <= iterations; i++) {
+                        var origin = new BazaarDataOrigin.ApiSnapshot(i);
+                        data.apply(PriceType.INSTABUY,
+                                List.of(BookFixtures.level(10.0, 100L, 1, origin)),
+                                origin, BookCoverage.FULL);
+                    }
+                } catch (Throwable failure) {
+                    error.compareAndSet(null, failure);
+                }
+            });
+            Thread overlayWriter = Thread.ofVirtual().start(() -> {
+                try {
+                    for (int i = 1; i <= iterations; i++) {
+                        data.updateOverlay(PriceType.INSTABUY, 20.0 + i,
+                                ProductData.OverlayOp.place(5L),
+                                new BazaarDataOrigin.OrderPlaced(1_000L + i));
+                    }
+                } catch (Throwable failure) {
+                    error.compareAndSet(null, failure);
+                }
+            });
+
+            snapshotWriter.join(5_000L);
+            overlayWriter.join(5_000L);
+            assertFalse(snapshotWriter.isAlive());
+            assertFalse(overlayWriter.isAlive());
+            assertNull(error.get());
+            assertEquals(iterations, data.lastSnapshotAt(PriceType.INSTABUY));
+            assertEquals(5L, data.tradableLevels(PriceType.INSTABUY).get(20.0 + iterations).totalVolume());
         }
     }
 

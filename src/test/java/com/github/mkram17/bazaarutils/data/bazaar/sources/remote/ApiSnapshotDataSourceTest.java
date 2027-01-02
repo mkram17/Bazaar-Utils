@@ -28,7 +28,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -349,6 +348,32 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
             assertTrue(minecraft.queuedTasks().isEmpty());
             assertTrue(eventBus.emittedEvents(BazaarDataUpdateEvent.class).isEmpty());
             assertTrue(eventBus.emittedEvents(ApiSnapshotEvent.class).isEmpty());
+        }
+
+        @Test
+        @DisplayName("no-op snapshot advances watermark and posts ApiSnapshotEvent without emitting BazaarDataUpdateEvent")
+        void noopSnapshotAdvancesWatermarkWithoutUpdateEvent() {
+            long baseTs = Math.max(BASE_TIME_MS, ApiSnapshotDataSource.getLastAppliedSnapshotTs() + 10_000L);
+            var seedOrigin = new BazaarDataOrigin.ApiSnapshot(baseTs);
+            BazaarDataRegistry.getOrCreate("MITHRIL").apply(
+                    PriceType.INSTABUY,
+                    List.of(BookFixtures.apiLevel(10.0, 50L, 1, baseTs)),
+                    seedOrigin,
+                    BookCoverage.FULL);
+
+            var repeatOrigin = new BazaarDataOrigin.ApiSnapshot(baseTs + 1_000L);
+            var repeatEvent = new ApiSnapshotEvent(Map.of(
+                    "MITHRIL", new ProductSnapshot<>(
+                            List.of(BookFixtures.apiLevel(10.0, 50L, 1, baseTs + 1_000L)),
+                            List.of(),
+                            null,
+                            null)),
+                    repeatOrigin);
+            source.ingest(repeatEvent);
+
+            assertEquals(baseTs + 1_000L, ApiSnapshotDataSource.getLastAppliedSnapshotTs());
+            assertTrue(eventBus.emittedEvents(BazaarDataUpdateEvent.class).isEmpty());
+            assertEquals(List.of(repeatEvent), eventBus.emittedEvents(ApiSnapshotEvent.class));
         }
     }
 }
