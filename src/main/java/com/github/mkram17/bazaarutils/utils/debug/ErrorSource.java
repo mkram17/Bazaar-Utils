@@ -36,9 +36,7 @@ public record ErrorSource(
     }
 
     public static ErrorSource of(Identifier id, DebugDumpTopic... defaultTopics) {
-        if (defaultTopics.length == 0) {
-            return new ErrorSource(id, Set.of());
-        }
+        if (defaultTopics.length == 0) return new ErrorSource(id, Set.of());
 
         Set<Identifier> topicIds = new LinkedHashSet<>(defaultTopics.length);
         for (DebugDumpTopic topic : defaultTopics) {
@@ -53,9 +51,7 @@ public record ErrorSource(
     }
 
     public static ErrorSource ofIds(Identifier id, Identifier... defaultTopics) {
-        if (defaultTopics.length == 0) {
-            return new ErrorSource(id, Set.of());
-        }
+        if (defaultTopics.length == 0) return new ErrorSource(id, Set.of());
 
         Set<Identifier> topicIds = new LinkedHashSet<>(defaultTopics.length);
         Collections.addAll(topicIds, defaultTopics);
@@ -68,9 +64,7 @@ public record ErrorSource(
     }
 
     public static Scope scope(Identifier prefix, DebugDumpTopic... defaultTopics) {
-        if (defaultTopics.length == 0) {
-            return new Scope(prefix, Set.of());
-        }
+        if (defaultTopics.length == 0) return new Scope(prefix, Set.of());
 
         Set<Identifier> topicIds = new LinkedHashSet<>(defaultTopics.length);
         for (DebugDumpTopic topic : defaultTopics) {
@@ -85,9 +79,7 @@ public record ErrorSource(
     }
 
     public static Scope scopeIds(Identifier prefix, Identifier... defaultTopics) {
-        if (defaultTopics.length == 0) {
-            return new Scope(prefix, Set.of());
-        }
+        if (defaultTopics.length == 0) return new Scope(prefix, Set.of());
 
         Set<Identifier> topicIds = new LinkedHashSet<>(defaultTopics.length);
         Collections.addAll(topicIds, defaultTopics);
@@ -115,9 +107,7 @@ public record ErrorSource(
     }
 
     private static Set<Identifier> freezeTopics(Set<Identifier> topics) {
-        if (topics.isEmpty()) {
-            return Set.of();
-        }
+        if (topics.isEmpty()) return Set.of();
 
         Set<Identifier> validated = new LinkedHashSet<>(topics.size());
         for (Identifier topicId : topics) {
@@ -144,9 +134,7 @@ public record ErrorSource(
         }
 
         public ErrorSource of(String leaf, DebugDumpTopic... extraTopics) {
-            if (extraTopics.length == 0) {
-                return of(leaf);
-            }
+            if (extraTopics.length == 0) return of(leaf);
 
             Set<Identifier> merged = new LinkedHashSet<>(defaultTopics);
             for (DebugDumpTopic topic : extraTopics) {
@@ -157,9 +145,7 @@ public record ErrorSource(
         }
 
         public ErrorSource ofIds(String leaf, Identifier... extraTopics) {
-            if (extraTopics.length == 0) {
-                return of(leaf);
-            }
+            if (extraTopics.length == 0) return of(leaf);
 
             Set<Identifier> merged = new LinkedHashSet<>(defaultTopics);
             Collections.addAll(merged, extraTopics);

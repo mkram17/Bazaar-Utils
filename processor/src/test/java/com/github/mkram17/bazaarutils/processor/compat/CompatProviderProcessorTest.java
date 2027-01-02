@@ -75,9 +75,7 @@ class CompatProviderProcessorTest {
 
                 @Override
                 public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
-                    if (generated || roundEnv.processingOver()) {
-                        return false;
-                    }
+                    if (generated || roundEnv.processingOver()) return false;
 
                     generated = true;
                     try {

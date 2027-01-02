@@ -70,9 +70,7 @@ public interface ToastHolder extends Describable {
 
     /** Returns a holder with {@link #playVanillaSound()} set to {@code playVanillaSound}. */
     default ToastHolder withVanillaSound(boolean playVanillaSound) {
-        if (this.playVanillaSound() == playVanillaSound) {
-            return this;
-        }
+        if (playVanillaSound() == playVanillaSound) return this;
 
         ToastHolder delegate = this;
 

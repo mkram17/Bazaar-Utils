@@ -32,9 +32,7 @@ public final class FixtureCleanup {
             throw runtimeException;
         }
 
-        if (primary instanceof Error error) {
-            throw error;
-        }
+        if (primary instanceof Error error) throw error;
 
         if (primary != null) {
             throw new IllegalStateException("Failed to close test fixture resource", primary);

@@ -223,9 +223,7 @@ public final class OrderSettlement {
 
         for (var delta : deltas) {
             Transition transition = transitionOf(delta);
-            if (transition == null || !isSettlingTruncation(transition.before(), transition.after())) {
-                continue;
-            }
+            if (transition == null || !isSettlingTruncation(transition.before(), transition.after())) continue;
 
             if (settling == null) {
                 settling = new LinkedHashMap<>();
@@ -244,9 +242,7 @@ public final class OrderSettlement {
             settling.computeIfAbsent(group, ignored -> new LevelAccumulator<>()).addEnvelope(minDelta, maxDelta);
         }
 
-        if (settling == null) {
-            return foldNominal(deltas);
-        }
+        if (settling == null) return foldNominal(deltas);
 
         var pointOps = new ArrayList<BookMutation<O>>();
         var postPointOps = new ArrayList<BookMutation<O>>();
@@ -326,9 +322,7 @@ public final class OrderSettlement {
     }
 
     static boolean isSettlingTruncation(Order before, Order after) {
-        if (!before.isOpen() || !before.hasKnownPrice() || before.unfilled().isExact()) {
-            return false;
-        }
+        if (!before.isOpen() || !before.hasKnownPrice() || before.unfilled().isExact()) return false;
 
         return !staysOnSameLevel(before, after) || after.unfilled().isExact();
     }

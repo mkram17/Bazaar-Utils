@@ -168,9 +168,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
         }
 
         public Optional<ResolvedInput> get() {
-            if (stamp != UNSET && generation.isCurrent(stamp)) {
-                return cached;
-            }
+            if (stamp != UNSET && generation.isCurrent(stamp)) return cached;
 
             Object nextStamp = generation.capture();
             Optional<ResolvedInput> value = resolveInput(state);
@@ -314,9 +312,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
 
             if (price.isEmpty()) {
                 // Before the first API snapshot lands, defer rather than caching emptyMarketPrice.
-                if (!ApiSnapshotDataSource.hasAppliedSnapshot()) {
-                    return Optional.empty();
-                }
+                if (!ApiSnapshotDataSource.hasAppliedSnapshot()) return Optional.empty();
 
                 double market = Math.max(PriceInfo.MINIMUM_PRICE, getEmptyMarketPrice());
                 double fallback = getPricingPosition().adjust(market, getTransactionType());

@@ -180,9 +180,7 @@ public final class DebugCommands implements RootCommand.Child {
 
             @Override
             public String tooltip() {
-                if (group.bundledEntries().isEmpty()) {
-                    return group.displayTitle() + " (no bundled topics)";
-                }
+                if (group.bundledEntries().isEmpty()) return group.displayTitle() + " (no bundled topics)";
 
                 String bundledLeaves = group.bundledEntries().stream()
                         .map(DebugDumpEntry::topic)

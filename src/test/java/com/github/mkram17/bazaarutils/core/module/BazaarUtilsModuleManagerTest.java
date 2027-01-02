@@ -220,9 +220,7 @@ class BazaarUtilsModuleManagerTest {
             Mockito.doAnswer(invocation -> {
                 Object target = invocation.getArgument(0);
                 unregisterAttempts.add(target);
-                if (target == second) {
-                    throw rollbackFailure;
-                }
+                if (target == second) throw rollbackFailure;
 
                 return null;
             }).when(eventBus).unregister(Mockito.any());

@@ -43,14 +43,10 @@ public final class LangAssertions {
 
     public static @NotNull String enUsLang() {
         String existing = cachedRawEnUs;
-        if (existing != null) {
-            return existing;
-        }
+        if (existing != null) return existing;
 
         synchronized (LangAssertions.class) {
-            if (cachedRawEnUs != null) {
-                return cachedRawEnUs;
-            }
+            if (cachedRawEnUs != null) return cachedRawEnUs;
 
             try (InputStream stream = LangAssertions.class.getClassLoader().getResourceAsStream(EN_US_PATH)) {
                 assertNotNull(stream, EN_US_PATH + " must be on the test classpath");
@@ -67,14 +63,10 @@ public final class LangAssertions {
     /** Parses and flattens {@code en_us.json5} via {@link NestedLangHandler#deNest(Set)}. */
     public static @NotNull Map<String, JsonElement> enUsEntries() {
         Map<String, JsonElement> existing = cachedEntries;
-        if (existing != null) {
-            return existing;
-        }
+        if (existing != null) return existing;
 
         synchronized (LangAssertions.class) {
-            if (cachedEntries != null) {
-                return cachedEntries;
-            }
+            if (cachedEntries != null) return cachedEntries;
 
             String stripped = stripJson5(enUsLang());
             JsonElement parsed = JsonParser.parseString(stripped);
@@ -203,9 +195,7 @@ public final class LangAssertions {
                     j++;
                 }
 
-                if (j < n && (withoutComments.charAt(j) == '}' || withoutComments.charAt(j) == ']')) {
-                    continue;
-                }
+                if (j < n && (withoutComments.charAt(j) == '}' || withoutComments.charAt(j) == ']')) continue;
 
                 cleaned.append(c);
             } else {

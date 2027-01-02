@@ -82,9 +82,7 @@ public final class BazaarUtilsModuleManager {
     }
 
     private void activatePhase(InitPhase phase) {
-        if (phaseStates.get(phase) instanceof PhaseState.Active) {
-            return;
-        }
+        if (phaseStates.get(phase) instanceof PhaseState.Active) return;
 
         for (InitPhase candidate : InitPhase.values()) {
             if (phaseStates.get(candidate) instanceof PhaseState.Failed) {

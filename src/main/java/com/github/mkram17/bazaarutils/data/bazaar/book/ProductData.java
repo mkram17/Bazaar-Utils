@@ -544,20 +544,14 @@ public final class ProductData implements ProductInfo {
                 OverlayOp op,
                 BazaarDataOrigin.UserPositionEvent origin) {
             var priorOverlay = nextOverlay.get(price);
-            if (priorOverlay != null && !origin.outranks(priorOverlay.origin())) {
-                return OverlayOutcome.UNCHANGED;
-            }
+            if (priorOverlay != null && !origin.outranks(priorOverlay.origin())) return OverlayOutcome.UNCHANGED;
 
             var baseLevel = base.get(price);
-            if (baseLevel != null && baseLevel.origin().outranks(origin)) {
-                return OverlayOutcome.UNCHANGED;
-            }
+            if (baseLevel != null && baseLevel.origin().outranks(origin)) return OverlayOutcome.UNCHANGED;
 
             var seed = LevelReconciliation.prevailing(baseLevel, priorOverlay);
             PriceLevel.Occupancy next = op.resolve(seed);
-            if (next == null) {
-                return OverlayOutcome.DECLINED;
-            }
+            if (next == null) return OverlayOutcome.DECLINED;
 
             PriceLevel.Occupancy target = next.hasVolume()
                     ? PriceLevel.Occupancy.of(next.totalVolume(), next.orderCount())
@@ -589,9 +583,7 @@ public final class ProductData implements ProductInfo {
                     }
                 }
 
-                if (allLiquid) {
-                    return (ImmutableDoubleSortedMap<PriceLevel<?>>) (ImmutableDoubleSortedMap<?>) base;
-                }
+                if (allLiquid) return (ImmutableDoubleSortedMap<PriceLevel<?>>) (ImmutableDoubleSortedMap<?>) base;
 
                 var filtered = new Double2ObjectRBTreeMap<PriceLevel<?>>(order);
                 for (var level : base.valuesList()) {

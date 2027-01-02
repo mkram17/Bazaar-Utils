@@ -47,9 +47,7 @@ public enum OrderNotificationTopic implements NotificationTopic, TranslatableEnu
 
     @Override
     public boolean supersedes(NotificationTopic prior) {
-        if (!(prior instanceof OrderNotificationTopic other)) {
-            return false;
-        }
+        if (!(prior instanceof OrderNotificationTopic other)) return false;
 
         return switch (this) {
             case COMPETITIVE, MATCHED, OUTBID -> other.isPosition() && other != this;

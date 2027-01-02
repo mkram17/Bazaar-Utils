@@ -87,9 +87,7 @@ public interface ProductInfo {
             for (var line : lore.lines()) {
                 String loreLine = Util.stripFormatCodes(line.getString()).trim();
                 Optional<ProductInfo> resolved = fromDisplayName(loreLine);
-                if (resolved.isPresent()) {
-                    return resolved;
-                }
+                if (resolved.isPresent()) return resolved;
             }
 
             return Optional.empty();

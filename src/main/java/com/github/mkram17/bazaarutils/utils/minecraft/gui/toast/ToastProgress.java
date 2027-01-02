@@ -84,9 +84,7 @@ public sealed interface ToastProgress extends Describable
 
         @Override
         public float sample(long elapsedMs, double effectiveDurationMs) {
-            if (effectiveDurationMs <= 0.0) {
-                return draining ? 0f : 1f;
-            }
+            if (effectiveDurationMs <= 0.0) return draining ? 0f : 1f;
 
             float ratio = Math.clamp((float) (elapsedMs / effectiveDurationMs), 0f, 1f);
 
@@ -128,9 +126,7 @@ public sealed interface ToastProgress extends Describable
         @Override
         public float sample(long elapsedMs, double effectiveDurationMs) {
             double raw = supplier.getAsDouble();
-            if (!Double.isFinite(raw)) {
-                return 0f;
-            }
+            if (!Double.isFinite(raw)) return 0f;
 
             return Math.clamp((float) raw, 0f, 1f);
         }

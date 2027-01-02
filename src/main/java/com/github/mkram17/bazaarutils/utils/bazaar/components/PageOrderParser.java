@@ -136,9 +136,7 @@ public final class PageOrderParser {
         if (stack.isEmpty()) return false;
 
         for (Component line : LoreParser.lines(stack)) {
-            if (CLAIM_TO_SACKS_LORE.equals(Util.stripFormatCodes(line.getString()).trim())) {
-                return true;
-            }
+            if (CLAIM_TO_SACKS_LORE.equals(Util.stripFormatCodes(line.getString()).trim())) return true;
         }
 
         return false;
@@ -378,9 +376,7 @@ public final class PageOrderParser {
             @Nullable String claimStr,
             int claimableAmount,
             double pricePerItem) {
-        if (claimableAmount == 0 || claimStr == null) {
-            return UnitCount.exact(claimableAmount);
-        }
+        if (claimableAmount == 0 || claimStr == null) return UnitCount.exact(claimableAmount);
 
         String cleanToken = claimStr.replace(",", "");
         NumberScale scale = NumberScale.fromSuffix(cleanToken);
@@ -391,9 +387,7 @@ public final class PageOrderParser {
         }
 
         double pricePostTax = TaxAPI.effectiveTax(key).applyTo(pricePerItem);
-        if (pricePostTax <= 0.0 || (scale == null && pricePostTax > 0.1)) {
-            return UnitCount.exact(claimableAmount);
-        }
+        if (pricePostTax <= 0.0 || (scale == null && pricePostTax > 0.1)) return UnitCount.exact(claimableAmount);
 
         return UnitCount.fromCoinWire(claimableAmount, pricePostTax, scale);
     }
@@ -466,9 +460,7 @@ public final class PageOrderParser {
         if (claimStr == null) return 0;
 
         double parsed = BazaarNumberFormat.parseDouble(claimStr);
-        if (side == TransactionType.Side.BUY) {
-            return (int) Math.clamp(Math.round(parsed), 0L, Integer.MAX_VALUE);
-        }
+        if (side == TransactionType.Side.BUY) return (int) Math.clamp(Math.round(parsed), 0L, Integer.MAX_VALUE);
 
         TaxRate taxRate = TaxAPI.effectiveTax(key);
         double pricePostTax = taxRate.applyTo(pricePerItem);

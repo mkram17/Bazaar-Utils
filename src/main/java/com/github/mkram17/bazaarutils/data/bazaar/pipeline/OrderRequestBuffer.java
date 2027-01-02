@@ -68,9 +68,7 @@ public final class OrderRequestBuffer implements Debuggable {
 
         var deque = pending.computeIfAbsent(key, ignored -> new ArrayDeque<>());
         for (var entry : deque) {
-            if (entry.request().id().equals(request.id()) || request.sameSubject(entry.request())) {
-                return false;
-            }
+            if (entry.request().id().equals(request.id()) || request.sameSubject(entry.request())) return false;
         }
 
         deque.addLast(new PendingEntry(request, now));
@@ -173,9 +171,7 @@ public final class OrderRequestBuffer implements Debuggable {
                 if (!type.isInstance(entry.request())) continue;
 
                 R typed = type.cast(entry.request());
-                if (match.test(typed)) {
-                    return new Lookup.Pending<>(typed);
-                }
+                if (match.test(typed)) return new Lookup.Pending<>(typed);
             }
         }
 

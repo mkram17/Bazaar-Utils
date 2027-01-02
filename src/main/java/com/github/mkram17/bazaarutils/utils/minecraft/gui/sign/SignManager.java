@@ -150,9 +150,7 @@ public final class SignManager {
     @Subscription(priority = Priority.FIRST)
     private void onSignOpen(SignOpenEvent event) {
         PendingSign pending = PENDING.getAndSet(null);
-        if (pending == null || pending.isExpired()) {
-            return;
-        }
+        if (pending == null || pending.isExpired()) return;
 
         ScreenContext context = event.getScreenContext();
         if (context == null) {

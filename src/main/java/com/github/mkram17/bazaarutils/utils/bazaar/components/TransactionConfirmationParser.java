@@ -75,9 +75,7 @@ public final class TransactionConfirmationParser {
         public static @Nullable PlacementRejection matchLine(String plain) {
             for (PlacementRejection rejection : values()) {
                 for (String marker : rejection.markers) {
-                    if (plain.contains(marker)) {
-                        return rejection;
-                    }
+                    if (plain.contains(marker)) return rejection;
                 }
             }
 
@@ -113,9 +111,7 @@ public final class TransactionConfirmationParser {
 
         /** Converts this draft into {@link OrderInfo} when product, volume, and price satisfy {@link PriceInfo}. */
         public Optional<OrderInfo> toOrderInfo() {
-            if (productId == null || !PriceInfo.isValidHypixelPrice(rawPrice) || volume <= 0) {
-                return Optional.empty();
-            }
+            if (productId == null || !PriceInfo.isValidHypixelPrice(rawPrice) || volume <= 0) return Optional.empty();
 
             return Optional.of(OrderInfo.of(name, productId, side, rawPrice, volume, true));
         }
@@ -370,9 +366,7 @@ public final class TransactionConfirmationParser {
         }
 
         double raw = parsed.getAsDouble();
-        if (!Double.isFinite(raw) || raw < PriceInfo.MINIMUM_PRICE) {
-            return new ParsedFlipPrice.Malformed(input);
-        }
+        if (!Double.isFinite(raw) || raw < PriceInfo.MINIMUM_PRICE) return new ParsedFlipPrice.Malformed(input);
 
         double truncated = PriceInfo.truncateNum(raw);
 

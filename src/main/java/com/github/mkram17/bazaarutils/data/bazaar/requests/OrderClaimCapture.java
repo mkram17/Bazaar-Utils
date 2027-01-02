@@ -51,9 +51,7 @@ public final class OrderClaimCapture implements ScreenConstrained {
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
     private void onOrderClick(ContainerActionEvent.Post event) {
-        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) {
-            return;
-        }
+        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) return;
 
         int slotIndex = event.getContainerSlot().orElse(-1);
         Order order = RenderedOrdersAPI.get(slotIndex);
@@ -75,9 +73,7 @@ public final class OrderClaimCapture implements ScreenConstrained {
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
     private void onClaimAllCoinsClick(ContainerActionEvent.Post event) {
-        if (!OrdersPageLayout.CLAIM_ALL_COINS.accepts(event.getInteraction())) {
-            return;
-        }
+        if (!OrdersPageLayout.CLAIM_ALL_COINS.accepts(event.getInteraction())) return;
 
         ProfileKey key = ProfileKey.current().orElse(null);
         if (key == null) return;

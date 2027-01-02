@@ -213,9 +213,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
 
     public Optional<ResolvedDump> resolveGroup(Identifier id) {
         DebugGroup group = index.groupsById().get(id);
-        if (group == null || group.bundledEntries().isEmpty()) {
-            return Optional.empty();
-        }
+        if (group == null || group.bundledEntries().isEmpty()) return Optional.empty();
 
         if (group.bundledEntries().size() == 1) {
             DebugDumpEntry single = group.bundledEntries().getFirst();
@@ -436,9 +434,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             DebugDumpEntry.KeyedScreen<S> keyed
     ) {
         Optional<S> active = keyed.activeSnapshot().get();
-        if (active.isPresent()) {
-            return buildKeyedSnapshot(keyed, active.get(), "");
-        }
+        if (active.isPresent()) return buildKeyedSnapshot(keyed, active.get(), "");
 
         Optional<S> historical = keyed.history().latest();
         if (historical.isPresent()) {
@@ -457,9 +453,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             DebugDumpEntry.KeyedScreen<S> keyed,
             @Nullable String screenId
     ) {
-        if (screenId == null || screenId.isBlank()) {
-            return buildLatestKeyed(keyed);
-        }
+        if (screenId == null || screenId.isBlank()) return buildLatestKeyed(keyed);
 
         return keyed.activeSnapshot().get()
                 .filter(snapshot -> screenId.equals(snapshot.screenId()))

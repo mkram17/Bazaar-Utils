@@ -51,13 +51,8 @@ public enum SlotZone {
     }
 
     public static SlotZone of(@Nullable Slot slot, int slotId) {
-        if (slot == null) {
-            return slotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE ? OUTSIDE : BORDER;
-        }
-
-        if (!(slot.container instanceof Inventory)) {
-            return TOP_CONTAINER;
-        }
+        if (slot == null) return slotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE ? OUTSIDE : BORDER;
+        if (!(slot.container instanceof Inventory)) return TOP_CONTAINER;
 
         return ofPlayerInventoryIndex(slot.getContainerSlot());
     }

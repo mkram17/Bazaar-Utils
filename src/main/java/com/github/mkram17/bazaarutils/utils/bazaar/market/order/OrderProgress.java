@@ -105,9 +105,7 @@ public record OrderProgress(
      * {@code X - X = 0} when {@code claimed} and {@code filled} share the same truncated reading.
      */
     public UnitCount confirmedUnclaimed() {
-        if (claimed.equals(filled) || claimed.min() >= filled.max()) {
-            return UnitCount.ZERO;
-        }
+        if (claimed.equals(filled) || claimed.min() >= filled.max()) return UnitCount.ZERO;
 
         return filled.minus(claimed);
     }
@@ -183,9 +181,7 @@ public record OrderProgress(
                 ? predictedFill
                 : 0;
 
-        if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) {
-            return this;
-        }
+        if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) return this;
 
         return new OrderProgress(nextFill, nextClaimed, nextPredicted);
     }
@@ -223,9 +219,7 @@ public record OrderProgress(
         }
 
         int nextPredicted = predictedFill > nextFill.amount() ? predictedFill : 0;
-        if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) {
-            return this;
-        }
+        if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) return this;
 
         return new OrderProgress(nextFill, nextClaimed, nextPredicted);
     }
@@ -240,9 +234,7 @@ public record OrderProgress(
         }
 
         int nextPredicted = predictedFill > nextFill.amount() ? predictedFill : 0;
-        if (nextFill.equals(filled) && nextPredicted == predictedFill) {
-            return this;
-        }
+        if (nextFill.equals(filled) && nextPredicted == predictedFill) return this;
 
         return new OrderProgress(nextFill, claimed, nextPredicted);
     }
@@ -252,9 +244,7 @@ public record OrderProgress(
         if (estimatedDelta <= 0) return this;
 
         int nextPredicted = (int) Math.min((long) filledAmount() + estimatedDelta, capacity);
-        if (nextPredicted <= filled.amount() || nextPredicted == predictedFill) {
-            return this;
-        }
+        if (nextPredicted <= filled.amount() || nextPredicted == predictedFill) return this;
 
         return new OrderProgress(filled, claimed, nextPredicted);
     }

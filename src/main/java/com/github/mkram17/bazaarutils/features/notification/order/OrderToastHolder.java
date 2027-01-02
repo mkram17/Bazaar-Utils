@@ -130,9 +130,7 @@ final class OrderToastHolder implements ToastHolder {
 
     @Override
     public ToastHolder withVanillaSound(boolean playVanillaSound) {
-        if (this.playVanillaSound == playVanillaSound) {
-            return this;
-        }
+        if (this.playVanillaSound == playVanillaSound) return this;
 
         return new OrderToastHolder(lead, orderIds, duration, playVanillaSound, onSkyBlock);
     }
@@ -149,9 +147,7 @@ final class OrderToastHolder implements ToastHolder {
 
     @Override
     public Optional<ToastHolder> merge(ToastHolder incoming) {
-        if (!(incoming instanceof OrderToastHolder other)) {
-            return Optional.empty();
-        }
+        if (!(incoming instanceof OrderToastHolder other)) return Optional.empty();
 
         Set<UUID> mergedIds = new LinkedHashSet<>(this.orderIds);
         mergedIds.addAll(other.orderIds);

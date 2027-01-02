@@ -319,9 +319,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
                 return;
             }
 
-            if (pendingWrites.isEmpty() || System.nanoTime() >= deadlineNanos) {
-                return;
-            }
+            if (pendingWrites.isEmpty() || System.nanoTime() >= deadlineNanos) return;
         }
     }
 
@@ -366,9 +364,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
 
     private boolean writeEntryIfActive(E entry, String content) {
         synchronized (indexLock) {
-            if (index.get(entry.id()) != entry) {
-                return false;
-            }
+            if (index.get(entry.id()) != entry) return false;
         }
 
         try {

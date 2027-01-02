@@ -49,9 +49,7 @@ public final class OrderResolutionAuditFixture
 
     public @NotNull String plainBody() {
         OrderResolutionAudit active = current;
-        if (active == null) {
-            return RESOLUTION_DUMPS.build(OrderResolutionAudit.DUMP).toPlainBody();
-        }
+        if (active == null) return RESOLUTION_DUMPS.build(OrderResolutionAudit.DUMP).toPlainBody();
 
         return OrderResolutionAudit.callWith(active, () -> RESOLUTION_DUMPS.build(OrderResolutionAudit.DUMP).toPlainBody());
     }
@@ -123,9 +121,7 @@ public final class OrderResolutionAuditFixture
 
     private <T> T runScoped(Invocation<T> invocation) throws Throwable {
         OrderResolutionAudit active = current;
-        if (active == null) {
-            return invocation.proceed();
-        }
+        if (active == null) return invocation.proceed();
 
         return OrderResolutionAudit.callWith(active, invocation::proceed);
     }

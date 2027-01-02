@@ -20,9 +20,7 @@ public record ItemInfo(int slotIndex, ItemStack itemStack) {
 
     @Override
     public boolean equals(@Nullable Object other) {
-        if (!(other instanceof ItemInfo(int index, ItemStack stack))) {
-            return false;
-        }
+        if (!(other instanceof ItemInfo(int index, ItemStack stack))) return false;
 
         return this.slotIndex == index && ItemStack.matches(this.itemStack, stack);
     }

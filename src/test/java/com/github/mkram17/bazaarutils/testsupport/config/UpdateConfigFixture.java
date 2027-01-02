@@ -39,9 +39,7 @@ public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallb
     // ── Public API ────────────────────────────────────────────────────────
 
     public void start() {
-        if (captured) {
-            return;
-        }
+        if (captured) return;
 
         configFixture.start();
         this.prevModVersion = MetadataConfig.MOD_VERSION;
@@ -79,9 +77,7 @@ public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallb
 
     @Override
     public void close() {
-        if (!captured) {
-            return;
-        }
+        if (!captured) return;
 
         captured = false;
         try {

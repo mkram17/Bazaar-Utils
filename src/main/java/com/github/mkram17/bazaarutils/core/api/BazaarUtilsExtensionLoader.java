@@ -181,9 +181,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
             String displayName
     ) {
         String baseKey = modId + "/" + displayName;
-        if (!statuses.containsKey(baseKey)) {
-            return baseKey;
-        }
+        if (!statuses.containsKey(baseKey)) return baseKey;
 
         int suffix = 2;
         while (statuses.containsKey(baseKey + "#" + suffix)) {

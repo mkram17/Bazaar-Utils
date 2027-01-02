@@ -63,9 +63,7 @@ public final class RecordingNotificationBus<P extends BusPayload> implements Not
 
     @Override
     public void deliver(@NotNull NotificationSubject subject, @NotNull P payload) {
-        if (failureSupplier != null) {
-            throw failureSupplier.get();
-        }
+        if (failureSupplier != null) throw failureSupplier.get();
 
         deliveries.add(new Delivery<>(subject, payload));
     }

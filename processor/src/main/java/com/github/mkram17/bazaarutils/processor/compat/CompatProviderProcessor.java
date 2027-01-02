@@ -83,14 +83,10 @@ public final class CompatProviderProcessor extends AbstractProcessor {
         }
 
         TypeElement compatAnnType = elements.getTypeElement(COMPAT_ANNOTATION);
-        if (compatAnnType == null) {
-            return false;
-        }
+        if (compatAnnType == null) return false;
 
         Set<? extends Element> annotatedCompat = roundEnv.getElementsAnnotatedWith(compatAnnType);
-        if (annotatedCompat.isEmpty()) {
-            return false;
-        }
+        if (annotatedCompat.isEmpty()) return false;
 
         processCompatProviders(annotatedCompat);
 
@@ -119,9 +115,7 @@ public final class CompatProviderProcessor extends AbstractProcessor {
     }
 
     private void emitServiceFileIfReady() {
-        if (hasErrors || generatedEntryFqcns.isEmpty()) {
-            return;
-        }
+        if (hasErrors || generatedEntryFqcns.isEmpty()) return;
 
         try {
             FileObject serviceFile = filer.createResource(

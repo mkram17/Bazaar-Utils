@@ -75,9 +75,7 @@ public final class HandledOrderAPI implements ScreenConstrained {
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
     private void onSlotClick(ContainerActionEvent.Post event) {
-        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) {
-            return;
-        }
+        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) return;
 
         int slotIndex = event.getContainerSlot().orElse(-1);
         Order order = RenderedOrdersAPI.get(slotIndex);

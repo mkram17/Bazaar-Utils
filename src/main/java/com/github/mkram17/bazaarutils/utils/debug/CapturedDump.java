@@ -45,9 +45,7 @@ public record CapturedDump(
 
     private static String normalizeSummary(String raw) {
         String singleLine = CharMatcher.whitespace().collapseFrom(raw.trim(), ' ');
-        if (singleLine.length() <= MAX_SUMMARY_LENGTH) {
-            return singleLine;
-        }
+        if (singleLine.length() <= MAX_SUMMARY_LENGTH) return singleLine;
 
         return singleLine.substring(0, MAX_SUMMARY_LENGTH - 1) + "…";
     }

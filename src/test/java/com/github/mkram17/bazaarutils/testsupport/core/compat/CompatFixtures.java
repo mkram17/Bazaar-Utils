@@ -55,13 +55,8 @@ public final class CompatFixtures {
             throw new AssertionError("Failed to invoke CompatRegistry package-private constructor", exception);
         } catch (InvocationTargetException exception) {
             Throwable cause = exception.getCause();
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-
-            if (cause instanceof Error error) {
-                throw error;
-            }
+            if (cause instanceof RuntimeException runtime) throw runtime;
+            if (cause instanceof Error error) throw error;
 
             throw new AssertionError("Unexpected failure constructing CompatRegistry", cause);
         }

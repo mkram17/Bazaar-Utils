@@ -112,9 +112,7 @@ public record ParsedPageOrder(
      * claimable) in debug logs while still reporting genuine partial-claim differences.
      */
     public int displayScreenClaimed() {
-        if (!claimIsExact() && claimable.contains(fill.amount(), fill.upperSlack())) {
-            return 0;
-        }
+        if (!claimIsExact() && claimable.contains(fill.amount(), fill.upperSlack())) return 0;
 
         return screenClaimed();
     }

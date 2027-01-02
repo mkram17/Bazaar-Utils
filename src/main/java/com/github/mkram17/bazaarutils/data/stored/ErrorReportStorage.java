@@ -110,9 +110,7 @@ public final class ErrorReportStorage implements OnModuleInit {
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
     private static String allocateUniqueId(String baseId) {
-        if (!isIdTaken(baseId)) {
-            return baseId;
-        }
+        if (!isIdTaken(baseId)) return baseId;
 
         int suffix = 2;
         while (isIdTaken(baseId + "-" + suffix)) {

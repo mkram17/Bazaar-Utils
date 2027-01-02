@@ -147,9 +147,7 @@ public final class NotificationEngine implements OnModuleInit, OnClientStopping 
                 NotificationRoute route,
                 NotificationBatchBuffer.Renderer<S> renderer
         ) {
-            if (!NotificationsConfig.NOTIFICATIONS_TOGGLE || route.enabledBuses().isEmpty()) {
-                return;
-            }
+            if (!NotificationsConfig.NOTIFICATIONS_TOGGLE || route.enabledBuses().isEmpty()) return;
 
             runOnClientThread(() -> buffer.submit(subject, route, renderer)
                     .ifPresent(this::dispatchAndTrace));

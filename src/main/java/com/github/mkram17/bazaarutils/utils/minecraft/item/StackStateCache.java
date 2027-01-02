@@ -57,9 +57,7 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
 
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.apply(stack));
@@ -72,9 +70,7 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
 
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.apply(stack, context));
@@ -87,9 +83,7 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
 
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.get());
@@ -102,9 +96,7 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
 
         Optional<T> previous = cached != null ? cached.value() : Optional.empty();
         Object stamp = generation.capture();
@@ -118,9 +110,7 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
 
         Optional<T> previous = cached != null ? cached.value() : Optional.empty();
         Object stamp = generation.capture();

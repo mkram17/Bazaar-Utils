@@ -75,9 +75,7 @@ public final class StubContainer extends SimpleContainer {
     public int resolveSlotIndex(@NotNull SlotSpec spec) {
         int size = getContainerSize();
         for (int i = 0; i < size; i++) {
-            if (spec.address().contains(i, size)) {
-                return i;
-            }
+            if (spec.address().contains(i, size)) return i;
         }
 
         throw new IllegalStateException(

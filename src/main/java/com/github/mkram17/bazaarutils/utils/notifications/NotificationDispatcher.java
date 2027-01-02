@@ -70,9 +70,7 @@ public final class NotificationDispatcher {
             @Override
             public String describe() {
                 String base = status.getSerializedName();
-                if (detail == null || detail.isBlank()) {
-                    return base;
-                }
+                if (detail == null || detail.isBlank()) return base;
 
                 return base + "(" + detail + ")";
             }
@@ -180,9 +178,7 @@ public final class NotificationDispatcher {
             }
 
             for (NotificationBusType busType : route.enabledBuses()) {
-                if (busType == NotificationBusType.SOUND) {
-                    continue;
-                }
+                if (busType == NotificationBusType.SOUND) continue;
 
                 outcomeByBus.put(busType, dispatchBusType(busType, snapshot, artifact, route, soundDelivered));
             }

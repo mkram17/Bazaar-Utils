@@ -29,9 +29,7 @@ public abstract class AbstractSelectorOverlay extends OverlayScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (click.button() != 0 || isOverOverlay(click.x(), click.y())) {
-            return super.mouseClicked(click, doubled);
-        }
+        if (click.button() != 0 || isOverOverlay(click.x(), click.y())) return super.mouseClicked(click, doubled);
 
         onClose();
 

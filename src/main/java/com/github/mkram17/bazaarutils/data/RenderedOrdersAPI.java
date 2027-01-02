@@ -234,9 +234,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained {
             @Override
             public Object capture() {
                 GenerationKeyed.Token frozenToken = frozenGeneration.getGeneration();
-                if (frozen.get() != null) {
-                    return frozenToken;
-                }
+                if (frozen.get() != null) return frozenToken;
 
                 return new LiveStamp(frozenToken, liveGeneration.capture());
             }
@@ -244,9 +242,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained {
             @Override
             public boolean isCurrent(@Nullable Object captured) {
                 GenerationKeyed.Token frozenToken = frozenGeneration.getGeneration();
-                if (frozen.get() != null) {
-                    return captured == frozenToken;
-                }
+                if (frozen.get() != null) return captured == frozenToken;
 
                 return captured instanceof LiveStamp(var ft, var lt)
                         && ft == frozenToken

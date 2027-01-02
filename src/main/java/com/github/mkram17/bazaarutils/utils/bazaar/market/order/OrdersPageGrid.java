@@ -321,9 +321,7 @@ public final class OrdersPageGrid {
                 .count();
 
         int logicalPos = sideOffset + intraSideAhead;
-        if (logicalPos >= sideCapacity) {
-            return new OrderSlotPosition.OffScreen(logicalPos);
-        }
+        if (logicalPos >= sideCapacity) return new OrderSlotPosition.OffScreen(logicalPos);
 
         return new OrderSlotPosition.OnScreen(toScreenSlot(logicalPos));
     }
@@ -399,9 +397,7 @@ public final class OrdersPageGrid {
                 int otherSideCount,
                 Function<T, @Nullable UpTo> boundaryOf) {
             if (!reliable) return None.INSTANCE;
-            if (visible.isEmpty() || isSideExhaustive(side, visible.size(), otherSideCount)) {
-                return Full.INSTANCE;
-            }
+            if (visible.isEmpty() || isSideExhaustive(side, visible.size(), otherSideCount)) return Full.INSTANCE;
 
             return visible.stream()
                     .map(boundaryOf)

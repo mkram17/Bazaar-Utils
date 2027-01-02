@@ -73,9 +73,7 @@ public final class BootstrapPlanFixtures {
                 @Override
                 public @NotNull ImmutableList<ModuleEntry> createPhase(@NotNull InitPhase phase) {
                     Supplier<List<ModuleEntry>> supplier = frozenSuppliers.get(phase);
-                    if (supplier != null) {
-                        return ImmutableList.copyOf(supplier.get());
-                    }
+                    if (supplier != null) return ImmutableList.copyOf(supplier.get());
 
                     return frozenEntries.getOrDefault(phase, ImmutableList.of());
                 }

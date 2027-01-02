@@ -70,9 +70,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
 
     @Override
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
-        if (roundEnv.processingOver()) {
-            return false;
-        }
+        if (roundEnv.processingOver()) return false;
 
         Map<TypeElement, BindingModel.BindingSpec> discoveredBindingAnnotations = new LinkedHashMap<>();
         for (TypeElement annType : annotations) {
@@ -86,9 +84,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
             }
         }
 
-        if (discoveredBindingAnnotations.isEmpty()) {
-            return false;
-        }
+        if (discoveredBindingAnnotations.isEmpty()) return false;
 
         Set<Element> bindingTargets = new LinkedHashSet<>();
         for (TypeElement annType : discoveredBindingAnnotations.keySet()) {
@@ -99,9 +95,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
             }
         }
 
-        if (bindingTargets.isEmpty()) {
-            return false;
-        }
+        if (bindingTargets.isEmpty()) return false;
 
         if (bindingsEmitted) {
             messager.printMessage(
@@ -144,9 +138,7 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
             }
         }
 
-        if (hasErrors || byId.isEmpty()) {
-            return;
-        }
+        if (hasErrors || byId.isEmpty()) return;
 
         List<BindingModel.BindingNode> allNodes = byId.values().stream()
                 .sorted(BindingModel.BINDING_ORDER)
@@ -254,24 +246,15 @@ public final class BazaarUtilsModuleProcessor extends AbstractProcessor {
             }
         }
 
-        if (hasErrors) {
-            return;
-        }
+        if (hasErrors) return;
 
         ImmutableValueGraph<BindingModel.BindingNode, BindingModel.EdgeKind> graph = ImmutableValueGraph.copyOf(mutableGraph);
 
-        if (validator.validateClassMapKeys(bindingsByNode, types)) {
-            return;
-        }
+        if (validator.validateClassMapKeys(bindingsByNode, types)) return;
 
         Optional<ImmutableList<BindingModel.BindingNode>> maybeSorted = validator.sortOrReportCycles(graph);
-        if (maybeSorted.isEmpty()) {
-            return;
-        }
-
-        if (validator.checkTransitivePhaseMonotonicity(graph)) {
-            return;
-        }
+        if (maybeSorted.isEmpty()) return;
+        if (validator.checkTransitivePhaseMonotonicity(graph)) return;
 
         validator.warnRedundantDependsOn(graph);
         validator.warnDeadBindings(graph);

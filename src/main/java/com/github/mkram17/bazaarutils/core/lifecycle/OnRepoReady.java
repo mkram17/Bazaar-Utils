@@ -60,9 +60,7 @@ public interface OnRepoReady {
         }
 
         private void scheduleOnClientThread(RepoStatus status) {
-            if (!scheduled.compareAndSet(false, true)) {
-                return;
-            }
+            if (!scheduled.compareAndSet(false, true)) return;
 
             Runnable action = () -> {
                 ready.set(true);

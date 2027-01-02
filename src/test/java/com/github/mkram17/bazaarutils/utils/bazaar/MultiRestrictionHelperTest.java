@@ -552,9 +552,7 @@ class MultiRestrictionHelperTest extends RestrictionHelperContractTest {
                 @NotNull List<RestrictionControl<?>> triggeredRestrictors,
                 int remainingClicks
         ) {
-            if (messageHook != null) {
-                return messageHook.format(state, item, triggeredRestrictors, remainingClicks);
-            }
+            if (messageHook != null) return messageHook.format(state, item, triggeredRestrictors, remainingClicks);
 
             return super.getMessage(state, item, triggeredRestrictors, remainingClicks);
         }

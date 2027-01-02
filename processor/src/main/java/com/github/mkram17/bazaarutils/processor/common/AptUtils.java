@@ -45,14 +45,10 @@ public final class AptUtils {
     }
 
     public static @Nullable Object getAttrValue(@Nullable AnnotationMirror mirror, String attrName, @Nullable Object fallback, Elements elements) {
-        if (mirror == null) {
-            return fallback;
-        }
+        if (mirror == null) return fallback;
 
         for (var entry : elements.getElementValuesWithDefaults(mirror).entrySet()) {
-            if (entry.getKey().getSimpleName().contentEquals(attrName)) {
-                return entry.getValue().getValue();
-            }
+            if (entry.getKey().getSimpleName().contentEquals(attrName)) return entry.getValue().getValue();
         }
 
         return fallback;
@@ -87,9 +83,7 @@ public final class AptUtils {
             Elements elements
     ) {
         Object raw = getAttrValue(findAnnotation(element, annFqcn), attrName, List.of(), elements);
-        if (!(raw instanceof List<?> items) || items.isEmpty()) {
-            return List.of();
-        }
+        if (!(raw instanceof List<?> items) || items.isEmpty()) return List.of();
 
         List<TypeMirror> result = new ArrayList<>(items.size());
         for (Object item : items) {
@@ -112,9 +106,7 @@ public final class AptUtils {
     public static boolean isPublicChain(TypeElement typeElement) {
         Element current = typeElement;
         while (current != null && current.getKind() != ElementKind.PACKAGE) {
-            if (!current.getModifiers().contains(Modifier.PUBLIC)) {
-                return false;
-            }
+            if (!current.getModifiers().contains(Modifier.PUBLIC)) return false;
 
             current = current.getEnclosingElement();
         }
@@ -126,9 +118,7 @@ public final class AptUtils {
     public static boolean isAccessibleInPackage(TypeElement typeElement) {
         Element current = typeElement;
         while (current != null && !(current instanceof PackageElement)) {
-            if (current.getModifiers().contains(Modifier.PRIVATE)) {
-                return false;
-            }
+            if (current.getModifiers().contains(Modifier.PRIVATE)) return false;
 
             current = current.getEnclosingElement();
         }
@@ -147,9 +137,7 @@ public final class AptUtils {
         for (TypeMirror thrown : executable.getThrownTypes()) {
             boolean isUnchecked = (runtimeException != null && types.isAssignable(thrown, runtimeException.asType()))
                     || (error != null && types.isAssignable(thrown, error.asType()));
-            if (!isUnchecked) {
-                return true;
-            }
+            if (!isUnchecked) return true;
         }
 
         return false;
@@ -271,13 +259,8 @@ public final class AptUtils {
             return typeElement.getQualifiedName().toString();
         }
 
-        if (erased instanceof ArrayType array) {
-            return renderErasedType(array.getComponentType(), types) + "[]";
-        }
-
-        if (erased.getKind().isPrimitive()) {
-            return erased.getKind().name().toLowerCase(Locale.ROOT);
-        }
+        if (erased instanceof ArrayType array) return renderErasedType(array.getComponentType(), types) + "[]";
+        if (erased.getKind().isPrimitive()) return erased.getKind().name().toLowerCase(Locale.ROOT);
 
         return JAVA_LANG_OBJECT;
     }

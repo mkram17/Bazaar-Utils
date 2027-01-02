@@ -78,9 +78,7 @@ public enum NumberScale {
      * (e.g. {@code 1_500 -> "1k"}, {@code -1_500 -> "-1k"}).
      */
     public static String formatCompact(long count) {
-        if (count == Long.MIN_VALUE) {
-            return Long.toString(count / BILLION.divisor) + BILLION.lowerSuffix();
-        }
+        if (count == Long.MIN_VALUE) return Long.toString(count / BILLION.divisor) + BILLION.lowerSuffix();
 
         long magnitude = Math.abs(count);
         if (magnitude < THOUSAND.divisor) return Long.toString(count);

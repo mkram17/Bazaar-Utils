@@ -109,9 +109,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
 
     @Override
     public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        if (!isContainerLoaded()) {
-            return isPreloadRestricted(context, slot);
-        }
+        if (!isContainerLoaded()) return isPreloadRestricted(context, slot);
 
         int remaining = getClicksOverride() - getClicks();
         if (!isRestricted || remaining <= 0) return false;

@@ -53,9 +53,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
     @Override
     public void onModuleInit() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!ScreenManager.getInstance().isCurrent(BazaarScreenType.values())) {
-                return;
-            }
+            if (!ScreenManager.getInstance().isCurrent(BazaarScreenType.values())) return;
 
             BazaarLimitsVisualizer.removeOldEntries();
         });
@@ -63,9 +61,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
 
     @Override
     public List<? extends AbstractWidget> createWidgets() {
-        if (!this.isEnabled()) {
-            return Collections.emptyList();
-        }
+        if (!isEnabled()) return Collections.emptyList();
 
         var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.MAIN_PAGE);
         if (dimensions.isEmpty()) return Collections.emptyList();

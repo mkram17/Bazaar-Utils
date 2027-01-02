@@ -127,14 +127,10 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
         }
 
         private static @Nullable Slot resolveSlot(AbstractContainerScreen<?> screen, int menuSlotId) {
-            if (menuSlotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE) {
-                return null;
-            }
+            if (menuSlotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE) return null;
 
             AbstractContainerMenu menu = screen.getMenu();
-            if (menuSlotId < 0 || menuSlotId >= menu.slots.size()) {
-                return null;
-            }
+            if (menuSlotId < 0 || menuSlotId >= menu.slots.size()) return null;
 
             return menu.getSlot(menuSlotId);
         }

@@ -19,9 +19,7 @@ public final class ConfigEntryFields {
     private ConfigEntryFields() {}
 
     public static @Nullable Field resolveField(ResourcefulConfigEntryElement element) {
-        if (element.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed) {
-            return backed.field();
-        }
+        if (element.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed) return backed.field();
 
         return ConfigElementFieldStore.get(element.entry())
                 .map(ConfigElementFieldStore.Context::field)

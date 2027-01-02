@@ -186,9 +186,7 @@ public final class DeveloperTools extends DevUtils {
 
     private static Path resolvePath() {
         String specifiedPath = System.getProperty("bazaarutils.property_path");
-        if (specifiedPath != null && !specifiedPath.isBlank()) {
-            return Path.of(specifiedPath);
-        }
+        if (specifiedPath != null && !specifiedPath.isBlank()) return Path.of(specifiedPath);
 
         return FabricEnvironment.getConfigDirOrTemp().resolve("bazaarutils-dev.properties");
     }

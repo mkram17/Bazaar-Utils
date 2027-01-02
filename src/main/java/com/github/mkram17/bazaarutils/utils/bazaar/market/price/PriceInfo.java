@@ -230,9 +230,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      */
     static PriceInfo displayed(double pricePerItem) {
         requireNonNegative(pricePerItem, "Price");
-        if (pricePerItem < FOLDING_THRESHOLD || pricePerItem != Math.rint(pricePerItem)) {
-            return exact(pricePerItem);
-        }
+        if (pricePerItem < FOLDING_THRESHOLD || pricePerItem != Math.rint(pricePerItem)) return exact(pricePerItem);
 
         double half = (pricePerItem % 2.0 == 0.0) ? 0.5 : 0.4;
 
@@ -320,9 +318,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      */
     static PriceInfo fromFlipProfit(
             PriceInfo buyPrice, int buyOriginalAmount, double totalProfit, int flipVolume) {
-        if (buyPrice instanceof Unknown || flipVolume <= 0 || buyOriginalAmount <= 0) {
-            return Unknown.INSTANCE;
-        }
+        if (buyPrice instanceof Unknown || flipVolume <= 0 || buyOriginalAmount <= 0) return Unknown.INSTANCE;
 
         if (buyPrice.isExact()) {
             var recovered = fromDisplayedFlipProfit(
@@ -331,9 +327,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
         }
 
         double raw = (totalProfit + buyPrice.pricePerItem() * buyOriginalAmount) / flipVolume;
-        if (!Double.isFinite(raw) || raw <= 0.0) {
-            return Unknown.INSTANCE;
-        }
+        if (!Double.isFinite(raw) || raw <= 0.0) return Unknown.INSTANCE;
 
         return implied(truncateNum(raw), flipVolume);
     }
@@ -408,10 +402,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      */
     default boolean matches(PriceInfo other) {
         if (this instanceof Unknown || other instanceof Unknown) return false;
-
-        if (this.isExact() && other.isExact()) {
-            return Double.compare(this.pricePerItem(), other.pricePerItem()) == 0;
-        }
+        if (this.isExact() && other.isExact()) return Double.compare(this.pricePerItem(), other.pricePerItem()) == 0;
 
         return intervalsOverlap(this.minPrice(), this.maxPrice(), other.minPrice(), other.maxPrice());
     }
@@ -419,12 +410,9 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
     /** Compares against an exact scalar price using {@code [minPrice, maxPrice]} containment. */
     default boolean matches(double exactPrice) {
         if (this instanceof Unknown || !Double.isFinite(exactPrice)) return false;
+        if (isExact()) return Double.compare(pricePerItem(), exactPrice) == 0;
 
-        if (this.isExact()) {
-            return Double.compare(this.pricePerItem(), exactPrice) == 0;
-        }
-
-        return intervalsOverlap(this.minPrice(), this.maxPrice(), exactPrice, exactPrice);
+        return intervalsOverlap(minPrice(), maxPrice(), exactPrice, exactPrice);
     }
 
     // ── Hypixel 0.1-coin tick invariant & placement bounds ──────────────────
@@ -540,9 +528,7 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
         if (!selfOutbid && position == PricingPosition.COMPETITIVE && transaction.isOrder()) {
             var own = Order.openOccupancyAt(userOrders, productId, transaction.getSide(), market);
             var ctx = new PricingPosition.PositionContext(0, best.occupancy(), own, PriceLevel.Occupancy.EMPTY);
-            if (ctx.classify(selfOutbid) == PricingPosition.COMPETITIVE) {
-                return OptionalDouble.of(market);
-            }
+            if (ctx.classify(selfOutbid) == PricingPosition.COMPETITIVE) return OptionalDouble.of(market);
         }
 
         return OptionalDouble.of(position.adjust(market, transaction));

@@ -122,7 +122,7 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
                 graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
             }
 
-            this.applyCursor(graphics);
+            applyCursor(graphics);
         }
     }
 
@@ -142,6 +142,6 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
 
     @Override
     public void setItemWidth(int width) {
-        this.setWidth(width);
+        setWidth(width);
     }
 }

@@ -68,9 +68,7 @@ public final class BoundedHistory<T> {
             index++;
         }
 
-        if (snapshot == null) {
-            return false;
-        }
+        if (snapshot == null) return false;
 
         entries.clear();
         entries.addAll(snapshot);
@@ -81,9 +79,7 @@ public final class BoundedHistory<T> {
     /** Returns the newest entry matching {@code predicate}, or empty if none match. */
     public synchronized Optional<T> findFirst(Predicate<T> predicate) {
         for (T entry : entries) {
-            if (predicate.test(entry)) {
-                return Optional.of(entry);
-            }
+            if (predicate.test(entry)) return Optional.of(entry);
         }
 
         return Optional.empty();
@@ -221,9 +217,7 @@ public final class BoundedHistory<T> {
 
         public synchronized Optional<T> findFirst(Predicate<T> predicate) {
             for (T value : entries.reversed().values()) {
-                if (predicate.test(value)) {
-                    return Optional.of(value);
-                }
+                if (predicate.test(value)) return Optional.of(value);
             }
 
             return Optional.empty();

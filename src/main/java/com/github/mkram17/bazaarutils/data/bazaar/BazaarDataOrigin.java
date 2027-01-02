@@ -88,7 +88,7 @@ public sealed interface BazaarDataOrigin extends Describable permits BazaarDataO
         @Override
         default boolean outranks(BazaarDataOrigin existing) {
             if (this.timestamp() < existing.timestamp()) return false;
-            if (this.graceMs() == 0) return true;
+            if (graceMs() == 0) return true;
 
             return switch (existing) {
                 case PageSummary ignored -> true;
@@ -105,7 +105,7 @@ public sealed interface BazaarDataOrigin extends Describable permits BazaarDataO
          * overlays can be retired once a newer snapshot clears their grace window.
          */
         default boolean canAdvance(Snapshot existing) {
-            if (!this.outranks(existing)) return false;
+            if (!outranks(existing)) return false;
 
             return this.timestamp() > existing.timestamp()
                     || (existing instanceof PageSummary && this instanceof ApiSnapshot);

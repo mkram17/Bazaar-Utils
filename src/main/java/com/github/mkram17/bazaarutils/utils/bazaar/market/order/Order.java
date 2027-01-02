@@ -357,12 +357,12 @@ public record Order(
     public Optional<PricingPosition.PositionContext> positionContext(List<Order> userOrders) {
         if (!hasKnownPrice()) return Optional.empty();
 
-        var transaction = TransactionType.of(this.side(), TransactionType.Method.ORDER);
+        var transaction = TransactionType.of(side(), TransactionType.Method.ORDER);
 
-        var bookOpt = BazaarDataQuery.product(this.productId());
+        var bookOpt = BazaarDataQuery.product(productId());
         if (bookOpt.isEmpty()) return Optional.empty();
 
-        var standing = bookOpt.get().side(transaction).standingOf(this.pricePerItem());
+        var standing = bookOpt.get().side(transaction).standingOf(pricePerItem());
         if (standing.levelsAhead() > 0) {
             return Optional.of(PricingPosition.PositionContext.outbid(standing.levelsAhead()));
         }
@@ -370,9 +370,9 @@ public record Order(
         var atPrice = standing.atPrice();
         if (atPrice == null) return Optional.empty();
 
-        var own = openOccupancyAt(userOrders, this.productId(), this.side(), this.pricePerItem());
+        var own = openOccupancyAt(userOrders, productId(), side(), pricePerItem());
 
-        return Optional.of(new PricingPosition.PositionContext(0, atPrice.occupancy(), own, this.occupancy()));
+        return Optional.of(new PricingPosition.PositionContext(0, atPrice.occupancy(), own, occupancy()));
     }
 
     /**

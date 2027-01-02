@@ -90,18 +90,14 @@ public final class ContainerLoadedHandler {
             if (customName == null) continue;
 
             String name = Util.removeFormatting(customName.getString());
-            if (name.contains("Loading")) {
-                return true;
-            }
+            if (name.contains("Loading")) return true;
 
             // Only bottleneck on lore data of items known to have partialized lore
             if (name.contains("Sell")) {
                 ItemLore lore = item.get(DataComponents.LORE);
                 if (lore != null && !lore.lines().isEmpty()) {
                     for (Component line : lore.lines()) {
-                        if (Util.removeFormatting(line.getString()).contains("Loading")) {
-                            return true;
-                        }
+                        if (Util.removeFormatting(line.getString()).contains("Loading")) return true;
                     }
                 }
             }

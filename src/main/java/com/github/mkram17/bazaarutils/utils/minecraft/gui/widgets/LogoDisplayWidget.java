@@ -35,12 +35,12 @@ public class LogoDisplayWidget extends AbstractWidget implements BazaarUtilsWidg
     public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         Font textRenderer = Minecraft.getInstance().font;
 
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, this.getX(), this.getY(), spriteSize, spriteSize);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, getX(), getY(), spriteSize, spriteSize);
 
-        int textY = this.getY() + (spriteSize - textRenderer.lineHeight) / 2;
+        int textY = getY() + (spriteSize - textRenderer.lineHeight) / 2;
 
         // Shadowed: this draws over whatever screen is open, so it needs to stay legible on any background.
-        graphics.text(textRenderer, label, this.getX() + spriteSize + GAP, textY, 0xFFFFFFFF, true);
+        graphics.text(textRenderer, label, getX() + spriteSize + GAP, textY, 0xFFFFFFFF, true);
     }
 
     @Override

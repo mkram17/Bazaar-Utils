@@ -252,20 +252,14 @@ public sealed interface BookMutation<O extends BazaarDataOrigin> permits
          * orders, or falls outside {@link #residualBounds} widened by {@link #target}'s slack.
          */
         public PriceLevel.@Nullable Occupancy resolve(@Nullable PriceLevel<?> seed) {
-            if (seed == null || !seed.hasLiquidity()) {
-                return null;
-            }
+            if (seed == null || !seed.hasLiquidity()) return null;
 
             int unclampedCount = seed.orderCount() + netCountDelta;
-            if (unclampedCount > target.orderCount()) {
-                return null;
-            }
+            if (unclampedCount > target.orderCount()) return null;
 
             long unclampedVolume = seed.totalVolume() + netVolumeDelta;
             long residual = unclampedVolume - target.totalVolume();
-            if (!residualBounds.contains(residual, target)) {
-                return null;
-            }
+            if (!residualBounds.contains(residual, target)) return null;
 
             long reconciledVolume = target.hasVolume()
                     ? Math.clamp(unclampedVolume, target.minVolume(), target.maxVolume())

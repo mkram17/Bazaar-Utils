@@ -132,18 +132,14 @@ public final class AsyncWriter<T> {
      */
     public Optional<T> readThroughPending(Path path) {
         StagedWrite<T> staged = pendingSnapshots.get(path);
-        if (staged != null) {
-            return Optional.of(staged.value());
-        }
+        if (staged != null) return Optional.of(staged.value());
 
         CompletableFuture<@Nullable Void> inFlight = pendingWrites.get(path);
         if (inFlight != null) {
             awaitBounded(inFlight, TimeUnit.SECONDS.toNanos(READ_THROUGH_WAIT_SECONDS), "read-through " + path);
 
             StagedWrite<T> afterWait = pendingSnapshots.get(path);
-            if (afterWait != null) {
-                return Optional.of(afterWait.value());
-            }
+            if (afterWait != null) return Optional.of(afterWait.value());
         }
 
         return Optional.empty();
@@ -181,9 +177,7 @@ public final class AsyncWriter<T> {
     /** Flushes every currently staged path asynchronously on the sequential I/O lane. */
     public CompletableFuture<@Nullable Void> flushAllAsync() {
         Set<Path> paths = Set.copyOf(pendingSnapshots.keySet());
-        if (paths.isEmpty()) {
-            return CompletableFuture.completedFuture(null);
-        }
+        if (paths.isEmpty()) return CompletableFuture.completedFuture(null);
 
         List<CompletableFuture<@Nullable Void>> futures = new ArrayList<>(paths.size());
         for (Path path : paths) {
@@ -235,9 +229,7 @@ public final class AsyncWriter<T> {
             if (!pendingSnapshots.isEmpty() && currentSeq != lastObservedSeq) {
                 lastObservedSeq = currentSeq;
                 CompletableFuture<@Nullable Void> batch = flushAllAsync();
-                if (!awaitBounded(batch, remainingNanos(deadlineNanos), "draining staged writes")) {
-                    return;
-                }
+                if (!awaitBounded(batch, remainingNanos(deadlineNanos), "draining staged writes")) return;
             }
 
             if (!pendingWrites.isEmpty()) {

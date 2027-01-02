@@ -79,9 +79,7 @@ public final class DownloadedJarVerifier {
             @Nullable String computedDigestHex,
             boolean forceOutdated
     ) {
-        if (!Files.isRegularFile(jarPath)) {
-            return new Result.Invalid("Downloaded JAR file does not exist");
-        }
+        if (!Files.isRegularFile(jarPath)) return new Result.Invalid("Downloaded JAR file does not exist");
 
         // 1. Cryptographic digest verification
         UpdateRelease.Artifact artifact = release.artifact();
@@ -104,9 +102,7 @@ public final class DownloadedJarVerifier {
         // 2. Archive & Fabric ModMetadataParser verification
         try (ZipFile zip = new ZipFile(jarPath.toFile())) {
             ZipEntry manifestEntry = zip.getEntry(FABRIC_MOD_JSON);
-            if (manifestEntry == null) {
-                return new Result.Invalid("Downloaded archive is missing " + FABRIC_MOD_JSON);
-            }
+            if (manifestEntry == null) return new Result.Invalid("Downloaded archive is missing " + FABRIC_MOD_JSON);
 
             LoaderModMetadata metadata;
             try (InputStream stream = zip.getInputStream(manifestEntry)) {
@@ -150,9 +146,7 @@ public final class DownloadedJarVerifier {
 
             // 5. Fabric ModDependency compatibility (DEPENDS + BREAKS)
             String dependencyError = checkDependencies(metadata, bundledModIds);
-            if (dependencyError != null) {
-                return new Result.Invalid(dependencyError);
-            }
+            if (dependencyError != null) return new Result.Invalid(dependencyError);
 
             return new Result.Valid(metadata);
         } catch (IOException exception) {
@@ -166,9 +160,7 @@ public final class DownloadedJarVerifier {
         for (ModDependency dependency : metadata.getDependencies()) {
             String targetId = dependency.getModId();
             if (dependency.getKind() == ModDependency.Kind.DEPENDS) {
-                if (bundledModIds.contains(targetId)) {
-                    continue;
-                }
+                if (bundledModIds.contains(targetId)) continue;
 
                 Optional<Version> installed = installedVersionLookup.apply(targetId);
                 if (installed.isEmpty()) {
@@ -201,9 +193,7 @@ public final class DownloadedJarVerifier {
 
         for (NestedJarEntry nested : metadata.getJars()) {
             ZipEntry entry = zip.getEntry(nested.getFile());
-            if (entry == null) {
-                continue;
-            }
+            if (entry == null) continue;
 
             try (InputStream outer = zip.getInputStream(entry);
                  ZipInputStream nestedZip = new ZipInputStream(outer)) {
@@ -224,9 +214,7 @@ public final class DownloadedJarVerifier {
 
     private static void collectNestedModIds(InputStream stream, Set<String> ids) {
         JsonElement parsed = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
-        if (!parsed.isJsonObject()) {
-            return;
-        }
+        if (!parsed.isJsonObject()) return;
 
         JsonObject obj = parsed.getAsJsonObject();
         if (obj.has("id") && obj.get("id").isJsonPrimitive() && obj.get("id").getAsJsonPrimitive().isString()) {

@@ -41,9 +41,7 @@ public record OrderNotificationSubject(
 
     @Override
     public NotificationSubject coalesceWith(NotificationSubject incoming) {
-        if (!(incoming instanceof OrderNotificationSubject next)) {
-            return incoming;
-        }
+        if (!(incoming instanceof OrderNotificationSubject next)) return incoming;
 
         if (this.topic == OrderNotificationTopic.PARTIALLY_FILLED && next.topic == OrderNotificationTopic.PARTIALLY_FILLED) {
             return new OrderNotificationSubject(

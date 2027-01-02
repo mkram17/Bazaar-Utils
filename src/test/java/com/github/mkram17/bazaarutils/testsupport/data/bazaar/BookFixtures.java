@@ -234,13 +234,8 @@ public final class BookFixtures {
         }
 
         private @Nullable ProductData.Summary resolveSummary(@NotNull BazaarDataOrigin.Snapshot resolvedOrigin) {
-            if (explicitSummary != null) {
-                return explicitSummary;
-            }
-
-            if (summaryCustomizer == null) {
-                return null;
-            }
+            if (explicitSummary != null) return explicitSummary;
+            if (summaryCustomizer == null) return null;
 
             BazaarDataOrigin.ApiSnapshot summaryOrigin = resolvedOrigin instanceof BazaarDataOrigin.ApiSnapshot api
                     ? api

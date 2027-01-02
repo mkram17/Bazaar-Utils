@@ -371,9 +371,7 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
 
     private void logLazy(LogLevel level, Supplier<String> message, @Nullable Throwable throwable) {
         boolean promoted = isPromoted(level) && delegate.isInfoEnabled();
-        if (!promoted && !level.isNativeEnabled(delegate)) {
-            return;
-        }
+        if (!promoted && !level.isNativeEnabled(delegate)) return;
 
         String text = safeGet(message);
         LogLevel target = promoted ? LogLevel.INFO : level;
@@ -441,9 +439,7 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
     }
 
     private static String buildPrefix(String scope, boolean devEnvironment) {
-        if (scope.isEmpty()) {
-            return devEnvironment ? "" : "[BazaarUtils] ";
-        }
+        if (scope.isEmpty()) return devEnvironment ? "" : "[BazaarUtils] ";
 
         return devEnvironment ? "<" + scope + "> " : "[BazaarUtils/" + scope + "] ";
     }

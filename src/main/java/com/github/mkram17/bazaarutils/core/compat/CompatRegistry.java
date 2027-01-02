@@ -97,18 +97,14 @@ public final class CompatRegistry implements OnModuleInit {
 
     public <S> Optional<S> get(Class<S> serviceType) {
         List<Object> providers = activeByService.get(serviceType);
-        if (providers.isEmpty()) {
-            return Optional.empty();
-        }
+        if (providers.isEmpty()) return Optional.empty();
 
         return Optional.of(serviceType.cast(providers.getFirst()));
     }
 
     public <S> List<S> all(Class<S> serviceType) {
         List<Object> providers = activeByService.get(serviceType);
-        if (providers.isEmpty()) {
-            return List.of();
-        }
+        if (providers.isEmpty()) return List.of();
 
         ImmutableList.Builder<S> result = ImmutableList.builderWithExpectedSize(providers.size());
         for (Object provider : providers) {

@@ -106,9 +106,7 @@ final class BootstrapPlanEmitter {
 
         for (BindingModel.Phase phase : BindingModel.Phase.values()) {
             List<BindingModel.BindingNode> phaseNodes = byPhase.get(phase);
-            if (phaseNodes.isEmpty()) {
-                continue;
-            }
+            if (phaseNodes.isEmpty()) continue;
 
             dot.append("    subgraph cluster_").append(phase.name()).append(" {\n");
             dot.append("        label=\"").append(phase.name()).append("\";\n");
@@ -369,9 +367,7 @@ final class BootstrapPlanEmitter {
 
         if (!plan.crossPhaseProviders().isEmpty()) {
             for (BindingModel.BindingNode node : plan.sorted()) {
-                if (!plan.crossPhaseProviders().contains(node)) {
-                    continue;
-                }
+                if (!plan.crossPhaseProviders().contains(node)) continue;
 
                 String renderedType = plan.hasNullable()
                         ? imports.renderNullableType(node.providedType(), AptUtils.JSPECIFY_NULLABLE)
@@ -773,18 +769,14 @@ final class BootstrapPlanEmitter {
     }
 
     private static String toLowerCamelCase(String input) {
-        if (input.isEmpty() || Character.isLowerCase(input.charAt(0))) {
-            return input;
-        }
+        if (input.isEmpty() || Character.isLowerCase(input.charAt(0))) return input;
 
         int upperRun = 0;
         while (upperRun < input.length() && Character.isUpperCase(input.charAt(upperRun))) {
             upperRun++;
         }
 
-        if (upperRun == input.length()) {
-            return input.toLowerCase(Locale.ROOT);
-        }
+        if (upperRun == input.length()) return input.toLowerCase(Locale.ROOT);
 
         int lowerCount = upperRun > 1 ? upperRun - 1 : 1;
 
@@ -796,9 +788,7 @@ final class BootstrapPlanEmitter {
             BindingModel.BindingNode consumer,
             Set<BindingModel.BindingNode> crossPhaseProviders
     ) {
-        if (provider instanceof BindingModel.FieldBinding) {
-            return;
-        }
+        if (provider instanceof BindingModel.FieldBinding) return;
 
         if (provider.phase().ordinal() < consumer.phase().ordinal()) {
             crossPhaseProviders.add(provider);

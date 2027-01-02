@@ -85,9 +85,7 @@ public final class InstantSellParser {
         List<Component> lines = LoreParser.lines(sellInstantlyItem.itemStack());
 
         String product = lines.isEmpty() ? null : Util.stripFormatCodes(lines.getFirst().getString()).trim();
-        if (product == null || product.isEmpty()) {
-            return Optional.empty();
-        }
+        if (product == null || product.isEmpty()) return Optional.empty();
 
         String amountStr = null;
         String priceStr = null;

@@ -166,9 +166,7 @@ class EnUsLangIntegrityTest {
         Map<String, JsonElement> entries = LangAssertions.enUsEntries();
         long refCount = 0;
         for (Map.Entry<String, JsonElement> entry : entries.entrySet()) {
-            if (!entry.getKey().startsWith("bazaarutils.ref.")) {
-                continue;
-            }
+            if (!entry.getKey().startsWith("bazaarutils.ref.")) continue;
 
             refCount++;
             assertTrue(
@@ -215,9 +213,7 @@ class EnUsLangIntegrityTest {
         while (!queue.isEmpty()) {
             String key = queue.removeFirst();
             JsonElement value = entries.get(key);
-            if (value == null) {
-                continue;
-            }
+            if (value == null) continue;
 
             for (String ref : LangAssertions.extractTranslateRefs(value)) {
                 if (ref.startsWith("bazaarutils.") && referenced.add(ref)) {
@@ -253,13 +249,8 @@ class EnUsLangIntegrityTest {
             @NotNull List<String> violations,
             @NotNull Set<Class<?>> visited
     ) {
-        if (!visited.add(configClass)) {
-            return;
-        }
-
-        if (configClass.isAnnotationPresent(ConfigOption.Hidden.class)) {
-            return;
-        }
+        if (!visited.add(configClass)) return;
+        if (configClass.isAnnotationPresent(ConfigOption.Hidden.class)) return;
 
         ConfigInfo info = configClass.getAnnotation(ConfigInfo.class);
         if (info != null) {
@@ -344,9 +335,7 @@ class EnUsLangIntegrityTest {
                 continue;
             }
 
-            if (entry == null) {
-                continue;
-            }
+            if (entry == null) continue;
 
             if (!field.isAnnotationPresent(ConfigOption.Hidden.class)) {
                 if (entry.translation().isBlank()) {
@@ -455,9 +444,7 @@ class EnUsLangIntegrityTest {
             @NotNull String fieldRef,
             @NotNull List<String> violations
     ) {
-        if (NON_TRANSLATABLE_ENUM_ALLOWLIST.contains(enumType)) {
-            return;
-        }
+        if (NON_TRANSLATABLE_ENUM_ALLOWLIST.contains(enumType)) return;
 
         if (!Translatable.class.isAssignableFrom(enumType)) {
             violations.add("Config-exposed enum " + enumType.getName() + " on " + fieldRef + " must implement Translatable");
@@ -468,9 +455,7 @@ class EnUsLangIntegrityTest {
         Type generic = field.getGenericType();
         if (generic instanceof ParameterizedType parameterized) {
             Type[] args = parameterized.getActualTypeArguments();
-            if (args.length == 1 && args[0] instanceof Class<?> clazz) {
-                return clazz;
-            }
+            if (args.length == 1 && args[0] instanceof Class<?> clazz) return clazz;
         }
 
         return null;

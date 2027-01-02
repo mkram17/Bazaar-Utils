@@ -141,9 +141,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
         if (competitiveOpt.isPresent()) {
             competitive = competitiveOpt.getAsDouble();
         } else {
-            if (!ApiSnapshotDataSource.hasAppliedSnapshot()) {
-                return OptionalInt.empty();
-            }
+            if (!ApiSnapshotDataSource.hasAppliedSnapshot()) return OptionalInt.empty();
 
             competitive = Math.max(PriceInfo.MINIMUM_PRICE, emptyMarketPrice);
             LOG.debug("{}.computeMaxValue: book empty for {} — using fallback price {}", name, state.productInfo().getProductId(), competitive);

@@ -30,9 +30,7 @@ public final class ConfigPatches {
 
     public static @Nullable Map<Integer, UnaryOperator<JsonObject>> loadPatches() {
         Path patchDir = FabricEnvironment.self().findPath("repo/patches").orElse(null);
-        if (patchDir == null || !Files.exists(patchDir)) {
-            return Map.of();
-        }
+        if (patchDir == null || !Files.exists(patchDir)) return Map.of();
 
         List<Map.Entry<Integer, UnaryOperator<JsonObject>>> patches = new ArrayList<>();
 

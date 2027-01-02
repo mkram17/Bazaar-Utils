@@ -140,9 +140,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
             ProfileKey profileKey,
             boolean isCurrentProfile
     ) {
-        if (isCurrentProfile) {
-            return content;
-        }
+        if (isCurrentProfile) return content;
 
         return Component.literal("[" + profileKey.profileName() + "] ")
                 .withStyle(ChatFormatting.GRAY)
@@ -180,9 +178,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
     }
 
     private static String formatNotificationPrice(double price) {
-        if (!Double.isFinite(price)) {
-            return Double.toString(price);
-        }
+        if (!Double.isFinite(price)) return Double.toString(price);
 
         double normalized = price == 0.0 ? 0.0 : price;
 
@@ -288,9 +284,7 @@ public final class OrderNotificationRenderer implements NotificationBatchBuffer.
             String productDisplayName,
             boolean isCurrentProfile
     ) {
-        if (!isCurrentProfile || !LocationAPI.INSTANCE.isOnSkyBlock()) {
-            return chatLine;
-        }
+        if (!isCurrentProfile || !LocationAPI.INSTANCE.isOnSkyBlock()) return chatLine;
 
         return Component.empty()
                 .append(chatLine)

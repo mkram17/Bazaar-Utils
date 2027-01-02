@@ -145,11 +145,11 @@ public class ScreenManager implements OnModuleInit {
             // A screen closed. We check whether it is a known overlay which double nulls currentScreen
             this.expectingServerFollowUp = isFollowUpScreen(prev);
             if (!this.expectingServerFollowUp) {
-                this.lastClosed = this.find(prev).orElse(null);
+                this.lastClosed = find(prev).orElse(null);
                 this.history.clear(); // context is gone, currentOrNull() now returns null
             }
 
-            this.logHistory("CLOSE");
+            logHistory("CLOSE");
 
             return;
         }
@@ -158,13 +158,13 @@ public class ScreenManager implements OnModuleInit {
         // we're starting fresh from the game world, or a server follow-up just arrived.
         if (prev == null && !this.expectingServerFollowUp && !this.history.isEmpty()) {
             this.history.clear();
-            this.logHistory("CLEAR");
+            logHistory("CLEAR");
         }
 
         this.expectingServerFollowUp = false;
         this.lastClosed = null;
 
-        this.setCurrentScreen(next);
+        setCurrentScreen(next);
     }
 
     @Subscription(priority = Priority.LAST)
@@ -178,7 +178,7 @@ public class ScreenManager implements OnModuleInit {
 
         if (next instanceof SignEditScreen sign
                 && getScreen(SignEditScreen.class).map(active -> active == sign).orElse(false)) {
-            ScreenContext context = this.find(sign)
+            ScreenContext context = find(sign)
                     .orElseGet(() -> new ScreenContext(sign, matcher.apply(sign).orElse(null)));
 
             new SignOpenEvent(sign, context).post(BazaarUtils.EVENT_BUS);
@@ -195,11 +195,11 @@ public class ScreenManager implements OnModuleInit {
             resolved = null;
         }
 
-        int index = this.indexOf(screen);
+        int index = indexOf(screen);
         if (index < 0) return;
 
         this.history.set(index, new ScreenContext(screen, resolved));
-        this.logHistory("LOADED");
+        logHistory("LOADED");
     }
 
     public void setCurrentScreen(@Nullable Screen screen) {
@@ -251,10 +251,7 @@ public class ScreenManager implements OnModuleInit {
 
         Optional<ScreenContext> inHistory = getAtDepth(indexOf(screen));
         if (inHistory.isPresent()) return inHistory;
-
-        if (lastClosed != null && lastClosed.screen() == screen) {
-            return Optional.of(lastClosed);
-        }
+        if (lastClosed != null && lastClosed.screen() == screen) return Optional.of(lastClosed);
 
         return Optional.empty();
     }
@@ -309,9 +306,7 @@ public class ScreenManager implements OnModuleInit {
 
     public static <T extends AbstractContainerMenu> Optional<T> getMenu(Class<T> type) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null || client.player == null) {
-            return Optional.empty();
-        }
+        if (client == null || client.player == null) return Optional.empty();
 
         return type.isInstance(client.player.containerMenu)
                 ? Optional.of(type.cast(client.player.containerMenu))
@@ -320,9 +315,7 @@ public class ScreenManager implements OnModuleInit {
 
     public static <T extends Screen> Optional<T> getScreen(Class<T> type) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null || client.gui == null) {
-            return Optional.empty();
-        }
+        if (client == null || client.gui == null) return Optional.empty();
 
         return type.isInstance(client.gui.screen())
                 ? Optional.of(type.cast(client.gui.screen()))

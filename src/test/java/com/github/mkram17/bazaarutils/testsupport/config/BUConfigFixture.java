@@ -41,9 +41,7 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
     // ── Public API ────────────────────────────────────────────────────────
 
     public void start() {
-        if (captured) {
-            return;
-        }
+        if (captured) return;
 
         this.prevAdvancedMode = BUConfig.ADVANCED_CONFIGURATION_TOGGLE.get();
         this.prevDeveloperMode = BUConfig.DEVELOPER_MODE_TOGGLE.get();
@@ -92,9 +90,7 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
 
     @Override
     public void close() {
-        if (!captured) {
-            return;
-        }
+        if (!captured) return;
 
         captured = false;
         BUConfig.ADVANCED_CONFIGURATION_TOGGLE.accept(prevAdvancedMode);

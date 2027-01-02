@@ -105,9 +105,7 @@ public final class TickSchedulerFixture implements AutoCloseable, BeforeEachCall
      * {@code <= 0} in FIFO order.
      */
     public @NotNull TickSchedulerFixture tick() {
-        if (tasks.isEmpty()) {
-            return this;
-        }
+        if (tasks.isEmpty()) return this;
 
         List<Runnable> due = null;
         Iterator<Entry> iterator = tasks.iterator();

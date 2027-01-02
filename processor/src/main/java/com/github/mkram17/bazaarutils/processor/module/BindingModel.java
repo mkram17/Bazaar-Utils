@@ -50,9 +50,7 @@ final class BindingModel {
 
         static @Nullable Phase parse(String name) {
             for (Phase phase : values()) {
-                if (phase.name().equals(name)) {
-                    return phase;
-                }
+                if (phase.name().equals(name)) return phase;
             }
 
             return null;
@@ -91,13 +89,8 @@ final class BindingModel {
         }
 
         static EdgeKind merge(EdgeKind existing, EdgeKind incoming) {
-            if (existing == incoming) {
-                return existing;
-            }
-
-            if (existing == INJECTION_AND_EXPLICIT || incoming == INJECTION_AND_EXPLICIT) {
-                return INJECTION_AND_EXPLICIT;
-            }
+            if (existing == incoming) return existing;
+            if (existing == INJECTION_AND_EXPLICIT || incoming == INJECTION_AND_EXPLICIT) return INJECTION_AND_EXPLICIT;
 
             if ((existing == EXPLICIT_DEPENDS_ON && incoming.structural)
                     || (incoming == EXPLICIT_DEPENDS_ON && existing.structural)) {

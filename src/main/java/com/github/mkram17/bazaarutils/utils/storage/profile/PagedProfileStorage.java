@@ -181,9 +181,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         knownIdentities.add(identity);
 
         CompletableFuture<@Nullable Void> marker = new CompletableFuture<>();
-        if (inflightPrefetches.putIfAbsent(identity, marker) != null) {
-            return Optional.empty();
-        }
+        if (inflightPrefetches.putIfAbsent(identity, marker) != null) return Optional.empty();
 
         try {
             BazaarUtilsWorkerExecutor.io().execute(() -> {
@@ -418,10 +416,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         Path path = pathFor(identity);
 
         Optional<T> pending = writer.readThroughPending(path);
-        if (pending.isPresent()) {
-            return pending.get();
-        }
-
+        if (pending.isPresent()) return pending.get();
         if (!Files.exists(path)) return defaultValue.get();
 
         try {

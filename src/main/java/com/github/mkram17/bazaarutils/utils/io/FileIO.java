@@ -125,9 +125,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
     /** Reads {@code path} as UTF-8 if it exists as a regular file, returning empty on missing or unreadable files. */
     static Optional<String> readStringIfPresent(Path path) {
         try {
-            if (!Files.isRegularFile(path)) {
-                return Optional.empty();
-            }
+            if (!Files.isRegularFile(path)) return Optional.empty();
 
             return Optional.of(Files.readString(path, StandardCharsets.UTF_8));
         } catch (IOException exception) {
@@ -250,9 +248,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
 
         public static Optional<Format> fromPath(Path path) {
             for (Format format : values()) {
-                if (format.matches(path)) {
-                    return Optional.of(format);
-                }
+                if (format.matches(path)) return Optional.of(format);
             }
 
             return Optional.empty();

@@ -84,10 +84,7 @@ public sealed interface NotificationCondition<P extends BusPayload> extends Desc
     default NotificationCondition<P> negate() {
         if (this == TOP) return never();
         if (this == BOTTOM) return always();
-
-        if (this instanceof Not<P>(NotificationCondition<P> inner)) {
-            return inner;
-        }
+        if (this instanceof Not<P>(NotificationCondition<P> inner)) return inner;
 
         return new Not<>(this);
     }

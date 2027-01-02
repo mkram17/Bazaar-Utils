@@ -105,9 +105,7 @@ public final class OrderNotificationHandler implements ToggleableFeature {
     @Subscription
     @OnlyWhenEnabled
     public void onOrderClaimed(UserOrderEvent.Claimed event) {
-        if (!event.getOrder().isTerminal()) {
-            return;
-        }
+        if (!event.getOrder().isTerminal()) return;
 
         NotificationEngine.evict(
                 OrderNotificationSubject.class,

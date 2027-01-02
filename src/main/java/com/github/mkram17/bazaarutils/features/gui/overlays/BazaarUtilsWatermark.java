@@ -36,15 +36,11 @@ public class BazaarUtilsWatermark implements ToggleableFeature, OnRegisterHudWid
 
     @Override
     public List<? extends AbstractWidget> createWidgets() {
-        if (!this.isEnabled()) {
-            return Collections.emptyList();
-        }
+        if (!isEnabled()) return Collections.emptyList();
 
         // Anchored to the screen corner rather than to the container, so unlike the other overlays
         // this only needs to know a Bazaar screen is open — not where its GUI sits.
-        if (!ScreenManager.getInstance().isCurrent(BazaarScreenType.values())) {
-            return Collections.emptyList();
-        }
+        if (!ScreenManager.getInstance().isCurrent(BazaarScreenType.values())) return Collections.emptyList();
 
         return List.of(new LogoDisplayWidget(
                 MARGIN,

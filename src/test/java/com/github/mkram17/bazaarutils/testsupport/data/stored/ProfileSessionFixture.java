@@ -354,9 +354,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
     }
 
     private @NotNull Optional<ProfileFlagsStorage.Data> peekProfileFlagsData(@NotNull ProfileKey key) {
-        if (!coopFlags.containsKey(key) && !flipperTiers.containsKey(key)) {
-            return Optional.empty();
-        }
+        if (!coopFlags.containsKey(key) && !flipperTiers.containsKey(key)) return Optional.empty();
 
         return Optional.of(profileFlagsData(key));
     }

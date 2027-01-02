@@ -11,9 +11,7 @@ public class APIUtil {
 
     public static String getApiKey() {
         String apiKey = System.getenv("HYPIXEL_API_KEY");
-        if (apiKey != null) {
-            return apiKey;
-        }
+        if (apiKey != null) return apiKey;
         // This is a fake api key. The Hypixel API requires an api key to initialize, but it does not use it unless you make personal API requests, which BU does not do.
         return "11111111-2222-3333-4444-555555555555";
     }

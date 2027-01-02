@@ -123,9 +123,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     @Override
     public void onClientJoin(Minecraft client) {
         Component notice = pendingSessionNotice.get();
-        if (notice == null || !sessionNoticeDelivered.compareAndSet(false, true)) {
-            return;
-        }
+        if (notice == null || !sessionNoticeDelivered.compareAndSet(false, true)) return;
 
         TickScheduler.schedule(JOIN_NOTICE_DELAY_TICKS, () -> PlayerChat.info(notice));
     }
@@ -192,13 +190,8 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         CompletableFuture<CheckOutcome> created = new CompletableFuture<>();
         while (true) {
             CompletableFuture<CheckOutcome> existing = inFlightCheck.get();
-            if (existing != null && !existing.isDone()) {
-                return existing;
-            }
-
-            if (inFlightCheck.compareAndSet(existing, created)) {
-                break;
-            }
+            if (existing != null && !existing.isDone()) return existing;
+            if (inFlightCheck.compareAndSet(existing, created)) break;
         }
 
         created.whenComplete((ignored, error) -> inFlightCheck.compareAndSet(created, null));
@@ -238,14 +231,10 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             return CompletableFuture.completedFuture(outcome);
         }
 
-        if (current instanceof State.Available available) {
-            return installRelease(available.release(), true);
-        }
+        if (current instanceof State.Available available) return installRelease(available.release(), true);
 
         return checkForUpdatesInternal(false, false, false).thenCompose(checkOutcome -> {
-            if (checkOutcome instanceof CheckOutcome.Available(var release)) {
-                return installRelease(release, true);
-            }
+            if (checkOutcome instanceof CheckOutcome.Available(var release)) return installRelease(release, true);
 
             if (checkOutcome instanceof CheckOutcome.UpToDate) {
                 PlayerChat.info("Bazaar Utils is already up to date.");
@@ -405,13 +394,8 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         CompletableFuture<InstallOutcome> created = new CompletableFuture<>();
         while (true) {
             CompletableFuture<InstallOutcome> existing = inFlightInstall.get();
-            if (existing != null && !existing.isDone()) {
-                return existing;
-            }
-
-            if (inFlightInstall.compareAndSet(existing, created)) {
-                break;
-            }
+            if (existing != null && !existing.isDone()) return existing;
+            if (inFlightInstall.compareAndSet(existing, created)) break;
         }
 
         created.whenComplete((ignored, error) -> inFlightInstall.compareAndSet(created, null));
@@ -564,9 +548,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     private List<UpdateReleaseSource> selectSources() {
         UpdateRelease.SourceId override = Debug.SOURCE_OVERRIDE.get();
-        if (override == null) {
-            return sources;
-        }
+        if (override == null) return sources;
 
         return sources.stream()
                 .filter(source -> source.id() == override)

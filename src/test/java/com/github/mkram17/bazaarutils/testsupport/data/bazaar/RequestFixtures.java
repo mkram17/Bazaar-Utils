@@ -291,9 +291,7 @@ public final class RequestFixtures {
         }
 
         public @NotNull OrderRequest.Flip build() {
-            if (priceInput != null) {
-                return new OrderRequest.Flip(id, timestamp, targetBuy, priceInput);
-            }
+            if (priceInput != null) return new OrderRequest.Flip(id, timestamp, targetBuy, priceInput);
 
             double resolvedPrice = sellPrice != null ? sellPrice : 0.0;
 

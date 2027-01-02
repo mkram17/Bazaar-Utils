@@ -174,13 +174,8 @@ public final class JavaImportScope {
             throw new IllegalStateException("Unregistered type rendered after freeze: " + topLevelFqcn);
         }
 
-        if (!shortRenderableFqcns.contains(topLevelFqcn)) {
-            return element.getQualifiedName().toString();
-        }
-
-        if (chain.size() == 1) {
-            return topLevel.getSimpleName().toString();
-        }
+        if (!shortRenderableFqcns.contains(topLevelFqcn)) return element.getQualifiedName().toString();
+        if (chain.size() == 1) return topLevel.getSimpleName().toString();
 
         StringBuilder out = new StringBuilder();
         for (int index = 0; index < chain.size(); index++) {
@@ -264,13 +259,8 @@ public final class JavaImportScope {
             return renderTypeElement(typeElement);
         }
 
-        if (erased instanceof ArrayType array) {
-            return renderErasedType(array.getComponentType()) + "[]";
-        }
-
-        if (erased.getKind().isPrimitive()) {
-            return erased.getKind().name().toLowerCase(Locale.ROOT);
-        }
+        if (erased instanceof ArrayType array) return renderErasedType(array.getComponentType()) + "[]";
+        if (erased.getKind().isPrimitive()) return erased.getKind().name().toLowerCase(Locale.ROOT);
 
         return renderFqcn(JAVA_LANG_OBJECT);
     }
@@ -339,9 +329,7 @@ public final class JavaImportScope {
 
     public String emitImports() {
         requireFrozen();
-        if (explicitImports.isEmpty()) {
-            return "";
-        }
+        if (explicitImports.isEmpty()) return "";
 
         List<String> nonJava = new ArrayList<>();
         List<String> javaImports = new ArrayList<>();

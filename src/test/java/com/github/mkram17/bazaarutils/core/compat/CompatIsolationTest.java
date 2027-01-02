@@ -45,9 +45,7 @@ class CompatIsolationTest {
 
                 ClassModel model = classFile.parse(Files.readAllBytes(path));
                 for (PoolEntry poolEntry : model.constantPool()) {
-                    if (!(poolEntry instanceof ClassEntry classEntry)) {
-                        continue;
-                    }
+                    if (!(poolEntry instanceof ClassEntry classEntry)) continue;
 
                     String referenced = classEntry.asInternalName();
                     if (referenced.startsWith(SKYBLOCKER_DEP_PREFIX)

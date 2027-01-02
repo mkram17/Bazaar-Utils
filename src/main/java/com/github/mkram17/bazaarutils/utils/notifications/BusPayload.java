@@ -200,9 +200,7 @@ public sealed interface BusPayload extends Describable {
 
         private static String normalize(String raw) {
             String stripped = ChatFormatting.stripFormatting(raw);
-            if (stripped == null) {
-                return "";
-            }
+            if (stripped == null) return "";
 
             String sanitized = StringUtil.filterText(stripped).strip();
             int start = 0;

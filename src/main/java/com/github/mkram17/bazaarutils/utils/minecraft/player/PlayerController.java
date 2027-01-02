@@ -73,9 +73,7 @@ public final class PlayerController {
                     return;
                 }
 
-                if (existing.apply(next, next.resetTimerOnUpdate())) {
-                    return;
-                }
+                if (existing.apply(next, next.resetTimerOnUpdate())) return;
 
                 toCreate = next;
             }

@@ -454,9 +454,7 @@ public class ItemModifiers implements OnModuleInit {
     }
 
     static void dispatchClick(ContainerActionEvent.Pre event, List<AbstractItemModifier> modifiers) {
-        if (event.getSource() != InteractionSource.USER || event.isDoubleClickBurst()) {
-            return;
-        }
+        if (event.getSource() != InteractionSource.USER || event.isDoubleClickBurst()) return;
 
         ScreenContext context = event.getScreenContext();
 
@@ -464,10 +462,7 @@ public class ItemModifiers implements OnModuleInit {
             Slot slot = event.getSlot();
             SlotZone zone = event.getZone();
             ItemStack canonicalStack = event.getItem();
-            if (slot == null || !zone.isSlot() || canonicalStack.isEmpty()) {
-                return;
-            }
-
+            if (slot == null || !zone.isSlot() || canonicalStack.isEmpty()) return;
             if (!modifier.isEnabled() || !modifier.getSlotZones().contains(zone)) continue;
             if (!modifier.appliesToScreen(context)) continue;
             if (!modifier.appliesTo(canonicalStack, slot, context)) continue;
@@ -478,9 +473,7 @@ public class ItemModifiers implements OnModuleInit {
                 return;
             }
 
-            if (event.isCancelled()) {
-                return;
-            }
+            if (event.isCancelled()) return;
         }
     }
 
@@ -602,9 +595,7 @@ public class ItemModifiers implements OnModuleInit {
                     ItemStack item = hovered.getItem();
                     if (item == stack || VisualItemAccessorKt.getVisualItem(item) == stack) {
                         SlotZone zone = SlotZone.of(hovered, hovered.index);
-                        if (zone.isSlot()) {
-                            return new TooltipTarget(zone, hovered, item);
-                        }
+                        if (zone.isSlot()) return new TooltipTarget(zone, hovered, item);
                     }
                 }
             }
@@ -616,9 +607,7 @@ public class ItemModifiers implements OnModuleInit {
                 if (item != stack && VisualItemAccessorKt.getVisualItem(item) != stack) continue;
 
                 SlotZone zone = SlotZone.of(slot, slot.index);
-                if (zone.isSlot()) {
-                    return new TooltipTarget(zone, slot, item);
-                }
+                if (zone.isSlot()) return new TooltipTarget(zone, slot, item);
             }
         }
 

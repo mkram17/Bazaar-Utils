@@ -77,9 +77,7 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
             return ScreenManager.getInstance().find(sce.getOldScreen()).orElse(null);
         }
 
-        if (event instanceof ScreenScoped scoped && scoped.getScreenContext() != null) {
-            return scoped.getScreenContext();
-        }
+        if (event instanceof ScreenScoped scoped && scoped.getScreenContext() != null) return scoped.getScreenContext();
 
         return ScreenManager.getInstance().currentOrNull();
     }

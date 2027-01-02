@@ -90,9 +90,7 @@ public class WidgetManager {
             return Optional.empty();
         }
 
-        if (!ScreenManager.getInstance().isCurrent(required)) {
-            return Optional.empty();
-        }
+        if (!ScreenManager.getInstance().isCurrent(required)) return Optional.empty();
 
         int x = screen.bazaarutils$getLeftPos();
         int y = screen.bazaarutils$getTopPos();

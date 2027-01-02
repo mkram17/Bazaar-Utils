@@ -77,9 +77,7 @@ public final class FabricEnvironment {
         Optional<String> relativeToGameDir = getGameDir()
                 .filter(normalized::startsWith)
                 .map(dir -> "<gameDir>/" + dir.relativize(normalized).toString().replace('\\', '/'));
-        if (relativeToGameDir.isPresent()) {
-            return relativeToGameDir.get();
-        }
+        if (relativeToGameDir.isPresent()) return relativeToGameDir.get();
 
         String userHome = System.getProperty("user.home");
         if (userHome != null && !userHome.isBlank()) {

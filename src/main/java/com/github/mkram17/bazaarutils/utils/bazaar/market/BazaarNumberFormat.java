@@ -77,9 +77,7 @@ public final class BazaarNumberFormat {
 
     /** Formats {@code exactValue} using Bazaar's 1-decimal {@code k/M/B} wire rule at or above {@code threshold}. */
     public static String format(double exactValue, double threshold) {
-        if (exactValue < threshold) {
-            return Long.toString(Math.round(exactValue));
-        }
+        if (exactValue < threshold) return Long.toString(Math.round(exactValue));
 
         NumberScale scale = NumberScale.forMagnitude(exactValue);
         long scaledTenths = Math.round((exactValue * 10.0) / scale.divisor());

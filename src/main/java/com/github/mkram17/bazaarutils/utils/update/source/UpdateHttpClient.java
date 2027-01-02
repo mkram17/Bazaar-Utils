@@ -61,9 +61,7 @@ public final class UpdateHttpClient {
 
     private HttpClient client() {
         HttpClient current = client;
-        if (current != null) {
-            return current;
-        }
+        if (current != null) return current;
 
         synchronized (this) {
             current = client;

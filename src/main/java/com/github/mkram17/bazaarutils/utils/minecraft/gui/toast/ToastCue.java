@@ -48,9 +48,7 @@ public record ToastCue(
     public Component getTitle(long elapsedMs) {
         if (liveTitle != null) {
             Component live = liveTitle.apply(elapsedMs);
-            if (live != null) {
-                return live;
-            }
+            if (live != null) return live;
         }
 
         return title;
@@ -65,9 +63,7 @@ public record ToastCue(
     public Optional<Component> getBody(long elapsedMs) {
         if (liveBody != null) {
             Component live = liveBody.apply(elapsedMs);
-            if (live != null) {
-                return Optional.of(live);
-            }
+            if (live != null) return Optional.of(live);
         }
 
         return Optional.ofNullable(body);
@@ -105,9 +101,7 @@ public record ToastCue(
 
     @Override
     public ToastHolder withVanillaSound(boolean playVanillaSound) {
-        if (this.playVanillaSound == playVanillaSound) {
-            return this;
-        }
+        if (this.playVanillaSound == playVanillaSound) return this;
 
         return new ToastCue(title, liveTitle, body, liveBody, icon, badgeIcon, progress, theme, duration, playVanillaSound, token, resetTimerOnUpdate, merger);
     }
@@ -124,9 +118,7 @@ public record ToastCue(
 
     @Override
     public Optional<ToastHolder> merge(ToastHolder incoming) {
-        if (merger != null && incoming instanceof ToastCue other) {
-            return Optional.ofNullable(merger.apply(this, other));
-        }
+        if (merger != null && incoming instanceof ToastCue other) return Optional.ofNullable(merger.apply(this, other));
 
         return Optional.empty();
     }

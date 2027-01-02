@@ -244,7 +244,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
 
         @Override
         public void setItemWidth(int width) {
-            this.setWidth(width);
+            setWidth(width);
         }
     }
 }

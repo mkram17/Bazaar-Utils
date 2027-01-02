@@ -42,9 +42,7 @@ public final class BazaarChatDispatch {
      * or {@link Optional#empty()} if it is not a recognized {@code [Bazaar] } message.
      */
     Optional<BazaarChatEvent> parse(String strippedMessage, long receivedAt) {
-        if (!strippedMessage.startsWith(BAZAAR_PREFIX)) {
-            return Optional.empty();
-        }
+        if (!strippedMessage.startsWith(BAZAAR_PREFIX)) return Optional.empty();
 
         String body = strippedMessage.substring(BAZAAR_PREFIX.length());
         String firstToken = extractFirstToken(body);

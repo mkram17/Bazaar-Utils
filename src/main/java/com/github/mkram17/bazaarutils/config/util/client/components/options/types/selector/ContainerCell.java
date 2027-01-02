@@ -56,7 +56,7 @@ public class ContainerCell extends BaseWidget {
             }
         }
 
-        this.applyCursor(graphics);
+        applyCursor(graphics);
     }
 
     @Override

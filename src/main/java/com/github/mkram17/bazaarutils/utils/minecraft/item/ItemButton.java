@@ -91,9 +91,7 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
 
     @Override
     default Result onClick(ItemStack stack, ContainerActionEvent.Pre event) {
-        if (event.isDoubleClickBurst() || !acceptsAction(event.getAction())) {
-            return Result.CANCELLED;
-        }
+        if (event.isDoubleClickBurst() || !acceptsAction(event.getAction())) return Result.CANCELLED;
 
         return onButtonClicked(event.getAction());
     }

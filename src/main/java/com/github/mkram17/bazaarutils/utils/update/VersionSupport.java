@@ -48,14 +48,10 @@ public final class VersionSupport {
 
     /** Parses a mod version string (with optional leading {@code v}/{@code V}) as SemVer. */
     public static Optional<SemanticVersion> parseModVersion(@Nullable String raw) {
-        if (raw == null) {
-            return Optional.empty();
-        }
+        if (raw == null) return Optional.empty();
 
         String trimmed = stripLeadingV(raw.trim());
-        if (trimmed.isEmpty()) {
-            return Optional.empty();
-        }
+        if (trimmed.isEmpty()) return Optional.empty();
 
         try {
             return Optional.of(SemanticVersion.parse(trimmed));
@@ -69,14 +65,10 @@ public final class VersionSupport {
      * (falling back to direct SemVer parsing) so release/snapshot tokens compare uniformly.
      */
     public static Optional<SemanticVersion> parseMinecraftVersion(@Nullable String raw) {
-        if (raw == null) {
-            return Optional.empty();
-        }
+        if (raw == null) return Optional.empty();
 
         String trimmed = raw.trim();
-        if (trimmed.isEmpty()) {
-            return Optional.empty();
-        }
+        if (trimmed.isEmpty()) return Optional.empty();
 
         String normalized = trimmed;
         try {
@@ -112,13 +104,8 @@ public final class VersionSupport {
      * either a major/minor bump or graduation from a prerelease to the matching stable release.
      */
     public static boolean isSignificantUpgrade(SemanticVersion previous, SemanticVersion current) {
-        if (!VersionComparisonOperator.GREATER.test(current, previous)) {
-            return false;
-        }
-
-        if (!VersionComparisonOperator.SAME_TO_NEXT_MINOR.test(current, previous)) {
-            return true;
-        }
+        if (!VersionComparisonOperator.GREATER.test(current, previous)) return false;
+        if (!VersionComparisonOperator.SAME_TO_NEXT_MINOR.test(current, previous)) return true;
 
         return previous.getPrereleaseKey().isPresent() && current.getPrereleaseKey().isEmpty();
     }
@@ -130,19 +117,13 @@ public final class VersionSupport {
      * ({@code -sources.jar}, {@code -javadoc.jar}, {@code -dev.jar}, {@code -plain.jar}, {@code -api.jar}).
      */
     public static boolean isPrimaryModJar(@Nullable String fileName) {
-        if (fileName == null || fileName.isBlank()) {
-            return false;
-        }
+        if (fileName == null || fileName.isBlank()) return false;
 
         String lower = fileName.trim().toLowerCase(Locale.ROOT);
-        if (!lower.endsWith(".jar")) {
-            return false;
-        }
+        if (!lower.endsWith(".jar")) return false;
 
         for (String excluded : NON_PRIMARY_JAR_SUFFIXES) {
-            if (lower.endsWith(excluded)) {
-                return false;
-            }
+            if (lower.endsWith(excluded)) return false;
         }
 
         return true;
@@ -153,14 +134,10 @@ public final class VersionSupport {
      * SkyHanni-style ({@code -mc26.2.jar}) and legacy ({@code +mc26.2.jar}, {@code .mc26.2.jar}) tags.
      */
     public static Optional<SemanticVersion> extractMcVersionFromAssetName(@Nullable String fileName) {
-        if (fileName == null || !isPrimaryModJar(fileName)) {
-            return Optional.empty();
-        }
+        if (fileName == null || !isPrimaryModJar(fileName)) return Optional.empty();
 
         Matcher matcher = ASSET_MC_PATTERN.matcher(fileName.trim());
-        if (!matcher.find()) {
-            return Optional.empty();
-        }
+        if (!matcher.find()) return Optional.empty();
 
         return parseMinecraftVersion(matcher.group(1));
     }
@@ -168,9 +145,7 @@ public final class VersionSupport {
     /** Extracts a normalized Minecraft version from a SemVer build key (e.g. {@code +mc26.2} or {@code +26.2}). */
     public static Optional<SemanticVersion> extractMcVersionFromBuildKey(SemanticVersion version) {
         Optional<String> buildKey = version.getBuildKey();
-        if (buildKey.isEmpty()) {
-            return Optional.empty();
-        }
+        if (buildKey.isEmpty()) return Optional.empty();
 
         String raw = buildKey.get().trim();
         if (raw.regionMatches(true, 0, "mc", 0, 2)) {
@@ -189,9 +164,7 @@ public final class VersionSupport {
     // ── Internal Helpers ──────────────────────────────────────────────────
 
     private static SemanticVersion toSemanticModVersion(@Nullable Version version) {
-        if (version instanceof SemanticVersion semantic) {
-            return semantic;
-        }
+        if (version instanceof SemanticVersion semantic) return semantic;
 
         return version == null
                 ? FALLBACK_VERSION
@@ -199,9 +172,7 @@ public final class VersionSupport {
     }
 
     private static SemanticVersion toSemanticMcVersion(@Nullable Version version) {
-        if (version instanceof SemanticVersion semantic) {
-            return semantic;
-        }
+        if (version instanceof SemanticVersion semantic) return semantic;
 
         return version == null
                 ? FALLBACK_VERSION

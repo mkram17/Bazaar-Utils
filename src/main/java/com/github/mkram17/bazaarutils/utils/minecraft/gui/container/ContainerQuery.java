@@ -74,9 +74,7 @@ public class ContainerQuery {
         int max = Math.min(invSize - 1, slotRange.max().orElse(invSize - 1));
         for (int i = min; i <= max; i++) {
             ItemInfo item = new ItemInfo(i, inventory.getItem(i));
-            if (!item.itemStack().isEmpty() && filter.test(item.itemStack())) {
-                return Optional.of(item);
-            }
+            if (!item.itemStack().isEmpty() && filter.test(item.itemStack())) return Optional.of(item);
         }
 
         return Optional.empty();

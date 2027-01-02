@@ -166,18 +166,14 @@ public final class UserOrdersStorage {
          * @return a {@link StorageOp} that applies the reindex if necessary
          */
         static StorageOp reindexIfOffsets(@Nullable Order before, @Nullable Order after) {
-            if (before == null || after == null) {
-                return OrdersPageGrid::reindexActive;
-            }
+            if (before == null || after == null) return OrdersPageGrid::reindexActive;
 
             boolean actionableChanged = before.isActionable() != after.isActionable();
             boolean filledChanged = before.isFilled() != after.isFilled();
             boolean priceChanged = before.hasKnownPrice() != after.hasKnownPrice()
                     || (before.hasKnownPrice() && Double.compare(before.pricePerItem(), after.pricePerItem()) != 0);
 
-            if (actionableChanged || filledChanged || priceChanged) {
-                return OrdersPageGrid::reindexActive;
-            }
+            if (actionableChanged || filledChanged || priceChanged) return OrdersPageGrid::reindexActive;
 
             return list -> list;
         }

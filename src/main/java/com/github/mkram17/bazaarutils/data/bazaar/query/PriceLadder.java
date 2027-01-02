@@ -237,9 +237,7 @@ public final class PriceLadder {
 
     private ExecutionQuote simulateInternal(long targetVolume, @Nullable Double priceLimit) {
         Preconditions.checkArgument(targetVolume >= 0L, "targetVolume must be non-negative: %s", targetVolume);
-        if (targetVolume == 0L) {
-            return ExecutionQuote.empty(0L, ExecutionQuote.FillCompleteness.COMPLETE);
-        }
+        if (targetVolume == 0L) return ExecutionQuote.empty(0L, ExecutionQuote.FillCompleteness.COMPLETE);
 
         var tradable = data.snapshot(type).tradable();
 

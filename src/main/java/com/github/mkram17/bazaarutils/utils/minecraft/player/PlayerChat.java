@@ -533,13 +533,8 @@ public final class PlayerChat {
                 lastDumpId = null;
             }
 
-            if (capturedCount >= MAX_REPORTS_PER_KEY_PER_WINDOW) {
-                return false;
-            }
-
-            if (!seenSignatures.add(signature)) {
-                return false;
-            }
+            if (capturedCount >= MAX_REPORTS_PER_KEY_PER_WINDOW) return false;
+            if (!seenSignatures.add(signature)) return false;
 
             capturedCount++;
 

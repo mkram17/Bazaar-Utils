@@ -78,28 +78,20 @@ final class BindingExtractor {
     }
 
     BindingModel.@Nullable BindingSpec resolveStereotypeSpec(TypeElement annType, Set<String> visited, int depth) {
-        if (depth > MAX_STEREOTYPE_DEPTH || !visited.add(annType.getQualifiedName().toString())) {
-            return null;
-        }
+        if (depth > MAX_STEREOTYPE_DEPTH || !visited.add(annType.getQualifiedName().toString())) return null;
 
         for (AnnotationMirror mirror : annType.getAnnotationMirrors()) {
-            if (!(mirror.getAnnotationType().asElement() instanceof TypeElement metaType)) {
-                continue;
-            }
+            if (!(mirror.getAnnotationType().asElement() instanceof TypeElement metaType)) continue;
 
             String metaFqcn = metaType.getQualifiedName().toString();
             if (BindingModel.BINDING_ANNOTATION.equals(metaFqcn)) {
                 return applyMirrorOverrides(BindingModel.BindingSpec.DEFAULTS, mirror, true);
             }
 
-            if (metaFqcn.startsWith("java.lang.annotation.")) {
-                continue;
-            }
+            if (metaFqcn.startsWith("java.lang.annotation.")) continue;
 
             BindingModel.BindingSpec parentSpec = resolveStereotypeSpec(metaType, visited, depth + 1);
-            if (parentSpec != null) {
-                return applyMirrorOverrides(parentSpec, mirror, false);
-            }
+            if (parentSpec != null) return applyMirrorOverrides(parentSpec, mirror, false);
         }
 
         return null;
@@ -111,9 +103,7 @@ final class BindingExtractor {
     ) {
         List<BindingModel.ResolvedBindingAnnotation> matches = new ArrayList<>();
         for (AnnotationMirror mirror : target.getAnnotationMirrors()) {
-            if (!(mirror.getAnnotationType().asElement() instanceof TypeElement annType)) {
-                continue;
-            }
+            if (!(mirror.getAnnotationType().asElement() instanceof TypeElement annType)) continue;
 
             BindingModel.BindingSpec metaSpec = discoveredBindingAnnotations.get(annType);
             if (metaSpec != null) {
@@ -123,9 +113,7 @@ final class BindingExtractor {
             }
         }
 
-        if (matches.isEmpty()) {
-            return null;
-        }
+        if (matches.isEmpty()) return null;
 
         if (matches.size() > 1) {
             String names = matches.stream()
@@ -229,9 +217,7 @@ final class BindingExtractor {
             default -> typeArg;
         };
 
-        if (elementType == null) {
-            return null;
-        }
+        if (elementType == null) return null;
 
         List<BindingModel.BindingNode> matches = allNodes.stream()
                 .filter(candidate -> !candidate.equals(consumer))
@@ -307,9 +293,7 @@ final class BindingExtractor {
                 .sorted(BindingModel.COLLECTION_INJECTION_ORDER)
                 .toList();
 
-        if (matches.isEmpty()) {
-            return new BindingModel.OptionalBinding(targetType, null);
-        }
+        if (matches.isEmpty()) return new BindingModel.OptionalBinding(targetType, null);
 
         if (matches.size() > 1) {
             String candidates = matches.stream()
@@ -473,13 +457,8 @@ final class BindingExtractor {
             }
         }
 
-        if (hasStaticSubscription(typeElement)) {
-            return null;
-        }
-
-        if (!checkContract(typeElement.asType(), spec.contractFqcn(), typeElement)) {
-            return null;
-        }
+        if (hasStaticSubscription(typeElement)) return null;
+        if (!checkContract(typeElement.asType(), spec.contractFqcn(), typeElement)) return null;
 
         List<ExecutableElement> candidateConstructors = ElementFilter.constructorsIn(typeElement.getEnclosedElements())
                 .stream()
@@ -543,9 +522,7 @@ final class BindingExtractor {
             return null;
         }
 
-        if (!checkContract(fieldType, spec.contractFqcn(), field)) {
-            return null;
-        }
+        if (!checkContract(fieldType, spec.contractFqcn(), field)) return null;
 
         String ownerBinary = elements.getBinaryName(enclosing).toString();
         String fieldName = field.getSimpleName().toString();
@@ -600,9 +577,7 @@ final class BindingExtractor {
             return null;
         }
 
-        if (!checkContract(returnType, spec.contractFqcn(), method)) {
-            return null;
-        }
+        if (!checkContract(returnType, spec.contractFqcn(), method)) return null;
 
         String ownerBinary = elements.getBinaryName(enclosing).toString();
         String methodName = method.getSimpleName().toString();
@@ -655,9 +630,7 @@ final class BindingExtractor {
     }
 
     private boolean checkContract(TypeMirror providedType, String contractFqcn, Element anchor) {
-        if (BindingModel.JAVA_LANG_OBJECT.equals(contractFqcn)) {
-            return true;
-        }
+        if (BindingModel.JAVA_LANG_OBJECT.equals(contractFqcn)) return true;
 
         TypeElement contractElement = elements.getTypeElement(contractFqcn);
         if (contractElement == null) {
@@ -741,14 +714,10 @@ final class BindingExtractor {
     }
 
     private static @Nullable String resolveStereotypeName(AnnotationMirror mirror) {
-        if (!(mirror.getAnnotationType().asElement() instanceof TypeElement annType)) {
-            return null;
-        }
+        if (!(mirror.getAnnotationType().asElement() instanceof TypeElement annType)) return null;
 
         String fqcn = annType.getQualifiedName().toString();
-        if (BindingModel.BINDING_ANNOTATION.equals(fqcn) || BindingModel.MODULE_ANNOTATION.equals(fqcn)) {
-            return null;
-        }
+        if (BindingModel.BINDING_ANNOTATION.equals(fqcn) || BindingModel.MODULE_ANNOTATION.equals(fqcn)) return null;
 
         return annType.getSimpleName().toString();
     }

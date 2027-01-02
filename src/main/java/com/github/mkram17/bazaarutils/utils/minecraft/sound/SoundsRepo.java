@@ -131,9 +131,7 @@ public final class SoundsRepo {
                     return null;
                 }
 
-                if (path.isEmpty() || "*".equals(path)) {
-                    return new Namespace(namespace);
-                }
+                if (path.isEmpty() || "*".equals(path)) return new Namespace(namespace);
 
                 if (!Identifier.isValidPath(path)) {
                     LOG.warn("Unparseable @SoundTag path '{}', skipping", normalized);
@@ -261,9 +259,7 @@ public final class SoundsRepo {
             return rebuilt;
         }
 
-        if (current != null && !current.fromSoundManager()) {
-            return current;
-        }
+        if (current != null && !current.fromSoundManager()) return current;
 
         Snapshot fallback = buildFromRegistry();
         cachedSnapshot = fallback;
