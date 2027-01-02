@@ -68,5 +68,28 @@ class DeveloperToolsTest {
             restoreDefaults();
             assertTrue(DeveloperTools.overrides().filter(DeveloperTools.EntryState::isActive).findAny().isEmpty());
         }
+
+        @Test
+        @DisplayName("nullableSelect formats null enum values safely without throwing")
+        void nullableSelectFormatsNullEnumSafely() {
+            var select = DeveloperTools.nullableSelect(
+                    "test/nullable_enum",
+                    "Test nullable enum selector",
+                    BazaarUtilsLogger.PromotedLogLevel.class);
+
+            try {
+                assertNull(select.get());
+                DeveloperTools.EntryState unset = DeveloperTools.EntryState.inspect(select).orElseThrow();
+                assertEquals("test/nullable_enum=null", unset.describe());
+                assertTrue(unset.tooltip().startsWith("[current: null] "), unset::tooltip);
+
+                select.set(BazaarUtilsLogger.PromotedLogLevel.DEBUG);
+                DeveloperTools.EntryState active = DeveloperTools.EntryState.inspect(select).orElseThrow();
+                assertEquals("test/nullable_enum=DEBUG", active.describe());
+                assertTrue(active.isActive());
+            } finally {
+                select.reset();
+            }
+        }
     }
 }

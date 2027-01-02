@@ -201,6 +201,20 @@ class PriceLevelOccupancyTest {
             assertTrue(level.isExclusivelyOccupiedBy(expectedSelf));
         }
 
+        @Test
+        @DisplayName("equalityBasis and ownershipBasis fall back to VOLUME_AND_COUNT when set to null")
+        void nullBasisFallsBackToVolumeAndCount() {
+            try {
+                PriceLevel.EQUALITY_BASIS.set(null);
+                PriceLevel.OWNERSHIP_BASIS.set(null);
+                assertEquals(PriceLevel.Basis.VOLUME_AND_COUNT, PriceLevel.equalityBasis());
+                assertEquals(PriceLevel.Basis.VOLUME_AND_COUNT, PriceLevel.ownershipBasis());
+            } finally {
+                PriceLevel.EQUALITY_BASIS.reset();
+                PriceLevel.OWNERSHIP_BASIS.reset();
+            }
+        }
+
         @ParameterizedTest(name = "{0} boundary={1} -> exceeds={2}")
         @CsvSource(delimiter = '|', value = {
                 "INSTABUY  | 10.0 | false",

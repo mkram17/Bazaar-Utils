@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixt
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.google.common.collect.ImmutableListMultimap;
 import com.mojang.brigadier.CommandDispatcher;
@@ -79,10 +80,51 @@ class RemoveOrderCommandTest {
         assertInstanceOf(OrderStatus.Cancelled.class, events.getFirst().getOrder().status());
         assertEquals(profile, events.getFirst().getProfileKey());
         assertTrue(UserOrdersStorage.orders(profile).isEmpty());
+        assertEquals(List.of("Removed " + liveOrder.describe()),
+                playerChat.infoMessages().stream().map(PlayerChatFixture.InfoCall::text).toList());
     }
 
     @Test
-    @DisplayName("returns 0 and emits no events for out-of-range index")
+    @DisplayName("removes non-actionable order from storage and prints confirmation without emitting UserOrderEvent.Cancelled")
+    void nonActionableOrderSkipsCancelledEvent() throws CommandSyntaxException {
+        ProfileKey profile = profileSession.requireActiveProfile();
+        Order claimedOrder = OrderFixtures.buy("MITHRIL")
+                .price(10.0)
+                .amount(64)
+                .fill(64)
+                .claimed(64)
+                .slot(OrderSlotPosition.Terminal.INSTANCE)
+                .status(new OrderStatus.Claimed(2_000L))
+                .placedAt(1_000L)
+                .lastUpdatedAt(2_000L)
+                .build();
+        orderStore.seed(profile, List.of(claimedOrder));
+
+        assertEquals(1, dispatcher.execute("remove 0", source));
+        assertTrue(eventBus.emittedEvents(UserOrderEvent.Cancelled.class).isEmpty());
+        assertTrue(UserOrdersStorage.orders(profile).isEmpty());
+        assertEquals(List.of("Removed " + claimedOrder.describe()),
+                playerChat.infoMessages().stream().map(PlayerChatFixture.InfoCall::text).toList());
+    }
+
+    @Test
+    @DisplayName("reindexes remaining sibling order slots after removing an order")
+    void reindexesSiblingSlotsAfterRemoval() throws CommandSyntaxException {
+        ProfileKey profile = profileSession.requireActiveProfile();
+        Order first = OrderFixtures.buy("MITHRIL").price(20.0).amount(64).slot(19).placedAt(1_000L).build();
+        Order second = OrderFixtures.buy("COAL").price(10.0).amount(32).slot(20).placedAt(1_100L).build();
+        orderStore.seed(profile, List.of(first, second));
+
+        assertEquals(1, dispatcher.execute("remove 0", source));
+
+        List<Order> remaining = UserOrdersStorage.orders(profile);
+        assertEquals(1, remaining.size());
+        assertEquals(second.id(), remaining.getFirst().id());
+        assertEquals(first.slotPosition(), remaining.getFirst().slotPosition());
+    }
+
+    @Test
+    @DisplayName("returns 0, warns player, and emits no events for out-of-range index")
     void outOfRangeIndexReturnsZeroWithoutEvents() throws CommandSyntaxException {
         ProfileKey profile = profileSession.requireActiveProfile();
         Order liveOrder = OrderFixtures.buy("MITHRIL").price(10.0).amount(64).slot(10).placedAt(1_000L).build();
@@ -91,6 +133,9 @@ class RemoveOrderCommandTest {
         assertEquals(0, dispatcher.execute("remove 5", source));
         assertTrue(eventBus.emittedEvents(UserOrderEvent.Cancelled.class).isEmpty());
         assertEquals(List.of(liveOrder), UserOrdersStorage.orders(profile));
+        playerChat.assertNoInfo();
+        assertEquals(1, playerChat.warnMessages().size());
+        assertTrue(playerChat.warnMessages().getFirst().text().contains("Invalid order index 5"));
     }
 
     @Test
@@ -104,5 +149,6 @@ class RemoveOrderCommandTest {
         assertEquals(0, dispatcher.execute("remove 0", source));
         assertTrue(eventBus.emittedEvents(UserOrderEvent.Cancelled.class).isEmpty());
         assertEquals(List.of(liveOrder), orderStore.orders(profile));
+        playerChat.assertNoInfo();
     }
 }
