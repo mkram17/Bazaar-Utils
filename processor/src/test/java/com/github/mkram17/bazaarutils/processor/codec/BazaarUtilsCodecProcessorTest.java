@@ -347,6 +347,48 @@ class BazaarUtilsCodecProcessorTest {
             assertTrue(code.contains("import net.minecraft.util.ExtraCodecs;"));
             assertTrue(code.contains("ExtraCodecs.asOptionalLong(Codec.LONG.optionalFieldOf(\"expiresAt\")).forGetter(test.TimedEntry::expiresAt)"));
         }
+
+        @Test
+        void supportsUseDefaultOnCodecCreatorAndNestedRecordCodecDefault() throws IOException {
+            Compilation compilation = compile(
+                    JavaFileObjects.forSourceString(
+                            "test.Holder",
+                            """
+                            package test;
+                            import com.github.mkram17.bazaarutils.utils.codecs.annotations.*;
+                            public final class Holder {
+                                @GenerateCodec
+                                public record Flags(boolean enabled, @UseDefault String label) {
+                                    @CodecDefault
+                                    public static final Flags DEFAULT = new Flags(false, "none");
+                                }
+                            }
+                            """),
+                    JavaFileObjects.forSourceString(
+                            "test.CreatorDefault",
+                            """
+                            package test;
+                            import com.github.mkram17.bazaarutils.utils.codecs.annotations.*;
+                            @GenerateCodec
+                            public record CreatorDefault(int count, String tag) {
+                                @CodecDefault
+                                static final CreatorDefault DEFAULT = new CreatorDefault(0, "init");
+
+                                @CodecCreator
+                                public static CreatorDefault create(int count, @UseDefault String tag) {
+                                    return new CreatorDefault(count, tag);
+                                }
+                            }
+                            """)
+            );
+
+            assertThat(compilation).succeededWithoutWarnings();
+            String nestedCode = ProcessorTestStubs.generatedSource(compilation, "test.HolderCodec");
+            assertTrue(nestedCode.contains("optionalFieldOf(\"label\", test.Holder.Flags.DEFAULT.label())"));
+            String creatorCode = ProcessorTestStubs.generatedSource(compilation, "test.CreatorDefaultCodec");
+            assertTrue(creatorCode.contains("optionalFieldOf(\"tag\", test.CreatorDefault.DEFAULT.tag())"));
+            assertTrue(creatorCode.contains("test.CreatorDefault::create"));
+        }
     }
 
     @Nested
@@ -505,6 +547,48 @@ class BazaarUtilsCodecProcessorTest {
                             JavaFileObjects.forSourceString(
                                     "test.WrongDefault",
                                     "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec public record WrongDefault(@UseDefault int n) { @CodecDefault static final String DEFAULT = \"bad\"; }")),
+                    new ErrorCase(
+                            "multiple @CodecDefault fields",
+                            "may declare at most one @CodecDefault field",
+                            JavaFileObjects.forSourceString(
+                                    "test.TwoDefaults",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec public record TwoDefaults(@UseDefault int n) { @CodecDefault static final TwoDefaults A = new TwoDefaults(0); @CodecDefault static final TwoDefaults B = new TwoDefaults(1); }")),
+                    new ErrorCase(
+                            "@CodecDefault on inline record",
+                            "@CodecDefault is not supported on @GenerateCodec(inline = true) record test.InlineDefault",
+                            JavaFileObjects.forSourceString(
+                                    "test.InlineDefault",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec(inline = true) public record InlineDefault(@UseDefault int n) { @CodecDefault static final InlineDefault DEFAULT = new InlineDefault(0); }")),
+                    new ErrorCase(
+                            "@CodecDefault on 0-component record",
+                            "@CodecDefault is not supported on 0-component record test.EmptyDefault",
+                            JavaFileObjects.forSourceString(
+                                    "test.EmptyDefault",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec public record EmptyDefault() { @CodecDefault static final EmptyDefault DEFAULT = new EmptyDefault(); }")),
+                    new ErrorCase(
+                            "non-final static @CodecDefault field",
+                            "@CodecDefault field must be static final and non-private",
+                            JavaFileObjects.forSourceString(
+                                    "test.MutableDefault",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec public record MutableDefault(@UseDefault int n) { @CodecDefault static MutableDefault DEFAULT = new MutableDefault(0); }")),
+                    new ErrorCase(
+                            "@UseDefault combined with @DefaultInt",
+                            "Multiple @Default* annotations",
+                            JavaFileObjects.forSourceString(
+                                    "test.ConflictingDefault",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; @GenerateCodec public record ConflictingDefault(@UseDefault @DefaultInt(1) int n) { @CodecDefault static final ConflictingDefault DEFAULT = new ConflictingDefault(0); }")),
+                    new ErrorCase(
+                            "@UseDefault combined with @Nullable",
+                            "cannot be combined with @Nullable, Optional<T>, or OptionalLong",
+                            JavaFileObjects.forSourceString(
+                                    "test.NullableUseDefault",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; import org.jetbrains.annotations.Nullable; @GenerateCodec public record NullableUseDefault(@UseDefault @Nullable String s) { @CodecDefault static final NullableUseDefault DEFAULT = new NullableUseDefault(null); }")),
+                    new ErrorCase(
+                            "@UseDefault combined with Optional",
+                            "cannot be combined with @Nullable, Optional<T>, or OptionalLong",
+                            JavaFileObjects.forSourceString(
+                                    "test.OptionalUseDefault",
+                                    "package test; import com.github.mkram17.bazaarutils.utils.codecs.annotations.*; import java.util.Optional; @GenerateCodec public record OptionalUseDefault(@UseDefault Optional<String> s) { @CodecDefault static final OptionalUseDefault DEFAULT = new OptionalUseDefault(Optional.empty()); }")),
                     new ErrorCase(
                             "non-keyable map key",
                             "not keyable",

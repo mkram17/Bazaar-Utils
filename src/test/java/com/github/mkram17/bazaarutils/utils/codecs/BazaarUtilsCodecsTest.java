@@ -278,6 +278,13 @@ class BazaarUtilsCodecsTest {
             ProfileFlagsStorage.Data decoded = ProfileFlagsStorageCodec.Data.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
             assertTrue(decoded.isCoop());
             assertEquals(PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED, decoded.bazaarFlipperTier());
+
+            ProfileFlagsStorage.Data explicit = new ProfileFlagsStorage.Data(false, PlayerAccountUpgrades.BazaarFlipper.SECOND_TIER);
+            assertEquals(explicit, roundTrip(ProfileFlagsStorageCodec.Data.CODEC, explicit));
+
+            JsonObject missingRequired = new JsonObject();
+            missingRequired.addProperty("bazaarFlipperTier", "FIRST_TIER");
+            assertTrue(ProfileFlagsStorageCodec.Data.CODEC.parse(JsonOps.INSTANCE, missingRequired).isError());
         }
 
         @Test

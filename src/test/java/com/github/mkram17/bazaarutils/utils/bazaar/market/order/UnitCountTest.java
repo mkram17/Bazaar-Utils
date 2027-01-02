@@ -3,31 +3,30 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("UnitCount")
 class UnitCountTest {
     @BeforeAll
-    void bootstrap() {
+    static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Factories and invariants")
     class FactoriesAndInvariants {
         @Test
@@ -64,7 +63,6 @@ class UnitCountTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Closed interval algebra")
     class IntervalAlgebra {
         @Test
@@ -145,7 +143,6 @@ class UnitCountTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Wire preimage parsing")
     class WirePreimageParsing {
         @Test
@@ -203,7 +200,6 @@ class UnitCountTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Codec serialization")
     class CodecSerialization {
         @Test
@@ -222,6 +218,28 @@ class UnitCountTest {
             assertTrue(boundedJson.getAsJsonObject().has("amount"));
             assertTrue(boundedJson.getAsJsonObject().has("bounds"));
             assertEquals(bounded, UnitCount.CODEC.parse(JsonOps.INSTANCE, boundedJson).getOrThrow());
+        }
+
+        @Test
+        @DisplayName("returns DataResult.error instead of throwing for negative shorthand or invalid bounds")
+        void rejectsInvalidInputsAsDataResultError() {
+            assertTrue(UnitCount.CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive(-1)).isError());
+
+            JsonObject outOfBounds = new JsonObject();
+            outOfBounds.addProperty("amount", 5);
+            JsonObject highBounds = new JsonObject();
+            highBounds.addProperty("min_inclusive", 10);
+            highBounds.addProperty("max_inclusive", 20);
+            outOfBounds.add("bounds", highBounds);
+            assertTrue(UnitCount.CODEC.parse(JsonOps.INSTANCE, outOfBounds).isError());
+
+            JsonObject negativeMin = new JsonObject();
+            negativeMin.addProperty("amount", 5);
+            JsonObject negBounds = new JsonObject();
+            negBounds.addProperty("min_inclusive", -1);
+            negBounds.addProperty("max_inclusive", 10);
+            negativeMin.add("bounds", negBounds);
+            assertTrue(UnitCount.CODEC.parse(JsonOps.INSTANCE, negativeMin).isError());
         }
     }
 }
