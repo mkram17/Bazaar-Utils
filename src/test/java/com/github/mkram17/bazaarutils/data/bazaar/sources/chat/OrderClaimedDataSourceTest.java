@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.sources.chat;
 
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequestBuffer;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.OrderDataSourceTestBase;
@@ -31,6 +32,7 @@ class OrderClaimedDataSourceTest extends OrderDataSourceTestBase {
     void registerSource() {
         conversions.seedDefaults();
         eventBus.register(new OrderClaimedDataSource());
+        eventBus.register(new RenderedOrdersAPI());
     }
 
     @Nested
@@ -123,6 +125,7 @@ class OrderClaimedDataSourceTest extends OrderDataSourceTestBase {
             assertTrue(outbox.submit(activeProfile(), sellReq));
 
             eventBus.post(new OrderChatEvent.SellOfferClaimed(t0 + 10L, sellName, 64, 1_264.0, 20.0));
+            eventBus.emittedEvents(UserOrderEvent.Claimed.class).forEach(eventBus::post);
 
             assertTrue(Order.findById(orders(), sellOrder.id()).isEmpty());
             assertTrue(Order.findById(screen.renderedOrders().orders(), sellOrder.id()).isEmpty());
@@ -153,6 +156,7 @@ class OrderClaimedDataSourceTest extends OrderDataSourceTestBase {
             screen.bindRenderedOrder(10, expiredFilled);
 
             eventBus.post(new OrderChatEvent.BuyOrderClaimed(t0 + 20L, expName, 64, 640.0, 10.0));
+            eventBus.emittedEvents(UserOrderEvent.Claimed.class).forEach(eventBus::post);
 
             assertTrue(orders().isEmpty());
             assertTrue(Order.findById(screen.renderedOrders().orders(), expiredFilled.id()).isEmpty());
@@ -378,6 +382,7 @@ class OrderClaimedDataSourceTest extends OrderDataSourceTestBase {
             screen.bindRenderedOrder(10, liveFallback);
 
             eventBus.post(new OrderChatEvent.BuyOrderClaimed(t0 + 10L, fbName, 64, 640.0, 10.0));
+            eventBus.emittedEvents(UserOrderEvent.Claimed.class).forEach(eventBus::post);
 
             assertTrue(Order.findById(orders(), liveFallback.id()).isEmpty());
             assertTrue(Order.findById(screen.renderedOrders().orders(), liveFallback.id()).isEmpty());

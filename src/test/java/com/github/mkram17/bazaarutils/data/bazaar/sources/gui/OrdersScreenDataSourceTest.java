@@ -108,10 +108,9 @@ class OrdersScreenDataSourceTest extends OrderDataSourceTestBase {
                 assertEquals(60L, bidLevel.totalVolume());
                 assertEquals(1, bidLevel.orderCount());
 
-                var rendered = screen.renderedOrders().captureActiveSnapshot().orElseThrow();
                 assertTrue(screen.renderedOrders().isOpen());
-                assertEquals("Bazaar Orders", rendered.title());
-                assertEquals(synthesized, rendered.bySlot().get(19));
+                assertEquals(synthesized, screen.renderedOrders().get(19));
+                assertEquals(1, screen.renderedOrders().orders().size());
 
                 assertEquals(1, eventBus.emittedEvents(UserOrderEvent.Placed.class).size());
                 assertEquals(1, eventBus.emittedEvents(BazaarDataUpdateEvent.class).size());
@@ -1002,10 +1001,9 @@ class OrdersScreenDataSourceTest extends OrderDataSourceTestBase {
             PriceLevel<?> level = BookAssertions.assertBestBid(BazaarDataRegistry.get("MITHRIL"), 12.5, 600L);
             BookAssertions.assertLevel(level, 12.5, 600L, 1);
 
-            var rendered = screen.renderedOrders().captureActiveSnapshot().orElseThrow();
             assertTrue(screen.renderedOrders().isOpen());
-            assertEquals(order, rendered.bySlot().get(19));
-            assertEquals(1, rendered.parsedEntries().size());
+            assertEquals(order, screen.renderedOrders().get(19));
+            assertEquals(1, screen.renderedOrders().orders().size());
         }
     }
 

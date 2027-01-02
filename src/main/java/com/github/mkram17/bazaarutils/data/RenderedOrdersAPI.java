@@ -9,7 +9,9 @@ import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
+import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
+import com.github.mkram17.bazaarutils.events.predicates.OnlyCurrentProfile;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
@@ -46,7 +48,6 @@ import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -79,8 +80,8 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    /** Returns the order anchored at {@code slot}, or empty if no order occupies it. */
-    public static Optional<Order> get(int slot) {
+    /** Returns the order anchored at {@code slot}, or {@code null} if no order occupies it. */
+    public static @Nullable Order get(int slot) {
         return STATE.get(slot);
     }
 
@@ -145,6 +146,14 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
         return SCREENS;
+    }
+
+    @Subscription(priority = Priority.HIGH)
+    @OnlyCurrentProfile
+    private void onOrderClaimed(UserOrderEvent.Claimed event) {
+        if (event.getOrder().isTerminal()) {
+            projectRemoval(event.getProfileKey(), event.getOrder().id());
+        }
     }
 
     @Subscription(priority = Priority.HIGH)
@@ -218,8 +227,8 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             return generation();
         }
 
-        public Optional<Order> get(int slot) {
-            return Optional.ofNullable(bySlot().get(slot));
+        public @Nullable Order get(int slot) {
+            return bySlot().get(slot);
         }
 
         public Int2ObjectMap<Order> bySlot() {
@@ -319,7 +328,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             }
 
             List<Order> orders = UserOrdersStorage.active(key);
-            SlotIndexResult indexed = indexVisible(orders);
+            OrdersPageGrid.SlotIndex indexed = OrdersPageGrid.indexVisible(orders);
             PageView view = new PageView(key, indexed.bySlot(), orders);
             LiveView next = new LiveView(generation.bump(), storageVersion, view);
             if (liveCache.compareAndSet(cached, next)) {
@@ -328,32 +337,8 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
             return next;
         }
 
-        private record SlotCollision(int slot, Order existing, Order replacement) {}
-
-        private record SlotIndexResult(Int2ObjectMap<Order> bySlot, List<SlotCollision> collisions) {}
-
-        private static SlotIndexResult indexVisible(List<Order> orders) {
-            Int2ObjectOpenHashMap<Order> map = new Int2ObjectOpenHashMap<>();
-            List<SlotCollision> collisions = null;
-
-            for (Order order : orders) {
-                if (!order.isActionable() || !order.slotPosition().isVisible()) continue;
-
-                int slot = order.slotPosition().indexIfVisible().getAsInt();
-                Order previous = map.put(slot, order);
-                if (previous != null) {
-                    if (collisions == null) collisions = new ArrayList<>();
-                    collisions.add(new SlotCollision(slot, previous, order));
-                }
-            }
-
-            return new SlotIndexResult(
-                    map.isEmpty() ? Int2ObjectMaps.emptyMap() : Int2ObjectMaps.unmodifiable(map),
-                    collisions == null ? List.of() : List.copyOf(collisions));
-        }
-
         private static void reportCollisions(
-                List<SlotCollision> collisions,
+                List<OrdersPageGrid.SlotCollision> collisions,
                 ProfileKey key,
                 List<Order> orders,
                 @Nullable String latestScreenId
@@ -365,7 +350,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
                     .count();
             String screenId = latestScreenId != null ? latestScreenId : "none";
 
-            for (SlotCollision collision : collisions) {
+            for (OrdersPageGrid.SlotCollision collision : collisions) {
                 ErrorReport report = ErrorReport.create()
                         .field("slot", collision.slot())
                         .field("profile", key.profileName())
@@ -403,7 +388,7 @@ public final class RenderedOrdersAPI implements ScreenConstrained, GenerationKey
 
                 List<Order> reindexed = List.copyOf(OrdersPageGrid.reindexActive(remaining));
 
-                return new PageView(key, indexVisible(reindexed).bySlot(), reindexed);
+                return new PageView(key, OrdersPageGrid.indexVisible(reindexed).bySlot(), reindexed);
             }
         }
 

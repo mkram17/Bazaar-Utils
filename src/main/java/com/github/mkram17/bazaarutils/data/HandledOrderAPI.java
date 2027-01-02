@@ -3,14 +3,20 @@ package com.github.mkram17.bazaarutils.data;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.ScreenConstrained;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
+import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import org.jspecify.annotations.NullMarked;
@@ -21,11 +27,15 @@ import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.UUID;
 
 /**
- * Pre-submit position-focus module holding the {@link Order} whose management flow (Options
+ * Pre-submit position-focus module tracking the {@link Order} whose management flow (Options
  * menu or flip-price sign) is currently active.
+ *
+ * <p>Stores the focused order's {@link UUID} and {@link ProfileKey} alongside the capture-time
+ * snapshot so {@link #get()} resolves the live {@link Order} from {@link UserOrdersStorage}
+ * whenever present, avoiding stale state if a background fill occurs while the Options menu is open.
  *
  * <p>Strictly scoped to {@link #MANAGEMENT_FLOW} on the pre-wire side of the pipeline: set
  * when an Options click is dispatched on {@link BazaarScreenType#ORDERS_PAGE}, preserved across
@@ -45,7 +55,7 @@ public final class HandledOrderAPI implements ScreenConstrained {
             BazaarScreenType.ORDER_OPTIONS,
             BazaarScreenType.COMPLETED_BUY_ORDER_FLIP_PRICE_INPUT);
 
-    private static final AtomicReference<@Nullable Order> FOCUSED = new AtomicReference<>();
+    private static volatile @Nullable FocusedOrder focused;
 
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
@@ -61,7 +71,7 @@ public final class HandledOrderAPI implements ScreenConstrained {
         }
 
         int slotIndex = event.getContainerSlot().orElse(-1);
-        Order order = RenderedOrdersAPI.get(slotIndex).orElse(null);
+        Order order = RenderedOrdersAPI.get(slotIndex);
 
         if (order == null) {
             clear();
@@ -71,7 +81,8 @@ public final class HandledOrderAPI implements ScreenConstrained {
 
         OrdersPageLayout.ClickAction action = OrdersPageLayout.classifyClick(order, event.getInteraction());
         if (action == OrdersPageLayout.ClickAction.OPTIONS) {
-            FOCUSED.set(order);
+            ProfileKey key = RenderedOrdersAPI.key().orElseGet(() -> ProfileKey.current().orElse(null));
+            focused = new FocusedOrder(key, order.id(), order);
 
             LOG.debug("Focused order captured for options: {}", order);
         } else {
@@ -98,9 +109,16 @@ public final class HandledOrderAPI implements ScreenConstrained {
         clear();
     }
 
-    /** Returns the order whose Options menu is currently focused, if any. */
+    /** Returns the live order whose Options menu is currently focused, if any. */
     public static Optional<Order> get() {
-        return Optional.ofNullable(FOCUSED.get());
+        FocusedOrder current = focused;
+        if (current == null) return Optional.empty();
+
+        if (current.key() != null) {
+            Optional<Order> live = Order.findById(UserOrdersStorage.orders(current.key()), current.orderId());
+            if (live.isPresent()) return live;
+        }
+        return Optional.of(current.fallback());
     }
 
     /** Returns the focused order as an {@link OrderInfo}, if one is focused and its product can still be resolved. */
@@ -108,8 +126,28 @@ public final class HandledOrderAPI implements ScreenConstrained {
         return get().flatMap(OrderInfo::of);
     }
 
+    // ── Debug ─────────────────────────────────────────────────────────────────
+
+    public static final DebugDumpTopic TOPIC =
+            DebugDumpTopic.of("screen/staged", "Screen: Staged", false);
+
+    @DebugDump
+    public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
+        Optional<Order> focused = get();
+        Optional<TransactionConfirmationParser.ParsedConfirmation.Submitted> confirm = TransactionAPI.get();
+        dump.field("focused", focused.map(Order::describe).orElse("none"))
+                .field("confirm", confirm.map(TransactionConfirmationParser.ParsedConfirmation::describe).orElse("none"));
+    });
+
+    // ── Internal Helpers ──────────────────────────────────────────────────────
+
     private static void clear() {
-        Order value = FOCUSED.getAndSet(null);
-        if (value != null) LOG.debug("Focused order cleared: {}", value);
+        FocusedOrder value = focused;
+        if (value != null) {
+            focused = null;
+            LOG.debug("Focused order cleared: {}", value.fallback());
+        }
     }
+
+    private record FocusedOrder(@Nullable ProfileKey key, UUID orderId, Order fallback) {}
 }

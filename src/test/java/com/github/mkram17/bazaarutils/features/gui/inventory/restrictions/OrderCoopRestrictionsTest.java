@@ -530,9 +530,12 @@ class OrderCoopRestrictionsTest {
 
             // 1. RenderedOrdersAPI resolved co-op attributions from real Hypixel lore.
             assertTrue(RenderedOrdersAPI.isOpen());
-            Order aliceOrder = RenderedOrdersAPI.get(ALICE_SLOT).orElseThrow();
-            Order selfOrder = RenderedOrdersAPI.get(UNKNOWN_PEER_SLOT).orElseThrow();
-            Order bobOrder = RenderedOrdersAPI.get(BOB_BUY_SLOT).orElseThrow();
+            Order aliceOrder = RenderedOrdersAPI.get(ALICE_SLOT);
+            Order selfOrder = RenderedOrdersAPI.get(UNKNOWN_PEER_SLOT);
+            Order bobOrder = RenderedOrdersAPI.get(BOB_BUY_SLOT);
+            assertNotNull(aliceOrder);
+            assertNotNull(selfOrder);
+            assertNotNull(bobOrder);
             assertEquals(OrderAttribution.CoopPeer.of("Alice"), aliceOrder.attribution());
             assertEquals(OrderAttribution.SelfInCoop.INSTANCE, selfOrder.attribution());
             assertEquals(OrderAttribution.CoopPeer.of("Bob"), bobOrder.attribution());

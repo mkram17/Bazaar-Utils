@@ -5,6 +5,9 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.ComparisonChain;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -15,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -39,13 +43,17 @@ public final class OrdersPageGrid {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(OrdersPageGrid.class);
 
     public static final int ROW_STRIDE = 9;
+
     public static final int FIRST_COL = 1;
     public static final int COLS = 7;
+
     public static final int FIRST_ROW = 1;
     public static final int ROWS = 4;
+
     private static final int RESERVED_ROWS_FOR_OTHER_SIDE = 1;
 
     public static final int SCREEN_CAPACITY = COLS * ROWS;
+
     public static final int MAX_SIDE_CAPACITY = SCREEN_CAPACITY - RESERVED_ROWS_FOR_OTHER_SIDE * COLS;
 
     /**
@@ -197,6 +205,37 @@ public final class OrdersPageGrid {
     }
 
     /**
+     * Projects visible, actionable orders into an unmodifiable slot → order map,
+     * recording any duplicate-slot collisions encountered.
+     */
+    public static SlotIndex indexVisible(List<Order> orders) {
+        Int2ObjectOpenHashMap<Order> map = new Int2ObjectOpenHashMap<>();
+        List<SlotCollision> collisions = null;
+
+        for (Order order : orders) {
+            if (!order.isActionable()) continue;
+
+            OptionalInt slotOpt = order.slotPosition().indexIfVisible();
+            if (slotOpt.isEmpty()) continue;
+
+            int slot = slotOpt.getAsInt();
+            Order previous = map.put(slot, order);
+            if (previous != null) {
+                if (collisions == null) collisions = new ArrayList<>();
+                collisions.add(new SlotCollision(slot, previous, order));
+            }
+        }
+
+        return new SlotIndex(
+                map.isEmpty() ? Int2ObjectMaps.emptyMap() : Int2ObjectMaps.unmodifiable(map),
+                collisions == null ? List.of() : List.copyOf(collisions));
+    }
+
+    public record SlotCollision(int slot, Order existing, Order replacement) {}
+
+    public record SlotIndex(Int2ObjectMap<Order> bySlot, List<SlotCollision> collisions) {}
+
+    /**
      * Derives the display {@link OrderSlotPosition} for an order given the full active-order context.
      *
      * <p>Returns the screen slot where the order <em>appears</em> on the Orders page —
@@ -344,7 +383,7 @@ public final class OrdersPageGrid {
                     .orElse(None.INSTANCE);
         }
 
-        static @Nullable RenderScope of(
+        static RenderScope of(
                 TransactionType.Side side,
                 boolean reliable,
                 List<Order> visibleSideOrders,

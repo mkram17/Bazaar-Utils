@@ -78,12 +78,12 @@ public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier
 
     @Override
     public boolean appliesToDebug(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        return resolveOrder(slot).isPresent();
+        return resolveOrder(slot) != null;
     }
 
     @Override
     public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context) {
-        Order order = resolveOrder(slot).orElse(null);
+        Order order = resolveOrder(slot);
         if (order == null) return Result.UNMODIFIED;
 
         boolean expanded = DebuggableItemModifier.isAltDown();
@@ -108,16 +108,17 @@ public class OrderCoopHighlight implements SlotHighlight, DebuggableItemModifier
         return cache.get(stack, slot, OrderCoopHighlight::resolveCoopPeer).orElse(false);
     }
 
-    private static Optional<Order> resolveOrder(@Nullable Slot slot) {
+    private static @Nullable Order resolveOrder(@Nullable Slot slot) {
         if (slot == null || !OrdersPageLayout.ORDER_GRID.contains(slot.getContainerSlot(), slot.container.getContainerSize())) {
-            return Optional.empty();
+            return null;
         }
         return RenderedOrdersAPI.get(slot.getContainerSlot());
     }
 
-    private static Optional<Boolean> resolveCoopPeer(ItemStack ignored, Slot slot) {
-        return resolveOrder(slot)
-                .filter(order -> order.attribution().isConfirmedPeer())
-                .map(_ -> Boolean.TRUE);
+    private static Optional<Boolean> resolveCoopPeer(ItemStack ignored, @Nullable Slot slot) {
+        Order order = resolveOrder(slot);
+        return order != null && order.attribution().isConfirmedPeer()
+                ? Optional.of(Boolean.TRUE)
+                : Optional.empty();
     }
 }
