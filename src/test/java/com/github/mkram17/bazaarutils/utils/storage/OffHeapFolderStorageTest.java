@@ -1,17 +1,24 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
+import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
+import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mockito;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -134,6 +141,46 @@ class OffHeapFolderStorageTest {
             assertEquals("mid-2", storage.readContent(storage.get("p2").orElseThrow()).orElseThrow());
             assertEquals("new-3", storage.readContent(storage.get("p3").orElseThrow()).orElseThrow());
             assertEquals("live-content", storage.readContent(live).orElseThrow());
+        }
+    }
+
+    @Nested
+    @DisplayName("Rejected execution rollback")
+    class RejectedExecutionRollback {
+        @RegisterExtension
+        final DirectWorkerExecutorFixture workerExecutor = DirectWorkerExecutorFixture.extension();
+
+        @Test
+        @DisplayName("rolls back new entry, restores overwritten entry, cleans pendingWrites, and swallows rejection on clear")
+        void rollsBackOnRejectedExecutionAndSwallowsOnClear(@TempDir Path dir) {
+            AtomicBoolean reject = new AtomicBoolean(false);
+            Executor switchable = command -> {
+                if (reject.get()) throw new RejectedExecutionException("lane down");
+                command.run();
+            };
+            Mockito.when(BazaarUtilsWorkerExecutor.newSequentialIo()).thenReturn(switchable);
+
+            var storage = OffHeapFolderStorage.<TestEntry>ephemeral("rollback", dir, 4);
+            TestEntry original = storage.store(entry(dir, "k1", 100L), "orig");
+            assertEquals("orig", storage.readContent(original).orElseThrow());
+
+            reject.set(true);
+
+            // New entry rejected -> removed from index, pendingWrites cleaned up.
+            TestEntry added = entry(dir, "k2", 200L);
+            assertThrows(RejectedExecutionException.class, () -> storage.store(added, "boom"));
+            assertFalse(storage.containsId("k2"));
+            assertTrue(storage.readContent(added).isEmpty());
+
+            // Overwrite rejected -> previous entry restored in index.
+            TestEntry replacement = entry(dir, "k1", 300L);
+            assertThrows(RejectedExecutionException.class, () -> storage.store(replacement, "boom-overwrite"));
+            assertSame(original, storage.get("k1").orElseThrow());
+            assertEquals("orig", storage.readContent(original).orElseThrow());
+
+            // clear() swallows RejectedExecutionException cleanly.
+            assertDoesNotThrow(storage::clear);
+            assertFalse(storage.containsId("k1"));
         }
     }
 
