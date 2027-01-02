@@ -33,7 +33,7 @@ public final class DebugBuilder {
     private String title;
     private final List<Node> nodes = new ArrayList<>();
 
-    public DebugBuilder(String title) {
+    DebugBuilder(String title) {
         this.title = title;
     }
 
@@ -42,7 +42,9 @@ public final class DebugBuilder {
             Debuggable writer
     ) {
         DebugBuilder builder = new DebugBuilder(title);
+
         writer.writeDebug(builder);
+
         return builder.toDocument();
     }
 
@@ -54,6 +56,7 @@ public final class DebugBuilder {
 
     public DebugBuilder title(String title) {
         this.title = title;
+
         return this;
     }
 
@@ -61,6 +64,7 @@ public final class DebugBuilder {
         if (!subtitle.isBlank()) {
             this.title = this.title + " " + subtitle;
         }
+
         return this;
     }
 
@@ -83,12 +87,14 @@ public final class DebugBuilder {
             @Nullable ActionLink action
     ) {
         nodes.add(new Node.Field(name, normalizeValue(value, suffix), action));
+
         return this;
     }
 
     public DebugBuilder fieldIfPresent(String name, @Nullable Object value) {
         if (value == null) return this;
         if (value instanceof Optional<?> opt && opt.isEmpty()) return this;
+
         return field(name, value);
     }
 
@@ -98,17 +104,20 @@ public final class DebugBuilder {
             Function<? super T, ?> mapper
     ) {
         value.ifPresent(present -> field(name, mapper.apply(present)));
+
         return this;
     }
 
     /** Fault-isolated diagnostic field inspired by Minecraft's {@code CrashReportCategory.setDetail}. */
     public DebugBuilder detail(String name, Supplier<?> supplier) {
         Object value;
+
         try {
             value = supplier.get();
         } catch (Exception exception) {
             value = "<error: " + Describable.formatThrowable(exception) + ">";
         }
+
         return field(name, value);
     }
 
@@ -121,13 +130,16 @@ public final class DebugBuilder {
         if (target != null) {
             target.writeDebug(this);
         }
+
         return this;
     }
 
     public DebugBuilder section(String sectionTitle, Debuggable body) {
         DebugBuilder nested = new DebugBuilder(sectionTitle);
+
         body.writeDebug(nested);
         nodes.add(new Node.Section(sectionTitle, nested.nodes));
+
         return this;
     }
 
@@ -141,6 +153,7 @@ public final class DebugBuilder {
             BiConsumer<DebugBuilder, ? super T> body
     ) {
         value.ifPresent(present -> section(sectionTitle, nested -> body.accept(nested, present)));
+
         return this;
     }
 
@@ -204,6 +217,7 @@ public final class DebugBuilder {
                 : listBuilder.items;
 
         nodes.add(new Node.ItemList(listTitle, items));
+
         return this;
     }
 
@@ -227,16 +241,17 @@ public final class DebugBuilder {
 
     public DebugBuilder embed(DebugDocument document) {
         nodes.add(new Node.Embedded(document));
+
         return this;
     }
 
-    public DebugDocument toDocument() {
+    DebugDocument toDocument() {
         return new DebugDocument(title, nodes);
     }
 
     // ── Value Normalization ───────────────────────────────────────────────────
 
-    static Node.Value normalizeValue(@Nullable Object raw, String suffix) {
+    private static Node.Value normalizeValue(@Nullable Object raw, String suffix) {
         Object value = raw instanceof Optional<?> optional ? optional.orElse(null) : raw;
 
         return switch (value) {
@@ -326,6 +341,7 @@ public final class DebugBuilder {
 
     private static String formatFloating(double value) {
         if (!Double.isFinite(value)) return Double.toString(value);
+
         return BigDecimal.valueOf(value == 0.0 ? 0.0 : value).stripTrailingZeros().toPlainString();
     }
 
@@ -333,6 +349,8 @@ public final class DebugBuilder {
 
     public static final class ListBuilder {
         private final List<Node.Item> items = new ArrayList<>();
+
+        ListBuilder() {}
 
         public ListBuilder item(Debuggable.Item entry) {
             return item(entry.debugHeader(), entry.debugHeaderSuffix(), entry.debugAction(), entry::writeDebug);
@@ -348,6 +366,7 @@ public final class DebugBuilder {
 
         public ListBuilder item(@Nullable Object value, String suffix, @Nullable ActionLink action) {
             items.add(new Node.Item(normalizeValue(value, suffix), action, List.of()));
+
             return this;
         }
 
@@ -370,8 +389,10 @@ public final class DebugBuilder {
                 Debuggable children
         ) {
             DebugBuilder nested = new DebugBuilder("");
+
             children.writeDebug(nested);
             items.add(new Node.Item(normalizeValue(value, suffix), action, nested.nodes));
+
             return this;
         }
     }
