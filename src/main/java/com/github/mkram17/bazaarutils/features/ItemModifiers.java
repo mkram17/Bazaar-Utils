@@ -84,35 +84,38 @@ public class ItemModifiers implements OnModuleInit {
     public static final ConcurrentMap<ItemStack, List<AbstractItemModifier>> MODIFIED_ITEMS =
             new MapMaker().weakKeys().concurrencyLevel(1).makeMap();
 
-    private static volatile ImmutableList<AbstractItemModifier> MODIFIERS = ImmutableList.of();
-    private static volatile ImmutableList<ItemModifierSource> DYNAMIC_SOURCES = ImmutableList.of();
-    private static volatile ModifierSnapshot SNAPSHOT = ModifierSnapshot.EMPTY;
+    private static final ItemModifiers EMPTY = new ItemModifiers(List.of(), List.of());
 
-    private final List<AbstractItemModifier> injectedModifiers;
-    private final List<ItemModifierSource> injectedSources;
+    private static volatile ItemModifiers active = EMPTY;
+
+    private final ImmutableList<AbstractItemModifier> modifiers;
+    private final ImmutableList<ItemModifierSource> dynamicSources;
+
+    private volatile ModifierSnapshot snapshot = ModifierSnapshot.EMPTY;
 
     public ItemModifiers(
             List<AbstractItemModifier> modifiers,
             List<ItemModifierSource> dynamicSources
     ) {
-        this.injectedModifiers = List.copyOf(modifiers);
-        this.injectedSources = List.copyOf(dynamicSources);
+        this.modifiers = ImmutableList.sortedCopyOf(
+                Comparator.comparingInt(AbstractItemModifier::getPriority),
+                modifiers);
+
+        this.dynamicSources = ImmutableList.copyOf(dynamicSources);
     }
 
     public List<AbstractItemModifier> modifiers() {
-        return injectedModifiers;
+        return modifiers;
     }
 
     @Override
     public void onModuleInit() {
-        MODIFIERS = ImmutableList.sortedCopyOf(
-                Comparator.comparingInt(AbstractItemModifier::getPriority),
-                injectedModifiers);
-        DYNAMIC_SOURCES = ImmutableList.copyOf(injectedSources);
-        SNAPSHOT = ModifierSnapshot.build(MODIFIERS, DYNAMIC_SOURCES);
+        snapshot = ModifierSnapshot.build(modifiers, dynamicSources);
+
+        active = this;
 
         LOG.info("ItemModifiers initialized — {} modifiers, {} dynamic sources registered",
-                MODIFIERS.size(), DYNAMIC_SOURCES.size());
+                modifiers.size(), dynamicSources.size());
     }
 
     @Subscription
@@ -448,14 +451,17 @@ public class ItemModifiers implements OnModuleInit {
     }
 
     private static List<AbstractItemModifier> allModifiers() {
-        ImmutableList<ItemModifierSource> sources = DYNAMIC_SOURCES;
-        if (sources.isEmpty()) return MODIFIERS;
+        return active.resolveModifiers();
+    }
 
-        ModifierSnapshot current = SNAPSHOT;
-        if (current.matches(sources)) return current.sorted();
+    private List<AbstractItemModifier> resolveModifiers() {
+        if (dynamicSources.isEmpty()) return modifiers;
 
-        ModifierSnapshot rebuilt = ModifierSnapshot.build(MODIFIERS, sources);
-        SNAPSHOT = rebuilt;
+        ModifierSnapshot current = snapshot;
+        if (current.matches(dynamicSources)) return current.sorted();
+
+        ModifierSnapshot rebuilt = ModifierSnapshot.build(modifiers, dynamicSources);
+        snapshot = rebuilt;
         return rebuilt.sorted();
     }
 
