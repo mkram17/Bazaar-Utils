@@ -114,8 +114,8 @@ class MultiRestrictionHelperTest extends RestrictionHelperContractTest {
         }
 
         @Test
-        @DisplayName("increments tracked clicks before ItemModifiers.retrigger and invokes custom getMessage hook")
-        void incrementsBeforeRetriggerAndPassesHookArguments() {
+        @DisplayName("increments tracked clicks before ItemModifiers.refresh and invokes custom getMessage hook")
+        void incrementsBeforeRefreshAndPassesHookArguments() {
             MultiScene scene = openScene();
             TestMultiRestrictionHelper helper = eventBus.register(new TestMultiRestrictionHelper("Multi sell", 2));
             helper.stateValue = "loaded-state";
@@ -127,15 +127,15 @@ class MultiRestrictionHelperTest extends RestrictionHelperContractTest {
                 return "custom-" + item.slotIndex() + "-" + remaining;
             };
 
+            loadContainer(scene);
             AtomicInteger hookCalls = new AtomicInteger();
-            itemModifiers.onRetrigger(call -> {
+            itemModifiers.onRefresh(refreshed -> {
+                assertSame(helper, refreshed);
                 int callNumber = hookCalls.incrementAndGet();
                 assertEquals(callNumber, helper.getClicks(SLOT_A));
                 assertEquals(callNumber < 2, helper.appliesTo(scene.infoA().itemStack(), scene.slotA(), scene.context()));
-                assertSame(scene.slotA(), call.slot());
             });
 
-            loadContainer(scene);
             assertEquals(Result.CANCELLED, click(helper, scene, scene.slotA()));
             assertEquals(new MessageCapture("loaded-state", scene.infoA(), List.of(PRICE_RULE, VOLUME_RULE), 1), lastMessage.get());
             assertEquals("custom-10-1", playerChat.infoMessages().getFirst().text());
@@ -372,36 +372,33 @@ class MultiRestrictionHelperTest extends RestrictionHelperContractTest {
     }
 
     @Nested
-    @DisplayName("GenerationKeyed tracking")
-    class GenerationTracking {
+    @DisplayName("Direct ItemModifiers.refresh gating")
+    class DirectRefreshGating {
         @Test
-        @DisplayName("bumps generation on load, init, and blocking clicks, but not on allowed or unrelated clicks")
-        void bumpsGenerationOnlyOnStateChangingEvents() {
+        @DisplayName("refreshes ItemModifiers only on blocking clicks, not on load, init, allowed, or unrelated clicks")
+        void refreshesOnlyOnBlockingClicks() {
             MultiScene scene = openScene();
             TestMultiRestrictionHelper helper = eventBus.register(new TestMultiRestrictionHelper("Tracked multi", 1));
             helper.restrictionsToCompute = Map.of(
                     scene.infoA(), List.of(PRICE_RULE),
                     scene.clearInfo(), List.of());
 
-            var g0 = helper.getGeneration();
             loadContainer(scene);
-            var g1 = helper.getGeneration();
-            assertNotSame(g0, g1);
+            itemModifiers.assertNoInteractions();
 
             click(helper, scene, scene.clearSlot());
             click(helper, scene, scene.untrackedSlot());
             click(helper, scene, scene.playerOverlapSlotA());
-            assertSame(g1, helper.getGeneration());
+            itemModifiers.assertNoInteractions();
 
             click(helper, scene, scene.slotA());
-            var g2 = helper.getGeneration();
-            assertNotSame(g1, g2);
+            assertEquals(List.of(helper), itemModifiers.refreshedModifiers());
 
             click(helper, scene, scene.slotA());
-            assertSame(g2, helper.getGeneration());
+            assertEquals(List.of(helper), itemModifiers.refreshedModifiers());
 
             eventBus.post(new ScreenInitializedEvent(scene.screen()));
-            assertNotSame(g2, helper.getGeneration());
+            assertEquals(List.of(helper), itemModifiers.refreshedModifiers());
         }
     }
 

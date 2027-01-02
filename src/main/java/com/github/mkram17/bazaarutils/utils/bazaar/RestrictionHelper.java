@@ -1,18 +1,17 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
-import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
-import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.DoubleRestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInputProfile;
+import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomSize;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
@@ -37,7 +36,7 @@ import java.util.List;
 import java.util.Optional;
 
 @NullMarked
-public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableItemModifier, GenerationKeyed {
+public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableItemModifier {
     @DeveloperTool
     public static final DebugToggle DEBUG_TOOLTIP = DeveloperTools.toggle(
             "tooltips/restrictions",
@@ -49,15 +48,20 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
     @Getter
     protected String name;
 
-    @Getter
     private transient Optional<T> state = Optional.empty();
-
-    @Getter
-    private transient GenerationKeyed.Token generation = GenerationKeyed.Token.initial();
+    private transient boolean containerLoaded = false;
 
     public RestrictionHelper(String name) {
         super();
         this.name = name;
+    }
+
+    public Optional<T> getState() {
+        return state;
+    }
+
+    protected boolean isContainerLoaded() {
+        return containerLoaded;
     }
 
     @Subscription(inherited = true)
@@ -72,9 +76,9 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
     public final void onContainerLoaded(ContainerLoadedEvent event) {
+        containerLoaded = true;
         state = makeState(event);
         onStateLoaded(state);
-        bumpGeneration();
     }
 
     // Runs at LOW priority so higher-priority modifiers (such as PriceCharts) run first
@@ -134,13 +138,9 @@ public abstract class RestrictionHelper<T> implements LoreModifier, DebuggableIt
         return BazaarInputProfile.STANDARD_BUTTON.test(action);
     }
 
-    protected final void bumpGeneration() {
-        generation = generation.next();
-    }
-
     protected void resetState() {
+        containerLoaded = false;
         state = Optional.empty();
-        bumpGeneration();
     }
 
     protected Result applySafetyClicksLore(List<Component> lore, int remaining) {
