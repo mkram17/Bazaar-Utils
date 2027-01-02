@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.bazaar;
 
-import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.remote.ApiSnapshotDataSource;
 import com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.amount.BuyOrderAmountHelper;
 import com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.amount.InstantBuyAmountHelper;
 import com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.amount.SellOfferAmountHelper;
@@ -123,11 +123,11 @@ class OrderPriceAndAmountHelpersTest {
         BuyOrderPriceHelper fallbackHelper = new BuyOrderPriceHelper(0, PricingPosition.COMPETITIVE);
         fallbackHelper.emptyMarketPrice = 50.0;
 
-        try (MockedStatic<BazaarApiFetcher> fetcher = Mockito.mockStatic(BazaarApiFetcher.class)) {
-            fetcher.when(BazaarApiFetcher::hasAppliedSnapshot).thenReturn(false);
+        try (MockedStatic<ApiSnapshotDataSource> dataSource = Mockito.mockStatic(ApiSnapshotDataSource.class)) {
+            dataSource.when(ApiSnapshotDataSource::hasAppliedSnapshot).thenReturn(false);
             assertTrue(fallbackHelper.resolveInput(state).isEmpty());
 
-            fetcher.when(BazaarApiFetcher::hasAppliedSnapshot).thenReturn(true);
+            dataSource.when(ApiSnapshotDataSource::hasAppliedSnapshot).thenReturn(true);
             assertEquals("50.1", fallbackHelper.resolveInput(state).orElseThrow().format());
         }
     }
@@ -186,11 +186,11 @@ class OrderPriceAndAmountHelpersTest {
 
         dataRegistry.clear();
         helper.emptyMarketPrice = 20.0;
-        try (MockedStatic<BazaarApiFetcher> fetcher = Mockito.mockStatic(BazaarApiFetcher.class)) {
-            fetcher.when(BazaarApiFetcher::hasAppliedSnapshot).thenReturn(false);
+        try (MockedStatic<ApiSnapshotDataSource> dataSource = Mockito.mockStatic(ApiSnapshotDataSource.class)) {
+            dataSource.when(ApiSnapshotDataSource::hasAppliedSnapshot).thenReturn(false);
             assertTrue(helper.resolveInput(capState).isEmpty());
 
-            fetcher.when(BazaarApiFetcher::hasAppliedSnapshot).thenReturn(true);
+            dataSource.when(ApiSnapshotDataSource::hasAppliedSnapshot).thenReturn(true);
             var smallPurseState = new SignInputHelper.TransactionAmount.TransactionState(
                     200.0, mithril, productItem, unlimitedSign, inventory, context);
             assertEquals("10", helper.resolveInput(smallPurseState).orElseThrow().format());

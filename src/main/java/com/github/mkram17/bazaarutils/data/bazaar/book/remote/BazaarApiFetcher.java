@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.remote.ApiSnapshotDataSource;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.utils.APIUtil;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
@@ -68,8 +69,11 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
     @Getter
     private static volatile long lastSnapshotTs = -1;
 
-    @Getter
-    private static volatile long lastAppliedSnapshotTs = -1L;
+    private final ApiSnapshotDataSource dataSource;
+
+    public BazaarApiFetcher(ApiSnapshotDataSource dataSource) {
+        this.dataSource = dataSource;
+    }
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
@@ -94,7 +98,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         }
     }
 
-    public static void init() {
+    public void init() {
         stopping.set(false);
         started.set(true);
         scheduleFetch(0);
@@ -104,14 +108,6 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
-
-    public static boolean hasAppliedSnapshot() {
-        return lastAppliedSnapshotTs >= 0L;
-    }
-
-    public static void markSnapshotApplied(long snapshotTs) {
-        lastAppliedSnapshotTs = Math.max(lastAppliedSnapshotTs, snapshotTs);
-    }
 
     public static int getConsecutiveFailures() {
         return consecutiveFailures.get();
@@ -160,7 +156,10 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         }
 
         FailureRecord failure = lastFailure;
+        long appliedTs = ApiSnapshotDataSource.getLastAppliedSnapshotTs();
         dump.field("Last Snapshot", snapshotTs <= 0L ? "none" : TimeUtil.formatTimestampWithAge(snapshotTs))
+                .field("Last Applied Snapshot", appliedTs <= 0L ? "none" : TimeUtil.formatTimestampWithAge(appliedTs))
+                .field("Coalesced Deliveries", ApiSnapshotDataSource.getCoalescedDeliveries())
                 .field("Next Poll", nextPollText)
                 .field("Consecutive Failures", getConsecutiveFailures() + " / " + failureErrorThreshold);
         if (failure != null) {
@@ -174,7 +173,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
     // ── Fetch Pipeline ────────────────────────────────────────────────────────
 
-    private static void scheduleFetch(long delayMs) {
+    private void scheduleFetch(long delayMs) {
         if (stopping.get()) {
             return;
         }
@@ -192,14 +191,14 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
             nextPollAtMs = System.currentTimeMillis() + boundedDelayMs;
             scheduledTask = BazaarUtilsWorkerExecutor.shared().schedule(
-                    BazaarApiFetcher::fetchOnceSafely,
+                    this::fetchOnceSafely,
                     boundedDelayMs,
                     TimeUnit.MILLISECONDS
             );
         }
     }
 
-    private static void fetchOnceSafely() {
+    private void fetchOnceSafely() {
         if (stopping.get()) {
             return;
         }
@@ -222,7 +221,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         }
     }
 
-    private static void fetchOnce() {
+    private void fetchOnce() {
         if (stopping.get()) {
             return;
         }
@@ -272,7 +271,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
                 }, BazaarUtilsWorkerExecutor.market());
     }
 
-    private static void handleFetchFailure(String reason, Throwable cause, boolean countFailures) {
+    private void handleFetchFailure(String reason, Throwable cause, boolean countFailures) {
         if (stopping.get()) {
             return;
         }
@@ -300,11 +299,11 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         scheduleFailureRetry();
     }
 
-    private static void scheduleFailureRetry() {
+    private void scheduleFailureRetry() {
         scheduleFetch(BazaarApiFetcherSettings.getFailureRetryMs());
     }
 
-    private static void handleSnapshotResult(ApiSnapshotEvent event, long snapshotTs) {
+    private void handleSnapshotResult(ApiSnapshotEvent event, long snapshotTs) {
         if (snapshotTs > lastSnapshotTs) {
             handleNewSnapshot(event, snapshotTs);
             return;
@@ -320,20 +319,14 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
                 TimeUtil.localTime(snapshotTs), TimeUtil.localTime(lastSnapshotTs));
     }
 
-    private static void handleNewSnapshot(ApiSnapshotEvent event, long snapshotTs) {
+    private void handleNewSnapshot(ApiSnapshotEvent event, long snapshotTs) {
         long previousSnapshotTs = lastSnapshotTs;
 
         lastSnapshotTs = snapshotTs;
         consecutiveIdenticalSnapshots.set(0);
         lastFailure = null;
 
-        // Marshall to game thread before posting — the event bus has no thread
-        // safety guarantees and all subscribers expect to run on the game thread.
-        long generation = deliveryGeneration.incrementAndGet();
-        Minecraft.getInstance().execute(() -> {
-            if (deliveryGeneration.get() != generation) return;
-            event.post(EVENT_BUS);
-        });
+        dataSource.ingest(event);
 
         if (previousSnapshotTs == -1) {
             LOG.info("First API snapshot received — ts={}", TimeUtil.localTime(snapshotTs));
@@ -355,7 +348,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         }
     }
 
-    private static void scheduleNextFromSnapshot(long snapshotTs) {
+    private void scheduleNextFromSnapshot(long snapshotTs) {
         long baseIntervalMs = BazaarApiFetcherSettings.getBaseIntervalMs();
         long postOffsetMs = BazaarApiFetcherSettings.getPostOffsetMs();
         long staleBackoffMs = BazaarApiFetcherSettings.getStaleBackoffMs();

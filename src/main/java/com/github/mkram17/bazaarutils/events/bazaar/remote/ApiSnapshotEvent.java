@@ -12,8 +12,9 @@ import java.util.Map;
  * Carries a full Bazaar book snapshot from one Hypixel API poll.
  *
  * <p>Posted on the game thread by
- * {@link com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher} immediately
- * after conversion. All subscribers run on the game thread and require no further marshalling.
+ * {@link com.github.mkram17.bazaarutils.data.bazaar.sources.remote.ApiSnapshotDataSource} once
+ * the snapshot has been settled. All subscribers run on the game thread and require no further
+ * marshalling.
  *
  * <p>{@code snapshot} maps each product ID to its paired bid and ask levels as of
  * {@code timestamp} ({@code lastUpdated} from the API reply). Identical consecutive snapshots

@@ -5,7 +5,7 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.AllOf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.MethodEquals;
 import com.github.mkram17.bazaarutils.data.HandledOrderAPI;
-import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.remote.ApiSnapshotDataSource;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
@@ -283,7 +283,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
 
             if (price.isEmpty()) {
                 // Before the first API snapshot lands, defer rather than caching emptyMarketPrice.
-                if (!BazaarApiFetcher.hasAppliedSnapshot()) {
+                if (!ApiSnapshotDataSource.hasAppliedSnapshot()) {
                     return Optional.empty();
                 }
 

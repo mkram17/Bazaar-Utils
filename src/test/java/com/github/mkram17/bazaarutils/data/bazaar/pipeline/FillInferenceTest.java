@@ -276,5 +276,41 @@ class FillInferenceTest {
                 MinecraftTestSupport.resetSessionTimer();
             }
         }
+
+        @Test
+        @DisplayName("grace-rejected PageSummary suppresses absence coverage and skips fill inference")
+        void graceRejectedPageSummarySuppressesAbsenceAndInference() {
+            var order = OrderFixtures.buyOrder(PRODUCT_ID, PRICE, 500, 1_000L);
+            orderStore.seed(PROFILE, order);
+
+            // Fresh ApiSnapshot at t=10_000 confirms 500 volume at PRICE.
+            var apiOrigin = new BazaarDataOrigin.ApiSnapshot(10_000L);
+            BookFixtures.product(PRODUCT_ID).origin(apiOrigin).bid(PRICE, 500L, 1).seed();
+
+            // Stale empty PageSummary within 2,500ms cache grace of ApiSnapshot is rejected -> effectiveCoverage == NONE.
+            var stalePageOrigin = new BazaarDataOrigin.PageSummary(11_000L);
+            var outcome = BookMutation.splice(PriceType.INSTASELL, List.<PriceLevel<BazaarDataOrigin.PageSummary>>of())
+                    .apply(PRODUCT_ID, stalePageOrigin);
+
+            assertFalse(outcome.hasEvictions());
+            var settled = FillInference.settle(List.of(outcome), stalePageOrigin, FillInference.Eligibility.forSession(0L));
+            assertTrue(settled.changedProducts().isEmpty());
+            assertEquals(0, UserOrdersStorage.orders(PROFILE).getFirst().filledAmount());
+        }
+
+        @Test
+        @DisplayName("PageSummary respects its own graceMs against freshly placed orders")
+        void pageSummaryRespectsSettleGraceMsAgainstFreshOrders() {
+            var order = OrderFixtures.buyOrder(PRODUCT_ID, PRICE, 500, 10_000L);
+            orderStore.seed(PROFILE, order);
+
+            // PageSummary 1,000ms after placement (< 2,500ms CACHE_GRACE_MS) must not infer fill.
+            var pageOrigin = new BazaarDataOrigin.PageSummary(11_000L);
+            var outcome = BookMutation.splice(PriceType.INSTASELL, List.<PriceLevel<BazaarDataOrigin.PageSummary>>of())
+                    .apply(PRODUCT_ID, pageOrigin);
+            var settled = FillInference.settle(List.of(outcome), pageOrigin, FillInference.Eligibility.forSession(0L));
+            assertTrue(settled.changedProducts().isEmpty());
+            assertEquals(0, UserOrdersStorage.orders(PROFILE).getFirst().filledAmount());
+        }
     }
 }
