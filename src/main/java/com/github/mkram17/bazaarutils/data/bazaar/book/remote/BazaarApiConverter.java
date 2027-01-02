@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.mixins.accessors.SkyBlockBazaarReplyAccessor;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
@@ -14,6 +15,8 @@ import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -24,11 +27,14 @@ import java.util.Map;
  * <p>Hypixel's reply uses {@code buy*} for sell offers (asks) and {@code sell*} for
  * buy orders (bids) — the naming is from the market-taker's perspective. The conversion
  * maps them to {@link ProductSnapshot#askLevels()}/{@link ProductSnapshot#askSummary()}
- * and {@link ProductSnapshot#bidLevels()}/{@link ProductSnapshot#bidSummary()} respectively.
+ * and {@link ProductSnapshot#bidLevels()}/{@link ProductSnapshot#bidSummary()} respectively,
+ * validating each level and pre-sorting asks ascending and bids descending once off-thread.
  */
 @NullMarked
 public final class BazaarApiConverter {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(BazaarApiConverter.class);
+
+    private static final Duration MALFORMED_LOG_INTERVAL = Duration.ofSeconds(60);
 
     private BazaarApiConverter() {}
 
@@ -45,7 +51,9 @@ public final class BazaarApiConverter {
         return new ApiSnapshotEvent(batch, origin);
     }
 
-    private static Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> transformProducts(@Nullable Map<String, SkyBlockBazaarReply.Product> products, BazaarDataOrigin.ApiSnapshot origin) {
+    private static Map<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>> transformProducts(
+            @Nullable Map<@Nullable String, SkyBlockBazaarReply.@Nullable Product> products,
+            BazaarDataOrigin.ApiSnapshot origin) {
         if (products == null || products.isEmpty()) return ImmutableMap.of();
 
         var builder = ImmutableMap.<String, ProductSnapshot<BazaarDataOrigin.ApiSnapshot>>builderWithExpectedSize(products.size());
@@ -57,8 +65,8 @@ public final class BazaarApiConverter {
 
             SkyBlockBazaarReply.Product.Status quickStatus = data.getQuickStatus();
             builder.put(key, new ProductSnapshot<>(
-                    toPriceLevels(data.getBuySummary(), origin),
-                    toPriceLevels(data.getSellSummary(), origin),
+                    toPriceLevels(key, data.getBuySummary(), origin, PriceType.INSTABUY),
+                    toPriceLevels(key, data.getSellSummary(), origin, PriceType.INSTASELL),
                     toAskSummary(quickStatus, origin),
                     toBidSummary(quickStatus, origin)
             ));
@@ -67,11 +75,11 @@ public final class BazaarApiConverter {
         return builder.buildOrThrow();
     }
 
-    private static ProductData.@Nullable Summary toAskSummary(SkyBlockBazaarReply.@Nullable Product.Status status, BazaarDataOrigin.ApiSnapshot origin) {
+    private static ProductData.@Nullable Summary toAskSummary(SkyBlockBazaarReply.Product.@Nullable Status status, BazaarDataOrigin.ApiSnapshot origin) {
         if (status == null) return null;
 
         return new ProductData.Summary(
-                sanitizePrice(status.getBuyPrice()),
+                status.getBuyPrice(),
                 Math.max(0L, status.getBuyVolume()),
                 Math.max(0L, status.getBuyMovingWeek()),
                 Math.max(0L, status.getBuyOrders()),
@@ -79,11 +87,11 @@ public final class BazaarApiConverter {
         );
     }
 
-    private static ProductData.@Nullable Summary toBidSummary(SkyBlockBazaarReply.@Nullable Product.Status status, BazaarDataOrigin.ApiSnapshot origin) {
+    private static ProductData.@Nullable Summary toBidSummary(SkyBlockBazaarReply.Product.@Nullable Status status, BazaarDataOrigin.ApiSnapshot origin) {
         if (status == null) return null;
 
         return new ProductData.Summary(
-                sanitizePrice(status.getSellPrice()),
+                status.getSellPrice(),
                 Math.max(0L, status.getSellVolume()),
                 Math.max(0L, status.getSellMovingWeek()),
                 Math.max(0L, status.getSellOrders()),
@@ -91,23 +99,54 @@ public final class BazaarApiConverter {
         );
     }
 
-    private static double sanitizePrice(double price) {
-        return Double.isFinite(price) && price > 0.0 ? price : 0.0;
-    }
-
-    private static ImmutableList<PriceLevel<BazaarDataOrigin.ApiSnapshot>> toPriceLevels(@Nullable List<SkyBlockBazaarReply.Product.Summary> summaries, BazaarDataOrigin.ApiSnapshot origin) {
+    private static ImmutableList<PriceLevel<BazaarDataOrigin.ApiSnapshot>> toPriceLevels(
+            String productId,
+            @Nullable List<SkyBlockBazaarReply.Product.@Nullable Summary> summaries,
+            BazaarDataOrigin.ApiSnapshot origin,
+            PriceType type) {
         if (summaries == null || summaries.isEmpty()) return ImmutableList.of();
 
-        var builder = ImmutableList.<PriceLevel<BazaarDataOrigin.ApiSnapshot>>builderWithExpectedSize(summaries.size());
+        boolean ascending = type == PriceType.INSTABUY;
+        List<PriceLevel<BazaarDataOrigin.ApiSnapshot>> valid = new ArrayList<>(summaries.size());
+        boolean sorted = true;
+        double prevPrice = 0.0;
+
         for (var summary : summaries) {
-            builder.add(new PriceLevel<>(
-                    summary.getPricePerUnit(),
-                    summary.getAmount(),
-                    (int) Math.clamp(summary.getOrders(), 0L, Integer.MAX_VALUE),
+            if (summary == null) continue;
+            double price = summary.getPricePerUnit();
+            long amount = summary.getAmount();
+            long orders = summary.getOrders();
+            if (!Double.isFinite(price) || price <= 0.0 || amount < 0L || orders < 0L) {
+                LOG.warnThrottled("bazaar-api-malformed-level", MALFORMED_LOG_INTERVAL,
+                        "Dropped malformed {} summary level for {}: price={} amount={} orders={}",
+                        type, productId, price, amount, orders);
+                continue;
+            }
+
+            if (!valid.isEmpty()) {
+                int cmp = Double.compare(prevPrice, price);
+                if (ascending ? cmp >= 0 : cmp <= 0) {
+                    sorted = false;
+                }
+            }
+            prevPrice = price;
+
+            valid.add(new PriceLevel<>(
+                    price,
+                    amount,
+                    (int) Math.min(orders, Integer.MAX_VALUE),
                     origin
             ));
         }
 
-        return builder.build();
+        if (valid.isEmpty()) return ImmutableList.of();
+
+        if (!sorted) {
+            valid.sort((left, right) -> ascending
+                    ? Double.compare(left.pricePerUnit(), right.pricePerUnit())
+                    : Double.compare(right.pricePerUnit(), left.pricePerUnit()));
+        }
+
+        return ImmutableList.copyOf(valid);
     }
 }

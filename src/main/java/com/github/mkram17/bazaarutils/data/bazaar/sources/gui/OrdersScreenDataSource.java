@@ -6,7 +6,7 @@ import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
@@ -41,11 +41,11 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Function;
@@ -244,6 +244,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             switch (delta) {
                 case OrderDelta.Place<BazaarDataOrigin.OrdersScreen> place -> {
                     LOG.debug("Placed via request [{}]: {}", request, place.order());
+
                     auditBatch.record(
                             key,
                             OrdersScreenDataSource.class,
@@ -329,7 +330,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
          * realized removals and additions directly and running {@link OrdersPageGrid#reindexActive}
          * once when any layout change was realized.
          */
-        static @Nullable BufferProjection project(
+        static BufferProjection project(
                 List<Order> storage,
                 List<ParsedPageOrder> parsed,
                 List<OrderRequest<?>> pendingRequests,
@@ -425,7 +426,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 }
 
                 long crossed = OrderRequest.Flip.simulateCrossed(
-                        BazaarDataRegistry.get(flip.productId()), sellPrice, liveBuy.unclaimedFilled());
+                        BazaarDataQuery.product(flip.productId()).orElse(null), sellPrice, liveBuy.unclaimedFilled());
                 if (scopes.sell().isBeyondCapacity(flip.productId(), sellPriceValue, crossed >= liveBuy.unclaimedFilled())) {
                     var activeSnapshot = new ArrayList<Order>(workingActive.size() + settledAdditions.size());
                     activeSnapshot.addAll(workingActive.values());
@@ -577,19 +578,11 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 Map<UUID, Order> storedById,
                 Map<UUID, Order> liveById,
                 OrderRequest.Targeted<?> request) {
-            Order requestTarget = request.target();
-            if (storedById.containsKey(requestTarget.id())) return liveById.get(requestTarget.id());
-
-            Order fallback = liveById.values().stream()
-                    .filter(order -> order.isFilled() == requestTarget.isFilled())
-                    .filter(order -> order.isEquivalentTo(requestTarget))
-                    .min(Comparator.comparingLong(Order::placedAt))
-                    .orElse(null);
-            if (fallback != null) {
-                LOG.warn("Request target stale [{}], resolved via fallback: {}", request, fallback);
+            Order resolved = request.resolveLive(storedById, liveById).orElse(null);
+            if (resolved != null && !storedById.containsKey(request.target().id())) {
+                LOG.warn("Request target stale [{}], resolved via fallback: {}", request, resolved);
             }
-
-            return fallback;
+            return resolved;
         }
     }
 
@@ -740,7 +733,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
      * reference when no field changed (relied upon by {@link Maps#difference}).
      */
     private static Order reconcileExisting(
-            @Nullable Order found, ParsedPageOrder entry, BazaarDataOrigin.OrdersScreen origin, boolean freezeClaim) {
+            Order found, ParsedPageOrder entry, BazaarDataOrigin.OrdersScreen origin, boolean freezeClaim) {
         boolean allowDownwardCorrection = !isWithinChatSettleGrace(found, origin);
         OrderProgress reconciledProgress = found.progress().reconcileScreen(
                 entry.fill(), entry.claimable(), found.originalAmount(), freezeClaim, allowDownwardCorrection);
@@ -843,7 +836,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
     // ── Phase 2–3: Pure per-product diff & staging ───────────────────────────
 
-    private @Nullable StagedCommit reconcileProduct(
+    private StagedCommit reconcileProduct(
             ProfileKey key,
             ProductMatch match,
             BufferProjection projection,
@@ -1232,7 +1225,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
         for (var delta : deltas) {
             Order result = delta.result();
-            if (result != null) next.add(result);
+            next.add(result);
         }
 
         var openForFloor = next.stream().filter(Order::isOpen).filter(order -> !deferredIds.contains(order.id())).toList();
@@ -1270,8 +1263,10 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 .toList();
 
         if (!anyOrderChanged) {
-            OrderSettlement.commitBookOnly(batches, origin)
-                    .forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
+            Set<String> changedProducts = OrderSettlement.commitBookOnly(batches, origin);
+            if (!changedProducts.isEmpty()) {
+                BazaarDataUpdateEvent.ofBook(changedProducts, origin).post(BazaarUtils.EVENT_BUS);
+            }
             return null;
         }
 
@@ -1305,7 +1300,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         }
         result.postInferredEvents();
 
-        result.changedProducts().forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
+        if (!result.changedProducts().isEmpty()) {
+            BazaarDataUpdateEvent.ofBook(result.changedProducts(), origin).post(BazaarUtils.EVENT_BUS);
+        }
 
         return committed;
     }

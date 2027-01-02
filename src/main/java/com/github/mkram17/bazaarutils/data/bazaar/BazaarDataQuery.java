@@ -15,8 +15,8 @@ import java.util.Set;
  *
  * <p>Callers obtain a product-scoped {@link ProductBook} via {@link #product(String)} (for
  * registry-backed lookups) or {@link #of(ProductData)} (when holding a live book reference
- * directly). Distinguishing an unloaded/unknown product from an empty book side happens once
- * at {@link #product(String)}.
+ * directly). Pull-only invalidation stamps are available via {@link #generation()} and
+ * {@link #generation(String)}.
  */
 @NullMarked
 public final class BazaarDataQuery {
@@ -29,7 +29,7 @@ public final class BazaarDataQuery {
         if (productId == null || productId.isBlank()) return Optional.empty();
 
         ProductData data = BazaarDataRegistry.get(productId);
-        if (data != null) return Optional.of(data.asBook());
+        if (data != null) return Optional.of(data.getBookView());
 
         if (!ProductInfo.isValidProductId(productId)) {
             LOG.debug("Query skipped — invalid product ID: {}", productId);
@@ -40,7 +40,7 @@ public final class BazaarDataQuery {
 
     /** Wraps an already-resolved {@link ProductData} reference without touching {@link BazaarDataRegistry}. */
     public static ProductBook of(ProductData data) {
-        return data.asBook();
+        return data.getBookView();
     }
 
     /** Unmodifiable view of all product IDs currently loaded in the registry. */

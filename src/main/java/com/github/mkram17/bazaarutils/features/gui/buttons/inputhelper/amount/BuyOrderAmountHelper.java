@@ -4,7 +4,7 @@ import com.github.mkram17.bazaarutils.config.util.api.SlotProviders;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ContainerSlot;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
-import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
+import com.github.mkram17.bazaarutils.data.bazaar.sources.remote.ApiSnapshotDataSource;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionOptionParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
@@ -140,7 +140,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
         if (competitiveOpt.isPresent()) {
             competitive = competitiveOpt.getAsDouble();
         } else {
-            if (!BazaarApiFetcher.hasAppliedSnapshot()) {
+            if (!ApiSnapshotDataSource.hasAppliedSnapshot()) {
                 return OptionalInt.empty();
             }
 

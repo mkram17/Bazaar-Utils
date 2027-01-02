@@ -4,8 +4,8 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
-import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation.MutationOutcome.LevelObservation;
+import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
@@ -39,13 +39,6 @@ import java.util.stream.Collectors;
 @NullMarked
 public final class FillInference {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(FillInference.class);
-
-    /**
-     * Grace window applied to {@link BazaarDataOrigin.ApiSnapshot} timestamps: Hypixel's
-     * {@code lastUpdated} reflects cache publication time rather than book capture time, so
-     * an order placed shortly before {@code lastUpdated} may not yet appear in the snapshot.
-     */
-    private static final long API_SNAPSHOT_SETTLE_GRACE_MS = 5_000L;
 
     private FillInference() {}
 
@@ -109,7 +102,7 @@ public final class FillInference {
             var book = outcome.book();
             if (book == null) continue;
 
-            String productId = book.getProductId();
+            String productId = book.productId();
             if (!ordersByProduct.containsKey(productId)) continue;
 
             outcomesByProduct.merge(productId, outcome, BookMutation.MutationOutcome::merge);
@@ -161,54 +154,54 @@ public final class FillInference {
 
     /**
      * Authoritative gate deciding which tracked orders may participate in a fill-inference
-     * pass for a given {@link ProductData}, {@link BookMutation.MutationOutcome}, and
+     * pass for a given {@link ProductBook}, {@link BookMutation.MutationOutcome}, and
      * {@link BazaarDataOrigin}.
      */
     @FunctionalInterface
     public interface Eligibility {
         boolean accepts(
                 Order order,
-                ProductData data,
+                ProductBook book,
                 BookMutation.MutationOutcome outcome,
                 BazaarDataOrigin origin);
 
         default List<Order> filter(
                 List<Order> productOrders,
-                ProductData data,
+                ProductBook book,
                 BookMutation.MutationOutcome outcome,
                 BazaarDataOrigin origin) {
             return productOrders.stream()
-                    .filter(order -> accepts(order, data, outcome, origin))
+                    .filter(order -> accepts(order, book, outcome, origin))
                     .toList();
         }
 
-        Eligibility SESSION = (order, data, outcome, origin) ->
-                eligibleOrder(order, data, outcome, origin, TimeUtil.getModInitEpochMs());
+        Eligibility SESSION = (order, book, outcome, origin) ->
+                eligibleOrder(order, book, outcome, origin, TimeUtil.getModInitEpochMs());
 
         static Eligibility forSession(long sessionStart) {
-            return (order, data, outcome, origin) ->
-                    eligibleOrder(order, data, outcome, origin, sessionStart);
+            return (order, book, outcome, origin) ->
+                    eligibleOrder(order, book, outcome, origin, sessionStart);
         }
 
         /**
-         * Eligible when the order belongs to {@code data}, is open with a known price,
-         * unexpired, predates this observation (with a settle grace window on
-         * {@link BazaarDataOrigin.ApiSnapshot} to absorb publication-vs-capture lag),
+         * Eligible when the order belongs to {@code book}, is open with a known price,
+         * unexpired, predates this observation (with each {@link BazaarDataOrigin.Snapshot}'s
+         * {@link BazaarDataOrigin.Snapshot#graceMs()} absorbing publication/cache lag),
          * lies within {@code outcome}'s affected scope, and has session continuity
          * (touched this session, or its level proven gone outright).
          */
         private static boolean eligibleOrder(
                 Order order,
-                ProductData data,
+                ProductBook book,
                 BookMutation.MutationOutcome outcome,
                 BazaarDataOrigin origin,
                 long sessionStart) {
-            if (!order.productId().equals(data.getProductId())) return false;
+            if (!order.productId().equals(book.productId())) return false;
             if (!order.isOpen() || !order.hasKnownPrice()) return false;
             if (order.effectiveExpiresAt() <= origin.timestamp()) return false;
 
-            long cutoff = origin instanceof BazaarDataOrigin.ApiSnapshot
-                    ? origin.timestamp() - API_SNAPSHOT_SETTLE_GRACE_MS
+            long cutoff = origin instanceof BazaarDataOrigin.Snapshot snapshot
+                    ? origin.timestamp() - snapshot.graceMs()
                     : origin.timestamp();
             if (order.lastUpdatedAt() > cutoff) return false;
 
@@ -225,19 +218,19 @@ public final class FillInference {
     private static List<InferredFill> inferProduct(
             List<Order> productOrders, Eligibility eligibility,
             BookMutation.MutationOutcome outcome, BazaarDataOrigin origin) {
-        var data = outcome.book();
-        if (data == null) {
+        var book = outcome.book();
+        if (book == null) {
             LOG.debug("Fill inference skipped — mutation outcome carries no registered book");
 
             return List.of();
         }
 
-        var eligible = eligibility.filter(productOrders, data, outcome, origin);
+        var eligible = eligibility.filter(productOrders, book, outcome, origin);
 
         if (eligible.isEmpty()) {
             if (!productOrders.isEmpty()) {
                 LOG.trace("Fill inference skipped for {} — every candidate order filtered out before grouping",
-                        data.getProductId());
+                        book.productId());
             }
 
             return List.of();
@@ -247,7 +240,7 @@ public final class FillInference {
 
         var result = new ArrayList<InferredFill>();
         for (var entry : grouped.asMap().entrySet()) {
-            result.addAll(inferLevel(entry.getKey(), List.copyOf(entry.getValue()), outcome));
+            result.addAll(inferLevel(entry.getKey(), List.copyOf(entry.getValue()), outcome, origin));
         }
 
         return List.copyOf(result);
@@ -255,12 +248,21 @@ public final class FillInference {
 
     private static List<InferredFill> inferLevel(
             PriceGroup group, List<Order> orders,
-            BookMutation.MutationOutcome outcome) {
+            BookMutation.MutationOutcome outcome, BazaarDataOrigin origin) {
         var sorted = orders.stream().sorted(Order.byFillPriority(group.type())).toList();
         var attributed = outcome.attributedAt(group);
 
         return switch (outcome.observe(group)) {
-            case LevelObservation.Present(var level) -> inferVolumeDelta(group, sorted, level, attributed);
+            case LevelObservation.Present(var level) -> {
+                if (!origin.outranks(level.origin())) {
+                    Order sample = sorted.getFirst();
+                    LOG.trace("{} {} skipped @ {} — {} lacks standing over prevailing {}",
+                            sample.productId(), sample.side(), Describable.price(group.price()),
+                            origin.sourceLabel(), level.origin().sourceLabel());
+                    yield List.of();
+                }
+                yield inferVolumeDelta(group, sorted, level, attributed);
+            }
             case LevelObservation.ProvenAbsent _ -> inferVanished(group, sorted, attributed);
             case LevelObservation.Unknown _ -> {
                 Order sample = sorted.getFirst();
@@ -423,7 +425,8 @@ public final class FillInference {
                     before.progress().describe(), after.progress().describe(), delta, status, after);
 
             String summary = "Inferred fill +%dx".formatted(delta);
-            String path = inf.branch() + "(" + origin.sourceLabel() + ")";
+            String branch = inf != null ? inf.branch() : "unknown";
+            String path = branch + "(" + origin.sourceLabel() + ")";
             if (deferredAudit != null) {
                 deferredAudit.record(key, FillInference.class, summary, path, after);
             } else {

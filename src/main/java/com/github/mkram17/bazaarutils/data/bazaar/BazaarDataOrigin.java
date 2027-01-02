@@ -80,7 +80,7 @@ public sealed interface BazaarDataOrigin extends Describable permits BazaarDataO
          *       must clear its {@link PageSummary#CACHE_GRACE_MS} window first.</li>
          *   <li>Against a {@link UserPositionEvent}, the snapshot must clear
          *       its own {@link #graceMs()} ({@link ApiSnapshot#FLY_GRACE_MS}
-         *       for in-flight HTTP polls, {@link PageSummary#CACHE_GRACE_MS}
+         *       for cached Hypixel HTTP polls, {@link PageSummary#CACHE_GRACE_MS}
          *       for cached product-page renders).</li>
          * </ul>
          */
@@ -122,10 +122,10 @@ public sealed interface BazaarDataOrigin extends Describable permits BazaarDataO
         }
 
         /**
-         * Grace window protecting recent player actions against in-flight HTTP polls
-         * whose server-side capture occurred just before the action settled.
+         * Grace window protecting recent player actions against cached Hypixel HTTP polls
+         * whose server-side capture routinely lags 2–5 s behind in-game actions.
          */
-        public static final long FLY_GRACE_MS = 300L;
+        public static final long FLY_GRACE_MS = 5_000L;
 
         @Override
         public long graceMs() {

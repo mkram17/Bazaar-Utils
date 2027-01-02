@@ -6,16 +6,13 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.BookCoverage;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
-import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.OrderDataSourceTestBase;
-import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
-import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataBatchUpdateEvent;
+import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.assertions.BookAssertions;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
@@ -30,17 +27,22 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("ApiSnapshotDataSource — remote API snapshot application")
 class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
-    private static final ProfileKey PROFILE = RequestFixtures.profile("MainProfile");
+    private ApiSnapshotDataSource source;
 
     @BeforeEach
-    void registerSource() {
+    void setUp() {
         conversions.seedDefaults();
-        eventBus.register(new ApiSnapshotDataSource());
+        source = new ApiSnapshotDataSource();
     }
 
     @AfterEach
@@ -52,9 +54,9 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
     @DisplayName("Fly-grace overlay protection")
     class FlyGraceOverlayProtection {
         @Test
-        @DisplayName("Protects recent OrderPlaced overlay below 300ms and retires it at 300ms")
-        void protectsOverlayWithin300msFlyGrace() {
-            long baseTs = Math.max(BASE_TIME_MS, BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);
+        @DisplayName("protects recent OrderPlaced overlay below FLY_GRACE_MS and retires it at FLY_GRACE_MS")
+        void protectsOverlayWithinFlyGrace() {
+            long baseTs = Math.max(BASE_TIME_MS, ApiSnapshotDataSource.getLastAppliedSnapshotTs() + 10_000L);
             String productId = "MITHRIL";
 
             BookFixtures.product(productId).apiAt(baseTs - 5_000L).bid(10.0, 50L, 1).seed();
@@ -64,20 +66,20 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
                     ProductData.OverlayOp.place(100L),
                     new BazaarDataOrigin.OrderPlaced(baseTs));
 
-            long withinGraceTs = baseTs + 299L;
+            long withinGraceTs = baseTs + BazaarDataOrigin.ApiSnapshot.FLY_GRACE_MS - 1L;
             var withinOrigin = new BazaarDataOrigin.ApiSnapshot(withinGraceTs);
             var staleSnapshot = new ProductSnapshot<>(
                     List.of(),
                     List.of(BookFixtures.apiLevel(10.0, 50L, 1, withinGraceTs)),
                     null,
                     null);
-            eventBus.post(new ApiSnapshotEvent(Map.of(productId, staleSnapshot), withinOrigin));
+            source.ingest(new ApiSnapshotEvent(Map.of(productId, staleSnapshot), withinOrigin));
 
             PriceLevel<?> protectedLevel = BookAssertions.assertBestBid(registry.productData(productId), 10.0, 150L);
             BookAssertions.assertLevel(protectedLevel, 10.0, 150L, 2);
-            assertEquals(withinGraceTs, BazaarApiFetcher.getLastAppliedSnapshotTs());
+            assertEquals(withinGraceTs, ApiSnapshotDataSource.getLastAppliedSnapshotTs());
 
-            long expiredGraceTs = baseTs + 300L;
+            long expiredGraceTs = baseTs + BazaarDataOrigin.ApiSnapshot.FLY_GRACE_MS;
             var expiredOrigin = new BazaarDataOrigin.ApiSnapshot(expiredGraceTs);
             var freshSnapshot = new ProductSnapshot<>(
                     List.of(),
@@ -85,34 +87,35 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
                     null,
                     null);
             eventBus.clearEvents();
-            eventBus.post(new ApiSnapshotEvent(Map.of(productId, freshSnapshot), expiredOrigin));
+            source.ingest(new ApiSnapshotEvent(Map.of(productId, freshSnapshot), expiredOrigin));
 
             PriceLevel<?> updatedLevel = BookAssertions.assertBestBid(registry.productData(productId), 10.0, 50L);
             BookAssertions.assertLevel(updatedLevel, 10.0, 50L, 1);
-            assertEquals(expiredGraceTs, BazaarApiFetcher.getLastAppliedSnapshotTs());
+            assertEquals(expiredGraceTs, ApiSnapshotDataSource.getLastAppliedSnapshotTs());
 
-            var batches = eventBus.emittedEvents(BazaarDataBatchUpdateEvent.class);
-            assertEquals(1, batches.size());
-            assertTrue(batches.getFirst().affects(productId));
+            var updates = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
+            assertEquals(1, updates.size());
+            assertTrue(updates.getFirst().affectsBook(productId));
         }
     }
 
     @Nested
-    @DisplayName("Fill inference, summary non-churn, and snapshot timestamp")
-    class FillInferenceAndSnapshotTimestamp {
+    @DisplayName("Fill inference and summary non-churn")
+    class FillInferenceAndSummaryNonChurn {
         @Test
-        @DisplayName("Infers fills on open orders only and skips closed orders")
+        @DisplayName("infers fills on open orders only and skips closed orders")
         void infersFillsOnOpenOrdersOnlyAndSkipsClosedOrders() {
             MinecraftTestSupport.ensureSessionTimerStarted();
             long sessionStart = TimeUtil.getModInitEpochMs();
-            long baseTs = Math.max(sessionStart + 10_000L, BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);
+            long baseTs = Math.max(sessionStart + 10_000L, ApiSnapshotDataSource.getLastAppliedSnapshotTs() + 10_000L);
 
             String pidOpen = "ENCHANTED_SUGAR";
             conversions.seed(pidOpen, "Enchanted Sugar");
 
             Order openOrder = OrderFixtures.buyOrder(pidOpen, 10.0, 100, baseTs - 5_000L);
-            Order closedOrder = OrderFixtures.buy(pidOpen).price(12.0).amount(50).placedAt(baseTs - 5_000L).filledAt(baseTs - 4_000L).build();
-            orderStore.seed(PROFILE, openOrder, closedOrder);
+            Order closedOrder = OrderFixtures.buy(pidOpen).price(12.0).amount(50)
+                    .placedAt(baseTs - 5_000L).filledAt(baseTs - 4_000L).build();
+            seedOrders(openOrder, closedOrder);
 
             long seedTs = baseTs - 1_000L;
             var seedOrigin = new BazaarDataOrigin.ApiSnapshot(seedTs);
@@ -129,43 +132,34 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
                     List.of(BookFixtures.apiLevel(10.0, 40L, 1, baseTs)),
                     null,
                     BookFixtures.summary(origin).weightedPrice(10.0).totalVolume(40L).movingWeek(5_060L).totalOrders(1L).build());
-            eventBus.post(new ApiSnapshotEvent(Map.of(pidOpen, openSnap), origin));
+            source.ingest(new ApiSnapshotEvent(Map.of(pidOpen, openSnap), origin));
 
-            Order afterOpen = Order.findById(orderStore.orders(PROFILE), openOrder.id()).orElseThrow();
+            Order afterOpen = Order.findById(orders(), openOrder.id()).orElseThrow();
             assertEquals(60, afterOpen.filledAmount());
             assertInstanceOf(OrderStatus.Partial.class, afterOpen.status());
-            assertEquals(closedOrder, Order.findById(orderStore.orders(PROFILE), closedOrder.id()).orElseThrow());
+            assertEquals(closedOrder, Order.findById(orders(), closedOrder.id()).orElseThrow());
 
             var fillEvents = eventBus.emittedEvents(UserOrderEvent.PartiallyFilled.class);
             assertEquals(1, fillEvents.size());
             assertEquals(openOrder.id(), fillEvents.getFirst().getOrder().id());
             assertEquals(60, fillEvents.getFirst().getFilledDelta());
-            assertEquals(baseTs, BazaarApiFetcher.getLastAppliedSnapshotTs());
+            assertEquals(baseTs, ApiSnapshotDataSource.getLastAppliedSnapshotTs());
 
-            var batches = eventBus.emittedEvents(BazaarDataBatchUpdateEvent.class);
-            assertEquals(1, batches.size());
-            assertTrue(batches.getFirst().affects(pidOpen));
+            var updates = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
+            assertEquals(1, updates.size());
+            assertTrue(updates.getFirst().affectsBook(pidOpen));
         }
 
         @Test
-        @DisplayName("Summary-only updates remain non-churn and advance snapshot timestamp")
-        void summaryOnlyUpdatesRemainNonChurnAndAdvanceSnapshotTimestamp() {
+        @DisplayName("summary-only update emits summary-only BazaarDataUpdateEvent and advances watermark")
+        void summaryOnlyUpdatesEmitSummaryOnlyAndAdvanceWatermark() {
             MinecraftTestSupport.ensureSessionTimerStarted();
             long sessionStart = TimeUtil.getModInitEpochMs();
-            long baseTs = Math.max(sessionStart + 10_000L, BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);
+            long baseTs = Math.max(sessionStart + 10_000L, ApiSnapshotDataSource.getLastAppliedSnapshotTs() + 10_000L);
 
-            String pidChanged = "ENCHANTED_SUGAR";
             String pidSummary = "BOOSTER_COOKIE";
-            conversions.seed(pidChanged, "Enchanted Sugar");
-
             long seedTs = baseTs - 1_000L;
             var seedOrigin = new BazaarDataOrigin.ApiSnapshot(seedTs);
-            BazaarDataRegistry.getOrCreate(pidChanged).apply(
-                    PriceType.INSTASELL,
-                    List.of(BookFixtures.apiLevel(10.0, 100L, 1, seedTs)),
-                    seedOrigin,
-                    BookCoverage.FULL,
-                    BookFixtures.summary(seedOrigin).weightedPrice(10.0).totalVolume(100L).movingWeek(5_000L).totalOrders(1L).build());
             var summaryData = BazaarDataRegistry.getOrCreate(pidSummary);
             summaryData.apply(
                     PriceType.INSTABUY,
@@ -180,40 +174,22 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
                     BookCoverage.FULL,
                     BookFixtures.summary(seedOrigin).weightedPrice(18.0).totalVolume(100L).movingWeek(1_000L).totalOrders(1L).build());
 
-            var origin = new BazaarDataOrigin.ApiSnapshot(baseTs);
-            var changedSnap = new ProductSnapshot<>(
-                    List.of(),
-                    List.of(BookFixtures.apiLevel(10.0, 40L, 1, baseTs)),
-                    null,
-                    BookFixtures.summary(origin).weightedPrice(10.0).totalVolume(40L).movingWeek(5_060L).totalOrders(1L).build());
-            var summaryOnlySnap = new ProductSnapshot<>(
-                    List.of(BookFixtures.apiLevel(20.0, 100L, 1, baseTs)),
-                    List.of(BookFixtures.apiLevel(18.0, 100L, 1, baseTs)),
-                    BookFixtures.summary(origin).weightedPrice(20.0).totalVolume(100L).movingWeek(2_000L).totalOrders(1L).build(),
-                    BookFixtures.summary(origin).weightedPrice(18.0).totalVolume(100L).movingWeek(2_000L).totalOrders(1L).build());
-            eventBus.post(new ApiSnapshotEvent(
-                    Map.of(pidChanged, changedSnap, pidSummary, summaryOnlySnap), origin));
-
-            assertEquals(2_000L, registry.productData(pidSummary).summary(PriceType.INSTABUY).movingWeek());
-            assertEquals(baseTs, BazaarApiFetcher.getLastAppliedSnapshotTs());
-            var batches = eventBus.emittedEvents(BazaarDataBatchUpdateEvent.class);
-            assertEquals(1, batches.size());
-            assertTrue(batches.getFirst().affects(pidChanged));
-            assertFalse(batches.getFirst().affects(pidSummary));
-
-            eventBus.clearEvents();
-            long summaryTickTs = baseTs + 5_000L;
+            long summaryTickTs = baseTs + 1_000L;
             var summaryTickOrigin = new BazaarDataOrigin.ApiSnapshot(summaryTickTs);
             var pureSummarySnap = new ProductSnapshot<>(
                     List.of(BookFixtures.apiLevel(20.0, 100L, 1, summaryTickTs)),
                     List.of(BookFixtures.apiLevel(18.0, 100L, 1, summaryTickTs)),
                     BookFixtures.summary(summaryTickOrigin).weightedPrice(20.0).totalVolume(100L).movingWeek(3_000L).totalOrders(1L).build(),
                     BookFixtures.summary(summaryTickOrigin).weightedPrice(18.0).totalVolume(100L).movingWeek(3_000L).totalOrders(1L).build());
-            eventBus.post(new ApiSnapshotEvent(Map.of(pidSummary, pureSummarySnap), summaryTickOrigin));
+            source.ingest(new ApiSnapshotEvent(Map.of(pidSummary, pureSummarySnap), summaryTickOrigin));
 
-            assertEquals(summaryTickTs, BazaarApiFetcher.getLastAppliedSnapshotTs());
+            assertEquals(summaryTickTs, ApiSnapshotDataSource.getLastAppliedSnapshotTs());
             assertEquals(3_000L, registry.productData(pidSummary).summary(PriceType.INSTABUY).movingWeek());
-            assertTrue(eventBus.emittedEvents(BazaarDataBatchUpdateEvent.class).isEmpty());
+
+            var updates = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
+            assertEquals(1, updates.size());
+            assertTrue(updates.getFirst().getBookChangedProducts().isEmpty());
+            assertEquals(Set.of(pidSummary), updates.getFirst().getSummaryChangedProducts());
         }
     }
 
@@ -223,7 +199,7 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
         @Test
         @DisplayName("30-level Through evicts interior gaps while preserving 31st level; 29-level FULL evicts all unmentioned")
         void enforcesThroughVsFullDepthBoundaries() {
-            long baseTs = Math.max(BASE_TIME_MS, BazaarApiFetcher.getLastAppliedSnapshotTs() + 10_000L);
+            long baseTs = Math.max(BASE_TIME_MS, ApiSnapshotDataSource.getLastAppliedSnapshotTs() + 10_000L);
             long seedTs = baseTs - 5_000L;
             var seedOrigin = new BazaarDataOrigin.ApiSnapshot(seedTs);
 
@@ -263,7 +239,7 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
                 bids29.add(BookFixtures.apiLevel(40.0 - index, 50L, 1, baseTs));
             }
 
-            eventBus.post(new ApiSnapshotEvent(
+            source.ingest(new ApiSnapshotEvent(
                     Map.of(
                             pid30, new ProductSnapshot<>(asks30, bids30, null, null),
                             pid29, new ProductSnapshot<>(asks29, bids29, null, null)),
@@ -285,6 +261,119 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
             assertEquals(29, bidsAfter29.size());
             assertFalse(asksAfter29.containsKey(41.0));
             assertFalse(bidsAfter29.containsKey(9.0));
+        }
+    }
+
+    @Nested
+    @DisplayName("Split-plane coalescing and shutdown")
+    class SplitPlaneCoalescingAndShutdown {
+        @Test
+        @DisplayName("coalesces queued ingests into one render-thread settlement and posts only the latest event")
+        void coalescesQueuedIngestsAndPostsLatestEvent() {
+            minecraft.runTasksImmediately(false);
+            long baseTs = Math.max(BASE_TIME_MS, ApiSnapshotDataSource.getLastAppliedSnapshotTs() + 10_000L);
+            long coalescedBefore = ApiSnapshotDataSource.getCoalescedDeliveries();
+
+            var origin1 = new BazaarDataOrigin.ApiSnapshot(baseTs);
+            var event1 = new ApiSnapshotEvent(Map.of(
+                    "MITHRIL", new ProductSnapshot<>(
+                            List.of(BookFixtures.apiLevel(10.0, 50L, 1, baseTs)),
+                            List.of(),
+                            null,
+                            null)),
+                    origin1);
+
+            var origin2 = new BazaarDataOrigin.ApiSnapshot(baseTs + 1_000L);
+            var event2 = new ApiSnapshotEvent(Map.of(
+                    "GOLD_INGOT", new ProductSnapshot<>(
+                            List.of(BookFixtures.apiLevel(20.0, 80L, 1, baseTs + 1_000L)),
+                            List.of(),
+                            BookFixtures.summary(origin2).weightedPrice(20.0).totalVolume(80L).movingWeek(1_000L).totalOrders(1L).build(),
+                            null)),
+                    origin2);
+
+            source.ingest(event1);
+            source.ingest(event2);
+
+            assertEquals(1, minecraft.queuedTasks().size());
+            assertEquals(coalescedBefore + 1, ApiSnapshotDataSource.getCoalescedDeliveries());
+            assertTrue(ApiSnapshotDataSource.getLastSpliceNanos() >= 0L);
+            assertTrue(eventBus.emittedEvents(BazaarDataUpdateEvent.class).isEmpty());
+            assertTrue(eventBus.emittedEvents(ApiSnapshotEvent.class).isEmpty());
+
+            assertEquals(1, minecraft.drainTasks());
+
+            var updates = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
+            assertEquals(1, updates.size());
+            assertEquals(Set.of("MITHRIL", "GOLD_INGOT"), updates.getFirst().getBookChangedProducts());
+            assertEquals(Set.of("GOLD_INGOT"), updates.getFirst().getSummaryChangedProducts());
+
+            var snapshots = eventBus.emittedEvents(ApiSnapshotEvent.class);
+            assertEquals(1, snapshots.size());
+            assertSame(event2, snapshots.getFirst());
+            assertEquals(baseTs + 1_000L, ApiSnapshotDataSource.getLastAppliedSnapshotTs());
+        }
+
+        @Test
+        @DisplayName("onClientStopping discards pending settlement and ignores subsequent ingests")
+        void onClientStoppingDiscardsPendingAndIgnoresSubsequentIngests() {
+            minecraft.runTasksImmediately(false);
+            long baseTs = Math.max(BASE_TIME_MS, ApiSnapshotDataSource.getLastAppliedSnapshotTs() + 10_000L);
+
+            var event1 = new ApiSnapshotEvent(Map.of(
+                    "MITHRIL", new ProductSnapshot<>(
+                            List.of(BookFixtures.apiLevel(10.0, 50L, 1, baseTs)),
+                            List.of(),
+                            null,
+                            null)),
+                    new BazaarDataOrigin.ApiSnapshot(baseTs));
+            source.ingest(event1);
+            assertEquals(1, minecraft.queuedTasks().size());
+
+            source.onClientStopping(minecraft.client());
+            minecraft.drainTasks();
+
+            assertTrue(eventBus.emittedEvents(BazaarDataUpdateEvent.class).isEmpty());
+            assertTrue(eventBus.emittedEvents(ApiSnapshotEvent.class).isEmpty());
+
+            var event2 = new ApiSnapshotEvent(Map.of(
+                    "COAL", new ProductSnapshot<>(
+                            List.of(BookFixtures.apiLevel(5.0, 100L, 1, baseTs + 1_000L)),
+                            List.of(),
+                            null,
+                            null)),
+                    new BazaarDataOrigin.ApiSnapshot(baseTs + 1_000L));
+            source.ingest(event2);
+
+            assertTrue(minecraft.queuedTasks().isEmpty());
+            assertTrue(eventBus.emittedEvents(BazaarDataUpdateEvent.class).isEmpty());
+            assertTrue(eventBus.emittedEvents(ApiSnapshotEvent.class).isEmpty());
+        }
+
+        @Test
+        @DisplayName("no-op snapshot advances watermark and posts ApiSnapshotEvent without emitting BazaarDataUpdateEvent")
+        void noopSnapshotAdvancesWatermarkWithoutUpdateEvent() {
+            long baseTs = Math.max(BASE_TIME_MS, ApiSnapshotDataSource.getLastAppliedSnapshotTs() + 10_000L);
+            var seedOrigin = new BazaarDataOrigin.ApiSnapshot(baseTs);
+            BazaarDataRegistry.getOrCreate("MITHRIL").apply(
+                    PriceType.INSTABUY,
+                    List.of(BookFixtures.apiLevel(10.0, 50L, 1, baseTs)),
+                    seedOrigin,
+                    BookCoverage.FULL);
+
+            var repeatOrigin = new BazaarDataOrigin.ApiSnapshot(baseTs + 1_000L);
+            var repeatEvent = new ApiSnapshotEvent(Map.of(
+                    "MITHRIL", new ProductSnapshot<>(
+                            List.of(BookFixtures.apiLevel(10.0, 50L, 1, baseTs + 1_000L)),
+                            List.of(),
+                            null,
+                            null)),
+                    repeatOrigin);
+            source.ingest(repeatEvent);
+
+            assertEquals(baseTs + 1_000L, ApiSnapshotDataSource.getLastAppliedSnapshotTs());
+            assertTrue(eventBus.emittedEvents(BazaarDataUpdateEvent.class).isEmpty());
+            assertEquals(List.of(repeatEvent), eventBus.emittedEvents(ApiSnapshotEvent.class));
         }
     }
 }

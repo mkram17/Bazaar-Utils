@@ -2,8 +2,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.pipeline;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
-import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
+import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
@@ -19,7 +18,9 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -68,6 +69,25 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         /** Finds the live order in {@code storage} matching {@link #target()}'s ID if still valid for this request. */
         default Optional<Order> resolveTarget(List<Order> storage) {
             return Order.findById(storage, target().id()).filter(this::isTargetValid);
+        }
+
+        /**
+         * Resolves the live target order for screen projection, checking {@link #isTargetValid(Order)}
+         * on both the direct ID lookup and the equivalence fallback.
+         */
+        default Optional<Order> resolveLive(
+                Map<UUID, Order> storedById,
+                Map<UUID, Order> liveById) {
+            Order requestTarget = target();
+            if (storedById.containsKey(requestTarget.id())) {
+                return Optional.ofNullable(liveById.get(requestTarget.id())).filter(this::isTargetValid);
+            }
+
+            return liveById.values().stream()
+                    .filter(this::isTargetValid)
+                    .filter(order -> order.isFilled() == requestTarget.isFilled())
+                    .filter(order -> order.isEquivalentTo(requestTarget))
+                    .min(Comparator.comparingLong(Order::placedAt));
         }
     }
 
@@ -224,7 +244,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                 PriceInfo price,
                 int volume,
                 O origin,
-                @Nullable ProductData book,
+                @Nullable ProductBook book,
                 List<Order> storage,
                 OrderAttribution attribution) {
             var type = transaction.getPriceType();
@@ -232,7 +252,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             boolean knownPrice = !(price instanceof PriceInfo.Unknown);
 
             long crossed = (book != null && knownPrice)
-                    ? BazaarDataQuery.of(book).side(oppositeType).simulate(volume, price.pricePerItem()).filledVolume()
+                    ? book.side(oppositeType).simulate(volume, price.pricePerItem()).filledVolume()
                     : 0L;
             OrderProgress initialProgress = OrderProgress.predicted((int) crossed);
             OrderStatus initialStatus = OrderStatus.FillState.of((int) crossed, volume, origin.timestamp());
@@ -461,11 +481,10 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         }
 
         /** Simulates immediate crossed volume against resting bids for a flipped sell offer. */
-        public static long simulateCrossed(@Nullable ProductData book, PriceInfo sellPrice, int flipVolume) {
+        public static long simulateCrossed(@Nullable ProductBook book, PriceInfo sellPrice, int flipVolume) {
             if (book == null || sellPrice instanceof PriceInfo.Unknown) return 0L;
 
-            return BazaarDataQuery.of(book)
-                    .side(PriceType.INSTASELL)
+            return book.side(PriceType.INSTASELL)
                     .simulate(flipVolume, sellPrice.pricePerItem())
                     .filledVolume();
         }
@@ -505,7 +524,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                 int flipVolume,
                 PriceInfo sellPrice,
                 O origin,
-                @Nullable ProductData book,
+                @Nullable ProductBook book,
                 List<Order> storage,
                 OrderAttribution attribution) {
             long crossed = simulateCrossed(book, sellPrice, flipVolume);

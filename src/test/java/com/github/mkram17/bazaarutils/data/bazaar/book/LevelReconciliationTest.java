@@ -60,15 +60,15 @@ class LevelReconciliationTest {
 
             var insideApiGrace = new LevelReconciliation(
                     10.0,
-                    BookFixtures.apiLevel(10.0, 100L, 1, 1_200L),
+                    BookFixtures.apiLevel(10.0, 100L, 1, 5_999L),
                     overlayPlaced);
             assertEquals(LevelReconciliation.Layer.OVERLAY, insideApiGrace.prevailingLayer());
             assertSame(overlayPlaced, insideApiGrace.prevailing());
 
-            var baseAt300 = BookFixtures.apiLevel(10.0, 100L, 1, 1_300L);
-            var pastApiGrace = new LevelReconciliation(10.0, baseAt300, overlayPlaced);
+            var baseAtGrace = BookFixtures.apiLevel(10.0, 100L, 1, 6_000L);
+            var pastApiGrace = new LevelReconciliation(10.0, baseAtGrace, overlayPlaced);
             assertEquals(LevelReconciliation.Layer.BASE, pastApiGrace.prevailingLayer());
-            assertSame(baseAt300, pastApiGrace.prevailing());
+            assertSame(baseAtGrace, pastApiGrace.prevailing());
 
             var insidePageGrace = new LevelReconciliation(
                     10.0,
@@ -89,7 +89,7 @@ class LevelReconciliationTest {
             var tombstone = BookFixtures.level(10.0, 0L, 0, new BazaarDataOrigin.OrderFilled(1_000L));
             var insideGrace = new LevelReconciliation(
                     10.0,
-                    BookFixtures.apiLevel(10.0, 500L, 2, 1_299L),
+                    BookFixtures.apiLevel(10.0, 500L, 2, 5_999L),
                     tombstone);
 
             assertEquals(LevelReconciliation.Layer.OVERLAY, insideGrace.prevailingLayer());
@@ -100,7 +100,7 @@ class LevelReconciliationTest {
 
             var clearedGrace = new LevelReconciliation(
                     10.0,
-                    BookFixtures.apiLevel(10.0, 500L, 2, 1_300L),
+                    BookFixtures.apiLevel(10.0, 500L, 2, 6_000L),
                     tombstone);
             assertEquals(LevelReconciliation.Layer.BASE, clearedGrace.prevailingLayer());
             assertFalse(clearedGrace.isVacated());
@@ -109,7 +109,7 @@ class LevelReconciliationTest {
 
             var zeroBase = new LevelReconciliation(
                     10.0,
-                    BookFixtures.apiLevel(10.0, 0L, 0, 1_300L),
+                    BookFixtures.apiLevel(10.0, 0L, 0, 6_000L),
                     BookFixtures.level(10.0, 100L, 1, new BazaarDataOrigin.OrderPlaced(1_000L)));
             assertEquals(LevelReconciliation.Layer.BASE, zeroBase.prevailingLayer());
             assertFalse(zeroBase.isVacated());

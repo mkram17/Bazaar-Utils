@@ -156,7 +156,7 @@ class BookMutationTest {
             BookFixtures.product("REC_CHANGED").apiAt(1_000L).bid(100.0, 8_580L, 1).seed();
             var changedOutcome = recChanged.apply("REC_CHANGED", new BazaarDataOrigin.OrderClaimed(2_000L));
             assertTrue(changedOutcome.changed());
-            assertEquals(8_553L, changedOutcome.book().tradableLevels(PriceType.INSTASELL).get(100.0).totalVolume());
+            assertEquals(8_553L, changedOutcome.book().side(PriceType.INSTASELL).at(100.0).orElseThrow().totalVolume());
             assertTrue(changedOutcome.attributedAt(new PriceGroup(PriceType.INSTASELL, 100.0)).contains(orderId));
 
             // 3. UNCHANGED -> sets changed=false and still preserves attributedOrders
@@ -169,7 +169,7 @@ class BookMutationTest {
             BookFixtures.product("REC_DECLINED").apiAt(1_000L).bid(100.0, 20_000L, 2).seed();
             var declinedOutcome = recChanged.apply("REC_DECLINED", new BazaarDataOrigin.OrderClaimed(2_000L));
             assertTrue(declinedOutcome.changed());
-            assertEquals(19_950L, declinedOutcome.book().tradableLevels(PriceType.INSTASELL).get(100.0).totalVolume());
+            assertEquals(19_950L, declinedOutcome.book().side(PriceType.INSTASELL).at(100.0).orElseThrow().totalVolume());
             assertTrue(declinedOutcome.attributedAt(new PriceGroup(PriceType.INSTASELL, 100.0)).contains(fallbackId));
             assertFalse(declinedOutcome.attributedAt(new PriceGroup(PriceType.INSTASELL, 100.0)).contains(orderId));
         }
@@ -196,7 +196,7 @@ class BookMutationTest {
             assertTrue(outcome.hasEvictions());
             assertTrue(outcome.covers(PriceType.INSTABUY, 20.0));
             assertInstanceOf(BookMutation.MutationOutcome.LevelObservation.ProvenAbsent.class, outcome.observe(PriceType.INSTABUY, 20.0));
-            assertTrue(outcome.book().tradableLevels(PriceType.INSTABUY).isEmpty());
+            assertTrue(outcome.book().side(PriceType.INSTABUY).isEmpty());
         }
 
         @Test
@@ -212,8 +212,7 @@ class BookMutationTest {
 
             assertTrue(outcome1.changed());
             assertNotNull(BazaarDataRegistry.get(productId));
-            var level1 = outcome1.book().tradableLevels(PriceType.INSTASELL).get(50.0);
-            assertNotNull(level1);
+            var level1 = outcome1.book().side(PriceType.INSTASELL).at(50.0).orElseThrow();
             assertEquals(300L, level1.totalVolume());
             assertEquals(1, level1.orderCount());
 
@@ -222,7 +221,7 @@ class BookMutationTest {
                     Map.of(50.0, PriceLevel.Occupancy.of(100L, 1)));
             var outcome2 = lowerFloor.apply(productId, new BazaarDataOrigin.OrdersScreen(2_000L, "s2"));
             assertFalse(outcome2.changed());
-            assertEquals(300L, outcome2.book().tradableLevels(PriceType.INSTASELL).get(50.0).totalVolume());
+            assertEquals(300L, outcome2.book().side(PriceType.INSTASELL).at(50.0).orElseThrow().totalVolume());
         }
 
         @Test

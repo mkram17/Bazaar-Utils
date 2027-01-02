@@ -4,7 +4,6 @@ import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataBatchUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
@@ -21,10 +20,10 @@ import static com.github.mkram17.bazaarutils.BazaarUtils.EVENT_BUS;
  * Tracks per-order {@link PricingPosition.PositionContext} and fires {@link UserOrderPositionEvent} on
  * transitions.
  *
- * <p>Reacts to both single-product and batch book updates so no position change is missed
- * regardless of which source triggered the book mutation. Since a book update carries no
- * notion of which profile is "active," every check runs across every known profile's own
- * orders, not just whichever one happens to be played.
+ * <p>Reacts to book updates and direct {@link UserOrderEvent} lifecycle transitions so no position
+ * change or pruning is missed regardless of whether a transition mutated the book. Since a book
+ * update carries no notion of which profile is "active," every book check runs across every known
+ * profile's own orders, not just whichever one happens to be played.
  */
 @NullMarked
 @BazaarUtilsModule
@@ -35,13 +34,18 @@ public final class UserOrderHandler {
     private final Map<ProfileKey, Map<UUID, PricingPosition.PositionContext>> lastKnown = new HashMap<>();
 
     @Subscription(priority = Priority.HIGHEST)
-    public void onDataUpdate(BazaarDataUpdateEvent event) {
-        checkAllProfiles(Set.of(event.getProductId()));
+    private void onDataUpdate(BazaarDataUpdateEvent event) {
+        if (!event.getBookChangedProducts().isEmpty()) {
+            checkAllProfiles(event.getBookChangedProducts());
+        }
     }
 
     @Subscription(priority = Priority.HIGHEST)
-    public void onBatchUpdate(BazaarDataBatchUpdateEvent event) {
-        checkAllProfiles(event.getChangedProductIds());
+    private void onOrderEvent(UserOrderEvent event) {
+        ProfileKey key = event.getProfileKey();
+        List<Order> storage = UserOrdersStorage.orders(key);
+
+        checkPositions(key, storage, Set.of(event.getOrder().productId()));
     }
 
     /** Runs {@link #checkPositions} against every profile {@link UserOrdersStorage} currently knows about. */

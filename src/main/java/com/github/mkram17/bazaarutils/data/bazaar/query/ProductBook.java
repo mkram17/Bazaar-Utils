@@ -12,10 +12,17 @@ import org.jspecify.annotations.NullMarked;
 import java.util.Optional;
 import java.util.OptionalLong;
 
-/** Stateless two-sided live handle over one product's {@link ProductData}. */
+/**
+ * Stateless two-sided live handle over one product's {@link ProductData}.
+ *
+ * <p>Every two-sided read ({@link #spread()}, {@link #imbalance}, {@link #flow()},
+ * {@link #lastUpdatedAt()}, {@link #lastSnapshotAt()}, {@link #isStale}) captures a single
+ * tear-free {@link ProductData.Snapshot} with one volatile load and zero allocation.
+ */
 @NullMarked
 public final class ProductBook {
     private final ProductData data;
+
     private final PriceLadder asks;
     private final PriceLadder bids;
 
@@ -45,14 +52,16 @@ public final class ProductBook {
         return bids;
     }
 
-    /** Live reconciled top-of-book spread, or empty when either side lacks positive liquidity. */
+    /** Tear-free reconciled top-of-book spread, or empty when either side lacks positive liquidity. */
     public Optional<MarketSpread> spread() {
-        var askOpt = asks().bestPrice();
-        var bidOpt = bids().bestPrice();
-        if (askOpt.isEmpty() || bidOpt.isEmpty()) return Optional.empty();
+        var snapshot = data.snapshot();
 
-        double ask = askOpt.getAsDouble();
-        double bid = bidOpt.getAsDouble();
+        var bestAsk = snapshot.asks().best();
+        var bestBid = snapshot.bids().best();
+        if (bestAsk == null || bestBid == null) return Optional.empty();
+
+        double ask = bestAsk.pricePerUnit();
+        double bid = bestBid.pricePerUnit();
         if (ask <= 0.0 || bid <= 0.0) return Optional.empty();
 
         return Optional.of(new MarketSpread(ask, bid));
@@ -62,31 +71,43 @@ public final class ProductBook {
         return imbalance(sharedWindow, sharedWindow);
     }
 
+    /** Tear-free ask/bid depth imbalance computed from a single two-sided book snapshot. */
     public Optional<BookImbalance> imbalance(BookDepth.Window askWindow, BookDepth.Window bidWindow) {
-        var askDepth = asks().depth(askWindow);
-        var bidDepth = bids().depth(bidWindow);
+        var snapshot = data.snapshot();
+
+        var askDepth = PriceLadder.computeDepth(snapshot.asks().tradable(), PriceType.INSTABUY, askWindow);
+        var bidDepth = PriceLadder.computeDepth(snapshot.bids().tradable(), PriceType.INSTASELL, bidWindow);
         if (askDepth.isEmpty() || bidDepth.isEmpty()) return Optional.empty();
 
         return Optional.of(new BookImbalance(askDepth.get(), bidDepth.get()));
     }
 
-    /** Two-sided {@code quick_status} flow aggregate, or empty unless both sides have summary data. */
+    /** Tear-free two-sided {@code quick_status} flow aggregate, or empty unless both sides have summary data. */
     public Optional<MarketFlow> flow() {
-        var askSummary = asks().summary();
-        var bidSummary = bids().summary();
-        if (askSummary.isEmpty() || bidSummary.isEmpty()) return Optional.empty();
+        var snapshot = data.snapshot();
 
-        return Optional.of(new MarketFlow(askSummary.get(), bidSummary.get()));
+        var askSummary = snapshot.asks().summary();
+        var bidSummary = snapshot.bids().summary();
+        if (askSummary == null || bidSummary == null) return Optional.empty();
+
+        return Optional.of(new MarketFlow(askSummary, bidSummary));
     }
 
     public OptionalLong lastUpdatedAt() {
-        long latest = Math.max(data.lastUpdatedAt(PriceType.INSTABUY), data.lastUpdatedAt(PriceType.INSTASELL));
+        long latest = data.snapshot().lastUpdatedAt();
 
         return latest >= 0L ? OptionalLong.of(latest) : OptionalLong.empty();
     }
 
+    public OptionalLong lastSnapshotAt() {
+        long latest = data.snapshot().lastSnapshotAt();
+
+        return latest >= 0L ? OptionalLong.of(latest) : OptionalLong.empty();
+    }
+
+    /** Staleness aligned with {@link PriceLadder#isStale} on accepted market snapshot timestamps. */
     public boolean isStale(long maxAgeMs, long nowMs) {
-        long latest = Math.max(data.lastUpdatedAt(PriceType.INSTABUY), data.lastUpdatedAt(PriceType.INSTASELL));
+        long latest = data.snapshot().lastSnapshotAt();
 
         return latest < 0L || (nowMs - latest) > maxAgeMs;
     }

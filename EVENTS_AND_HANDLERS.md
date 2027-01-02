@@ -2,104 +2,70 @@
 
 Architecture notes for the Bazaar Utils event system, aimed at contributors extending the mod.
 
-Per-event field lists and usage examples live in the javadoc on each event class, next to the code they describe. This document only covers the concepts you cannot get from reading a single class. For per-event detail, follow the links in the [event index](#event-index).
+Per-event field lists and usage examples live in the javadoc on each event class, next to the code they describe. This document covers the bus architecture, module/data-source registration, two-category event taxonomy, and the split between `EVENT_BUS` retained-UI refresh and pull-only `core/Generation` render memoization. For per-event detail, follow the links in the [event index](#event-index).
 
 ## Overview
 
-There is a single event bus: SkyblockAPI's `EventBus`. `BazaarUtils` grabs it once at startup —
+There is a single event bus: SkyBlockAPI's `EventBus`. `BazaarUtils` grabs it once at startup:
 
 ```java
 public static EventBus EVENT_BUS = SkyBlockAPI.getEventBus();
 ```
 
-— so the mod's own events and SkyblockAPI's events flow through the same bus and share one priority ordering. A single listener can subscribe to a mod event (`ContainerLoadedEvent`) and a SkyblockAPI event (`ChatReceivedEvent.Post`) with the same `@Subscription` annotation.
+Mod events and SkyBlockAPI events flow through the same bus and share one priority ordering. A single module can subscribe to a mod event (`ContainerLoadedEvent`) and a SkyBlockAPI event (`ChatReceivedEvent.Post`) with the same `@Subscription` annotation.
 
-## Writing a listener
+## Module & Data Source Registration
 
-A listener is a class that:
+You never register listeners or maintain module lists by hand. Classes are discovered at compile time by the annotation processor (`:processor`) via `@BazaarUtilsBinding`-meta-annotated annotations:
 
-1. extends [`BUListener`](src/main/java/com/github/mkram17/bazaarutils/events/BUListener.java),
-2. is annotated `@Module` (or `@PreInitModule` / `@LateInitModule`), and
-3. has one or more methods annotated `@Subscription`.
+- **`@BazaarUtilsModule`** — standard modules initialized in `InitPhase.PRE`, `InitPhase.MAIN`, or `InitPhase.LATE` (`onRepoReady()`). Any `@Subscription` methods are registered automatically when the module is instantiated.
+- **`@DataSource`** — domain data sources (chat, GUI, remote API, lifecycle) that own market/order state mutations, audit logging, request reconciliation, and domain event emission.
+- **`@Command`** — client commands registered during client initialization.
 
-`BUListener`'s constructor calls `subscribe()` (which is `final`), so a listener registers itself the moment it is constructed — you never call `EVENT_BUS.register` yourself. The `@Module`-family annotation is what causes the class to be constructed in the first place; see [the module pipeline](#the-module-annotation-pipeline).
-
-A real example, abbreviated from [`events/bazaar/BazaarChatHandler`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/BazaarChatHandler.java):
-
-```java
-@Module
-public final class BazaarChatHandler extends BUListener {
-    @Subscription(priority = Priority.FIRST)
-    private void onChat(ChatReceivedEvent.Post event) {
-        // parse the message, then post a BazaarChatEvent
-    }
-}
-```
-
-`BUListener` also exposes a `protected void registerFabricEvents()` no-op hook, for the rare listener that additionally needs a raw Fabric callback registered at subscribe time. Override it if you need one; nothing in the tree currently does.
-
-## The module annotation pipeline
-
-You never maintain a list of modules by hand. Each `@Module`-family annotation is itself meta-annotated [`@AutoCollect("<name>")`](src/main/java/com/github/mkram17/bazaarutils/utils/annotations/autoregistration/AutoCollect.java):
-
-| Annotation | Collected into | Initialized |
-|---|---|---|
-| `@Module` | `BazaarUtilsModules` | `onInitializeClient()` |
-| `@PreInitModule` | `BazaarUtilsPreInitModules` | static init (earliest) |
-| `@LateInitModule` | `BazaarUtilsLateInitModules` | after the repo is ready (`onRepoReady()`) |
-| `@Command` | `BazaarUtilsCommands` | `onInitializeClient()` |
-
-At build time, [`buildSrc/.../ModuleRegistryGeneratingTask`](buildSrc/src/main/java/com/github/mkram17/bazaarutils/build/ModuleRegistryGeneratingTask.java) scans the source tree for these annotations and generates `com.github.mkram17.bazaarutils.generated.BazaarUtils{Modules,PreInitModules,LateInitModules,Commands}`. Each generated class holds:
-
-- a `public static` field per entry (e.g. `BazaarUtilsModules.OrderStatusHighlight`),
-- a `collected` list of every entry, and
-- an `init()` that constructs each entry once (guarded so it cannot run twice).
-
-**Adding a new module is just annotating the class** — the generator does the rest. The generated per-entry field is also how non-listener code reaches a module singleton: for example `AbstractContainerScreenMixin` calls `BazaarUtilsModules.OrderStatusHighlight.isEnabled()`.
+Note: never place two `@BazaarUtilsBinding`-meta-annotated annotations on the same class.
 
 ## Predicates
 
-Instead of opening every handler with `if (!isEnabled() || !inCorrectScreen(event)) return;`, guards are expressed as annotations and evaluated by the bus before the method runs:
+Guards are expressed as annotations and evaluated by the bus before a handler runs:
 
 - [`@OnlyWhenEnabled`](src/main/java/com/github/mkram17/bazaarutils/events/predicates/OnlyWhenEnabled.java) — runs only when the listener's `ToggleableFeature.isEnabled()` is true.
-- [`@OnlyBazaarScreen(...)`](src/main/java/com/github/mkram17/bazaarutils/events/predicates/OnlyBazaarScreen.java) — runs only on matching bazaar screens: an explicit `value` whitelist, `any = true`, or `useConstraintsInterface = true` to delegate to the instance's `ScreenConstrained`. Omitting all three — a bare `@OnlyBazaarScreen`, or one supplying only `except` — matches any bazaar screen.
+- [`@OnlyBazaarScreen(...)`](src/main/java/com/github/mkram17/bazaarutils/events/predicates/OnlyBazaarScreen.java) — runs only on matching bazaar screens (`value`, `any = true`, `except`, or `useConstraintsInterface = true`).
+- [`@OnlyCurrentProfile`](src/main/java/com/github/mkram17/bazaarutils/events/predicates/OnlyCurrentProfile.java) — runs only when a `ProfileScoped` event matches the active `ProfileKey`.
 
-The mod also leans on SkyblockAPI's own predicate annotations, including `@OnlyOnSkyBlock`, `@OnRepoStatus(repoStatus = ...)`, `@TimePassed(duration = "5s")`, and `@IgnoreFiller`. Note one caveat: `@IgnoreFiller` only filters `InventoryChangeEvent` — on any other event type it is a no-op, so it does not do anything on, say, a `SlotClickEvent`.
+The mod also uses SkyBlockAPI's built-in predicates (`@OnlyOnSkyBlock`, `@OnRepoStatus`, `@TimePassed`, `@IgnoreFiller`). Predicates are compiled once at registration time via `EventPredicateProvider` services declared in `src/main/resources/META-INF/services/tech.thatgravyboat.skyblockapi.api.events.base.EventPredicateProvider`.
 
-Two things worth understanding:
+## Priorities, Sealed Hierarchies, and `inherited = true`
 
-- **Predicates are built once, at registration time** — not per event. A provider's `getPredicate(Method)` runs when the listener subscribes and returns a function that is then invoked for each event.
-- **`getPredicate` receives only a `java.lang.reflect.Method`** — it has no reference to the instance being registered. That is why [`RegistrationScope`](src/main/java/com/github/mkram17/bazaarutils/events/RegistrationScope.java) exists: `BUListener.subscribe()` wraps `EVENT_BUS.register(this)` in `RegistrationScope.wrap(this, …)`, seeding a `ThreadLocal` with the instance so providers like `ToggleableFeaturePredicateProvider` and `BazaarScreenEventPredicateProvider` can resolve `this` while building the predicate. This matters for abstract bases with multiple concrete subclasses (e.g. `RestrictionHelper`), where the declaring class alone would be ambiguous.
+- **Lower priority values run first.** [`Priority.FIRST`](src/main/java/com/github/mkram17/bazaarutils/core/Priority.java) (`Integer.MIN_VALUE`) runs before everything; `Priority.LAST` (`Integer.MAX_VALUE`) runs last. Prefer named tiers (`FIRST`, `HIGHEST`, `HIGH`, `NORMAL`, `LOW`, `LOWEST`, `LAST`) over raw integers.
+- **Sealed event families use `abstract sealed class`.** SkyBlockAPI's `EventBus` dispatches strictly by exact runtime class and only accepts classes extending `SkyBlockEvent`. Multi-variant families (`UserOrderEvent`, `OrderChatEvent`, `OrderRejectionEvent`, `InstantDealChatEvent`) are therefore modeled as `public abstract sealed class ... extends SkyBlockEvent` with `public static final class` leaf variants. Subscribers subscribe to the concrete leaf class they care about (or to each leaf variant when handling the full family).
+- **Abstract base `@Subscription` methods require `inherited = true`.** The bus only scans methods declared directly on the concrete class unless `inherited = true` is set.
 
-Providers are registered as services in `src/main/resources/META-INF/services/tech.thatgravyboat.skyblockapi.api.events.base.EventPredicateProvider`.
+## Two-Category Event Taxonomy & Reactive UI Edge
 
-## Priorities and `inherited = true`
+Bazaar Utils separates **push events** from **fine-grained reactive UI state**:
 
-Two easy things to get backwards:
+1. **Market & Domain Push Events** — emitted by `@DataSource` modules and domain monitors on state transitions:
+   - **Market data**: [`BazaarDataUpdateEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/data/BazaarDataUpdateEvent.java) is the single unified market update event (for both single-product mutations and batched API/screen/expiry sweeps). It carries two distinct sets — `bookChangedProducts` (L2 order-book structure changed) and `summaryChangedProducts` (API summary metrics changed) — so book-only consumers (`UserOrderHandler`) ignore summary-only ticks without churn.
+   - **User orders & positions**: [`UserOrderEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/UserOrderEvent.java) (order lifecycle transitions) and [`UserOrderPositionEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/UserOrderPositionEvent.java) (competitive standing transitions fired by `UserOrderHandler`).
+   - **Activity**: [`BazaarActivityRecordedEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/activity/BazaarActivityRecordedEvent.java) and [`BazaarActivityPrunedEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/activity/BazaarActivityPrunedEvent.java) (both `ProfileScoped`).
+2. **Retained UI (`EVENT_BUS` + direct `refresh(...)`) & Pull-Only `core/Generation` Memoization**
+   - Retained Minecraft UI (`ItemModifiers` and `WidgetManager`) updates strictly via native `@Subscription` handlers and direct Render-thread calls: `ItemModifiers.refresh(modifier)` / `ItemModifiers.refreshAll()` (invoked by `RestrictionHelper`, `ToggleBookmarkButton`, `PriceHelpers`, `OrderStatusHighlight`, `OrderCoopHighlight`, and `BazaarUtilsConfig`) and `WidgetManager.refresh()` (invoked by `BookmarksStorage` and `BazaarUtilsConfig`). No `Signal.Scope`, `RenderInvalidator`, or `beforeRender` polling exists.
+   - Hot-loop render caches (`UserOrdersOverlay`, `BazaarLimitsVisualizer`, `SearchBookmarkWidget` tooltips, `StackStateCache`, `SignInputHelper.WorkingValue`, `ItemModifiers.ModifierSnapshot`, and `RenderedOrdersAPI`'s live fallback) use strictly pull-only `core/Generation` + `core/GenerationKeyed` stamps (`capture`, `isCurrent`, `and`, `memoize`) with zero push subscriptions or cross-thread callbacks.
+   - `BazaarDataQuery` exposes `generation()` (market-wide) and `generation(productId)` (backed by `ProductData.bookVersion()`). `ProductData.Snapshot` stays a pure immutable CAS structure with no notification fields.
 
-- **Priority is inverted from what you may expect: lower value runs first.** [`Priority.FIRST`](src/main/java/com/github/mkram17/bazaarutils/utils/Priority.java) is `Integer.MIN_VALUE` and runs before everything; `Priority.LAST` is `Integer.MAX_VALUE` and runs last. Prefer the named tiers (`FIRST`, `HIGHEST`, `HIGH`, `NORMAL`, `LOW`, `LOWEST`, `LAST`) over raw integers. This matches SkyblockAPI, and is the opposite of Meteor's Orbit bus that the mod used previously.
-- **A `@Subscription` method declared on an abstract base class needs `inherited = true`.** The bus only registers subscription methods declared directly on the instance's own class unless the annotation opts in. `RestrictionHelper` (the base of `InstantSellRestrictions` / `SellSacksRestrictions`) uses `@Subscription(inherited = true)` for exactly this reason.
-
-## Defining a new event
-
-1. Extend `tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent`, or `CancellableSkyBlockEvent` if it needs to be cancellable (call `event.cancel()` from a handler; `post` returns `true` when the event ended up cancelled).
-2. Post it with `new MyEvent(...).post(EVENT_BUS)` — `post` is a method on `SkyBlockEvent`.
-3. By convention, the code that fires an event lives beside it: Minecraft-facing events under `events/minecraft` (posted from a mixin or a small handler), bazaar events under `events/bazaar` (posted from `BazaarChatHandler` or the order utilities).
-
-All current mod events extend `SkyBlockEvent`; `ContainerActionEvent.Pre` is the only cancellable one.
-
-## Event index
-
-Field lists and usage examples are in each class's javadoc — follow the link.
+## Event Index
 
 | Event | Package | Purpose | Posted from |
 |---|---|---|---|
-| [`ContainerActionEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ContainerActionEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | `.Pre` is cancellable/remappable before client prediction; `.Post` is read-only before wire send. Covers mouse, keyboard, programmatic, and external dispatches. | `ContainerActionDispatcher` (via `AbstractContainerScreenMixin`, `MultiPlayerGameModeMixin`, `ContainerManager`) |
-| [`ContainerLoadedEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ContainerLoadedEvent.java) | `events.minecraft` | A chest GUI has fully loaded (every slot populated, past Hypixel's "Loading…" state). | `ContainerLoadedHandler` |
-| [`ScreenChangeEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ScreenChangeEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | The current screen is changing. | `GuiMixin` |
-| [`SignOpenEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/SignOpenEvent.java) | `events.minecraft` | A sign-edit screen opened (after `ScreenChangeEvent.Post`; excludes window resizes). | `ScreenManager` |
-| [`BazaarChatEvent<T>`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/BazaarChatEvent.java) | `events.bazaar` | A parsed bazaar chat action (order created / filled / claimed / flipped / insta-sell / insta-buy). | `BazaarChatHandler` |
-| [`BazaarDataUpdateEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/BazaarDataUpdateEvent.java) | `events.bazaar` | Fresh bazaar market data arrived from the Hypixel API. | `BazaarDataManager` |
-| [`UserOrdersChangeEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/UserOrdersChangeEvent.java) | `events.bazaar` | The tracked user-orders list changed (add / remove). | `OrderUtil`, `Order` |
-
-Listeners that fire or consume these (they are handlers, not events): `ContainerLoadedHandler` posts `ContainerLoadedEvent`; `BazaarChatHandler` parses chat and *posts* `BazaarChatEvent`; `BazaarChatEventHandler` *consumes* `BazaarChatEvent`.
+| [`ContainerActionEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ContainerActionEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | `.Pre` is cancellable/remappable before client prediction; `.Post` is read-only before wire send. | `ContainerActionDispatcher` |
+| [`ContainerLoadedEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ContainerLoadedEvent.java) | `events.minecraft` | A chest GUI has fully loaded with server-authoritative slots past Hypixel's "Loading…" state. | `ContainerLoadedHandler` |
+| [`ScreenChangeEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/ScreenChangeEvent.java) (`.Pre` / `.Post`) | `events.minecraft` | The active Minecraft screen is changing. | `GuiMixin` |
+| [`SignOpenEvent`](src/main/java/com/github/mkram17/bazaarutils/events/minecraft/SignOpenEvent.java) | `events.minecraft` | A sign-edit screen opened (excludes window resizes). | `ScreenManager` |
+| [`ApiSnapshotEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/remote/ApiSnapshotEvent.java) | `events.bazaar.remote` | Parsed Hypixel Bazaar API snapshot ready for `ApiSnapshotDataSource`. | `BazaarApiFetcher` |
+| [`BazaarDataUpdateEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/data/BazaarDataUpdateEvent.java) | `events.bazaar.data` | Unified market update carrying `bookChangedProducts` and `summaryChangedProducts` sets plus `BazaarDataOrigin`. | `ApiSnapshotDataSource`, `OrdersScreenDataSource`, `PageSummaryDataSource`, `OrderExpiryDataSource`, chat `@DataSource`s |
+| [`UserOrderEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/UserOrderEvent.java) | `events.bazaar` | `ProfileScoped` order lifecycle transitions (`.Placed`, `.PartiallyFilled`, `.Filled`, `.Claimed`, `.Expired`, `.Cancelled`, `.Flipped`). | `OrdersScreenDataSource`, `OrderExpiryDataSource`, chat `@DataSource`s, `FillInference` |
+| [`UserOrderPositionEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/UserOrderPositionEvent.java) | `events.bazaar` | `ProfileScoped` order competitive position transition (`.Best`, `.Tied`, `.Outdated`, `.Unknown`). | `UserOrderHandler` |
+| [`OrderChatEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/chat/order/OrderChatEvent.java) | `events.bazaar.chat.order` | Parsed bazaar order chat messages (placed, filled, claimed, cancelled, flipped). | `BazaarChatHandler` |
+| [`OrderRejectionEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/chat/order/OrderRejectionEvent.java) | `events.bazaar.chat.order` | Parsed bazaar order rejection chat messages reconciled centrally by `OrderRequestAPI`. | `BazaarChatHandler` |
+| [`FlipAllowedUnitPriceEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/chat/order/FlipAllowedUnitPriceEvent.java) | `events.bazaar.chat.order` | Parsed max-flip-price server hint chat message. | `BazaarChatHandler` |
+| [`InstantDealChatEvent`](src/main/java/com/github/mkram17/bazaarutils/events/bazaar/chat/market/InstantDealChatEvent.java) | `events.bazaar.chat.market` | Parsed instant buy / instant sell chat execution. | `BazaarChatHandler` |

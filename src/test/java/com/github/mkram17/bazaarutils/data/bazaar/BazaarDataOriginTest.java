@@ -78,20 +78,21 @@ class BazaarDataOriginTest {
 
     static Stream<OutrankCase> outrankCases() {
         long baseTs = 1_000L;
+        long apiGrace = BazaarDataOrigin.ApiSnapshot.FLY_GRACE_MS;
         return Stream.of(
-                // ApiSnapshot against UserPositionEvent (300ms HTTP poll flight grace)
-                OutrankCase.doesNotOutrank("API poll at 299ms cannot override OrderPlaced",
-                        new BazaarDataOrigin.ApiSnapshot(baseTs + 299L), new BazaarDataOrigin.OrderPlaced(baseTs)),
-                OutrankCase.outranks("API poll at 300ms overrides OrderPlaced",
-                        new BazaarDataOrigin.ApiSnapshot(baseTs + 300L), new BazaarDataOrigin.OrderPlaced(baseTs)),
-                OutrankCase.doesNotOutrank("API poll at 299ms cannot override OrderFilled",
-                        new BazaarDataOrigin.ApiSnapshot(baseTs + 299L), new BazaarDataOrigin.OrderFilled(baseTs)),
-                OutrankCase.outranks("API poll at 300ms overrides OrderCancelled",
-                        new BazaarDataOrigin.ApiSnapshot(baseTs + 300L), new BazaarDataOrigin.OrderCancelled(baseTs)),
-                OutrankCase.doesNotOutrank("API poll at 299ms cannot override OrdersScreen",
-                        new BazaarDataOrigin.ApiSnapshot(baseTs + 299L), new BazaarDataOrigin.OrdersScreen(baseTs, "s1")),
-                OutrankCase.outranks("API poll at 300ms overrides OrderExpired",
-                        new BazaarDataOrigin.ApiSnapshot(baseTs + 300L), new BazaarDataOrigin.OrderExpired(baseTs)),
+                // ApiSnapshot against UserPositionEvent (5,000ms cached HTTP poll grace)
+                OutrankCase.doesNotOutrank("API poll below grace cannot override OrderPlaced",
+                        new BazaarDataOrigin.ApiSnapshot(baseTs + apiGrace - 1L), new BazaarDataOrigin.OrderPlaced(baseTs)),
+                OutrankCase.outranks("API poll at grace overrides OrderPlaced",
+                        new BazaarDataOrigin.ApiSnapshot(baseTs + apiGrace), new BazaarDataOrigin.OrderPlaced(baseTs)),
+                OutrankCase.doesNotOutrank("API poll below grace cannot override OrderFilled",
+                        new BazaarDataOrigin.ApiSnapshot(baseTs + apiGrace - 1L), new BazaarDataOrigin.OrderFilled(baseTs)),
+                OutrankCase.outranks("API poll at grace overrides OrderCancelled",
+                        new BazaarDataOrigin.ApiSnapshot(baseTs + apiGrace), new BazaarDataOrigin.OrderCancelled(baseTs)),
+                OutrankCase.doesNotOutrank("API poll below grace cannot override OrdersScreen",
+                        new BazaarDataOrigin.ApiSnapshot(baseTs + apiGrace - 1L), new BazaarDataOrigin.OrdersScreen(baseTs, "s1")),
+                OutrankCase.outranks("API poll at grace overrides OrderExpired",
+                        new BazaarDataOrigin.ApiSnapshot(baseTs + apiGrace), new BazaarDataOrigin.OrderExpired(baseTs)),
                 OutrankCase.doesNotOutrank("Older API poll cannot override UserPositionEvent",
                         new BazaarDataOrigin.ApiSnapshot(baseTs - 1L), new BazaarDataOrigin.InstantDeal(baseTs)),
 

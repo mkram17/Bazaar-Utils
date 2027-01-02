@@ -66,4 +66,32 @@ class BazaarUtilsWorkerExecutorTest {
         assertTrue(daemon.get());
         assertFalse(virtual.get());
     }
+
+    @Test
+    void marketLaneRunsTasksFifoOnVirtualThreadsAndReusesSingleton() throws InterruptedException {
+        Executor market = BazaarUtilsWorkerExecutor.market();
+        assertTrue(market == BazaarUtilsWorkerExecutor.market());
+
+        List<Integer> observedOrder = Collections.synchronizedList(new ArrayList<>());
+        List<String> threadNames = Collections.synchronizedList(new ArrayList<>());
+        AtomicBoolean allVirtual = new AtomicBoolean(true);
+        int taskCount = 12;
+        CountDownLatch done = new CountDownLatch(taskCount);
+
+        for (int i = 0; i < taskCount; i++) {
+            int index = i;
+            market.execute(() -> {
+                Thread current = Thread.currentThread();
+                allVirtual.compareAndSet(true, current.isVirtual());
+                threadNames.add(current.getName());
+                observedOrder.add(index);
+                done.countDown();
+            });
+        }
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals(List.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11), observedOrder);
+        assertTrue(allVirtual.get());
+        assertTrue(threadNames.stream().allMatch(name -> name.startsWith("BazaarUtils-IO-")));
+    }
 }
