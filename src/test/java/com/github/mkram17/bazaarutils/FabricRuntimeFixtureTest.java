@@ -42,24 +42,24 @@ class FabricRuntimeFixtureTest {
         @DisplayName("swaps the active event sink across sequential fixtures without leaking events")
         void sequentialFixturesSwapEventSinkWithoutCrossTestLeakage() {
             List<BazaarDataUpdateEvent> firstSnapshot;
-            try (var runtime = new FabricRuntimeFixture();
+            try (var _ = new FabricRuntimeFixture();
                  var first = new TestEventBusFixture()) {
-                new BazaarDataUpdateEvent("TEST_FIRST", new BazaarDataOrigin.OrderPlaced(1_000L))
+                BazaarDataUpdateEvent.ofBook("TEST_FIRST", new BazaarDataOrigin.OrderPlaced(1_000L))
                         .post(BazaarUtils.EVENT_BUS);
                 firstSnapshot = first.emittedEvents(BazaarDataUpdateEvent.class);
                 assertEquals(1, firstSnapshot.size());
-                assertEquals("TEST_FIRST", firstSnapshot.getFirst().getProductId());
+                assertTrue(firstSnapshot.getFirst().affectsBook("TEST_FIRST"));
             }
 
-            try (var runtime = new FabricRuntimeFixture();
+            try (var _ = new FabricRuntimeFixture();
                  var second = new TestEventBusFixture()) {
                 assertTrue(second.allEvents().isEmpty());
-                new BazaarDataUpdateEvent("TEST_SECOND", new BazaarDataOrigin.OrderPlaced(2_000L))
+                BazaarDataUpdateEvent.ofBook("TEST_SECOND", new BazaarDataOrigin.OrderPlaced(2_000L))
                         .post(BazaarUtils.EVENT_BUS);
 
                 var secondSnapshot = second.emittedEvents(BazaarDataUpdateEvent.class);
                 assertEquals(1, secondSnapshot.size());
-                assertEquals("TEST_SECOND", secondSnapshot.getFirst().getProductId());
+                assertTrue(secondSnapshot.getFirst().affectsBook("TEST_SECOND"));
                 assertEquals(1, firstSnapshot.size());
             }
         }
@@ -73,13 +73,13 @@ class FabricRuntimeFixtureTest {
         void realEventBusRegisterDeliversToListenersAlongsideSinkCapture() {
             var listener = new RecordingListener();
             Minecraft minecraftClient = Mockito.mock(Minecraft.class);
-            try (var runtime = new FabricRuntimeFixture();
+            try (var _ = new FabricRuntimeFixture();
                  var eventBus = new TestEventBusFixture();
                  var minecraft = Mockito.mockStatic(Minecraft.class)) {
                 minecraft.when(Minecraft::getInstance).thenReturn(minecraftClient);
                 BazaarUtils.EVENT_BUS.register(listener);
                 try {
-                    var event = new BazaarDataUpdateEvent("TEST_DELIVERY", new BazaarDataOrigin.OrderPlaced(3_000L));
+                    var event = BazaarDataUpdateEvent.ofBook("TEST_DELIVERY", new BazaarDataOrigin.OrderPlaced(3_000L));
                     event.post(BazaarUtils.EVENT_BUS);
 
                     assertEquals(List.of(event), listener.received);

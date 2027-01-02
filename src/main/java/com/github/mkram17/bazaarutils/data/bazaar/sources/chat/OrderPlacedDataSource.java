@@ -167,7 +167,7 @@ public final class OrderPlacedDataSource implements BazaarDataSource {
         result.postInferredEvents();
 
         if (result.anyChanged()) {
-            new BazaarDataUpdateEvent(delta.productId(), origin).post(BazaarUtils.EVENT_BUS);
+            BazaarDataUpdateEvent.ofBook(delta.productId(), origin).post(BazaarUtils.EVENT_BUS);
         }
     }
 }

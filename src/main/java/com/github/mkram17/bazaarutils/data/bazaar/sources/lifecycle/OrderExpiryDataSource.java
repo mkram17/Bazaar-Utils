@@ -125,7 +125,8 @@ public final class OrderExpiryDataSource implements BazaarDataSource {
             result.postInferredEvents();
         }
 
-        // One event per distinct product whose book or inferred orders actually changed.
-        changedProducts.forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
+        if (!changedProducts.isEmpty()) {
+            BazaarDataUpdateEvent.ofBook(changedProducts, origin).post(BazaarUtils.EVENT_BUS);
+        }
     }
 }

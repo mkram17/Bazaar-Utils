@@ -10,7 +10,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.OrderDataSourceTestBase;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
-import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataBatchUpdateEvent;
+import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.assertions.BookAssertions;
@@ -91,9 +91,9 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
             BookAssertions.assertLevel(updatedLevel, 10.0, 50L, 1);
             assertEquals(expiredGraceTs, BazaarApiFetcher.getLastAppliedSnapshotTs());
 
-            var batches = eventBus.emittedEvents(BazaarDataBatchUpdateEvent.class);
+            var batches = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
             assertEquals(1, batches.size());
-            assertTrue(batches.getFirst().affects(productId));
+            assertTrue(batches.getFirst().affectsBook(productId));
         }
     }
 
@@ -142,9 +142,9 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
             assertEquals(60, fillEvents.getFirst().getFilledDelta());
             assertEquals(baseTs, BazaarApiFetcher.getLastAppliedSnapshotTs());
 
-            var batches = eventBus.emittedEvents(BazaarDataBatchUpdateEvent.class);
+            var batches = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
             assertEquals(1, batches.size());
-            assertTrue(batches.getFirst().affects(pidOpen));
+            assertTrue(batches.getFirst().affectsBook(pidOpen));
         }
 
         @Test
@@ -196,10 +196,10 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
 
             assertEquals(2_000L, registry.productData(pidSummary).summary(PriceType.INSTABUY).movingWeek());
             assertEquals(baseTs, BazaarApiFetcher.getLastAppliedSnapshotTs());
-            var batches = eventBus.emittedEvents(BazaarDataBatchUpdateEvent.class);
+            var batches = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
             assertEquals(1, batches.size());
-            assertTrue(batches.getFirst().affects(pidChanged));
-            assertFalse(batches.getFirst().affects(pidSummary));
+            assertTrue(batches.getFirst().affectsBook(pidChanged));
+            assertFalse(batches.getFirst().affectsBook(pidSummary));
 
             eventBus.clearEvents();
             long summaryTickTs = baseTs + 5_000L;
@@ -213,7 +213,7 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
 
             assertEquals(summaryTickTs, BazaarApiFetcher.getLastAppliedSnapshotTs());
             assertEquals(3_000L, registry.productData(pidSummary).summary(PriceType.INSTABUY).movingWeek());
-            assertTrue(eventBus.emittedEvents(BazaarDataBatchUpdateEvent.class).isEmpty());
+            assertTrue(eventBus.emittedEvents(BazaarDataUpdateEvent.class).isEmpty());
         }
     }
 

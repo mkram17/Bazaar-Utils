@@ -65,7 +65,7 @@ public final class InstantDealDataSource implements BazaarDataSource {
         settled.postEvents();
 
         if (outcome.changed() || !settled.changedProducts().isEmpty()) {
-            new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS);
+            BazaarDataUpdateEvent.ofBook(productId, origin).post(BazaarUtils.EVENT_BUS);
         }
     }
 }

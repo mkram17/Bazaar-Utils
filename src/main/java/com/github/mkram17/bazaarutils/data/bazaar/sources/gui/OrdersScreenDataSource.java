@@ -1263,8 +1263,10 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 .toList();
 
         if (!anyOrderChanged) {
-            OrderSettlement.commitBookOnly(batches, origin)
-                    .forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
+            Set<String> changedProducts = OrderSettlement.commitBookOnly(batches, origin);
+            if (!changedProducts.isEmpty()) {
+                BazaarDataUpdateEvent.ofBook(changedProducts, origin).post(BazaarUtils.EVENT_BUS);
+            }
             return null;
         }
 
@@ -1298,7 +1300,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         }
         result.postInferredEvents();
 
-        result.changedProducts().forEach(productId -> new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS));
+        if (!result.changedProducts().isEmpty()) {
+            BazaarDataUpdateEvent.ofBook(result.changedProducts(), origin).post(BazaarUtils.EVENT_BUS);
+        }
 
         return committed;
     }

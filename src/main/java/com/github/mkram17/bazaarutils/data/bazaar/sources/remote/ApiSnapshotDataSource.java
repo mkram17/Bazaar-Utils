@@ -7,7 +7,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcher;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.BookMutation;
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.FillInference;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
-import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataBatchUpdateEvent;
+import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
@@ -60,7 +60,7 @@ public final class ApiSnapshotDataSource implements BazaarDataSource {
         }
 
         if (!changed.isEmpty()) {
-            new BazaarDataBatchUpdateEvent(changed, origin).post(BazaarUtils.EVENT_BUS);
+            BazaarDataUpdateEvent.of(changed, Set.of(), origin).post(BazaarUtils.EVENT_BUS);
 
             LOG.debug("API snapshot ts={}: {} product(s) changed", TimeUtil.localTime(event.getTimestamp()), changed.size());
         }

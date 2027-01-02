@@ -17,7 +17,6 @@ import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
@@ -26,7 +25,6 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import org.jspecify.annotations.NullMarked;
 
-import java.util.List;
 import java.util.OptionalLong;
 import java.util.UUID;
 
@@ -200,7 +198,7 @@ public final class OrderFilledDataSource implements BazaarDataSource {
         result.postInferredEvents();
 
         if (result.anyChanged()) {
-            new BazaarDataUpdateEvent(update.productId(), origin).post(BazaarUtils.EVENT_BUS);
+            BazaarDataUpdateEvent.ofBook(update.productId(), origin).post(BazaarUtils.EVENT_BUS);
         }
     }
 }

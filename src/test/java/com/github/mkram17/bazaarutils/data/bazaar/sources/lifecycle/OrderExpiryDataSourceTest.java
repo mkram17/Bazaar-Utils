@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -82,7 +83,7 @@ class OrderExpiryDataSourceTest extends OrderDataSourceTestBase {
 
             var dataUpdates = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
             assertEquals(1, dataUpdates.size());
-            assertEquals(sharedPid, dataUpdates.getFirst().getProductId());
+            assertEquals(Set.of(sharedPid), dataUpdates.getFirst().getBookChangedProducts());
 
             var audits = audit.entries();
             assertEquals(2, audits.size());
@@ -191,7 +192,9 @@ class OrderExpiryDataSourceTest extends OrderDataSourceTestBase {
             assertInstanceOf(OrderStatus.Set.class, unaffectedCoop.status());
 
             assertTrue(eventBus.emittedEvents(UserOrderEvent.PartiallyFilled.class).isEmpty());
-            assertEquals(2, eventBus.emittedEvents(BazaarDataUpdateEvent.class).size());
+            var dataUpdates = eventBus.emittedEvents(BazaarDataUpdateEvent.class);
+            assertEquals(1, dataUpdates.size());
+            assertEquals(Set.of(pidTrunc, pidInfer), dataUpdates.getFirst().getBookChangedProducts());
         }
     }
 

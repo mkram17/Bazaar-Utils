@@ -83,7 +83,7 @@ public final class PageSummaryDataSource implements BazaarDataSource {
                 bids.size());
 
         if (changed) {
-            new BazaarDataUpdateEvent(productId, origin).post(BazaarUtils.EVENT_BUS);
+            BazaarDataUpdateEvent.ofBook(productId, origin).post(BazaarUtils.EVENT_BUS);
         }
 
         if (book != null && LOG.isTraceEnabled()) {
