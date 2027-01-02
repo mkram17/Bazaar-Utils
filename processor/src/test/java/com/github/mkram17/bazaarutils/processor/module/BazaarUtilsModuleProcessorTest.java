@@ -722,142 +722,161 @@ class BazaarUtilsModuleProcessorTest {
             assertFalse(plan.contains("Absent.class"));
         }
 
-        @Test
-        void rejectsInvalidContainerDeclarations() {
-            assertFailedWith("Raw ImmutableList parameter is not allowed",
-                    JavaFileObjects.forSourceString(
-                            "test.Bad",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            import com.google.common.collect.ImmutableList;
-                            @BazaarUtilsModule
-                            public final class Bad { public Bad(ImmutableList raw) {} }
-                            """));
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("invalidContainerCases")
+        void rejectsInvalidContainerDeclarations(ErrorCase errorCase) {
+            Compilation compilation = compile(errorCase.sources());
+            assertThat(compilation).failed();
+            assertThat(compilation).hadErrorContaining(errorCase.expectedError());
+        }
 
-            assertFailedWith("Contravariant wildcard ImmutableSet<? super ...> is not supported",
-                    JavaFileObjects.forSourceString(
-                            "test.Bad",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            import com.google.common.collect.ImmutableSet;
-                            @BazaarUtilsModule
-                            public final class Bad { public Bad(ImmutableSet<? super String> bad) {} }
-                            """));
-
-            assertFailedWith("Raw ImmutableClassToInstanceMap parameter is not allowed",
-                    JavaFileObjects.forSourceString(
-                            "test.Bad",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            import com.google.common.collect.ImmutableClassToInstanceMap;
-                            @BazaarUtilsModule
-                            public final class Bad { public Bad(ImmutableClassToInstanceMap raw) {} }
-                            """));
-
-            assertFailedWith("Wildcard ImmutableClassToInstanceMap parameter is not supported",
-                    JavaFileObjects.forSourceString(
-                            "test.Bad",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            import com.google.common.collect.ImmutableClassToInstanceMap;
-                            @BazaarUtilsModule
-                            public final class Bad { public Bad(ImmutableClassToInstanceMap<? extends Object> bad) {} }
-                            """));
-
-            assertFailedWith("ImmutableClassToInstanceMap key collision for test.Impl",
-                    JavaFileObjects.forSourceString("test.Base", "package test; public interface Base {}"),
-                    JavaFileObjects.forSourceString("test.Impl", "package test; public final class Impl implements Base {}"),
-                    JavaFileObjects.forSourceString(
-                            "test.Providers",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            public final class Providers {
-                                @BazaarUtilsBinding public static final Impl FIRST = new Impl();
-                                @BazaarUtilsBinding public static final Impl SECOND = new Impl();
-                            }
-                            """),
-                    JavaFileObjects.forSourceString(
-                            "test.Consumer",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            import com.google.common.collect.ImmutableClassToInstanceMap;
-                            @BazaarUtilsModule
-                            public final class Consumer { public Consumer(ImmutableClassToInstanceMap<Base> map) {} }
-                            """));
-
-            assertFailedWith("cannot use parameterized provider",
-                    JavaFileObjects.forSourceString("test.Box", "package test; public record Box<T>(T value) {}"),
-                    JavaFileObjects.forSourceString(
-                            "test.Boxes",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            public final class Boxes {
-                                @BazaarUtilsBinding public static final Box<String> STR = new Box<>("a");
-                            }
-                            """),
-                    JavaFileObjects.forSourceString(
-                            "test.Consumer",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            import com.google.common.collect.ImmutableClassToInstanceMap;
-                            @BazaarUtilsModule
-                            public final class Consumer { public Consumer(ImmutableClassToInstanceMap<Box<?>> map) {} }
-                            """));
-
-            assertFailedWith("Raw Optional parameter is not allowed",
-                    JavaFileObjects.forSourceString(
-                            "test.Bad",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            import java.util.Optional;
-                            @BazaarUtilsModule
-                            public final class Bad { public Bad(Optional raw) {} }
-                            """));
-
-            assertFailedWith("Wildcard Optional parameter is not supported",
-                    JavaFileObjects.forSourceString(
-                            "test.Bad",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            import java.util.Optional;
-                            @BazaarUtilsModule
-                            public final class Bad { public Bad(Optional<? extends Object> bad) {} }
-                            """));
-
-            assertFailedWith("Ambiguous @BazaarUtilsBinding dependency for Optional parameter",
-                    JavaFileObjects.forSourceString("test.Svc", "package test; public interface Svc {}"),
-                    JavaFileObjects.forSourceString(
-                            "test.SvcA",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            @BazaarUtilsModule public final class SvcA implements Svc { public SvcA() {} }
-                            """),
-                    JavaFileObjects.forSourceString(
-                            "test.SvcB",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            @BazaarUtilsModule public final class SvcB implements Svc { public SvcB() {} }
-                            """),
-                    JavaFileObjects.forSourceString(
-                            "test.Consumer",
-                            """
-                            package test;
-                            import com.github.mkram17.bazaarutils.core.module.*;
-                            import java.util.Optional;
-                            @BazaarUtilsModule public final class Consumer { public Consumer(Optional<Svc> svc) {} }
-                            """));
+        static Stream<ErrorCase> invalidContainerCases() {
+            return Stream.of(
+                    new ErrorCase(
+                            "raw ImmutableList",
+                            "Raw ImmutableList parameter is not allowed",
+                            JavaFileObjects.forSourceString(
+                                    "test.Bad",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    import com.google.common.collect.ImmutableList;
+                                    @BazaarUtilsModule
+                                    public final class Bad { public Bad(ImmutableList raw) {} }
+                                    """)),
+                    new ErrorCase(
+                            "contravariant wildcard ImmutableSet",
+                            "Contravariant wildcard ImmutableSet<? super ...> is not supported",
+                            JavaFileObjects.forSourceString(
+                                    "test.Bad",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    import com.google.common.collect.ImmutableSet;
+                                    @BazaarUtilsModule
+                                    public final class Bad { public Bad(ImmutableSet<? super String> bad) {} }
+                                    """)),
+                    new ErrorCase(
+                            "raw ImmutableClassToInstanceMap",
+                            "Raw ImmutableClassToInstanceMap parameter is not allowed",
+                            JavaFileObjects.forSourceString(
+                                    "test.Bad",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    import com.google.common.collect.ImmutableClassToInstanceMap;
+                                    @BazaarUtilsModule
+                                    public final class Bad { public Bad(ImmutableClassToInstanceMap raw) {} }
+                                    """)),
+                    new ErrorCase(
+                            "wildcard ImmutableClassToInstanceMap",
+                            "Wildcard ImmutableClassToInstanceMap parameter is not supported",
+                            JavaFileObjects.forSourceString(
+                                    "test.Bad",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    import com.google.common.collect.ImmutableClassToInstanceMap;
+                                    @BazaarUtilsModule
+                                    public final class Bad { public Bad(ImmutableClassToInstanceMap<? extends Object> bad) {} }
+                                    """)),
+                    new ErrorCase(
+                            "ImmutableClassToInstanceMap key collision",
+                            "ImmutableClassToInstanceMap key collision for test.Impl",
+                            JavaFileObjects.forSourceString("test.Base", "package test; public interface Base {}"),
+                            JavaFileObjects.forSourceString("test.Impl", "package test; public final class Impl implements Base {}"),
+                            JavaFileObjects.forSourceString(
+                                    "test.Providers",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    public final class Providers {
+                                        @BazaarUtilsBinding public static final Impl FIRST = new Impl();
+                                        @BazaarUtilsBinding public static final Impl SECOND = new Impl();
+                                    }
+                                    """),
+                            JavaFileObjects.forSourceString(
+                                    "test.Consumer",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    import com.google.common.collect.ImmutableClassToInstanceMap;
+                                    @BazaarUtilsModule
+                                    public final class Consumer { public Consumer(ImmutableClassToInstanceMap<Base> map) {} }
+                                    """)),
+                    new ErrorCase(
+                            "parameterized provider for ImmutableClassToInstanceMap",
+                            "cannot use parameterized provider",
+                            JavaFileObjects.forSourceString("test.Box", "package test; public record Box<T>(T value) {}"),
+                            JavaFileObjects.forSourceString(
+                                    "test.Boxes",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    public final class Boxes {
+                                        @BazaarUtilsBinding public static final Box<String> STR = new Box<>("a");
+                                    }
+                                    """),
+                            JavaFileObjects.forSourceString(
+                                    "test.Consumer",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    import com.google.common.collect.ImmutableClassToInstanceMap;
+                                    @BazaarUtilsModule
+                                    public final class Consumer { public Consumer(ImmutableClassToInstanceMap<Box<?>> map) {} }
+                                    """)),
+                    new ErrorCase(
+                            "raw Optional",
+                            "Raw Optional parameter is not allowed",
+                            JavaFileObjects.forSourceString(
+                                    "test.Bad",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    import java.util.Optional;
+                                    @BazaarUtilsModule
+                                    public final class Bad { public Bad(Optional raw) {} }
+                                    """)),
+                    new ErrorCase(
+                            "wildcard Optional",
+                            "Wildcard Optional parameter is not supported",
+                            JavaFileObjects.forSourceString(
+                                    "test.Bad",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    import java.util.Optional;
+                                    @BazaarUtilsModule
+                                    public final class Bad { public Bad(Optional<? extends Object> bad) {} }
+                                    """)),
+                    new ErrorCase(
+                            "ambiguous Optional binding",
+                            "Ambiguous @BazaarUtilsBinding dependency for Optional parameter",
+                            JavaFileObjects.forSourceString("test.Svc", "package test; public interface Svc {}"),
+                            JavaFileObjects.forSourceString(
+                                    "test.SvcA",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    @BazaarUtilsModule public final class SvcA implements Svc { public SvcA() {} }
+                                    """),
+                            JavaFileObjects.forSourceString(
+                                    "test.SvcB",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    @BazaarUtilsModule public final class SvcB implements Svc { public SvcB() {} }
+                                    """),
+                            JavaFileObjects.forSourceString(
+                                    "test.Consumer",
+                                    """
+                                    package test;
+                                    import com.github.mkram17.bazaarutils.core.module.*;
+                                    import java.util.Optional;
+                                    @BazaarUtilsModule public final class Consumer { public Consumer(Optional<Svc> svc) {} }
+                                    """))
+            );
         }
     }
 
@@ -1390,12 +1409,6 @@ class BazaarUtilsModuleProcessorTest {
                 new BazaarUtilsModuleProcessor(),
                 ProcessorTestStubs.moduleStubs(),
                 extra);
-    }
-
-    private static void assertFailedWith(String expectedError, JavaFileObject... sources) {
-        Compilation compilation = compile(sources);
-        assertThat(compilation).failed();
-        assertThat(compilation).hadErrorContaining(expectedError);
     }
 
     private static String generatedDot(Compilation compilation) throws IOException {
