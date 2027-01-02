@@ -45,10 +45,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 @Tag("unit")
@@ -313,11 +309,10 @@ class ContainerActionEventPipelineTest {
     @DisplayName("handleContainerInput guards")
     class HandleContainerInputGuards {
         @Test
-        @DisplayName("ignores null player, null containerMenu, and mismatched containerId")
+        @DisplayName("ignores null player and mismatched containerId")
         void ignoresInvalidMenuState() {
             StubContainer container = StubContainer.chest(3);
             ContainerScreen screen = container.screen().playerInventory(StubContainer.stubPlayerInventory()).containerId(12).carried(ItemStack.EMPTY).build();
-            LocalPlayer nullMenuPlayer = mockPlayer(null);
             LocalPlayer livePlayer = mockPlayer(screen.getMenu());
 
             EventBus bus = new EventBus();
@@ -328,7 +323,6 @@ class ContainerActionEventPipelineTest {
             });
 
             ContainerActionDispatcher.handleContainerInput(bus, 12, 0, 0, ContainerInput.PICKUP, null);
-            ContainerActionDispatcher.handleContainerInput(bus, 12, 0, 0, ContainerInput.PICKUP, nullMenuPlayer);
             ContainerActionDispatcher.handleContainerInput(bus, 99, 0, 0, ContainerInput.PICKUP, livePlayer);
 
             assertTrue(posts.isEmpty());
@@ -397,7 +391,7 @@ class ContainerActionEventPipelineTest {
         }
 
         @Test
-        @DisplayName("falls back to MultiPlayerGameMode#handleContainerInput when screen differs or gui is null")
+        @DisplayName("falls back to MultiPlayerGameMode#handleContainerInput when screen is missing or differs")
         void fallsBackToGameModeWhenScreenMissingOrDifferent() {
             StubContainer container = StubContainer.chest(3);
             ChestMenu menu = container.screen().playerInventory(StubContainer.stubPlayerInventory()).containerId(11).carried(ItemStack.EMPTY).build().getMenu();
@@ -418,7 +412,10 @@ class ContainerActionEventPipelineTest {
 
             ContainerActionDispatcher.dispatchProgrammatic(11, 4, ContainerAction.RIGHT);
 
-            MinecraftClientReflection.setClientGui(client, null);
+            AbstractContainerScreen<?> otherScreen = mock(AbstractContainerScreen.class);
+            ChestMenu otherMenu = StubContainer.chest(3).screen().playerInventory(StubContainer.stubPlayerInventory()).containerId(99).carried(ItemStack.EMPTY).build().getMenu();
+            when(otherScreen.getMenu()).thenReturn(otherMenu);
+            when(gui.screen()).thenReturn(otherScreen);
             ContainerActionDispatcher.dispatchProgrammatic(11, 4, ContainerAction.RIGHT);
 
             assertEquals(InteractionSource.PROGRAMMATIC, observedSource.get());
@@ -426,7 +423,7 @@ class ContainerActionEventPipelineTest {
         }
 
         @Test
-        @DisplayName("ignores null client, missing gameMode/player/menu, mismatched containerId, and out-of-bounds slots")
+        @DisplayName("ignores missing gameMode/player, mismatched containerId, and out-of-bounds slots")
         void ignoresInvalidClientOrSlotBounds() {
             StubContainer container = StubContainer.chest(3);
             ChestMenu menu = container.screen().playerInventory(StubContainer.stubPlayerInventory()).containerId(11).carried(ItemStack.EMPTY).build().getMenu();
@@ -437,10 +434,6 @@ class ContainerActionEventPipelineTest {
             client.player = player;
             MinecraftClientReflection.setClientGui(client, mock(Gui.class));
 
-            minecraft.detachClient();
-            ContainerActionDispatcher.dispatchProgrammatic(11, 0, ContainerAction.LEFT);
-
-            minecraft.setClient(client);
             ContainerActionDispatcher.dispatchProgrammatic(99, 0, ContainerAction.LEFT);
             ContainerActionDispatcher.dispatchProgrammatic(11, -1, ContainerAction.LEFT);
             ContainerActionDispatcher.dispatchProgrammatic(11, menu.slots.size(), ContainerAction.LEFT);

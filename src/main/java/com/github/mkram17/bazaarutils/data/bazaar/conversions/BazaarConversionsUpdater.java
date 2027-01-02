@@ -233,7 +233,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
 
         try {
             Minecraft client = Minecraft.getInstance();
-            Optional<byte[]> bundled = (client != null && client.isSameThread())
+            Optional<byte[]> bundled = client.isSameThread()
                     ? readBundledBytesOnClientThread(client)
                     : readBundledClasspathBytes();
 
@@ -269,7 +269,7 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
 
     private static void scheduleMetadataSave(String resourcesSha) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null || client.isSameThread()) {
+        if (client.isSameThread()) {
             MetadataConfig.RESOURCES_SHA = resourcesSha;
             ConfigUtil.scheduleConfigSave();
         } else {

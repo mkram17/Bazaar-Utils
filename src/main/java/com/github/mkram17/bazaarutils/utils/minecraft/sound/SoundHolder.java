@@ -41,7 +41,7 @@ public interface SoundHolder {
      */
     default Optional<Identifier> resolveSound() {
         SoundRef ref = getSoundRef();
-        if (ref == null) return Optional.empty();
+
         return switch (ref) {
             case SoundRef.Silent ignored -> Optional.empty();
             case SoundRef.Direct(Identifier id) -> Optional.of(id);
@@ -51,6 +51,7 @@ public interface SoundHolder {
 
     private static Optional<Identifier> resolveById(@Nullable String rawId) {
         if (rawId == null || rawId.isBlank()) return Optional.empty();
+
         return Optional.of(SoundsRepo.resolveOrDefault(rawId, DEFAULT_SOUND));
     }
 }

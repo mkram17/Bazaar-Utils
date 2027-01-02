@@ -98,12 +98,13 @@ public final class SoundsRepo {
 
         boolean matches(Identifier id);
 
-        static SoundFilter parse(@Nullable String... rawFilters) {
+        static SoundFilter parse(@Nullable String @Nullable ... rawFilters) {
             if (rawFilters == null || rawFilters.length == 0) return new All();
 
             List<SoundFilter> parsed = new ArrayList<>(rawFilters.length);
             for (String raw : rawFilters) {
                 if (raw == null || raw.isBlank()) continue;
+
                 SoundFilter filter = parseSingle(raw.trim().toLowerCase(Locale.ROOT));
                 if (filter != null) {
                     parsed.add(filter);
@@ -112,6 +113,7 @@ public final class SoundsRepo {
 
             if (parsed.isEmpty()) return new All();
             if (parsed.size() == 1) return parsed.getFirst();
+
             return new AnyOf(List.copyOf(parsed));
         }
 
@@ -123,23 +125,30 @@ public final class SoundsRepo {
 
                 if (!Identifier.isValidNamespace(namespace)) {
                     LOG.warn("Unparseable @SoundTag namespace '{}', skipping", normalized);
+
                     return null;
                 }
+
                 if (path.isEmpty() || "*".equals(path)) {
                     return new Namespace(namespace);
                 }
+
                 if (!Identifier.isValidPath(path)) {
                     LOG.warn("Unparseable @SoundTag path '{}', skipping", normalized);
+
                     return null;
                 }
+
                 return new NamespacedPrefix(namespace, path);
             }
 
             String path = trimTrailingDot(normalized);
             if (path.isEmpty() || !Identifier.isValidPath(path)) {
                 LOG.warn("Unparseable @SoundTag value '{}', skipping", normalized);
+
                 return null;
             }
+
             return new Prefix(path);
         }
 
@@ -148,6 +157,7 @@ public final class SoundsRepo {
             while (end > 0 && path.charAt(end - 1) == '.') {
                 end--;
             }
+
             return path.substring(0, end);
         }
 
@@ -162,7 +172,7 @@ public final class SoundsRepo {
     }
 
     /** Available sounds matching raw {@code @SoundTag} filter strings. */
-    public static List<SoundEntry> getEntries(@Nullable String... rawFilters) {
+    public static List<SoundEntry> getEntries(@Nullable String @Nullable ... rawFilters) {
         return getEntries(SoundFilter.parse(rawFilters));
     }
 
@@ -227,12 +237,12 @@ public final class SoundsRepo {
 
     private static Snapshot snapshot() {
         Minecraft client = Minecraft.getInstance();
-        SoundManager soundManager = client != null ? client.getSoundManager() : null;
-        Collection<Identifier> available = soundManager != null ? soundManager.getAvailableSounds() : null;
+        SoundManager soundManager = client.getSoundManager();
+        Collection<Identifier> available = soundManager.getAvailableSounds();
         Language currentLanguage = Language.getInstance();
 
         Snapshot current = cachedSnapshot;
-        if (available != null && !available.isEmpty()) {
+        if (!available.isEmpty()) {
             if (current != null
                     && current.fromSoundManager()
                     && current.soundManager() == soundManager
@@ -252,23 +262,25 @@ public final class SoundsRepo {
 
         Snapshot fallback = buildFromRegistry();
         cachedSnapshot = fallback;
+
         return fallback;
     }
 
     private static Snapshot buildFromSoundManager(SoundManager soundManager, Collection<Identifier> available, Language language) {
         List<SoundEntry> entries = available.stream()
-                .filter(id -> !SoundManager.EMPTY_SOUND_LOCATION.equals(id)
-                        && !SoundManager.INTENTIONALLY_EMPTY_SOUND_LOCATION.equals(id))
+                .filter(id -> !SoundManager.EMPTY_SOUND_LOCATION.equals(id) && !SoundManager.INTENTIONALLY_EMPTY_SOUND_LOCATION.equals(id))
                 .sorted(Comparator.comparing(Identifier::toString))
                 .map(id -> {
                     WeighedSoundEvents weighed = soundManager.getSoundEvent(id);
                     Component subtitle = weighed != null ? weighed.getSubtitle() : null;
+
                     return SoundEntry.of(id, subtitle);
                 })
                 .toList();
 
         Identifier sampleId = entries.isEmpty() ? null : entries.getFirst().id();
         WeighedSoundEvents sampleEvents = sampleId != null ? soundManager.getSoundEvent(sampleId) : null;
+
         return new Snapshot(soundManager, available.size(), sampleId, sampleEvents, language, true, entries, indexById(entries));
     }
 
@@ -283,9 +295,11 @@ public final class SoundsRepo {
 
     private static Map<Identifier, SoundEntry> indexById(List<SoundEntry> entries) {
         Map<Identifier, SoundEntry> map = new LinkedHashMap<>(entries.size());
+
         for (SoundEntry entry : entries) {
             map.put(entry.id(), entry);
         }
+
         return Map.copyOf(map);
     }
 }

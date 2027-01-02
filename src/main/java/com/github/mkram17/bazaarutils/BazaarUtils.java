@@ -23,11 +23,11 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
 import com.teamresourceful.resourcefulconfig.api.loader.Configurator;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
 import net.fabricmc.api.ClientModInitializer;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.repolib.api.RepoAPI;
 import tech.thatgravyboat.skyblockapi.api.SkyBlockAPI;
 import tech.thatgravyboat.skyblockapi.api.events.base.EventBus;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
-import org.jspecify.annotations.NullMarked;
 
 import java.time.Instant;
 import java.util.Map;
@@ -82,7 +82,7 @@ public class BazaarUtils implements ClientModInitializer {
             String sbapiVersion = FabricEnvironment.getMod("skyblock-api").versionString();
 
             String playerName = McPlayer.INSTANCE.getName();
-            if (playerName == null || playerName.isBlank()) playerName = "<none>";
+            if (playerName.isBlank()) playerName = "<none>";
             String profileName = ProfileKey.current().map(ProfileKey::profileName).orElse("<none>");
 
             String conversionsSummary = BazaarConversions.isLoaded()

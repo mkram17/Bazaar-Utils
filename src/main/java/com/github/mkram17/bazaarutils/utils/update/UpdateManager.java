@@ -23,6 +23,8 @@ import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.update.install.UpdateInstaller;
 import com.github.mkram17.bazaarutils.utils.update.source.UpdateHttpClient;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import net.fabricmc.loader.api.SemanticVersion;
@@ -34,8 +36,6 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
@@ -237,19 +237,26 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         }
 
         return checkForUpdatesInternal(false, false, false).thenCompose(checkOutcome -> {
-            if (checkOutcome instanceof CheckOutcome.Available available) {
-                return installRelease(available.release(), true);
+            if (checkOutcome instanceof CheckOutcome.Available(var release)) {
+                return installRelease(release, true);
             }
+
             if (checkOutcome instanceof CheckOutcome.UpToDate) {
                 PlayerChat.info("Bazaar Utils is already up to date.");
+
                 return CompletableFuture.completedFuture(new InstallOutcome.Failed("Already up to date"));
             }
-            if (checkOutcome instanceof CheckOutcome.Skipped skipped) {
-                PlayerChat.info(skipped.reason());
-                return CompletableFuture.completedFuture(new InstallOutcome.Failed(skipped.reason()));
+
+            if (checkOutcome instanceof CheckOutcome.Skipped(var reason)) {
+                PlayerChat.info(reason);
+
+                return CompletableFuture.completedFuture(new InstallOutcome.Failed(reason));
             }
+
             CheckOutcome.Failed failed = (CheckOutcome.Failed) checkOutcome;
+
             PlayerChat.warn("Could not check for updates: " + failed.reason());
+
             return CompletableFuture.completedFuture(new InstallOutcome.Failed(failed.reason()));
         });
     }
@@ -263,11 +270,14 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     public static DebugDumpEntry debugDump(UpdateManager manager) {
         return DebugDumpEntry.live(TOPIC, dump -> {
             VersionSupport.Installation install = manager.installation();
+
             UpdateChannel channelOverride = Debug.CHANNEL_OVERRIDE.get();
             UpdateRelease.SourceId sourceOverride = Debug.SOURCE_OVERRIDE.get();
+
             String sourcesText = manager.sources().stream()
                     .map(source -> source.id().describe())
                     .collect(Collectors.joining(" -> "));
+
             if (sourcesText.isEmpty()) sourcesText = "none";
             if (sourceOverride != null) {
                 sourcesText += " (override=" + sourceOverride.describe() + ")";
@@ -301,16 +311,20 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     ) {
         VersionSupport.Installation install = installationSupplier.get();
         UpdateChannel channel = configuredChannel();
+
         boolean forceOutdated = Debug.ALWAYS_OUTDATED.get();
 
         List<UpdateReleaseSource> orderedSources = selectSources();
         if (orderedSources.isEmpty()) {
             String reason = "No update sources configured";
             state.set(new State.Failed(reason, clock.instant()));
+
             if (manual) {
                 PlayerChat.warn(reason);
             }
+
             promise.complete(new CheckOutcome.Failed(reason));
+
             return;
         }
 
@@ -355,12 +369,14 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                                     if (installError != null) {
                                         LOG.warn("Auto-install failed for {}", candidate.describe(), installError);
                                     }
+
                                     promise.complete(new CheckOutcome.Available(candidate));
                                 });
                     } else {
                         if (announceAvailable) {
                             deliverOrQueue(manual, buildAvailableNotice(candidate, null));
                         }
+
                         promise.complete(new CheckOutcome.Available(candidate));
                     }
                 });
@@ -456,28 +472,32 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         switch (outcome) {
             case InstallOutcome.Staged staged -> {
                 state.set(new State.Staged(staged.release(), staged.targetJar(), now));
+
                 deliverOrQueue(manual, buildStagedNotice(staged.release()));
             }
-            case InstallOutcome.AlreadyStaged already -> {
-                deliverOrQueue(manual, buildStagedNotice(already.release()));
-            }
+            case InstallOutcome.AlreadyStaged already -> deliverOrQueue(manual, buildStagedNotice(already.release()));
             case InstallOutcome.DryRunVerified verified -> {
                 state.set(new State.Available(verified.release(), now));
+
                 deliverOrQueue(manual, Component.literal(
                         "Dry-run verified " + verified.verifiedVersion() + " (no JAR swap scheduled)."
                 ).withStyle(ChatFormatting.GREEN));
             }
             case InstallOutcome.NotInstallable notInstallable -> {
                 state.set(new State.Available(release, now));
+
                 deliverOrQueue(manual, buildAvailableNotice(release, "Auto-install unavailable: " + notInstallable.reason()));
             }
             case InstallOutcome.VerificationFailed failed -> {
                 state.set(new State.Available(release, now));
+
                 LOG.warn("Rejected downloaded update {}: {}", release.describe(), failed.reason());
+
                 deliverOrQueue(manual, buildAvailableNotice(release, "Verification failed: " + failed.reason()));
             }
             case InstallOutcome.Failed failed -> {
                 state.set(new State.Available(release, now));
+
                 deliverOrQueue(manual, buildAvailableNotice(release, "Install failed: " + failed.reason()));
             }
         }
@@ -491,6 +511,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     ) {
         if (index >= orderedSources.size()) {
             Throwable failure = lastError != null ? lastError : new IllegalStateException("No update sources succeeded");
+
             return CompletableFuture.failedFuture(failure);
         }
 
@@ -499,8 +520,10 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                 .thenApply(releases -> new FetchResult(source.id(), releases))
                 .exceptionallyCompose(error -> {
                     Throwable cause = unwrap(error);
+
                     LOG.warn("Update source {} failed; trying next fallback if available: {}",
                             source.id().describe(), describeThrowable(cause), cause);
+
                     return fetchWithFailover(orderedSources, index + 1, minecraftVersion, cause);
                 });
     }
@@ -521,6 +544,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         if (manual || isPlayerInWorld()) {
             sessionNoticeDelivered.set(true);
             pendingSessionNotice.set(null);
+
             PlayerChat.info(message);
         } else {
             pendingSessionNotice.set(message);
@@ -528,8 +552,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
     }
 
     private static boolean isPlayerInWorld() {
-        Minecraft client = Minecraft.getInstance();
-        return client != null && client.player != null;
+        return Minecraft.getInstance().player != null;
     }
 
     private static Component buildAvailableNotice(
@@ -581,16 +604,19 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     private static Throwable unwrap(Throwable throwable) {
         Throwable current = throwable;
+
         while (current.getCause() != null
                 && (current instanceof CompletionException
                 || current instanceof ExecutionException)) {
             current = current.getCause();
         }
+
         return current;
     }
 
     private static String describeThrowable(Throwable throwable) {
         String message = throwable.getMessage();
+
         return (message != null && !message.isBlank()) ? message : throwable.getClass().getSimpleName();
     }
 

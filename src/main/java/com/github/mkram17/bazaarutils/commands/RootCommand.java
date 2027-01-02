@@ -58,13 +58,13 @@ public final class RootCommand implements OnModuleInit {
 
         return literal.executes(context -> {
             ConfigUtil.openGUI();
+
             return 1;
         });
     }
 
     public static void refreshCommands() {
         Minecraft client = Minecraft.getInstance();
-        if (client == null) return;
 
         client.execute(() -> {
             if (client.getConnection() == null) return;

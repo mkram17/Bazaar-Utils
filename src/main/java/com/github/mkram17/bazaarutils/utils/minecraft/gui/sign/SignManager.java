@@ -16,11 +16,11 @@ import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -42,8 +42,7 @@ import java.util.function.Consumer;
 public final class SignManager {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(SignManager.class);
 
-    private static final ErrorSource.Scope ERRORS =
-            ErrorSource.scopeIds("gui/sign", DebugDumpTopic.id("screen/history"));
+    private static final ErrorSource.Scope ERRORS = ErrorSource.scopeIds("gui/sign", DebugDumpTopic.id("screen/history"));
 
     /**
      * Backstop TTL if the player closes the triggering container ({@code next == null}) without
@@ -75,8 +74,10 @@ public final class SignManager {
         if (current == null) return Optional.empty();
         if (current.isExpired()) {
             PENDING.compareAndSet(current, null);
+
             return Optional.empty();
         }
+
         return Optional.of(current.expectedLayout());
     }
 
@@ -118,15 +119,10 @@ public final class SignManager {
     public static void closeSign(SignEditScreen sign) {
         try {
             Minecraft client = Minecraft.getInstance();
-            if (client == null) {
-                LOG.warn("Error closing sign: client unavailable");
-
-                return;
-            }
 
             LOG.debug("Scheduling close for sign {}", ScreenContext.idOf(sign));
             client.schedule(() -> {
-                if (client.gui != null && client.gui.screen() == sign) {
+                if (client.gui.screen() == sign) {
                     sign.onClose();
                 }
             });
@@ -142,7 +138,7 @@ public final class SignManager {
 
     // ── Event Lifecycle ───────────────────────────────────────────────────────
 
-    @Subscription(priority = Priority.NORMAL)
+    @Subscription
     private void onScreenChange(ScreenChangeEvent.Pre event) {
         Screen next = event.getNewScreen();
         if (next != null && !(next instanceof SignEditScreen)) {

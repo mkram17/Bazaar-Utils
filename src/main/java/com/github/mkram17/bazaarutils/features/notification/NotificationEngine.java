@@ -182,7 +182,7 @@ public final class NotificationEngine implements OnModuleInit, OnClientStopping 
 
         private static void runOnClientThread(Runnable action) {
             Minecraft client = Minecraft.getInstance();
-            if (client == null || client.isSameThread()) {
+            if (client.isSameThread()) {
                 action.run();
             } else {
                 client.execute(action);

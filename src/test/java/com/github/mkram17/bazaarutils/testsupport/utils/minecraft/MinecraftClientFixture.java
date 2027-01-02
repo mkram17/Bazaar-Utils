@@ -40,7 +40,6 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
 
     private @Nullable MockedStatic<Minecraft> minecraftMock;
     private @Nullable Minecraft clientMock;
-    private @Nullable Minecraft activeClient;
     private @Nullable GameProfile gameProfile;
     private @NotNull Supplier<UUID> profileIdSupplier = () -> DEFAULT_UUID;
     private @NotNull Supplier<String> profileNameSupplier = () -> DEFAULT_PLAYER_NAME;
@@ -72,6 +71,9 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
         Mockito.lenient().when(profile.name()).thenAnswer(ignored -> profileNameSupplier.get());
 
         Minecraft client = Mockito.mock(Minecraft.class);
+        SoundManager defaultSoundManager = Mockito.mock(SoundManager.class);
+        Mockito.lenient().when(defaultSoundManager.getAvailableSounds()).thenReturn(List.of());
+        Mockito.lenient().when(client.getSoundManager()).thenReturn(defaultSoundManager);
         Mockito.lenient().when(client.getGameProfile()).thenReturn(profile);
         Mockito.lenient().when(client.isSameThread()).thenAnswer(ignored -> sameThread);
         Mockito.lenient().when(client.isWindowActive()).thenAnswer(ignored -> windowActive);
@@ -85,10 +87,9 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
                 Mockito.withSettings().strictness(Strictness.LENIENT));
         this.gameProfile = profile;
         this.clientMock = client;
-        this.activeClient = client;
         this.minecraftMock = mock;
         try {
-            mock.when(Minecraft::getInstance).thenAnswer(ignored -> activeClient);
+            mock.when(Minecraft::getInstance).thenReturn(client);
         } catch (Throwable failure) {
             close();
             throw failure;
@@ -106,15 +107,6 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
         return clientMock;
     }
 
-    public @NotNull MinecraftClientFixture setClient(@Nullable Minecraft client) {
-        this.activeClient = client;
-        return this;
-    }
-
-    public @NotNull MinecraftClientFixture detachClient() {
-        this.activeClient = null;
-        return this;
-    }
 
     public @NotNull MinecraftClientFixture setSameThread(boolean sameThread) {
         this.sameThread = sameThread;
@@ -231,7 +223,6 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
         MockedStatic<Minecraft> activeMock = minecraftMock;
         minecraftMock = null;
         clientMock = null;
-        activeClient = null;
         gameProfile = null;
         resetState();
         FixtureCleanup.closeSafely(activeMock);

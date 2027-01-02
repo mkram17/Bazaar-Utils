@@ -6,7 +6,6 @@ import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.Bazaar
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.ProductInfoFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
-import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import net.minecraft.client.gui.screens.Screen;
@@ -118,7 +117,7 @@ class BazaarInventoryLookupTest {
         }
 
         @Test
-        @DisplayName("returns empty when product absent, screen is not ContainerScreen, player is null, or client is null")
+        @DisplayName("returns empty when product absent, screen is not ContainerScreen, or player is null")
         void returnsEmptyForMissingContext() {
             StubContainer container = StubContainer.chest(3);
             screenFixture.setCurrentScreen(container.asContainerScreen(playerInventory), BazaarScreenType.MAIN_PAGE);
@@ -131,12 +130,6 @@ class BazaarInventoryLookupTest {
             screenFixture.setCurrentScreen(container.asContainerScreen(playerInventory), BazaarScreenType.MAIN_PAGE);
             profileSession.setLocalPlayer(null);
             assertTrue(BazaarInventoryLookup.findScreenSlotByProductId("MITHRIL").isEmpty());
-
-            profileSession.close();
-            try (MinecraftClientFixture minecraft = new MinecraftClientFixture()) {
-                minecraft.detachClient();
-                assertTrue(BazaarInventoryLookup.findScreenSlotByProductId("MITHRIL").isEmpty());
-            }
         }
     }
 

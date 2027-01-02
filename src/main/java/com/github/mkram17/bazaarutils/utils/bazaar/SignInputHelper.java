@@ -33,7 +33,6 @@ import tech.thatgravyboat.skyblockapi.api.profile.currency.CurrencyAPI;
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -156,7 +155,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
             this.state = state;
         }
 
-        public @Nullable Optional<ResolvedInput> get() {
+        public Optional<ResolvedInput> get() {
             if (resolved == null) resolved = resolveInput(state).orElse(null);
 
             return Optional.ofNullable(resolved);
@@ -186,14 +185,12 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
 
             double purse = CurrencyAPI.INSTANCE.getPurse();
 
-            Optional<Inventory> playerInventory = Optional.ofNullable(Minecraft.getInstance())
-                    .flatMap(client -> Optional.ofNullable(client.player))
-                    .map(LocalPlayer::getInventory);
-
-            if (playerInventory.isEmpty()) return Optional.empty();
+            Minecraft client = Minecraft.getInstance();
+            LocalPlayer player = client.player;
+            if (player == null) return Optional.empty();
 
             return Optional.of(new TransactionState(
-                    purse, productInfo.get(), productItem.get(), inputSign.get(), playerInventory.get(), context));
+                    purse, productInfo.get(), productItem.get(), inputSign.get(), player.getInventory(), context));
         }
 
         @Override

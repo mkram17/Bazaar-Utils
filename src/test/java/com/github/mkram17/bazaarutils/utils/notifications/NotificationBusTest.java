@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.notifications;
 
 import com.github.mkram17.bazaarutils.features.notification.order.OrderNotificationTopic;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerControllerFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
@@ -29,6 +30,9 @@ class NotificationBusTest {
             .batchKey("subject-key")
             .label("test-subject")
             .build();
+
+    @RegisterExtension
+    final MinecraftClientFixture minecraft = MinecraftClientFixture.extension();
 
     @RegisterExtension
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();

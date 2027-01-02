@@ -5,9 +5,9 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import net.minecraft.client.Minecraft;
+import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 
 import java.util.Arrays;
 import java.util.List;
@@ -137,23 +137,17 @@ public sealed interface NotificationCondition<P extends BusPayload> extends Desc
     }
 
     static <P extends BusPayload> NotificationCondition<P> windowUnfocused() {
-        return of("WindowUnfocused", () -> {
-            Minecraft client = Minecraft.getInstance();
-            return client != null && !client.isWindowActive();
-        });
+        return of("WindowUnfocused", () -> !Minecraft.getInstance().isWindowActive());
     }
 
     static <P extends BusPayload> NotificationCondition<P> guiReady() {
-        return of("GuiReady", () -> {
-            Minecraft client = Minecraft.getInstance();
-            return client != null && client.gui != null;
-        });
+        return of("GuiReady", () -> Minecraft.getInstance().gui != null);
     }
 
     static <P extends BusPayload> NotificationCondition<P> playerPresent() {
         return of("PlayerPresent", () -> {
             Minecraft client = Minecraft.getInstance();
-            return client != null && client.player != null && client.level != null;
+            return client.player != null && client.level != null;
         });
     }
 
@@ -167,15 +161,18 @@ public sealed interface NotificationCondition<P extends BusPayload> extends Desc
 
     static <P extends BusPayload> NotificationCondition<P> notOnScreen(ScreenType... blocked) {
         ScreenType[] copy = blocked.clone();
+
         String label = "NotOnScreen(" + Arrays.stream(copy)
                 .map(ScreenType::name)
                 .collect(Collectors.joining(",")) + ")";
+
         return of(label, () -> ScreenManager.getInstance().current()
                 .flatMap(ScreenContext::type)
                 .map(active -> {
                     for (ScreenType b : copy) {
                         if (b.includes(active)) return false;
                     }
+
                     return true;
                 })
                 .orElse(true));

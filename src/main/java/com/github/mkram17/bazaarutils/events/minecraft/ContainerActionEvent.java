@@ -129,10 +129,12 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
             if (menuSlotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE) {
                 return null;
             }
+
             AbstractContainerMenu menu = screen.getMenu();
-            if (menu == null || menuSlotId < 0 || menuSlotId >= menu.slots.size()) {
+            if (menuSlotId < 0 || menuSlotId >= menu.slots.size()) {
                 return null;
             }
+
             return menu.getSlot(menuSlotId);
         }
     }

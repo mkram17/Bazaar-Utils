@@ -31,17 +31,17 @@ public final class PlayerController {
     private static final int MAX_RETRY_ATTEMPTS = 5;
     private static final int RETRY_DELAY_TICKS = 20;
     private static final float DEFAULT_PITCH = 1.0f;
+
     private static final Duration SOUND_DROP_LOG_INTERVAL = Duration.ofSeconds(30);
 
     private PlayerController() {}
 
     public static void runCommand(String command) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null) return;
 
         String normalized = command.startsWith("/") ? command.substring(1) : command;
         client.execute(() -> {
-            if (client.player != null && client.player.connection != null) {
+            if (client.player != null) {
                 client.player.connection.sendCommand(normalized);
             }
         });
@@ -49,17 +49,15 @@ public final class PlayerController {
 
     public static void showToast(ToastHolder holder) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null) return;
 
         Runnable dispatch = () -> {
             if (!holder.isDeliverable()) return;
-            if (client.gui == null) return;
             ToastManager toastManager = client.gui.toastManager();
-            if (toastManager == null) return;
 
             Object token = extractToken(holder);
             if (token == null) {
                 toastManager.addToast(new ToastBanner(holder));
+
                 return;
             }
 
@@ -90,12 +88,9 @@ public final class PlayerController {
     public static void dismissToast(Object token) {
         if (token == Toast.NO_TOKEN) return;
         Minecraft client = Minecraft.getInstance();
-        if (client == null) return;
 
         Runnable dismiss = () -> {
-            if (client.gui == null) return;
             ToastManager toastManager = client.gui.toastManager();
-            if (toastManager == null) return;
 
             ToastBanner existing = toastManager.getToast(ToastBanner.class, token);
             if (existing != null) {
@@ -112,22 +107,24 @@ public final class PlayerController {
 
     public static boolean isToastActive(Object token) {
         if (token == Toast.NO_TOKEN) return false;
+
         Minecraft client = Minecraft.getInstance();
-        if (client == null || !client.isSameThread() || client.gui == null) return false;
+        if (!client.isSameThread()) return false;
+
         ToastManager toastManager = client.gui.toastManager();
-        if (toastManager == null) return false;
         ToastBanner active = toastManager.getToast(ToastBanner.class, token);
+
         return active != null && active.isActive();
     }
 
     private static @Nullable Object extractToken(ToastHolder holder) {
         Object token = holder.getToken().orElse(null);
+
         return (token == null || token == Toast.NO_TOKEN) ? null : token;
     }
 
     public static void playSound(SoundHolder holder) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null) return;
 
         client.execute(() -> holder.resolveSound().ifPresent(soundId ->
                 playSound(soundId, holder.getSoundVolume(), holder.getSoundPitch(), holder.getAudioSource())
@@ -152,6 +149,7 @@ public final class PlayerController {
 
     public static void playSound(Identifier soundId, float volume, float pitch, AudioSource source) {
         boolean requiresWorld = source != AudioSource.UI;
+
         playSoundWithRetry(
                 requiresWorld ? "sound-unavailable" : "ui-sound-unavailable",
                 soundId,
@@ -176,14 +174,13 @@ public final class PlayerController {
             AudioSource source
     ) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null) return null;
-
         SoundManager soundManager = client.getSoundManager();
-        if (soundManager == null) return null;
 
         PreviewSoundInstance instance = new PreviewSoundInstance(soundId, source, volume, pitch);
+
         SoundEngine.PlayResult result = soundManager.play(instance);
         LOG.trace("Preview sound {} -> {} (source={}, volume={}, pitch={})", soundId, result, source, volume, pitch);
+
         return result == SoundEngine.PlayResult.NOT_STARTED ? null : instance;
     }
 
@@ -192,8 +189,8 @@ public final class PlayerController {
         if (instance instanceof PreviewSoundInstance preview) {
             preview.cancel();
         }
+
         Minecraft client = Minecraft.getInstance();
-        if (client == null || client.getSoundManager() == null) return;
 
         client.getSoundManager().stop(instance);
     }
@@ -201,8 +198,10 @@ public final class PlayerController {
     public static boolean isSoundActive(@Nullable SoundInstance instance) {
         if (instance == null) return false;
         if (instance instanceof PreviewSoundInstance preview && preview.isStopped()) return false;
+
         Minecraft client = Minecraft.getInstance();
-        return client != null && client.getSoundManager() != null && client.getSoundManager().isActive(instance);
+
+        return client.getSoundManager().isActive(instance);
     }
 
     private static SimpleSoundInstance createLocalInstance(
@@ -238,24 +237,27 @@ public final class PlayerController {
             int attempt
     ) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null) return;
 
         client.execute(() -> {
             SoundManager soundManager = client.getSoundManager();
-            boolean notReady = soundManager == null || (requiresWorld && (client.level == null || client.player == null));
+            boolean notReady = requiresWorld && (client.level == null || client.player == null);
 
             if (notReady) {
                 if (attempt >= MAX_RETRY_ATTEMPTS) {
                     LOG.warnThrottled(throttleKey, SOUND_DROP_LOG_INTERVAL,
                             "Dropped sound {} after {} attempts (client/world not ready)", soundId, attempt);
+
                     return;
                 }
+
                 TickScheduler.schedule(RETRY_DELAY_TICKS,
                         () -> playSoundWithRetry(throttleKey, soundId, source, volume, pitch, requiresWorld, instanceFactory, attempt + 1));
+
                 return;
             }
 
             SoundEngine.PlayResult result = soundManager.play(instanceFactory.get());
+
             LOG.trace("Sound {} -> {} (source={}, volume={}, pitch={})", soundId, result, source, volume, pitch);
         });
     }
