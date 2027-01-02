@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.module.BootstrapSummary;
+import com.google.common.collect.ImmutableList;
 import com.github.mkram17.bazaarutils.core.module.generated.BazaarUtilsBootstrapPlan;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
 import net.fabricmc.loader.api.FabricLoader;
@@ -248,7 +249,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
                      BazaarUtilsBootstrapPlan.class,
                      Mockito.withSettings().strictness(Strictness.LENIENT),
                      (mock, context) -> {
-                         Mockito.when(mock.createPhase(Mockito.any())).thenReturn(List.of());
+                         Mockito.when(mock.createPhase(Mockito.any())).thenReturn(ImmutableList.of());
                          Mockito.when(mock.summary()).thenReturn(BootstrapSummary.EMPTY);
                      })) {
             configMock.when(() -> ConfigUtil.register(Mockito.any())).thenReturn(mockConfig);

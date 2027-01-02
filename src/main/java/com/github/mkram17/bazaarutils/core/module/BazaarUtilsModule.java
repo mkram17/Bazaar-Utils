@@ -10,9 +10,10 @@ import java.lang.annotation.Target;
 /**
  * Declares a compile-time-wired Bazaar Utils module managed by {@link BazaarUtilsModuleManager}.
  *
- * <p>Dependencies are injected via the class's unique public constructor (single modules or
- * generic {@code List<T>} / {@code List<? extends T>} capability lists). Constructors must be
- * pure field assignments; runtime side effects belong in
+ * <p>Dependencies are injected via the class's unique public constructor: single bindings,
+ * generic {@code ImmutableList<T>} / {@code ImmutableSet<T>} / {@code List<T>} / {@code Set<T>}
+ * (including {@code ? extends T}), {@code ImmutableClassToInstanceMap<B>}, or {@code Optional<T>}.
+ * Constructors must be pure field assignments; runtime side effects belong in
  * {@link com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit}.
  */
 @NullMarked
