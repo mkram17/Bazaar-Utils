@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.commands.developer;
+package com.github.mkram17.bazaarutils.commands.debug.developer;
 
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IdentifierArgument;

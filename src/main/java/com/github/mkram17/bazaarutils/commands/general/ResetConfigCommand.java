@@ -1,7 +1,8 @@
-package com.github.mkram17.bazaarutils.commands;
+package com.github.mkram17.bazaarutils.commands.general;
 
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.commands.RootCommand;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import lombok.Getter;
@@ -17,8 +18,8 @@ import org.jspecify.annotations.NullMarked;
  * {@code confirm} argument, which the warning offers as a clickable.
  */
 @NullMarked
-@Command
-public final class ResetConfigCommand implements BazaarUtilsCommand {
+@RootCommand.Subcommand
+public final class ResetConfigCommand implements RootCommand.Child {
 
     private static final String CONFIRM = "confirm";
 

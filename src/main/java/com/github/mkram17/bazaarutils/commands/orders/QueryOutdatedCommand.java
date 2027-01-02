@@ -1,8 +1,5 @@
 package com.github.mkram17.bazaarutils.commands.orders;
 
-import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
-import com.github.mkram17.bazaarutils.commands.Command;
-import com.github.mkram17.bazaarutils.commands.OrdersCommands;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
@@ -25,8 +22,8 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 
 @NullMarked
-@Command(parent = OrdersCommands.class)
-public final class QueryOutdatedCommand implements BazaarUtilsCommand {
+@OrdersCommands.Subcommand
+public final class QueryOutdatedCommand implements OrdersCommands.Child {
 
     @Getter
     public final String commandName = "outdated";

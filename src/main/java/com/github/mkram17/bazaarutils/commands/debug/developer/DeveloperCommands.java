@@ -1,8 +1,11 @@
-package com.github.mkram17.bazaarutils.commands;
+package com.github.mkram17.bazaarutils.commands.debug.developer;
 
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
+import com.github.mkram17.bazaarutils.commands.RootCommand;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import lombok.Getter;
@@ -12,10 +15,25 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
 @NullMarked
-@Command
-public final class DeveloperCommands implements BazaarUtilsCommand {
+@RootCommand.Subcommand
+public final class DeveloperCommands implements RootCommand.Child {
+    private final List<Child> subcommands;
+
+    public DeveloperCommands(List<Child> subcommands) {
+        this.subcommands = List.copyOf(subcommands);
+    }
+
+    @Override
+    public List<? extends BazaarUtilsCommand> children() {
+        return subcommands;
+    }
+
 
     @Getter
     public final String commandName = "developer";
@@ -44,5 +62,18 @@ public final class DeveloperCommands implements BazaarUtilsCommand {
 
     public static boolean isEnabled() {
         return BUConfig.DEVELOPER_MODE_TOGGLE.get();
+    }
+
+    // ── Nested Types ──────────────────────────────────────────────────────
+
+    /** Subcommand mounted under {@link DeveloperCommands}. */
+    public interface Child extends BazaarUtilsCommand {}
+
+    /** Registers a {@link Child} subcommand under {@link DeveloperCommands}. */
+    @BazaarUtilsBinding(contract = Child.class)
+    @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD})
+    @Retention(RetentionPolicy.CLASS)
+    public @interface Subcommand {
+        int priority() default 0;
     }
 }

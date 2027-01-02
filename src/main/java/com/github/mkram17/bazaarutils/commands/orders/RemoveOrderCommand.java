@@ -1,9 +1,6 @@
 package com.github.mkram17.bazaarutils.commands.orders;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
-import com.github.mkram17.bazaarutils.commands.Command;
-import com.github.mkram17.bazaarutils.commands.OrdersCommands;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
@@ -23,8 +20,8 @@ import org.jspecify.annotations.NullMarked;
 import java.util.Optional;
 
 @NullMarked
-@Command(parent = OrdersCommands.class)
-public final class RemoveOrderCommand implements BazaarUtilsCommand {
+@OrdersCommands.Subcommand
+public final class RemoveOrderCommand implements OrdersCommands.Child {
 
     @Getter
     public final String commandName = "remove";

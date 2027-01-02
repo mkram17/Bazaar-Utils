@@ -1,8 +1,5 @@
 package com.github.mkram17.bazaarutils.commands.registry;
 
-import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
-import com.github.mkram17.bazaarutils.commands.Command;
-import com.github.mkram17.bazaarutils.commands.RegistryCommands;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.book.LevelReconciliation;
@@ -31,8 +28,8 @@ import java.util.Map;
 import java.util.Optional;
 
 @NullMarked
-@Command(parent = RegistryCommands.class)
-public final class QueryRegistryCommand implements BazaarUtilsCommand {
+@RegistryCommands.Subcommand
+public final class QueryRegistryCommand implements RegistryCommands.Child {
 
     @Getter
     public final String commandName = "query";

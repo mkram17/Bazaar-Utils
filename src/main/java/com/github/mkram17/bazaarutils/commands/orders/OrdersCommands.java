@@ -1,10 +1,14 @@
-package com.github.mkram17.bazaarutils.commands;
+package com.github.mkram17.bazaarutils.commands.orders;
 
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.CommandSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
+import com.github.mkram17.bazaarutils.commands.RootCommand;
+import com.github.mkram17.bazaarutils.commands.debug.developer.DeveloperCommands;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
@@ -17,10 +21,25 @@ import org.jspecify.annotations.NullMarked;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
 @NullMarked
-@Command
-public final class OrdersCommands implements BazaarUtilsCommand {
+@RootCommand.Subcommand
+public final class OrdersCommands implements RootCommand.Child {
+    private final List<Child> subcommands;
+
+    public OrdersCommands(List<Child> subcommands) {
+        this.subcommands = List.copyOf(subcommands);
+    }
+
+    @Override
+    public List<? extends BazaarUtilsCommand> children() {
+        return subcommands;
+    }
+
 
     @Getter
     public final String commandName = "orders";
@@ -80,5 +99,18 @@ public final class OrdersCommands implements BazaarUtilsCommand {
     @Override
     public boolean shouldRegister() {
         return DeveloperCommands.isEnabled();
+    }
+
+    // ── Nested Types ──────────────────────────────────────────────────────
+
+    /** Subcommand mounted under {@link OrdersCommands}. */
+    public interface Child extends BazaarUtilsCommand {}
+
+    /** Registers a {@link Child} subcommand under {@link OrdersCommands}. */
+    @BazaarUtilsBinding(contract = Child.class)
+    @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD})
+    @Retention(RetentionPolicy.CLASS)
+    public @interface Subcommand {
+        int priority() default 0;
     }
 }

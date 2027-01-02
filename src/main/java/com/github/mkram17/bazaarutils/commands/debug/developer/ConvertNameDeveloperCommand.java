@@ -1,8 +1,5 @@
-package com.github.mkram17.bazaarutils.commands.developer;
+package com.github.mkram17.bazaarutils.commands.debug.developer;
 
-import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
-import com.github.mkram17.bazaarutils.commands.Command;
-import com.github.mkram17.bazaarutils.commands.DeveloperCommands;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IterableSuggestionProvider;
@@ -20,8 +17,8 @@ import org.jspecify.annotations.NullMarked;
 import java.util.Map;
 
 @NullMarked
-@Command(parent = DeveloperCommands.class)
-public final class ConvertNameDeveloperCommand implements BazaarUtilsCommand {
+@DeveloperCommands.Subcommand
+public final class ConvertNameDeveloperCommand implements DeveloperCommands.Child {
 
     @Getter
     public final String commandName = "convertname";

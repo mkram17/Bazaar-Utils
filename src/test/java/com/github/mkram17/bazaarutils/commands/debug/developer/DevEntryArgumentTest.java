@@ -1,4 +1,4 @@
-package com.github.mkram17.bazaarutils.commands.developer;
+package com.github.mkram17.bazaarutils.commands.debug.developer;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxContext;
