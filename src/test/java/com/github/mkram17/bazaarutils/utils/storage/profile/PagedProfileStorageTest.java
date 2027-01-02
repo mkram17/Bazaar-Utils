@@ -1,6 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.storage.profile;
 
+import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
+import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.io.JsonIO;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,6 +36,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -57,9 +63,13 @@ class PagedProfileStorageTest {
 
     @Order(1)
     @RegisterExtension
-    final FabricRuntimeFixture fabricRuntime = FabricRuntimeFixture.extension();
+    final DirectWorkerExecutorFixture workerExecutor = DirectWorkerExecutorFixture.extension();
 
     @Order(2)
+    @RegisterExtension
+    final FabricRuntimeFixture fabricRuntime = FabricRuntimeFixture.extension();
+
+    @Order(3)
     @RegisterExtension
     final PlayerChatFixture playerChat = PlayerChatFixture.extension();
 
@@ -140,23 +150,11 @@ class PagedProfileStorageTest {
         }
 
         @Test
-        @DisplayName("editIfChanged and replaceIfChanged mark dirty only when state actually changes")
+        @DisplayName("replaceIfChanged marks dirty only when state actually changes")
         void conditionalMutationsOnlyPersistWhenChanged() {
             String fileName = uniqueFileName("conditional_mutations");
-            ProfileIdentity unchangedEditId = newIdentity("Apple");
-            ProfileIdentity changedEditId = newIdentity("Banana");
             ProfileIdentity unchangedReplaceId = newIdentity("Cherry");
             ProfileIdentity changedReplaceId = newIdentity("Date");
-
-            var listStorage = new PagedProfileStorage<List<String>>(
-                    0, fileName + "_list", ArrayList::new, ignoredVersion -> LIST_CODEC, LAZY_QUARANTINE);
-
-            assertFalse(listStorage.editIfChanged(unchangedEditId, entries -> false));
-            assertTrue(listStorage.editIfChanged(changedEditId, entries -> entries.add("mutated")));
-            listStorage.flushNow();
-
-            assertFalse(Files.exists(storagePath(unchangedEditId, fileName + "_list")));
-            assertTrue(Files.exists(storagePath(changedEditId, fileName + "_list")));
 
             var recordStorage = new PagedProfileStorage<>(
                     0,
@@ -167,7 +165,7 @@ class PagedProfileStorageTest {
 
             assertFalse(recordStorage.replaceIfChanged(unchangedReplaceId, current -> new CounterRecord("init", 0)));
             assertTrue(recordStorage.replaceIfChanged(changedReplaceId, current -> new CounterRecord("next", current.count() + 1)));
-            recordStorage.flushNow();
+            recordStorage.flush();
 
             assertFalse(Files.exists(storagePath(unchangedReplaceId, fileName + "_rec")));
             assertTrue(Files.exists(storagePath(changedReplaceId, fileName + "_rec")));
@@ -203,13 +201,70 @@ class PagedProfileStorageTest {
             assertEquals(new CounterRecord("from-disk", 42), all.get(persistedId));
             assertEquals(new CounterRecord("in-memory", 7), all.get(inMemoryId));
         }
+
+        @Test
+        @DisplayName("replace updates and persists unconditionally while EAGER policy warms persisted profiles on construction")
+        void replaceAndEagerWarmup() throws IOException {
+            String fileName = uniqueFileName("eager_replace");
+            ProfileIdentity persistedId = newIdentity("Warm");
+            JsonIO.writeAtomic(
+                    storagePath(persistedId, fileName),
+                    0,
+                    COUNTER_CODEC,
+                    new CounterRecord("preloaded", 7));
+
+            StoragePolicy eagerPolicy = new StoragePolicy(
+                    new RetentionPolicy.Resident(), LoadPolicy.EAGER, CorruptionPolicy.QUARANTINE);
+            var storage = new PagedProfileStorage<>(
+                    0, fileName, () -> new CounterRecord("default", 0), ignoredVersion -> COUNTER_CODEC, eagerPolicy);
+
+            assertEquals(Optional.of(new CounterRecord("preloaded", 7)), storage.peek(persistedId));
+
+            CounterRecord replaced = storage.replace(persistedId, cur -> new CounterRecord("updated", cur.count() + 1));
+            assertEquals(new CounterRecord("updated", 8), replaced);
+            storage.flush();
+            assertEquals(new CounterRecord("updated", 8),
+                    JsonIO.readAndMigrate(storagePath(persistedId, fileName), 0, ignored -> COUNTER_CODEC).value());
+        }
+
+        @Test
+        @DisplayName("peekOrPrefetch cleans up in-flight state when executor rejects prefetch")
+        void peekOrPrefetchCleansUpOnRejection() throws IOException {
+            String fileName = uniqueFileName("prefetch_reject");
+            ProfileIdentity persistedId = newIdentity("Prefetch");
+            JsonIO.writeAtomic(
+                    storagePath(persistedId, fileName),
+                    0,
+                    COUNTER_CODEC,
+                    new CounterRecord("disk", 3));
+
+            var storage = new PagedProfileStorage<>(
+                    0, fileName, () -> new CounterRecord("default", 0), ignoredVersion -> COUNTER_CODEC, LAZY_QUARANTINE);
+
+            AtomicBoolean reject = new AtomicBoolean(true);
+            ExecutorService switchable = Mockito.mock(ExecutorService.class);
+            Mockito.doAnswer(inv -> {
+                if (reject.get()) throw new RejectedExecutionException("pool closed");
+                inv.getArgument(0, Runnable.class).run();
+                return null;
+            }).when(switchable).execute(Mockito.any(Runnable.class));
+            Mockito.when(BazaarUtilsWorkerExecutor.io()).thenReturn(switchable);
+
+            assertThrows(RejectedExecutionException.class, () -> storage.peekOrPrefetch(persistedId));
+            assertEquals(Optional.empty(), storage.peek(persistedId));
+
+            // Rejection must have cleaned up the in-flight marker so a subsequent call retries and loads.
+            reject.set(false);
+            assertEquals(Optional.empty(), storage.peekOrPrefetch(persistedId));
+            assertEquals(Optional.of(new CounterRecord("disk", 3)), storage.peek(persistedId));
+        }
     }
 
     @Nested
     @DisplayName("Bounded retention eviction and global flush")
     class BoundedEvictionAndFlushing {
         @Test
-        @DisplayName("Bounded retention flushes dirty entry synchronously to disk when evicted by capacity")
+        @DisplayName("Bounded retention stages and flushes evicted dirty entry without losing state")
         void boundedRetentionFlushesDirtyEntryOnEviction() {
             String fileName = uniqueFileName("bounded_eviction");
             ProfileIdentity first = newIdentity("First");
@@ -220,13 +275,17 @@ class PagedProfileStorageTest {
             var storage = new PagedProfileStorage<>(
                     0, fileName, () -> new CounterRecord("default", 0), ignoredVersion -> COUNTER_CODEC, boundedPolicy);
 
+            workerExecutor.deferIo(true);
             storage.set(first, new CounterRecord("evicted-value", 99));
             assertFalse(Files.exists(storagePath(first, fileName)));
 
             storage.set(second, new CounterRecord("resident-value", 1));
 
-            assertTrue(Files.exists(storagePath(first, fileName)), "Evicted dirty entry must flush synchronously");
+            // Evicted dirty entry stays visible through peek() via writer.peekPending while IO is deferred.
+            assertEquals(Optional.of(new CounterRecord("evicted-value", 99)), storage.peek(first));
             assertEquals(new CounterRecord("evicted-value", 99), storage.get(first));
+            workerExecutor.runIoQueue();
+            assertTrue(Files.exists(storagePath(first, fileName)), "Evicted dirty entry must flush to disk");
         }
 
         @Test
@@ -255,7 +314,7 @@ class PagedProfileStorageTest {
     @DisplayName("Schema migration and corruption handling")
     class MigrationAndCorruptionPolicies {
         @Test
-        @DisplayName("Migrates older version on load and re-writes current schema on flushNow")
+        @DisplayName("Migrates older version on load and re-writes current schema on flush")
         void migratesOlderVersionAndPersistsOnFlush() throws IOException {
             String fileName = uniqueFileName("paged_migration");
             ProfileIdentity identity = newIdentity("Migrated");
@@ -272,7 +331,7 @@ class PagedProfileStorageTest {
 
             assertEquals(new CounterRecord("v0-tag-v1", 5), storage.get(identity));
 
-            storage.flushNow();
+            storage.flush();
             var reRead = JsonIO.readAndMigrate(path, 1, PagedProfileStorageTest::versionedCodec);
             assertFalse(reRead.migrated());
             assertEquals(new CounterRecord("v0-tag-v1", 5), reRead.value());

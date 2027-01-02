@@ -2,8 +2,8 @@ package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.BookmarkCodec;
-import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
+import com.google.common.collect.ImmutableList;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
@@ -11,24 +11,31 @@ import java.util.List;
 
 @NullMarked
 public final class BookmarksStorage {
-    public static final DataStorage<List<Bookmark>> INSTANCE = new DataStorage<>(
+    public static final DataStorage<ImmutableList<Bookmark>> INSTANCE = new DataStorage<>(
             0,
-            ArrayList::new,
+            ImmutableList::of,
             "bookmarks",
-            ignoredVersion -> CodecUtils.mutableList(BookmarkCodec.CODEC)
+            ignoredVersion -> BookmarkCodec.CODEC.listOf().xmap(ImmutableList::copyOf, List::copyOf)
     );
 
-    private BookmarksStorage() { }
+    private BookmarksStorage() {}
 
     public static void add(Bookmark bookmark) {
-        INSTANCE.edit(list -> list.add(bookmark));
+        INSTANCE.replaceIfChanged(current -> ImmutableList.<Bookmark>builderWithExpectedSize(current.size() + 1)
+                .addAll(current)
+                .add(bookmark)
+                .build());
     }
 
     public static void remove(Bookmark bookmark) {
-        INSTANCE.edit(list -> list.remove(bookmark));
+        INSTANCE.replaceIfChanged(current -> {
+            List<Bookmark> updated = new ArrayList<>(current);
+            if (!updated.remove(bookmark)) return current;
+            return ImmutableList.copyOf(updated);
+        });
     }
 
     public static void clear() {
-        INSTANCE.edit(List::clear);
+        INSTANCE.replaceIfChanged(current -> current.isEmpty() ? current : ImmutableList.of());
     }
 }

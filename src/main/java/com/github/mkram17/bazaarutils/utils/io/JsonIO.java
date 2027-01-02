@@ -16,6 +16,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -73,6 +77,7 @@ public final class JsonIO implements FileIO {
     public static <T> String encodePretty(Codec<T> codec, T value) {
         JsonElement encoded = codec.encodeStart(JsonOps.INSTANCE, value)
                 .getOrThrow(message -> new IllegalStateException("Failed to encode JSON: " + message));
+
         return toPrettyJson(encoded);
     }
 
@@ -137,6 +142,28 @@ public final class JsonIO implements FileIO {
     }
 
     /**
+     * Encodes {@code value} into the versioned JSON envelope and renders pretty-printed JSON.
+     * Returns empty and logs a warning if encoding fails.
+     */
+    public static <T> Optional<String> encodeVersionedPretty(
+            int version,
+            Codec<T> codec,
+            T value) {
+        var encoded = codec.encodeStart(JsonOps.INSTANCE, value);
+        if (encoded.error().isPresent()) {
+            LOG.warn("Failed to encode versioned JSON (v{}): {}", version, encoded.error().get().message());
+
+            return Optional.empty();
+        }
+
+        JsonObject root = new JsonObject();
+        root.addProperty(VERSION_KEY, version);
+        root.add(DATA_KEY, encoded.result().orElseThrow());
+
+        return Optional.of(toPrettyJson(root));
+    }
+
+    /**
      * Encodes {@code value} at {@code version} into a sibling temp file and atomically
      * moves it into place at {@code path} via {@link FileIO#writeStringAtomic(Path, String)}.
      */
@@ -145,14 +172,39 @@ public final class JsonIO implements FileIO {
             int version,
             Codec<T> codec,
             T value) throws IOException {
-        JsonElement encoded = codec.encodeStart(JsonOps.INSTANCE, value)
-                .getOrThrow(err -> new IllegalStateException(
-                        "Failed to encode " + path.getFileName() + " at v" + version + ": " + err));
+        String pretty = encodeVersionedPretty(version, codec, value)
+                .orElseThrow(() -> new IllegalStateException("Failed to encode " + path.getFileName() + " at v" + version));
 
-        JsonObject root = new JsonObject();
-        root.addProperty(VERSION_KEY, version);
-        root.add(DATA_KEY, encoded);
+        FileIO.writeStringAtomic(path, pretty);
+    }
 
-        FileIO.writeStringAtomic(path, toPrettyJson(root));
+    /** Creates a versioned pretty-JSON {@link AsyncWriter} backed by {@link #INSTANCE}. */
+    public static <T> AsyncWriter<T> asyncVersionedWriter(
+            int version,
+            Codec<T> codec,
+            Consumer<Path> onWriteSuccess,
+            BiConsumer<Path, Exception> onWriteFailure
+    ) {
+        return INSTANCE.asyncWriter(
+                value -> encodeVersionedPretty(version, codec, value),
+                onWriteSuccess,
+                onWriteFailure
+        );
+    }
+
+    /** Creates a versioned pretty-JSON {@link AsyncWriter} with a custom debounce backed by {@link #INSTANCE}. */
+    public static <T> AsyncWriter<T> asyncVersionedWriter(
+            int version,
+            Codec<T> codec,
+            Duration debounce,
+            Consumer<Path> onWriteSuccess,
+            BiConsumer<Path, Exception> onWriteFailure
+    ) {
+        return INSTANCE.asyncWriter(
+                value -> encodeVersionedPretty(version, codec, value),
+                debounce,
+                onWriteSuccess,
+                onWriteFailure
+        );
     }
 }

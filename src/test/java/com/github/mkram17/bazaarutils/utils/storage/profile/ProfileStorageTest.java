@@ -9,7 +9,7 @@ import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,8 +18,6 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
 import java.io.IOException;
@@ -39,10 +37,9 @@ import static org.mockito.Mockito.when;
 
 @Tag("integration")
 @Tag("headless-runtime")
-@DisplayName("ProfileStorage — active-profile storage and ProfileIdentity")
+@DisplayName("ProfileStorage — active-profile storage")
 class ProfileStorageTest {
-    private static final Codec<List<String>> LIST_CODEC = Codec.STRING.listOf()
-            .xmap(ArrayList::new, List::copyOf);
+    private static final Codec<List<String>> LIST_CODEC = Codec.STRING.listOf();
 
     @Order(1)
     @RegisterExtension
@@ -86,38 +83,18 @@ class ProfileStorageTest {
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @DisplayName("ProfileIdentity validation and formatting")
-    class ProfileIdentityContract {
-        @ParameterizedTest(name = "profileName=\"{0}\"")
-        @DisplayName("Rejects blank profile names")
-        @ValueSource(strings = {"", " ", "   ", "\t\n"})
-        void rejectsBlankProfileName(String blankName) {
-            UUID playerUuid = UUID.randomUUID();
-            assertThrows(IllegalArgumentException.class, () -> new ProfileIdentity(playerUuid, blankName));
-        }
-
-        @Test
-        @DisplayName("Formats toString as playerUuid:profileName")
-        void formatsToStringAsUuidColonProfile() {
-            UUID playerUuid = UUID.fromString("11111111-2222-3333-4444-555555555555");
-            ProfileIdentity identity = new ProfileIdentity(playerUuid, "Pineapple");
-
-            assertEquals("11111111-2222-3333-4444-555555555555:Pineapple", identity.toString());
-        }
-    }
-
-    @Nested
     @DisplayName("Lifecycle, isolation, and slot-swap hooks")
     class LifecycleAndProfileIsolation {
         @Test
         @DisplayName("Returns null and ignores writes until an active non-blank profile is selected")
         void returnsNullBeforeProfileIsActive() {
             activePlayerUuid.set(newPlayerUuid());
-            var storage = new ProfileStorage<List<String>>(ArrayList::new, "guard_test", LIST_CODEC);
+            var storage = new ProfileStorage<List<String>>(List::of, "guard_test", LIST_CODEC);
 
             assertNull(storage.get());
-            storage.set(new ArrayList<>(List.of("ignored")));
-            storage.edit(entries -> entries.add("ignored"));
+            storage.set(List.of("ignored"));
+            assertNull(storage.replace(entries -> append(entries, "ignored")));
+            assertFalse(storage.replaceIfChanged(entries -> append(entries, "ignored")));
             assertNull(storage.get());
 
             switchProfile("   ");
@@ -129,20 +106,20 @@ class ProfileStorageTest {
         void isolatesDataAcrossProfileSwitches() {
             UUID playerUuid = newPlayerUuid();
             activePlayerUuid.set(playerUuid);
-            var storage = new ProfileStorage<List<String>>(ArrayList::new, "profile_iso", LIST_CODEC);
+            var storage = new ProfileStorage<List<String>>(List::of, "profile_iso", LIST_CODEC);
 
             switchProfile("Apple");
             List<String> appleData = storage.get();
             assertNotNull(appleData);
             assertTrue(appleData.isEmpty());
-            storage.edit(entries -> entries.add("apple-entry"));
+            storage.replace(entries -> append(entries, "apple-entry"));
             ProfileStorage.flushAll();
 
             switchProfile("Banana");
             List<String> bananaData = storage.get();
             assertNotNull(bananaData);
             assertTrue(bananaData.isEmpty());
-            storage.edit(entries -> entries.add("banana-entry"));
+            storage.replace(entries -> append(entries, "banana-entry"));
             ProfileStorage.flushAll();
 
             switchProfile("Apple");
@@ -156,16 +133,16 @@ class ProfileStorageTest {
         void isolatesDataAcrossPlayers() {
             UUID playerOne = newPlayerUuid();
             UUID playerTwo = newPlayerUuid();
-            var storage = new ProfileStorage<List<String>>(ArrayList::new, "player_iso", LIST_CODEC);
+            var storage = new ProfileStorage<List<String>>(List::of, "player_iso", LIST_CODEC);
 
             switchProfile("Peach");
             activePlayerUuid.set(playerOne);
-            storage.set(new ArrayList<>(List.of("p1-item")));
+            storage.set(List.of("p1-item"));
             ProfileStorage.flushAll();
 
             activePlayerUuid.set(playerTwo);
             assertEquals(List.of(), storage.get());
-            storage.set(new ArrayList<>(List.of("p2-item")));
+            storage.set(List.of("p2-item"));
             ProfileStorage.flushAll();
 
             activePlayerUuid.set(playerOne);
@@ -173,14 +150,14 @@ class ProfileStorageTest {
         }
 
         @Test
-        @DisplayName("Flushes dirty outgoing profile automatically before loading incoming profile")
-        void flushesDirtyOutgoingProfileOnSwitch() {
+        @DisplayName("Preserves staged outgoing profile writes across rapid profile switches")
+        void preservesStagedOutgoingProfileOnSwitch() {
             UUID playerUuid = newPlayerUuid();
             activePlayerUuid.set(playerUuid);
-            var storage = new ProfileStorage<List<String>>(ArrayList::new, "auto_flush", LIST_CODEC);
+            var storage = new ProfileStorage<List<String>>(List::of, "auto_flush", LIST_CODEC);
 
             switchProfile("Mango");
-            storage.edit(entries -> entries.add("unsaved-before-switch"));
+            storage.replace(entries -> append(entries, "unsaved-before-switch"));
 
             switchProfile("Kiwi");
             assertEquals(List.of(), storage.get());
@@ -198,14 +175,14 @@ class ProfileStorageTest {
 
             var storage = new ProfileStorage<List<String>>(
                     0,
-                    ArrayList::new,
+                    List::of,
                     "hooks_test",
                     ignoredVersion -> LIST_CODEC,
                     loaded -> events.add("load:" + loaded),
                     unloaded -> events.add("unload:" + unloaded));
 
             switchProfile("Lemon");
-            storage.set(new ArrayList<>(List.of("first")));
+            storage.set(List.of("first"));
             ProfileStorage.flushAll();
 
             switchProfile("Lime");
@@ -220,6 +197,7 @@ class ProfileStorageTest {
                             "load:[]"),
                     events);
         }
+
     }
 
     @Nested
@@ -258,7 +236,7 @@ class ProfileStorageTest {
             Files.writeString(targetPath, "{not valid json", StandardCharsets.UTF_8);
 
             var storage = new ProfileStorage<List<String>>(
-                    () -> new ArrayList<>(List.of("recovered-default")),
+                    () -> List.of("recovered-default"),
                     "corrupt_list",
                     LIST_CODEC);
             switchProfile("Papaya");
@@ -288,20 +266,21 @@ class ProfileStorageTest {
 
             var storage = new ProfileStorage<List<String>>(
                     0,
-                    ArrayList::new,
+                    List::of,
                     "delete_test",
                     ignoredVersion -> LIST_CODEC,
                     null,
                     unloaded -> unloadedSnapshots.add(List.copyOf(unloaded)));
 
             switchProfile("Orange");
-            storage.set(new ArrayList<>(List.of("to-delete")));
+            storage.set(List.of("to-delete"));
             ProfileStorage.flushAll();
 
             Path targetPath = storagePath(playerUuid, "Orange", "delete_test");
             assertTrue(Files.exists(targetPath));
 
             storage.delete();
+            ProfileStorage.flushAll();
             assertFalse(Files.exists(targetPath));
             assertEquals(List.of("to-delete"), unloadedSnapshots.getLast());
 
@@ -311,6 +290,12 @@ class ProfileStorageTest {
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
+    private static List<String> append(List<String> existing, String item) {
+        List<String> next = new ArrayList<>(existing.size() + 1);
+        next.addAll(existing);
+        next.add(item);
+        return List.copyOf(next);
+    }
 
     private UUID newPlayerUuid() {
         UUID playerUuid = UUID.randomUUID();

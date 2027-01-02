@@ -2,16 +2,24 @@ package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
-import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
+import com.google.common.collect.ImmutableList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -20,8 +28,8 @@ import java.util.stream.Collectors;
  * Per-profile persistent storage for the player's tracked Bazaar orders.
  *
  * <p>Every write goes through {@link #apply}: it runs a {@link StorageOp} against a
- * mutable copy of the current list, strips terminal orders (cancelled or claimed) before
- * persisting, and bumps {@link #version()} so read-through views can detect changes.
+ * mutable working copy of the current immutable list, strips terminal orders (cancelled or
+ * claimed), and commits an {@link ImmutableList} via {@link PagedProfileStorage#replaceIfChanged}.
  */
 @NullMarked
 public final class UserOrdersStorage {
@@ -31,11 +39,11 @@ public final class UserOrdersStorage {
     private UserOrdersStorage() {}
 
     /** Schema version 0; eager-loaded, resident, quarantine corrupted files. */
-    private static final PagedProfileStorage<List<Order>> STORAGE = new PagedProfileStorage<>(
+    private static final PagedProfileStorage<ImmutableList<Order>> STORAGE = new PagedProfileStorage<>(
             0,
             "user_orders",
-            ArrayList::new,
-            ignoredVersion -> CodecUtils.mutableList(Order.CODEC),
+            ImmutableList::of,
+            ignoredVersion -> Order.CODEC.listOf().xmap(ImmutableList::copyOf, List::copyOf),
             StoragePolicy.DEFAULT
     );
 
@@ -49,9 +57,9 @@ public final class UserOrdersStorage {
         return GENERATION.getGeneration().id();
     }
 
-    /** Returns an immutable snapshot of every stored order for this profile. */
+    /** Returns an immutable snapshot of every stored order for this profile (wait-free, zero-copy). */
     public static List<Order> orders(ProfileKey key) {
-        return List.copyOf(STORAGE.get(key.toIdentity()));
+        return STORAGE.get(key.toIdentity());
     }
 
     /** Returns this profile's active (non-terminal) orders. */
@@ -68,35 +76,36 @@ public final class UserOrdersStorage {
     public static Map<ProfileKey, List<Order>> allKnown() {
         Map<ProfileKey, List<Order>> result = new LinkedHashMap<>();
 
-        STORAGE.allKnown().forEach((identity, orders) -> result.put(ProfileKey.of(identity), List.copyOf(orders)));
+        STORAGE.allKnown().forEach((identity, orders) -> result.put(ProfileKey.of(identity), orders));
 
         return Collections.unmodifiableMap(result);
     }
 
     /**
      * Applies {@code operation} to {@code key}'s stored order list, strips terminal
-     * orders (cancelled or claimed) from the result, persists it, and returns an immutable
-     * post-persist snapshot.
+     * orders (cancelled or claimed) from the result, stages an async write if changed,
+     * and returns the immutable post-commit snapshot.
      */
     public static List<Order> apply(ProfileKey key, StorageOp operation) {
         var identity = key.toIdentity();
-        var result = new ArrayList<Order>();
+        var result = new AtomicReference<ImmutableList<Order>>(ImmutableList.of());
 
-        STORAGE.edit(identity, current -> {
+        STORAGE.replaceIfChanged(identity, current -> {
             var transformed = operation.apply(new ArrayList<>(current));
-            var filtered = transformed.stream().filter(Order::isActionable).toList();
+            var filtered = transformed.stream()
+                    .filter(Order::isActionable)
+                    .collect(ImmutableList.toImmutableList());
 
             LOG.debug("Persist[{}]: {} → {} orders (dropped {} terminal)",
                     key, transformed.size(), filtered.size(), transformed.size() - filtered.size());
 
-            current.clear();
-            current.addAll(filtered);
+            result.set(filtered);
 
-            result.addAll(current);
+            return filtered;
         });
 
         GENERATION.bump();
-        return List.copyOf(result);
+        return result.get();
     }
 
     /** Returns the order with matching {@code id} in {@code list}. */

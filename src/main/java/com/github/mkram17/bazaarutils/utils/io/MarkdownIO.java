@@ -1,8 +1,13 @@
 package com.github.mkram17.bazaarutils.utils.io;
 
 import org.jspecify.annotations.NullMarked;
+
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * {@link FileIO} implementation for Markdown documents and fenced code blocks.
@@ -29,5 +34,23 @@ public final class MarkdownIO implements FileIO {
             String body
     ) throws IOException {
         writeAtomic(path, fence(language, body));
+    }
+
+    /** Creates an {@link AsyncWriter} for raw Markdown documents backed by {@link #INSTANCE}. */
+    public static AsyncWriter<String> asyncWriter(
+            Consumer<Path> onWriteSuccess,
+            BiConsumer<Path, Exception> onWriteFailure
+    ) {
+        return INSTANCE.asyncWriter(Optional::of, onWriteSuccess, onWriteFailure);
+    }
+
+    /** Creates an {@link AsyncWriter} for fenced Markdown documents backed by {@link #INSTANCE}. */
+    public static AsyncWriter<String> asyncFencedWriter(
+            FileIO.Format language,
+            Duration debounce,
+            Consumer<Path> onWriteSuccess,
+            BiConsumer<Path, Exception> onWriteFailure
+    ) {
+        return INSTANCE.asyncWriter(body -> Optional.of(fence(language, body)), debounce, onWriteSuccess, onWriteFailure);
     }
 }

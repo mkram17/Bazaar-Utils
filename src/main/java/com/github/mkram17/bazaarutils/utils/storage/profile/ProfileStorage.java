@@ -7,41 +7,52 @@ import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
-import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+import com.github.mkram17.bazaarutils.utils.io.AsyncWriter;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.io.JsonIO;
+import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.mojang.serialization.Codec;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
-import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
+/**
+ * Active-profile versioned JSON storage backed by {@link AsyncWriter}.
+ *
+ * <p>Tracks the currently active {@code (playerUuid, profile)} slot lazily on access.
+ * Writes stage immutable snapshots in O(1) for debounced off-thread persistence with
+ * read-your-own-writes across rapid profile switches, and drain synchronously at client
+ * shutdown via {@link #ON_STOPPING} ({@code Priority.NORMAL}).
+ */
 @NullMarked
 public class ProfileStorage<T> implements FlushableIO {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ProfileStorage.class);
-    private final ErrorSource.Scope errors =
+
+    private static final ErrorSource.Scope ERRORS =
             ErrorSource.scopeIds("storage/profile", DebugDumpTopic.id("data/profile"));
 
-    private static final Set<ProfileStorage<?>> REQUIRES_SAVE = ConcurrentHashMap.newKeySet();
+    private static final Duration DRAIN_TIMEOUT = Duration.ofSeconds(5);
+
+    private static final Set<ProfileStorage<?>> INSTANCES = ConcurrentHashMap.newKeySet();
 
     @BazaarUtilsModule(phase = InitPhase.PRE_INIT)
     public static final class Listener {
@@ -49,12 +60,6 @@ public class ProfileStorage<T> implements FlushableIO {
         private void onProfileSwitch(ProfileChangeEvent event) {
             LOG.info("Profile switch → {}", event.getName());
             currentProfile = event.getName();
-        }
-
-        @Subscription(priority = Priority.LAST)
-        @TimePassed(duration = "5s")
-        private void onTick(TickEvent ignored) {
-            flushAll();
         }
     }
 
@@ -68,9 +73,12 @@ public class ProfileStorage<T> implements FlushableIO {
     private final String fileName;
     private final Function<Integer, Codec<T>> codec;
     private final StoragePolicy policy;
+    private final AsyncWriter<T> writer;
+
+    private final Object updateLock = new Object();
 
     private volatile @Nullable Slot<T> slot;
-    /** Client-thread re-entrancy guard for {@link #load()} calls made by codecs that read this storage while decoding. */
+    /** Re-entrancy guard for {@link #load()} calls made by codecs or lifecycle hooks that read this storage while loading. */
     private boolean loading = false;
     /** Receives freshly loaded data once it is the active slot. */
     private final @Nullable Consumer<T> onLoad;
@@ -93,9 +101,23 @@ public class ProfileStorage<T> implements FlushableIO {
         this.policy = policy;
         this.onLoad = onLoad;
         this.onUnload = onUnload;
+        this.writer = JsonIO.asyncVersionedWriter(
+                version,
+                codec.apply(version),
+                savedPath -> LOG.debug("Saved {} at {}", fileName, DataStorage.DEFAULT_PATH.relativize(savedPath)),
+                this::reportSaveFailure
+        );
+        INSTANCES.add(this);
     }
 
-    public ProfileStorage(int version, Supplier<T> defaultData, String fileName, Function<Integer, Codec<T>> codec, @Nullable Consumer<T> onLoad, @Nullable Consumer<T> onUnload) {
+    public ProfileStorage(
+            int version,
+            Supplier<T> defaultData,
+            String fileName,
+            Function<Integer, Codec<T>> codec,
+            @Nullable Consumer<T> onLoad,
+            @Nullable Consumer<T> onUnload
+    ) {
         this(version, defaultData, fileName, codec, onLoad, onUnload, StoragePolicy.LAZY_DEFAULT);
     }
 
@@ -114,89 +136,113 @@ public class ProfileStorage<T> implements FlushableIO {
 
     @Override
     public void flush() {
-        if (!REQUIRES_SAVE.remove(this)) return;
-        if (!saveToSystem()) {
-            REQUIRES_SAVE.add(this);
-        }
+        writer.drainSync(DRAIN_TIMEOUT);
     }
 
-    /**
-     * Runs synchronously on the main thread. Encoding walks the live data, which {@link #edit} and its
-     * callers mutate from the main thread — doing it off-thread throws ConcurrentModificationException
-     * mid-encode and loses the save.
-     */
+    /** Synchronously drains all live {@link ProfileStorage} instances to disk. */
     public static void flushAll() {
-        if (REQUIRES_SAVE.isEmpty()) return;
-
-        for (ProfileStorage<?> storage : List.copyOf(REQUIRES_SAVE)) {
+        for (ProfileStorage<?> storage : List.copyOf(INSTANCES)) {
             storage.flush();
         }
     }
 
     public @Nullable T get() {
-        if (isCurrentlyActive() || loading) {
+        if (isCurrentlyActive()) {
             Slot<T> current = slot;
 
             return current == null ? null : current.data();
         }
 
-        if (REQUIRES_SAVE.remove(this) && !saveToSystem()) {
-            REQUIRES_SAVE.add(this);
+        synchronized (updateLock) {
+            if (isCurrentlyActive() || loading) {
+                Slot<T> current = slot;
+
+                return current == null ? null : current.data();
+            }
+
+            load();
+
+            Slot<T> current = slot;
+
+            return current == null ? null : current.data();
         }
-        load();
-
-        Slot<T> current = slot;
-
-        return current == null ? null : current.data();
     }
 
     public void set(T newData) {
-        // Makes sure the slot belongs to the profile the player is actually on before replacing its data.
-        get();
+        synchronized (updateLock) {
+            ensureActiveSlot();
 
-        Slot<T> current = slot;
-        if (current == null) {
-            LOG.warn("Dropped a write to {} — no profile is loaded yet", fileName);
+            Slot<T> current = slot;
+            if (current == null) {
+                LOG.warn("Dropped a write to {} — no profile is loaded yet", fileName);
 
-            return;
+                return;
+            }
+
+            replaceSlot(new Slot<>(newData, current.path(), current.playerUuid(), current.profile()));
+            writer.stage(current.path(), newData);
         }
-
-        replaceSlot(new Slot<>(newData, current.path(), current.playerUuid(), current.profile()));
-        save();
     }
 
-    public void edit(Consumer<T> modifier) {
-        T data = get();
-        if (data == null) return;
+    public @Nullable T replace(UnaryOperator<T> updater) {
+        synchronized (updateLock) {
+            ensureActiveSlot();
 
-        modifier.accept(data);
-        save();
+            Slot<T> current = slot;
+            if (current == null) {
+                LOG.warn("Dropped a replace on {} — no profile is loaded yet", fileName);
+
+                return null;
+            }
+
+            T next = updater.apply(current.data());
+            replaceSlot(new Slot<>(next, current.path(), current.playerUuid(), current.profile()));
+            writer.stage(current.path(), next);
+
+            return next;
+        }
+    }
+
+    public boolean replaceIfChanged(UnaryOperator<T> updater) {
+        synchronized (updateLock) {
+            ensureActiveSlot();
+
+            Slot<T> current = slot;
+            if (current == null) return false;
+
+            T next = updater.apply(current.data());
+            if (Objects.equals(current.data(), next)) return false;
+
+            replaceSlot(new Slot<>(next, current.path(), current.playerUuid(), current.profile()));
+            writer.stage(current.path(), next);
+
+            return true;
+        }
     }
 
     public void save() {
-        REQUIRES_SAVE.add(this);
+        synchronized (updateLock) {
+            Slot<T> current = slot;
+            if (current == null) return;
+
+            writer.stage(current.path(), current.data());
+        }
     }
 
     public void delete() {
-        REQUIRES_SAVE.remove(this);
-        Slot<T> current = slot;
-        if (current == null) return;
+        synchronized (updateLock) {
+            Slot<T> current = slot;
+            if (current == null) return;
 
-        try {
-            Files.deleteIfExists(current.path());
-            LOG.info("Deleted {}", DataStorage.DEFAULT_PATH.relativize(current.path()));
-        } catch (IOException exception) {
-            PlayerChat.error(
-                    LOG,
-                    errors.of("delete"),
-                    "Failed to delete " + DataStorage.DEFAULT_PATH.relativize(current.path()),
-                    exception,
-                    ErrorReport.create()
-                            .field("profile", current.profile())
-                            .field("fileName", fileName)
-                            .field("path", current.path()));
-        } finally {
+            writer.delete(current.path());
             replaceSlot(null);
+            LOG.info("Scheduled deletion for {}", DataStorage.DEFAULT_PATH.relativize(current.path()));
+        }
+    }
+
+    private void ensureActiveSlot() {
+        if (!isCurrentlyActive() && !loading) {
+            load();
         }
     }
 
@@ -235,24 +281,33 @@ public class ProfileStorage<T> implements FlushableIO {
                     DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()).resolve(profile),
                     fileName);
 
+            Optional<T> pending = writer.readThroughPending(path);
+            if (pending.isPresent()) {
+                replaceSlot(new Slot<>(pending.get(), path, playerUuid, profile));
+                LOG.debug("Loaded pending snapshot {} for profile={}", fileName, profile);
+
+                return;
+            }
+
             if (!Files.exists(path)) {
                 FileIO.ensureDirectory(path.getParent());
                 LOG.debug("No existing data for profile={} file={} — initialising defaults", profile, fileName);
 
-                replaceSlot(new Slot<>(defaultData.get(), path, playerUuid, profile));
-                saveToSystem();
+                T initial = defaultData.get();
+                replaceSlot(new Slot<>(initial, path, playerUuid, profile));
+                writer.stage(path, initial);
             } else {
                 try {
                     // readAndMigrate runs before replaceSlot so a decode failure leaves the outgoing data in place.
                     var result = JsonIO.readAndMigrate(path, this.version, codec);
 
                     replaceSlot(new Slot<>(result.value(), path, playerUuid, profile));
-                    if (result.migrated()) save();
+                    if (result.migrated()) writer.stage(path, result.value());
                     LOG.debug("Loaded {} for profile={} (v{})", fileName, profile, this.version);
                 } catch (Exception exception) {
                     PlayerChat.error(
                             LOG,
-                            errors.of("load"),
+                            ERRORS.of("load"),
                             "Failed to load saved data for profile " + profile + " (" + fileName + ")",
                             exception,
                             ErrorReport.create()
@@ -263,7 +318,7 @@ public class ProfileStorage<T> implements FlushableIO {
                     T recovered = policy.corruption().recover(path, exception, defaultData);
 
                     replaceSlot(new Slot<>(recovered, path, playerUuid, profile));
-                    saveToSystem();
+                    writer.stage(path, recovered);
                 }
             }
         } catch (IllegalStateException failFast) {
@@ -272,7 +327,7 @@ public class ProfileStorage<T> implements FlushableIO {
             // Leaves the slot untouched so the next get() retries instead of latching onto stale/absent data.
             PlayerChat.error(
                     LOG,
-                    errors.of("resolve"),
+                    ERRORS.of("resolve"),
                     "Failed to resolve profile data for " + profile + " (" + fileName + ")",
                     exception,
                     ErrorReport.create()
@@ -283,29 +338,18 @@ public class ProfileStorage<T> implements FlushableIO {
         }
     }
 
-    private boolean saveToSystem() {
-        Slot<T> current = slot;
-        if (current == null) return true;
+    private void reportSaveFailure(Path failedPath, Exception exception) {
+        Path relPath = DataStorage.DEFAULT_PATH.relativize(failedPath);
 
-        try {
-            JsonIO.writeAtomic(current.path(), version, codec.apply(version), current.data());
-            LOG.debug("Saved {} for profile={}", fileName, current.profile());
-
-            return true;
-        } catch (Exception exception) {
-            PlayerChat.errorThrottled(
-                    LOG,
-                    errors.of("save").with(fileName, current.profile()),
-                    Duration.ofSeconds(60),
-                    "Failed to write " + fileName + " for profile " + current.profile() + " — your progress may not be saved",
-                    exception,
-                    ErrorReport.create()
-                            .field("profile", current.profile())
-                            .field("fileName", fileName)
-                            .field("path", current.path()));
-
-            return false;
-        }
+        PlayerChat.errorThrottled(
+                LOG,
+                ERRORS.of("save").with(relPath),
+                Duration.ofSeconds(60),
+                "Failed to write " + relPath + " — your progress may not be saved",
+                exception,
+                ErrorReport.create()
+                        .field("fileName", fileName)
+                        .field("path", failedPath));
     }
 
     /**

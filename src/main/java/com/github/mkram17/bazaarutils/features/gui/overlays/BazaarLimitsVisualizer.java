@@ -24,6 +24,7 @@ import org.jspecify.annotations.NullMarked;
 
 import java.time.Duration;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -80,13 +81,13 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
     }
 
     public static void resetLimits() {
-        BazaarLimitsStorage.INSTANCE.edit(List::clear);
+        BazaarLimitsStorage.INSTANCE.replaceIfChanged(limits -> limits.isEmpty() ? limits : new ArrayList<>());
     }
 
     /**
      * Limits are stored per profile and are only loaded once a profile is known, so this returns an
      * empty list until then rather than {@code null}. Use {@link BazaarLimitsStorage#INSTANCE} directly
-     * (via {@code edit}) when the list needs to be modified.
+     * (via {@code replace} / {@code replaceIfChanged}) when the list needs to be modified.
      */
     public static List<OrderLimitEntry> limits() {
         List<OrderLimitEntry> limits = BazaarLimitsStorage.INSTANCE.get();
@@ -101,13 +102,22 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
 
         double cappedPrice = price;
 
-        BazaarLimitsStorage.INSTANCE.edit(limits -> limits.add(new OrderLimitEntry(cappedPrice, ZonedDateTime.now())));
+        BazaarLimitsStorage.INSTANCE.replace(limits -> {
+            List<OrderLimitEntry> next = new ArrayList<>(limits.size() + 1);
+            next.addAll(limits);
+            next.add(new OrderLimitEntry(cappedPrice, ZonedDateTime.now()));
+            return next;
+        });
     }
 
     public static void removeOldEntries() {
-        BazaarLimitsStorage.INSTANCE.edit(limits ->
-                limits.removeIf(entry -> entry.time().isBefore(TimeUtil.lastBazaarLimitReset()))
-        );
+        BazaarLimitsStorage.INSTANCE.replaceIfChanged(limits -> {
+            ZonedDateTime lastReset = TimeUtil.lastBazaarLimitReset();
+            List<OrderLimitEntry> next = limits.stream()
+                    .filter(entry -> !entry.time().isBefore(lastReset))
+                    .toList();
+            return next.size() == limits.size() ? limits : new ArrayList<>(next);
+        });
     }
 
     private static TextDisplayWidget createLimitWidget(WidgetManager.ScreenWidgetDimensions dimensions, int spacing) {
