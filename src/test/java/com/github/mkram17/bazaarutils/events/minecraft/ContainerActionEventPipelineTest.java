@@ -327,6 +327,7 @@ class ContainerActionEventPipelineTest {
 
             ContainerLoadedHandler.onServerSlot(screen.getMenu(), 11, 1, cancelStack);
             ContainerLoadedHandler.onServerSlot(screen.getMenu(), 13, 2, confirmStack);
+            minecraft.clearTasks();
 
             // Simulate local doClick emptying both live top-container slots before a rapid second click.
             live.setItem(11, ItemStack.EMPTY);
@@ -366,6 +367,42 @@ class ContainerActionEventPipelineTest {
             assertTrue(confirmSpec.matches(seenPost.get().getInteraction()),
                     "Post should snapshot authoritative item despite emptied live slot");
             assertEquals("Confirm", seenPost.get().toItemInfo().orElseThrow().itemStack().getHoverName().getString());
+        }
+
+        @Test
+        @DisplayName("reads live slot.getItem() for player-inventory slots and preserves zone stack source across withSlot remaps")
+        void readsLiveItemForPlayerInventoryAndRemapsAcrossZones() {
+            ItemStack authTop = ItemInfoFixtures.itemStack("Auth Top");
+            ItemStack playerItem = ItemInfoFixtures.itemStack("Player Live");
+            StubContainer live = StubContainer.chest(3).put(11, ItemStack.EMPTY);
+            Inventory playerInv = StubContainer.stubPlayerInventory(2, playerItem);
+            ContainerScreen screen = live.screen()
+                    .playerInventory(playerInv)
+                    .containerId(16)
+                    .carried(ItemStack.EMPTY)
+                    .build();
+            LocalPlayer player = mockPlayer(screen.getMenu());
+            minecraft.withLocalPlayer(player).runTasksImmediately(false);
+            screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+
+            ContainerLoadedHandler.onServerSlot(screen.getMenu(), 11, 1, authTop);
+            minecraft.clearTasks();
+
+            Slot playerSlot = live.playerSlot(screen, 2);
+            Slot topSlot = live.slot(screen, 11);
+
+            ContainerInteraction fromPlayer = ContainerInteraction.of(
+                    playerSlot, playerSlot.index, ContainerAction.LEFT, InteractionSource.USER, false);
+            assertEquals(SlotZone.PLAYER_HOTBAR, fromPlayer.zone());
+            assertSame(playerItem, fromPlayer.item());
+
+            ContainerInteraction remappedToTop = fromPlayer.withSlot(screen.getMenu(), topSlot, topSlot.index);
+            assertEquals(SlotZone.TOP_CONTAINER, remappedToTop.zone());
+            assertEquals("Auth Top", remappedToTop.item().getHoverName().getString());
+
+            ContainerInteraction remappedBackToPlayer = remappedToTop.withSlot(screen.getMenu(), playerSlot, playerSlot.index);
+            assertEquals(SlotZone.PLAYER_HOTBAR, remappedBackToPlayer.zone());
+            assertSame(playerItem, remappedBackToPlayer.item());
         }
     }
 

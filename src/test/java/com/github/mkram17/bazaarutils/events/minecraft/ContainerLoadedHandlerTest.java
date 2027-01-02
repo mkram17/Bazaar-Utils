@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.events.minecraft;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
@@ -100,6 +99,36 @@ class ContainerLoadedHandlerTest {
                     "ContainerLoadedEvent should share the menu's server-authoritative container");
             assertEquals(Items.DYED_TERRACOTTA.green(), event.getContainer().getItem(13).getItem());
             assertEquals(27, event.getContainerItems().size());
+            assertEquals(27, event.getLiveContainerSlots().size());
+            assertEquals(36, event.getLivePlayerSlots().size());
+        }
+
+        @Test
+        @DisplayName("truncates oversized onServerContents, clears trailing slots on undersized sync, and treats null stack as EMPTY")
+        void handlesUndersizedOversizedAndNullStacks() {
+            ContainerScreen screen = open(StubContainer.chest(3), 15, "Sizing");
+            assertSame(screen.getMenu().getContainer(), ContainerManager.authoritative(screen.getMenu()));
+
+            // Oversized list (> 27) is truncated safely without throwing.
+            List<ItemStack> oversized = emptyList(32);
+            oversized.set(0, ItemInfoFixtures.itemStack(Items.DIAMOND, "First"));
+            oversized.set(26, borderStack());
+            oversized.set(30, ItemInfoFixtures.itemStack(Items.BEDROCK, "Extra"));
+            ContainerLoadedHandler.onServerContents(screen.getMenu(), 1, oversized);
+            Container authoritative = ContainerManager.authoritative(screen.getMenu());
+            assertNotSame(screen.getMenu().getContainer(), authoritative);
+            assertEquals(Items.DIAMOND, authoritative.getItem(0).getItem());
+            assertEquals(Items.GLASS_PANE, authoritative.getItem(26).getItem());
+
+            // Undersized list (< 27) clears trailing stale slots to ItemStack.EMPTY.
+            List<ItemStack> undersized = List.of(ItemInfoFixtures.itemStack(Items.GOLD_INGOT, "Replacement"));
+            ContainerLoadedHandler.onServerContents(screen.getMenu(), 2, undersized);
+            assertEquals(Items.GOLD_INGOT, authoritative.getItem(0).getItem());
+            assertTrue(authoritative.getItem(26).isEmpty());
+
+            // null stack passed to onServerSlot normalizes to ItemStack.EMPTY.
+            ContainerLoadedHandler.onServerSlot(screen.getMenu(), 0, 3, null);
+            assertTrue(authoritative.getItem(0).isEmpty());
         }
 
         @Test
@@ -265,6 +294,7 @@ class ContainerLoadedHandlerTest {
             ContainerScreen inactive = StubContainer.chest(3).screen().containerId(8).title("Inactive").build();
 
             minecraft.setSameThread(false);
+            ContainerLoadedHandler.onServerContents(screen.getMenu(), 1, emptyList(27));
             ContainerLoadedHandler.onServerSlot(screen.getMenu(), 26, 1, borderStack());
             minecraft.setSameThread(true);
 
@@ -310,16 +340,13 @@ class ContainerLoadedHandlerTest {
                 @Subscription
                 private void onLoaded(@NotNull ContainerLoadedEvent event) {
                     if (event.getScreen() == second) {
-                        minecraft.withScreen(null);
+                        ContainerLoadedHandler.onServerSlot(second.getMenu(), 26, 3, borderStack());
+                        minecraft.drainTasks();
                     }
                 }
             };
-            BazaarUtils.EVENT_BUS.register(reentrantListener);
-            try {
-                minecraft.drainTasks();
-            } finally {
-                BazaarUtils.EVENT_BUS.unregister(reentrantListener);
-            }
+            eventBus.register(reentrantListener);
+            minecraft.drainTasks();
 
             List<ContainerLoadedEvent> events = loadedEvents();
             assertEquals(1, events.size());
@@ -338,7 +365,11 @@ class ContainerLoadedHandlerTest {
     }
 
     private ContainerScreen open(StubContainer live, int containerId, String title) {
-        ContainerScreen screen = live.screen().containerId(containerId).title(title).build();
+        ContainerScreen screen = live.screen()
+                .playerInventory(StubContainer.stubPlayerInventory())
+                .containerId(containerId)
+                .title(title)
+                .build();
         player.containerMenu = screen.getMenu();
         minecraft.withScreen(screen);
 
