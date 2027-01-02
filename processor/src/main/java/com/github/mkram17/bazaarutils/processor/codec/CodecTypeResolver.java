@@ -1,11 +1,12 @@
 package com.github.mkram17.bazaarutils.processor.codec;
 
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.CodecExpr;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.CollectionCodecKind;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.DepEdgeKind;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.FieldSpec;
 import com.github.mkram17.bazaarutils.processor.codec.CodecModel.IncludedEntry;
-import com.github.mkram17.bazaarutils.processor.codec.CodecModel.ResolvedExpr;
+import com.github.mkram17.bazaarutils.processor.codec.CodecModel.MapCodecKind;
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
-import com.google.common.collect.Sets;
-import com.google.common.graph.ImmutableGraph;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -15,7 +16,9 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.WildcardType;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
@@ -23,9 +26,9 @@ import javax.tools.Diagnostic;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.function.BiConsumer;
 
-/** Resolves field/value/key types into DFU {@code Codec} expressions targeting 1-to-1 {@code *Codec} companions. */
+/** Resolves field/value/key types into single-pass sealed {@link CodecExpr} AST nodes. */
 @NullMarked
 final class CodecTypeResolver {
     private final Elements elements;
@@ -34,7 +37,7 @@ final class CodecTypeResolver {
     private final Map<String, IncludedEntry> includedByType;
     private final Map<String, IncludedEntry> namedCodecs;
     private final Map<String, IncludedEntry> keyableByType;
-    private final Map<String, String> companionFqcns;
+    private final Map<String, TypeElement> generatedTypes;
 
     CodecTypeResolver(
             Elements elements,
@@ -43,7 +46,7 @@ final class CodecTypeResolver {
             Map<String, IncludedEntry> includedByType,
             Map<String, IncludedEntry> namedCodecs,
             Map<String, IncludedEntry> keyableByType,
-            Map<String, String> companionFqcns
+            Map<String, TypeElement> generatedTypes
     ) {
         this.elements = elements;
         this.types = types;
@@ -51,16 +54,15 @@ final class CodecTypeResolver {
         this.includedByType = includedByType;
         this.namedCodecs = namedCodecs;
         this.keyableByType = keyableByType;
-        this.companionFqcns = companionFqcns;
+        this.generatedTypes = generatedTypes;
     }
 
-    @Nullable ResolvedExpr resolveFieldCodec(
-            FieldSpec field,
-            String ownerFqcn,
-            String ownerPkg,
-            @Nullable ImmutableGraph<String> depClosure
-    ) {
+    @Nullable CodecExpr resolveFieldCodec(FieldSpec field, String ownerFqcn, String ownerPkg) {
         TypeMirror targetType = field.optionalInnerType() != null ? field.optionalInnerType() : field.type();
+        if (targetType.getKind() == TypeKind.ERROR) {
+            return null;
+        }
+
         if (!field.namedCodec().isEmpty()) {
             IncludedEntry entry = namedCodecs.get(field.namedCodec());
             if (entry == null) {
@@ -68,7 +70,6 @@ final class CodecTypeResolver {
                         Diagnostic.Kind.ERROR,
                         "Unknown @NamedCodec(\"" + field.namedCodec() + "\") on " + ownerFqcn + "." + field.name(),
                         field.anchor());
-
                 return null;
             }
 
@@ -79,15 +80,29 @@ final class CodecTypeResolver {
                         "@NamedCodec(\"" + field.namedCodec() + "\") provides " + entry.valueTypeKey()
                                 + " but " + ownerFqcn + "." + field.name() + " requires " + expectedKey,
                         field.anchor());
-
                 return null;
             }
 
-            String expr = entry.isMapCodec() ? entry.fieldExpr() + ".codec()" : entry.fieldExpr();
-            return ResolvedExpr.plain(expr);
+            return new CodecExpr.StaticFieldRef(entry.ownerType(), entry.fieldName(), entry.isMapCodec());
         }
 
-        return resolveValueCodec(targetType, ownerFqcn, ownerPkg, field.anchor(), depClosure);
+        return resolveValueCodec(targetType, ownerFqcn, ownerPkg, field.anchor());
+    }
+
+    static void collectDeps(CodecExpr expr, boolean guarded, BiConsumer<String, DepEdgeKind> edgeSink) {
+        switch (expr) {
+            case CodecExpr.CompanionRef(_, var targetFqcn) ->
+                    edgeSink.accept(targetFqcn, guarded ? DepEdgeKind.GUARDED : DepEdgeKind.UNGUARDED);
+            case CodecExpr.CollectionCodec(_, var elementCodec) ->
+                    collectDeps(elementCodec, true, edgeSink);
+            case CodecExpr.MapCodec(_, var keyCodec, var valueCodec) -> {
+                collectDeps(keyCodec, true, edgeSink);
+                collectDeps(valueCodec, true, edgeSink);
+            }
+            case CodecExpr.Builtin _, CodecExpr.CodecUtilsField _, CodecExpr.StaticFieldRef _, CodecExpr.EnumCodec _ -> {
+                // No same-round generated dependency.
+            }
+        }
     }
 
     boolean hasPublicStaticFinalField(
@@ -113,21 +128,30 @@ final class CodecTypeResolver {
         return false;
     }
 
-    private @Nullable ResolvedExpr resolveValueCodec(
+    private @Nullable CodecExpr resolveValueCodec(
             TypeMirror type,
             String ownerFqcn,
             String ownerPkg,
-            Element anchor,
-            @Nullable ImmutableGraph<String> depClosure
+            Element anchor
     ) {
+        if (type.getKind() == TypeKind.ERROR) {
+            return null;
+        }
+
+        if (type instanceof WildcardType) {
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Wildcard type " + AptUtils.renderType(type, types) + " is not supported in @GenerateCodec on " + ownerFqcn,
+                    anchor);
+            return null;
+        }
+
         String key = AptUtils.canonicalTypeKey(type, types);
 
-        // 1. Direct @IncludedCodec match.
+        // 1. Direct @IncludedCodec match (wins over built-in collection/primitive resolution).
         IncludedEntry included = includedByType.get(key);
         if (included != null) {
-            String expr = included.isMapCodec() ? included.fieldExpr() + ".codec()" : included.fieldExpr();
-
-            return ResolvedExpr.plain(expr);
+            return new CodecExpr.StaticFieldRef(included.ownerType(), included.fieldName(), included.isMapCodec());
         }
 
         TypeElement declaredElement = type instanceof DeclaredType declared && declared.asElement() instanceof TypeElement typeElement
@@ -136,74 +160,88 @@ final class CodecTypeResolver {
         boolean accessibleFromOwner = declaredElement == null || isAccessibleFrom(declaredElement, ownerPkg);
 
         // 2. Generated 1-to-1 *Codec companion type in this round.
-        String companionFqcn = companionFqcns.get(key);
-        if (companionFqcn != null) {
+        TypeElement generatedTarget = generatedTypes.get(key);
+        if (generatedTarget != null) {
             if (!accessibleFromOwner) {
                 messager.printMessage(
                         Diagnostic.Kind.ERROR,
                         "Cannot reference package-private @GenerateCodec type " + key + " from " + ownerFqcn,
                         anchor);
-
                 return null;
             }
 
-            String ref = companionFqcn + ".CODEC";
-            if (depClosure != null && isCyclicEdge(depClosure, ownerFqcn, key)) {
-                return new ResolvedExpr("Codec.lazyInitialized(() -> " + ref + ")", Set.of(key));
-            }
-
-            return new ResolvedExpr(ref, Set.of(key));
+            return new CodecExpr.CompanionRef(generatedTarget, key);
         }
 
         // 3. Primitives, boxes, and String.
-        String primitiveCodec = switch (key) {
-            case "boolean", "java.lang.Boolean" -> "Codec.BOOL";
-            case "byte", "java.lang.Byte" -> "Codec.BYTE";
-            case "short", "java.lang.Short" -> "Codec.SHORT";
-            case "int", "java.lang.Integer" -> "Codec.INT";
-            case "long", "java.lang.Long" -> "Codec.LONG";
-            case "float", "java.lang.Float" -> "Codec.FLOAT";
-            case "double", "java.lang.Double" -> "Codec.DOUBLE";
-            case "java.lang.String" -> "Codec.STRING";
+        String builtinConstant = switch (key) {
+            case "boolean", "java.lang.Boolean" -> "BOOL";
+            case "byte", "java.lang.Byte" -> "BYTE";
+            case "short", "java.lang.Short" -> "SHORT";
+            case "int", "java.lang.Integer" -> "INT";
+            case "long", "java.lang.Long" -> "LONG";
+            case "float", "java.lang.Float" -> "FLOAT";
+            case "double", "java.lang.Double" -> "DOUBLE";
+            case "java.lang.String" -> "STRING";
             default -> null;
         };
-        if (primitiveCodec != null) {
-            return ResolvedExpr.plain(primitiveCodec);
+        if (builtinConstant != null) {
+            return new CodecExpr.Builtin(builtinConstant);
         }
 
-        // 4. Parameterized collections.
+        // 4. Parameterized JDK and Guava immutable collections / maps.
         if (declaredElement != null && type instanceof DeclaredType declared) {
             String rawFqcn = declaredElement.getQualifiedName().toString();
             List<? extends TypeMirror> args = declared.getTypeArguments();
 
-            if ("java.util.List".equals(rawFqcn) && args.size() == 1) {
-                ResolvedExpr elem = resolveValueCodec(args.getFirst(), ownerFqcn, ownerPkg, anchor, depClosure);
-                return elem == null ? null : new ResolvedExpr(elem.expr() + ".listOf()", elem.generatedDeps());
+            CollectionCodecKind collectionKind = switch (rawFqcn) {
+                case CodecModel.JAVA_UTIL_LIST -> CollectionCodecKind.JDK_LIST;
+                case CodecModel.JAVA_UTIL_SET -> CollectionCodecKind.JDK_SET;
+                case CodecModel.IMMUTABLE_LIST -> CollectionCodecKind.GUAVA_IMMUTABLE_LIST;
+                case CodecModel.IMMUTABLE_SET -> CollectionCodecKind.GUAVA_IMMUTABLE_SET;
+                default -> null;
+            };
+            if (collectionKind != null) {
+                if (args.size() != 1) {
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "Raw " + declaredElement.getSimpleName() + " is not supported in @GenerateCodec on " + ownerFqcn
+                                    + "; specify a concrete element type",
+                            anchor);
+                    return null;
+                }
+
+                CodecExpr elem = resolveValueCodec(args.getFirst(), ownerFqcn, ownerPkg, anchor);
+                return elem == null ? null : new CodecExpr.CollectionCodec(collectionKind, elem);
             }
 
-            if ("java.util.Set".equals(rawFqcn) && args.size() == 1) {
-                ResolvedExpr elem = resolveValueCodec(args.getFirst(), ownerFqcn, ownerPkg, anchor, depClosure);
-                return elem == null
-                        ? null
-                        : new ResolvedExpr(CodecModel.CODEC_UTILS_CLASS + ".immutableSet(" + elem.expr() + ")", elem.generatedDeps());
-            }
+            MapCodecKind mapKind = switch (rawFqcn) {
+                case CodecModel.JAVA_UTIL_MAP -> MapCodecKind.JDK_MAP;
+                case CodecModel.IMMUTABLE_MAP -> MapCodecKind.GUAVA_IMMUTABLE_MAP;
+                default -> null;
+            };
+            if (mapKind != null) {
+                if (args.size() != 2) {
+                    messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "Raw " + declaredElement.getSimpleName() + " is not supported in @GenerateCodec on " + ownerFqcn
+                                    + "; specify concrete key and value types",
+                            anchor);
+                    return null;
+                }
 
-            if ("java.util.Map".equals(rawFqcn) && args.size() == 2) {
-                ResolvedExpr keyCodec = resolveKeyCodec(args.get(0), ownerPkg, anchor);
-                ResolvedExpr valCodec = resolveValueCodec(args.get(1), ownerFqcn, ownerPkg, anchor, depClosure);
+                CodecExpr keyCodec = resolveKeyCodec(args.get(0), ownerFqcn, ownerPkg, anchor);
+                CodecExpr valCodec = resolveValueCodec(args.get(1), ownerFqcn, ownerPkg, anchor);
                 if (keyCodec == null || valCodec == null) {
                     return null;
                 }
 
-                Set<String> combinedDeps = Set.copyOf(Sets.union(keyCodec.generatedDeps(), valCodec.generatedDeps()));
-                return new ResolvedExpr(
-                        "Codec.unboundedMap(" + keyCodec.expr() + ", " + valCodec.expr() + ")",
-                        combinedDeps);
+                return new CodecExpr.MapCodec(mapKind, keyCodec, valCodec);
             }
 
             // 5. Existing public static final Codec<T> CODEC field matching exact value type.
             if (accessibleFromOwner && hasPublicStaticFinalField(declaredElement, "CODEC", CodecModel.DFU_CODEC, key)) {
-                return ResolvedExpr.plain(declaredElement.getQualifiedName() + ".CODEC");
+                return new CodecExpr.StaticFieldRef(declaredElement, "CODEC", false);
             }
 
             // 6. Compiled *Codec companion already present on the classpath (cross-source-set support).
@@ -212,12 +250,12 @@ final class CodecTypeResolver {
             if (compiledCompanion != null
                     && isAccessibleFrom(compiledCompanion, ownerPkg)
                     && hasPublicStaticFinalField(compiledCompanion, "CODEC", CodecModel.DFU_CODEC, key)) {
-                return ResolvedExpr.plain(classpathCompanion + ".CODEC");
+                return new CodecExpr.StaticFieldRef(compiledCompanion, "CODEC", false);
             }
 
             // 7. Enum fallback.
             if (declaredElement.getKind() == ElementKind.ENUM && accessibleFromOwner) {
-                return ResolvedExpr.plain(enumCodecExpr(declaredElement));
+                return new CodecExpr.EnumCodec(declaredElement, isStringRepresentable(declaredElement));
             }
         }
 
@@ -226,51 +264,66 @@ final class CodecTypeResolver {
                 "Cannot resolve Codec for type " + key + " in " + ownerFqcn
                         + " (add @GenerateCodec, declare public static final Codec<" + key + "> CODEC, or register @IncludedCodec)",
                 anchor);
-
         return null;
     }
 
-    private @Nullable ResolvedExpr resolveKeyCodec(TypeMirror keyType, String ownerPkg, Element anchor) {
+    private @Nullable CodecExpr resolveKeyCodec(TypeMirror keyType, String ownerFqcn, String ownerPkg, Element anchor) {
+        if (keyType.getKind() == TypeKind.ERROR) {
+            return null;
+        }
+
+        if (keyType instanceof WildcardType) {
+            messager.printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "Wildcard map key type " + AptUtils.renderType(keyType, types)
+                            + " is not supported in @GenerateCodec on " + ownerFqcn,
+                    anchor);
+            return null;
+        }
+
         String key = AptUtils.canonicalTypeKey(keyType, types);
 
         // Prefer explicit @IncludedCodec(keyable = true) before built-in defaults.
         IncludedEntry keyable = keyableByType.get(key);
         if (keyable != null) {
-            return ResolvedExpr.plain(keyable.fieldExpr());
+            return new CodecExpr.StaticFieldRef(keyable.ownerType(), keyable.fieldName(), false);
         }
 
         switch (key) {
-            case "java.lang.String":
-                return ResolvedExpr.plain("Codec.STRING");
-            case "java.lang.Integer":
-                return ResolvedExpr.plain(CodecModel.CODEC_UTILS_CLASS + ".INT_KEY");
-            case "java.lang.Long":
-                return ResolvedExpr.plain(CodecModel.CODEC_UTILS_CLASS + ".LONG_KEY");
-            default:
-                break;
+            case "java.lang.String" -> {
+                return new CodecExpr.Builtin("STRING");
+            }
+            case "java.lang.Integer" -> {
+                return new CodecExpr.CodecUtilsField("INT_KEY");
+            }
+            case "java.lang.Long" -> {
+                return new CodecExpr.CodecUtilsField("LONG_KEY");
+            }
+            default -> {
+                // Fall through to enum resolution.
+            }
         }
 
         if (keyType instanceof DeclaredType declared
                 && declared.asElement() instanceof TypeElement typeElement
                 && typeElement.getKind() == ElementKind.ENUM
                 && isAccessibleFrom(typeElement, ownerPkg)) {
-            String companionFqcn = companionFqcns.get(key);
-            if (companionFqcn != null) {
-                return ResolvedExpr.plain(companionFqcn + ".CODEC");
+            TypeElement generatedEnum = generatedTypes.get(key);
+            if (generatedEnum != null) {
+                return new CodecExpr.CompanionRef(generatedEnum, key);
             }
 
             if (hasPublicStaticFinalField(typeElement, "CODEC", CodecModel.DFU_CODEC, key)) {
-                return ResolvedExpr.plain(typeElement.getQualifiedName() + ".CODEC");
+                return new CodecExpr.StaticFieldRef(typeElement, "CODEC", false);
             }
 
-            return ResolvedExpr.plain(enumCodecExpr(typeElement));
+            return new CodecExpr.EnumCodec(typeElement, isStringRepresentable(typeElement));
         }
 
         messager.printMessage(
                 Diagnostic.Kind.ERROR,
                 "Map key type " + key + " is not keyable; register an @IncludedCodec(keyable = true)",
                 anchor);
-
         return null;
     }
 
@@ -279,22 +332,7 @@ final class CodecTypeResolver {
         return stringRepresentable != null && types.isAssignable(typeElement.asType(), stringRepresentable.asType());
     }
 
-    private String enumCodecExpr(TypeElement enumElement) {
-        if (isStringRepresentable(enumElement)) {
-            return CodecModel.CODEC_UTILS_CLASS + ".stringRepresentableCodec(" + enumElement.getQualifiedName() + "::values)";
-        }
-        return CodecModel.CODEC_UTILS_CLASS + ".enumCodec(" + enumElement.getQualifiedName() + ".class)";
-    }
-
     private boolean isAccessibleFrom(TypeElement target, String ownerPkg) {
         return ownerPkg.equals(AptUtils.packageNameOf(target, elements)) || AptUtils.isPublicChain(target);
-    }
-
-    private static boolean isCyclicEdge(ImmutableGraph<String> depClosure, String source, String target) {
-        if (source.equals(target)) {
-            return true;
-        }
-
-        return depClosure.nodes().contains(target) && depClosure.hasEdgeConnecting(target, source);
     }
 }
