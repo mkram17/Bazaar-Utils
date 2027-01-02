@@ -78,9 +78,9 @@ class NotificationPayloadAndArtifactTest {
         assertEquals(expectedDeliverable, payload.isDeliverable());
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
     @Test
     @DisplayName("enforces artifact batchSize >= 1, tracks presentKeys, and rejects key mismatch")
-    @SuppressWarnings({"unchecked", "rawtypes"})
     void artifactEnforcesBatchSizeAndKeyConsistency() {
         NotificationSubject sub = NotificationFixtures.subject(OrderNotificationTopic.OUTBID)
                 .batchKey("k1")

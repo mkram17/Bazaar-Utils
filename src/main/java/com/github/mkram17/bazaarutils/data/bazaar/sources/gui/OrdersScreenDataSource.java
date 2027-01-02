@@ -565,9 +565,16 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         }
 
         private static boolean matchesSignature(
-                String productId, TransactionType.Side side, UnitCount expectedVolume, PriceInfo price,
-                String candidateProductId, TransactionType.Side candidateSide, int candidateVolume,
-                PriceInfo candidatePrice, OrderAttribution candidateAttribution) {
+                String productId,
+                TransactionType.Side side,
+                UnitCount expectedVolume,
+                PriceInfo price,
+                String candidateProductId,
+                TransactionType.Side candidateSide,
+                int candidateVolume,
+                PriceInfo candidatePrice,
+                OrderAttribution candidateAttribution
+        ) {
             return candidateProductId.equals(productId)
                     && candidateSide == side
                     && expectedVolume.contains(candidateVolume)
@@ -1037,9 +1044,15 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     private static void reconcileUpdatedOrder(
-            ProfileKey key, Order before, Order after, OrderRequest.@Nullable Claim pendingClaim,
-            List<OrderRequest<?>> reconciledRequests, List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
-            OrderResolutionAudit.Batch auditBatch, BazaarDataOrigin.OrdersScreen origin) {
+            ProfileKey key,
+            Order before,
+            Order after,
+            OrderRequest.@Nullable Claim pendingClaim,
+            List<OrderRequest<?>> reconciledRequests,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            OrderResolutionAudit.Batch auditBatch,
+            BazaarDataOrigin.OrdersScreen origin
+    ) {
         String productId = before.productId();
 
         boolean freshlyExpired = after.hasExpired() && !before.hasExpired();
@@ -1160,8 +1173,14 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     private static BookMutation<BazaarDataOrigin.OrdersScreen> composeDiffBookMutation(
-            Order before, Order after, TransactionType transaction, BazaarDataOrigin.OrdersScreen origin,
-            boolean pricedDifferently, boolean freshlyExpired, boolean filledMore) {
+            Order before,
+            Order after,
+            TransactionType transaction,
+            BazaarDataOrigin.OrdersScreen origin,
+            boolean pricedDifferently,
+            boolean freshlyExpired,
+            boolean filledMore
+    ) {
         if (!before.isOpen() || !before.hasKnownPrice()) return BookMutation.none();
 
         if (pricedDifferently) {
@@ -1207,8 +1226,10 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     private static void evictCancelled(
-            Order order, BazaarDataOrigin.OrdersScreen origin,
-            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas) {
+            Order order,
+            BazaarDataOrigin.OrdersScreen origin,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas
+    ) {
         deltas.add(OrderRequest.Cancel.compose(order, origin));
         logBookDecrement(order, origin, "evicted");
     }

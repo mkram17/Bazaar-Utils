@@ -251,15 +251,25 @@ class OrderMatcherTest {
         }
 
         static FillCase matched(
-                String label, List<Order> storage, String productId, TransactionType tx,
-                int volume, OrderAttribution attribution, UUID expectedOrderId, int expectedCount
+                String label,
+                List<Order> storage,
+                String productId,
+                TransactionType tx,
+                int volume,
+                OrderAttribution attribution,
+                UUID expectedOrderId,
+                int expectedCount
         ) {
             return new FillCase(label, storage, productId, tx, volume, attribution, expectedOrderId, expectedCount);
         }
 
         static FillCase noMatch(
-                String label, List<Order> storage, String productId, TransactionType tx,
-                int volume, OrderAttribution attribution
+                String label,
+                List<Order> storage,
+                String productId,
+                TransactionType tx,
+                int volume,
+                OrderAttribution attribution
         ) {
             return new FillCase(label, storage, productId, tx, volume, attribution, null, 0);
         }

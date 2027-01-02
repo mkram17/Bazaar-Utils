@@ -17,16 +17,16 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Tag("unit")
 @DisplayName("CapturedDump")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CapturedDumpTest {
     @Nested
     @DisplayName("Compact constructor summary normalization")
     class SummaryNormalization {
         @ParameterizedTest(name = "collapses whitespace -> \"{1}\"")
-        @DisplayName("collapses newlines (including CRLF) and trims surrounding whitespace")
         @MethodSource("newlineSummaries")
+        @DisplayName("collapses newlines (including CRLF) and trims surrounding whitespace")
         void collapsesNewlinesAndTrims(String raw, String expected) {
             assertEquals(expected, dumpWithSummary(raw).summary());
         }

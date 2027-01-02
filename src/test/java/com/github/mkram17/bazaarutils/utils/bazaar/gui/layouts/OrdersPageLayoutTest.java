@@ -59,7 +59,6 @@ class OrdersPageLayoutTest {
     @DisplayName("Grid geometry")
     class GridGeometry {
         @ParameterizedTest(name = "logical {0} -> screen slot {1}")
-        @DisplayName("maps logical rank to 54-slot screen index")
         @CsvSource({
                 "0, 10",
                 "6, 16",
@@ -70,6 +69,7 @@ class OrdersPageLayoutTest {
                 "21, 37",
                 "27, 43"
         })
+        @DisplayName("maps logical rank to 54-slot screen index")
         void mapsLogicalRankToFiftyFourSlotScreenIndex(int logicalPos, int expectedScreenSlot) {
             assertEquals(expectedScreenSlot, OrdersPageGrid.toScreenSlot(logicalPos));
         }
@@ -88,7 +88,6 @@ class OrdersPageLayoutTest {
     @DisplayName("Side capacity and exhaustiveness")
     class SideCapacityAndExhaustiveness {
         @ParameterizedTest(name = "{0} with {1} opposite orders -> capacity {2}")
-        @DisplayName("reserves at least one row per side across all opposite-side counts")
         @CsvSource({
                 "BUY, 0, 21",
                 "BUY, 6, 21",
@@ -113,6 +112,7 @@ class OrdersPageLayoutTest {
                 "SELL, 22, 21",
                 "SELL, 28, 21"
         })
+        @DisplayName("reserves at least one row per side across all opposite-side counts")
         void reservesAtLeastOneRowPerSideAcrossAllOtherSideCounts(
                 TransactionType.Side side, int otherSideCount, int expectedCapacity
         ) {
@@ -126,7 +126,6 @@ class OrdersPageLayoutTest {
     @DisplayName("Row reservation, sorting, and unknown slots")
     class RowReservationSortingAndUnknown {
         @ParameterizedTest(name = "{0} sell offers -> first buy slot {1}")
-        @DisplayName("shifts buy starting row based on sell offer count")
         @CsvSource({
                 "0, 19",
                 "1, 19",
@@ -136,6 +135,7 @@ class OrdersPageLayoutTest {
                 "15, 37",
                 "21, 37"
         })
+        @DisplayName("shifts buy starting row based on sell offer count")
         void shiftsBuyStartingRowBasedOnSellOfferCount(int sellCount, int expectedFirstBuySlot) {
             List<Order> active = new ArrayList<>();
             for (int index = 0; index < sellCount; index++) {
@@ -428,8 +428,13 @@ class OrdersPageLayoutTest {
         ) {
             @Override public String toString() { return label; }
 
-            static ClickCase of(String label, Order order, ContainerAction action, boolean toSacks,
-                                @Nullable OrdersPageLayout.ClickAction expected) {
+            static ClickCase of(
+                    String label,
+                    Order order,
+                    ContainerAction action,
+                    boolean toSacks,
+                    @Nullable OrdersPageLayout.ClickAction expected
+            ) {
                 return new ClickCase(label, order, action, SlotZone.TOP_CONTAINER, 10, false, toSacks, false, expected);
             }
         }

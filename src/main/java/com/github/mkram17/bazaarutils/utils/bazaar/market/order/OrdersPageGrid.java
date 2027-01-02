@@ -274,8 +274,13 @@ public final class OrdersPageGrid {
      * </ol>
      */
     public static OrderSlotPosition computeScreenSlot(
-            String productId, TransactionType transaction, PriceInfo price,
-            long placedAt, boolean filled, List<Order> activeOthers) {
+            String productId,
+            TransactionType transaction,
+            PriceInfo price,
+            long placedAt,
+            boolean filled,
+            List<Order> activeOthers
+    ) {
         if (price instanceof PriceInfo.Unknown) return OrderSlotPosition.Unknown.INSTANCE;
 
         double pricePerItem = price.pricePerItem();
@@ -325,8 +330,13 @@ public final class OrdersPageGrid {
 
     private static int compareDisplayKey(
             TransactionType.Side side,
-            String productA, double priceA, boolean filledA,
-            String productB, double priceB, boolean filledB) {
+            String productA,
+            double priceA,
+            boolean filledA,
+            String productB,
+            double priceB,
+            boolean filledB
+    ) {
         int byProduct = productA.compareTo(productB);
         if (byProduct != 0) return byProduct;
 

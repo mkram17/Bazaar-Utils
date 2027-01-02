@@ -19,8 +19,8 @@ class BoundedHistoryTest {
     @DisplayName("Capacity and eviction")
     class CapacityEviction {
         @ParameterizedTest(name = "capacity={0}")
-        @DisplayName("rejects non-positive capacities")
         @ValueSource(ints = {0, -1, -10})
+        @DisplayName("rejects non-positive capacities")
         void rejectsNonPositiveCapacity(int capacity) {
             assertThrows(IllegalArgumentException.class, () -> new BoundedHistory<>(capacity));
         }

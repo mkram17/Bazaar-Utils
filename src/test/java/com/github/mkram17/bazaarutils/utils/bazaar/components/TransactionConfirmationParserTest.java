@@ -24,8 +24,8 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("unit")
 @DisplayName("TransactionConfirmationParser")
 class TransactionConfirmationParserTest {
     @BeforeAll

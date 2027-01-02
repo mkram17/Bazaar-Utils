@@ -100,8 +100,13 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      *                     an existing file at its recorded version and to write at {@code version}
      * @param policy       retention, load timing, and corruption handling for this instance
      */
-    public PagedProfileStorage(int version, String fileName, Supplier<T> defaultValue,
-                               Function<Integer, Codec<T>> codec, StoragePolicy policy) {
+    public PagedProfileStorage(
+            int version,
+            String fileName,
+            Supplier<T> defaultValue,
+            Function<Integer, Codec<T>> codec,
+            StoragePolicy policy
+    ) {
         this.version = version;
         this.fileName = fileName;
         this.defaultValue = defaultValue;

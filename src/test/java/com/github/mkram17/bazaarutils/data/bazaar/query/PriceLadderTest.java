@@ -97,8 +97,12 @@ class PriceLadderTest {
         })
         @DisplayName("price limits stop at LIMIT_REACHED on both ask and bid ladders")
         void priceLimitsStopAtLimitReached(
-                PriceType side, long volume, double limit,
-                long expectedFilled, long expectedUnfilled, double expectedFillRatio
+                PriceType side,
+                long volume,
+                double limit,
+                long expectedFilled,
+                long expectedUnfilled,
+                double expectedFillRatio
         ) {
             PriceLadder ladder = side == PriceType.INSTABUY ? asks : bids;
             var quote = ladder.simulate(volume, limit);

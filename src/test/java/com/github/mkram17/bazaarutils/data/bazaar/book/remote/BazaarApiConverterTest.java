@@ -259,8 +259,14 @@ class BazaarApiConverterTest {
     }
 
     private static SkyBlockBazaarReply.Product.Status status(
-            double buyPrice, long buyVolume, long buyMovingWeek, long buyOrders,
-            double sellPrice, long sellVolume, long sellMovingWeek, long sellOrders
+            double buyPrice,
+            long buyVolume,
+            long buyMovingWeek,
+            long buyOrders,
+            double sellPrice,
+            long sellVolume,
+            long sellMovingWeek,
+            long sellOrders
     ) {
         SkyBlockBazaarReply.Product.Status status = mock(SkyBlockBazaarReply.Product.Status.class);
         when(status.getBuyPrice()).thenReturn(buyPrice);

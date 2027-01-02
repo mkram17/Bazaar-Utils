@@ -525,8 +525,12 @@ public sealed interface PriceInfo extends Describable permits PriceInfo.Exact, P
      * evaluated under {@link PriceLevel#ownershipBasis()}.
      */
     static OptionalDouble priceForPosition(
-            String productId, TransactionType transaction,
-            PricingPosition position, List<Order> userOrders, boolean selfOutbid) {
+            String productId,
+            TransactionType transaction,
+            PricingPosition position,
+            List<Order> userOrders,
+            boolean selfOutbid
+    ) {
         var bestOpt = BazaarDataQuery.product(productId).flatMap(book -> book.side(transaction).best());
         if (bestOpt.isEmpty()) return OptionalDouble.empty();
 

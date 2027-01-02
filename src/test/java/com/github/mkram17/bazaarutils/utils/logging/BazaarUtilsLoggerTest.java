@@ -64,7 +64,6 @@ class BazaarUtilsLoggerTest {
     @DisplayName("Scope and environment prefixing")
     class Prefixing {
         @ParameterizedTest(name = "devEnv={0}, scope=\"{1}\" -> \"{2}\"")
-        @DisplayName("formats root and scoped prefixes for dev and prod")
         @CsvSource(delimiter = '|', value = {
                 "true  | ''         | ''",
                 "false | ''         | '[BazaarUtils] '",
@@ -72,6 +71,7 @@ class BazaarUtilsLoggerTest {
                 "false | Book       | '[BazaarUtils/Book] '",
                 "true  | '  Book  ' | '<Book> '"
         })
+        @DisplayName("formats root and scoped prefixes for dev and prod")
         void formatsRootAndScopedPrefixes(boolean devEnv, String scope, String expectedPrefix) {
             when(delegate.isInfoEnabled()).thenReturn(true);
             var log = logger(scope, devEnv, new AtomicBoolean(false));

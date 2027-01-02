@@ -14,8 +14,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("unit")
 @DisplayName("BazaarNumberFormat")
 class BazaarNumberFormatTest {
     @BeforeAll
@@ -28,7 +28,6 @@ class BazaarNumberFormatTest {
     @DisplayName("Parsing")
     class Parsing {
         @ParameterizedTest(name = "\"{0}\" -> {1}")
-        @DisplayName("parses comma-grouped and k/M/B-suffixed numbers")
         @CsvSource({
                 "'1,234.5', 1234.5",
                 "'.5', 0.5",
@@ -39,12 +38,12 @@ class BazaarNumberFormatTest {
                 "'§65.5k', 5500.0",
                 "'  12,345  ', 12345.0"
         })
+        @DisplayName("parses comma-grouped and k/M/B-suffixed numbers")
         void parsesCommaGroupedAndSuffixedNumbers(String input, double expected) {
             assertEquals(expected, BazaarNumberFormat.parseDouble(input), 1e-6);
         }
 
         @ParameterizedTest(name = "\"{0}\" -> {1}")
-        @DisplayName("parses and clamps integer counts")
         @CsvSource({
                 "'1,234', 1234",
                 "'1.4k', 1400",
@@ -53,14 +52,15 @@ class BazaarNumberFormatTest {
                 "'§a3.5k', 3500",
                 "'3.0B', 2147483647"
         })
+        @DisplayName("parses and clamps integer counts")
         void parsesAndClampsIntegerCounts(String input, int expected) {
             assertEquals(expected, BazaarNumberFormat.parseInt(input));
         }
 
         @ParameterizedTest(name = "\"{0}\"")
-        @DisplayName("rejects blank, negative, and malformed numeric tokens")
         @EmptySource
         @ValueSource(strings = {"   ", "-5", "-1.4k", "abc", "1.2.3", "1.4x", "1k2", "k"})
+        @DisplayName("rejects blank, negative, and malformed numeric tokens")
         void rejectsBlankNegativeAndMalformedNumericTokens(String invalid) {
             assertTrue(BazaarNumberFormat.tryParseDouble(invalid).isEmpty());
             assertTrue(BazaarNumberFormat.tryParseInt(invalid).isEmpty());
@@ -74,7 +74,6 @@ class BazaarNumberFormatTest {
     @DisplayName("Formatting and rollover")
     class FormattingAndRollover {
         @ParameterizedTest(name = "{0} (threshold {1}) -> \"{2}\"")
-        @DisplayName("formats compacted values including scale rollovers")
         @CsvSource({
                 "999.0, 1000.0, '999'",
                 "1000.0, 1000.0, '1k'",
@@ -87,6 +86,7 @@ class BazaarNumberFormatTest {
                 "999990000.0, 1000.0, '1B'",
                 "1500000000000.0, 1000.0, '1500B'"
         })
+        @DisplayName("formats compacted values including scale rollovers")
         void formatsCompactedValuesIncludingScaleRollovers(double exactValue, double threshold, String expected) {
             assertEquals(expected, BazaarNumberFormat.format(exactValue, threshold));
         }

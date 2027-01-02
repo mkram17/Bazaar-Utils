@@ -116,9 +116,9 @@ class ToastDomainTest {
     @DisplayName("ToastIcon")
     class ToastIcons {
         @ParameterizedTest(name = "id=\"{0}\"")
-        @NullAndEmptySource
         @ValueSource(strings = {" ", "\t"})
         @DisplayName("returns NONE for null, empty, or blank factory inputs")
+        @NullAndEmptySource
         void returnsNoneForEmptyInputs(String blankId) {
             assertSame(ToastIcon.NONE, ToastIcon.none());
             assertSame(ToastIcon.NONE, ToastIcon.of((ItemRef) null));

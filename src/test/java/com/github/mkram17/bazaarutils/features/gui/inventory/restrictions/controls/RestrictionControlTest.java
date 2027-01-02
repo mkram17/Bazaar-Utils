@@ -28,8 +28,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("unit")
 @DisplayName("RestrictionControl")
 class RestrictionControlTest {
     @BeforeAll
@@ -58,11 +58,11 @@ class RestrictionControlTest {
         }
 
         @ParameterizedTest(name = "{0} threshold={1} -> restricted={2}")
-        @DisplayName("uses total order value and excludes strict equality")
         @CsvSource({
                 "PRICE, 99, true", "PRICE, 100, false", "PRICE, 101, false",
                 "VOLUME, 9, true", "VOLUME, 10, false", "VOLUME, 11, false"
         })
+        @DisplayName("uses total order value and excludes strict equality")
         void numericRulesUseTotalValueAndExcludeEquality(NumericRestrictBy rule, double threshold, boolean expected) {
             var item = OrderInfo.of("Mithril", "MITHRIL", TransactionType.Side.BUY, 10.0, 10, true);
             assertEquals(expected, new DoubleRestrictionControl(rule, threshold).shouldRestrict(item));
@@ -88,8 +88,8 @@ class RestrictionControlTest {
         }
 
         @ParameterizedTest(name = "rule=\"{0}\" -> restricted={1}")
-        @DisplayName("requires exact full display name match ignoring case")
         @CsvSource({"enchanted mithril, true", "MITHRIL, false", "Enchanted, false", "Enchanted Mithril Ore, false"})
+        @DisplayName("requires exact full display name match ignoring case")
         void nameRulesRequireTheFullNameIgnoringCase(String ruleName, boolean expected) {
             var item = OrderInfo.of("Enchanted Mithril", "ENCHANTED_MITHRIL", TransactionType.Side.BUY, 10.0, 10, true);
             assertEquals(expected, new StringRestrictionControl(ruleName).shouldRestrict(item));

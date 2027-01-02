@@ -91,8 +91,8 @@ class PagedProfileStorageTest {
     @DisplayName("StoragePolicy and RetentionPolicy contracts")
     class RetentionPolicyValidation {
         @ParameterizedTest(name = "maxEntries={0}")
-        @DisplayName("Bounded retention rejects zero and negative capacities")
         @ValueSource(longs = {0L, -1L, -50L})
+        @DisplayName("Bounded retention rejects zero and negative capacities")
         void boundedRejectsNonPositiveCapacity(long badMaxEntries) {
             assertThrows(IllegalArgumentException.class, () -> new StoragePolicy.RetentionPolicy.Bounded(badMaxEntries));
         }

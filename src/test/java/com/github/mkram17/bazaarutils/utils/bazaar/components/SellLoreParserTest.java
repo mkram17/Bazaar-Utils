@@ -26,8 +26,8 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Tag("unit")
 @DisplayName("SellLoreParser")
 class SellLoreParserTest {
     @BeforeAll
@@ -142,12 +142,12 @@ class SellLoreParserTest {
         }
 
         @ParameterizedTest(name = "line=\"{0}\" -> expectedTax={1}")
-        @DisplayName("extracts observed tax rate when present")
         @CsvSource({
                 "Current tax: 1%, 1.0",
                 "Current tax: 1.25%, 1.25",
                 "Click to sell!, "
         })
+        @DisplayName("extracts observed tax rate when present")
         void productPageExtractsObservedTaxRateWhenPresent(String extraLine, Double expectedPercent) {
             var result = InstantSellParser.parseProductPageOrder(
                             productItem("Amount: 100x", "Total: 1,000 coins", extraLine))
@@ -158,8 +158,8 @@ class SellLoreParserTest {
         }
 
         @ParameterizedTest(name = "line=\"{0}\"")
-        @DisplayName("returns empty when sellable quantity is zero or invalid")
         @ValueSource(strings = {"Amount: 0x", "Amount: unknown", "There are no Buy Orders!", "Inventory: None"})
+        @DisplayName("returns empty when sellable quantity is zero or invalid")
         void productPageWithNoSellableQuantityOrInvalidAmountReturnsEmpty(String amountLine) {
             assertTrue(InstantSellParser.parseProductPageOrder(productItem(amountLine, "Total: 10 coins")).isEmpty());
         }

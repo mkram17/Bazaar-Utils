@@ -172,22 +172,34 @@ class OrderProgressTest {
             @Override public String toString() { return label; }
 
             static ReconcileCase reconcile(
-                    String label, OrderProgress initial, UnitCount observedFill, UnitCount observedClaimable,
-                    int capacity, OrderProgress expected
+                    String label,
+                    OrderProgress initial,
+                    UnitCount observedFill,
+                    UnitCount observedClaimable,
+                    int capacity,
+                    OrderProgress expected
             ) {
                 return new ReconcileCase(label, initial, observedFill, observedClaimable, capacity, false, false, expected);
             }
 
             static ReconcileCase frozenClaim(
-                    String label, OrderProgress initial, UnitCount observedFill, UnitCount observedClaimable,
-                    int capacity, OrderProgress expected
+                    String label,
+                    OrderProgress initial,
+                    UnitCount observedFill,
+                    UnitCount observedClaimable,
+                    int capacity,
+                    OrderProgress expected
             ) {
                 return new ReconcileCase(label, initial, observedFill, observedClaimable, capacity, true, false, expected);
             }
 
             static ReconcileCase allowDownward(
-                    String label, OrderProgress initial, UnitCount observedFill, UnitCount observedClaimable,
-                    int capacity, OrderProgress expected
+                    String label,
+                    OrderProgress initial,
+                    UnitCount observedFill,
+                    UnitCount observedClaimable,
+                    int capacity,
+                    OrderProgress expected
             ) {
                 return new ReconcileCase(label, initial, observedFill, observedClaimable, capacity, false, true, expected);
             }

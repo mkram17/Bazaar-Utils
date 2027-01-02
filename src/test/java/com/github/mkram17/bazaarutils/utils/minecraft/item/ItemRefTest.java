@@ -76,9 +76,9 @@ class ItemRefTest {
     @DisplayName("ById references")
     class ByIdRefs {
         @ParameterizedTest(name = "id=\"{0}\"")
-        @NullAndEmptySource
         @ValueSource(strings = {" ", "\t"})
         @DisplayName("returns empty or fallback for null and blank IDs without querying ItemsRepo")
+        @NullAndEmptySource
         void handlesNullAndBlankIds(String rawId) {
             ItemRef ref = ItemRef.of(() -> rawId);
 

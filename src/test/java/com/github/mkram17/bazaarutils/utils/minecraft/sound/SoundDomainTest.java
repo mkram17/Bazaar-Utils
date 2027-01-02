@@ -66,9 +66,9 @@ class SoundDomainTest {
     @DisplayName("SoundRef")
     class SoundRefs {
         @ParameterizedTest(name = "raw=\"{0}\" -> SILENT")
-        @NullAndEmptySource
         @ValueSource(strings = {" ", "\t\n"})
         @DisplayName("returns SILENT singleton for null or blank strings")
+        @NullAndEmptySource
         void ofStringReturnsSilentForBlank(String raw) {
             assertSame(SoundRef.SILENT, SoundRef.of(raw));
             assertSame(SoundRef.SILENT, SoundRef.silent());
@@ -261,12 +261,12 @@ class SoundDomainTest {
         }
 
         @ParameterizedTest(name = "{0} -> \"{1}\"")
-        @DisplayName("formats category labels with UI acronym and Title Case segments")
         @CsvSource(delimiter = '|', value = {
                 "minecraft:ui.button.click | UI",
                 "my_ui-fx:alert            | My UI Fx",
                 "ambient_sound:cave        | Ambient Sound"
         })
+        @DisplayName("formats category labels with UI acronym and Title Case segments")
         void formatsCategoryLabels(String rawId, String expectedLabel) {
             SoundEntry entry = SoundEntry.of(Identifier.parse(rawId), null);
             assertEquals(expectedLabel, entry.categoryLabel());

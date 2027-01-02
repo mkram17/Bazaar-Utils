@@ -93,13 +93,13 @@ class DevEntryArgumentTest {
         }
 
         @ParameterizedTest(name = "stripQuotes({0}) -> {1}")
-        @DisplayName("removes only matched outer double quotes")
         @CsvSource(delimiter = '|', value = {
                 "\"hello\" | hello",
                 "\"\"      | ''",
                 "\"unclosed | \"unclosed",
                 "plain     | plain"
         })
+        @DisplayName("removes only matched outer double quotes")
         void stripsOnlyMatchedOuterQuotes(String input, String expected) {
             assertEquals(expected, DevEntryArgument.stripQuotes(input));
         }
