@@ -41,11 +41,14 @@ class NumberScaleTest {
         }
 
         @ParameterizedTest(name = "value {0} -> {1}")
-        @DisplayName("selects scale matching numeric magnitude")
+        @DisplayName("selects scale matching numeric magnitude for positive and negative values")
         @CsvSource({
                 "999999.0, THOUSAND",
                 "1000000.0, MILLION",
-                "1000000000.0, BILLION"
+                "1000000000.0, BILLION",
+                "-999999.0, THOUSAND",
+                "-1000000.0, MILLION",
+                "-1000000000.0, BILLION"
         })
         void selectsScaleForMagnitude(double value, NumberScale expected) {
             assertEquals(expected, NumberScale.forMagnitude(value));
@@ -57,27 +60,36 @@ class NumberScaleTest {
     @DisplayName("Formatting")
     class Formatting {
         @ParameterizedTest(name = "{0} -> \"{1}\"")
-        @DisplayName("formats compact integer-truncated lowercase k/m/b labels")
+        @DisplayName("formats compact integer-truncated lowercase k/m/b labels including negatives")
         @CsvSource({
                 "0, '0'",
                 "999, '999'",
                 "1000, '1k'",
                 "1999, '1k'",
                 "1500000, '1m'",
-                "2500000000, '2b'"
+                "2500000000, '2b'",
+                "-500, '-500'",
+                "-1000, '-1k'",
+                "-1500000, '-1m'",
+                "-2500000000, '-2b'"
         })
         void formatsCompactLowercaseLabels(long count, String expected) {
             assertEquals(expected, NumberScale.formatCompact(count));
         }
 
         @ParameterizedTest(name = "{0} ({1}dp, min {2}) -> \"{3}\"")
-        @DisplayName("formats fixed decimals with minimum scale and rollover")
+        @DisplayName("formats fixed decimals with minimum scale and rollover including negatives")
         @CsvSource({
                 "500000.0, 2, MILLION, '0.50M'",
                 "1500.0, 1, THOUSAND, '1.5k'",
                 "999999.0, 2, THOUSAND, '1.00M'",
                 "999999000.0, 2, MILLION, '1.00B'",
-                "15000000000.0, 2, THOUSAND, '15.00B'"
+                "15000000000.0, 2, THOUSAND, '15.00B'",
+                "-500000.0, 2, MILLION, '-0.50M'",
+                "-1500.0, 1, THOUSAND, '-1.5k'",
+                "-999999.0, 2, THOUSAND, '-1.00M'",
+                "-999999000.0, 2, MILLION, '-1.00B'",
+                "-15000000000.0, 2, THOUSAND, '-15.00B'"
         })
         void formatsFixedDecimalsWithMinimumScaleAndRollover(
                 double exactValue, int decimals, NumberScale minScale, String expected
