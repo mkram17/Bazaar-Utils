@@ -4,8 +4,12 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.HelpCommand;
 import com.github.mkram17.bazaarutils.commands.RootCommand;
+import com.github.mkram17.bazaarutils.commands.debug.developer.DeveloperCommands;
+import com.github.mkram17.bazaarutils.commands.orders.OrdersCommands;
+import com.github.mkram17.bazaarutils.commands.registry.RegistryCommands;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.module.generated.BazaarUtilsBootstrapPlan;
+import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
 import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.features.notification.NotificationEngine;
@@ -26,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -92,7 +97,7 @@ class BootstrapPlanContractTest {
                     updateManager.sources().stream().map(UpdateReleaseSource::id).toList()
             );
 
-            // RootCommand includes HelpCommand; HelpCommand excludes itself; command parents are acyclic.
+            // RootCommand includes HelpCommand; HelpCommand excludes itself; command bindings are unique.
             RootCommand rootCommand = findInstance(main, RootCommand.class);
             HelpCommand helpCommand = findInstance(main, HelpCommand.class);
             List<BazaarUtilsCommand> rootCommands = rootCommand.commands();
@@ -101,7 +106,22 @@ class BootstrapPlanContractTest {
             assertTrue(rootCommands.contains(helpCommand));
             assertFalse(helpCommands.contains(helpCommand));
             assertEquals(rootCommands.size() - 1, helpCommands.size());
-            assertAcyclicCommandTree(rootCommands);
+            assertUniqueCommandBindings(rootCommands);
+
+            // Command groups receive injected nested @Subcommand children.
+            assertFalse(findInstance(main, OrdersCommands.class).children().isEmpty());
+            assertFalse(findInstance(main, DeveloperCommands.class).children().isEmpty());
+            assertFalse(findInstance(main, RegistryCommands.class).children().isEmpty());
+
+            // BazaarDataSource.Source stereotype bindings are wired into the plan.
+            int dataSources = summary.stereotypeCounts().getOrDefault(BazaarDataSource.Source.class.getSimpleName(), 0);
+            if (dataSources == 0) {
+                dataSources = summary.stereotypeCounts().entrySet().stream()
+                        .filter(entry -> entry.getKey().endsWith("BazaarDataSource.Source") || entry.getKey().endsWith("$Source"))
+                        .mapToInt(Map.Entry::getValue)
+                        .sum();
+            }
+            assertTrue(dataSources > 0, () -> "Expected BazaarDataSource.Source bindings in summary: " + summary.stereotypeCounts());
 
             // OnClientStopping.Dispatcher reverses stopHooks so OffHeapFolderStorage.ON_STOPPING runs strictly last.
             OnClientStopping.Dispatcher stoppingDispatcher = findInstance(lateInit, OnClientStopping.Dispatcher.class);
@@ -124,7 +144,7 @@ class BootstrapPlanContractTest {
                 .orElseThrow(() -> new AssertionError("Missing module instance of type " + type.getName()));
     }
 
-    private static void assertAcyclicCommandTree(List<BazaarUtilsCommand> commands) {
+    private static void assertUniqueCommandBindings(List<BazaarUtilsCommand> commands) {
         Set<Class<?>> seen = new HashSet<>();
         for (BazaarUtilsCommand command : commands) {
             assertTrue(seen.add(command.getClass()), "Duplicate command binding for " + command.getClass().getName());

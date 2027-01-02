@@ -845,6 +845,30 @@ class ItemModifiersTest {
         }
     }
 
+    @Nested
+    @DisplayName("Registry activation and priority ordering")
+    class RegistryActivation {
+        @Test
+        @DisplayName("modifiers() returns priority-sorted list and onModuleInit() publishes active instance")
+        void sortsModifiersAndActivatesOnModuleInit() {
+            var low = StubModifier.builder().priority(Priority.LOW).backgroundColor(0xFF000011).build();
+            var high = StubModifier.builder().priority(Priority.HIGH).backgroundColor(0xFF000022).build();
+            var normal = StubModifier.builder().priority(Priority.NORMAL).backgroundColor(0xFF000033).build();
+
+            ItemModifiers module = new ItemModifiers(List.of(low, high, normal), List.of());
+            assertEquals(List.of(high, normal, low), module.modifiers());
+
+            module.onModuleInit();
+
+            ItemStack stack = ItemInfoFixtures.itemStack("Activated");
+            StubContainer container = StubContainer.chest(3).put(10, stack);
+            ContainerScreen screen = container.asContainerScreen(playerInventory);
+            ScreenContext context = screenFixture.setCurrentScreen(screen, BazaarScreenType.MAIN_PAGE);
+            ItemModifiers.tryModify(stack, SlotZone.TOP_CONTAINER, context, container.slot(screen, 10));
+            assertEquals(0xFF000022, visualItems.replacement(stack).orElseThrow().builder().getBackgroundColor());
+        }
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────
 
     private static DataComponentPatch customSizePatch(String value) {
