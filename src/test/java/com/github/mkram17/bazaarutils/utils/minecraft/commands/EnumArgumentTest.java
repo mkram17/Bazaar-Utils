@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.commands;
 
+import com.github.mkram17.bazaarutils.data.bazaar.activity.BazaarActivityRecord;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceTypeCodec;
@@ -29,6 +30,13 @@ class EnumArgumentTest {
     @Test
     @DisplayName("parses canonical and uppercase serialized names and rejects unknown values")
     void parsesSerializedNames() throws CommandSyntaxException {
+        EnumArgument<BazaarActivityRecord.Kind> kindArg =
+                EnumArgument.of(BazaarActivityRecord.Kind.CODEC, BazaarActivityRecord.Kind::values);
+
+        assertEquals(BazaarActivityRecord.Kind.BUY_ORDER, kindArg.parse(new StringReader("buy_order")));
+        assertEquals(BazaarActivityRecord.Kind.INSTANT_SELL, kindArg.parse(new StringReader("INSTANT_SELL")));
+        assertThrows(CommandSyntaxException.class, () -> kindArg.parse(new StringReader("unknown_kind")));
+
         EnumArgument<PriceType> priceTypeArg = EnumArgument.of(
                 PriceTypeCodec.CODEC,
                 PriceType::values,

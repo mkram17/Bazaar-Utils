@@ -23,7 +23,7 @@ import tech.thatgravyboat.skyblockapi.api.events.base.SkyBlockEvent;
  * position other than whichever one is being played.
  */
 @NullMarked
-public sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScoped permits
+public abstract sealed class UserOrderEvent extends SkyBlockEvent implements ProfileScoped permits
         UserOrderEvent.Placed,
         UserOrderEvent.PartiallyFilled,
         UserOrderEvent.Filled,

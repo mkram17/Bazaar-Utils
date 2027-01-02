@@ -22,6 +22,7 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
     private boolean prevAutomaticUpdates;
     private UpdateChannel prevUpdateChannel;
     private ModifyIndicator prevModifyIndicator;
+    private int prevActivityRetentionDays;
     private boolean captured;
 
     public BUConfigFixture() {
@@ -48,6 +49,7 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
         this.prevAutomaticUpdates = BUConfig.AUTOMATIC_UPDATES_TOGGLE;
         this.prevUpdateChannel = BUConfig.UPDATE_CHANNEL;
         this.prevModifyIndicator = BUConfig.MODIFY_INDICATOR;
+        this.prevActivityRetentionDays = BUConfig.ACTIVITY_RETENTION_DAYS;
         this.captured = true;
     }
 
@@ -76,6 +78,11 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
         return this;
     }
 
+    public @NotNull BUConfigFixture setActivityRetentionDays(int days) {
+        BUConfig.ACTIVITY_RETENTION_DAYS = days;
+        return this;
+    }
+
     // ── JUnit Callbacks ───────────────────────────────────────────────────
 
     @Override
@@ -98,5 +105,6 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
         BUConfig.AUTOMATIC_UPDATES_TOGGLE = prevAutomaticUpdates;
         BUConfig.UPDATE_CHANNEL = prevUpdateChannel;
         BUConfig.MODIFY_INDICATOR = prevModifyIndicator;
+        BUConfig.ACTIVITY_RETENTION_DAYS = prevActivityRetentionDays;
     }
 }
