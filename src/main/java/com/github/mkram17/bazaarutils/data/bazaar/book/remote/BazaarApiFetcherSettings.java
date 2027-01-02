@@ -85,35 +85,49 @@ public final class BazaarApiFetcherSettings {
 
     private BazaarApiFetcherSettings() {}
 
-    public static boolean isPollingPaused() {
-        return PAUSE_POLLING.get();
+    /** Reads every fetcher setting once so a single poll decision sees a consistent set of values. */
+    public static Settings current() {
+        return new Settings(
+                PAUSE_POLLING.get(),
+                Objects.requireNonNullElse(BASE_INTERVAL_MS.get(), DEFAULT_BASE_INTERVAL_MS),
+                Objects.requireNonNullElse(POST_OFFSET_MS.get(), DEFAULT_POST_OFFSET_MS),
+                Objects.requireNonNullElse(STALE_BACKOFF_MS.get(), DEFAULT_STALE_BACKOFF_MS),
+                Objects.requireNonNullElse(FAILURE_RETRY_MS.get(), DEFAULT_FAILURE_RETRY_MS),
+                Objects.requireNonNullElse(REQUEST_TIMEOUT_MS.get(), DEFAULT_REQUEST_TIMEOUT_MS),
+                Objects.requireNonNullElse(FAILURE_ERROR_THRESHOLD.get(), DEFAULT_FAILURE_ERROR_THRESHOLD),
+                Objects.requireNonNullElse(STALE_WARNING_THRESHOLD.get(), DEFAULT_STALE_WARNING_THRESHOLD));
     }
 
-    public static long getBaseIntervalMs() {
-        return Objects.requireNonNullElse(BASE_INTERVAL_MS.get(), DEFAULT_BASE_INTERVAL_MS);
-    }
+    /** Immutable snapshot of the fetcher's developer-tunable settings. */
+    public record Settings(
+            boolean pollingPaused,
+            long baseIntervalMs,
+            long postOffsetMs,
+            long staleBackoffMs,
+            long failureRetryMs,
+            long requestTimeoutMs,
+            long failureErrorThreshold,
+            int staleWarningThreshold
+    ) {
+        public static final Settings DEFAULTS = new Settings(
+                false,
+                DEFAULT_BASE_INTERVAL_MS,
+                DEFAULT_POST_OFFSET_MS,
+                DEFAULT_STALE_BACKOFF_MS,
+                DEFAULT_FAILURE_RETRY_MS,
+                DEFAULT_REQUEST_TIMEOUT_MS,
+                DEFAULT_FAILURE_ERROR_THRESHOLD,
+                DEFAULT_STALE_WARNING_THRESHOLD);
 
-    public static long getPostOffsetMs() {
-        return Objects.requireNonNullElse(POST_OFFSET_MS.get(), DEFAULT_POST_OFFSET_MS);
-    }
+        /** Delay from a snapshot's {@code lastUpdated} until Hypixel is expected to publish the next one. */
+        public long refreshDelayMs() {
+            return baseIntervalMs + postOffsetMs;
+        }
 
-    public static long getStaleBackoffMs() {
-        return Objects.requireNonNullElse(STALE_BACKOFF_MS.get(), DEFAULT_STALE_BACKOFF_MS);
-    }
-
-    public static long getFailureRetryMs() {
-        return Objects.requireNonNullElse(FAILURE_RETRY_MS.get(), DEFAULT_FAILURE_RETRY_MS);
-    }
-
-    public static long getRequestTimeoutMs() {
-        return Objects.requireNonNullElse(REQUEST_TIMEOUT_MS.get(), DEFAULT_REQUEST_TIMEOUT_MS);
-    }
-
-    public static long getFailureErrorThreshold() {
-        return Objects.requireNonNullElse(FAILURE_ERROR_THRESHOLD.get(), DEFAULT_FAILURE_ERROR_THRESHOLD);
-    }
-
-    public static int getStaleWarningThreshold() {
-        return Objects.requireNonNullElse(STALE_WARNING_THRESHOLD.get(), DEFAULT_STALE_WARNING_THRESHOLD);
+        public String describe() {
+            return "base=%dms, postOffset=%dms, staleBackoff=%dms, failureRetry=%dms, timeout=%dms, failureErrorThreshold=%d, staleWarningThreshold=%d"
+                    .formatted(baseIntervalMs, postOffsetMs, staleBackoffMs, failureRetryMs, requestTimeoutMs,
+                            failureErrorThreshold, staleWarningThreshold);
+        }
     }
 }
