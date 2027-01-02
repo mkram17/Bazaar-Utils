@@ -64,6 +64,8 @@
         "no_results": "No results",
         "preview_sound": "Preview sound",
         "stop_preview": "Stop preview",
+        "join_skyblock_item": "Join SkyBlock to select an item",
+        "join_skyblock_slot": "Join SkyBlock to select a slot",
       },
       "action.{}": {
         "reset": "Reset",
@@ -253,12 +255,14 @@
         },
       },
 
-      // --- Root page (BUConfig) ---
+      // --- Root page (BazaarUtilsConfig) ---
       "general.{}": {
         "info.{}": {
           "title": "Bazaar Utils",
           "description": "A QOL mod for Hypixel SkyBlock focused on the Bazaar.",
+          "links.discord": "Discord",
           "links.modrinth": "Modrinth",
+          "links.github": "GitHub"
         },
         "separator.{}": {
           "label": "Welcome to Bazaar Utils!",

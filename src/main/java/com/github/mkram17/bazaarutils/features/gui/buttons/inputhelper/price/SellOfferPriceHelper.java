@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.config.util.api.SlotProviders;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ContainerSlot;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
+import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -11,9 +12,9 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.SellOffer
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
-import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
 
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
@@ -22,6 +23,7 @@ import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import com.teamresourceful.resourcefulconfig.api.types.info.ListEntryInfoProvider;
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.stream.IntStream;
@@ -143,15 +145,14 @@ public class SellOfferPriceHelper extends SignInputHelper.TransactionCost implem
 
     @Override
     public Component getDescription(int index) {
-        var stack = resolveStack();
+        ItemStackTemplate template = resolveTemplate();
 
-        return Component.literal("Slot " + slotIndex + " · " + stack.getItem().getName(stack).getString());
+        return Component.literal("Slot " + slotIndex + " · " + Util.stripFormatCodes(ItemsRepo.displayName(template).getString()));
     }
 
     private static int getNextSlotIndex() {
         return IntStream.rangeClosed(0, 35)
-                .filter(i -> !SlotProviders.get("bazaar:sell_offer_price").getStack(i)
-                        .has(CustomDataComponents.SLOT_SELECTOR_LOCKED))
+                .filter(slotIndex -> !SlotProviders.isLocked(SlotProviders.get("bazaar:sell_offer_price").getTemplate(slotIndex)))
                 .findFirst()
                 .orElse(35);
     }

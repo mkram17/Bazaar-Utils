@@ -2,8 +2,7 @@ package com.github.mkram17.bazaarutils.commands.debug.developer;
 
 import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.RootCommand;
-import com.github.mkram17.bazaarutils.config.BUConfig;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 
@@ -50,10 +49,10 @@ public final class DeveloperCommands implements RootCommand.Child {
     }
 
     private int toggleDeveloperMode(CommandContext<FabricClientCommandSource> context) {
-        boolean next = !BUConfig.DEVELOPER_MODE_TOGGLE.get();
-        BUConfig.DEVELOPER_MODE_TOGGLE.accept(next);
+        boolean next = !BazaarUtilsConfig.DEVELOPER_MODE_TOGGLE.get();
+        BazaarUtilsConfig.DEVELOPER_MODE_TOGGLE.accept(next);
 
-        ConfigUtil.scheduleConfigSave();
+        BazaarUtilsConfig.scheduleSave();
 
         PlayerChat.info(next ? "Developer mode enabled." : "Developer mode disabled.");
 
@@ -61,7 +60,7 @@ public final class DeveloperCommands implements RootCommand.Child {
     }
 
     public static boolean isEnabled() {
-        return BUConfig.DEVELOPER_MODE_TOGGLE.get();
+        return BazaarUtilsConfig.DEVELOPER_MODE_TOGGLE.get();
     }
 
     // ── Nested Types ──────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item.modifier;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.utils.ListMerger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.TextSearch;
@@ -55,7 +55,7 @@ public interface LoreModifier extends AbstractItemModifier {
      * config value, so feature code never needs to branch on global config state.
      */
     default Component withAtModificationIndicator(Component line) {
-        if (BUConfig.MODIFY_INDICATOR.resolve(this) instanceof ModifyIndicator.IndicatorPlacement.AtModification(
+        if (BazaarUtilsConfig.MODIFY_INDICATOR.resolve(this) instanceof ModifyIndicator.IndicatorPlacement.AtModification(
                 boolean prefix
         )) {
             return prefix

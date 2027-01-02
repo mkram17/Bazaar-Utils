@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.data.stored;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Generation;
@@ -89,7 +89,7 @@ public final class BazaarActivityStorage {
     }
 
     public static long retentionCutoffMs() {
-        return System.currentTimeMillis() - BUConfig.activityRetentionMs();
+        return System.currentTimeMillis() - BazaarUtilsConfig.activityRetentionMs();
     }
 
     /** Returns all non-expired records for {@code key} without triggering writes or prune events. */
@@ -187,7 +187,7 @@ public final class BazaarActivityStorage {
     public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
         Optional<ProfileKey> currentProfile = ProfileKey.current();
         dump.field("Active Profile", currentProfile.map(ProfileKey::profileName).orElse("<none>"))
-                .field("Retention", BUConfig.ACTIVITY_RETENTION_DAYS + " day(s)")
+                .field("Retention", BazaarUtilsConfig.ACTIVITY_RETENTION_DAYS + " day(s)")
                 .field("Known Profiles", knownProfiles().size());
 
         if (currentProfile.isEmpty()) {

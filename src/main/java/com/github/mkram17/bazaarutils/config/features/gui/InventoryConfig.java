@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 
 @NullMarked
 @Category(
-        value = "inventory_config",
+        value = InventoryConfig.ID,
         categories = {
                 InventoryConfig.RestrictionRules.class,
                 InventoryConfig.Highlights.class
@@ -38,6 +38,9 @@ import java.util.stream.Stream;
         icon = "box"
 )
 public final class InventoryConfig {
+    private InventoryConfig() {}
+
+    public static final String ID = "inventory_config";
     @ConfigEntry(
             id = "price_charts",
             translation = "bazaarutils.config.inventory.price_charts.enabled.label"
@@ -59,12 +62,15 @@ public final class InventoryConfig {
     )
     public static boolean PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR = true;
 
-    @Category(value = "highlights")
+    @Category(Highlights.ID)
     @ConfigInfo(
             title = "Inventory Highlights",
             titleTranslation = "bazaarutils.config.inventory.highlights.category.label"
     )
     public static final class Highlights {
+        private Highlights() {}
+
+        public static final String ID = "highlights";
         @ConfigEntry(
                 id = "instant_sell_highlight",
                 translation = "bazaarutils.config.inventory.highlights.instant_sell_highlight.enabled.label"
@@ -215,12 +221,15 @@ public final class InventoryConfig {
         public static int ORDER_COOP_HIGHLIGHT_COLOR = 0xFF55FFFF;
     }
 
-    @Category(value = "restrictions")
+    @Category(RestrictionRules.ID)
     @ConfigInfo(
             title = "Restrictions Rules",
             titleTranslation = "bazaarutils.config.inventory.restrictions.category.label"
     )
     public static final class RestrictionRules {
+        private RestrictionRules() {}
+
+        public static final String ID = "restrictions";
         @ConfigEntry(
                 id = "enabled",
                 translation = "bazaarutils.config.inventory.restrictions.enabled.label"

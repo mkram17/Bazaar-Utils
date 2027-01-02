@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.features.gui.buttons;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
@@ -15,7 +15,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.NullMarked;
 
@@ -78,8 +78,8 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
                 currentButtonY,
                 config.size, config.size,
                 SLOT_SETTINGS_BUTTON_TEXTURES,
-                (widget) -> ConfigUtil.openGUI(),
-                ItemStack.EMPTY,
+                (widget) -> BazaarUtilsConfig.open(),
+                null,
                 Component.literal("Bazaar Utils Settings")
         );
     }
@@ -98,7 +98,7 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
                 config.size, config.size,
                 SLOT_ORDERS_BUTTON_TEXTURES,
                 (widget) -> PlayerController.runCommand("managebazaarorders"),
-                Items.BOOK.getDefaultInstance(),
+                new ItemStackTemplate(Items.BOOK),
                 Component.literal("Go to Orders (Requires Cookie)")
         );
     }

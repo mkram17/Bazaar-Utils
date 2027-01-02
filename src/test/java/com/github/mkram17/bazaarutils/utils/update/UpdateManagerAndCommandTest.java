@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.commands.general.UpdateCommand;
-import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.config.UpdateConfigFixture;
@@ -162,7 +162,7 @@ class UpdateManagerAndCommandTest {
                     clock
             );
 
-            BUConfig.AUTOMATIC_UPDATES_TOGGLE = true;
+            BazaarUtilsConfig.AUTOMATIC_UPDATES_TOGGLE.accept(true);
             UpdateManager.CheckOutcome check = manager.checkForUpdates(true, true).join();
             assertInstanceOf(UpdateManager.CheckOutcome.Available.class, check);
             Mockito.verifyNoInteractions(http);

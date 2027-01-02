@@ -7,6 +7,7 @@ import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -25,10 +26,10 @@ public class ItemSlotButtonWidget extends ImageButton implements BazaarUtilsWidg
             int height,
             WidgetSprites textures,
             OnPress onPress,
-            ItemStack itemStack,
+            @Nullable ItemStackTemplate itemTemplate,
             MutableComponent tooltip
     ) {
-        this(x, y, width, height, textures, onPress, itemStack, () -> tooltip);
+        this(x, y, width, height, textures, onPress, itemTemplate, () -> tooltip);
     }
 
     public ItemSlotButtonWidget(
@@ -38,12 +39,12 @@ public class ItemSlotButtonWidget extends ImageButton implements BazaarUtilsWidg
             int height,
             WidgetSprites textures,
             OnPress onPress,
-            ItemStack itemStack,
+            @Nullable ItemStackTemplate itemTemplate,
             Supplier<? extends Component> tooltipSupplier
     ) {
         super(x, y, width, height, textures, onPress, Component.empty());
 
-        this.itemStack = itemStack;
+        this.itemStack = itemTemplate != null ? itemTemplate.create() : ItemStack.EMPTY;
         this.tooltipSupplier = tooltipSupplier;
 
         refreshTooltip();

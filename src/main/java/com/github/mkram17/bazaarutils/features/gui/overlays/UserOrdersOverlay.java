@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.features.gui.overlays;
 
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
@@ -98,6 +99,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         Supplier<List<Component>> lines = BazaarDataQuery.generation()
                 .and(UserOrdersStorage.generation())
                 .and(() -> InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE)
+                .and(BazaarUtilsConfig.generation())
                 .memoize(() -> buildLines(key, maxRows, InventoryConfig.Highlights.ORDER_STATUS_SELF_OUTBID_TOGGLE));
 
         int x = originX(dimensions.get());

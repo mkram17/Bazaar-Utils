@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.features;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.Result;
@@ -219,13 +219,13 @@ public class ItemModifiers implements OnModuleInit {
             if (!result.propagate()) break;
         }
 
-        if (BUConfig.MODIFY_INDICATOR == ModifyIndicator.DISABLED) return;
+        if (BazaarUtilsConfig.MODIFY_INDICATOR == ModifyIndicator.DISABLED) return;
 
         List<AbstractItemModifier> standardModifiers = modifiersFor(stack);
         if (applied.isEmpty() && standardModifiers.isEmpty()) return;
 
         Stream.concat(applied.stream(), standardModifiers.stream())
-                .map(modifier -> BUConfig.MODIFY_INDICATOR.resolve(modifier))
+                .map(modifier -> BazaarUtilsConfig.MODIFY_INDICATOR.resolve(modifier))
                 .filter(placement -> !(placement instanceof ModifyIndicator.IndicatorPlacement.AtModification))
                 .filter(placement -> !(placement instanceof ModifyIndicator.IndicatorPlacement.Disabled))
                 .distinct()

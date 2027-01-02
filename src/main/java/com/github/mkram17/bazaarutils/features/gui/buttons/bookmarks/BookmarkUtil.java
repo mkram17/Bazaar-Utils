@@ -13,6 +13,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -38,7 +39,9 @@ public final class BookmarkUtil {
 
         var info = ProductLayouts.Page.displayProduct(context).orElse(null);
         var stack = ProductLayouts.Page.INSTANCE.resolve(context, ProductLayouts.Page.ITEM_DISPLAY)
-                .map(ItemInfo::itemStack).orElse(null);
+                .map(ItemInfo::itemStack)
+                .filter(itemStack -> !itemStack.isEmpty())
+                .orElse(null);
         var name = Optional.ofNullable(stack).map(ItemStack::getCustomName).map(Component::getString).orElse(null);
         if (info == null || name == null) {
             LOG.debug("No product info on PRODUCT_PAGE — clearing currentPage");
@@ -53,7 +56,7 @@ public final class BookmarkUtil {
 
         LOG.debug("{} — bookmarked={}", info, existing != null);
 
-        currentPage = new PageContext(info, stack, name, existing);
+        currentPage = new PageContext(info, ItemStackTemplate.fromNonEmptyStack(stack), name, existing);
     }
 
     @Subscription
@@ -70,7 +73,7 @@ public final class BookmarkUtil {
         return Optional.ofNullable(currentPage);
     }
 
-    record PageContext(ProductInfo info, ItemStack itemStack, String name, @Nullable Bookmark bookmark) {
+    public record PageContext(ProductInfo info, ItemStackTemplate itemStack, String name, @Nullable Bookmark bookmark) {
         boolean isBookmarked() {
             return bookmark != null;
         }

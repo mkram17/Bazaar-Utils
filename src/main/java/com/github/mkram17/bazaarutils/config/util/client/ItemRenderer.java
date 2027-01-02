@@ -11,7 +11,7 @@ import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElement
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
@@ -34,7 +34,7 @@ public record ItemRenderer(ItemElement element) implements ResourcefulConfigElem
     public List<AbstractWidget> widgets() {
         ResourcefulConfigValueEntry entry = element.valueEntry();
 
-        List<ItemStack> items = ItemsRepo.getItems(element.tag());
+        List<ItemStackTemplate> items = ItemsRepo.getItems(element.tag());
         Set<String> allowedIds = items.stream().map(ItemsRepo::identify).collect(Collectors.toUnmodifiableSet());
 
         ItemOptionWidget itemWidget = new ItemOptionWidget(items, entry::getString, entry::setString);
@@ -42,7 +42,7 @@ public record ItemRenderer(ItemElement element) implements ResourcefulConfigElem
         ResolvedStringOptionWidget stringWidget = new ResolvedStringOptionWidget(
                 entry::getString,
                 rawInput -> {
-                    ItemStack resolved = ItemsRepo.resolve(rawInput);
+                    ItemStackTemplate resolved = ItemsRepo.resolveTemplate(rawInput);
                     if (resolved == null) return false;
 
                     String resolvedId = ItemsRepo.identify(resolved);
@@ -53,8 +53,8 @@ public record ItemRenderer(ItemElement element) implements ResourcefulConfigElem
                     return true;
                 },
                 rawId -> {
-                    ItemStack resolved = ItemsRepo.resolve(rawId);
-                    return resolved != null ? Util.stripFormatCodes(resolved.getHoverName().getString()) : rawId;
+                    ItemStackTemplate resolved = ItemsRepo.resolveTemplate(rawId);
+                    return resolved != null ? Util.stripFormatCodes(ItemsRepo.displayName(resolved).getString()) : rawId;
                 }
         );
 

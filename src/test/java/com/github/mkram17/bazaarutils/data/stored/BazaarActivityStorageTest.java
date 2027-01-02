@@ -6,7 +6,7 @@ import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.DebugDumpAssertions;
-import com.github.mkram17.bazaarutils.testsupport.config.BUConfigFixture;
+import com.github.mkram17.bazaarutils.testsupport.config.BazaarUtilsConfigFixture;
 import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.activity.ActivityFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
@@ -63,7 +63,7 @@ class BazaarActivityStorageTest {
 
     @Order(5)
     @RegisterExtension
-    final BUConfigFixture config = BUConfigFixture.extension();
+    final BazaarUtilsConfigFixture config = BazaarUtilsConfigFixture.extension();
 
     private UUID playerUuid;
     private ProfileKey profile;

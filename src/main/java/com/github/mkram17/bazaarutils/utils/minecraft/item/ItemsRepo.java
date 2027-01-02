@@ -8,13 +8,18 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.repolib.api.RepoAPI;
@@ -30,7 +35,6 @@ import tech.thatgravyboat.skyblockapi.api.repo.apis.SkyBlockItemsRepo;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Stream;
 
 @NullMarked
@@ -39,7 +43,7 @@ public final class ItemsRepo implements OnRepoReady {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(ItemsRepo.class);
 
     private static final Map<String, ItemStackTemplate> RESOLVED_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
-    private static volatile List<ItemStack> SKYBLOCK_ITEMS_CACHE = List.of();
+    private static volatile List<ItemStackTemplate> SKYBLOCK_ITEMS_CACHE = List.of();
     private static volatile boolean SKYBLOCK_REPO_READY = false;
     private static volatile boolean IN_HYPIXEL_SESSION = false;
 
@@ -157,7 +161,7 @@ public final class ItemsRepo implements OnRepoReady {
         return RESOLVED_CACHE.computeIfAbsent(rawId, id -> {
             if (SKYBLOCK_REPO_READY) {
                 ItemStack result = SkyBlockItemsRepo.INSTANCE.getItemStack(id);
-                if (result != null) return ItemStackTemplate.fromNonEmptyStack(result);
+                if (result != null && !result.isEmpty()) return ItemStackTemplate.fromNonEmptyStack(result);
             }
 
             return resolveVanillaTemplate(id);
@@ -165,39 +169,55 @@ public final class ItemsRepo implements OnRepoReady {
     }
 
     /**
-     * Returns the canonical string ID to persist for a chosen {@link ItemStack}.
-     * SkyBlock stacks use their Hypixel item ID ({@code "HYPERION"});
-     * vanilla stacks use their registry key ({@code "minecraft:diamond"}).
+     * Returns the canonical string ID to persist for a chosen {@link ItemStackTemplate}.
+     * SkyBlock templates use their Hypixel item ID ({@code "HYPERION"}) read directly from the
+     * {@link DataComponents#CUSTOM_DATA} patch so this remains safe before item components bind;
+     * vanilla templates use their registry key ({@code "minecraft:diamond"}).
      */
-    public static String identify(ItemStack stack) {
-        if (SKYBLOCK_REPO_READY) {
-            String sbId = DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getID());
-            if (sbId != null) return sbId;
+    public static String identify(ItemStackTemplate template) {
+        CustomData customData = template.components().get(DataComponentMap.EMPTY, DataComponents.CUSTOM_DATA);
+        if (customData != null) {
+            String skyBlockId = customData.copyTag().getString("id").orElse("");
+            if (!skyBlockId.isEmpty()) return skyBlockId;
         }
 
-        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        return BuiltInRegistries.ITEM.getKey(template.item().value()).toString();
+    }
+
+    /**
+     * Returns a display name for an {@link ItemStackTemplate} without consulting world-bound
+     * default item components.
+     */
+    public static Component displayName(ItemStackTemplate template) {
+        Component customName = template.components().get(DataComponentMap.EMPTY, DataComponents.CUSTOM_NAME);
+        if (customName != null) return customName;
+
+        Component itemName = template.components().get(DataComponentMap.EMPTY, DataComponents.ITEM_NAME);
+        if (itemName != null) return itemName;
+
+        return Component.translatable(template.item().value().getDescriptionId());
     }
 
     /** Returns all items (no filter). */
-    public static List<ItemStack> getItems() {
+    public static List<ItemStackTemplate> getItems() {
         return getItems(new ItemFilter.All());
     }
 
     /** Returns all items matching a raw {@code @ItemTag} annotation value. */
-    public static List<ItemStack> getItems(@Nullable String filterRaw) {
+    public static List<ItemStackTemplate> getItems(@Nullable String filterRaw) {
         return getItems(ItemFilter.parse(filterRaw));
     }
 
     /** Returns all items matching a pre-parsed {@link ItemFilter}. */
-    public static List<ItemStack> getItems(ItemFilter filter) {
+    public static List<ItemStackTemplate> getItems(ItemFilter filter) {
         return switch (filter) {
             case ItemFilter.All ignored -> {
-                List<ItemStack> vanilla = getVanillaItems(null);
+                List<ItemStackTemplate> vanilla = getVanillaItems(null);
                 if (!SKYBLOCK_REPO_READY) {
                     yield vanilla;
                 }
 
-                yield Stream.concat(vanilla.stream(), skyBlockItems().stream().map(ItemStack::copy)).toList();
+                yield Stream.concat(vanilla.stream(), skyBlockItems().stream()).toList();
             }
 
             case ItemFilter.VanillaTag(Identifier tagId) -> getVanillaItems(tagId);
@@ -225,45 +245,50 @@ public final class ItemsRepo implements OnRepoReady {
         if (identifier == null) return null;
 
         return BuiltInRegistries.ITEM.getOptional(identifier)
+                .filter(item -> item != Items.AIR)
                 .map(ItemStackTemplate::new)
                 .orElse(null);
     }
 
-    private static List<ItemStack> getVanillaItems(@Nullable Identifier tagId) {
-        Stream<Item> items = BuiltInRegistries.ITEM.stream();
+    private static List<ItemStackTemplate> getVanillaItems(@Nullable Identifier tagId) {
+        Stream<Item> items = BuiltInRegistries.ITEM.stream()
+                .filter(item -> item != Items.AIR);
 
         if (tagId != null) {
             TagKey<Item> tagKey = TagKey.create(Registries.ITEM, tagId);
             items = items.filter(item -> BuiltInRegistries.ITEM.wrapAsHolder(item).is(tagKey));
         }
 
-        return items.map(ItemStack::new).toList();
+        return items.map(ItemStackTemplate::new).toList();
     }
 
     /** Returns the live SkyBlock items list, building it on first call if needed. */
-    private static List<ItemStack> skyBlockItems() {
-        List<ItemStack> cached = SKYBLOCK_ITEMS_CACHE;
+    private static List<ItemStackTemplate> skyBlockItems() {
+        List<ItemStackTemplate> cached = SKYBLOCK_ITEMS_CACHE;
 
         return cached.isEmpty() ? buildSkyBlockItems() : cached;
     }
 
-    private static List<ItemStack> getSkyBlockByCategory(String category) {
+    private static List<ItemStackTemplate> getSkyBlockByCategory(String category) {
         SkyBlockCategory target = SkyBlockCategory.Companion.create(category, true);
 
         return skyBlockItems().stream()
-                .filter(stack -> {
-                    SkyBlockCategory stackCategory = DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getCATEGORY());
+                .filter(template -> {
+                    if (!template.item().areComponentsBound()) return false;
+                    SkyBlockCategory stackCategory = DataTypeItemStackKt.getData(
+                            template.create(),
+                            DataTypes.INSTANCE.getCATEGORY()
+                    );
 
                     return stackCategory != null && target.equals(stackCategory, false);
                 })
-                .map(ItemStack::copy)
                 .toList();
     }
 
     /**
      * Filters SkyBlock items to those tradeable on the Bazaar.
      */
-    private static List<ItemStack> getSkyBlockBazaarItems() {
+    private static List<ItemStackTemplate> getSkyBlockBazaarItems() {
         BazaarConversions.ensureLoaded();
         Map<String, String> conversions = BazaarConversions.getNameToProductIdCache();
         if (conversions.isEmpty()) {
@@ -273,15 +298,17 @@ public final class ItemsRepo implements OnRepoReady {
         }
 
         return skyBlockItems().stream()
-                .filter(stack -> conversions.containsKey(Util.stripFormatCodes(stack.getHoverName().getString()).toLowerCase(Locale.ROOT)))
-                .map(ItemStack::copy)
+                .filter(template -> conversions.containsKey(
+                        Util.stripFormatCodes(displayName(template).getString()).toLowerCase(Locale.ROOT)
+                ))
                 .toList();
     }
 
-    private static List<ItemStack> buildSkyBlockItems() {
+    private static List<ItemStackTemplate> buildSkyBlockItems() {
         return RepoAPI.items().items().keySet().stream()
                 .map(SkyBlockItemsRepo.INSTANCE::getItemStack)
-                .filter(Objects::nonNull)
+                .filter(stack -> stack != null && !stack.isEmpty())
+                .map(ItemStackTemplate::fromNonEmptyStack)
                 .toList();
     }
 }

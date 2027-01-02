@@ -16,7 +16,7 @@ import java.util.Optional;
  * <ul>
  *   <li>{@code Optional.of(instance)} — for fields declared on a {@code @ConfigObject}
  *       instance (e.g. an input helper whose {@code fixedAmount} field is being evaluated)
- *   <li>{@code Optional.empty()} — for static fields (e.g. top-level {@code BUConfig} fields
+ *   <li>{@code Optional.empty()} — for static fields (e.g. top-level {@code BazaarUtilsConfig} fields
  *       that have no owning instance at all)
  * </ul>
  *

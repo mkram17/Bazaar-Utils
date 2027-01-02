@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.lang;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.features.chat.UselessBazaarNotificationsRemover;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionFeature;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
@@ -94,6 +94,8 @@ class EnUsLangIntegrityTest {
             "bazaarutils.ui.selector.no_results",
             "bazaarutils.ui.selector.preview_sound",
             "bazaarutils.ui.selector.stop_preview",
+            "bazaarutils.ui.selector.join_skyblock_item",
+            "bazaarutils.ui.selector.join_skyblock_slot",
             "bazaarutils.config.general.reset.confirm.title",
             "bazaarutils.config.general.reset.confirm.message"
     );
@@ -105,7 +107,7 @@ class EnUsLangIntegrityTest {
     @BeforeAll
     static void bootstrapMinecraft() {
         MinecraftTestSupport.bootstrap();
-        configKeyScan = scanConfigTree(BUConfig.class);
+        configKeyScan = scanConfigTree(BazaarUtilsConfig.class);
     }
 
     @Test

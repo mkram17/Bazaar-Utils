@@ -11,20 +11,13 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition
 import com.github.mkram17.bazaarutils.config.util.api.conditions.FieldEquals;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.MethodEquals;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.Not;
-import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
-import com.github.mkram17.bazaarutils.testsupport.config.BUConfigFixture;
-import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundsRepo;
+import com.github.mkram17.bazaarutils.testsupport.config.BazaarUtilsConfigFixture;
 
-import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigFieldBackedValueEntry;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
-import com.teamresourceful.resourcefulconfig.api.types.options.EntryData;
-import com.teamresourceful.resourcefulconfig.api.types.options.EntryType;
-import com.teamresourceful.resourcefulconfig.api.types.options.TranslatableValue;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -37,15 +30,12 @@ import org.mockito.Mockito;
 
 import java.lang.reflect.Field;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -186,10 +176,10 @@ class ConfigConditionTest {
     @DisplayName("AdvancedConfigurationMode")
     class AdvancedConfigurationModeCondition {
         @RegisterExtension
-        final BUConfigFixture config = BUConfigFixture.extension();
+        final BazaarUtilsConfigFixture config = BazaarUtilsConfigFixture.extension();
 
         @Test
-        @DisplayName("reads BUConfig.ADVANCED_CONFIGURATION_TOGGLE")
+        @DisplayName("reads BazaarUtilsConfig.ADVANCED_CONFIGURATION_TOGGLE")
         void readsAdvancedConfigurationToggle() {
             AdvancedConfigurationMode condition = new AdvancedConfigurationMode();
 
@@ -202,8 +192,8 @@ class ConfigConditionTest {
     }
 
     @Nested
-    @DisplayName("ConfigElementFieldStore and ConfigEntryFields")
-    class FieldStoreAndEntryFields {
+    @DisplayName("ConfigElementFieldStore and ConfigNode")
+    class FieldStoreAndConfigNode {
 
         @Test
         @DisplayName("ConfigElementFieldStore keys by identity equality and returns empty when absent")
@@ -221,8 +211,8 @@ class ConfigConditionTest {
         }
 
         @Test
-        @DisplayName("ConfigEntryFields.resolveField prefers field-backed entry over ConfigElementFieldStore")
-        void resolveFieldPrefersFieldBackedEntry() throws Exception {
+        @DisplayName("ConfigElementFieldStore.resolve prefers field-backed entry over parse-time store")
+        void resolvePrefersFieldBackedEntry() throws Exception {
             Field backedField = SampleFields.class.getDeclaredField("taggedItem");
             Field storedField = SampleFields.class.getDeclaredField("plainString");
 
@@ -231,105 +221,14 @@ class ConfigConditionTest {
             ConfigElementFieldStore.put(backed, storedField, Optional.empty());
 
             ResourcefulConfigEntryElement backedElement = entryElement("backed", backed);
-            assertSame(backedField, ConfigEntryFields.resolveField(backedElement));
+            assertSame(backedField, ConfigElementFieldStore.resolve(backedElement).orElseThrow().field());
 
             ResourcefulConfigValueEntry storedOnly = Mockito.mock(ResourcefulConfigValueEntry.class);
             ConfigElementFieldStore.put(storedOnly, storedField, Optional.empty());
-            assertSame(storedField, ConfigEntryFields.resolveField(entryElement("stored", storedOnly)));
+            assertSame(storedField, ConfigElementFieldStore.resolve(entryElement("stored", storedOnly)).orElseThrow().field());
 
             ResourcefulConfigValueEntry unmapped = Mockito.mock(ResourcefulConfigValueEntry.class);
-            assertNull(ConfigEntryFields.resolveField(entryElement("unmapped", unmapped)));
-        }
-    }
-
-    @Nested
-    @DisplayName("Custom elements")
-    class CustomElements {
-
-        @Test
-        @DisplayName("ItemElement.wrap validates element/value/STRING/field and forwards delegate methods")
-        void itemElementWrapAndDelegation() throws Exception {
-            ResourcefulConfigElement nonEntry = predicate -> false;
-            assertNull(ItemElement.wrap(nonEntry));
-
-            ResourcefulConfigEntry nonValue = Mockito.mock(ResourcefulConfigEntry.class);
-            assertNull(ItemElement.wrap(entryElement("non_value", nonValue)));
-
-            ResourcefulConfigValueEntry intEntry = valueEntry(EntryType.INTEGER, SampleFields.class.getDeclaredField("slotField"));
-            assertNull(ItemElement.wrap(entryElement("int_entry", intEntry)));
-
-            ResourcefulConfigValueEntry missingField = Mockito.mock(ResourcefulConfigValueEntry.class);
-            Mockito.when(missingField.type()).thenReturn(EntryType.STRING);
-            assertNull(ItemElement.wrap(entryElement("missing_field", missingField)));
-
-            ResourcefulConfigValueEntry untagged = valueEntry(EntryType.STRING, SampleFields.class.getDeclaredField("plainString"));
-            ItemElement untaggedItem = ItemElement.wrap(entryElement("plain_item", untagged));
-            assertNotNull(untaggedItem);
-            assertEquals("", untaggedItem.tag());
-
-            Identifier rendererId = Identifier.fromNamespaceAndPath("bazaarutils", "item");
-            ResourcefulConfigValueEntry tagged = valueEntry(EntryType.STRING, SampleFields.class.getDeclaredField("taggedItem"));
-            ResourcefulConfigEntryElement delegate = Mockito.mock(ResourcefulConfigEntryElement.class);
-            Mockito.when(delegate.entry()).thenReturn(tagged);
-            Mockito.when(delegate.id()).thenReturn("tagged_item");
-            Mockito.when(delegate.renderer()).thenReturn(rendererId);
-            Mockito.when(delegate.isHidden()).thenReturn(true);
-            Mockito.when(delegate.search(Mockito.any())).thenReturn(true);
-
-            ItemElement wrapped = ItemElement.wrap(delegate);
-            assertNotNull(wrapped);
-            assertEquals("skyblock:bazaar", wrapped.tag());
-            assertSame(tagged, wrapped.valueEntry());
-            assertSame(tagged, wrapped.entry());
-            assertEquals("tagged_item", wrapped.id());
-            assertEquals(rendererId, wrapped.renderer());
-            assertTrue(wrapped.isHidden());
-            assertTrue(wrapped.search(term -> true));
-            assertEquals(Component.literal("Title"), wrapped.title());
-            assertEquals(Component.literal("Comment"), wrapped.description());
-        }
-
-        @Test
-        @DisplayName("SlotElement.wrap validates INTEGER and @ContainerSlot and exposes grid metadata")
-        void slotElementWrapAndMetadata() throws Exception {
-            ResourcefulConfigValueEntry strEntry = valueEntry(EntryType.STRING, SampleFields.class.getDeclaredField("plainString"));
-            assertNull(SlotElement.wrap(entryElement("str", strEntry)));
-
-            ResourcefulConfigValueEntry plainInt = valueEntry(EntryType.INTEGER, SampleFields.class.getDeclaredField("plainInt"));
-            assertNull(SlotElement.wrap(entryElement("plain_int", plainInt)));
-
-            ResourcefulConfigValueEntry slotValue = valueEntry(EntryType.INTEGER, SampleFields.class.getDeclaredField("slotField"));
-            SlotElement wrapped = SlotElement.wrap(entryElement("slot_field", slotValue));
-            assertNotNull(wrapped);
-            assertEquals(6, wrapped.rows());
-            assertEquals(9, wrapped.cols());
-            assertEquals(54, wrapped.totalSlots());
-            assertNotNull(wrapped.provider());
-            MinecraftTestSupport.bootstrap();
-            assertTrue(wrapped.provider().getStack(0, 0).isEmpty());
-            assertSame(slotValue, wrapped.valueEntry());
-            assertEquals("slot_field", wrapped.id());
-        }
-
-        @Test
-        @DisplayName("SoundElement.wrap validates STRING and parses optional @SoundTag filter")
-        void soundElementWrapAndFilter() throws Exception {
-            ResourcefulConfigValueEntry intEntry = valueEntry(EntryType.INTEGER, SampleFields.class.getDeclaredField("slotField"));
-            assertNull(SoundElement.wrap(entryElement("int", intEntry)));
-
-            ResourcefulConfigValueEntry untagged = valueEntry(EntryType.STRING, SampleFields.class.getDeclaredField("plainString"));
-            SoundElement allSounds = SoundElement.wrap(entryElement("all_sounds", untagged));
-            assertNotNull(allSounds);
-            assertEquals(new SoundsRepo.SoundFilter.All(), allSounds.filter());
-
-            ResourcefulConfigValueEntry tagged = valueEntry(EntryType.STRING, SampleFields.class.getDeclaredField("taggedSound"));
-            SoundElement filtered = SoundElement.wrap(entryElement("tagged_sound", tagged));
-            assertNotNull(filtered);
-            assertTrue(filtered.filter().matches(Identifier.fromNamespaceAndPath("minecraft", "ui.button.click")));
-            assertTrue(filtered.filter().matches(Identifier.fromNamespaceAndPath("bazaarutils", "ping")));
-            assertFalse(filtered.filter().matches(Identifier.fromNamespaceAndPath("minecraft", "entity.cow.ambient")));
-            assertSame(tagged, filtered.valueEntry());
-            assertEquals("tagged_sound", filtered.id());
+            assertEquals(Optional.empty(), ConfigElementFieldStore.resolve(entryElement("unmapped", unmapped)));
         }
     }
 
@@ -377,16 +276,6 @@ class ConfigConditionTest {
                 return false;
             }
         };
-    }
-
-    private static ResourcefulConfigValueEntry valueEntry(EntryType type, Field field) {
-        ResourcefulConfigFieldBackedValueEntry entry = Mockito.mock(ResourcefulConfigFieldBackedValueEntry.class);
-        EntryData data = new EntryData(TranslatableValue.literal("Title"), TranslatableValue.literal("Comment"), Map.of());
-        Mockito.lenient().when(entry.type()).thenReturn(type);
-        Mockito.lenient().when(entry.field()).thenReturn(field);
-        Mockito.lenient().when(entry.options()).thenReturn(data);
-
-        return entry;
     }
 
     public static final class AlwaysTrue implements ConfigCondition {

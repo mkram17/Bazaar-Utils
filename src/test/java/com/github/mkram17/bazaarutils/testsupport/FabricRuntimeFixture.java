@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.core.module.BootstrapSummary;
 import com.github.mkram17.bazaarutils.core.module.generated.BazaarUtilsBootstrapPlan;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
@@ -240,7 +240,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
     /**
      * Pre-initializes {@link BazaarUtils} once per JVM with short-lived config and bootstrap-plan
      * mocks so {@code BazaarUtils.<clinit>} can succeed without leaving static/construction mocks
-     * open for the remainder of the test (which would otherwise turn {@link ConfigUtil}
+     * open for the remainder of the test (which would otherwise turn {@link BazaarUtilsConfig}
      * methods into no-ops and collide with tests mocking config or constructing the plan).
      */
     private static void bootstrapBazaarUtilsOnce() {
@@ -248,8 +248,8 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
 
         ResourcefulConfig mockConfig = Mockito.mock(ResourcefulConfig.class);
         EventBus delegatingBus = TestEventBusFixture.delegatingBus();
-        try (MockedStatic<ConfigUtil> configMock = Mockito.mockStatic(
-                     ConfigUtil.class,
+        try (MockedStatic<BazaarUtilsConfig> configMock = Mockito.mockStatic(
+                     BazaarUtilsConfig.class,
                      Mockito.withSettings().strictness(Strictness.LENIENT));
              MockedStatic<SkyBlockAPI> skyBlockApiMock = Mockito.mockStatic(
                      SkyBlockAPI.class,
@@ -261,7 +261,7 @@ public final class FabricRuntimeFixture implements AutoCloseable, BeforeEachCall
                          Mockito.when(mock.createPhase(Mockito.any())).thenReturn(ImmutableList.of());
                          Mockito.when(mock.summary()).thenReturn(BootstrapSummary.EMPTY);
                      })) {
-            configMock.when(() -> ConfigUtil.register(Mockito.any())).thenReturn(mockConfig);
+            configMock.when(() -> BazaarUtilsConfig.register(Mockito.any())).thenReturn(mockConfig);
             skyBlockApiMock.when(SkyBlockAPI::getEventBus).thenReturn(delegatingBus);
             @SuppressWarnings("unused")
             ResourcefulConfig initialized = BazaarUtils.CONFIG;

@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("integration")
 @Tag("headless-runtime")
-@DisplayName("ConfigPatches.loadPatches")
+@DisplayName("ConfigPatches.load")
 class ConfigPatchesLoadTest {
     @TempDir
     Path tempDir;
@@ -37,12 +37,12 @@ class ConfigPatchesLoadTest {
     @DisplayName("returns empty map when repo/patches is absent or does not exist")
     void returnsEmptyMapWhenMissing() {
         try (MockedStatic<FabricEnvironment> _ = stubPatchesDir(Optional.empty())) {
-            assertEquals(Map.of(), ConfigPatches.loadPatches());
+            assertEquals(Map.of(), ConfigPatches.load());
         }
 
         Path missing = tempDir.resolve("does_not_exist");
         try (MockedStatic<FabricEnvironment> _ = stubPatchesDir(Optional.of(missing))) {
-            assertEquals(Map.of(), ConfigPatches.loadPatches());
+            assertEquals(Map.of(), ConfigPatches.load());
         }
     }
 
@@ -58,7 +58,7 @@ class ConfigPatchesLoadTest {
                 """);
 
         try (MockedStatic<FabricEnvironment> _ = stubPatchesDir(Optional.of(patchesDir))) {
-            Map<Integer, UnaryOperator<JsonObject>> loaded = ConfigPatches.loadPatches();
+            Map<Integer, UnaryOperator<JsonObject>> loaded = ConfigPatches.load();
 
             assertEquals(List.of(2, 10), new ArrayList<>(loaded.keySet()));
 
@@ -80,7 +80,7 @@ class ConfigPatchesLoadTest {
         Files.writeString(patchesDir.resolve("patch_1.json"), "{ not valid json");
 
         try (MockedStatic<FabricEnvironment> _ = stubPatchesDir(Optional.of(patchesDir))) {
-            RuntimeException ex = assertThrows(RuntimeException.class, ConfigPatches::loadPatches);
+            RuntimeException ex = assertThrows(RuntimeException.class, ConfigPatches::load);
             assertTrue(ex.getMessage().contains("Failed to walk patches directory"));
         }
     }
@@ -94,7 +94,7 @@ class ConfigPatchesLoadTest {
                 """);
 
         try (MockedStatic<FabricEnvironment> _ = stubPatchesDir(Optional.of(patchesDir))) {
-            RuntimeException ex = assertThrows(RuntimeException.class, ConfigPatches::loadPatches);
+            RuntimeException ex = assertThrows(RuntimeException.class, ConfigPatches::load);
             assertTrue(ex.getMessage().contains("Failed to walk patches directory"));
         }
     }

@@ -1,6 +1,6 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.modifier;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.features.gui.inventory.highlights.OrderStatusHighlight;
 import com.github.mkram17.bazaarutils.utils.bazaar.RestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
@@ -22,11 +22,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 
 /**
  * Per-test control for {@link DebuggableItemModifier#isAltDown()},
- * {@link BUConfig#MODIFY_INDICATOR}, {@link RestrictionHelper#DEBUG_TOOLTIP}, and
+ * {@link BazaarUtilsConfig#MODIFY_INDICATOR}, {@link RestrictionHelper#DEBUG_TOOLTIP}, and
  * {@link OrderStatusHighlight#DEBUG_TOOLTIP}.
  *
- * <p>Do not combine with {@code BUConfigFixture.setModifyIndicator(ModifyIndicator)} in
- * the same test, as both fixtures snapshot and restore {@link BUConfig#MODIFY_INDICATOR}.
+ * <p>Do not combine with {@code BazaarUtilsConfigFixture.setModifyIndicator(ModifyIndicator)} in
+ * the same test, as both fixtures snapshot and restore {@link BazaarUtilsConfig#MODIFY_INDICATOR}.
  */
 public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
     private final AtomicBoolean altDown = new AtomicBoolean(false);
@@ -58,7 +58,7 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
         if (saved) return;
 
         altDown.set(false);
-        previousModifyIndicator = BUConfig.MODIFY_INDICATOR;
+        previousModifyIndicator = BazaarUtilsConfig.MODIFY_INDICATOR;
         previousRestrictionDebug = RestrictionHelper.DEBUG_TOOLTIP.get();
         previousOrderStatusDebug = OrderStatusHighlight.DEBUG_TOOLTIP.get();
 
@@ -88,7 +88,7 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
     }
 
     public @NotNull DebugTooltipFixture setModifyIndicator(@NotNull ModifyIndicator indicator) {
-        BUConfig.MODIFY_INDICATOR = indicator;
+        BazaarUtilsConfig.MODIFY_INDICATOR = indicator;
         return this;
     }
 
@@ -126,7 +126,7 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
         debuggableMock = null;
         try {
             if (saved) {
-                BUConfig.MODIFY_INDICATOR = previousModifyIndicator;
+                BazaarUtilsConfig.MODIFY_INDICATOR = previousModifyIndicator;
                 if (RestrictionHelper.DEBUG_TOOLTIP.get() != previousRestrictionDebug) {
                     RestrictionHelper.DEBUG_TOOLTIP.toggle();
                 }

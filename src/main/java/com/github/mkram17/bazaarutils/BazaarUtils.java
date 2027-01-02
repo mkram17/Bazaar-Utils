@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils;
 
+import com.github.mkram17.bazaarutils.config.BazaarUtilsConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
-import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.api.BazaarUtilsApiProvider;
@@ -40,20 +40,23 @@ import java.util.stream.Stream;
  * compile-time-generated {@link BazaarUtilsBootstrapPlan}.
  */
 @NullMarked
-public class BazaarUtils implements ClientModInitializer {
+public final class BazaarUtils implements ClientModInitializer {
     public static final String MOD_ID = "bazaarutils";
     public static final String MOD_NAME = "Bazaar Utils";
 
     public static final String DISCORD_LINK = "https://discord.gg/xDKjvm5hQd";
-    public static final String CHANGELOG_LINK = "https://modrinth.com/mod/bazaar-utils/changelog";
+    public static final String MODRINTH_LINK = "https://modrinth.com/mod/bazaar-utils";
+    public static final String GITHUB_LINK = "https://github.com/mkram17/Bazaar-Utils";
+    public static final String CHANGELOG_LINK = MODRINTH_LINK + "/changelog";
 
-    public static final BazaarUtilsLogger LOG = BazaarUtilsLogger.root();
-    public static final Configurator CONFIGURATOR = new Configurator(MOD_ID);
-    public static final ResourcefulConfig CONFIG = ConfigUtil.register(CONFIGURATOR);
+    private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.root();
+
+    private static final Configurator CONFIGURATOR = new Configurator(MOD_ID);
+    public static final ResourcefulConfig CONFIG = BazaarUtilsConfig.register(CONFIGURATOR);
+
     public static final EventBus EVENT_BUS = SkyBlockAPI.getEventBus();
 
-    private static final BazaarUtilsModuleManager MODULE_MANAGER =
-            new BazaarUtilsModuleManager(new BazaarUtilsBootstrapPlan(), EVENT_BUS);
+    private static final BazaarUtilsModuleManager MODULE_MANAGER = new BazaarUtilsModuleManager(new BazaarUtilsBootstrapPlan(), EVENT_BUS);
 
     static {
         MODULE_MANAGER.activate(InitPhase.PRE_INIT);

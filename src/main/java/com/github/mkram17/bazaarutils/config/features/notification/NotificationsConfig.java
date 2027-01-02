@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Optional;
 
 @NullMarked
-@Category(value = "notifications_config")
+@Category(NotificationsConfig.ID)
 @ConfigInfo(
         title = "Notifications Config",
         titleTranslation = "bazaarutils.config.notifications.category.label",
@@ -35,6 +35,9 @@ import java.util.Optional;
         icon = "bell"
 )
 public final class NotificationsConfig {
+    private NotificationsConfig() {}
+
+    public static final String ID = "notifications_config";
 
     @ConfigEntry(
             id = "enabled",
