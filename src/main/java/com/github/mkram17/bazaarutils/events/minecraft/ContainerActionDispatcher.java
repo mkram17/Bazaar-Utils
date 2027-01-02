@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.InteractionSource;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -65,9 +66,7 @@ public final class ContainerActionDispatcher {
                 slot, effectiveSlotId, ContainerAction.fromVanilla(input, button), source, burst);
         ContainerActionEvent.Pre pre = new ContainerActionEvent.Pre(
                 screen, ScreenManager.getInstance().currentOrNull(), interaction);
-        if (pre.post(bus)) {
-            return;
-        }
+        if (pre.post(bus)) return;
 
         withScope(pre.getSource(), pre.isDoubleClickBurst(), () -> proceed.accept(pre.getInteraction()));
     }
@@ -89,9 +88,7 @@ public final class ContainerActionDispatcher {
             int buttonNum,
             ContainerInput input,
             @Nullable Player player) {
-        if (player == null || containerId != player.containerMenu.containerId) {
-            return;
-        }
+        if (player == null || containerId != player.containerMenu.containerId) return;
 
         AbstractContainerMenu menu = player.containerMenu;
         Slot slot = (slotNum >= 0 && slotNum < menu.slots.size()) ? menu.getSlot(slotNum) : null;
@@ -129,6 +126,7 @@ public final class ContainerActionDispatcher {
         if (liveMenu.containerId != expectedContainerId) {
             LOG.debug("Dropped programmatic click (expectedContainer={}, liveContainer={}, slot={}, action={}) — container mismatch",
                     expectedContainerId, liveMenu.containerId, slotIndex, action);
+
             return;
         }
 
@@ -137,6 +135,7 @@ public final class ContainerActionDispatcher {
         if (!isOutside && !inBounds) {
             LOG.debug("Dropped programmatic click (container={}, slot={}, size={}, action={}) — slot out of bounds",
                     expectedContainerId, slotIndex, liveMenu.slots.size(), action);
+
             return;
         }
 

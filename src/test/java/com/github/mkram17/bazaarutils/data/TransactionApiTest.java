@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScreenFixture;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.item.ItemStack;
@@ -144,6 +145,7 @@ class TransactionApiTest {
         ContainerScreen screen = container.asContainerScreen();
         screenFixture.setCurrentScreen(screen, type);
         eventBus.post(container.loadedEvent(screen, type, title));
+
         return screen;
     }
 

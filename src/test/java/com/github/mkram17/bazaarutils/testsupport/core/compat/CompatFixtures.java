@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.core.compat.CompatEntry;
 import com.github.mkram17.bazaarutils.core.compat.CompatFactory;
 import com.github.mkram17.bazaarutils.core.compat.CompatRegistry;
 import com.github.mkram17.bazaarutils.core.compat.CompatVersionPredicates;
+
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
@@ -54,12 +55,9 @@ public final class CompatFixtures {
             throw new AssertionError("Failed to invoke CompatRegistry package-private constructor", exception);
         } catch (InvocationTargetException exception) {
             Throwable cause = exception.getCause();
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            if (cause instanceof Error error) {
-                throw error;
-            }
+            if (cause instanceof RuntimeException runtime) throw runtime;
+            if (cause instanceof Error error) throw error;
+
             throw new AssertionError("Unexpected failure constructing CompatRegistry", cause);
         }
     }
@@ -70,6 +68,7 @@ public final class CompatFixtures {
         try {
             Constructor<CompatRegistry> ctor = CompatRegistry.class.getDeclaredConstructor(Iterable.class, Function.class);
             ctor.setAccessible(true);
+
             return ctor;
         } catch (NoSuchMethodException exception) {
             throw new ExceptionInInitializerError(exception);

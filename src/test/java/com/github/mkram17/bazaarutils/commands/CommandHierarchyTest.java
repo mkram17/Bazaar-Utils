@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -207,13 +208,13 @@ class CommandHierarchyTest {
         private final boolean enabled;
         private final Runnable onExecute;
 
-        private ChildCmd(boolean enabled) {
-            this(enabled, () -> {});
-        }
-
         private ChildCmd(boolean enabled, Runnable onExecute) {
             this.enabled = enabled;
             this.onExecute = onExecute;
+        }
+
+        private ChildCmd(boolean enabled) {
+            this(enabled, () -> {});
         }
 
         @Override

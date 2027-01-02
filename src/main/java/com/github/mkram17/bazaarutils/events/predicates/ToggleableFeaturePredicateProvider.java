@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.events.predicates;
 
 import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.core.module.RegistrationScope;
+
 import kotlin.jvm.functions.Function2;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -22,7 +23,9 @@ public class ToggleableFeaturePredicateProvider implements EventPredicateProvide
                         "@OnlyWhenEnabled predicate built outside of registration context on "
                                 + method.getDeclaringClass().getName() + "#" + method.getName()));
 
-        if (!(instance instanceof ToggleableFeature feature)) throw new IllegalStateException("@OnlyWhenEnabled on " + method.getDeclaringClass().getName() + "#" + method.getName() + " but instance does not implement ToggleableFeature");
+        if (!(instance instanceof ToggleableFeature feature)) {
+            throw new IllegalStateException("@OnlyWhenEnabled on " + method.getDeclaringClass().getName() + "#" + method.getName() + " but instance does not implement ToggleableFeature");
+        }
 
         return (event, context) -> feature.isEnabled();
     }

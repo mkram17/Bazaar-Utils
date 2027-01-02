@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.SettingsL
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.ScreenLayout;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -70,6 +71,7 @@ public final class BazaarLayouts {
                             "Duplicate ScreenLayout for " + type + ": " + previous + " and " + layout);
                 }
             }
+
             return Map.copyOf(map);
         }
     }

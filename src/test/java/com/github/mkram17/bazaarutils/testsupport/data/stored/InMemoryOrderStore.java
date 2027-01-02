@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -75,7 +76,10 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
                     .thenAnswer(AdditionalAnswers.answer(Order::findById));
         } catch (Throwable failure) {
             this.userOrdersMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -88,6 +92,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
     public @NotNull InMemoryOrderStore seed(@NotNull ProfileKey key, @NotNull List<Order> orders) {
         ordersByProfile.put(key, List.copyOf(orders));
         generation.bump();
+
         return this;
     }
 
@@ -98,6 +103,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
     public @NotNull InMemoryOrderStore clear() {
         ordersByProfile.clear();
         generation.bump();
+
         return this;
     }
 
@@ -134,6 +140,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
     private @NotNull Map<ProfileKey, List<Order>> snapshotAllKnown() {
         Map<ProfileKey, List<Order>> snapshot = new LinkedHashMap<>();
         ordersByProfile.forEach((profileKey, list) -> snapshot.put(profileKey, List.copyOf(list)));
+
         return Collections.unmodifiableMap(snapshot);
     }
 
@@ -146,6 +153,7 @@ public final class InMemoryOrderStore implements AutoCloseable, BeforeEachCallba
         List<Order> filtered = List.copyOf(transformed.stream().filter(Order::isActionable).toList());
         ordersByProfile.put(key, filtered);
         generation.bump();
+
         return filtered;
     }
 }

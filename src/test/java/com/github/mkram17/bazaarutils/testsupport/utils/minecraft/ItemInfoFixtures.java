@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.testsupport.utils.minecraft;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -34,6 +35,10 @@ public final class ItemInfoFixtures {
         return itemStack(Items.PAPER, customName, loreLines);
     }
 
+    public static @NotNull ItemStack itemStack(@Nullable Component customName, @NotNull List<Component> loreLines) {
+        return itemStack(Items.PAPER, customName, loreLines);
+    }
+
     public static @NotNull ItemStack itemStack(
             @NotNull Item itemType,
             @Nullable String customName,
@@ -43,11 +48,8 @@ public final class ItemInfoFixtures {
                 ? List.of()
                 : Stream.of(loreLines).<Component>map(Component::literal).toList();
         Component name = customName != null ? Component.literal(customName) : null;
-        return itemStack(itemType, name, lines);
-    }
 
-    public static @NotNull ItemStack itemStack(@Nullable Component customName, @NotNull List<Component> loreLines) {
-        return itemStack(Items.PAPER, customName, loreLines);
+        return itemStack(itemType, name, lines);
     }
 
     public static @NotNull ItemStack itemStack(
@@ -60,9 +62,11 @@ public final class ItemInfoFixtures {
         if (!loreLines.isEmpty()) {
             stack.set(DataComponents.LORE, new ItemLore(loreLines));
         }
+
         if (customName != null) {
             stack.set(DataComponents.CUSTOM_NAME, customName);
         }
+
         return stack;
     }
 
@@ -111,12 +115,14 @@ public final class ItemInfoFixtures {
                     this.lore.add(Component.literal(line));
                 }
             }
+
             return this;
         }
 
         public @NotNull Builder lore(@NotNull List<Component> lines) {
             this.lore.clear();
             this.lore.addAll(lines);
+
             return this;
         }
 
@@ -136,12 +142,15 @@ public final class ItemInfoFixtures {
             if (!lore.isEmpty()) {
                 stack.set(DataComponents.LORE, new ItemLore(List.copyOf(lore)));
             }
+
             if (customName != null) {
                 stack.set(DataComponents.CUSTOM_NAME, customName);
             }
+
             for (ComponentEntry<?> entry : components) {
                 entry.apply(stack);
             }
+
             return stack;
         }
 

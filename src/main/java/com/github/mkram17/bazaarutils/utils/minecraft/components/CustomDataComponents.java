@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.components;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Unit;

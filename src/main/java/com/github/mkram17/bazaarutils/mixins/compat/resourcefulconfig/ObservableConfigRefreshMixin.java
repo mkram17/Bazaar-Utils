@@ -3,11 +3,11 @@ package com.github.mkram17.bazaarutils.mixins.compat.resourcefulconfig;
 import com.teamresourceful.resourcefulconfig.api.types.entries.Observable;
 import com.teamresourceful.resourcefulconfig.client.ConfigScreen;
 import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.NullMarked;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.jspecify.annotations.NullMarked;
 
 /**
  * Refreshes an open ResourcefulConfig {@link ConfigScreen} whenever an {@link Observable} value changes.
@@ -28,7 +28,11 @@ public abstract class ObservableConfigRefreshMixin {
             }
         };
 
-        if (client.isSameThread()) refresh.run();
-        else client.execute(refresh);
+        if (client.isSameThread()) {
+            refresh.run();
+        }
+        else {
+            client.execute(refresh);
+        }
     }
 }

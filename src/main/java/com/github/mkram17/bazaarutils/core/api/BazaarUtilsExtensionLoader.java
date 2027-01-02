@@ -2,14 +2,15 @@ package com.github.mkram17.bazaarutils.core.api;
 
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsExtension;
 import com.github.mkram17.bazaarutils.api.v1.BazaarUtilsExtensionContext;
-import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStarted;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.minecraft.IdentifierException;
 import net.minecraft.client.Minecraft;
@@ -103,11 +104,13 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
                     } else {
                         clientReadyCallbacks.addAll(stagedReadyCallbacks);
                     }
+
                     if (clientStopping) {
                         immediateStoppingCallbacks = List.copyOf(stagedStoppingCallbacks).reversed();
                     } else {
                         clientStoppingCallbacks.addAll(stagedStoppingCallbacks);
                     }
+
                     stagedReadyCallbacks.clear();
                     stagedStoppingCallbacks.clear();
                 }
@@ -115,6 +118,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
                 if (!immediateReadyCallbacks.isEmpty()) {
                     runCallbacks(immediateReadyCallbacks, "onClientReady");
                 }
+
                 if (!immediateStoppingCallbacks.isEmpty()) {
                     runCallbacks(immediateStoppingCallbacks, "onClientStopping");
                 }
@@ -127,6 +131,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
                     stagedReadyCallbacks.clear();
                     stagedStoppingCallbacks.clear();
                 }
+
                 statuses.put(statusKey, new ExtensionStatus.Failed(entry.modId(), "register", formatReason(failure)));
                 LOG.error("Extension '{}' ({}) failed during onRegister", entry.modId(), className, failure);
             }
@@ -176,9 +181,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
             String displayName
     ) {
         String baseKey = modId + "/" + displayName;
-        if (!statuses.containsKey(baseKey)) {
-            return baseKey;
-        }
+        if (!statuses.containsKey(baseKey)) return baseKey;
 
         int suffix = 2;
         while (statuses.containsKey(baseKey + "#" + suffix)) {
@@ -256,6 +259,7 @@ public final class BazaarUtilsExtensionLoader implements OnModuleInit, OnClientS
                         }
                     }
                 }
+
                 if (runImmediately) {
                     runCallbacks(List.of(callback), hookName);
                 }

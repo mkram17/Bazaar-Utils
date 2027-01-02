@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -105,16 +106,20 @@ public final class ScreenSwitch<R> {
         return hasValue() ? (R) payload : fallback;
     }
 
-    public R orElseGet(Supplier<? extends R> supplier) {
-        return hasValue() ? (R) payload : supplier.get();
-    }
-
     public void orElse(Runnable action) {
-        if (payload == null) action.run();
+        if (payload == null) {
+            action.run();
+        }
     }
 
     public void orElse(Consumer<@Nullable ScreenContext> action) {
-        if (payload == null) action.accept(context);
+        if (payload == null) {
+            action.accept(context);
+        }
+    }
+
+    public R orElseGet(Supplier<? extends R> supplier) {
+        return hasValue() ? (R) payload : supplier.get();
     }
 
     public R orElseThrow() {
@@ -130,7 +135,9 @@ public final class ScreenSwitch<R> {
     }
 
     public ScreenSwitch<R> ifMatched(Consumer<? super R> action) {
-        if (hasValue()) action.accept((R) payload);
+        if (hasValue()) {
+            action.accept((R) payload);
+        }
 
         return this;
     }

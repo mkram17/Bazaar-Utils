@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
+
 import com.google.common.base.CharMatcher;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -44,9 +45,8 @@ public record CapturedDump(
 
     private static String normalizeSummary(String raw) {
         String singleLine = CharMatcher.whitespace().collapseFrom(raw.trim(), ' ');
-        if (singleLine.length() <= MAX_SUMMARY_LENGTH) {
-            return singleLine;
-        }
+        if (singleLine.length() <= MAX_SUMMARY_LENGTH) return singleLine;
+
         return singleLine.substring(0, MAX_SUMMARY_LENGTH - 1) + "…";
     }
 

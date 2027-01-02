@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.mixins.compat.resourcefulconfig;
 
 import com.github.mkram17.bazaarutils.config.util.ConfigElementFieldStore;
+
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -10,11 +11,11 @@ import com.teamresourceful.resourcefulconfig.common.loader.JavaConfigParser;
 import com.teamresourceful.resourcefulconfig.common.loader.elements.ParsedButtonElement;
 import com.teamresourceful.resourcefulconfig.common.loader.elements.ParsedSeparator;
 import com.teamresourceful.resourcefulconfig.common.loader.entries.ParsedObservableEntry;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.util.List;

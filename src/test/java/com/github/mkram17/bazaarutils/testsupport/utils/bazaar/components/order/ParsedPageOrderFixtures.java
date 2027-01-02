@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -145,6 +146,7 @@ public final class ParsedPageOrderFixtures {
             OrderStatus resolvedStatus = status != null
                     ? status
                     : OrderStatus.FillState.of(filled.amount(), volume, 0L);
+
             return new ParsedPageOrder(info, item, filled, claimable, attribution, resolvedStatus, expiry, contributors);
         }
     }

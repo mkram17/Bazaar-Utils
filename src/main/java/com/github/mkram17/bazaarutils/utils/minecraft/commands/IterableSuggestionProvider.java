@@ -91,6 +91,7 @@ public final class IterableSuggestionProvider<T> implements CommandSuggestionPro
                     matched = matches(remainingLower, extraMatchText);
                 }
             }
+
             if (!matched) continue;
 
             Message tooltip = tooltipMapper != null ? tooltipMapper.apply(element) : null;

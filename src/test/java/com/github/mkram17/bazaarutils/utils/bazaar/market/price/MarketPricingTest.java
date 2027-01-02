@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -53,7 +54,6 @@ class MarketPricingTest {
     @DisplayName("Hypixel coin formatting and 10,000-coin fold")
     class DecimalFormatAndTenThousandFold {
         @ParameterizedTest(name = "{0} -> {1}")
-        @DisplayName("formats coins with half-even rounding and 10,000-coin whole-coin fold")
         @CsvSource({
                 "12.25, 12.2",
                 "12.35, 12.3",
@@ -65,6 +65,7 @@ class MarketPricingTest {
                 "10000.6, 10001.0",
                 "10001.5, 10002.0"
         })
+        @DisplayName("formats coins with half-even rounding and 10,000-coin whole-coin fold")
         void formatsCoinsUsingHalfEvenAndTenThousandFold(double raw, double expected) {
             assertEquals(expected, PriceInfo.hypixelDisplay(raw));
         }
@@ -76,8 +77,8 @@ class MarketPricingTest {
         }
 
         @ParameterizedTest(name = "{0} -> Exact")
-        @DisplayName("treats displayed prices below 10,000 or with fractional coins as Exact")
         @ValueSource(doubles = {9_999.4, 10_000.4})
+        @DisplayName("treats displayed prices below 10,000 or with fractional coins as Exact")
         void displayedPriceIsExactBelowFoldOrWithDecimals(double displayedPrice) {
             PriceInfo parsed = PriceInfo.displayed(displayedPrice);
             assertInstanceOf(PriceInfo.Exact.class, parsed);
@@ -86,12 +87,12 @@ class MarketPricingTest {
         }
 
         @ParameterizedTest(name = "{0} -> Implied[{1}, {2}]")
-        @DisplayName("treats whole displayed prices at or above 10,000 as parity-bounded Implied")
         @CsvSource({
                 "10000.0, 10000.0, 10000.5",
                 "10002.0, 10001.5, 10002.5",
                 "10001.0, 10000.6, 10001.4"
         })
+        @DisplayName("treats whole displayed prices at or above 10,000 as parity-bounded Implied")
         void displayedWholePriceAtOrAboveFoldIsParityBounded(double displayedPrice, double expectedMin, double expectedMax) {
             var implied = assertInstanceOf(PriceInfo.Implied.class, PriceInfo.displayed(displayedPrice));
             assertEquals(expectedMin, implied.minPrice());
@@ -124,7 +125,6 @@ class MarketPricingTest {
         }
 
         @ParameterizedTest(name = "total={0}, qty={1}, tax={2} -> empty")
-        @DisplayName("rejects invalid or uninvertible displayed totals")
         @CsvSource({
                 "0.0, 10, 0.0",
                 "-10.0, 10, 0.0",
@@ -132,17 +132,18 @@ class MarketPricingTest {
                 "100.0, 10, 1.0",
                 "123.4, 3, 0.0"
         })
+        @DisplayName("rejects invalid or uninvertible displayed totals")
         void rejectsInvalidDisplayedTotals(double displayedTotal, int quantity, double taxRate) {
             assertEquals(Optional.empty(), PriceInfo.fromDisplayedTotal(displayedTotal, quantity, taxRate));
         }
 
         @ParameterizedTest(name = "total={0}, qty={1}, tax={2} -> Exact({3})")
-        @DisplayName("inverts taxed sell-offer totals into exact unit prices across rounding ties")
         @CsvSource({
                 "987.5, 100, 0.0125, 10.0",
                 "108.6, 11, 0.0125, 10.0",
                 "14812.0, 100, 0.0125, 150.0"
         })
+        @DisplayName("inverts taxed sell-offer totals into exact unit prices across rounding ties")
         void invertsTaxedSellOfferTotalsIntoExactTicks(
                 double displayedTotal, int quantity, double taxRate, double expectedUnitPrice
         ) {
@@ -161,13 +162,13 @@ class MarketPricingTest {
         }
 
         @ParameterizedTest(name = "buy={0}x{1}, profit={2} over {3} -> Exact({4})")
-        @DisplayName("recovers exact sell price from positive, zero, negative, and partial flip profits")
         @CsvSource({
                 "10.0, 100, 500.0, 100, 15.0",
                 "10.0, 100, 0.0, 100, 10.0",
                 "10.0, 100, -200.0, 100, 8.0",
                 "10.0, 100, 250.0, 50, 25.0"
         })
+        @DisplayName("recovers exact sell price from positive, zero, negative, and partial flip profits")
         void recoversExactSellPriceFromFlipProfit(
                 double buyPrice, int buyQty, double profit, int sellQty, double expectedSellPrice
         ) {
@@ -201,7 +202,6 @@ class MarketPricingTest {
     @DisplayName("Tolerance matching, 0.1-coin ticks, and Hypixel price bounds")
     class ToleranceTicksAndBounds {
         @ParameterizedTest(name = "price={0}, vol={1} -> tolerance={2}")
-        @DisplayName("computes 10,000-coin fold tolerance across price and volume boundaries")
         @CsvSource({
                 "9999.4, 1, 0.0",
                 "9999.6, 1, 0.5",
@@ -209,6 +209,7 @@ class MarketPricingTest {
                 "0.0, 10, 0.5",
                 "10.0, 0, 0.5"
         })
+        @DisplayName("computes 10,000-coin fold tolerance across price and volume boundaries")
         void computesTenThousandFoldTolerance(double price, int volume, double expectedTolerance) {
             assertEquals(expectedTolerance, PriceInfo.computeTolerance(price, volume));
         }
@@ -230,15 +231,15 @@ class MarketPricingTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @DisplayName("accepts valid 0.1-coin Hypixel price ticks")
         @ValueSource(doubles = {0.1, 12.3, 10_000.0})
+        @DisplayName("accepts valid 0.1-coin Hypixel price ticks")
         void acceptsValidPointOneCoinTicks(double validPrice) {
             assertTrue(PriceInfo.isValidHypixelPrice(validPrice));
         }
 
         @ParameterizedTest(name = "{0}")
-        @DisplayName("rejects zero, negative, sub-tick, and non-finite prices")
         @ValueSource(doubles = {0.0, -1.0, 0.05, 1.23, Double.NaN, Double.POSITIVE_INFINITY})
+        @DisplayName("rejects zero, negative, sub-tick, and non-finite prices")
         void rejectsInvalidOrSubTickPrices(double invalidPrice) {
             assertFalse(PriceInfo.isValidHypixelPrice(invalidPrice));
         }
@@ -253,8 +254,8 @@ class MarketPricingTest {
         }
 
         @ParameterizedTest(name = "{0}.adjust({1}, {2}) -> {3}")
-        @DisplayName("adjusts competitive, matched, and outbid prices in 0.1-coin steps")
         @MethodSource("adjustPriceCases")
+        @DisplayName("adjusts competitive, matched, and outbid prices in 0.1-coin steps")
         void adjustsPricingPositionInPointOneCoinSteps(
                 PricingPosition position, double basePrice, TransactionType txType, double expectedPrice
         ) {

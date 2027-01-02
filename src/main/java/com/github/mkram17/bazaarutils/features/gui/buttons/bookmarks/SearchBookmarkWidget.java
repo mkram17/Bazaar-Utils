@@ -17,6 +17,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -64,7 +65,7 @@ public final class SearchBookmarkWidget {
 
         for (Bookmark bookmark : bookmarks) {
             ItemStack configuredItem = bookmark.itemStack();
-            final ItemStack itemForButton = (configuredItem == null) ? Items.BARRIER.getDefaultInstance() : configuredItem;
+            ItemStack itemForButton = (configuredItem == null) ? Items.BARRIER.getDefaultInstance() : configuredItem;
             Supplier<Component> liveTooltip = BazaarDataQuery.generation(bookmark.productId())
                     .memoize(() -> buildTooltip(bookmark));
 
@@ -100,8 +101,13 @@ public final class SearchBookmarkWidget {
 
         Style style = Style.EMPTY.withColor(ChatFormatting.GRAY).withBold(false);
 
-        text.append(Component.literal("\nInsta Buy: " + (instaBuy.isPresent() ? Util.getPrettyString(instaBuy.getAsDouble()) + " coins" : "N/A")).setStyle(style));
-        text.append(Component.literal("\nInsta Sell: " + (instaSell.isPresent() ? Util.getPrettyString(instaSell.getAsDouble()) + " coins" : "N/A")).setStyle(style));
+        text.append(Component.literal("\nInsta Buy: "
+                + (instaBuy.isPresent() ? Util.getPrettyString(instaBuy.getAsDouble()) + " coins" : "N/A"))
+                .setStyle(style));
+        text.append(Component.literal("\nInsta Sell: "
+                + (instaSell.isPresent() ? Util.getPrettyString(instaSell.getAsDouble()) + " coins" : "N/A"))
+                .setStyle(style));
+
         return text;
     }
 
@@ -114,7 +120,6 @@ public final class SearchBookmarkWidget {
         PlayerController.playSound(ItemButton.DEFAULT_CLICK_SOUND);
 
         OptionalInt inventorySlot = BazaarInventoryLookup.findScreenSlotByProductId(bookmark.productId());
-
         if (inventorySlot.isPresent()) {
             ContainerManager.leftClick(inventorySlot.getAsInt());
             return;

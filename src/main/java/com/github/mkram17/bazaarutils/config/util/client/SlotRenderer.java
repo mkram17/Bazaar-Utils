@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.config.util.api.SlotElement;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.ResetOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.SlotNumberOptionWidget;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.SlotOptionWidget;
+
 import com.teamresourceful.resourcefulconfig.api.client.ResourcefulConfigElementRenderer;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigValueEntry;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -37,6 +38,7 @@ public record SlotRenderer(SlotElement element) implements ResourcefulConfigElem
         SlotNumberOptionWidget numberWidget = new SlotNumberOptionWidget(element);
 
         List<AbstractWidget> rowWidgets = List.of(slotWidget, numberWidget);
+
         return List.of(
                 slotWidget,
                 numberWidget,

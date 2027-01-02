@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -38,8 +39,7 @@ import java.util.regex.Pattern;
 @NullMarked
 public final class TransactionConfirmationParser {
     private static final BazaarUtilsLogger LOG = BazaarUtilsLogger.of(TransactionConfirmationParser.class);
-    private static final ErrorSource.Scope ERRORS =
-            ErrorSource.scopeIds("parsers/confirmation", DebugDumpTopic.id("screen/history"));
+    private static final ErrorSource.Scope ERRORS = ErrorSource.scopeIds("parsers/confirmation", DebugDumpTopic.id("screen/history"));
 
     /** "Price per unit: 3.8 coins" / "Price per unit: -1.0 coins" — signed pre-tax unit price. */
     private static final Pattern PRICE_PATTERN = Pattern.compile("Price per unit: (?<price>-?[\\d,.]+) coins");
@@ -75,11 +75,10 @@ public final class TransactionConfirmationParser {
         public static @Nullable PlacementRejection matchLine(String plain) {
             for (PlacementRejection rejection : values()) {
                 for (String marker : rejection.markers) {
-                    if (plain.contains(marker)) {
-                        return rejection;
-                    }
+                    if (plain.contains(marker)) return rejection;
                 }
             }
+
             return null;
         }
 
@@ -88,6 +87,7 @@ public final class TransactionConfirmationParser {
                 PlacementRejection match = matchLine(Util.stripFormatCodes(line.getString()));
                 if (match != null) return Optional.of(match);
             }
+
             return Optional.empty();
         }
 
@@ -111,9 +111,8 @@ public final class TransactionConfirmationParser {
 
         /** Converts this draft into {@link OrderInfo} when product, volume, and price satisfy {@link PriceInfo}. */
         public Optional<OrderInfo> toOrderInfo() {
-            if (productId == null || !PriceInfo.isValidHypixelPrice(rawPrice) || volume <= 0) {
-                return Optional.empty();
-            }
+            if (productId == null || !PriceInfo.isValidHypixelPrice(rawPrice) || volume <= 0) return Optional.empty();
+
             return Optional.of(OrderInfo.of(name, productId, side, rawPrice, volume, true));
         }
 
@@ -121,6 +120,7 @@ public final class TransactionConfirmationParser {
         public String describe() {
             String productLabel = productId != null ? productId : name;
             String priceLabel = Double.isFinite(rawPrice) ? Describable.formatPrice(rawPrice) : "<invalid>";
+
             return "%s %s %dx@%s".formatted(productLabel, side, volume, priceLabel);
         }
     }
@@ -160,8 +160,8 @@ public final class TransactionConfirmationParser {
                         ? Objects.equals(productId(), other.productId())
                         : name().equals(other.name());
                 if (!sameProduct) return false;
-
                 if (Double.isNaN(rawPrice()) && Double.isNaN(other.rawPrice())) return true;
+
                 return Double.compare(rawPrice(), other.rawPrice()) == 0;
             }
         }
@@ -339,11 +339,11 @@ public final class TransactionConfirmationParser {
     }
 
     public static ParsedConfirmation parseBuyOrder(@Nullable ItemInfo confirmItem) {
-        return parseInternal(confirmItem, TransactionType.Side.BUY, BUY_AMOUNT_PATTERN);
+        return parseInternal(TransactionType.Side.BUY, confirmItem, BUY_AMOUNT_PATTERN);
     }
 
     public static ParsedConfirmation parseSellOffer(@Nullable ItemInfo confirmItem) {
-        return parseInternal(confirmItem, TransactionType.Side.SELL, SELL_AMOUNT_PATTERN);
+        return parseInternal(TransactionType.Side.SELL, confirmItem, SELL_AMOUNT_PATTERN);
     }
 
     /**
@@ -366,21 +366,20 @@ public final class TransactionConfirmationParser {
         }
 
         double raw = parsed.getAsDouble();
-        if (!Double.isFinite(raw) || raw < PriceInfo.MINIMUM_PRICE) {
-            return new ParsedFlipPrice.Malformed(input);
-        }
+        if (!Double.isFinite(raw) || raw < PriceInfo.MINIMUM_PRICE) return new ParsedFlipPrice.Malformed(input);
 
         double truncated = PriceInfo.truncateNum(raw);
+
         return PriceInfo.isValidHypixelPrice(truncated)
                 ? new ParsedFlipPrice.Valid(truncated)
                 : new ParsedFlipPrice.Malformed(input);
     }
 
-    private static @Nullable ParsedConfirmation parseInternal(@Nullable ItemInfo confirmItem, TransactionType.Side side, Pattern amountPattern) {
+    private static ParsedConfirmation parseInternal(TransactionType.Side side, @Nullable ItemInfo confirmItem, Pattern amountPattern) {
         if (confirmItem == null || confirmItem.isEmpty()) return ParsedConfirmation.Malformed.INSTANCE;
 
         List<Component> lore = LoreParser.lines(confirmItem.itemStack());
-        @Nullable PlacementRejection placementRejection = null;
+        PlacementRejection placementRejection = null;
 
         String product = null;
         String priceStr = null;
@@ -404,7 +403,7 @@ public final class TransactionConfirmationParser {
             if (priceStr != null && volumeStr != null && placementRejection != null) break;
         }
 
-        if (priceStr == null || volumeStr == null || product == null) {
+        if (priceStr == null || volumeStr == null) {
             if (placementRejection != null) {
                 LOG.debug("Confirmation {} lore truncated under placement rejection '{}': product={} price={} volume={}",
                         side, placementRejection.describe(), product, priceStr, volumeStr);
@@ -433,7 +432,7 @@ public final class TransactionConfirmationParser {
             if (placementRejection != null) {
                 var resolved = ProductInfo.fromDisplayName(product).orElse(null);
                 String name = resolved != null ? resolved.getName() : product;
-                @Nullable String productId = resolved != null ? resolved.getProductId() : null;
+                String productId = resolved != null ? resolved.getProductId() : null;
 
                 return new ParsedConfirmation.Rejected(
                         new RawOrderDraft(name, productId, side, price, volume),

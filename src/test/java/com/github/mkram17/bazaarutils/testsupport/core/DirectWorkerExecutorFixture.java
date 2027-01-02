@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.testsupport.core;
 
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -13,6 +14,7 @@ import org.mockito.quality.Strictness;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -50,6 +52,7 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
 
     public void start() {
         if (executorMock != null) return;
+
         ioQueue.clear();
         executedCount.set(0);
 
@@ -84,6 +87,7 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
         if (sharedMock == null) {
             throw new IllegalStateException("DirectWorkerExecutorFixture is not started");
         }
+
         return sharedMock;
     }
 
@@ -100,6 +104,7 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
             executedCount.incrementAndGet();
             ran++;
         }
+
         return ran;
     }
 
@@ -151,10 +156,11 @@ public final class DirectWorkerExecutorFixture implements AutoCloseable, BeforeE
         }
 
         @Override
-        public @NotNull java.util.List<Runnable> shutdownNow() {
+        public @NotNull List<Runnable> shutdownNow() {
             shutdown = true;
-            var remaining = java.util.List.copyOf(ioQueue);
+            var remaining = List.copyOf(ioQueue);
             ioQueue.clear();
+
             return remaining;
         }
 

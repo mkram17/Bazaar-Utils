@@ -9,9 +9,7 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
-import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.CorruptionPolicy;
-import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.LoadPolicy;
-import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy.RetentionPolicy;
+
 import com.google.common.util.concurrent.UncheckedExecutionException;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -57,10 +55,10 @@ class PagedProfileStorageTest {
     ).apply(instance, CounterRecord::new));
 
     private static final StoragePolicy LAZY_QUARANTINE = new StoragePolicy(
-            new RetentionPolicy.Resident(), LoadPolicy.LAZY, CorruptionPolicy.QUARANTINE);
+            new StoragePolicy.RetentionPolicy.Resident(), StoragePolicy.LoadPolicy.LAZY, StoragePolicy.CorruptionPolicy.QUARANTINE);
 
     private static final StoragePolicy LAZY_FAIL_FAST = new StoragePolicy(
-            new RetentionPolicy.Resident(), LoadPolicy.LAZY, CorruptionPolicy.FAIL_FAST);
+            new StoragePolicy.RetentionPolicy.Resident(), StoragePolicy.LoadPolicy.LAZY, StoragePolicy.CorruptionPolicy.FAIL_FAST);
 
     @Order(1)
     @RegisterExtension
@@ -83,6 +81,7 @@ class PagedProfileStorageTest {
         for (Path path : pathsToClean) {
             deleteRecursively(path);
         }
+
         pathsToClean.clear();
     }
 
@@ -92,41 +91,41 @@ class PagedProfileStorageTest {
     @DisplayName("StoragePolicy and RetentionPolicy contracts")
     class RetentionPolicyValidation {
         @ParameterizedTest(name = "maxEntries={0}")
-        @DisplayName("Bounded retention rejects zero and negative capacities")
         @ValueSource(longs = {0L, -1L, -50L})
+        @DisplayName("Bounded retention rejects zero and negative capacities")
         void boundedRejectsNonPositiveCapacity(long badMaxEntries) {
-            assertThrows(IllegalArgumentException.class, () -> new RetentionPolicy.Bounded(badMaxEntries));
+            assertThrows(IllegalArgumentException.class, () -> new StoragePolicy.RetentionPolicy.Bounded(badMaxEntries));
         }
 
         @Test
         @DisplayName("enforces bounded int overflow and FAIL_FAST / QUARANTINE recovery contracts")
         void retentionPolicyAndCorruptionPolicyEnforceContracts(@TempDir Path dir) throws IOException {
-            RetentionPolicy.Bounded bounded = RetentionPolicy.bounded(12L);
+            StoragePolicy.RetentionPolicy.Bounded bounded = StoragePolicy.RetentionPolicy.bounded(12L);
             assertEquals(12, bounded.maxEntriesInt());
-            assertThrows(IllegalArgumentException.class, () -> RetentionPolicy.bounded(Long.MAX_VALUE).maxEntriesInt());
+            assertThrows(IllegalArgumentException.class, () -> StoragePolicy.RetentionPolicy.bounded(Long.MAX_VALUE).maxEntriesInt());
 
             StoragePolicy policy = StoragePolicy.LAZY_DEFAULT
                     .withRetention(bounded)
-                    .withCorruption(CorruptionPolicy.FAIL_FAST);
-            assertEquals(LoadPolicy.LAZY, policy.load());
-            assertEquals(CorruptionPolicy.FAIL_FAST, policy.corruption());
+                    .withCorruption(StoragePolicy.CorruptionPolicy.FAIL_FAST);
+            assertEquals(StoragePolicy.LoadPolicy.LAZY, policy.load());
+            assertEquals(StoragePolicy.CorruptionPolicy.FAIL_FAST, policy.corruption());
 
             Path badFailFast = dir.resolve("bad-ff.json");
             Files.writeString(badFailFast, "{corrupt", StandardCharsets.UTF_8);
             RuntimeException cause = new RuntimeException("parse boom");
             IllegalStateException thrown = assertThrows(
                     IllegalStateException.class,
-                    () -> CorruptionPolicy.FAIL_FAST.recover(badFailFast, cause, () -> "fallback"));
+                    () -> StoragePolicy.CorruptionPolicy.FAIL_FAST.recover(badFailFast, cause, () -> "fallback"));
             assertSame(cause, thrown.getCause());
             assertTrue(Files.exists(badFailFast));
 
             Path badQuarantine = dir.resolve("bad-q.json");
             Files.writeString(badQuarantine, "{corrupt", StandardCharsets.UTF_8);
-            String recovered = CorruptionPolicy.QUARANTINE.recover(badQuarantine, cause, () -> "fallback");
+            String recovered = StoragePolicy.CorruptionPolicy.QUARANTINE.recover(badQuarantine, cause, () -> "fallback");
             assertEquals("fallback", recovered);
             assertFalse(Files.exists(badQuarantine));
             try (var files = Files.list(dir)) {
-                assertTrue(files.anyMatch(p -> p.getFileName().toString().startsWith("bad-q.json.corrupt-")));
+                assertTrue(files.anyMatch(file -> file.getFileName().toString().startsWith("bad-q.json.corrupt-")));
             }
         }
     }
@@ -215,7 +214,7 @@ class PagedProfileStorageTest {
                     new CounterRecord("preloaded", 7));
 
             StoragePolicy eagerPolicy = new StoragePolicy(
-                    new RetentionPolicy.Resident(), LoadPolicy.EAGER, CorruptionPolicy.QUARANTINE);
+                    new StoragePolicy.RetentionPolicy.Resident(), StoragePolicy.LoadPolicy.EAGER, StoragePolicy.CorruptionPolicy.QUARANTINE);
             var storage = new PagedProfileStorage<>(
                     0, fileName, () -> new CounterRecord("default", 0), ignoredVersion -> COUNTER_CODEC, eagerPolicy);
 
@@ -247,6 +246,7 @@ class PagedProfileStorageTest {
             Mockito.doAnswer(inv -> {
                 if (reject.get()) throw new RejectedExecutionException("pool closed");
                 inv.getArgument(0, Runnable.class).run();
+
                 return null;
             }).when(switchable).execute(Mockito.any(Runnable.class));
             Mockito.when(BazaarUtilsWorkerExecutor.io()).thenReturn(switchable);
@@ -271,7 +271,7 @@ class PagedProfileStorageTest {
             ProfileIdentity first = newIdentity("First");
             ProfileIdentity second = newIdentity("Second");
             StoragePolicy boundedPolicy = new StoragePolicy(
-                    new RetentionPolicy.Bounded(1L), LoadPolicy.LAZY, CorruptionPolicy.QUARANTINE);
+                    new StoragePolicy.RetentionPolicy.Bounded(1L), StoragePolicy.LoadPolicy.LAZY, StoragePolicy.CorruptionPolicy.QUARANTINE);
 
             var storage = new PagedProfileStorage<>(
                     0, fileName, () -> new CounterRecord("default", 0), ignoredVersion -> COUNTER_CODEC, boundedPolicy);
@@ -416,6 +416,7 @@ class PagedProfileStorageTest {
     private ProfileIdentity newIdentity(String profileName) {
         UUID playerUuid = UUID.randomUUID();
         pathsToClean.add(DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()));
+
         return new ProfileIdentity(playerUuid, profileName);
     }
 

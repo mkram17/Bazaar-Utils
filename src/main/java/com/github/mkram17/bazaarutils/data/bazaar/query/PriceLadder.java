@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.BookDepth;
 import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.ExecutionQuote;
 import com.github.mkram17.bazaarutils.utils.ImmutableDoubleSortedMap;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSortedMap;
@@ -142,6 +143,7 @@ public final class PriceLadder {
         Preconditions.checkArgument(count >= 1, "count must be at least 1: %s", count);
 
         var values = data.snapshot(type).tradable().valuesList();
+
         return values.subList(0, Math.min(count, values.size()));
     }
 
@@ -235,9 +237,7 @@ public final class PriceLadder {
 
     private ExecutionQuote simulateInternal(long targetVolume, @Nullable Double priceLimit) {
         Preconditions.checkArgument(targetVolume >= 0L, "targetVolume must be non-negative: %s", targetVolume);
-        if (targetVolume == 0L) {
-            return ExecutionQuote.empty(0L, ExecutionQuote.FillCompleteness.COMPLETE);
-        }
+        if (targetVolume == 0L) return ExecutionQuote.empty(0L, ExecutionQuote.FillCompleteness.COMPLETE);
 
         var tradable = data.snapshot(type).tradable();
 
@@ -260,6 +260,7 @@ public final class PriceLadder {
             if (levelsConsumed == 0) {
                 bestPrice = price;
             }
+
             worstPrice = price;
             filled += take;
             totalCoins += take * price;
@@ -315,4 +316,5 @@ public final class PriceLadder {
         }
 
         return OptionalDouble.of(Math.clamp((double) visible / summary.totalVolume(), 0.0, 1.0));
-    }}
+    }
+}

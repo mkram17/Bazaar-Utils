@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+
 import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.NullMarked;
 
@@ -59,7 +60,7 @@ public class InstantSellRestrictions extends SingleRestrictionHelper<InstantSell
     }
 
     @Override
-    protected boolean matchesPreloadSlot(ScreenContext context, Slot slot) {
+    protected boolean matchesPreloadSlot(Slot slot, ScreenContext context) {
         return BazaarLayouts.as(context, SellableLayout.class)
                 .map(layout -> layout.getInstantSellSpec().contains(slot.getContainerSlot(), slot.container.getContainerSize()))
                 .orElse(false);

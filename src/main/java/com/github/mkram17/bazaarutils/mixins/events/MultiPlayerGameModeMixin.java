@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.mixins.events;
 
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionDispatcher;
+
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;

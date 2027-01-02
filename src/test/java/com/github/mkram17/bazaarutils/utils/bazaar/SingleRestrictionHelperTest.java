@@ -17,6 +17,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -480,6 +481,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
                 .put(OTHER_SLOT, otherStack);
         ContainerScreen screen = container.asContainerScreen(playerInventory);
         ScreenContext context = screenFixture.setCurrentScreen(screen, screenType);
+
         return new FixtureScene(
                 container,
                 playerInventory,
@@ -558,10 +560,6 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
         private boolean stateEnabled = true;
         private int preloadMatchSlot = -1;
 
-        private TestSingleRestrictionHelper(String name, int safetyClicks, List<RestrictionControl<?>> rules) {
-            this(name, safetyClicks, rules, BazaarScreenMatcher.of(BazaarScreenType.MAIN_PAGE));
-        }
-
         private TestSingleRestrictionHelper(
                 String name,
                 int safetyClicks,
@@ -572,6 +570,10 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
             this.safetyClicks = safetyClicks;
             this.rules = rules;
             this.matcher = matcher;
+        }
+
+        private TestSingleRestrictionHelper(String name, int safetyClicks, List<RestrictionControl<?>> rules) {
+            this(name, safetyClicks, rules, BazaarScreenMatcher.of(BazaarScreenType.MAIN_PAGE));
         }
 
         @Override
@@ -590,7 +592,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
         }
 
         @Override
-        protected boolean matchesPreloadSlot(@NotNull ScreenContext context, @NotNull Slot slot) {
+        protected boolean matchesPreloadSlot(@NotNull Slot slot, @NotNull ScreenContext context) {
             return preloadMatchSlot >= 0 && slot.getContainerSlot() == preloadMatchSlot;
         }
 
@@ -599,6 +601,7 @@ class SingleRestrictionHelperTest extends RestrictionHelperContractTest {
             if (!stateEnabled) return Optional.empty();
             List<RestrictionControl<?>> snapshot = List.copyOf(rules);
             ItemStack stack = event.getContainer().getItem(TARGET_SLOT);
+
             return Optional.of(new RestrictionState() {
                 @Override
                 public @NotNull ItemInfo targetItem() {

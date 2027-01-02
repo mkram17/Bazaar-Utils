@@ -11,14 +11,14 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.List;
 import java.util.Optional;
@@ -40,6 +40,7 @@ public class WidgetManager {
             if (activeScreen == oldScreen) {
                 activeScreen = null;
             }
+
             removeWidgetsFrom(oldScreen);
         }
 
@@ -89,14 +90,11 @@ public class WidgetManager {
             return Optional.empty();
         }
 
-        if (!ScreenManager.getInstance().isCurrent(required)) {
-            return Optional.empty();
-        }
+        if (!ScreenManager.getInstance().isCurrent(required)) return Optional.empty();
 
         int x = screen.bazaarutils$getLeftPos();
         int y = screen.bazaarutils$getTopPos();
         int backgroundWidth = screen.bazaarutils$getImageWidth();
-
         if (backgroundWidth <= 0) {
             LOG.debug("BackgroundWidth not yet initialized for {}", ContainerManager.getTitle());
         }

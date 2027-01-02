@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
+
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
@@ -99,8 +100,13 @@ public final class PagedProfileStorage<T> implements FlushableIO {
      *                     an existing file at its recorded version and to write at {@code version}
      * @param policy       retention, load timing, and corruption handling for this instance
      */
-    public PagedProfileStorage(int version, String fileName, Supplier<T> defaultValue,
-                               Function<Integer, Codec<T>> codec, StoragePolicy policy) {
+    public PagedProfileStorage(
+            int version,
+            String fileName,
+            Supplier<T> defaultValue,
+            Function<Integer, Codec<T>> codec,
+            StoragePolicy policy
+    ) {
         this.version = version;
         this.fileName = fileName;
         this.defaultValue = defaultValue;
@@ -175,9 +181,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         knownIdentities.add(identity);
 
         CompletableFuture<@Nullable Void> marker = new CompletableFuture<>();
-        if (inflightPrefetches.putIfAbsent(identity, marker) != null) {
-            return Optional.empty();
-        }
+        if (inflightPrefetches.putIfAbsent(identity, marker) != null) return Optional.empty();
 
         try {
             BazaarUtilsWorkerExecutor.io().execute(() -> {
@@ -331,7 +335,8 @@ public final class PagedProfileStorage<T> implements FlushableIO {
                     cache.getUnchecked(identity);
                     generation.bump();
                 } catch (Exception exception) {
-                    if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST && exception.getCause() instanceof IllegalStateException) {
+                    if (policy.corruption() == StoragePolicy.CorruptionPolicy.FAIL_FAST
+                            && exception.getCause() instanceof IllegalStateException) {
                         LOG.debug("Skipping duplicate error banner for FAIL_FAST warm failure on {} ({})", fileName, identity);
 
                         continue;
@@ -412,10 +417,7 @@ public final class PagedProfileStorage<T> implements FlushableIO {
         Path path = pathFor(identity);
 
         Optional<T> pending = writer.readThroughPending(path);
-        if (pending.isPresent()) {
-            return pending.get();
-        }
-
+        if (pending.isPresent()) return pending.get();
         if (!Files.exists(path)) return defaultValue.get();
 
         try {

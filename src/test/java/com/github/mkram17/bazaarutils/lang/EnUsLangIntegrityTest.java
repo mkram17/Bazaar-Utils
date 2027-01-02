@@ -18,6 +18,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndica
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -165,9 +166,8 @@ class EnUsLangIntegrityTest {
         Map<String, JsonElement> entries = LangAssertions.enUsEntries();
         long refCount = 0;
         for (Map.Entry<String, JsonElement> entry : entries.entrySet()) {
-            if (!entry.getKey().startsWith("bazaarutils.ref.")) {
-                continue;
-            }
+            if (!entry.getKey().startsWith("bazaarutils.ref.")) continue;
+
             refCount++;
             assertTrue(
                     entry.getValue().isJsonArray(),
@@ -185,6 +185,7 @@ class EnUsLangIntegrityTest {
                         () -> "Styled ref entry \"" + entry.getKey() + "\" must start with \"\" to prevent root style clobbering");
             }
         }
+
         assertTrue(refCount > 0, "Expected at least one bazaarutils.ref.* entry");
     }
 
@@ -212,9 +213,8 @@ class EnUsLangIntegrityTest {
         while (!queue.isEmpty()) {
             String key = queue.removeFirst();
             JsonElement value = entries.get(key);
-            if (value == null) {
-                continue;
-            }
+            if (value == null) continue;
+
             for (String ref : LangAssertions.extractTranslateRefs(value)) {
                 if (ref.startsWith("bazaarutils.") && referenced.add(ref)) {
                     queue.addLast(ref);
@@ -235,6 +235,7 @@ class EnUsLangIntegrityTest {
         List<String> violations = new ArrayList<>();
         Set<Class<?>> visited = new HashSet<>();
         scanConfigClass(rootConfigClass, entries, referenced, violations, visited);
+
         return new ConfigKeyScan(
                 Collections.unmodifiableSet(referenced),
                 List.copyOf(violations)
@@ -248,21 +249,19 @@ class EnUsLangIntegrityTest {
             @NotNull List<String> violations,
             @NotNull Set<Class<?>> visited
     ) {
-        if (!visited.add(configClass)) {
-            return;
-        }
-        if (configClass.isAnnotationPresent(ConfigOption.Hidden.class)) {
-            return;
-        }
+        if (!visited.add(configClass)) return;
+        if (configClass.isAnnotationPresent(ConfigOption.Hidden.class)) return;
 
         ConfigInfo info = configClass.getAnnotation(ConfigInfo.class);
         if (info != null) {
             if (!info.titleTranslation().isBlank()) {
                 recordPlainKey(info.titleTranslation(), entries, referenced, violations);
             }
+
             if (!info.descriptionTranslation().isBlank()) {
                 recordKey(info.descriptionTranslation(), entries, referenced, violations);
             }
+
             for (ConfigInfo.Link link : info.links()) {
                 if (!link.textTranslation().isBlank()) {
                     recordPlainKey(link.textTranslation(), entries, referenced, violations);
@@ -278,6 +277,7 @@ class EnUsLangIntegrityTest {
                 if (field.isAnnotationPresent(ConfigOption.Hidden.class)) {
                     violations.add("@ConfigOption.Separator must live on the first real field, not a hidden dummy field: " + fieldRef);
                 }
+
                 if (separator.value().isBlank()) {
                     violations.add("Blank @ConfigOption.Separator value on " + fieldRef);
                 } else {
@@ -285,17 +285,21 @@ class EnUsLangIntegrityTest {
                         violations.add("@ConfigOption.Separator value must end with \".separator.label\" on "
                                 + fieldRef + ", got: " + separator.value());
                     }
+
                     if (separator.value().equals(entry != null ? entry.translation() : "")) {
                         violations.add("@ConfigOption.Separator value must not reuse its field's @ConfigEntry translation on "
                                 + fieldRef + ": " + separator.value());
                     }
+
                     recordPlainKey(separator.value(), entries, referenced, violations);
                 }
+
                 if (!separator.description().isBlank()) {
                     if (!separator.description().endsWith(".separator.hint")) {
                         violations.add("@ConfigOption.Separator description must end with \".separator.hint\" on "
                                 + fieldRef + ", got: " + separator.description());
                     }
+
                     recordKey(separator.description(), entries, referenced, violations);
                 }
             }
@@ -307,6 +311,7 @@ class EnUsLangIntegrityTest {
                 } else {
                     recordPlainKey(button.title(), entries, referenced, violations);
                 }
+
                 if (button.text().isBlank()) {
                     violations.add("Blank @ConfigButton text on " + fieldRef);
                 } else {
@@ -319,18 +324,18 @@ class EnUsLangIntegrityTest {
                         violations.add("@ConfigButton ignores Comment.translation() on "
                                 + fieldRef + "; put the key in Comment.value()");
                     }
+
                     if (comment.value().isBlank()) {
                         violations.add("Blank @Comment value on @ConfigButton " + fieldRef);
                     } else {
                         recordKey(comment.value(), entries, referenced, violations);
                     }
                 }
+
                 continue;
             }
 
-            if (entry == null) {
-                continue;
-            }
+            if (entry == null) continue;
 
             if (!field.isAnnotationPresent(ConfigOption.Hidden.class)) {
                 if (entry.translation().isBlank()) {
@@ -359,6 +364,7 @@ class EnUsLangIntegrityTest {
                         recordPlainKey(select.value(), entries, referenced, violations);
                     }
                 }
+
                 checkEnumTypeTranslatable(fieldType.getComponentType(), fieldRef, violations);
             } else if (fieldType.isEnum()) {
                 checkEnumTypeTranslatable(fieldType, fieldRef, violations);
@@ -438,9 +444,8 @@ class EnUsLangIntegrityTest {
             @NotNull String fieldRef,
             @NotNull List<String> violations
     ) {
-        if (NON_TRANSLATABLE_ENUM_ALLOWLIST.contains(enumType)) {
-            return;
-        }
+        if (NON_TRANSLATABLE_ENUM_ALLOWLIST.contains(enumType)) return;
+
         if (!Translatable.class.isAssignableFrom(enumType)) {
             violations.add("Config-exposed enum " + enumType.getName() + " on " + fieldRef + " must implement Translatable");
         }
@@ -450,10 +455,9 @@ class EnUsLangIntegrityTest {
         Type generic = field.getGenericType();
         if (generic instanceof ParameterizedType parameterized) {
             Type[] args = parameterized.getActualTypeArguments();
-            if (args.length == 1 && args[0] instanceof Class<?> clazz) {
-                return clazz;
-            }
+            if (args.length == 1 && args[0] instanceof Class<?> clazz) return clazz;
         }
+
         return null;
     }
 }

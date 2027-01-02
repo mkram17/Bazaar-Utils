@@ -55,8 +55,8 @@ public class ItemSlotButtonWidget extends ImageButton implements BazaarUtilsWidg
         super.extractContents(graphics, mouseX, mouseY, delta);
 
         if (!this.itemStack.isEmpty()) {
-            int itemX = this.getX() + (this.width - 16) / 2;
-            int itemY = this.getY() + (this.height - 16) / 2;
+            int itemX = getX() + (this.width - 16) / 2;
+            int itemY = getY() + (this.height - 16) / 2;
 
             graphics.item(this.itemStack, itemX, itemY);
         }
@@ -66,7 +66,7 @@ public class ItemSlotButtonWidget extends ImageButton implements BazaarUtilsWidg
         Component current = tooltipSupplier.get();
         if (current != lastTooltip) {
             lastTooltip = current;
-            this.setTooltip(Tooltip.create(current));
+            setTooltip(Tooltip.create(current));
         }
     }
 }

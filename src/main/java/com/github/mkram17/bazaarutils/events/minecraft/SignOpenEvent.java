@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.events.minecraft;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenScoped;
+
 import lombok.Getter;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import org.jspecify.annotations.NullMarked;

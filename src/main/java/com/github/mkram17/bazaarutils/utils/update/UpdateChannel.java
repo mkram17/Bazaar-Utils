@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
+
 import net.fabricmc.loader.api.SemanticVersion;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.NullMarked;
@@ -36,9 +37,8 @@ public enum UpdateChannel implements TranslatableEnum {
 
     /** Resolves {@link #AUTO} against {@code installedVersion}; explicit channels return themselves. */
     public UpdateChannel resolveEffective(SemanticVersion installedVersion) {
-        if (this != AUTO) {
-            return this;
-        }
+        if (this != AUTO) return this;
+
         return switch (Tier.fromSemanticVersion(installedVersion)) {
             case STABLE -> STABLE;
             case RC, BETA -> BETA;
@@ -83,19 +83,12 @@ public enum UpdateChannel implements TranslatableEnum {
          */
         public static Tier fromSemanticVersion(SemanticVersion version) {
             Optional<String> prerelease = version.getPrereleaseKey();
-            if (prerelease.isEmpty()) {
-                return STABLE;
-            }
+            if (prerelease.isEmpty()) return STABLE;
+
             String key = prerelease.get().toLowerCase(Locale.ROOT);
-            if (key.startsWith("rc")) {
-                return RC;
-            }
-            if (key.startsWith("beta")) {
-                return BETA;
-            }
-            if (key.startsWith("alpha")) {
-                return ALPHA;
-            }
+            if (key.startsWith("rc")) return RC;
+            if (key.startsWith("beta")) return BETA;
+
             return ALPHA;
         }
 
@@ -106,13 +99,13 @@ public enum UpdateChannel implements TranslatableEnum {
          */
         public static Tier fromModrinthType(@Nullable String versionType, SemanticVersion version) {
             Tier semverTier = fromSemanticVersion(version);
-            if (versionType == null || versionType.isBlank()) {
-                return semverTier;
-            }
+            if (versionType == null || versionType.isBlank()) return semverTier;
+
             String normalized = versionType.trim().toLowerCase(Locale.ROOT);
             Tier platformTier = "release".equals(normalized)
                     ? STABLE
                     : CODEC.byName(normalized, ALPHA);
+
             return moreConservative(semverTier, platformTier);
         }
 
@@ -122,9 +115,8 @@ public enum UpdateChannel implements TranslatableEnum {
          */
         public static Tier fromGithubRelease(SemanticVersion version, boolean githubPrerelease) {
             Tier semverTier = fromSemanticVersion(version);
-            if (githubPrerelease && semverTier == STABLE) {
-                return BETA;
-            }
+            if (githubPrerelease && semverTier == STABLE) return BETA;
+
             return semverTier;
         }
 

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
 
@@ -38,12 +39,12 @@ public record DebugDumpTopic(
         return of(id(path), displayTitle, true);
     }
 
-    public static DebugDumpTopic of(String path, String displayTitle, boolean bundled) {
-        return of(id(path), displayTitle, bundled);
-    }
-
     public static DebugDumpTopic of(Identifier id, String displayTitle) {
         return of(id, displayTitle, true);
+    }
+
+    public static DebugDumpTopic of(String path, String displayTitle, boolean bundled) {
+        return of(id(path), displayTitle, bundled);
     }
 
     public static DebugDumpTopic of(Identifier id, String displayTitle, boolean bundled) {
@@ -61,6 +62,7 @@ public record DebugDumpTopic(
     public String leaf() {
         String path = id.getPath();
         int slash = path.lastIndexOf('/');
+
         return slash >= 0 ? path.substring(slash + 1) : path;
     }
 

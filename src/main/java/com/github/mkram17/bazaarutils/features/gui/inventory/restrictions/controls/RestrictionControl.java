@@ -1,10 +1,12 @@
 package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls;
 
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
+
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor permits DoubleRestrictionControl, StringRestrictionControl, CoopRestrictionControl {
+public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor
+        permits DoubleRestrictionControl, StringRestrictionControl, CoopRestrictionControl {
     RestrictionTarget[] getTargets();
     T getRule();
     String describeRule();
@@ -22,7 +24,6 @@ public sealed interface RestrictionControl<T extends Enum<T>> extends Restrictor
 
     default String formatTargets() {
         RestrictionTarget[] targets = getTargets();
-
         if (targets == null || targets.length == 0) return "None";
 
         StringBuilder builder = new StringBuilder();

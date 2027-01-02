@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.features.notification;
 
-import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.BazaarConversionsFixture;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
@@ -11,6 +10,7 @@ import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.assertions.NotificationAssertions;
 import com.github.mkram17.bazaarutils.testsupport.config.features.notification.NotificationsConfigFixture;
+import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.BazaarConversionsFixture;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.ProfileSessionFixture;
 import com.github.mkram17.bazaarutils.testsupport.features.notification.NotificationEngineFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
@@ -27,8 +27,10 @@ import com.github.mkram17.bazaarutils.utils.notifications.NotificationArtifact;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBatchBuffer;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBus;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
+import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
+
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -177,7 +179,7 @@ class NotificationEngineTest {
         NotificationRoute gatedRoute = NotificationRoute.builder(OrderNotificationTopic.OUTBID)
                 .batchPolicy(NotificationRoute.BatchPolicy.windowed(Duration.ofSeconds(2), Duration.ofSeconds(5), 5))
                 .enableBus(NotificationBusType.CHAT)
-                .routeCondition(com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition.of("OrdersClosed", () -> false))
+                .routeCondition(NotificationCondition.of("OrdersClosed", () -> false))
                 .build();
         state.buffer().submit(testSubject("k-skip"), gatedRoute, chatRenderer("skip"));
 
@@ -245,6 +247,7 @@ class NotificationEngineTest {
         while (!queued.isEmpty()) {
             queued.removeFirst().run();
         }
+
         assertEquals(2, playerChat.infoMessages().size());
         assertEquals("imm:1", playerChat.infoMessages().get(0).text());
         assertEquals("win:1", playerChat.infoMessages().get(1).text());

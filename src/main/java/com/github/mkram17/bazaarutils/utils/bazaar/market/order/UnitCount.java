@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.BazaarNumberFormat;
 import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
+
 import com.mojang.serialization.Codec;
 import net.minecraft.util.InclusiveRange;
 import org.jspecify.annotations.NullMarked;
@@ -38,7 +39,6 @@ public record UnitCount(int amount, InclusiveRange<Integer> bounds) implements D
     public UnitCount {
         int min = bounds.minInclusive();
         int max = bounds.maxInclusive();
-
         if (min < 0 || amount < min || amount > max) {
             throw new IllegalArgumentException(
                     "Invalid UnitCount: amount=%d [%d, %d]".formatted(amount, min, max));
@@ -89,6 +89,7 @@ public record UnitCount(int amount, InclusiveRange<Integer> bounds) implements D
         if (amount < 0) {
             throw new IllegalArgumentException("Coin wire UnitCount amount must be non-negative: " + amount);
         }
+
         if (!Double.isFinite(pricePostTax) || pricePostTax <= 0.0) {
             throw new IllegalArgumentException("pricePostTax must be finite and positive: " + pricePostTax);
         }
@@ -213,6 +214,7 @@ public record UnitCount(int amount, InclusiveRange<Integer> bounds) implements D
         if (ceiling < 0) {
             throw new IllegalArgumentException("Ceiling must be non-negative: " + ceiling);
         }
+
         if (max() <= ceiling) return this;
 
         return of(Math.min(amount, ceiling), Math.min(min(), ceiling), ceiling);

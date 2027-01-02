@@ -8,11 +8,12 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderPositionEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
+import com.github.mkram17.bazaarutils.features.notification.NotificationEngine;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import com.github.mkram17.bazaarutils.features.notification.NotificationEngine;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -45,6 +46,7 @@ public final class OrderNotificationHandler implements ToggleableFeature {
 
             return;
         }
+
         if (NotificationsConfig.ORDER_IGNORE_COOP_PEERS && order.attribution().isConfirmedPeer()) {
             LOG.trace("Ignored co-op peer position update for {} (profile={})", order, profileKey.profileName());
 
@@ -67,6 +69,7 @@ public final class OrderNotificationHandler implements ToggleableFeature {
             NotificationEngine.evict(OrderNotificationSubject.class, order.id(), rule.ruleId()::equals, topic::supersedes);
 
             if (!rule.appliesToTopic(topic)) continue;
+
             submitForRule(rule, topic, order, profileKey, 0);
         }
     }
@@ -102,9 +105,8 @@ public final class OrderNotificationHandler implements ToggleableFeature {
     @Subscription
     @OnlyWhenEnabled
     public void onOrderClaimed(UserOrderEvent.Claimed event) {
-        if (!event.getOrder().isTerminal()) {
-            return;
-        }
+        if (!event.getOrder().isTerminal()) return;
+
         NotificationEngine.evict(
                 OrderNotificationSubject.class,
                 event.getOrder().id(),

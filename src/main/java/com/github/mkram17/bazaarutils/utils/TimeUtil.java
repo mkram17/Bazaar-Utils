@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
+
 import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 
@@ -52,6 +53,7 @@ public final class TimeUtil {
         }
 
         int remainingMinutes = elapsed.toMinutesPart();
+
         return remainingMinutes == 0
                 ? hours + "h ago"
                 : hours + "h " + remainingMinutes + "m ago";

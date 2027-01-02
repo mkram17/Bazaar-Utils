@@ -4,8 +4,8 @@ import com.teamresourceful.resourcefulconfig.client.components.ModSprites;
 import com.teamresourceful.resourcefulconfig.client.screens.base.OverlayScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -29,9 +29,7 @@ public abstract class AbstractSelectorOverlay extends OverlayScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (click.button() != 0 || isOverOverlay(click.x(), click.y())) {
-            return super.mouseClicked(click, doubled);
-        }
+        if (click.button() != 0 || isOverOverlay(click.x(), click.y())) return super.mouseClicked(click, doubled);
 
         onClose();
 

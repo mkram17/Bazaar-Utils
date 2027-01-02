@@ -8,12 +8,21 @@ import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
 import com.github.mkram17.bazaarutils.events.bazaar.UserOrderEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
+
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.Multimaps;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Unified commit and book-reconciliation boundary for every {@link BazaarDataOrigin.UserPositionEvent}
@@ -113,8 +122,10 @@ public final class OrderSettlement {
             List<ProductBatch<O>> batches,
             O origin) {
         var bookChangedProducts = new LinkedHashSet<String>();
+
         for (var batch : batches) {
             BookMutation<O> mutation = foldNominal(batch.deltas());
+
             boolean mutatedBook = !(mutation instanceof BookMutation.None)
                     && mutation.apply(batch.productId(), origin).changed();
             boolean raisedFloor = !(batch.floorMutation() instanceof BookMutation.None)
@@ -123,6 +134,7 @@ public final class OrderSettlement {
                 bookChangedProducts.add(batch.productId());
             }
         }
+
         return Set.copyOf(bookChangedProducts);
     }
 
@@ -164,6 +176,7 @@ public final class OrderSettlement {
             if (outcome != null && outcome.hasInferenceScope()) {
                 inferenceOutcomes.add(outcome);
             }
+
             if (mutatedBook || raisedFloor) {
                 bookChangedProducts.add(batch.productId());
             }
@@ -172,13 +185,14 @@ public final class OrderSettlement {
         if (inferenceOutcomes.isEmpty()) {
             List<Order> committed = UserOrdersStorage.apply(key, storageOp);
             Set<String> changed = Set.copyOf(bookChangedProducts);
+
             return new Result(committed, committed, changed, changed, List.of(), OrderResolutionAudit.newBatch());
         }
 
         var applied = FillInference.applyAndSettle(key, inferenceOutcomes, origin, storageOp);
         List<Order> committed = applied.finalOrders(key);
 
-        var allChanged = new LinkedHashSet<String>(bookChangedProducts);
+        var allChanged = new LinkedHashSet<>(bookChangedProducts);
         allChanged.addAll(applied.settled().changedProducts());
 
         return new Result(
@@ -209,11 +223,12 @@ public final class OrderSettlement {
 
         for (var delta : deltas) {
             Transition transition = transitionOf(delta);
-            if (transition == null || !isSettlingTruncation(transition.before(), transition.after())) {
-                continue;
+            if (transition == null || !isSettlingTruncation(transition.before(), transition.after())) continue;
+
+            if (settling == null) {
+                settling = new LinkedHashMap<>();
             }
 
-            if (settling == null) settling = new LinkedHashMap<>();
             PriceGroup group = PriceGroup.of(transition.before());
             long nominalDecrement = sumDecrementsAt(delta.mutation(), group);
             int afterUnfilled = staysOnSameLevel(transition.before(), transition.after())
@@ -227,9 +242,7 @@ public final class OrderSettlement {
             settling.computeIfAbsent(group, ignored -> new LevelAccumulator<>()).addEnvelope(minDelta, maxDelta);
         }
 
-        if (settling == null) {
-            return foldNominal(deltas);
-        }
+        if (settling == null) return foldNominal(deltas);
 
         var pointOps = new ArrayList<BookMutation<O>>();
         var postPointOps = new ArrayList<BookMutation<O>>();
@@ -293,20 +306,23 @@ public final class OrderSettlement {
             boolean isActive = entry.getKey().equals(activeKey);
             for (Order order : entry.getValue()) {
                 Order resolved = isActive ? replacedById.getOrDefault(order.id(), order) : order;
-                if (resolved.isOpen()) open.add(resolved);
+                if (resolved.isOpen()) {
+                    open.add(resolved);
+                }
             }
         }
+
         for (Order order : added) {
-            if (order.isOpen()) open.add(order);
+            if (order.isOpen()) {
+                open.add(order);
+            }
         }
 
         return open;
     }
 
     static boolean isSettlingTruncation(Order before, Order after) {
-        if (!before.isOpen() || !before.hasKnownPrice() || before.unfilled().isExact()) {
-            return false;
-        }
+        if (!before.isOpen() || !before.hasKnownPrice() || before.unfilled().isExact()) return false;
 
         return !staysOnSameLevel(before, after) || after.unfilled().isExact();
     }
@@ -338,6 +354,7 @@ public final class OrderSettlement {
                 if (t != null && isSettlingTruncation(t.before(), t.after())) return true;
             }
         }
+
         return false;
     }
 
@@ -347,6 +364,7 @@ public final class OrderSettlement {
         for (var delta : deltas) {
             mutations.add(delta.mutation());
         }
+
         return BookMutation.all(mutations);
     }
 
@@ -412,12 +430,12 @@ public final class OrderSettlement {
     }
 
     private static final class LevelAccumulator<O extends BazaarDataOrigin.UserPositionEvent> {
+        final Set<UUID> attributedOrders = new LinkedHashSet<>();
         long netVolumeDelta;
         int netCountDelta;
         long minResidual;
         long maxResidual;
         BookMutation<O> fallback = BookMutation.none();
-        final Set<UUID> attributedOrders = new LinkedHashSet<>();
 
         void addEnvelope(long minDelta, long maxDelta) {
             minResidual += minDelta;
@@ -432,7 +450,10 @@ public final class OrderSettlement {
 
         void addDecrement(BookMutation.Decrement<O> dec) {
             netVolumeDelta -= dec.amount();
-            if (dec.terminal()) netCountDelta -= 1;
+            if (dec.terminal()) {
+                netCountDelta -= 1;
+            }
+
             fallback = fallback.then(dec);
             if (dec.cause() instanceof BookMutation.Decrement.Cause.Fill(var orderId) && dec.amount() > 0) {
                 attributedOrders.add(orderId);

@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.testsupport.utils.logging;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.logging.DefaultBazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.logging.DefaultBazaarUtilsLoggerBridge;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Marker;
@@ -31,10 +32,6 @@ public final class RecordingBazaarUtilsLogger {
     private final AtomicLong nanoClock = new AtomicLong(1_000_000_000L);
     private final DefaultBazaarUtilsLogger logger;
 
-    public RecordingBazaarUtilsLogger() {
-        this("Test", false, () -> false);
-    }
-
     public RecordingBazaarUtilsLogger(
             @NotNull String scope,
             boolean devEnvironment,
@@ -46,6 +43,10 @@ public final class RecordingBazaarUtilsLogger {
                 devEnvironment,
                 localPromotion,
                 nanoClock::get);
+    }
+
+    public RecordingBazaarUtilsLogger() {
+        this("Test", false, () -> false);
     }
 
     // ── Public API ────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.core.compat;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -44,9 +45,7 @@ class CompatIsolationTest {
 
                 ClassModel model = classFile.parse(Files.readAllBytes(path));
                 for (PoolEntry poolEntry : model.constantPool()) {
-                    if (!(poolEntry instanceof ClassEntry classEntry)) {
-                        continue;
-                    }
+                    if (!(poolEntry instanceof ClassEntry classEntry)) continue;
 
                     String referenced = classEntry.asInternalName();
                     if (referenced.startsWith(SKYBLOCKER_DEP_PREFIX)

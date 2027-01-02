@@ -4,11 +4,15 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.data.OrderRequestAPI;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataSource;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
-import com.github.mkram17.bazaarutils.data.bazaar.pipeline.*;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolver;
+import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderSettlement;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.data.stored.UserOrdersStorage;
@@ -20,11 +24,11 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+
 import org.jspecify.annotations.NullMarked;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.Optional;
 
@@ -106,14 +110,14 @@ public final class OrderPlacedDataSource implements BazaarDataSource {
 
                 yield null;
             }
-            case OrderResolver.Resolution.Resolved<PriceInfo> r -> {
-                if (r.request() != null) {
-                    LOG.debug("Placement resolved via request [{}]: price={}", r.request(), r.value());
+            case OrderResolver.Resolution.Resolved<PriceInfo> result -> {
+                if (result.request() != null) {
+                    LOG.debug("Placement resolved via request [{}]: price={}", result.request(), result.value());
                 } else {
-                    LOG.debug("Placement resolved via fallback (no request): price={}", r.value());
+                    LOG.debug("Placement resolved via fallback (no request): price={}", result.value());
                 }
 
-                yield r;
+                yield result;
             }
         };
         if (resolved == null) return;
@@ -165,7 +169,10 @@ public final class OrderPlacedDataSource implements BazaarDataSource {
         new UserOrderEvent.Placed(placed, key).post(BazaarUtils.EVENT_BUS);
 
         var fillEvent = delta.initialFillEvent(placed, key);
-        if (fillEvent != null) fillEvent.post(BazaarUtils.EVENT_BUS);
+        if (fillEvent != null) {
+            fillEvent.post(BazaarUtils.EVENT_BUS);
+        }
+
         result.postInferredEvents();
 
         if (result.anyChanged()) {

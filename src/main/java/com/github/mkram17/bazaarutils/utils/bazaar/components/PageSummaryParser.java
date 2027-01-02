@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 
@@ -50,6 +51,7 @@ public final class PageSummaryParser {
 
     private static List<PageSummaryResult.ParsedLevel> parsePriceLevels(ItemInfo item) {
         var levels = new ArrayList<PageSummaryResult.ParsedLevel>();
+
         for (Component line : LoreParser.lines(item.itemStack())) {
             String plain = Util.stripFormatCodes(line.getString()).trim();
             Matcher matcher = PRICE_LEVEL_PATTERN.matcher(plain);
@@ -72,6 +74,7 @@ public final class PageSummaryParser {
                                 .item("Summary Slot", item.slotIndex(), item.itemStack()));
             }
         }
+
         return List.copyOf(levels);
     }
 }

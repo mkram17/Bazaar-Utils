@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.sound;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.sound.SoundManagerFixture;
+
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.registries.BuiltInRegistries;

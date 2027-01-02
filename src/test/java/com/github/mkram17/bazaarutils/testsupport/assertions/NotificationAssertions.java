@@ -1,9 +1,8 @@
 package com.github.mkram17.bazaarutils.testsupport.assertions;
 
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
-import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher.Trace.BusOutcome;
-import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher.Trace.OutcomeStatus;
-import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher.Trace;
+import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher;
+
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -22,12 +21,12 @@ public final class NotificationAssertions {
 
     // ── Public API ────────────────────────────────────────────────────────
 
-    public static @NotNull BusOutcome assertOutcome(
-            @NotNull Trace trace,
+    public static @NotNull NotificationDispatcher.Trace.BusOutcome assertOutcome(
+            @NotNull NotificationDispatcher.Trace trace,
             @NotNull NotificationBusType busType,
-            @NotNull OutcomeStatus expectedStatus
+            @NotNull NotificationDispatcher.Trace.OutcomeStatus expectedStatus
     ) {
-        BusOutcome outcome = trace.outcomes().stream()
+        NotificationDispatcher.Trace.BusOutcome outcome = trace.outcomes().stream()
                 .filter(candidate -> candidate.busType() == busType)
                 .findFirst()
                 .orElseGet(() -> fail("Expected outcome for bus " + busType + " in trace: " + trace.describe()));
@@ -35,34 +34,36 @@ public final class NotificationAssertions {
                 expectedStatus,
                 outcome.status(),
                 () -> "Unexpected status for bus " + busType + " in trace: " + trace.describe());
+
         return outcome;
     }
 
-    public static @NotNull BusOutcome assertOutcome(
-            @NotNull Trace trace,
+    public static @NotNull NotificationDispatcher.Trace.BusOutcome assertOutcome(
+            @NotNull NotificationDispatcher.Trace trace,
             @NotNull NotificationBusType busType,
-            @NotNull OutcomeStatus expectedStatus,
+            @NotNull NotificationDispatcher.Trace.OutcomeStatus expectedStatus,
             @NotNull String expectedDetailSubstring
     ) {
-        BusOutcome outcome = assertOutcome(trace, busType, expectedStatus);
+        NotificationDispatcher.Trace.BusOutcome outcome = assertOutcome(trace, busType, expectedStatus);
         assertNotNull(outcome.detail(), () -> "Expected non-null detail for bus " + busType + " in trace: " + trace.describe());
         assertTrue(
                 outcome.detail().contains(expectedDetailSubstring),
                 () -> "Expected detail containing '" + expectedDetailSubstring + "' for bus " + busType
                         + ", got '" + outcome.detail() + "'");
+
         return outcome;
     }
 
-    public static @NotNull BusOutcome assertDelivered(@NotNull Trace trace, @NotNull NotificationBusType busType) {
-        return assertOutcome(trace, busType, OutcomeStatus.DELIVERED);
+    public static @NotNull NotificationDispatcher.Trace.BusOutcome assertDelivered(@NotNull NotificationDispatcher.Trace trace, @NotNull NotificationBusType busType) {
+        return assertOutcome(trace, busType, NotificationDispatcher.Trace.OutcomeStatus.DELIVERED);
     }
 
-    public static @NotNull BusOutcome assertSkippedCondition(
-            @NotNull Trace trace,
+    public static @NotNull NotificationDispatcher.Trace.BusOutcome assertSkippedCondition(
+            @NotNull NotificationDispatcher.Trace trace,
             @NotNull NotificationBusType busType,
             @NotNull String expectedReasonSubstring
     ) {
-        return assertOutcome(trace, busType, OutcomeStatus.SKIPPED_CONDITION, expectedReasonSubstring);
+        return assertOutcome(trace, busType, NotificationDispatcher.Trace.OutcomeStatus.SKIPPED_CONDITION, expectedReasonSubstring);
     }
 
     public static void assertClickableCommand(@NotNull Component component, @NotNull String expectedCommand) {

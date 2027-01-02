@@ -17,6 +17,7 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
+
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
@@ -140,9 +141,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
         if (competitiveOpt.isPresent()) {
             competitive = competitiveOpt.getAsDouble();
         } else {
-            if (!ApiSnapshotDataSource.hasAppliedSnapshot()) {
-                return OptionalInt.empty();
-            }
+            if (!ApiSnapshotDataSource.hasAppliedSnapshot()) return OptionalInt.empty();
 
             competitive = Math.max(PriceInfo.MINIMUM_PRICE, emptyMarketPrice);
             LOG.debug("{}.computeMaxValue: book empty for {} — using fallback price {}", name, state.productInfo().getProductId(), competitive);
@@ -151,6 +150,7 @@ public class BuyOrderAmountHelper extends SignInputHelper.TransactionAmount impl
         int amountCanAfford = (int) Math.min(state.purse() / competitive, 71680);
 
         int limit = TransactionOptionParser.findBuyOrderAmountLimit(state.inputSign().itemStack()).orElse(amountCanAfford);
+
         return OptionalInt.of(Math.min(amountCanAfford, limit));
     }
 

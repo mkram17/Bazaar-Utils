@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
+
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
@@ -38,6 +39,7 @@ class NotificationBatchBufferTest {
         if (route.isBusEnabled(NotificationBusType.CHAT)) {
             builder.put(new BusPayload.Chat(Component.literal("batch=" + subjects.size())));
         }
+
         return builder.build();
     };
 

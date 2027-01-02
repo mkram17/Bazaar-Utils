@@ -16,6 +16,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -226,6 +227,7 @@ class PriceChartsTest {
         ContainerScreen screen = container.asContainerScreen();
         ScreenContext context = new ScreenContext(screen, BazaarScreenType.MAIN_PAGE);
         Slot slot = container.slot(screen, 0);
+
         return container.action(slot).screen(screen).context(context).click(action).pre();
     }
 }

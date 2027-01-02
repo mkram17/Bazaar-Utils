@@ -12,6 +12,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.notifications.RecordingN
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeAll;
@@ -41,12 +42,15 @@ class NotificationDispatcherTest {
         if (route.isBusEnabled(NotificationBusType.CHAT)) {
             builder.put(new BusPayload.Chat(Component.literal("batch=" + subjects.size())));
         }
+
         if (route.isBusEnabled(NotificationBusType.OS)) {
             builder.put(new BusPayload.Os("Alert", "count=" + subjects.size(), BusPayload.Os.Urgency.NORMAL));
         }
+
         if (route.isBusEnabled(NotificationBusType.COMMAND)) {
             builder.put(new BusPayload.Command("/managebazaarorders"));
         }
+
         return builder.build();
     };
 
@@ -172,6 +176,7 @@ class NotificationDispatcherTest {
         for (int i = 0; i < NotificationDispatcher.TRACE_HISTORY_CAPACITY + 5; i++) {
             dispatcher.dispatch(artifact, route, NotificationBatchBuffer.FlushReason.IMMEDIATE);
         }
+
         assertEquals(NotificationDispatcher.TRACE_HISTORY_CAPACITY, dispatcher.recentTraces().size());
     }
 
@@ -218,6 +223,7 @@ class NotificationDispatcherTest {
             if (testCase.failSoundDelivery()) {
                 soundBus.failingWith(() -> new IllegalStateException("audio boom"));
             }
+
             dispatcher.register(soundBus);
         }
 

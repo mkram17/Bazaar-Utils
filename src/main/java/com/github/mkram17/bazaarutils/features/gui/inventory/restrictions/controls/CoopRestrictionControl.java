@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.contr
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;

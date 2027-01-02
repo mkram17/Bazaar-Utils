@@ -13,6 +13,7 @@ import com.github.mkram17.bazaarutils.features.ItemModifiers;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifierSource;
+
 import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
@@ -47,6 +48,7 @@ public class PriceHelpers implements ItemModifierSource {
         for (SignInputHelper.TransactionCost helper : current) {
             helper.onContainerLoaded(event);
         }
+
         active = current;
         generation.bump();
     }
@@ -59,6 +61,7 @@ public class PriceHelpers implements ItemModifierSource {
         for (SignInputHelper.TransactionCost helper : previous) {
             helper.resetState();
         }
+
         active = List.of();
         generation.bump();
     }

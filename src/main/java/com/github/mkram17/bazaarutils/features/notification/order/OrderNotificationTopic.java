@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.notifications.BusPayload;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationTopic;
+
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -19,13 +20,13 @@ public enum OrderNotificationTopic implements NotificationTopic, TranslatableEnu
     private final String id;
     private final NotificationCondition<BusPayload> condition;
 
-    OrderNotificationTopic(String id) {
-        this(id, NotificationCondition.always());
-    }
-
     OrderNotificationTopic(String id, NotificationCondition<BusPayload> condition) {
         this.id = id;
         this.condition = condition;
+    }
+
+    OrderNotificationTopic(String id) {
+        this(id, NotificationCondition.always());
     }
 
     public static OrderNotificationTopic fromPosition(PricingPosition position) {
@@ -46,9 +47,8 @@ public enum OrderNotificationTopic implements NotificationTopic, TranslatableEnu
 
     @Override
     public boolean supersedes(NotificationTopic prior) {
-        if (!(prior instanceof OrderNotificationTopic other)) {
-            return false;
-        }
+        if (!(prior instanceof OrderNotificationTopic other)) return false;
+
         return switch (this) {
             case COMPETITIVE, MATCHED, OUTBID -> other.isPosition() && other != this;
             case FILLED, EXPIRED -> other.isOpenOrder();

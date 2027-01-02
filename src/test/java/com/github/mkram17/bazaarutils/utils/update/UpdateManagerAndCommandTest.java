@@ -15,6 +15,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.update.install.UpdateInstaller;
 import com.github.mkram17.bazaarutils.utils.update.source.UpdateHttpClient;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -74,10 +75,10 @@ class UpdateManagerAndCommandTest {
     @RegisterExtension
     final TickSchedulerFixture ticks = TickSchedulerFixture.extension();
 
+    private final MutableClock clock = MutableClock.utc("2026-12-26T12:00:00Z");
+
     @TempDir
     Path tempDir;
-
-    private final MutableClock clock = MutableClock.utc("2026-12-26T12:00:00Z");
 
     // ── Tests ─────────────────────────────────────────────────────────────
 

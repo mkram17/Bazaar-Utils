@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
@@ -40,11 +41,9 @@ public record OrderNotificationSubject(
 
     @Override
     public NotificationSubject coalesceWith(NotificationSubject incoming) {
-        if (!(incoming instanceof OrderNotificationSubject next)) {
-            return incoming;
-        }
-        if (this.topic == OrderNotificationTopic.PARTIALLY_FILLED
-                && next.topic == OrderNotificationTopic.PARTIALLY_FILLED) {
+        if (!(incoming instanceof OrderNotificationSubject next)) return incoming;
+
+        if (this.topic == OrderNotificationTopic.PARTIALLY_FILLED && next.topic == OrderNotificationTopic.PARTIALLY_FILLED) {
             return new OrderNotificationSubject(
                     next.topic,
                     next.order,
@@ -52,6 +51,7 @@ public record OrderNotificationSubject(
                     this.filledDelta + next.filledDelta
             );
         }
+
         return next;
     }
 

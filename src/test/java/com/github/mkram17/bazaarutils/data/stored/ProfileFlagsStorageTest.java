@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -85,7 +86,10 @@ class ProfileFlagsStorageTest {
         ProfileStorage.INSTANCE.removeProfile(PROFILE_NAME);
         profileApiField("profileName").set(null, previousProfileName);
         profileApiField("isLoaded").setBoolean(null, previousIsLoaded);
-        if (profileKeyMock != null) profileKeyMock.close();
+        if (profileKeyMock != null) {
+            profileKeyMock.close();
+        }
+
         deleteRecursively(DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()));
     }
 
@@ -121,6 +125,7 @@ class ProfileFlagsStorageTest {
     private static Field profileApiField(String name) throws NoSuchFieldException {
         Field field = ProfileAPI.class.getDeclaredField(name);
         field.setAccessible(true);
+
         return field;
     }
 

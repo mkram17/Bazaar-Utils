@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.config.util.client.components.options.types.selector;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundEntry;
+
 import com.teamresourceful.resourcefulconfig.client.UIConstants;
 import com.teamresourceful.resourcefulconfig.client.components.ModSprites;
 import com.teamresourceful.resourcefulconfig.client.components.base.BaseWidget;
@@ -117,9 +118,11 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
                 if (sound.subtitle() != null) {
                     tooltip.add(sound.subtitle().copy().withColor(UIConstants.TEXT_PARAGRAPH));
                 }
+
                 graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
             }
-            this.applyCursor(graphics);
+
+            applyCursor(graphics);
         }
     }
 
@@ -139,6 +142,6 @@ public class SoundCell extends BaseWidget implements ListWidget.Item {
 
     @Override
     public void setItemWidth(int width) {
-        this.setWidth(width);
+        setWidth(width);
     }
 }

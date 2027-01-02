@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirm
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,18 +47,18 @@ public final class RequestFixtures {
     }
 
     public static @NotNull OrderRequest.Place placeReq(
+            @NotNull TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation,
+            long ts
+    ) {
+        return place(confirmation).at(ts).build();
+    }
+
+    public static @NotNull OrderRequest.Place placeReq(
             @NotNull UUID id,
             long ts,
             @NotNull TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation
     ) {
         return place(confirmation).id(id).at(ts).build();
-    }
-
-    public static @NotNull OrderRequest.Place placeReq(
-            @NotNull TransactionConfirmationParser.ParsedConfirmation.Submitted confirmation,
-            long ts
-    ) {
-        return place(confirmation).at(ts).build();
     }
 
     public static @NotNull OrderRequest.Cancel cancelReq(@NotNull Order target, long ts) {
@@ -261,19 +262,12 @@ public final class RequestFixtures {
         public @NotNull FlipBuilder sellPrice(double sellPrice) {
             this.sellPrice = sellPrice;
             this.priceInput = null;
+
             return this;
         }
 
         public @NotNull FlipBuilder price(double sellPrice) {
             return sellPrice(sellPrice);
-        }
-
-        public @NotNull FlipBuilder priceInput(
-                @NotNull TransactionConfirmationParser.ParsedFlipPrice.Submitted priceInput
-        ) {
-            this.priceInput = priceInput;
-            this.sellPrice = null;
-            return this;
         }
 
         public @NotNull FlipBuilder price(
@@ -282,16 +276,25 @@ public final class RequestFixtures {
             return priceInput(priceInput);
         }
 
+        public @NotNull FlipBuilder priceInput(
+                @NotNull TransactionConfirmationParser.ParsedFlipPrice.Submitted priceInput
+        ) {
+            this.priceInput = priceInput;
+            this.sellPrice = null;
+
+            return this;
+        }
+
         public @NotNull FlipBuilder at(long timestamp) {
             this.timestamp = timestamp;
             return this;
         }
 
         public @NotNull OrderRequest.Flip build() {
-            if (priceInput != null) {
-                return new OrderRequest.Flip(id, timestamp, targetBuy, priceInput);
-            }
+            if (priceInput != null) return new OrderRequest.Flip(id, timestamp, targetBuy, priceInput);
+
             double resolvedPrice = sellPrice != null ? sellPrice : 0.0;
+
             return new OrderRequest.Flip(id, timestamp, targetBuy, resolvedPrice);
         }
     }

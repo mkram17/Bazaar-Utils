@@ -1,11 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.player;
 
-import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastBanner;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
@@ -52,6 +53,7 @@ public final class PlayerController {
 
         Runnable dispatch = () -> {
             if (!holder.isDeliverable()) return;
+
             ToastManager toastManager = client.gui.toastManager();
 
             Object token = extractToken(holder);
@@ -67,11 +69,12 @@ public final class PlayerController {
                 ToastHolder next = existing.holder().merge(holder).orElse(holder);
                 if (!next.isDeliverable()) {
                     existing.dismiss();
+
                     return;
                 }
-                if (existing.apply(next, next.resetTimerOnUpdate())) {
-                    return;
-                }
+
+                if (existing.apply(next, next.resetTimerOnUpdate())) return;
+
                 toCreate = next;
             }
 
@@ -241,7 +244,6 @@ public final class PlayerController {
         client.execute(() -> {
             SoundManager soundManager = client.getSoundManager();
             boolean notReady = requiresWorld && (client.level == null || client.player == null);
-
             if (notReady) {
                 if (attempt >= MAX_RETRY_ATTEMPTS) {
                     LOG.warnThrottled(throttleKey, SOUND_DROP_LOG_INTERVAL,

@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.UpdateReleaseSource;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -65,17 +66,15 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
 
     static List<UpdateRelease> parseReleases(String json) {
         JsonElement root = JsonParser.parseString(json);
-        if (!root.isJsonArray()) {
-            return List.of();
-        }
+        if (!root.isJsonArray()) return List.of();
 
         List<UpdateRelease> releases = new ArrayList<>();
         for (JsonElement element : root.getAsJsonArray()) {
-            if (!element.isJsonObject()) {
-                continue;
-            }
+            if (!element.isJsonObject()) continue;
+
             parseSingleRelease(element.getAsJsonObject()).ifPresent(releases::add);
         }
+
         return List.copyOf(releases);
     }
 
@@ -84,14 +83,10 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
     private static Optional<UpdateRelease> parseSingleRelease(JsonObject obj) {
         String id = getString(obj, "id");
         String versionNumber = getString(obj, "version_number");
-        if (id == null || id.isBlank() || versionNumber == null || versionNumber.isBlank()) {
-            return Optional.empty();
-        }
+        if (id == null || id.isBlank() || versionNumber == null || versionNumber.isBlank()) return Optional.empty();
 
         Optional<SemanticVersion> parsedVersion = VersionSupport.parseModVersion(versionNumber);
-        if (parsedVersion.isEmpty()) {
-            return Optional.empty();
-        }
+        if (parsedVersion.isEmpty()) return Optional.empty();
 
         SemanticVersion version = parsedVersion.get();
         UpdateChannel.Tier tier = UpdateChannel.Tier.fromModrinthType(getString(obj, "version_type"), version);
@@ -101,14 +96,10 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
         }
 
         Set<SemanticVersion> gameVersions = parseGameVersions(obj);
-        if (gameVersions.isEmpty()) {
-            return Optional.empty();
-        }
+        if (gameVersions.isEmpty()) return Optional.empty();
 
         URI pageUrl = parseUri(PAGE_BASE + id);
-        if (pageUrl == null) {
-            return Optional.empty();
-        }
+        if (pageUrl == null) return Optional.empty();
 
         UpdateRelease.Artifact artifact = parsePrimaryArtifact(obj);
 
@@ -124,51 +115,47 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
     }
 
     private static Set<SemanticVersion> parseGameVersions(JsonObject obj) {
-        if (!obj.has("game_versions") || !obj.get("game_versions").isJsonArray()) {
-            return Set.of();
-        }
+        if (!obj.has("game_versions") || !obj.get("game_versions").isJsonArray()) return Set.of();
+
         Set<SemanticVersion> versions = new LinkedHashSet<>();
         for (JsonElement element : obj.getAsJsonArray("game_versions")) {
             if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
                 VersionSupport.parseMinecraftVersion(element.getAsString()).ifPresent(versions::add);
             }
         }
+
         return versions;
     }
 
     private static UpdateRelease.@Nullable Artifact parsePrimaryArtifact(JsonObject obj) {
-        if (!obj.has("files") || !obj.get("files").isJsonArray()) {
-            return null;
-        }
+        if (!obj.has("files") || !obj.get("files").isJsonArray()) return null;
+
         JsonArray files = obj.getAsJsonArray("files");
         JsonObject fallback = null;
 
         for (JsonElement element : files) {
-            if (!element.isJsonObject()) {
-                continue;
-            }
+            if (!element.isJsonObject()) continue;
+
             JsonObject file = element.getAsJsonObject();
             String fileName = getString(file, "filename");
             String url = getString(file, "url");
-            if (fileName == null || !VersionSupport.isPrimaryModJar(fileName) || url == null || url.isBlank()) {
-                continue;
-            }
+            if (fileName == null || !VersionSupport.isPrimaryModJar(fileName) || url == null || url.isBlank()) continue;
+
             boolean isPrimary = file.has("primary")
                     && file.get("primary").isJsonPrimitive()
                     && file.get("primary").getAsBoolean();
-            if (isPrimary) {
-                return toArtifact(file, fileName, url);
-            }
+            if (isPrimary) return toArtifact(file, fileName, url);
+
             if (fallback == null) {
                 fallback = file;
             }
         }
 
-        if (fallback == null) {
-            return null;
-        }
+        if (fallback == null) return null;
+
         String fileName = getString(fallback, "filename");
         String url = getString(fallback, "url");
+
         return (fileName != null && url != null) ? toArtifact(fallback, fileName, url) : null;
     }
 
@@ -178,9 +165,8 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
             String url
     ) {
         URI downloadUri = parseUri(url);
-        if (downloadUri == null) {
-            return null;
-        }
+        if (downloadUri == null) return null;
+
         UpdateRelease.Digest digest = null;
         if (file.has("hashes") && file.get("hashes").isJsonObject()) {
             JsonObject hashes = file.getAsJsonObject("hashes");
@@ -194,6 +180,7 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
                 }
             }
         }
+
         long size = file.has("size") && file.get("size").isJsonPrimitive()
                 ? file.get("size").getAsLong()
                 : -1L;
@@ -202,9 +189,8 @@ public final class ModrinthReleaseSource implements UpdateReleaseSource {
     }
 
     private static @Nullable String getString(JsonObject obj, String key) {
-        if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) {
-            return null;
-        }
+        if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) return null;
+
         return obj.get(key).getAsString();
     }
 

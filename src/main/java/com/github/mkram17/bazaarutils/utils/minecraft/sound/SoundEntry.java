@@ -24,9 +24,10 @@ public record SoundEntry(
         String searchText
 ) {
     public static SoundEntry of(Identifier id, @Nullable Component subtitle) {
-        String canonicalId = id.toString();
-        boolean isVanilla = Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace());
         String path = id.getPath();
+        String canonicalId = id.toString();
+
+        boolean isVanilla = Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace());
         String displayLabel = isVanilla ? path : canonicalId;
 
         String categoryKey;
@@ -68,7 +69,7 @@ public record SoundEntry(
     }
 
     public boolean matchesQuery(String normalizedQuery) {
-        return normalizedQuery.isEmpty() || searchText.contains(normalizedQuery);
+        return searchText.contains(normalizedQuery);
     }
 
     private static String formatCategoryLabel(String rawKey) {
@@ -78,16 +79,21 @@ public record SoundEntry(
         StringBuilder builder = new StringBuilder(rawKey.length());
         for (String part : parts) {
             if (part.isEmpty()) continue;
-            if (!builder.isEmpty()) builder.append(' ');
+            if (!builder.isEmpty()) {
+                builder.append(' ');
+            }
+
             if ("ui".equalsIgnoreCase(part)) {
                 builder.append("UI");
             } else {
                 builder.append(Character.toUpperCase(part.charAt(0)));
+
                 if (part.length() > 1) {
                     builder.append(part.substring(1).toLowerCase(Locale.ROOT));
                 }
             }
         }
+
         return builder.isEmpty() ? rawKey : builder.toString();
     }
 }

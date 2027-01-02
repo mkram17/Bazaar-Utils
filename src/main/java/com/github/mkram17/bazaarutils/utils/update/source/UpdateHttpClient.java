@@ -1,9 +1,10 @@
 package com.github.mkram17.bazaarutils.utils.update.source;
 
-import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
+import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -44,6 +45,11 @@ public final class UpdateHttpClient {
         this(() -> defaultUserAgent(VersionSupport.Installation.current().modVersion().getFriendlyString()));
     }
 
+    UpdateHttpClient(HttpClient client, String userAgent) {
+        this.userAgentSupplier = () -> userAgent;
+        this.client = client;
+    }
+
     UpdateHttpClient(String userAgent) {
         this(() -> userAgent);
     }
@@ -53,16 +59,10 @@ public final class UpdateHttpClient {
         this.client = null;
     }
 
-    UpdateHttpClient(HttpClient client, String userAgent) {
-        this.userAgentSupplier = () -> userAgent;
-        this.client = client;
-    }
-
     private HttpClient client() {
         HttpClient current = client;
-        if (current != null) {
-            return current;
-        }
+        if (current != null) return current;
+
         synchronized (this) {
             current = client;
             if (current == null) {
@@ -73,6 +73,7 @@ public final class UpdateHttpClient {
                         .build();
                 client = current;
             }
+
             return current;
         }
     }
@@ -97,6 +98,7 @@ public final class UpdateHttpClient {
                     if (status < 200 || status >= 300) {
                         throw new CompletionException(httpFailure(uri, response));
                     }
+
                     return response.body();
                 });
     }
@@ -116,18 +118,21 @@ public final class UpdateHttpClient {
                 .thenApply(response -> {
                     int status = response.statusCode();
                     if (status < 200 || status >= 300) {
-                        try (InputStream body = response.body()) {
+                        try (InputStream _ = response.body()) {
                             // Drain/close response stream on non-2xx responses.
                         } catch (IOException ignored) {
                             // Best-effort close.
                         }
+
                         throw new CompletionException(httpFailure(uri, response));
                     }
+
                     try {
                         Path parent = destination.getParent();
                         if (parent != null) {
                             Files.createDirectories(parent);
                         }
+
                         return streamToDisk(response.body(), destination, digestAlgorithm);
                     } catch (IOException exception) {
                         try {
@@ -135,6 +140,7 @@ public final class UpdateHttpClient {
                         } catch (IOException ignored) {
                             // Best-effort cleanup of partial download.
                         }
+
                         throw new CompletionException(exception);
                     }
                 });
@@ -159,6 +165,7 @@ public final class UpdateHttpClient {
         }
 
         String digestHex = digest != null ? HexFormat.of().formatHex(digest.digest()) : null;
+
         return new DownloadedFile(destination, totalBytes, digestHex);
     }
 
@@ -176,6 +183,7 @@ public final class UpdateHttpClient {
             String reset = response.headers().firstValue("x-ratelimit-reset").orElse("unknown");
             return new IOException("HTTP " + status + " rate limit exceeded for " + uri + " (reset=" + reset + ")");
         }
+
         return new IOException("HTTP " + status + " fetching " + uri);
     }
 

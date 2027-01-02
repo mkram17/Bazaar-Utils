@@ -25,6 +25,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
@@ -259,9 +260,15 @@ class PageSummaryDataSourceTest extends OrderDataSourceTestBase {
     private static ItemStack withItemType(ItemStack source, Item itemType) {
         ItemStack copy = new ItemStack(itemType, 1);
         var customName = source.get(DataComponents.CUSTOM_NAME);
-        if (customName != null) copy.set(DataComponents.CUSTOM_NAME, customName);
+        if (customName != null) {
+            copy.set(DataComponents.CUSTOM_NAME, customName);
+        }
+
         var lore = source.get(DataComponents.LORE);
-        if (lore != null) copy.set(DataComponents.LORE, lore);
+        if (lore != null) {
+            copy.set(DataComponents.LORE, lore);
+        }
+
         return copy;
     }
 }

@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.highlights.OrderSta
 import com.github.mkram17.bazaarutils.utils.bazaar.RestrictionHelper;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -55,6 +56,7 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
 
     public void start() {
         if (saved) return;
+
         altDown.set(false);
         previousModifyIndicator = BUConfig.MODIFY_INDICATOR;
         previousRestrictionDebug = RestrictionHelper.DEBUG_TOOLTIP.get();
@@ -73,7 +75,9 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
             if (!mock.isClosed()) {
                 mock.close();
             }
+
             close();
+
             throw failure;
         }
     }
@@ -92,6 +96,7 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
         if (RestrictionHelper.DEBUG_TOOLTIP.get() != enabled) {
             RestrictionHelper.DEBUG_TOOLTIP.toggle();
         }
+
         return this;
     }
 
@@ -99,6 +104,7 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
         if (OrderStatusHighlight.DEBUG_TOOLTIP.get() != enabled) {
             OrderStatusHighlight.DEBUG_TOOLTIP.toggle();
         }
+
         return this;
     }
 
@@ -124,9 +130,11 @@ public final class DebugTooltipFixture implements AutoCloseable, BeforeEachCallb
                 if (RestrictionHelper.DEBUG_TOOLTIP.get() != previousRestrictionDebug) {
                     RestrictionHelper.DEBUG_TOOLTIP.toggle();
                 }
+
                 if (OrderStatusHighlight.DEBUG_TOOLTIP.get() != previousOrderStatusDebug) {
                     OrderStatusHighlight.DEBUG_TOOLTIP.toggle();
                 }
+
                 saved = false;
             }
         } finally {

@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.config.util.api.conditions;
 
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
@@ -72,7 +73,7 @@ public interface ConfigCondition {
      * Returns a condition that evaluates to the logical negation of this condition.
      */
     default ConfigCondition negate() {
-        return instance -> !this.shouldShow(instance);
+        return instance -> !shouldShow(instance);
     }
 
     final class LogHolder {

@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
+
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
@@ -106,6 +107,7 @@ class ContainerActionTest {
             for (int hotbar = 0; hotbar <= 8; hotbar++) {
                 actions.add(new ContainerAction.Swap(new ContainerAction.SwapTarget.Hotbar(hotbar)));
             }
+
             actions.add(ContainerAction.SWAP_OFFHAND);
             actions.add(ContainerAction.DROP_ONE);
             actions.add(ContainerAction.DROP_STACK);
@@ -118,6 +120,7 @@ class ContainerActionTest {
                     actions.add(new ContainerAction.QuickCraft(phase, mode));
                 }
             }
+
             actions.add(new ContainerAction.Raw(ContainerInput.PICKUP, 3));
             actions.add(new ContainerAction.Raw(ContainerInput.QUICK_MOVE, 5));
             actions.add(new ContainerAction.Raw(ContainerInput.SWAP, 9));
@@ -126,6 +129,7 @@ class ContainerActionTest {
             actions.add(new ContainerAction.Raw(ContainerInput.QUICK_CRAFT, AbstractContainerMenu.getQuickcraftMask(3, 0)));
             actions.add(new ContainerAction.Raw(ContainerInput.QUICK_CRAFT, 16));
             actions.add(new ContainerAction.Raw(ContainerInput.QUICK_CRAFT, -4));
+
             return actions.stream();
         }
 
@@ -137,6 +141,7 @@ class ContainerActionTest {
                     pairs.add(new RawPair(input, button));
                 }
             }
+
             return pairs.stream();
         }
 

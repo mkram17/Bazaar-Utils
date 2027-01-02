@@ -6,13 +6,14 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyWhenEnabled;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.teamresourceful.resourcefulconfig.api.types.info.TooltipProvider;
 import lombok.Getter;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.chat.ChatReceivedEvent;
-import org.jspecify.annotations.NullMarked;
 
 import java.util.Arrays;
 
@@ -59,7 +60,6 @@ public class UselessBazaarNotificationsRemover implements ToggleableFeature {
     @OnlyOnSkyBlock
     private void onChat(ChatReceivedEvent.Pre event) {
         String message = event.getText();
-
         if (isNotificationUseless(message)) {
             if (firstTimeRemoved) {
                 firstTimeRemoved = false;
@@ -73,6 +73,6 @@ public class UselessBazaarNotificationsRemover implements ToggleableFeature {
     }
 
     private boolean isNotificationUseless(String message) {
-        return Arrays.stream(getExcludedNotifications()).anyMatch(n -> message.contains(n.getMessage()));
+        return Arrays.stream(getExcludedNotifications()).anyMatch(notification -> message.contains(notification.getMessage()));
     }
 }

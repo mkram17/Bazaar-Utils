@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+
 import net.minecraft.world.inventory.ContainerInput;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

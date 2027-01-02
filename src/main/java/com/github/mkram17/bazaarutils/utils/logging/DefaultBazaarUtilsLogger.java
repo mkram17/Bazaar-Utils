@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.KeyedThrottle;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
+
 import com.google.common.base.Ticker;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -60,14 +61,6 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
             Logger delegate,
             String scope,
             boolean devEnvironment,
-            BooleanSupplier localPromotion) {
-        this(delegate, scope, devEnvironment, localPromotion, Ticker.systemTicker());
-    }
-
-    DefaultBazaarUtilsLogger(
-            Logger delegate,
-            String scope,
-            boolean devEnvironment,
             BooleanSupplier localPromotion,
             LongSupplier nanoClock) {
         this(delegate, scope, devEnvironment, localPromotion, new Ticker() {
@@ -91,6 +84,14 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
         this.localPromotion = localPromotion;
         this.ticker = ticker;
         this.throttle = new KeyedThrottle<>(MAX_DEDUP_KEYS, ticker);
+    }
+
+    DefaultBazaarUtilsLogger(
+            Logger delegate,
+            String scope,
+            boolean devEnvironment,
+            BooleanSupplier localPromotion) {
+        this(delegate, scope, devEnvironment, localPromotion, Ticker.systemTicker());
     }
 
     static Set<PromotedLogLevel> getPromotedLevels() {
@@ -370,9 +371,7 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
 
     private void logLazy(LogLevel level, Supplier<String> message, @Nullable Throwable throwable) {
         boolean promoted = isPromoted(level) && delegate.isInfoEnabled();
-        if (!promoted && !level.isNativeEnabled(delegate)) {
-            return;
-        }
+        if (!promoted && !level.isNativeEnabled(delegate)) return;
 
         String text = safeGet(message);
         LogLevel target = promoted ? LogLevel.INFO : level;
@@ -408,7 +407,6 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
 
         for (int i = 0; i < args.length; i++) {
             Object arg = args[i];
-
             if (i == args.length - 1 && arg instanceof Throwable) {
                 normalized[i] = arg;
             } else {
@@ -441,9 +439,7 @@ public final class DefaultBazaarUtilsLogger implements BazaarUtilsLogger {
     }
 
     private static String buildPrefix(String scope, boolean devEnvironment) {
-        if (scope.isEmpty()) {
-            return devEnvironment ? "" : "[BazaarUtils] ";
-        }
+        if (scope.isEmpty()) return devEnvironment ? "" : "[BazaarUtils] ";
 
         return devEnvironment ? "<" + scope + "> " : "[BazaarUtils/" + scope + "] ";
     }

@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.core.module;
 
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import org.jspecify.annotations.NullMarked;
@@ -62,7 +63,7 @@ public final class BazaarUtilsModuleManager {
     public synchronized ImmutableMap<InitPhase, Integer> phaseCounts() {
         ImmutableMap.Builder<InitPhase, Integer> counts = ImmutableMap.builder();
         for (InitPhase phase : InitPhase.values()) {
-            int count = phaseStates.get(phase) instanceof PhaseState.Active active ? active.entries().size() : 0;
+            int count = phaseStates.get(phase) instanceof PhaseState.Active(var entries) ? entries.size() : 0;
             counts.put(phase, count);
         }
 
@@ -72,8 +73,8 @@ public final class BazaarUtilsModuleManager {
     public synchronized int totalCount() {
         int total = 0;
         for (PhaseState state : phaseStates.values()) {
-            if (state instanceof PhaseState.Active active) {
-                total += active.entries().size();
+            if (state instanceof PhaseState.Active(var entries)) {
+                total += entries.size();
             }
         }
 
@@ -81,9 +82,7 @@ public final class BazaarUtilsModuleManager {
     }
 
     private void activatePhase(InitPhase phase) {
-        if (phaseStates.get(phase) instanceof PhaseState.Active) {
-            return;
-        }
+        if (phaseStates.get(phase) instanceof PhaseState.Active) return;
 
         for (InitPhase candidate : InitPhase.values()) {
             if (phaseStates.get(candidate) instanceof PhaseState.Failed) {
@@ -125,6 +124,7 @@ public final class BazaarUtilsModuleManager {
             }
 
             phaseStates.put(phase, new PhaseState.Failed(throwable));
+
             throw throwable;
         }
     }

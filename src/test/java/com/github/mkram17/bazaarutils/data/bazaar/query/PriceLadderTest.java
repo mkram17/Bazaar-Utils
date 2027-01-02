@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.query.analytics.ExecutionQuote
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.BookFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -96,8 +97,12 @@ class PriceLadderTest {
         })
         @DisplayName("price limits stop at LIMIT_REACHED on both ask and bid ladders")
         void priceLimitsStopAtLimitReached(
-                PriceType side, long volume, double limit,
-                long expectedFilled, long expectedUnfilled, double expectedFillRatio
+                PriceType side,
+                long volume,
+                double limit,
+                long expectedFilled,
+                long expectedUnfilled,
+                double expectedFillRatio
         ) {
             PriceLadder ladder = side == PriceType.INSTABUY ? asks : bids;
             var quote = ladder.simulate(volume, limit);

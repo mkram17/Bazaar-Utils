@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.item;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.ItemsRepoFixture;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.StateItemGroup;
+
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
@@ -75,9 +76,9 @@ class ItemRefTest {
     @DisplayName("ById references")
     class ByIdRefs {
         @ParameterizedTest(name = "id=\"{0}\"")
-        @NullAndEmptySource
         @ValueSource(strings = {" ", "\t"})
         @DisplayName("returns empty or fallback for null and blank IDs without querying ItemsRepo")
+        @NullAndEmptySource
         void handlesNullAndBlankIds(String rawId) {
             ItemRef ref = ItemRef.of(() -> rawId);
 

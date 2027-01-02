@@ -1,11 +1,12 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
+import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.lifecycle.FlushableIO;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -85,13 +86,11 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
     private final int capacity;
     private final PersistenceMode<E> mode;
     private final Executor executor;
-
     private final Object initLock = new Object();
-    private volatile boolean initialized;
-
     private final Object indexLock = new Object();
     private final LinkedHashMap<String, E> index;
     private final ConcurrentHashMap<String, CompletableFuture<Boolean>> pendingWrites = new ConcurrentHashMap<>();
+    private volatile boolean initialized;
 
     private OffHeapFolderStorage(
             String label,
@@ -236,8 +235,10 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
                     }
                 }
             }
+
             writeFuture.complete(false);
             pendingWrites.remove(entry.id(), writeFuture);
+
             throw submissionFailure;
         }
 
@@ -264,6 +265,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
         synchronized (indexLock) {
             List<E> result = new ArrayList<>(index.values());
             result.sort(Comparator.comparingLong(Entry::storedAtMs).reversed());
+
             return List.copyOf(result);
         }
     }
@@ -277,6 +279,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
                 LOG.warn("Interrupted while waiting for {} {} to finish writing", label, entry.id(), exception);
+
                 return Optional.empty();
             } catch (TimeoutException exception) {
                 LOG.warn("Timed out waiting for {} {} to finish writing", label, entry.id(), exception);
@@ -284,6 +287,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
             } catch (ExecutionException exception) {
                 Throwable cause = exception.getCause() != null ? exception.getCause() : exception;
                 LOG.warn("Failed while writing {} {}", label, entry.id(), cause);
+
                 return Optional.empty();
             }
         }
@@ -313,9 +317,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
                 return;
             }
 
-            if (pendingWrites.isEmpty() || System.nanoTime() >= deadlineNanos) {
-                return;
-            }
+            if (pendingWrites.isEmpty() || System.nanoTime() >= deadlineNanos) return;
         }
     }
 
@@ -350,6 +352,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             LOG.debug("Interrupted while {} in {} ({})", action, label, directory, exception);
+
             return false;
         } catch (TimeoutException | ExecutionException exception) {
             LOG.debug("Failed while {} in {} ({})", action, label, directory, exception);
@@ -359,9 +362,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
 
     private boolean writeEntryIfActive(E entry, String content) {
         synchronized (indexLock) {
-            if (index.get(entry.id()) != entry) {
-                return false;
-            }
+            if (index.get(entry.id()) != entry) return false;
         }
 
         try {
@@ -372,6 +373,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
             synchronized (indexLock) {
                 index.remove(entry.id(), entry);
             }
+
             return false;
         }
     }
@@ -427,6 +429,7 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
                 parsedEntries.add(parsed);
             }
         }
+
         parsedEntries.sort(Comparator.comparingLong(Entry::storedAtMs).thenComparing(Entry::id));
 
         List<Path> evictedPaths;

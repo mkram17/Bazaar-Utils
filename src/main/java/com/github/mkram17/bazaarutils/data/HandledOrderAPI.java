@@ -21,6 +21,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -74,13 +75,10 @@ public final class HandledOrderAPI implements ScreenConstrained {
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(BazaarScreenType.ORDERS_PAGE)
     private void onSlotClick(ContainerActionEvent.Post event) {
-        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) {
-            return;
-        }
+        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) return;
 
         int slotIndex = event.getContainerSlot().orElse(-1);
         Order order = RenderedOrdersAPI.get(slotIndex);
-
         if (order == null) {
             clear();
 
@@ -127,6 +125,7 @@ public final class HandledOrderAPI implements ScreenConstrained {
             Optional<Order> live = Order.findById(UserOrdersStorage.orders(current.key()), current.orderId());
             if (live.isPresent()) return live;
         }
+
         return Optional.of(current.fallback());
     }
 

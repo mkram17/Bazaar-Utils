@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
 import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
+
 import com.google.common.collect.MapMaker;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
@@ -56,27 +57,12 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
 
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.apply(stack));
         cache.put(stack, new Entry<>(stamp, resolved));
-        return resolved;
-    }
 
-    public <C> Optional<T> get(@Nullable ItemStack stack, C context, BiFunction<ItemStack, C, Optional<T>> resolver) {
-        if (stack == null || stack.isEmpty()) return Optional.empty();
-
-        Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
-
-        Object stamp = generation.capture();
-        Optional<T> resolved = normalize(resolver.apply(stack, context));
-        cache.put(stack, new Entry<>(stamp, resolved));
         return resolved;
     }
 
@@ -84,13 +70,25 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
 
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.get());
         cache.put(stack, new Entry<>(stamp, resolved));
+
+        return resolved;
+    }
+
+    public <C> Optional<T> get(@Nullable ItemStack stack, C context, BiFunction<ItemStack, C, Optional<T>> resolver) {
+        if (stack == null || stack.isEmpty()) return Optional.empty();
+
+        Entry<T> cached = cache.get(stack);
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
+
+        Object stamp = generation.capture();
+        Optional<T> resolved = normalize(resolver.apply(stack, context));
+        cache.put(stack, new Entry<>(stamp, resolved));
+
         return resolved;
     }
 
@@ -98,14 +96,13 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
 
         Optional<T> previous = cached != null ? cached.value() : Optional.empty();
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.apply(stack, previous));
         cache.put(stack, new Entry<>(stamp, resolved));
+
         return resolved;
     }
 
@@ -113,14 +110,13 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
-        if (cached != null && generation.isCurrent(cached.stamp())) {
-            return cached.value();
-        }
+        if (cached != null && generation.isCurrent(cached.stamp())) return cached.value();
 
         Optional<T> previous = cached != null ? cached.value() : Optional.empty();
         Object stamp = generation.capture();
         Optional<T> resolved = normalize(resolver.resolve(stack, context, previous));
         cache.put(stack, new Entry<>(stamp, resolved));
+
         return resolved;
     }
 
@@ -128,6 +124,7 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return Optional.empty();
 
         Entry<T> cached = cache.get(stack);
+
         return cached != null && generation.isCurrent(cached.stamp())
                 ? cached.value()
                 : Optional.empty();
@@ -137,6 +134,7 @@ public final class StackStateCache<T> {
         if (stack == null || stack.isEmpty()) return false;
 
         Entry<T> cached = cache.get(stack);
+
         return cached != null && generation.isCurrent(cached.stamp());
     }
 

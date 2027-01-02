@@ -16,6 +16,7 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
+
 import com.mojang.serialization.Codec;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -71,23 +72,25 @@ public class ProfileStorage<T> implements FlushableIO {
     private static volatile @Nullable String currentProfile = null;
 
     private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
-
     private final int version;
     private final Supplier<T> defaultData;
     private final String fileName;
     private final Function<Integer, Codec<T>> codec;
+
+    /** Receives freshly loaded data once it is the active slot. */
+    private final @Nullable Consumer<T> onLoad;
+
+    /** Receives data that is about to stop being the active slot, while it is still reachable. */
+    private final @Nullable Consumer<T> onUnload;
+
     private final StoragePolicy policy;
     private final AsyncWriter<T> writer;
-
     private final Object updateLock = new Object();
 
     private volatile @Nullable Slot<T> slot;
+
     /** Re-entrancy guard for {@link #load()} calls made by codecs or lifecycle hooks that read this storage while loading. */
     private boolean loading = false;
-    /** Receives freshly loaded data once it is the active slot. */
-    private final @Nullable Consumer<T> onLoad;
-    /** Receives data that is about to stop being the active slot, while it is still reachable. */
-    private final @Nullable Consumer<T> onUnload;
 
     public ProfileStorage(
             int version,
@@ -270,12 +273,16 @@ public class ProfileStorage<T> implements FlushableIO {
      */
     private void replaceSlot(@Nullable Slot<T> next) {
         Slot<T> outgoing = slot;
-        if (outgoing != null && onUnload != null) onUnload.accept(outgoing.data());
+        if (outgoing != null && onUnload != null) {
+            onUnload.accept(outgoing.data());
+        }
 
         slot = next;
         generation.bump();
 
-        if (next != null && onLoad != null) onLoad.accept(next.data());
+        if (next != null && onLoad != null) {
+            onLoad.accept(next.data());
+        }
     }
 
     private void load() {
@@ -311,7 +318,10 @@ public class ProfileStorage<T> implements FlushableIO {
                     var result = JsonIO.readAndMigrate(path, this.version, codec);
 
                     replaceSlot(new Slot<>(result.value(), path, playerUuid, profile));
-                    if (result.migrated()) writer.stage(path, result.value());
+                    if (result.migrated()) {
+                        writer.stage(path, result.value());
+                    }
+
                     LOG.debug("Loaded {} for profile={} (v{})", fileName, profile, this.version);
                 } catch (Exception exception) {
                     PlayerChat.error(

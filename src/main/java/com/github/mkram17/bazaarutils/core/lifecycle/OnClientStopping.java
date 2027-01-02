@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.core.lifecycle;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NullMarked;

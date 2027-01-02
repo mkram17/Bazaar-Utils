@@ -2,7 +2,8 @@ package com.github.mkram17.bazaarutils.testsupport.data;
 
 import com.github.mkram17.bazaarutils.data.TransactionAPI;
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -19,7 +20,7 @@ import java.util.Optional;
  * tests can stub staged confirmation submissions declaratively.
  */
 public final class TransactionApiFixture implements AutoCloseable, BeforeEachCallback, AfterEachCallback {
-    private @Nullable ParsedConfirmation.Submitted stagedSubmission;
+    private TransactionConfirmationParser.ParsedConfirmation.@Nullable Submitted stagedSubmission;
 
     private @Nullable MockedStatic<TransactionAPI> apiMock;
 
@@ -41,6 +42,7 @@ public final class TransactionApiFixture implements AutoCloseable, BeforeEachCal
 
     public void start() {
         if (apiMock != null) return;
+
         stagedSubmission = null;
         MockedStatic<TransactionAPI> mock = Mockito.mockStatic(
                 TransactionAPI.class,
@@ -50,12 +52,15 @@ public final class TransactionApiFixture implements AutoCloseable, BeforeEachCal
             mock.when(TransactionAPI::get).thenAnswer(invocation -> Optional.ofNullable(stagedSubmission));
         } catch (Throwable failure) {
             this.apiMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
 
-    public @NotNull TransactionApiFixture setSubmitted(@Nullable ParsedConfirmation.Submitted submitted) {
+    public @NotNull TransactionApiFixture setSubmitted(TransactionConfirmationParser.ParsedConfirmation.@Nullable Submitted submitted) {
         this.stagedSubmission = submitted;
         return this;
     }
@@ -64,6 +69,7 @@ public final class TransactionApiFixture implements AutoCloseable, BeforeEachCal
         if (apiMock == null) {
             throw new IllegalStateException("TransactionApiFixture is not started");
         }
+
         return apiMock;
     }
 

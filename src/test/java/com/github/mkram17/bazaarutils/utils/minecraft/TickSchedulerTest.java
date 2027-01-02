@@ -14,8 +14,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 @ExtendWith(MockitoExtension.class)
+@Tag("unit")
 @DisplayName("TickScheduler")
 class TickSchedulerTest {
     @Mock

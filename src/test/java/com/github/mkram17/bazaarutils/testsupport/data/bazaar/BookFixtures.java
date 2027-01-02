@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.BookCoverage;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,19 +34,19 @@ public final class BookFixtures {
 
     public static <O extends BazaarDataOrigin> @NotNull PriceLevel<O> level(
             double price,
+            @NotNull PriceLevel.Occupancy occupancy,
+            @NotNull O origin
+    ) {
+        return PriceLevel.of(price, occupancy, origin);
+    }
+
+    public static <O extends BazaarDataOrigin> @NotNull PriceLevel<O> level(
+            double price,
             long vol,
             int count,
             @NotNull O origin
     ) {
         return new PriceLevel<>(price, vol, count, origin);
-    }
-
-    public static <O extends BazaarDataOrigin> @NotNull PriceLevel<O> level(
-            double price,
-            @NotNull PriceLevel.Occupancy occupancy,
-            @NotNull O origin
-    ) {
-        return PriceLevel.of(price, occupancy, origin);
     }
 
     public static @NotNull PriceLevel.Occupancy occupancy(long totalVol, int count) {
@@ -65,6 +66,7 @@ public final class BookFixtures {
         ProductData data = new ProductData(productId);
         data.apply(PriceType.INSTABUY, asks, origin, BookCoverage.of(origin, PriceType.INSTABUY, asks));
         data.apply(PriceType.INSTASELL, bids, origin, BookCoverage.of(origin, PriceType.INSTASELL, bids));
+
         return data;
     }
 
@@ -169,12 +171,14 @@ public final class BookFixtures {
         public @NotNull ProductBookBuilder summary(@NotNull ProductData.Summary summary) {
             this.explicitSummary = summary;
             this.summaryCustomizer = null;
+
             return this;
         }
 
         public @NotNull ProductBookBuilder summary(@NotNull Consumer<SummaryBuilder> customizer) {
             this.summaryCustomizer = customizer;
             this.explicitSummary = null;
+
             return this;
         }
 
@@ -212,6 +216,7 @@ public final class BookFixtures {
                 var result = data.apply(PriceType.INSTABUY, askLevels, resolvedOrigin, askCoverage, resolvedSummary);
                 bookChanged |= result.bookChanged();
             }
+
             if (applyBids) {
                 BookCoverage bidCoverage = explicitCoverage != null
                         ? explicitCoverage
@@ -220,24 +225,24 @@ public final class BookFixtures {
                 var result = data.apply(PriceType.INSTASELL, bidLevels, resolvedOrigin, bidCoverage, bidSummary);
                 bookChanged |= result.bookChanged();
             }
+
             if (registered && (created || bookChanged)) {
                 BazaarDataRegistry.bumpGeneration();
             }
+
             return data;
         }
 
         private @Nullable ProductData.Summary resolveSummary(@NotNull BazaarDataOrigin.Snapshot resolvedOrigin) {
-            if (explicitSummary != null) {
-                return explicitSummary;
-            }
-            if (summaryCustomizer == null) {
-                return null;
-            }
+            if (explicitSummary != null) return explicitSummary;
+            if (summaryCustomizer == null) return null;
+
             BazaarDataOrigin.ApiSnapshot summaryOrigin = resolvedOrigin instanceof BazaarDataOrigin.ApiSnapshot api
                     ? api
                     : new BazaarDataOrigin.ApiSnapshot(resolvedOrigin.timestamp());
             SummaryBuilder builder = BookFixtures.summary(summaryOrigin);
             summaryCustomizer.accept(builder);
+
             return builder.build();
         }
 

@@ -14,10 +14,11 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarInventoryLookup;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -50,9 +51,7 @@ public final class OrderClaimCapture implements ScreenConstrained {
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
     private void onOrderClick(ContainerActionEvent.Post event) {
-        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) {
-            return;
-        }
+        if (!OrdersPageLayout.ORDER_GRID.accepts(event.getInteraction())) return;
 
         int slotIndex = event.getContainerSlot().orElse(-1);
         Order order = RenderedOrdersAPI.get(slotIndex);
@@ -74,9 +73,7 @@ public final class OrderClaimCapture implements ScreenConstrained {
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true)
     private void onClaimAllCoinsClick(ContainerActionEvent.Post event) {
-        if (!OrdersPageLayout.CLAIM_ALL_COINS.accepts(event.getInteraction())) {
-            return;
-        }
+        if (!OrdersPageLayout.CLAIM_ALL_COINS.accepts(event.getInteraction())) return;
 
         ProfileKey key = ProfileKey.current().orElse(null);
         if (key == null) return;
@@ -115,7 +112,9 @@ public final class OrderClaimCapture implements ScreenConstrained {
                 }
 
                 var player = Minecraft.getInstance().player;
-                if (player == null) yield null;
+                if (player == null) {
+                    yield null;
+                }
 
                 int free = BazaarInventoryLookup.remainingInventoryCapacity(
                         player.getInventory(),

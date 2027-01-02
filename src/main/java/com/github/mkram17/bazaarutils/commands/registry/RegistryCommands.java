@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.commands.BazaarUtilsCommand;
 import com.github.mkram17.bazaarutils.commands.RootCommand;
 import com.github.mkram17.bazaarutils.commands.debug.developer.DeveloperCommands;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+
 import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -28,7 +29,6 @@ public final class RegistryCommands implements RootCommand.Child {
     public List<? extends BazaarUtilsCommand> children() {
         return subcommands;
     }
-
 
     @Getter
     public final String commandName = "registry";

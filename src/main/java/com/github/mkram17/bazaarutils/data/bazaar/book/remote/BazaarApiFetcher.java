@@ -6,7 +6,6 @@ import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStarted;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataRegistry;
-import com.github.mkram17.bazaarutils.data.bazaar.book.remote.BazaarApiFetcherSettings.Settings;
 import com.github.mkram17.bazaarutils.data.bazaar.sources.remote.ApiSnapshotDataSource;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.utils.APIUtil;
@@ -18,6 +17,7 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NullMarked;
@@ -100,7 +100,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         started.set(true);
         scheduleFetch(0L);
 
-        Settings settings = BazaarApiFetcherSettings.current();
+        BazaarApiFetcherSettings.Settings settings = BazaarApiFetcherSettings.current();
         LOG.info("Initialized — base interval {}ms, post-offset {}ms", settings.baseIntervalMs(), settings.postOffsetMs());
     }
 
@@ -159,11 +159,11 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
     }
 
     private void poll() {
-        Settings settings = BazaarApiFetcherSettings.current();
-
+        BazaarApiFetcherSettings.Settings settings = BazaarApiFetcherSettings.current();
         if (settings.pollingPaused()) {
             LOG.debug("API polling paused via dev override — rescheduling in {}ms", settings.baseIntervalMs());
             scheduleFetch(settings.baseIntervalMs());
+
             return;
         }
 
@@ -176,7 +176,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
     private void onReply(@Nullable SkyBlockBazaarReply reply, @Nullable Throwable throwable) {
         if (stopping.get()) return;
 
-        Settings settings = BazaarApiFetcherSettings.current();
+        BazaarApiFetcherSettings.Settings settings = BazaarApiFetcherSettings.current();
         try {
             switch (FetchOutcome.of(reply, throwable)) {
                 case FetchOutcome.Success success -> onSnapshot(success, settings);
@@ -187,7 +187,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         }
     }
 
-    private void onSnapshot(FetchOutcome.Success success, Settings settings) {
+    private void onSnapshot(FetchOutcome.Success success, BazaarApiFetcherSettings.Settings settings) {
         ApiSnapshotEvent event = success.event();
         long snapshotTs = event.getTimestamp();
 
@@ -227,7 +227,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         scheduleFetch(delayMs);
     }
 
-    private void onFailure(FetchOutcome.Failure failure, Settings settings) {
+    private void onFailure(FetchOutcome.Failure failure, BazaarApiFetcherSettings.Settings settings) {
         if (stopping.get()) return;
 
         PollState previous = state;
@@ -256,7 +256,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
 
     @DebugDump
     public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
-        Settings settings = BazaarApiFetcherSettings.current();
+        BazaarApiFetcherSettings.Settings settings = BazaarApiFetcherSettings.current();
         PollState current = state;
         PollState.LastFailure failure = current.lastFailure();
 
@@ -269,6 +269,7 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         if (failure != null) {
             dump.field("Last Failure", failure.reason() + " — " + TimeUtil.formatTimestampWithAge(failure.atMs()));
         }
+
         dump.field("Identical Snapshots", current.identicalStreak() + " / " + settings.staleWarningThreshold())
                 .field("Settings", settings.describe())
                 .field("Loaded Products", BazaarDataRegistry.productIds().size());
@@ -287,8 +288,10 @@ public final class BazaarApiFetcher implements OnClientStarted, OnClientStopping
         if (paused) {
             return delayMs > 0L ? String.format(Locale.US, "paused (next check in %.1fs)", delayMs / 1000.0) : "paused";
         }
+
         if (delayMs < 0L) return "unscheduled";
         if (delayMs == 0L) return "in-flight";
+
         return String.format(Locale.US, "in %.1fs", delayMs / 1000.0);
     }
 }
@@ -325,6 +328,7 @@ record PollState(
     SnapshotOrder classify(long snapshotTs) {
         if (snapshotTs > lastSnapshotTs) return SnapshotOrder.NEW;
         if (snapshotTs == lastSnapshotTs) return SnapshotOrder.UNCHANGED;
+
         return SnapshotOrder.OUT_OF_ORDER;
     }
 
@@ -342,6 +346,7 @@ record PollState(
         boolean counts = failure.kind().countsTowardEscalation();
         int failures = counts ? consecutiveFailures + 1 : consecutiveFailures;
         boolean escalated = failureEscalated || (counts && failures >= escalationThreshold);
+
         return new PollState(lastSnapshotTs, lastConvertNanos, failures, identicalStreak, new LastFailure(failure.reason(), atMs), escalated);
     }
 }
@@ -411,15 +416,15 @@ final class PollCadence {
      *       per identical reply, never exceeding {@code baseInterval}.</li>
      * </ul>
      */
-    static long delayAfterSnapshot(long snapshotTs, long nowMs, int identicalStreak, Settings settings) {
+    static long delayAfterSnapshot(long snapshotTs, long nowMs, int identicalStreak, BazaarApiFetcherSettings.Settings settings) {
         long expectedAtMs = snapshotTs + settings.refreshDelayMs();
-
         if (nowMs >= expectedAtMs) {
             int shift = Math.min(identicalStreak, MAX_STALE_BACKOFF_SHIFT);
             return Math.min(settings.staleBackoffMs() << shift, settings.baseIntervalMs());
         }
 
         long maxDelayMs = Math.max(settings.staleBackoffMs(), settings.refreshDelayMs());
+
         return Math.clamp(expectedAtMs - nowMs, settings.staleBackoffMs(), maxDelayMs);
     }
 }

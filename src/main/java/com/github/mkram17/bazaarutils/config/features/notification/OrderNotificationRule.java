@@ -15,6 +15,7 @@ import com.github.mkram17.bazaarutils.utils.notifications.BusPayload;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
+
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
@@ -45,7 +46,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
             value = "Whether this notification rule is active.",
             translation = "bazaarutils.config.notifications.rule.enabled.hint"
     )
-    public boolean enabled = true;
+    public boolean enabled;
 
     @ConfigEntry(
             id = "topics",
@@ -57,7 +58,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     )
     @ConfigOption.Select("bazaarutils.ui.selector.select")
     @ConfigOption.SearchTerm({"topics", "events", "outbid", "matched", "competitive", "filled", "expired"})
-    public OrderNotificationTopic[] topics = new OrderNotificationTopic[] { OrderNotificationTopic.OUTBID };
+    public OrderNotificationTopic[] topics;
 
     @ConfigEntry(
             id = "channels",
@@ -69,10 +70,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     )
     @ConfigOption.Select("bazaarutils.ui.selector.select")
     @ConfigOption.SearchTerm({"channels", "toast", "chat", "sound", "os", "command"})
-    public NotificationBusType[] channels = new NotificationBusType[] {
-            NotificationBusType.TOAST,
-            NotificationBusType.CHAT
-    };
+    public NotificationBusType[] channels;
 
     @ConfigEntry(
             id = "batch",
@@ -126,7 +124,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
     )
     @ConfigOption.Renderer("bazaarutils:sound")
     @ShowIf(WhenSoundSelected.class)
-    public String soundId = DEFAULT_SOUND_ID;
+    public String soundId;
 
     @ConfigEntry(
             id = "sound_volume",
@@ -237,9 +235,11 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         if (NotificationsConfig.ORDER_ONLY_ON_SKYBLOCK) {
             orderGuards = orderGuards.and(NotificationCondition.onSkyBlock());
         }
+
         if (NotificationsConfig.ORDER_ONLY_CURRENT_PROFILE) {
             orderGuards = orderGuards.and(NotificationCondition.currentProfileOnly());
         }
+
         return NotificationsConfig.compileRoute(topic, ruleId, channels, batch, orderGuards);
     }
 
@@ -255,17 +255,23 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         if (topics != null) {
             for (OrderNotificationTopic topic : topics) {
                 if (topic == null) continue;
-                if (any) result.append(Component.literal(", "));
+                if (any) {
+                    result.append(Component.literal(", "));
+                }
+
                 result.append(Component.translatable(topic.getTranslationKey()));
                 any = true;
             }
         }
+
         if (!any) {
             result = Component.literal("(No topics)");
         }
+
         if (!enabled) {
             result.append(Component.literal(" (Disabled)"));
         }
+
         return result;
     }
 
@@ -276,11 +282,15 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         if (channels != null) {
             for (NotificationBusType bus : channels) {
                 if (bus == null) continue;
-                if (any) result.append(Component.literal(", "));
+                if (any) {
+                    result.append(Component.literal(", "));
+                }
+
                 result.append(Component.translatable(bus.getTranslationKey()));
                 any = true;
             }
         }
+
         return any ? result : Component.literal("No channels");
     }
 
@@ -332,7 +342,7 @@ public final class OrderNotificationRule implements ListEntryInfoProvider, Sound
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] {
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] {
                     WhenCompetitiveSelected.class,
                     WhenMatchedSelected.class,
                     WhenOutbidSelected.class

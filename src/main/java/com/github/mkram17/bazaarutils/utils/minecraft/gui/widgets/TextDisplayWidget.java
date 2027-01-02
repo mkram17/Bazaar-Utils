@@ -43,13 +43,13 @@ public class TextDisplayWidget extends AbstractWidget implements BazaarUtilsWidg
         Font textRenderer = Minecraft.getInstance().font;
         Component current = text.get();
 
-        int textY = this.getY() + (this.height - textRenderer.lineHeight) / 2;
+        int textY = getY() + (this.height - textRenderer.lineHeight) / 2;
         int textX;
         if (alignment.needsWidth()) {
             this.cachedWidth = this.cachedWidth.resolve(textRenderer, current);
-            textX = alignment.alignX(this.getX(), this.width, this.cachedWidth.width());
+            textX = alignment.alignX(getX(), this.width, this.cachedWidth.width());
         } else {
-            textX = this.getX();
+            textX = getX();
         }
 
         graphics.text(textRenderer, current, textX, textY, 0xFFFFFFFF, false);
@@ -62,9 +62,8 @@ public class TextDisplayWidget extends AbstractWidget implements BazaarUtilsWidg
         static final CachedWidth EMPTY = new CachedWidth(null, null, 0);
 
         CachedWidth resolve(Font nextFont, Component nextSource) {
-            if ((nextSource == source || Objects.equals(nextSource, source)) && nextFont == font) {
-                return this;
-            }
+            if ((nextSource == source || Objects.equals(nextSource, source)) && nextFont == font) return this;
+
             return new CachedWidth(nextSource, nextFont, nextFont.width(nextSource));
         }
     }

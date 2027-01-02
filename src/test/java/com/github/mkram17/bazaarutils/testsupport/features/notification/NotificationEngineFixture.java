@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.notifications.NotificationBatchBuffe
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationTopic;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -62,6 +63,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void start() {
         if (engineMock != null) return;
+
         clear();
         MockedStatic<NotificationEngine> mock = Mockito.mockStatic(
                 NotificationEngine.class,
@@ -77,6 +79,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
                 if (delegate != null) {
                     delegate.submit(subject, route, renderer);
                 }
+
                 return null;
             });
             mock.when(() -> NotificationEngine.evict(any(), any(), any())).thenAnswer(invocation -> {
@@ -88,6 +91,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
                 if (delegate != null) {
                     delegate.evict(subjectType, entityKey, topicFilter);
                 }
+
                 return null;
             });
             mock.when(() -> NotificationEngine.evict(any(), any(), any(), any())).thenAnswer(invocation -> {
@@ -100,6 +104,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
                 if (delegate != null) {
                     delegate.evict(subjectType, entityKey, routeKeyFilter, topicFilter);
                 }
+
                 return null;
             });
             mock.when(NotificationEngine::flushAll).thenAnswer(invocation -> {
@@ -107,11 +112,15 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
                 if (delegate != null) {
                     delegate.flushAll();
                 }
+
                 return null;
             });
         } catch (Throwable failure) {
             this.engineMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -120,16 +129,16 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
         return List.copyOf(submissions);
     }
 
-    public @NotNull List<EvictionCall> evictions() {
-        return List.copyOf(evictions);
-    }
-
     @SuppressWarnings("unchecked")
     public <S extends NotificationSubject> @NotNull List<SubmittedCall<S>> submissions(@NotNull Class<S> subjectType) {
         return submissions.stream()
                 .filter(call -> subjectType.isInstance(call.subject()))
                 .map(call -> (SubmittedCall<S>) call)
                 .toList();
+    }
+
+    public @NotNull List<EvictionCall> evictions() {
+        return List.copyOf(evictions);
     }
 
     public void clear() {
@@ -145,6 +154,7 @@ public final class NotificationEngineFixture implements AutoCloseable, BeforeEac
         if (engineMock == null) {
             throw new IllegalStateException("NotificationEngineFixture is not started");
         }
+
         return engineMock;
     }
 

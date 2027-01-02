@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenScoped;
+
 import kotlin.jvm.functions.Function2;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.NullMarked;
@@ -37,7 +38,6 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
             return (event, ctx) -> {
                 ScreenContext context = resolveContext(event, previous);
                 if (previous && context == null) return false;
-
                 if (exclusions != null && !exclusions.matches(context)) return false;
 
                 return constrained.appliesToScreen(context);
@@ -52,7 +52,9 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
                 ? BazaarScreenMatcher.any()
                 : BazaarScreenMatcher.of(annotation.value());
 
-        if (annotation.except().length > 0) matcher = matcher.except(annotation.except());
+        if (annotation.except().length > 0) {
+            matcher = matcher.except(annotation.except());
+        }
 
         ScreenMatcher<BazaarScreenType> finalMatcher = matcher;
 
@@ -75,9 +77,7 @@ public class BazaarScreenEventPredicateProvider implements EventPredicateProvide
             return ScreenManager.getInstance().find(sce.getOldScreen()).orElse(null);
         }
 
-        if (event instanceof ScreenScoped scoped && scoped.getScreenContext() != null) {
-            return scoped.getScreenContext();
-        }
+        if (event instanceof ScreenScoped scoped && scoped.getScreenContext() != null) return scoped.getScreenContext();
 
         return ScreenManager.getInstance().currentOrNull();
     }

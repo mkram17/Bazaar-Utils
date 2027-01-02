@@ -19,11 +19,16 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderChatEvent;
 import com.github.mkram17.bazaarutils.events.bazaar.data.BazaarDataUpdateEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+
 import org.jspecify.annotations.NullMarked;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -73,7 +78,6 @@ public final class OrderFilledDataSource implements BazaarDataSource {
                 : OrderAttribution.self(ProfileFlagsStorage.isKnownCoop(key));
 
         var matchOpt = OrderMatcher.matchFill(storage, productId, transaction, volume, fillAttribution);
-
         if (matchOpt.isEmpty()) {
             // Avoid synthesizing duplicate orders when a matching order was already
             // marked filled by FillInference or OrdersScreen, and confirm any estimated fill.
@@ -152,7 +156,9 @@ public final class OrderFilledDataSource implements BazaarDataSource {
             new UserOrderEvent.Placed(placed, key).post(BazaarUtils.EVENT_BUS);
 
             var fillEvent = placement.initialFillEvent(placed, key);
-            if (fillEvent != null) fillEvent.post(BazaarUtils.EVENT_BUS);
+            if (fillEvent != null) {
+                fillEvent.post(BazaarUtils.EVENT_BUS);
+            }
 
             return;
         }
@@ -178,7 +184,8 @@ public final class OrderFilledDataSource implements BazaarDataSource {
         }
 
         BookMutation<BazaarDataOrigin.OrderFilled> mutation = target.hasKnownPrice()
-                ? BookMutation.<BazaarDataOrigin.OrderFilled>filled(target.id(), transaction, target.pricePerItem(), unaccounted, filled.isFilled())
+                ? BookMutation.<BazaarDataOrigin.OrderFilled>filled(
+                        target.id(), transaction, target.pricePerItem(), unaccounted, filled.isFilled())
                         .then(BookMutation.evictAhead(transaction, target.pricePerItem()))
                 : BookMutation.none();
         var update = OrderDelta.Update.fill(target, filled, mutation);

@@ -12,10 +12,11 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
-import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
-import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
+import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,14 +41,14 @@ public final class OrderResolutionAudit {
     private final BoundedHistory<Entry> history;
     private final LongSupplier clock;
 
-    private OrderResolutionAudit() {
-        this(CAPACITY, System::currentTimeMillis);
-    }
-
     public OrderResolutionAudit(int capacity, LongSupplier clock) {
         this.capacity = capacity;
         this.history = new BoundedHistory<>(capacity);
         this.clock = clock;
+    }
+
+    private OrderResolutionAudit() {
+        this(CAPACITY, System::currentTimeMillis);
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -190,6 +191,7 @@ public final class OrderResolutionAudit {
             if (order != null) {
                 item.field("order", order.debugHeader()).embed(order);
             }
+
             if (secondaryOrder != null) {
                 item.section("newSell", section ->
                         section.field("order", secondaryOrder.debugHeader()).embed(secondaryOrder));

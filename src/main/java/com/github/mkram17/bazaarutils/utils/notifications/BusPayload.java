@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.notifications;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringUtil;
@@ -199,15 +200,15 @@ public sealed interface BusPayload extends Describable {
 
         private static String normalize(String raw) {
             String stripped = ChatFormatting.stripFormatting(raw);
-            if (stripped == null) {
-                return "";
-            }
+            if (stripped == null) return "";
+
             String sanitized = StringUtil.filterText(stripped).strip();
             int start = 0;
             while (start < sanitized.length()
                     && (sanitized.charAt(start) == '/' || Character.isWhitespace(sanitized.charAt(start)))) {
                 start++;
             }
+
             return sanitized.substring(start).strip();
         }
     }

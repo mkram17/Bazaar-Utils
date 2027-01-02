@@ -6,7 +6,8 @@ import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.MinecraftClientFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades.BazaarFlipper;
+import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
+
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -41,7 +42,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
     private final ProfileKey initialProfile;
     private final UUID fallbackUuid;
     private final Map<ProfileKey, Boolean> coopFlags = new LinkedHashMap<>();
-    private final Map<ProfileKey, BazaarFlipper> flipperTiers = new LinkedHashMap<>();
+    private final Map<ProfileKey, PlayerAccountUpgrades.BazaarFlipper> flipperTiers = new LinkedHashMap<>();
 
     private @Nullable ProfileKey activeProfile;
     private String playerName = DEFAULT_PLAYER_NAME;
@@ -52,16 +53,16 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
     private @Nullable MockedStatic<Minecraft> minecraftMock;
     private @Nullable MinecraftClientFixture borrowedClientFixture;
 
-    public ProfileSessionFixture() {
-        this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true, null);
-    }
-
     public ProfileSessionFixture(@NotNull ProfileKey primaryProfile) {
         this(primaryProfile, true, null);
     }
 
     public ProfileSessionFixture(@NotNull MinecraftClientFixture clientFixture) {
         this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true, clientFixture);
+    }
+
+    public ProfileSessionFixture() {
+        this(RequestFixtures.profile(DEFAULT_PROFILE_NAME), true, null);
     }
 
     private ProfileSessionFixture(
@@ -97,8 +98,10 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
                 FixtureCleanup.closeSafely(minecraftMock);
                 minecraftMock = null;
             }
+
             configureBorrowedClient(clientFixture);
         }
+
         return this;
     }
 
@@ -126,6 +129,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         LocalPlayer localPlayer = Mockito.mock(LocalPlayer.class);
         Mockito.lenient().when(localPlayer.getInventory()).thenReturn(inventory);
         setLocalPlayer(localPlayer);
+
         return inventory;
     }
 
@@ -133,6 +137,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         if (activeProfile == null) {
             throw new IllegalStateException("No active profile configured in ProfileSessionFixture");
         }
+
         return activeProfile;
     }
 
@@ -145,7 +150,9 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         if (minecraftClient == null) {
             throw new IllegalStateException("ProfileSessionFixture is not started");
         }
+
         minecraftClient.player = localPlayer;
+
         return this;
     }
 
@@ -153,6 +160,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         if (minecraftClient == null) {
             throw new IllegalStateException("ProfileSessionFixture is not started");
         }
+
         return minecraftClient;
     }
 
@@ -166,12 +174,12 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         return this;
     }
 
-    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull BazaarFlipper tier) {
+    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull PlayerAccountUpgrades.BazaarFlipper tier) {
         setFlipperTier(requireActiveProfile(), tier);
         return this;
     }
 
-    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull ProfileKey key, @NotNull BazaarFlipper tier) {
+    public @NotNull ProfileSessionFixture setFlipperTier(@NotNull ProfileKey key, @NotNull PlayerAccountUpgrades.BazaarFlipper tier) {
         flipperTiers.put(key, tier);
         return this;
     }
@@ -226,9 +234,13 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
             mock.when(ProfileKey::current).thenAnswer(invocation -> Optional.ofNullable(activeProfile));
             mock.when(() -> ProfileKey.requireProfile(Mockito.nullable(String.class)))
                     .thenAnswer(AdditionalAnswers.answer(this::requireActiveProfileForContext));
+
             return mock;
         } catch (Throwable failure) {
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -252,9 +264,13 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
                     .thenAnswer(AdditionalAnswers.answer(this::profileFlagsData));
             mock.when(() -> ProfileFlagsStorage.peek(Mockito.any()))
                     .thenAnswer(AdditionalAnswers.answer(this::peekProfileFlagsData));
+
             return mock;
         } catch (Throwable failure) {
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -263,6 +279,7 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         if (!clientFixture.isStarted()) {
             clientFixture.start();
         }
+
         clientFixture.withGameProfile(
                 () -> activeProfile != null ? activeProfile.playerUuid() : fallbackUuid,
                 () -> playerName);
@@ -292,7 +309,10 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
             mock.when(Minecraft::getInstance).thenReturn(client);
             return mock;
         } catch (Throwable failure) {
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -311,36 +331,37 @@ public final class ProfileSessionFixture implements AutoCloseable, BeforeEachCal
         coopFlags.put(key, true);
     }
 
-    private @NotNull BazaarFlipper effectiveFlipperTier(@NotNull ProfileKey key) {
-        BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
+    private @NotNull PlayerAccountUpgrades.BazaarFlipper effectiveFlipperTier(@NotNull ProfileKey key) {
+        PlayerAccountUpgrades.BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
         if (override != null) return override;
-        return flipperTiers.getOrDefault(key, BazaarFlipper.NOT_UPGRADED);
+        return flipperTiers.getOrDefault(key, PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED);
     }
 
-    private @NotNull Optional<BazaarFlipper> peekEffectiveFlipperTier(@NotNull ProfileKey key) {
-        BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
+    private @NotNull Optional<PlayerAccountUpgrades.BazaarFlipper> peekEffectiveFlipperTier(@NotNull ProfileKey key) {
+        PlayerAccountUpgrades.BazaarFlipper override = ProfileFlagsStorage.FORCE_FLIPPER_TIER.get();
         if (override != null) return Optional.of(override);
         return Optional.ofNullable(flipperTiers.get(key));
     }
 
-    private void markFlipperTier(@NotNull ProfileKey key, @NotNull BazaarFlipper tier) {
+    private void markFlipperTier(@NotNull ProfileKey key, @NotNull PlayerAccountUpgrades.BazaarFlipper tier) {
         flipperTiers.put(key, tier);
     }
 
     private @NotNull ProfileFlagsStorage.Data profileFlagsData(@NotNull ProfileKey key) {
         return new ProfileFlagsStorage.Data(
                 coopFlags.getOrDefault(key, false),
-                flipperTiers.getOrDefault(key, BazaarFlipper.NOT_UPGRADED));
+                flipperTiers.getOrDefault(key, PlayerAccountUpgrades.BazaarFlipper.NOT_UPGRADED));
     }
 
     private @NotNull Optional<ProfileFlagsStorage.Data> peekProfileFlagsData(@NotNull ProfileKey key) {
-        if (!coopFlags.containsKey(key) && !flipperTiers.containsKey(key)) {
-            return Optional.empty();
-        }
+        if (!coopFlags.containsKey(key) && !flipperTiers.containsKey(key)) return Optional.empty();
+
         return Optional.of(profileFlagsData(key));
     }
 
     private void runImmediate(@Nullable Runnable task) {
-        if (task != null) task.run();
+        if (task != null) {
+            task.run();
+        }
     }
 }

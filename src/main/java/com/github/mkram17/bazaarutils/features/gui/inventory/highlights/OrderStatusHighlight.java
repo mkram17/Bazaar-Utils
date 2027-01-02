@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.data.RenderedOrdersAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataQuery;
-import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
@@ -16,14 +15,16 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
+import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.StackStateCache;
+import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
-import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -98,6 +99,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     ) {
         var entry = resolve(stack, slot).orElse(null);
         if (entry == null) return Result.UNMODIFIED;
+
         var highlight = entry.highlight().orElse(null);
         if (highlight == null) return Result.UNMODIFIED;
 
@@ -128,6 +130,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
     public Result appendDebugTooltip(ItemStack stack, List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context) {
         var entry = resolve(stack, slot).orElse(null);
         if (entry == null) return Result.UNMODIFIED;
+
         var order = entry.order();
 
         boolean expanded = DebuggableItemModifier.isAltDown();
@@ -182,6 +185,7 @@ public class OrderStatusHighlight implements LoreModifier, SlotHighlight, Debugg
         if (!OrdersPageLayout.ORDER_GRID.contains(slot.getContainerSlot(), slot.container.getContainerSize())) {
             return Optional.empty();
         }
+
         Order order = RenderedOrdersAPI.get(slot.getContainerSlot());
         if (order == null) return Optional.empty();
 

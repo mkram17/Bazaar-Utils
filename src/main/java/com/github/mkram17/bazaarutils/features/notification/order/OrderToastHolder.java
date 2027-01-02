@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastIcon;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastProgress;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastTheme;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
@@ -57,14 +58,6 @@ final class OrderToastHolder implements ToastHolder {
     OrderToastHolder(
             OrderNotificationSubject lead,
             Set<UUID> orderIds,
-            Duration duration
-    ) {
-        this(lead, orderIds, duration, true, LocationAPI.INSTANCE::isOnSkyBlock);
-    }
-
-    OrderToastHolder(
-            OrderNotificationSubject lead,
-            Set<UUID> orderIds,
             Duration duration,
             boolean playVanillaSound,
             BooleanSupplier onSkyBlock
@@ -82,6 +75,14 @@ final class OrderToastHolder implements ToastHolder {
         this.progress = ToastProgress.countdown(
                 ToastTheme.argbOf(OrderNotificationRenderer.topicColor(lead.topic()), ToastProgress.DEFAULT_BAR_COLOR)
         );
+    }
+
+    OrderToastHolder(
+            OrderNotificationSubject lead,
+            Set<UUID> orderIds,
+            Duration duration
+    ) {
+        this(lead, orderIds, duration, true, LocationAPI.INSTANCE::isOnSkyBlock);
     }
 
     int distinctOrderCount() {
@@ -129,9 +130,8 @@ final class OrderToastHolder implements ToastHolder {
 
     @Override
     public ToastHolder withVanillaSound(boolean playVanillaSound) {
-        if (this.playVanillaSound == playVanillaSound) {
-            return this;
-        }
+        if (this.playVanillaSound == playVanillaSound) return this;
+
         return new OrderToastHolder(lead, orderIds, duration, playVanillaSound, onSkyBlock);
     }
 
@@ -147,11 +147,11 @@ final class OrderToastHolder implements ToastHolder {
 
     @Override
     public Optional<ToastHolder> merge(ToastHolder incoming) {
-        if (!(incoming instanceof OrderToastHolder other)) {
-            return Optional.empty();
-        }
+        if (!(incoming instanceof OrderToastHolder other)) return Optional.empty();
+
         Set<UUID> mergedIds = new LinkedHashSet<>(this.orderIds);
         mergedIds.addAll(other.orderIds);
+
         return Optional.of(new OrderToastHolder(other.lead, mergedIds, other.duration, other.playVanillaSound, other.onSkyBlock));
     }
 }

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+
 import net.fabricmc.loader.api.SemanticVersion;
 import org.jspecify.annotations.NullMarked;
 

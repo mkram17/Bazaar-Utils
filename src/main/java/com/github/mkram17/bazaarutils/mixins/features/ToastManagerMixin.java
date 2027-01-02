@@ -2,15 +2,16 @@ package com.github.mkram17.bazaarutils.mixins.features;
 
 import com.github.mkram17.bazaarutils.mixins.accessors.ToastInstanceAccessor;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastBanner;
+
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.sounds.SoundManager;
 import org.apache.commons.lang3.mutable.MutableBoolean;
+import org.jspecify.annotations.NullMarked;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
-import org.jspecify.annotations.NullMarked;
 
 /**
  * Suppresses vanilla toast slide-in/out sounds for {@link ToastBanner} instances that opt out via
@@ -35,13 +36,14 @@ public abstract class ToastManagerMixin {
     )
     private boolean bazaarutils$shouldPlayToastSound(
             Toast.Visibility visibility,
-            SoundManager soundManager,
-            MutableBoolean soundPlayed,
-            @Coerce Object instance) {
-        if (instance instanceof ToastInstanceAccessor accessor
+            SoundManager manager,
+            MutableBoolean visibilityChangeSoundPlayed,
+            @Coerce Object toast) {
+        if (toast instanceof ToastInstanceAccessor accessor
                 && accessor.bazaarutils$getToast() instanceof ToastBanner banner) {
             return banner.playVanillaSound();
         }
+
         return true;
     }
 }

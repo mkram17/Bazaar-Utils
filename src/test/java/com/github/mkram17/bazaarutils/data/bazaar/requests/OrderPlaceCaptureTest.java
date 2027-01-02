@@ -8,13 +8,13 @@ import com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions.Bazaar
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.requests.ContainerInputCase;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.PlacementRejection;
+import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,7 +58,7 @@ class OrderPlaceCaptureTest extends OrderCaptureTestBase {
         @DisplayName("Promotes staged TransactionAPI confirmation without needing fallback parsing")
         void promotesStagedConfirmationIntoOutbox() {
             OrderInfo stagedInfo = OrderInfo.of("Fig Log", "FIG_LOG", TransactionType.Side.BUY, 15.5, 640, true);
-            ParsedConfirmation.Valid staged = new ParsedConfirmation.Valid(stagedInfo);
+            TransactionConfirmationParser.ParsedConfirmation.Valid staged = new TransactionConfirmationParser.ParsedConfirmation.Valid(stagedInfo);
             transactionApi.setSubmitted(staged);
 
             ItemStack confirmStack = confirmationStack("Confirm Buy Order", "Unrelated lore");
@@ -112,8 +112,8 @@ class OrderPlaceCaptureTest extends OrderCaptureTestBase {
                     outbox.pending(activeProfile()),
                     OrderRequest.Place.class);
             assertTrue(place.expectsRejection());
-            ParsedConfirmation.Rejected rejected = assertInstanceOf(ParsedConfirmation.Rejected.class, place.confirmation());
-            assertEquals(PlacementRejection.MAX_ORDERS_REACHED, rejected.rejection());
+            TransactionConfirmationParser.ParsedConfirmation.Rejected rejected = assertInstanceOf(TransactionConfirmationParser.ParsedConfirmation.Rejected.class, place.confirmation());
+            assertEquals(TransactionConfirmationParser.PlacementRejection.MAX_ORDERS_REACHED, rejected.rejection());
         }
     }
 

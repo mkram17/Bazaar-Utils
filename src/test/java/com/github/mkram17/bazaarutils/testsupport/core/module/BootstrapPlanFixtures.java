@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.core.module.BootstrapSummary;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.core.module.ModuleBootstrapPlan;
 import com.github.mkram17.bazaarutils.core.module.ModuleEntry;
+
 import com.google.common.collect.ImmutableList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -64,6 +65,7 @@ public final class BootstrapPlanFixtures {
             for (var entry : entriesByPhase.entrySet()) {
                 frozenEntries.put(entry.getKey(), ImmutableList.copyOf(entry.getValue()));
             }
+
             Map<InitPhase, Supplier<List<ModuleEntry>>> frozenSuppliers = new EnumMap<>(phaseSuppliers);
             BootstrapSummary capturedSummary = summary;
 
@@ -71,9 +73,7 @@ public final class BootstrapPlanFixtures {
                 @Override
                 public @NotNull ImmutableList<ModuleEntry> createPhase(@NotNull InitPhase phase) {
                     Supplier<List<ModuleEntry>> supplier = frozenSuppliers.get(phase);
-                    if (supplier != null) {
-                        return ImmutableList.copyOf(supplier.get());
-                    }
+                    if (supplier != null) return ImmutableList.copyOf(supplier.get());
 
                     return frozenEntries.getOrDefault(phase, ImmutableList.of());
                 }

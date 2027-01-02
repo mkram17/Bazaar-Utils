@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.UpdateReleaseSource;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -54,36 +55,28 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
 
     static List<UpdateRelease> parseReleases(String json) {
         JsonElement root = JsonParser.parseString(json);
-        if (!root.isJsonArray()) {
-            return List.of();
-        }
+        if (!root.isJsonArray()) return List.of();
 
         List<UpdateRelease> releases = new ArrayList<>();
         for (JsonElement element : root.getAsJsonArray()) {
-            if (!element.isJsonObject()) {
-                continue;
-            }
+            if (!element.isJsonObject()) continue;
+
             parseSingleRelease(element.getAsJsonObject(), releases);
         }
+
         return List.copyOf(releases);
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────
 
     private static void parseSingleRelease(JsonObject obj, List<UpdateRelease> out) {
-        if (getBoolean(obj, "draft")) {
-            return;
-        }
+        if (getBoolean(obj, "draft")) return;
 
         String tagName = getString(obj, "tag_name");
-        if (tagName == null || tagName.isBlank()) {
-            return;
-        }
+        if (tagName == null || tagName.isBlank()) return;
 
         Optional<SemanticVersion> parsedVersion = VersionSupport.parseModVersion(tagName);
-        if (parsedVersion.isEmpty()) {
-            return;
-        }
+        if (parsedVersion.isEmpty()) return;
 
         SemanticVersion version = parsedVersion.get();
         UpdateChannel.Tier tier = UpdateChannel.Tier.fromGithubRelease(version, getBoolean(obj, "prerelease"));
@@ -94,19 +87,13 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
 
         String htmlUrl = getString(obj, "html_url");
         URI pageUrl = htmlUrl != null ? parseUri(htmlUrl) : null;
-        if (pageUrl == null) {
-            return;
-        }
-
-        if (!obj.has("assets") || !obj.get("assets").isJsonArray()) {
-            return;
-        }
+        if (pageUrl == null) return;
+        if (!obj.has("assets") || !obj.get("assets").isJsonArray()) return;
 
         Optional<SemanticVersion> tagMcVersion = VersionSupport.extractMcVersionFromBuildKey(version);
         for (JsonElement assetElement : obj.getAsJsonArray("assets")) {
-            if (!assetElement.isJsonObject()) {
-                continue;
-            }
+            if (!assetElement.isJsonObject()) continue;
+
             JsonObject asset = assetElement.getAsJsonObject();
             String assetName = getString(asset, "name");
             String downloadUrl = getString(asset, "browser_download_url");
@@ -116,14 +103,10 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
 
             Optional<SemanticVersion> assetMc = VersionSupport.extractMcVersionFromAssetName(assetName)
                     .or(() -> tagMcVersion);
-            if (assetMc.isEmpty()) {
-                continue;
-            }
+            if (assetMc.isEmpty()) continue;
 
             URI downloadUri = parseUri(downloadUrl);
-            if (downloadUri == null) {
-                continue;
-            }
+            if (downloadUri == null) continue;
 
             UpdateRelease.Digest digest = parseDigest(getString(asset, "digest"));
             long size = asset.has("size") && asset.get("size").isJsonPrimitive()
@@ -143,26 +126,26 @@ public final class GithubReleaseSource implements UpdateReleaseSource {
     }
 
     private static UpdateRelease.@Nullable Digest parseDigest(@Nullable String rawDigest) {
-        if (rawDigest == null || rawDigest.isBlank()) {
-            return null;
-        }
+        if (rawDigest == null || rawDigest.isBlank()) return null;
+
         String trimmed = rawDigest.trim();
         String lower = trimmed.toLowerCase(Locale.ROOT);
         if (lower.startsWith("sha256:")) {
             String hex = trimmed.substring("sha256:".length()).trim();
             return hex.isEmpty() ? null : new UpdateRelease.Digest(UpdateRelease.Algorithm.SHA_256, hex);
         }
+
         if (lower.startsWith("sha512:")) {
             String hex = trimmed.substring("sha512:".length()).trim();
             return hex.isEmpty() ? null : new UpdateRelease.Digest(UpdateRelease.Algorithm.SHA_512, hex);
         }
+
         return null;
     }
 
     private static @Nullable String getString(JsonObject obj, String key) {
-        if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) {
-            return null;
-        }
+        if (!obj.has(key) || !obj.get(key).isJsonPrimitive()) return null;
+
         return obj.get(key).getAsString();
     }
 

@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
@@ -60,6 +61,7 @@ public final class OrderRequestAPI {
         }
 
         LOG.info("[{}] Request submitted: {}", key.profileName(), request);
+
         return true;
     }
 
@@ -142,7 +144,6 @@ public final class OrderRequestAPI {
     @Subscription(priority = Priority.FIRST)
     private void onProfileChange(ProfileChangeEvent ignored) {
         OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
-
         if (cleared.pending() > 0 || cleared.tombstones() > 0) {
             LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on profile change",
                     cleared.pending(), cleared.tombstones());
@@ -152,7 +153,6 @@ public final class OrderRequestAPI {
     @Subscription(priority = Priority.HIGH)
     private void onServerDisconnect(ServerDisconnectEvent ignored) {
         OrderRequestBuffer.ClearCounts cleared = BUFFER.clear();
-
         if (cleared.pending() > 0 || cleared.tombstones() > 0) {
             LOG.debug("Cleared {} pending request(s) and {} tombstone(s) on server disconnect",
                     cleared.pending(), cleared.tombstones());
@@ -162,6 +162,9 @@ public final class OrderRequestAPI {
     @Subscription
     @OnlyOnSkyBlock
     private void onDailyLimitReached(OrderRejectionEvent.DailyLimitReached event) {
+        ProfileKey key = ProfileKey.current().orElse(null);
+        if (key == null) return;
+
         Predicate<OrderRequest<?>> match = switch (event) {
             case OrderRejectionEvent.DailyLimitReached.BuyCoins _ ->
                     request -> request instanceof OrderRequest.Place place && place.side() == TransactionType.Side.BUY;
@@ -169,16 +172,15 @@ public final class OrderRequestAPI {
                     request -> (request instanceof OrderRequest.Place place && place.side() == TransactionType.Side.SELL)
                             || request instanceof OrderRequest.Flip;
         };
-        ProfileKey.current().ifPresent(key -> abort(key, match, event.message));
+
+        abort(key, match, event.message);
     }
 
     @Subscription
     @OnlyOnSkyBlock
     private void onOrderNotFound(OrderRejectionEvent.OrderNotFound event) {
-        ProfileKey.current().ifPresent(key -> abort(
-                key,
-                request -> request instanceof OrderRequest.Targeted<?>,
-                event.message));
+        ProfileKey.current().ifPresent(key ->
+                abort(key, request -> request instanceof OrderRequest.Targeted<?>, event.message));
     }
 
     // ── Debug ─────────────────────────────────────────────────────────────────

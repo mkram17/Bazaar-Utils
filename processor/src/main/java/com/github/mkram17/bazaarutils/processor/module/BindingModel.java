@@ -3,15 +3,14 @@ package com.github.mkram17.bazaarutils.processor.module;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
+import java.util.List;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
-
-import java.util.Comparator;
-import java.util.List;
 
 /** Immutable model records shared across the {@code processor.module} pipeline. */
 @NullMarked
@@ -51,9 +50,7 @@ final class BindingModel {
 
         static @Nullable Phase parse(String name) {
             for (Phase phase : values()) {
-                if (phase.name().equals(name)) {
-                    return phase;
-                }
+                if (phase.name().equals(name)) return phase;
             }
 
             return null;
@@ -92,13 +89,8 @@ final class BindingModel {
         }
 
         static EdgeKind merge(EdgeKind existing, EdgeKind incoming) {
-            if (existing == incoming) {
-                return existing;
-            }
-
-            if (existing == INJECTION_AND_EXPLICIT || incoming == INJECTION_AND_EXPLICIT) {
-                return INJECTION_AND_EXPLICIT;
-            }
+            if (existing == incoming) return existing;
+            if (existing == INJECTION_AND_EXPLICIT || incoming == INJECTION_AND_EXPLICIT) return INJECTION_AND_EXPLICIT;
 
             if ((existing == EXPLICIT_DEPENDS_ON && incoming.structural)
                     || (incoming == EXPLICIT_DEPENDS_ON && existing.structural)) {

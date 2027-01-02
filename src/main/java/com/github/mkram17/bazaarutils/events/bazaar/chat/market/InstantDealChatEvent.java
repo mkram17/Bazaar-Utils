@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.events.bazaar.chat.market;
 
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch;
-import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch.ChatMatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.regex.Pattern;
@@ -50,7 +50,7 @@ public abstract sealed class InstantDealChatEvent extends BazaarChatEvent
             this.amount = amount;
         }
 
-        private InstantBuy(ChatMatch match) {
+        private InstantBuy(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.decimal("coins"), match.integer("amount"));
         }
     }
@@ -79,7 +79,7 @@ public abstract sealed class InstantDealChatEvent extends BazaarChatEvent
             this.amount = amount;
         }
 
-        private InstantSell(ChatMatch match) {
+        private InstantSell(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.decimal("coins"), match.integer("amount"));
         }
     }

@@ -120,12 +120,14 @@ class ImmutableDoubleSortedMapTest {
             while (it.hasNext()) {
                 forward.add(it.next().getDoubleKey());
             }
+
             assertEquals(List.of(10.0, 20.0, 30.0), forward);
 
             List<Double> backward = new ArrayList<>();
             while (it.hasPrevious()) {
                 backward.add(it.previous().getDoubleKey());
             }
+
             assertEquals(List.of(30.0, 20.0, 10.0), backward);
         }
 
@@ -134,6 +136,7 @@ class ImmutableDoubleSortedMapTest {
             mutable.put(10.0, "a");
             mutable.put(20.0, "b");
             mutable.put(30.0, "c");
+
             return ImmutableDoubleSortedMap.copyOfSorted(mutable);
         }
     }

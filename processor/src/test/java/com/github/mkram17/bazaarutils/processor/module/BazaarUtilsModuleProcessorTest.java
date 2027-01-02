@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.processor.module;
 
 import com.github.mkram17.bazaarutils.processor.ProcessorTestStubs;
+
 import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
 import org.junit.jupiter.api.DisplayName;
@@ -601,6 +602,7 @@ class BazaarUtilsModuleProcessorTest {
                         public final class %s implements Elem { public %s() {} }
                         """.formatted(i, name, name)));
             }
+
             sources.add(JavaFileObjects.forSourceString(
                     "test.OverflowConsumer",
                     """
@@ -653,6 +655,7 @@ class BazaarUtilsModuleProcessorTest {
                         public final class %s implements Tag { public %s() {} }
                         """.formatted(i, name, name)));
             }
+
             sixSources.add(JavaFileObjects.forSourceString(
                     "test.TagConsumer",
                     """

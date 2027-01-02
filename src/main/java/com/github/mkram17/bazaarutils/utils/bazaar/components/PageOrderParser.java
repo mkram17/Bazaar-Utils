@@ -1,23 +1,20 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
 import com.github.mkram17.bazaarutils.core.Describable;
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.Util;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryObservation;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.ExpiryPrecision;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder.FillBreakdown;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
-import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.BazaarNumberFormat;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
-import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
@@ -26,12 +23,16 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -135,15 +136,20 @@ public final class PageOrderParser {
         if (stack.isEmpty()) return false;
 
         for (Component line : LoreParser.lines(stack)) {
-            if (CLAIM_TO_SACKS_LORE.equals(Util.stripFormatCodes(line.getString()).trim())) {
-                return true;
-            }
+            if (CLAIM_TO_SACKS_LORE.equals(Util.stripFormatCodes(line.getString()).trim())) return true;
         }
 
         return false;
     }
 
-    public static List<ParsedPageOrder> parse(List<ItemInfo> items, int containerSize, ProfileKey key, String localPlayerName, boolean isKnownCoop, BazaarDataOrigin.OrdersScreen origin) {
+    public static List<ParsedPageOrder> parse(
+            List<ItemInfo> items,
+            int containerSize,
+            ProfileKey key,
+            String localPlayerName,
+            boolean isKnownCoop,
+            BazaarDataOrigin.OrdersScreen origin
+    ) {
         var result = items.stream()
                 .filter(item -> !item.isEmpty())
                 .filter(item -> OrdersPageLayout.isOrderSlot(item.slotIndex(), containerSize))
@@ -172,7 +178,13 @@ public final class PageOrderParser {
         return result;
     }
 
-    private static @Nullable ParsedPageOrder parseEntry(ItemInfo item, ProfileKey key, String localPlayerName, boolean isKnownCoop, BazaarDataOrigin.OrdersScreen origin) {
+    private static @Nullable ParsedPageOrder parseEntry(
+            ItemInfo item,
+            ProfileKey key,
+            String localPlayerName,
+            boolean isKnownCoop,
+            BazaarDataOrigin.OrdersScreen origin
+    ) {
         var name = item.itemStack().getCustomName();
         if (name == null) {
             LOG.warn("Slot#{} → null custom name (unexpected after slot filter)", item.slotIndex());
@@ -211,7 +223,6 @@ public final class PageOrderParser {
             String plain = Util.stripFormatCodes(line.getString()).trim();
             plainLore.add(plain);
             Matcher matcher;
-
             if (totalStr == null && (matcher = AMOUNT_PATTERN.matcher(plain)).find()) {
                 totalStr = matcher.group("amount");
             } else if (filledStr == null && (matcher = FILLED_PATTERN.matcher(plain)).find()) {
@@ -250,8 +261,8 @@ public final class PageOrderParser {
         double price;
         int correctedFill;
         int claimableAmount;
-        FillBreakdown contributors;
-        ExpiryObservation parsedExpiry;
+        ParsedPageOrder.FillBreakdown contributors;
+        ParsedPageOrder.ExpiryObservation parsedExpiry;
         NumberScale filledScale;
         boolean claimConfirmsFullFill;
 
@@ -329,6 +340,7 @@ public final class PageOrderParser {
                 LOG.debug("Slot#{} {} — discarding inconsistent 100%! order with 0 claimable (claimStr='{}' lore={})",
                         item.slotIndex(), productName, claimStr, plainLore);
             }
+
             return null;
         }
 
@@ -341,10 +353,10 @@ public final class PageOrderParser {
 
         OrderAttribution attribution = OrderAttribution.fromByLine(byUsername, localPlayerName, isKnownCoop);
 
-        ExpiryObservation finalExpiry = parsedExpiry != null
+        ParsedPageOrder.ExpiryObservation finalExpiry = parsedExpiry != null
                 ? parsedExpiry
                 : expired
-                ? new ExpiryObservation(origin.observedAt(), ExpiryPrecision.EXPIRED)
+                ? new ParsedPageOrder.ExpiryObservation(origin.observedAt(), ParsedPageOrder.ExpiryPrecision.EXPIRED)
                 : null;
 
         OrderStatus observedStatus = OrderStatus.observed(correctedFill, info.get().getVolume(), expired, origin.observedAt());
@@ -377,9 +389,7 @@ public final class PageOrderParser {
             @Nullable String claimStr,
             int claimableAmount,
             double pricePerItem) {
-        if (claimableAmount == 0 || claimStr == null) {
-            return UnitCount.exact(claimableAmount);
-        }
+        if (claimableAmount == 0 || claimStr == null) return UnitCount.exact(claimableAmount);
 
         String cleanToken = claimStr.replace(",", "");
         NumberScale scale = NumberScale.fromSuffix(cleanToken);
@@ -390,32 +400,31 @@ public final class PageOrderParser {
         }
 
         double pricePostTax = TaxAPI.effectiveTax(key).applyTo(pricePerItem);
-        if (pricePostTax <= 0.0 || (scale == null && pricePostTax > 0.1)) {
-            return UnitCount.exact(claimableAmount);
-        }
+        if (pricePostTax <= 0.0 || (scale == null && pricePostTax > 0.1)) return UnitCount.exact(claimableAmount);
 
         return UnitCount.fromCoinWire(claimableAmount, pricePostTax, scale);
     }
 
-    private static FillBreakdown parseContributors(List<String> plainLore) {
-        var contributions = new ArrayList<FillBreakdown.Contribution>();
+    private static ParsedPageOrder.FillBreakdown parseContributors(List<String> plainLore) {
+        var contributions = new ArrayList<ParsedPageOrder.FillBreakdown.Contribution>();
         boolean truncated = false;
         boolean inBlock = false;
 
         for (String plain : plainLore) {
             if (!inBlock) {
                 inBlock = FILL_CONTRIBUTION_HEADER_PATTERN.matcher(plain).find();
+
                 continue;
             }
 
             Matcher entryMatcher = FILL_CONTRIBUTION_ENTRY_PATTERN.matcher(plain);
             boolean isEntry = entryMatcher.find();
-
             if (isEntry && contributions.size() < MAX_VISIBLE_CONTRIBUTORS) {
                 int amount = LoreParser.parseInt(entryMatcher.group("amount"));
                 String label = entryMatcher.group("username").trim();
 
-                contributions.add(new FillBreakdown.Contribution(amount, label));
+                contributions.add(new ParsedPageOrder.FillBreakdown.Contribution(amount, label));
+
                 continue;
             }
 
@@ -428,13 +437,15 @@ public final class PageOrderParser {
             if (unrecognizedBullet) {
                 LOG.debug("parseContributors: unrecognized bullet line '{}'", plain);
             }
+
             truncated = isEntry
                     || FILL_CONTRIBUTIONS_TRUNCATED_PATTERN.matcher(plain).find()
                     || unrecognizedBullet;
+
             break;
         }
 
-        return new FillBreakdown(List.copyOf(contributions), truncated);
+        return new ParsedPageOrder.FillBreakdown(List.copyOf(contributions), truncated);
     }
 
     /**
@@ -462,9 +473,7 @@ public final class PageOrderParser {
         if (claimStr == null) return 0;
 
         double parsed = BazaarNumberFormat.parseDouble(claimStr);
-        if (side == TransactionType.Side.BUY) {
-            return (int) Math.clamp(Math.round(parsed), 0L, Integer.MAX_VALUE);
-        }
+        if (side == TransactionType.Side.BUY) return (int) Math.clamp(Math.round(parsed), 0L, Integer.MAX_VALUE);
 
         TaxRate taxRate = TaxAPI.effectiveTax(key);
         double pricePostTax = taxRate.applyTo(pricePerItem);
@@ -472,16 +481,16 @@ public final class PageOrderParser {
         return pricePostTax <= 0.0 ? 0 : (int) Math.clamp(Math.round(parsed / pricePostTax), 0L, Integer.MAX_VALUE);
     }
 
-    private static ExpiryObservation resolveExpiry(String amount, String unit, long observedAt) {
+    private static ParsedPageOrder.ExpiryObservation resolveExpiry(String amount, String unit, long observedAt) {
         double value = Double.parseDouble(amount);
 
-        ExpiryPrecision precision = switch (unit) {
-            case "h" -> ExpiryPrecision.HOURS;
-            case "m" -> ExpiryPrecision.MINUTES;
-            case "s" -> ExpiryPrecision.SECONDS;
+        ParsedPageOrder.ExpiryPrecision precision = switch (unit) {
+            case "h" -> ParsedPageOrder.ExpiryPrecision.HOURS;
+            case "m" -> ParsedPageOrder.ExpiryPrecision.MINUTES;
+            case "s" -> ParsedPageOrder.ExpiryPrecision.SECONDS;
             default -> throw new IllegalArgumentException("Unknown expiry unit: " + unit);
         };
 
-        return new ExpiryObservation(observedAt + (long) (value * precision.windowMs()), precision);
+        return new ParsedPageOrder.ExpiryObservation(observedAt + (long) (value * precision.windowMs()), precision);
     }
 }

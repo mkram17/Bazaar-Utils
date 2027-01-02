@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.commands.debug.developer;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IterableSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.LayeredSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -48,9 +49,11 @@ public final class SelectDeveloperCommand implements DeveloperCommands.Child {
                                                     ? Component.literal("current").withStyle(ChatFormatting.GREEN)
                                                     : null
                                     );
+
                                     var controlTokens = select.isNullable()
                                             ? List.of("reset", "null")
                                             : List.of("reset");
+
                                     var controlSuggestions = IterableSuggestionProvider.of(
                                             () -> controlTokens,
                                             token -> token,
@@ -72,7 +75,6 @@ public final class SelectDeveloperCommand implements DeveloperCommands.Child {
         String rawValue = StringArgumentType.getString(context, "value").trim();
         String previous = Objects.requireNonNullElse(select.stateName(), "null");
         String normalized = DevEntryArgument.stripQuotes(rawValue);
-
         if ("reset".equalsIgnoreCase(normalized)) {
             select.reset();
         } else if (select.isNullable() && "null".equalsIgnoreCase(normalized)) {
@@ -83,8 +85,10 @@ public final class SelectDeveloperCommand implements DeveloperCommands.Child {
                 PlayerChat.warn("Invalid value '" + rawValue + "' for " + select.getLocation()
                         + " (valid: " + String.join(", ", select.states()) + ", reset"
                         + (select.isNullable() ? ", null" : "") + ")");
+
                 return 0;
             }
+
             select.setByName(matched);
         }
 

@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.utils.notifications.BusPayload;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBus;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -62,9 +63,8 @@ public final class RecordingNotificationBus<P extends BusPayload> implements Not
 
     @Override
     public void deliver(@NotNull NotificationSubject subject, @NotNull P payload) {
-        if (failureSupplier != null) {
-            throw failureSupplier.get();
-        }
+        if (failureSupplier != null) throw failureSupplier.get();
+
         deliveries.add(new Delivery<>(subject, payload));
     }
 

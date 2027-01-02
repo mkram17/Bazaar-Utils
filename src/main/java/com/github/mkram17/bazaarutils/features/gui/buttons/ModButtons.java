@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.ItemSlotButtonWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
+
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.network.chat.Component;
@@ -48,9 +49,7 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
 
     @Override
     public List<? extends AbstractWidget> createWidgets() {
-        if (!this.isEnabled()) {
-            return Collections.emptyList();
-        }
+        if (!isEnabled()) return Collections.emptyList();
 
         var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.values());
         if (dimensions.isEmpty()) return Collections.emptyList();
@@ -89,7 +88,9 @@ public class ModButtons implements ToggleableFeature, OnRegisterHudWidgets {
         ButtonsConfig.WidgetButton config = ButtonsConfig.OPEN_ORDERS_BUTTON;
 
         int buttonX = dimensions.x() - config.size - config.spacing;
-        int currentButtonY = dimensions.y() + config.spacing + ((ButtonsConfig.OPEN_SETTINGS_BUTTON.enabled ? ButtonsConfig.OPEN_SETTINGS_BUTTON.size : 0) + config.spacing);
+        int currentButtonY = dimensions.y() + config.spacing
+                + ((ButtonsConfig.OPEN_SETTINGS_BUTTON.enabled ? ButtonsConfig.OPEN_SETTINGS_BUTTON.size : 0)
+                        + config.spacing);
 
         return new ItemSlotButtonWidget(
                 buttonX,

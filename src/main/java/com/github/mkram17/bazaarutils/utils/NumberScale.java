@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils;
 
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -67,6 +68,7 @@ public enum NumberScale {
         double magnitude = Math.abs(value);
         if (magnitude >= BILLION.divisor) return BILLION;
         if (magnitude >= MILLION.divisor) return MILLION;
+
         return THOUSAND;
     }
 
@@ -76,9 +78,7 @@ public enum NumberScale {
      * (e.g. {@code 1_500 -> "1k"}, {@code -1_500 -> "-1k"}).
      */
     public static String formatCompact(long count) {
-        if (count == Long.MIN_VALUE) {
-            return Long.toString(count / BILLION.divisor) + BILLION.lowerSuffix();
-        }
+        if (count == Long.MIN_VALUE) return Long.toString(count / BILLION.divisor) + BILLION.lowerSuffix();
 
         long magnitude = Math.abs(count);
         if (magnitude < THOUSAND.divisor) return Long.toString(count);

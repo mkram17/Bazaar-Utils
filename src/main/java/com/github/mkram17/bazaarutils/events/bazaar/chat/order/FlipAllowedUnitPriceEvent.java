@@ -1,8 +1,8 @@
 package com.github.mkram17.bazaarutils.events.bazaar.chat.order;
 
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch;
-import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch.ChatMatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.regex.Pattern;
@@ -27,7 +27,7 @@ public final class FlipAllowedUnitPriceEvent extends BazaarChatEvent {
         this.allowedPrice = allowedPrice;
     }
 
-    private FlipAllowedUnitPriceEvent(ChatMatch match) {
+    private FlipAllowedUnitPriceEvent(BazaarChatDispatch.ChatMatch match) {
         this(match.receivedAt(), match.message(), match.decimal("price"));
     }
 

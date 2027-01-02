@@ -5,7 +5,6 @@ import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStopping;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
-import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
@@ -17,11 +16,12 @@ import com.github.mkram17.bazaarutils.utils.notifications.NotificationDispatcher
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationTopic;
+
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
-import org.jspecify.annotations.NullMarked;
 
 import java.time.Clock;
 import java.util.Collection;
@@ -147,9 +147,7 @@ public final class NotificationEngine implements OnModuleInit, OnClientStopping 
                 NotificationRoute route,
                 NotificationBatchBuffer.Renderer<S> renderer
         ) {
-            if (!NotificationsConfig.NOTIFICATIONS_TOGGLE || route.enabledBuses().isEmpty()) {
-                return;
-            }
+            if (!NotificationsConfig.NOTIFICATIONS_TOGGLE || route.enabledBuses().isEmpty()) return;
 
             runOnClientThread(() -> buffer.submit(subject, route, renderer)
                     .ifPresent(this::dispatchAndTrace));

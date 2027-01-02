@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.events.bazaar.chat;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
+
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
 import org.jspecify.annotations.NullMarked;
@@ -41,13 +42,10 @@ public final class BazaarChatDispatch {
      * or {@link Optional#empty()} if it is not a recognized {@code [Bazaar] } message.
      */
     Optional<BazaarChatEvent> parse(String strippedMessage, long receivedAt) {
-        if (!strippedMessage.startsWith(BAZAAR_PREFIX)) {
-            return Optional.empty();
-        }
+        if (!strippedMessage.startsWith(BAZAAR_PREFIX)) return Optional.empty();
 
         String body = strippedMessage.substring(BAZAAR_PREFIX.length());
         String firstToken = extractFirstToken(body);
-
         if (!firstToken.isEmpty()) {
             for (Entry entry : byFirstToken.get(firstToken)) {
                 Optional<BazaarChatEvent> matched = entry.tryMatch(body, strippedMessage, receivedAt);
@@ -133,17 +131,17 @@ public final class BazaarChatDispatch {
         }
 
         public <E extends BazaarChatEvent> Builder on(
-                String firstToken,
                 Pattern pattern,
                 Function<ChatMatch, E> parser) {
-            byFirstToken.put(firstToken, new Entry(pattern, parser));
+            fallback.add(new Entry(pattern, parser));
             return this;
         }
 
         public <E extends BazaarChatEvent> Builder on(
+                String firstToken,
                 Pattern pattern,
                 Function<ChatMatch, E> parser) {
-            fallback.add(new Entry(pattern, parser));
+            byFirstToken.put(firstToken, new Entry(pattern, parser));
             return this;
         }
 

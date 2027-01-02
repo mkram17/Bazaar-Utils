@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.testsupport.FabricRuntimeFixture;
 import com.github.mkram17.bazaarutils.testsupport.TestEventBusFixture;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.StubContainer;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
+
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
@@ -146,6 +147,7 @@ class WidgetManagerTest {
             children.remove(inv.getArgument(0, GuiEventListener.class));
             return null;
         }).when(accessor).bazaarutils$removeWidget(Mockito.any());
+
         return screen;
     }
 }

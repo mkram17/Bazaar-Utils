@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
@@ -158,6 +159,7 @@ class OrderRequestBufferTest {
                 batch.add(request);
                 assertTrue(buffer.submit(PROFILE, request));
             }
+
             assertEquals(64, buffer.pending(PROFILE).size());
             assertEquals(batch.get(1), buffer.pending(PROFILE).getFirst());
             var discardOutcome = buffer.outcomes().getFirst();

@@ -20,13 +20,14 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenKeyPressedEvent;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -212,9 +213,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
 
     public Optional<ResolvedDump> resolveGroup(Identifier id) {
         DebugGroup group = index.groupsById().get(id);
-        if (group == null || group.bundledEntries().isEmpty()) {
-            return Optional.empty();
-        }
+        if (group == null || group.bundledEntries().isEmpty()) return Optional.empty();
 
         if (group.bundledEntries().size() == 1) {
             DebugDumpEntry single = group.bundledEntries().getFirst();
@@ -340,6 +339,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             Identifier id = entry.topic().id();
             if (RESERVED_IDS.contains(id)) {
                 errors.add("Reserved DebugDumpEntry id " + id + " (from " + entry + ")");
+
                 continue;
             }
 
@@ -347,6 +347,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             if (previous != null) {
                 errors.add("Duplicate DebugDumpEntry for topic " + id
                         + " (kept " + previous + ", ignored " + entry + ")");
+
                 continue;
             }
 
@@ -361,8 +362,10 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             for (Identifier prefix : entry.topic().groupPrefixes()) {
                 if (RESERVED_IDS.contains(prefix)) {
                     errors.add("Reserved DebugGroup id " + prefix + " derived from " + entry);
+
                     continue;
                 }
+
                 groupMembers.computeIfAbsent(prefix, ignored -> new ArrayList<>()).add(entry);
             }
         }
@@ -413,7 +416,9 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
         StringBuilder builder = new StringBuilder();
         for (String part : parts) {
             if (part.isEmpty()) continue;
-            if (!builder.isEmpty()) builder.append(' ');
+            if (!builder.isEmpty()) {
+                builder.append(' ');
+            }
 
             builder.append(Character.toUpperCase(part.charAt(0)));
 
@@ -429,13 +434,12 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             DebugDumpEntry.KeyedScreen<S> keyed
     ) {
         Optional<S> active = keyed.activeSnapshot().get();
-        if (active.isPresent()) {
-            return buildKeyedSnapshot(keyed, active.get(), "");
-        }
+        if (active.isPresent()) return buildKeyedSnapshot(keyed, active.get(), "");
 
         Optional<S> historical = keyed.history().latest();
         if (historical.isPresent()) {
             S snapshot = historical.get();
+
             return buildKeyedSnapshot(keyed, snapshot, "[" + keyed.history().keyOf(snapshot) + "]");
         }
 
@@ -449,9 +453,7 @@ public final class DebugDumps implements OnModuleInit, DebugDumpEntry.Context, E
             DebugDumpEntry.KeyedScreen<S> keyed,
             @Nullable String screenId
     ) {
-        if (screenId == null || screenId.isBlank()) {
-            return buildLatestKeyed(keyed);
-        }
+        if (screenId == null || screenId.isBlank()) return buildLatestKeyed(keyed);
 
         return keyed.activeSnapshot().get()
                 .filter(snapshot -> screenId.equals(snapshot.screenId()))

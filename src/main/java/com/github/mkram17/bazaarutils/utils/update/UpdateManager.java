@@ -1,17 +1,16 @@
 package com.github.mkram17.bazaarutils.utils.update;
 
-import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
+import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientJoin;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnClientStarted;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
-import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
@@ -23,10 +22,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.update.install.UpdateInstaller;
 import com.github.mkram17.bazaarutils.utils.update.source.UpdateHttpClient;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.ExecutionException;
+
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModMetadata;
@@ -36,6 +32,8 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
@@ -47,12 +45,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * Coordinates update discovery, failover across {@link UpdateReleaseSource} providers, verified
@@ -113,17 +113,18 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         if (DeveloperTools.IS_DEV && !Debug.ALLOW_IN_DEV.get()) {
             LOG.debug("Skipping automatic startup update check in development environment.");
             state.set(new State.Idle());
+
             return;
         }
+
         checkForUpdates(false, BUConfig.AUTOMATIC_UPDATES_TOGGLE);
     }
 
     @Override
     public void onClientJoin(Minecraft client) {
         Component notice = pendingSessionNotice.get();
-        if (notice == null || !sessionNoticeDelivered.compareAndSet(false, true)) {
-            return;
-        }
+        if (notice == null || !sessionNoticeDelivered.compareAndSet(false, true)) return;
+
         TickScheduler.schedule(JOIN_NOTICE_DELAY_TICKS, () -> PlayerChat.info(notice));
     }
 
@@ -189,13 +190,10 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         CompletableFuture<CheckOutcome> created = new CompletableFuture<>();
         while (true) {
             CompletableFuture<CheckOutcome> existing = inFlightCheck.get();
-            if (existing != null && !existing.isDone()) {
-                return existing;
-            }
-            if (inFlightCheck.compareAndSet(existing, created)) {
-                break;
-            }
+            if (existing != null && !existing.isDone()) return existing;
+            if (inFlightCheck.compareAndSet(existing, created)) break;
         }
+
         created.whenComplete((ignored, error) -> inFlightCheck.compareAndSet(created, null));
 
         Instant startedAt = clock.instant();
@@ -229,17 +227,14 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         if (current instanceof State.Staged staged) {
             InstallOutcome outcome = new InstallOutcome.AlreadyStaged(staged.release());
             PlayerChat.info("Update " + staged.release().version().getFriendlyString() + " is already staged. Restart to apply.");
+
             return CompletableFuture.completedFuture(outcome);
         }
 
-        if (current instanceof State.Available available) {
-            return installRelease(available.release(), true);
-        }
+        if (current instanceof State.Available available) return installRelease(available.release(), true);
 
         return checkForUpdatesInternal(false, false, false).thenCompose(checkOutcome -> {
-            if (checkOutcome instanceof CheckOutcome.Available(var release)) {
-                return installRelease(release, true);
-            }
+            if (checkOutcome instanceof CheckOutcome.Available(var release)) return installRelease(release, true);
 
             if (checkOutcome instanceof CheckOutcome.UpToDate) {
                 PlayerChat.info("Bazaar Utils is already up to date.");
@@ -278,7 +273,10 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                     .map(source -> source.id().describe())
                     .collect(Collectors.joining(" -> "));
 
-            if (sourcesText.isEmpty()) sourcesText = "none";
+            if (sourcesText.isEmpty()) {
+                sourcesText = "none";
+            }
+
             if (sourceOverride != null) {
                 sourcesText += " (override=" + sourceOverride.describe() + ")";
             }
@@ -333,12 +331,16 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                     if (error != null) {
                         Throwable cause = unwrap(error);
                         String reason = describeThrowable(cause);
+
                         LOG.warn("All update sources failed: {}", reason, cause);
                         state.set(new State.Failed(reason, clock.instant()));
+
                         if (manual) {
                             PlayerChat.warn("Update check failed: " + reason);
                         }
+
                         promise.complete(new CheckOutcome.Failed(reason));
+
                         return;
                     }
 
@@ -353,10 +355,13 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                     Instant now = clock.instant();
                     if (best.isEmpty()) {
                         state.set(new State.UpToDate(result.sourceId(), now));
+
                         if (manual) {
                             PlayerChat.info("Bazaar Utils is up to date (" + install.modVersion().getFriendlyString() + ").");
                         }
+
                         promise.complete(new CheckOutcome.UpToDate(result.sourceId()));
+
                         return;
                     }
 
@@ -389,37 +394,41 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         CompletableFuture<InstallOutcome> created = new CompletableFuture<>();
         while (true) {
             CompletableFuture<InstallOutcome> existing = inFlightInstall.get();
-            if (existing != null && !existing.isDone()) {
-                return existing;
-            }
-            if (inFlightInstall.compareAndSet(existing, created)) {
-                break;
-            }
+            if (existing != null && !existing.isDone()) return existing;
+            if (inFlightInstall.compareAndSet(existing, created)) break;
         }
+
         created.whenComplete((ignored, error) -> inFlightInstall.compareAndSet(created, null));
 
         VersionSupport.Installation install = installationSupplier.get();
+
         boolean dryRun = Debug.DRY_RUN_INSTALL.get();
         boolean forceOutdated = Debug.ALWAYS_OUTDATED.get();
 
         if (release.artifact() == null) {
             InstallOutcome outcome = new InstallOutcome.NotInstallable("Release has no downloadable JAR asset");
+
             state.set(new State.Available(release, clock.instant()));
             deliverOrQueue(manual, buildAvailableNotice(release, "Auto-install skipped: " + outcome.describe()));
             created.complete(outcome);
+
             return created;
         }
 
         if (!dryRun && !install.isInstallable()) {
             String reason = Objects.requireNonNullElse(install.nonInstallableReason(), "Installation is not replaceable");
+
             InstallOutcome outcome = new InstallOutcome.NotInstallable(reason);
+
             state.set(new State.Available(release, clock.instant()));
             deliverOrQueue(manual, buildAvailableNotice(release, "Auto-install unavailable: " + reason));
             created.complete(outcome);
+
             return created;
         }
 
         state.set(new State.Downloading(release, clock.instant()));
+
         UpdateRelease.Artifact artifact = release.artifact();
         UpdateRelease.Algorithm digestAlgo = artifact.expectedDigest() != null
                 ? artifact.expectedDigest().algorithm()
@@ -430,9 +439,11 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
             tempJar = Files.createTempFile("bazaarutils-update-", ".jar");
         } catch (IOException exception) {
             InstallOutcome outcome = new InstallOutcome.Failed("Failed to create temp download file: " + exception.getMessage());
+
             state.set(new State.Available(release, clock.instant()));
             deliverOrQueue(manual, buildAvailableNotice(release, "Download failed: " + exception.getMessage()));
             created.complete(outcome);
+
             return created;
         }
 
@@ -447,15 +458,21 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
                 ))
                 .whenComplete((outcome, error) -> {
                     deleteQuietly(tempJar);
+
                     if (error != null) {
                         Throwable cause = unwrap(error);
+
                         String reason = describeThrowable(cause);
                         LOG.warn("Failed to download update {}", release.describe(), cause);
+
                         state.set(new State.Available(release, clock.instant()));
+
                         deliverOrQueue(manual, buildAvailableNotice(release, "Download failed: " + reason));
+
                         created.complete(new InstallOutcome.Failed(reason));
                     } else {
                         handleInstallOutcome(release, outcome, manual);
+
                         created.complete(outcome);
                     }
                 });
@@ -516,6 +533,7 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
         }
 
         UpdateReleaseSource source = orderedSources.get(index);
+
         return source.fetchReleases(minecraftVersion)
                 .thenApply(releases -> new FetchResult(source.id(), releases))
                 .exceptionallyCompose(error -> {
@@ -530,9 +548,8 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     private List<UpdateReleaseSource> selectSources() {
         UpdateRelease.SourceId override = Debug.SOURCE_OVERRIDE.get();
-        if (override == null) {
-            return sources;
-        }
+        if (override == null) return sources;
+
         return sources.stream()
                 .filter(source -> source.id() == override)
                 .toList();
@@ -604,7 +621,6 @@ public final class UpdateManager implements OnModuleInit, OnClientStarted, OnCli
 
     private static Throwable unwrap(Throwable throwable) {
         Throwable current = throwable;
-
         while (current.getCause() != null
                 && (current instanceof CompletionException
                 || current instanceof ExecutionException)) {

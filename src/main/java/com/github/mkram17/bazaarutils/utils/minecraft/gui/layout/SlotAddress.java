@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.layout;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerQuery;
+
 import net.minecraft.world.Container;
 import org.jspecify.annotations.NullMarked;
 

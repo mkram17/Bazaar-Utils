@@ -4,10 +4,11 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
+
 import net.minecraft.client.Minecraft;
-import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.api.location.LocationAPI;
 
 import java.util.Arrays;
 import java.util.List;
@@ -57,10 +58,12 @@ public sealed interface NotificationCondition<P extends BusPayload> extends Desc
         if (other == TOP) return this;
         if (this == BOTTOM || other == BOTTOM) return never();
         if (this == other) return this;
+
         if ((this instanceof Not<P>(NotificationCondition<P> inner) && inner == other)
                 || (other instanceof Not<P>(NotificationCondition<P> inner2) && inner2 == this)) {
             return never();
         }
+
         return new And<>(this, other);
     }
 
@@ -69,19 +72,20 @@ public sealed interface NotificationCondition<P extends BusPayload> extends Desc
         if (other == BOTTOM) return this;
         if (this == TOP || other == TOP) return always();
         if (this == other) return this;
+
         if ((this instanceof Not<P>(NotificationCondition<P> inner) && inner == other)
                 || (other instanceof Not<P>(NotificationCondition<P> inner2) && inner2 == this)) {
             return always();
         }
+
         return new Or<>(this, other);
     }
 
     default NotificationCondition<P> negate() {
         if (this == TOP) return never();
         if (this == BOTTOM) return always();
-        if (this instanceof Not<P>(NotificationCondition<P> inner)) {
-            return inner;
-        }
+        if (this instanceof Not<P>(NotificationCondition<P> inner)) return inner;
+
         return new Not<>(this);
     }
 
@@ -102,6 +106,7 @@ public sealed interface NotificationCondition<P extends BusPayload> extends Desc
         for (NotificationCondition<P> condition : conditions) {
             combined = combined.and(condition);
         }
+
         return combined;
     }
 
@@ -112,6 +117,7 @@ public sealed interface NotificationCondition<P extends BusPayload> extends Desc
         for (NotificationCondition<P> condition : conditions) {
             combined = combined.or(condition);
         }
+
         return combined;
     }
 

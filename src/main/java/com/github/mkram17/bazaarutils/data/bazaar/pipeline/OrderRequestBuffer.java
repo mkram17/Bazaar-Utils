@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -67,9 +68,7 @@ public final class OrderRequestBuffer implements Debuggable {
 
         var deque = pending.computeIfAbsent(key, ignored -> new ArrayDeque<>());
         for (var entry : deque) {
-            if (entry.request().id().equals(request.id()) || request.sameSubject(entry.request())) {
-                return false;
-            }
+            if (entry.request().id().equals(request.id()) || request.sameSubject(entry.request())) return false;
         }
 
         deque.addLast(new PendingEntry(request, now));
@@ -137,7 +136,9 @@ public final class OrderRequestBuffer implements Debuggable {
                 R typed = type.cast(rec.request());
                 if (match.test(typed)) {
                     it.remove();
-                    if (recDeque.isEmpty()) reconciled.remove(key);
+                    if (recDeque.isEmpty()) {
+                        reconciled.remove(key);
+                    }
 
                     long siblingDeltaMs = Math.max(0L, now - rec.reconciledAtMs());
                     String siblingSource = caller.sourceLabel(callerSource);
@@ -170,9 +171,7 @@ public final class OrderRequestBuffer implements Debuggable {
                 if (!type.isInstance(entry.request())) continue;
 
                 R typed = type.cast(entry.request());
-                if (match.test(typed)) {
-                    return new Lookup.Pending<>(typed);
-                }
+                if (match.test(typed)) return new Lookup.Pending<>(typed);
             }
         }
 
@@ -220,6 +219,7 @@ public final class OrderRequestBuffer implements Debuggable {
             if (recDeque == null) {
                 recDeque = reconciled.computeIfAbsent(key, ignored -> new ArrayDeque<>());
             }
+
             recDeque.addLast(new Tombstone(candidate.request(), by, source, now));
             outcomes.record(new Outcome(
                     candidate.request(),
@@ -232,7 +232,10 @@ public final class OrderRequestBuffer implements Debuggable {
                             null)));
         }
 
-        if (pendDeque.isEmpty()) pending.remove(key);
+        if (pendDeque.isEmpty()) {
+            pending.remove(key);
+        }
+
         if (recDeque != null) {
             while (recDeque.size() > MAX_ENTRIES) {
                 recDeque.pollFirst();
@@ -292,12 +295,16 @@ public final class OrderRequestBuffer implements Debuggable {
             var candidate = it.next();
             if (candidate.request().id().equals(requestId)) {
                 it.remove();
-                if (pendDeque.isEmpty()) pending.remove(key);
+                if (pendDeque.isEmpty()) {
+                    pending.remove(key);
+                }
+
                 outcomes.record(new Outcome(
                         candidate.request(),
                         candidate.submittedAt(),
                         now,
                         new OutcomeKind.Discarded(Math.max(0L, now - candidate.submittedAt()))));
+
                 return Optional.of(candidate.request());
             }
         }
@@ -426,12 +433,16 @@ public final class OrderRequestBuffer implements Debuggable {
             var entry = it.next();
             if (match.test(entry.request())) {
                 it.remove();
-                if (pendDeque.isEmpty()) pending.remove(key);
+                if (pendDeque.isEmpty()) {
+                    pending.remove(key);
+                }
+
                 outcomes.record(new Outcome(
                         entry.request(),
                         entry.submittedAt(),
                         now,
                         new OutcomeKind.Aborted(reason, Math.max(0L, now - entry.submittedAt()))));
+
                 return Optional.of(entry.request());
             }
         }
@@ -455,14 +466,19 @@ public final class OrderRequestBuffer implements Debuggable {
                             new OutcomeKind.Expired(PENDING_TTL_MS)));
                 }
             }
-            if (deque.isEmpty()) pendIt.remove();
+
+            if (deque.isEmpty()) {
+                pendIt.remove();
+            }
         }
 
         var recIt = reconciled.entrySet().iterator();
         while (recIt.hasNext()) {
             var deque = recIt.next().getValue();
             deque.removeIf(entry -> now - entry.reconciledAtMs() > RECONCILED_TTL_MS);
-            if (deque.isEmpty()) recIt.remove();
+            if (deque.isEmpty()) {
+                recIt.remove();
+            }
         }
     }
 

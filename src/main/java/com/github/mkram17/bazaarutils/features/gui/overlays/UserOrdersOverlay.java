@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.features.gui.overlays;
 import com.github.mkram17.bazaarutils.config.features.gui.ButtonsConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.InventoryConfig;
 import com.github.mkram17.bazaarutils.config.features.gui.OverlaysConfig;
+import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.core.ToggleableFeature;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
@@ -19,7 +20,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextAlignment;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextColumnWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
-import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -83,9 +84,7 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
 
     @Override
     public List<? extends AbstractWidget> createWidgets() {
-        if (!this.isEnabled()) {
-            return Collections.emptyList();
-        }
+        if (!isEnabled()) return Collections.emptyList();
 
         var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.values());
         if (dimensions.isEmpty()) return Collections.emptyList();
@@ -128,9 +127,11 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         for (int i = 0; i < shown; i++) {
             lines.add(describe(orders.get(i)));
         }
+
         if (hidden > 0) {
             lines.add(Component.literal("… +" + hidden + " more").withStyle(ChatFormatting.DARK_GRAY));
         }
+
         return List.copyOf(lines);
     }
 
@@ -148,8 +149,13 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
         ButtonsConfig.WidgetButton orders = ButtonsConfig.OPEN_ORDERS_BUTTON;
 
         int width = 0;
-        if (settings.isEnabled()) width = Math.max(width, settings.size + settings.spacing);
-        if (orders.isEnabled()) width = Math.max(width, orders.size + orders.spacing);
+        if (settings.isEnabled()) {
+            width = Math.max(width, settings.size + settings.spacing);
+        }
+
+        if (orders.isEnabled()) {
+            width = Math.max(width, orders.size + orders.spacing);
+        }
 
         return width;
     }
@@ -158,7 +164,6 @@ public class UserOrdersOverlay implements ToggleableFeature, OnRegisterHudWidget
     private static int bookmarkColumnWidth() {
         ButtonsConfig.WidgetButton bookmark = ButtonsConfig.BookmarksConfig.OPEN_BOOKMARK_BUTTON;
         List<Bookmark> bookmarks = BookmarksStorage.INSTANCE.get();
-
         if (!bookmark.isEnabled() || bookmarks == null || bookmarks.isEmpty()) return 0;
 
         return bookmark.size + bookmark.spacing;

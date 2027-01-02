@@ -1,7 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.codecs;
 
-import com.github.mkram17.bazaarutils.utils.notifications.NotificationBatchBuffer;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+import com.github.mkram17.bazaarutils.utils.notifications.NotificationBatchBuffer;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -170,6 +171,7 @@ class CodecUtilsTest {
                         if (value <= 0) {
                             throw new IllegalArgumentException("must be positive");
                         }
+
                         return value;
                     },
                     value -> value

@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.config.util.api.conditions.Not;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.config.BUConfigFixture;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundsRepo;
+
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigElement;
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigEntryElement;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigEntry;
@@ -283,7 +284,7 @@ class ConfigConditionTest {
             assertEquals("tagged_item", wrapped.id());
             assertEquals(rendererId, wrapped.renderer());
             assertTrue(wrapped.isHidden());
-            assertTrue(wrapped.search(s -> true));
+            assertTrue(wrapped.search(term -> true));
             assertEquals(Component.literal("Title"), wrapped.title());
             assertEquals(Component.literal("Comment"), wrapped.description());
         }
@@ -384,6 +385,7 @@ class ConfigConditionTest {
         Mockito.lenient().when(entry.type()).thenReturn(type);
         Mockito.lenient().when(entry.field()).thenReturn(field);
         Mockito.lenient().when(entry.options()).thenReturn(data);
+
         return entry;
     }
 
@@ -429,7 +431,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] { AlwaysTrue.class, AlwaysTrue.class };
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] { AlwaysTrue.class, AlwaysTrue.class };
         }
     }
 
@@ -437,7 +439,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] { AlwaysTrue.class, AlwaysFalse.class };
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] { AlwaysTrue.class, AlwaysFalse.class };
         }
     }
 
@@ -445,7 +447,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[0];
+            return (Class<? extends ConfigCondition>[]) new Class<?>[0];
         }
     }
 
@@ -453,7 +455,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] { AlwaysFalse.class, AlwaysTrue.class };
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] { AlwaysFalse.class, AlwaysTrue.class };
         }
     }
 
@@ -461,7 +463,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[] { AlwaysFalse.class, AlwaysFalse.class };
+            return (Class<? extends ConfigCondition>[]) new Class<?>[] { AlwaysFalse.class, AlwaysFalse.class };
         }
     }
 
@@ -469,7 +471,7 @@ class ConfigConditionTest {
         @Override
         @SuppressWarnings("unchecked")
         protected Class<? extends ConfigCondition>[] conditions() {
-            return new Class[0];
+            return (Class<? extends ConfigCondition>[]) new Class<?>[0];
         }
     }
 

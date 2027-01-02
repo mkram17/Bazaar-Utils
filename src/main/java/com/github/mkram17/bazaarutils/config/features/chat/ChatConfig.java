@@ -1,10 +1,14 @@
 package com.github.mkram17.bazaarutils.config.features.chat;
 
-import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
-import com.github.mkram17.bazaarutils.features.chat.StashMessagesRemover;
+import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.features.chat.UselessBazaarNotificationsRemover;
-import com.teamresourceful.resourcefulconfig.api.annotations.*;
+
+import com.teamresourceful.resourcefulconfig.api.annotations.Category;
+import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigInfo;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -39,7 +43,9 @@ public final class ChatConfig {
     )
     @ConfigOption.Draggable()
     @ShowIf(AdvancedConfigurationMode.class)
-    public static UselessBazaarNotificationsRemover.TransientBazaarMessages[] USELESS_BAZAAR_NOTIFICATIONS_REMOVER_EXCLUDED_NOTIFICATIONS = new UselessBazaarNotificationsRemover.TransientBazaarMessages[]{
+    public static UselessBazaarNotificationsRemover.TransientBazaarMessages[]
+            USELESS_BAZAAR_NOTIFICATIONS_REMOVER_EXCLUDED_NOTIFICATIONS =
+            new UselessBazaarNotificationsRemover.TransientBazaarMessages[]{
             UselessBazaarNotificationsRemover.TransientBazaarMessages.CANCELLING_ORDER,
             UselessBazaarNotificationsRemover.TransientBazaarMessages.PUTTING_GOODS_IN_ESCROW,
             UselessBazaarNotificationsRemover.TransientBazaarMessages.SUBMITTING_BUY_ORDER,

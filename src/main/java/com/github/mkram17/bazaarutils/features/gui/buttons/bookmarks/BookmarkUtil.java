@@ -10,10 +10,11 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.ProductLa
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import org.jspecify.annotations.Nullable;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 
@@ -39,7 +40,6 @@ public final class BookmarkUtil {
         var stack = ProductLayouts.Page.INSTANCE.resolve(context, ProductLayouts.Page.ITEM_DISPLAY)
                 .map(ItemInfo::itemStack).orElse(null);
         var name = Optional.ofNullable(stack).map(ItemStack::getCustomName).map(Component::getString).orElse(null);
-
         if (info == null || name == null) {
             LOG.debug("No product info on PRODUCT_PAGE — clearing currentPage");
             currentPage = null;

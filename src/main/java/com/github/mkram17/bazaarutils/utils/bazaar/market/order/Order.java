@@ -12,6 +12,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.Debuggable;
+
 import com.mojang.serialization.Codec;
 import org.jspecify.annotations.NullMarked;
 
@@ -59,10 +60,12 @@ public record Order(
         if (originalAmount <= 0) {
             throw new IllegalArgumentException("Order originalAmount must be positive: " + originalAmount);
         }
+
         if (progress.filledAmount() < 0 || progress.filledAmount() > originalAmount) {
             throw new IllegalArgumentException(
                     "Order fill amount (%d) must be in [0, %d]".formatted(progress.filledAmount(), originalAmount));
         }
+
         if ((status instanceof OrderStatus.Terminal) != (slotPosition instanceof OrderSlotPosition.Terminal)) {
             throw new IllegalArgumentException(
                     "Order status (%s) and slotPosition (%s) must agree on terminality"
@@ -184,6 +187,7 @@ public record Order(
         if (isFilled()) return PriceLevel.Occupancy.EMPTY;
 
         UnitCount rem = unfilled();
+
         return rem.max() > 0 ? PriceLevel.Occupancy.of(rem, 1) : PriceLevel.Occupancy.EMPTY;
     }
 
@@ -353,12 +357,12 @@ public record Order(
     public Optional<PricingPosition.PositionContext> positionContext(List<Order> userOrders) {
         if (!hasKnownPrice()) return Optional.empty();
 
-        var transaction = TransactionType.of(this.side(), TransactionType.Method.ORDER);
+        var transaction = TransactionType.of(side(), TransactionType.Method.ORDER);
 
-        var bookOpt = BazaarDataQuery.product(this.productId());
+        var bookOpt = BazaarDataQuery.product(productId());
         if (bookOpt.isEmpty()) return Optional.empty();
 
-        var standing = bookOpt.get().side(transaction).standingOf(this.pricePerItem());
+        var standing = bookOpt.get().side(transaction).standingOf(pricePerItem());
         if (standing.levelsAhead() > 0) {
             return Optional.of(PricingPosition.PositionContext.outbid(standing.levelsAhead()));
         }
@@ -366,9 +370,9 @@ public record Order(
         var atPrice = standing.atPrice();
         if (atPrice == null) return Optional.empty();
 
-        var own = openOccupancyAt(userOrders, this.productId(), this.side(), this.pricePerItem());
+        var own = openOccupancyAt(userOrders, productId(), side(), pricePerItem());
 
-        return Optional.of(new PricingPosition.PositionContext(0, atPrice.occupancy(), own, this.occupancy()));
+        return Optional.of(new PricingPosition.PositionContext(0, atPrice.occupancy(), own, occupancy()));
     }
 
     /**
@@ -533,6 +537,7 @@ public record Order(
     private Order applyProgress(OrderProgress nextProgress, BazaarDataOrigin origin) {
         if (nextProgress.equals(progress)) return this;
         OrderStatus nextStatus = status.reconciledWith(progress, nextProgress, originalAmount, hasExpired(), origin.timestamp());
+
         return withState(nextProgress, slotPosition, nextStatus, origin);
     }
 

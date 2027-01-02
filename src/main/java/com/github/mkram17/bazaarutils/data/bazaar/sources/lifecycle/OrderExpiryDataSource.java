@@ -16,11 +16,12 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.TimePassed;
 import tech.thatgravyboat.skyblockapi.api.events.time.TickEvent;
-import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -56,7 +57,6 @@ public final class OrderExpiryDataSource implements BazaarDataSource {
         var changedProducts = new LinkedHashSet<String>();
 
         var profileKeys = List.copyOf(UserOrdersStorage.allKnown().keySet());
-
         for (ProfileKey key : profileKeys) {
             List<Order> storage = UserOrdersStorage.orders(key);
 
@@ -76,6 +76,7 @@ public final class OrderExpiryDataSource implements BazaarDataSource {
                         BookMutation<BazaarDataOrigin.OrderExpired> withdraw = order.unfilledAmount() > 0 && order.hasKnownPrice()
                                 ? BookMutation.withdrawn(transaction, order.pricePerItem(), order.unfilledAmount())
                                 : BookMutation.none();
+
                         return (OrderDelta<BazaarDataOrigin.OrderExpired>) OrderDelta.Update.expiry(order, expired, withdraw);
                     })
                     .toList();

@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
+
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -26,7 +27,10 @@ import tech.thatgravyboat.skyblockapi.api.events.hypixel.HypixelJoinEvent;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.repo.apis.SkyBlockItemsRepo;
 
-import java.util.*;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 @NullMarked
@@ -94,7 +98,6 @@ public final class ItemsRepo implements OnRepoReady {
 
             String normalized = raw.contains(":") ? raw : "minecraft:" + raw;
             Identifier id = Identifier.tryParse(normalized);
-
             if (id == null) {
                 LOG.warn("Unparseable tag value '{}', falling back to All", raw);
 
@@ -169,16 +172,10 @@ public final class ItemsRepo implements OnRepoReady {
     public static String identify(ItemStack stack) {
         if (SKYBLOCK_REPO_READY) {
             String sbId = DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getID());
-
             if (sbId != null) return sbId;
         }
 
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-    }
-
-    /** Returns all items matching a raw {@code @ItemTag} annotation value. */
-    public static List<ItemStack> getItems(@Nullable String filterRaw) {
-        return getItems(ItemFilter.parse(filterRaw));
     }
 
     /** Returns all items (no filter). */
@@ -186,25 +183,37 @@ public final class ItemsRepo implements OnRepoReady {
         return getItems(new ItemFilter.All());
     }
 
+    /** Returns all items matching a raw {@code @ItemTag} annotation value. */
+    public static List<ItemStack> getItems(@Nullable String filterRaw) {
+        return getItems(ItemFilter.parse(filterRaw));
+    }
+
     /** Returns all items matching a pre-parsed {@link ItemFilter}. */
     public static List<ItemStack> getItems(ItemFilter filter) {
         return switch (filter) {
             case ItemFilter.All ignored -> {
                 List<ItemStack> vanilla = getVanillaItems(null);
-                if (!SKYBLOCK_REPO_READY) yield vanilla;
+                if (!SKYBLOCK_REPO_READY) {
+                    yield vanilla;
+                }
+
                 yield Stream.concat(vanilla.stream(), skyBlockItems().stream().map(ItemStack::copy)).toList();
             }
 
             case ItemFilter.VanillaTag(Identifier tagId) -> getVanillaItems(tagId);
 
             case ItemFilter.SkyBlockCategory(String category) -> {
-                if (!SKYBLOCK_REPO_READY) yield List.of();
+                if (!SKYBLOCK_REPO_READY) {
+                    yield List.of();
+                }
 
                 yield getSkyBlockByCategory(category);
             }
 
             case ItemFilter.SkyBlockBazaar ignored -> {
-                if (!SKYBLOCK_REPO_READY) yield List.of();
+                if (!SKYBLOCK_REPO_READY) {
+                    yield List.of();
+                }
 
                 yield getSkyBlockBazaarItems();
             }
@@ -257,7 +266,6 @@ public final class ItemsRepo implements OnRepoReady {
     private static List<ItemStack> getSkyBlockBazaarItems() {
         BazaarConversions.ensureLoaded();
         Map<String, String> conversions = BazaarConversions.getNameToProductIdCache();
-
         if (conversions.isEmpty()) {
             LOG.warn("Conversions cache empty — check BazaarConversions/updater init");
 

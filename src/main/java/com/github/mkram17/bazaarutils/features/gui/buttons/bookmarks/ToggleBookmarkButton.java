@@ -14,8 +14,9 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.ItemGroups;
-import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItemModifier;
+import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
+
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
@@ -43,7 +44,9 @@ public class ToggleBookmarkButton implements ItemButton {
 
     @Override
     public ItemRef getItemRef() {
-        return ItemRef.of(() -> BookmarkUtil.currentPage().map(BookmarkUtil.PageContext::isBookmarked).orElse(false), ItemGroups.BOOKMARKED_STATE_GROUP);
+        return ItemRef.of(
+                () -> BookmarkUtil.currentPage().map(BookmarkUtil.PageContext::isBookmarked).orElse(false),
+                ItemGroups.BOOKMARKED_STATE_GROUP);
     }
 
     @Override

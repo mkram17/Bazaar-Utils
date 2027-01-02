@@ -1,11 +1,11 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Arrays;
 import java.util.EnumSet;
-
 
 @NullMarked
 public final class BazaarScreenMatcher {
@@ -13,10 +13,6 @@ public final class BazaarScreenMatcher {
 
     public static ScreenMatcher<BazaarScreenType> any() {
         return ScreenMatcher.any(BazaarScreenType.class);
-    }
-
-    public static ScreenMatcher<BazaarScreenType> of(BazaarScreenType first, BazaarScreenType... rest) {
-        return ScreenMatcher.of(BazaarScreenType.class, EnumSet.of(first, rest));
     }
 
     /**
@@ -29,5 +25,9 @@ public final class BazaarScreenMatcher {
         if (types.length == 0) return ScreenMatcher.of(BazaarScreenType.class, EnumSet.noneOf(BazaarScreenType.class));
 
         return ScreenMatcher.of(BazaarScreenType.class, EnumSet.copyOf(Arrays.asList(types)));
+    }
+
+    public static ScreenMatcher<BazaarScreenType> of(BazaarScreenType first, BazaarScreenType... rest) {
+        return ScreenMatcher.of(BazaarScreenType.class, EnumSet.of(first, rest));
     }
 }

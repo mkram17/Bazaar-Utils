@@ -25,6 +25,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.ScreenLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SignLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotRegion;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
+
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.item.Items;
@@ -69,6 +70,7 @@ class BazaarScreenTypeLayoutPairingTest {
             if (type.isEager()) {
                 assertTrue(type.layout().isEmpty(), () -> "Eager placeholder " + type + " must not register a layout");
                 assertTrue(BazaarLayouts.forContext(new ScreenContext(dummyScreen, type)).isEmpty());
+
                 return;
             }
 
@@ -83,7 +85,6 @@ class BazaarScreenTypeLayoutPairingTest {
         @DisplayName("registers unique slot/region names and valid capability spec references across all layouts")
         void validatesAllContainerSignAndCapabilityContracts() {
             List<ScreenLayout<BazaarScreenType>> all = BazaarLayouts.all();
-
             for (ScreenLayout<BazaarScreenType> layout : all) {
                 switch (layout) {
                     case ContainerLayout<BazaarScreenType> container -> {
@@ -94,30 +95,33 @@ class BazaarScreenTypeLayoutPairingTest {
                             assertTrue(slotNames.add(spec.name()),
                                     () -> "Duplicate SlotSpec '" + spec.name() + "' in " + container.getClass().getSimpleName());
                         }
+
                         Set<String> regionNames = new HashSet<>();
                         for (SlotRegion region : container.getRegions()) {
                             assertTrue(regionNames.add(region.name()),
                                     () -> "Duplicate SlotRegion '" + region.name() + "' in " + container.getClass().getSimpleName());
                         }
+
                         if (container instanceof ConfirmableLayout c) {
                             assertTrue(container.getSlots().contains(c.getConfirmSpec()));
                         }
+
                         if (container instanceof OrderOptionsLayout o) {
                             assertTrue(container.getSlots().contains(o.getCancelSpec()));
                         }
+
                         if (container instanceof SellableLayout s) {
                             assertTrue(container.getSlots().contains(s.getInstantSellSpec()));
                             s.getSellSacksSpec().ifPresent(spec -> assertTrue(container.getSlots().contains(spec)));
                         }
+
                         if (container instanceof SignTriggerLayout t) {
                             assertTrue(container.getSlots().contains(t.getSignTriggerSpec()));
                             assertTrue(all.contains(t.getSignLayout()));
                         }
                     }
-                    case SignLayout<BazaarScreenType> sign -> {
-                        assertFalse(sign.getPromptLines().isEmpty(),
-                                () -> "SignLayout " + sign.getClass().getSimpleName() + " should declare promptLines");
-                    }
+                    case SignLayout<BazaarScreenType> sign -> assertFalse(sign.getPromptLines().isEmpty(),
+                            () -> "SignLayout " + sign.getClass().getSimpleName() + " should declare promptLines");
                 }
             }
         }

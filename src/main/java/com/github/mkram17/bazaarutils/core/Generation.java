@@ -95,6 +95,7 @@ public interface Generation {
     default Generation and(Generation other) {
         if (this == ConstantGeneration.INSTANCE) return other;
         if (other == ConstantGeneration.INSTANCE) return this;
+
         return CompositeGeneration.combine(this, other);
     }
 
@@ -170,22 +171,20 @@ final class CompositeGeneration implements Generation {
     @Override
     public Object capture() {
         Object[] stamps = new Object[parts.length];
+
         for (int i = 0; i < parts.length; i++) {
             stamps[i] = parts[i].capture();
         }
+
         return stamps;
     }
 
     @Override
     public boolean isCurrent(@Nullable Object captured) {
-        if (!(captured instanceof Object[] stamps) || stamps.length != parts.length) {
-            return false;
-        }
+        if (!(captured instanceof Object[] stamps) || stamps.length != parts.length) return false;
 
         for (int i = 0; i < parts.length; i++) {
-            if (!parts[i].isCurrent(stamps[i])) {
-                return false;
-            }
+            if (!parts[i].isCurrent(stamps[i])) return false;
         }
 
         return true;
@@ -209,14 +208,13 @@ final class MemoizedSupplier<T extends @Nullable Object> implements Supplier<T> 
     @Override
     @SuppressWarnings({"unchecked", "NullAway"})
     public T get() {
-        if (stamp != UNSET && generation.isCurrent(stamp)) {
-            return (T) value;
-        }
+        if (stamp != UNSET && generation.isCurrent(stamp)) return (T) value;
 
         Object nextStamp = generation.capture();
         T computed = supplier.get();
         this.stamp = nextStamp;
         this.value = computed;
+
         return computed;
     }
 }

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.core.module;
 
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 

@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.toast.ToastHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
+
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
@@ -62,6 +63,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
     @SuppressWarnings("unchecked")
     public void start() {
         if (controllerMock != null) return;
+
         clear();
         MockedStatic<PlayerController> mock = Mockito.mockStatic(
                 PlayerController.class,
@@ -95,6 +97,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
                 playedSoundEvents.add(new SoundEventCall(
                         holder.value(),
                         invocation.getArgument(1, Float.class)));
+
                 return null;
             });
             mock.when(() -> PlayerController.playSound(
@@ -106,6 +109,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
                                 invocation.getArgument(1, Float.class),
                                 invocation.getArgument(2, Float.class),
                                 invocation.getArgument(3, AudioSource.class)));
+
                         return null;
                     });
             mock.when(() -> PlayerController.playSound(
@@ -117,6 +121,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
                                 invocation.getArgument(1, Float.class),
                                 invocation.getArgument(2, Float.class),
                                 invocation.getArgument(3, AudioSource.class)));
+
                         return null;
                     });
             mock.when(() -> PlayerController.playSound(
@@ -144,11 +149,15 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
                 if (instance != null) {
                     stoppedSounds.add(instance);
                 }
+
                 return null;
             });
         } catch (Throwable failure) {
             this.controllerMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -195,6 +204,7 @@ public final class PlayerControllerFixture implements AutoCloseable, BeforeEachC
         if (controllerMock == null) {
             throw new IllegalStateException("PlayerControllerFixture is not started");
         }
+
         return controllerMock;
     }
 

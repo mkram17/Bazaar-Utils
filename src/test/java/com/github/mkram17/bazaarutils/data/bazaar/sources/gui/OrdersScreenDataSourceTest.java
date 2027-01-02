@@ -35,6 +35,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -1040,8 +1041,10 @@ class OrdersScreenDataSourceTest extends OrderDataSourceTestBase {
         for (ItemInfo item : items) {
             container.put(item.slotIndex(), item.itemStack());
         }
+
         ContainerScreen containerScreen = container.asContainerScreen();
         screen.setCurrentScreen(containerScreen, BazaarScreenType.ORDERS_PAGE);
+
         return container.loadedEvent(containerScreen, BazaarScreenType.ORDERS_PAGE, title);
     }
 }

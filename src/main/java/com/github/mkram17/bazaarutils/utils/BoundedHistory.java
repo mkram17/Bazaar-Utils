@@ -27,6 +27,7 @@ public final class BoundedHistory<T> {
         if (capacity <= 0) {
             throw new IllegalArgumentException("BoundedHistory capacity must be positive: " + capacity);
         }
+
         this.capacity = capacity;
         this.entries = new ArrayDeque<>(capacity);
     }
@@ -63,24 +64,22 @@ public final class BoundedHistory<T> {
                 snapshot.set(index, updater.apply(entry));
                 break;
             }
+
             index++;
         }
 
-        if (snapshot == null) {
-            return false;
-        }
+        if (snapshot == null) return false;
 
         entries.clear();
         entries.addAll(snapshot);
+
         return true;
     }
 
     /** Returns the newest entry matching {@code predicate}, or empty if none match. */
     public synchronized Optional<T> findFirst(Predicate<T> predicate) {
         for (T entry : entries) {
-            if (predicate.test(entry)) {
-                return Optional.of(entry);
-            }
+            if (predicate.test(entry)) return Optional.of(entry);
         }
 
         return Optional.empty();
@@ -159,6 +158,7 @@ public final class BoundedHistory<T> {
             if (capacity <= 0) {
                 throw new IllegalArgumentException("BoundedHistory capacity must be positive: " + capacity);
             }
+
             this.capacity = capacity;
             this.keyExtractor = keyExtractor;
             this.entries = new LinkedHashMap<>(capacity + 1, 0.75f, false);
@@ -195,6 +195,7 @@ public final class BoundedHistory<T> {
                 updated[0] = true;
                 return updater.apply(existing);
             });
+
             return updated[0];
         }
 
@@ -206,6 +207,7 @@ public final class BoundedHistory<T> {
                     return true;
                 }
             }
+
             return false;
         }
 
@@ -215,10 +217,9 @@ public final class BoundedHistory<T> {
 
         public synchronized Optional<T> findFirst(Predicate<T> predicate) {
             for (T value : entries.reversed().values()) {
-                if (predicate.test(value)) {
-                    return Optional.of(value);
-                }
+                if (predicate.test(value)) return Optional.of(value);
             }
+
             return Optional.empty();
         }
 

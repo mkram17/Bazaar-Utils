@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.data.bazaar.requests;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;

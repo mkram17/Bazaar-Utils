@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -59,9 +60,7 @@ public interface OnRepoReady {
         }
 
         private void scheduleOnClientThread(RepoStatus status) {
-            if (!scheduled.compareAndSet(false, true)) {
-                return;
-            }
+            if (!scheduled.compareAndSet(false, true)) return;
 
             Runnable action = () -> {
                 ready.set(true);

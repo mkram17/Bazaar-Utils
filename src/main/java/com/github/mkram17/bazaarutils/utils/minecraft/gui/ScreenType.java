@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 import com.github.mkram17.bazaarutils.mixins.accessors.AbstractSignEditScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
+
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
@@ -43,7 +44,7 @@ public interface ScreenType extends Predicate<Screen> {
     }
 
     default ScreenType and(Predicate<? super Screen> other) {
-        return named(name(), s -> test(s) && other.test(s));
+        return named(name(), screen -> test(screen) && other.test(screen));
     }
 
     static Predicate<Screen> isContainer() {
@@ -65,7 +66,6 @@ public interface ScreenType extends Predicate<Screen> {
     static Predicate<Screen> hasTitle(String fragment, String... exclude) {
         return screen -> {
             String title = Util.removeFormatting(screen.getTitle().getString());
-
             if (!title.contains(fragment)) return false;
 
             for (String excluded : exclude) {

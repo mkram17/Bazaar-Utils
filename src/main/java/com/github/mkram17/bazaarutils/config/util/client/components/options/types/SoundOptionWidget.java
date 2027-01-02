@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerController;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundEntry;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundsRepo;
+
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.teamresourceful.resourcefulconfig.client.UIConstants;
 import com.teamresourceful.resourcefulconfig.client.components.ModSprites;
@@ -81,15 +82,12 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         private final SoundOptionWidget source;
         private final Consumer<String> setter;
         private final List<SoundEntry> allSounds;
-        private List<SoundEntry> filteredSounds;
-
         private final Set<String> collapsedCategories = new HashSet<>();
         private final Set<String> searchCollapsedCategories = new HashSet<>();
+        private List<SoundEntry> filteredSounds;
         private String activeSearchQuery = "";
-
         private @Nullable TextBox searchBox;
         private @Nullable SoundCategoryListWidget soundList;
-
         private @Nullable SoundInstance activePreview;
         private @Nullable Identifier activePreviewId;
 
@@ -118,8 +116,10 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             if (!PlayerController.isSoundActive(activePreview)) {
                 activePreview = null;
                 activePreviewId = null;
+
                 return false;
             }
+
             return true;
         }
 
@@ -239,6 +239,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             for (Map.Entry<String, List<SoundEntry>> entry : sorted) {
                 ordered.put(entry.getKey(), entry.getValue());
             }
+
             return ordered;
         }
 
@@ -363,6 +364,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         public int currentScroll() {
             if (this.items.isEmpty()) return 0;
             updateLastHeight();
+
             return Math.max(0, (getY() + 1) - this.items.getFirst().getY());
         }
 
@@ -392,6 +394,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             if (candidate == null || candidate.isCollapsed()) {
                 this.activeStickyHeader = null;
                 this.stickyY = getY();
+
                 return;
             }
 
@@ -400,6 +403,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
             if (nextHeader != null && nextHeader.getY() < pinnedY + SoundCategoryHeader.HEIGHT) {
                 pinnedY = nextHeader.getY() - SoundCategoryHeader.HEIGHT;
             }
+
             this.stickyY = pinnedY;
         }
 
@@ -425,6 +429,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
         public boolean isMouseInContent(double mouseX, double mouseY) {
             if (!isMouseOver(mouseX, mouseY)) return false;
             if (mouseX >= getX() + stickyContentWidth) return false;
+
             return !isOverStickyHeader(mouseX, mouseY);
         }
 
@@ -456,6 +461,7 @@ public class SoundOptionWidget extends SelectorOptionWidget {
                 onStickyHeaderClick.accept(activeStickyHeader.categoryKey());
                 return true;
             }
+
             return super.mouseClicked(event, bl);
         }
     }

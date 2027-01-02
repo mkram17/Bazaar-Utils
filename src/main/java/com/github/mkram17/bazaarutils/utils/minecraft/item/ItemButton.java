@@ -13,6 +13,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.sound.AudioSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundHolder;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundRef;
+
 import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -90,9 +91,8 @@ public interface ItemButton extends AbstractItemModifier, SoundHolder {
 
     @Override
     default Result onClick(ItemStack stack, ContainerActionEvent.Pre event) {
-        if (event.isDoubleClickBurst() || !acceptsAction(event.getAction())) {
-            return Result.CANCELLED;
-        }
+        if (event.isDoubleClickBurst() || !acceptsAction(event.getAction())) return Result.CANCELLED;
+
         return onButtonClicked(event.getAction());
     }
 

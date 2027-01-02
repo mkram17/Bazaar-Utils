@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
@@ -17,9 +18,9 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
-import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,10 +39,10 @@ public final class ContainerLoadedHandler {
         AbstractContainerScreen<ChestMenu> typedScreen = (AbstractContainerScreen<ChestMenu>) container;
 
         // Use an AtomicInteger for mutable integer in lambda
-        final AtomicInteger attempts = new AtomicInteger(0);
-        final int MAX_ATTEMPTS = 50; // ~2.5 seconds timeout (50 * 1 tick)
+        AtomicInteger attempts = new AtomicInteger(0);
+        int maxAttempts = 50; // ~2.5 seconds timeout (50 * 1 tick)
 
-        final Minecraft client = Minecraft.getInstance();
+        Minecraft client = Minecraft.getInstance();
 
         // Define the check as a Runnable
         Runnable checkGuiLoaded = new Runnable() {
@@ -69,8 +70,11 @@ public final class ContainerLoadedHandler {
                         }
                     }
 
-                    new ContainerLoadedEvent(typedScreen, type, inventory, container.getTitle(), List.copyOf(containerSlots), List.copyOf(playerSlots)).post(BazaarUtils.EVENT_BUS);
-                } else if (attempts.getAndIncrement() < MAX_ATTEMPTS) {
+                    new ContainerLoadedEvent(
+                            typedScreen, type, inventory, container.getTitle(),
+                            List.copyOf(containerSlots), List.copyOf(playerSlots))
+                            .post(BazaarUtils.EVENT_BUS);
+                } else if (attempts.getAndIncrement() < maxAttempts) {
                     // GUI not loaded, schedule the check for the next tick
                     TickScheduler.schedule(1, this);
                 }
@@ -89,24 +93,19 @@ public final class ContainerLoadedHandler {
             if (customName == null) continue;
 
             String name = Util.removeFormatting(customName.getString());
-
-            if (name.contains("Loading")) {
-                return true;
-            }
+            if (name.contains("Loading")) return true;
 
             // Only bottleneck on lore data of items known to have partialized lore
             if (name.contains("Sell")) {
                 ItemLore lore = item.get(DataComponents.LORE);
-
                 if (lore != null && !lore.lines().isEmpty()) {
                     for (Component line : lore.lines()) {
-                        if (Util.removeFormatting(line.getString()).contains("Loading")) {
-                            return true;
-                        }
+                        if (Util.removeFormatting(line.getString()).contains("Loading")) return true;
                     }
                 }
             }
         }
+
         return false;
     }
 }

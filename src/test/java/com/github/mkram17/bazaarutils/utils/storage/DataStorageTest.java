@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixtu
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerChatFixture;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.io.JsonIO;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.junit.jupiter.api.AfterEach;
@@ -38,7 +39,7 @@ class DataStorageTest {
     ).apply(instance, Payload::new));
 
     private static final Codec<Payload> V1_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.STRING.fieldOf("label").forGetter(p -> p.label().endsWith("-v1") ? p.label() : p.label() + "-v1"),
+            Codec.STRING.fieldOf("label").forGetter(payload -> payload.label().endsWith("-v1") ? payload.label() : payload.label() + "-v1"),
             Codec.INT.fieldOf("count").forGetter(Payload::count)
     ).apply(instance, Payload::new));
 
@@ -63,15 +64,16 @@ class DataStorageTest {
             if (path.getParent() != null && Files.exists(path.getParent())) {
                 try (var siblings = Files.list(path.getParent())) {
                     String prefix = path.getFileName().toString() + ".corrupt-";
-                    siblings.filter(p -> p.getFileName().toString().startsWith(prefix))
-                            .forEach(p -> {
+                    siblings.filter(sibling -> sibling.getFileName().toString().startsWith(prefix))
+                            .forEach(sibling -> {
                                 try {
-                                    Files.deleteIfExists(p);
+                                    Files.deleteIfExists(sibling);
                                 } catch (IOException ignored) {}
                             });
                 }
             }
         }
+
         filesToClean.clear();
     }
 
@@ -154,6 +156,7 @@ class DataStorageTest {
     private Path track(String name) {
         Path path = DataStorage.DEFAULT_PATH.resolve(name + ".json");
         filesToClean.add(path);
+
         return path;
     }
 

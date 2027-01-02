@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import lombok.Getter;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
@@ -70,6 +71,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
                 LOG.debug("{}: blocked sell before container loaded (0 clicks burned)", name);
                 return Result.CANCELLED;
             }
+
             return Result.UNMODIFIED;
         }
 
@@ -96,22 +98,20 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
         } else {
             LOG.debug("{}: unrestricted sell — action proceeding", name);
         }
+
         return Result.UNMODIFIED;
     }
 
     /** Identifies the restricted slot before {@code ContainerLoadedEvent} finishes so clicks fail closed. */
-    protected boolean matchesPreloadSlot(ScreenContext context, Slot slot) {
+    protected boolean matchesPreloadSlot(Slot slot, ScreenContext context) {
         return false;
     }
 
     @Override
     public boolean appliesTo(ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
-        if (!isContainerLoaded()) {
-            return isPreloadRestricted(context, slot);
-        }
+        if (!isContainerLoaded()) return isPreloadRestricted(context, slot);
 
         int remaining = getClicksOverride() - getClicks();
-
         if (!isRestricted || remaining <= 0) return false;
 
         return matchesTargetSlot(slot);
@@ -161,7 +161,7 @@ public abstract class SingleRestrictionHelper<T extends SingleRestrictionHelper.
                 && SlotZone.of(slot, slot.index).isTopContainer()
                 && getClicksOverride() > 0
                 && !getRestrictors().isEmpty()
-                && matchesPreloadSlot(context, slot);
+                && matchesPreloadSlot(slot, context);
     }
 
     private boolean matchesTargetSlot(@Nullable Slot slot) {

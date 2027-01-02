@@ -20,6 +20,7 @@ import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -231,6 +232,7 @@ class ApiSnapshotDataSourceTest extends OrderDataSourceTestBase {
                 asks30.add(BookFixtures.apiLevel(10.0 + index, 50L, 1, baseTs));
                 bids30.add(BookFixtures.apiLevel(40.0 - index, 50L, 1, baseTs));
             }
+
             asks30.add(BookFixtures.apiLevel(40.0, 50L, 1, baseTs));
             bids30.add(BookFixtures.apiLevel(10.0, 50L, 1, baseTs));
 

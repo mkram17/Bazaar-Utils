@@ -24,13 +24,19 @@ import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.screens.OrdersPageLayout;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.*;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.MapDifference;
 import com.google.common.collect.Maps;
@@ -41,13 +47,26 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
@@ -121,7 +140,10 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 items, event.getContainerSlots().size(), key, McPlayer.INSTANCE.getName(), isKnownCoop, origin);
 
         boolean observedCoop = isTitleCoop || parsed.stream().anyMatch(entry -> entry.attribution().isCoopContext());
-        if (!previouslyKnownCoop && observedCoop) ProfileFlagsStorage.markObservedCoop(key);
+        if (!previouslyKnownCoop && observedCoop) {
+            ProfileFlagsStorage.markObservedCoop(key);
+        }
+
         OrderAttribution localAttribution = OrderAttribution.self(isKnownCoop || observedCoop);
 
         long unparsedOccupied = items.stream()
@@ -157,7 +179,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 .toList();
 
         // Whole-screen slot map and active layout snapshot assembled from Phase 0–1 outputs.
-        var onScreenBySlotBuilder = new Int2ObjectOpenHashMap<Order>(projection.settledOnScreenBySlot());
+        var onScreenBySlotBuilder = new Int2ObjectOpenHashMap<>(projection.settledOnScreenBySlot());
         var observedIds = new HashSet<UUID>();
         var layoutContext = new ArrayList<Order>(storage.size() + parsed.size());
         layoutContext.addAll(projection.settledAdditions());
@@ -170,6 +192,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 layoutContext.add(order);
             });
         }
+
         layoutContext.addAll(Maps.filterKeys(projection.projectedById(), id -> !observedIds.contains(id)).values());
 
         Int2ObjectMap<Order> onScreenBySlot = onScreenBySlotBuilder.isEmpty()
@@ -183,7 +206,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 .toList();
 
         // ── Phase 4: commit side effects and refresh RenderedOrdersAPI ───────
-        var committed = commitAll(staged, origin, key);
+        var committed = commitAll(staged, key, origin);
         List<Order> finalOrders = committed != null ? committed : storage;
 
         Map<UUID, Order> finalById = Maps.uniqueIndex(finalOrders, Order::id);
@@ -261,6 +284,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
                 case OrderDelta.Update<BazaarDataOrigin.OrdersScreen> update -> {
                     LOG.debug("Claimed via request [{}]: {}", request, update.after());
+
                     auditBatch.record(
                             key,
                             OrdersScreenDataSource.class,
@@ -273,6 +297,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                     String kind = swap.newSell().isVisible() ? "Flip swap" : "Off-screen flip swap";
 
                     LOG.debug("{} [{}]: {} → {}", kind, request, swap.buyAfter(), swap.newSell());
+
                     auditBatch.recordFlip(
                             key,
                             OrdersScreenDataSource.class,
@@ -337,8 +362,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                         ImmutableListMultimap.of(), ImmutableListMultimap.of(), Map.of(), Int2ObjectMaps.emptyMap(), List.of());
             }
 
-            var workingActive = new LinkedHashMap<UUID, Order>();
-            Maps.filterValues(storedById, Order::isActionable).forEach(workingActive::put);
+            var workingActive = new LinkedHashMap<UUID, Order>(Maps.filterValues(storedById, Order::isActionable));
 
             var deferredRaw = new ArrayList<Order>();
             var settled = ImmutableListMultimap.<String, SettledRequest>builder();
@@ -384,7 +408,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
                     case OrderRequest.Flip flip -> {
                         Order liveBuy = findLiveTarget(storedById, workingActive, flip);
-                        if (liveBuy == null || !isAbsentFromScope(liveBuy, workingActive.values(), parsed, scopes)) continue;
+                        if (liveBuy == null || !isAbsentFromScope(liveBuy, workingActive.values(), parsed, scopes)) {
+                            continue;
+                        }
 
                         workingActive.remove(liveBuy.id());
                         layoutChanged = true;
@@ -499,7 +525,11 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             var entries = parsed.stream()
                     .filter(entry -> !claimedSlots.contains(entry.item().slotIndex()))
                     .filter(entry -> matchesSignature(productId, side, expectedVolume, price,
-                            entry.info().getProductId(), entry.info().side(), entry.info().getVolume(), entry.info().price(), entry.attribution()))
+                            entry.info().getProductId(),
+                            entry.info().side(),
+                            entry.info().getVolume(),
+                            entry.info().price(),
+                            entry.attribution()))
                     .sorted(Comparator.comparingInt(entry -> entry.item().slotIndex()))
                     .toList();
             if (entries.isEmpty()) return null;
@@ -539,9 +569,16 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         }
 
         private static boolean matchesSignature(
-                String productId, TransactionType.Side side, UnitCount expectedVolume, PriceInfo price,
-                String candidateProductId, TransactionType.Side candidateSide, int candidateVolume,
-                PriceInfo candidatePrice, OrderAttribution candidateAttribution) {
+                String productId,
+                TransactionType.Side side,
+                UnitCount expectedVolume,
+                PriceInfo price,
+                String candidateProductId,
+                TransactionType.Side candidateSide,
+                int candidateVolume,
+                PriceInfo candidatePrice,
+                OrderAttribution candidateAttribution
+        ) {
             return candidateProductId.equals(productId)
                     && candidateSide == side
                     && expectedVolume.contains(candidateVolume)
@@ -575,6 +612,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             if (resolved != null && !storedById.containsKey(request.target().id())) {
                 LOG.warn("Request target stale [{}], resolved via fallback: {}", request, resolved);
             }
+
             return resolved;
         }
     }
@@ -611,7 +649,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             BazaarDataOrigin.OrdersScreen origin) {
         Map<UUID, Order> storedById = Maps.uniqueIndex(stored, Order::id);
         Map<UUID, Order> projectedById = Maps.uniqueIndex(projected, Order::id);
-        if (entries.isEmpty()) return new ProductMatch(productId, storedById, projectedById, Map.of(), Int2ObjectMaps.emptyMap());
+        if (entries.isEmpty()) {
+            return new ProductMatch(productId, storedById, projectedById, Map.of(), Int2ObjectMaps.emptyMap());
+        }
 
         var bySlot = entries.stream().sorted(Comparator.comparingInt(entry -> entry.item().slotIndex())).toList();
         var slotRank = new Reference2IntOpenHashMap<ParsedPageOrder>(bySlot.size());
@@ -799,14 +839,14 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         return canReconcile(entry, order, true);
     }
 
-    private static boolean canReconcileUnknown(ParsedPageOrder entry, Order order) {
-        return canReconcile(entry, order, false);
-    }
-
     private static boolean canReconcile(ParsedPageOrder entry, Order order, boolean requireKnownPrice) {
         return matchesIdentity(entry, order, requireKnownPrice)
                 && (!(order.isFilled() && order.progress().isConfirmed()) || entry.observedStatus().isFilled())
                 && order.canHaveAdvancedTo(entry.fill());
+    }
+
+    private static boolean canReconcileUnknown(ParsedPageOrder entry, Order order) {
+        return canReconcile(entry, order, false);
     }
 
     private static long resolvePlacedAt(ParsedPageOrder entry, BazaarDataOrigin.OrdersScreen origin, long staggerOffset) {
@@ -821,7 +861,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         var bySlot = new Int2ObjectOpenHashMap<Order>(observedById.size());
 
         for (var order : observedById.values()) {
-            if (order.slotPosition() instanceof OrderSlotPosition.OnScreen(int slot)) bySlot.put(slot, order);
+            if (order.slotPosition() instanceof OrderSlotPosition.OnScreen(int slot)) {
+                bySlot.put(slot, order);
+            }
         }
 
         return bySlot.isEmpty() ? Int2ObjectMaps.emptyMap() : Int2ObjectMaps.unmodifiable(bySlot);
@@ -880,7 +922,6 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             Order projected = entry.getValue().leftValue();
             Order observed = entry.getValue().rightValue();
             Order storedBefore = match.stored(id);
-
             if (!observed.slotPosition().equals(storedBefore.slotPosition()) && !observed.slotPosition().equals(projected.slotPosition())) {
                 LOG.debug("Reanchored {} → {}: {}",
                         storedBefore.slotPosition(), observed.slotPosition(), observed);
@@ -960,6 +1001,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                     LOG.debug("Auto-claimed {} units (left screen filled): {}",
                             storedBefore.unclaimedFilled(), storedBefore);
                 }
+
                 auditBatch.record(
                         key,
                         OrdersScreenDataSource.class,
@@ -1002,13 +1044,21 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                     order);
         }
 
-        return stageCommit(match, deltas, reconciledRequests, syntheticReconciled, preserved, offScreen, unchanged, deferredIds, auditBatch, origin);
+        return stageCommit(
+                match, deltas, reconciledRequests, syntheticReconciled, preserved,
+                offScreen, unchanged, deferredIds, auditBatch, origin);
     }
 
     private static void reconcileUpdatedOrder(
-            ProfileKey key, Order before, Order after, OrderRequest.@Nullable Claim pendingClaim,
-            List<OrderRequest<?>> reconciledRequests, List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
-            OrderResolutionAudit.Batch auditBatch, BazaarDataOrigin.OrdersScreen origin) {
+            ProfileKey key,
+            Order before,
+            Order after,
+            OrderRequest.@Nullable Claim pendingClaim,
+            List<OrderRequest<?>> reconciledRequests,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas,
+            OrderResolutionAudit.Batch auditBatch,
+            BazaarDataOrigin.OrdersScreen origin
+    ) {
         String productId = before.productId();
 
         boolean freshlyExpired = after.hasExpired() && !before.hasExpired();
@@ -1022,7 +1072,9 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 || before.progress().isConfirmed() != after.progress().isConfirmed();
         boolean priceSettled = !before.price().equals(after.price());
 
-        if (claimedMore && pendingClaim != null) reconciledRequests.add(pendingClaim);
+        if (claimedMore && pendingClaim != null) {
+            reconciledRequests.add(pendingClaim);
+        }
 
         var transaction = TransactionType.of(after.side(), TransactionType.Method.ORDER);
         var orderMutation = composeDiffBookMutation(before, after, transaction, origin, pricedDifferently, freshlyExpired, filledMore);
@@ -1050,11 +1102,13 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
             if (claimedMore) {
                 LOG.debug("Fill advanced {} → {} (Δ{}, claim +{}): {}",
-                        before.progress().describe(), after.progress().describe(), filledDelta, after.claimedAmount() - before.claimedAmount(), after);
+                        before.progress().describe(), after.progress().describe(),
+                        filledDelta, after.claimedAmount() - before.claimedAmount(), after);
             } else {
                 LOG.debug("Fill advanced {} → {} (Δ{}): {}",
                         before.progress().describe(), after.progress().describe(), filledDelta, after);
             }
+
             auditBatch.record(
                     key,
                     OrdersScreenDataSource.class,
@@ -1073,11 +1127,13 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
             if (claimedMore) {
                 LOG.debug("Fill corrected {} → {} (Δ{}, claim +{}): {}",
-                        before.progress().describe(), after.progress().describe(), fillDelta, after.claimedAmount() - before.claimedAmount(), after);
+                        before.progress().describe(), after.progress().describe(),
+                        fillDelta, after.claimedAmount() - before.claimedAmount(), after);
             } else {
                 LOG.debug("Fill corrected {} → {} (Δ{}): {}",
                         before.progress().describe(), after.progress().describe(), fillDelta, after);
             }
+
             auditBatch.record(
                     key,
                     OrdersScreenDataSource.class,
@@ -1116,6 +1172,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             if (fillSettled) {
                 LOG.debug("Fill settled {} → {}: {}", before.progress().describe(), after.progress().describe(), after);
             }
+
             if (priceSettled) {
                 LOG.debug("Price settled {} → {} (exact={}): {}",
                         before.price(), after.price(), after.price().isExact(), after);
@@ -1124,8 +1181,14 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     private static BookMutation<BazaarDataOrigin.OrdersScreen> composeDiffBookMutation(
-            Order before, Order after, TransactionType transaction, BazaarDataOrigin.OrdersScreen origin,
-            boolean pricedDifferently, boolean freshlyExpired, boolean filledMore) {
+            Order before,
+            Order after,
+            TransactionType transaction,
+            BazaarDataOrigin.OrdersScreen origin,
+            boolean pricedDifferently,
+            boolean freshlyExpired,
+            boolean filledMore
+    ) {
         if (!before.isOpen() || !before.hasKnownPrice()) return BookMutation.none();
 
         if (pricedDifferently) {
@@ -1141,8 +1204,11 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
         BookMutation<BazaarDataOrigin.OrdersScreen> mutation = BookMutation.none();
         if (filledMore) {
-            mutation = BookMutation.filled(after.id(), transaction, after.pricePerItem(), after.filledAmount() - before.filledAmount(), after.isFilled());
+            mutation = BookMutation.filled(
+                    after.id(), transaction, after.pricePerItem(),
+                    after.filledAmount() - before.filledAmount(), after.isFilled());
         }
+
         if (freshlyExpired && after.unfilledAmount() > 0) {
             mutation = mutation.then(BookMutation.withdrawn(transaction, after.pricePerItem(), after.unfilledAmount()));
         }
@@ -1170,8 +1236,10 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
     }
 
     private static void evictCancelled(
-            Order order, BazaarDataOrigin.OrdersScreen origin,
-            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas) {
+            Order order,
+            BazaarDataOrigin.OrdersScreen origin,
+            List<OrderDelta<BazaarDataOrigin.OrdersScreen>> deltas
+    ) {
         deltas.add(OrderRequest.Cancel.compose(order, origin));
         logBookDecrement(order, origin, "evicted");
     }
@@ -1233,14 +1301,28 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             long placed = deltas.stream().filter(it -> it instanceof OrderDelta.Place).count();
             long swapped = deltas.stream().filter(it -> it instanceof OrderDelta.Swap).count();
             long evicted = deltas.stream().filter(it -> it instanceof OrderDelta.Evict).count();
-            long expired = deltas.stream().filter(it -> it instanceof OrderDelta.Update update && update.after().hasExpired() && !update.before().hasExpired()).count();
-            long updated = deltas.stream().filter(it -> it instanceof OrderDelta.Update update && !(update.after().hasExpired() && !update.before().hasExpired())).count();
+            long expired = deltas.stream()
+                    .filter(it -> it instanceof OrderDelta.Update<?> update
+                            && update.after().hasExpired() && !update.before().hasExpired())
+                    .count();
+            long updated = deltas.stream()
+                    .filter(it -> it instanceof OrderDelta.Update<?> update
+                            && !(update.after().hasExpired() && !update.before().hasExpired()))
+                    .count();
 
             LOG.debug("{} staged: Δ{} placed, Δ{} swapped, Δ{} evicted, Δ{} updated, Δ{} expired",
                     match.productId(), placed, swapped, evicted, updated, expired);
         }
 
-        return new StagedCommit(match.productId(), next, List.copyOf(deltas), List.copyOf(reconciledRequests), List.copyOf(syntheticReconciled), floorMutation, auditBatch, orderChanged);
+        return new StagedCommit(
+                match.productId(),
+                next,
+                List.copyOf(deltas),
+                List.copyOf(reconciledRequests),
+                List.copyOf(syntheticReconciled),
+                floorMutation,
+                auditBatch,
+                orderChanged);
     }
 
     /**
@@ -1249,7 +1331,10 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
      * reconciles matched requests, and posts events.
      */
     private @Nullable List<Order> commitAll(
-            List<StagedCommit> staged, BazaarDataOrigin.OrdersScreen origin, ProfileKey key) {
+            List<StagedCommit> staged,
+            ProfileKey key,
+            BazaarDataOrigin.OrdersScreen origin
+    ) {
         boolean anyOrderChanged = staged.stream().anyMatch(StagedCommit::orderChanged);
         var batches = staged.stream()
                 .map(commit -> new OrderSettlement.ProductBatch<>(commit.productId(), commit.deltas(), commit.floorMutation()))
@@ -1260,6 +1345,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
             if (!changedProducts.isEmpty()) {
                 BazaarDataUpdateEvent.ofBook(changedProducts, origin).post(BazaarUtils.EVENT_BUS);
             }
+
             return null;
         }
 
@@ -1291,6 +1377,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
                 delta.events(primaryById, key).forEach(event -> event.post(BazaarUtils.EVENT_BUS));
             }
         }
+
         result.postInferredEvents();
 
         if (!result.changedProducts().isEmpty()) {

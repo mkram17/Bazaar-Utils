@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.contro
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.RestrictionControl;
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.controls.StringRestrictionControl;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.SlotHighlight;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -61,6 +62,7 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
 
     public void start() {
         if (saved) return;
+
         priceChartsToggle = InventoryConfig.PRICE_CHARTS_TOGGLE;
         priceChartsShowOutsideBazaar = InventoryConfig.PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR;
         instantSellHighlightToggle = InventoryConfig.Highlights.INSTANT_SELL_HIGHLIGHT_TOGGLE;
@@ -136,6 +138,7 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
         InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_COMPETITIVE_COLOR = competitive;
         InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_MATCHED_COLOR = matched;
         InventoryConfig.Highlights.ORDER_STATUS_HIGHLIGHT_OUTBID_COLOR = outbid;
+
         return this;
     }
 
@@ -177,18 +180,21 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
     public @NotNull InventoryConfigFixture clearRules() {
         InventoryConfig.RestrictionRules.RESTRICTIONS_NUMERIC_RULES.clear();
         InventoryConfig.RestrictionRules.RESTRICTIONS_STRING_RULES.clear();
+
         return this;
     }
 
     public @NotNull InventoryConfigFixture setNumericRules(@NotNull DoubleRestrictionControl... rules) {
         InventoryConfig.RestrictionRules.RESTRICTIONS_NUMERIC_RULES.clear();
         InventoryConfig.RestrictionRules.RESTRICTIONS_NUMERIC_RULES.addAll(Arrays.asList(rules));
+
         return this;
     }
 
     public @NotNull InventoryConfigFixture setStringRules(@NotNull StringRestrictionControl... rules) {
         InventoryConfig.RestrictionRules.RESTRICTIONS_STRING_RULES.clear();
         InventoryConfig.RestrictionRules.RESTRICTIONS_STRING_RULES.addAll(Arrays.asList(rules));
+
         return this;
     }
 
@@ -199,6 +205,7 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
             case CoopRestrictionControl _ -> throw new IllegalArgumentException(
                     "CoopRestrictionControl is runtime-synthesized and not stored in InventoryConfig");
         }
+
         return this;
     }
 
@@ -217,6 +224,7 @@ public final class InventoryConfigFixture implements AutoCloseable, BeforeEachCa
     @Override
     public void close() {
         if (!saved) return;
+
         saved = false;
         InventoryConfig.PRICE_CHARTS_TOGGLE = priceChartsToggle;
         InventoryConfig.PRICE_CHARTS_SHOW_OUTSIDE_BAZAAR = priceChartsShowOutsideBazaar;

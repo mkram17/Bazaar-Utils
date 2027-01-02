@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.NullMarked;
 
@@ -141,8 +142,8 @@ public final class NotificationBatchBuffer {
         final NotificationRoute route;
         final Renderer<S> renderer;
         final Instant openedAt;
-        Instant lastUpdatedAt;
         final Map<Object, S> subjectsByEntity = new LinkedHashMap<>();
+        Instant lastUpdatedAt;
 
         PendingWindow(
                 Object batchKey,
@@ -186,6 +187,7 @@ public final class NotificationBatchBuffer {
         ReadyNotification render(FlushReason reason) {
             List<S> immutableSubjects = List.copyOf(subjectsByEntity.values());
             NotificationArtifact artifact = renderer.render(immutableSubjects, route);
+
             return new ReadyNotification(artifact, route, reason);
         }
 
@@ -220,6 +222,7 @@ public final class NotificationBatchBuffer {
                     subject.describe(),
                     route.routeCondition().describe()));
             LOG.trace("Skipped {} at admission (condition={})", subject, route.routeCondition());
+
             return Optional.empty();
         }
 
@@ -231,7 +234,9 @@ public final class NotificationBatchBuffer {
                     evictLocked(subject.getClass(), entityKey, route.routeKey()::equals, subject.topic()::supersedes);
                 }
             }
+
             NotificationArtifact artifact = renderer.render(List.of(subject), route);
+
             return Optional.of(new ReadyNotification(artifact, route, FlushReason.IMMEDIATE));
         }
 
@@ -240,10 +245,10 @@ public final class NotificationBatchBuffer {
             if (entityKey != null) {
                 evictLocked(subject.getClass(), entityKey, route.routeKey()::equals, subject.topic()::supersedes);
             }
+
             Instant now = clock.instant();
             BatchSlot slot = new BatchSlot(route.routeKey(), route.topic(), subject.getClass(), subject.batchKey());
             PendingWindow<?> existing = pendingWindows.get(slot);
-
             if (existing == null) {
                 pendingWindows.put(slot, new PendingWindow<>(subject.batchKey(), route, renderer, now, subject));
                 return Optional.empty();
@@ -309,6 +314,7 @@ public final class NotificationBatchBuffer {
                     || !topicFilter.test(slot.topic())) {
                 continue;
             }
+
             PendingWindow<?> window = entry.getValue();
             if (window.removeEntity(entityKey)) {
                 removed++;
@@ -317,6 +323,7 @@ public final class NotificationBatchBuffer {
                 }
             }
         }
+
         return removed;
     }
 
@@ -328,7 +335,6 @@ public final class NotificationBatchBuffer {
 
             Instant now = clock.instant();
             Iterator<Map.Entry<BatchSlot, PendingWindow<?>>> iterator = pendingWindows.entrySet().iterator();
-
             while (iterator.hasNext()) {
                 PendingWindow<?> window = iterator.next().getValue();
                 NotificationRoute.BatchPolicy policy = window.route.batchPolicy();
@@ -338,7 +344,6 @@ public final class NotificationBatchBuffer {
 
                 boolean debounceElapsed = !now.isBefore(debounceDeadline);
                 boolean maxWaitElapsed = !now.isBefore(maxWaitDeadline);
-
                 if (debounceElapsed && (!maxWaitElapsed || debounceDeadline.equals(maxWaitDeadline))) {
                     iterator.remove();
                     detached.add(new DetachedWindow(window, FlushReason.WINDOW_ELAPSED));
@@ -361,8 +366,10 @@ public final class NotificationBatchBuffer {
             for (PendingWindow<?> window : pendingWindows.values()) {
                 detached.add(new DetachedWindow(window, FlushReason.FORCED));
             }
+
             pendingWindows.clear();
         }
+
         return renderDetached(detached);
     }
 
@@ -390,6 +397,7 @@ public final class NotificationBatchBuffer {
                                 .field("subjectCount", entry.window().subjectCount()));
             }
         }
+
         return ready;
     }
 
@@ -399,6 +407,7 @@ public final class NotificationBatchBuffer {
         for (PendingWindow<?> window : pendingWindows.values()) {
             snapshots.add(window.snapshot());
         }
+
         return List.copyOf(snapshots);
     }
 

@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -69,9 +70,8 @@ public final class NotificationDispatcher {
             @Override
             public String describe() {
                 String base = status.getSerializedName();
-                if (detail == null || detail.isBlank()) {
-                    return base;
-                }
+                if (detail == null || detail.isBlank()) return base;
+
                 return base + "(" + detail + ")";
             }
         }
@@ -176,10 +176,10 @@ public final class NotificationDispatcher {
                 outcomeByBus.put(NotificationBusType.SOUND, soundOutcome);
                 soundDelivered = soundOutcome.status() == Trace.OutcomeStatus.DELIVERED;
             }
+
             for (NotificationBusType busType : route.enabledBuses()) {
-                if (busType == NotificationBusType.SOUND) {
-                    continue;
-                }
+                if (busType == NotificationBusType.SOUND) continue;
+
                 outcomeByBus.put(busType, dispatchBusType(busType, snapshot, artifact, route, soundDelivered));
             }
         }
@@ -193,6 +193,7 @@ public final class NotificationDispatcher {
                 List.copyOf(outcomeByBus.values())
         );
         traceHistory.record(trace);
+
         return trace;
     }
 
@@ -208,6 +209,7 @@ public final class NotificationDispatcher {
             totalSkipped.incrementAndGet();
             return new Trace.BusOutcome(busType, Trace.OutcomeStatus.SKIPPED_NO_BUS, "unregistered");
         }
+
         return dispatchToBus(bus, artifact, route, soundDelivered);
     }
 
@@ -248,6 +250,7 @@ public final class NotificationDispatcher {
         try {
             bus.deliver(subject, effectivePayload);
             totalDelivered.incrementAndGet();
+
             return new Trace.BusOutcome(bus.type(), Trace.OutcomeStatus.DELIVERED, effectivePayload.describe());
         } catch (Exception exception) {
             totalFailed.incrementAndGet();
@@ -260,6 +263,7 @@ public final class NotificationDispatcher {
                             .field("busType", bus.type().id())
                             .field("topic", subject.topic().id())
                             .field("subject", subject.describe()));
+
             return new Trace.BusOutcome(
                     bus.type(),
                     Trace.OutcomeStatus.FAILED,
@@ -276,6 +280,7 @@ public final class NotificationDispatcher {
         if (soundDelivered && payload instanceof BusPayload.Toast(var toast) && toast.playVanillaSound()) {
             return (P) new BusPayload.Toast(toast.withVanillaSound(false));
         }
+
         return payload;
     }
 

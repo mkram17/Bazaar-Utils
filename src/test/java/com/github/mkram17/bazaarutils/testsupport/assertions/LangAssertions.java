@@ -43,17 +43,16 @@ public final class LangAssertions {
 
     public static @NotNull String enUsLang() {
         String existing = cachedRawEnUs;
-        if (existing != null) {
-            return existing;
-        }
+        if (existing != null) return existing;
+
         synchronized (LangAssertions.class) {
-            if (cachedRawEnUs != null) {
-                return cachedRawEnUs;
-            }
+            if (cachedRawEnUs != null) return cachedRawEnUs;
+
             try (InputStream stream = LangAssertions.class.getClassLoader().getResourceAsStream(EN_US_PATH)) {
                 assertNotNull(stream, EN_US_PATH + " must be on the test classpath");
                 String content = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
                 cachedRawEnUs = content;
+
                 return content;
             } catch (IOException exception) {
                 throw new UncheckedIOException("Failed to read " + EN_US_PATH, exception);
@@ -64,13 +63,11 @@ public final class LangAssertions {
     /** Parses and flattens {@code en_us.json5} via {@link NestedLangHandler#deNest(Set)}. */
     public static @NotNull Map<String, JsonElement> enUsEntries() {
         Map<String, JsonElement> existing = cachedEntries;
-        if (existing != null) {
-            return existing;
-        }
+        if (existing != null) return existing;
+
         synchronized (LangAssertions.class) {
-            if (cachedEntries != null) {
-                return cachedEntries;
-            }
+            if (cachedEntries != null) return cachedEntries;
+
             String stripped = stripJson5(enUsLang());
             JsonElement parsed = JsonParser.parseString(stripped);
             assertTrue(parsed.isJsonObject(), EN_US_PATH + " root must be a JSON object");
@@ -82,13 +79,16 @@ public final class LangAssertions {
                 if (key.contains("{") || key.contains("}")) {
                     fail("Unexpanded placeholder in flattened lang key: \"" + key + "\"");
                 }
+
                 JsonElement previous = entries.put(key, entry.getValue());
                 if (previous != null) {
                     fail("Duplicate flattened lang key in " + EN_US_PATH + ": \"" + key + "\"");
                 }
             }
+
             Map<String, JsonElement> unmodifiable = Collections.unmodifiableMap(entries);
             cachedEntries = unmodifiable;
+
             return unmodifiable;
         }
     }
@@ -97,6 +97,7 @@ public final class LangAssertions {
     public static @NotNull Set<String> extractTranslateRefs(@NotNull JsonElement element) {
         Set<String> refs = new LinkedHashSet<>();
         collectTranslateRefs(element, refs);
+
         return refs;
     }
 
@@ -107,6 +108,7 @@ public final class LangAssertions {
             if (translate instanceof JsonPrimitive primitive && primitive.isString()) {
                 refs.add(primitive.getAsString());
             }
+
             for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
                 collectTranslateRefs(entry.getValue(), refs);
             }
@@ -133,9 +135,11 @@ public final class LangAssertions {
                     i += 2;
                     continue;
                 }
+
                 if (c == quote) {
                     inString = false;
                 }
+
                 i++;
             } else if (c == '"' || c == '\'') {
                 inString = true;
@@ -152,9 +156,11 @@ public final class LangAssertions {
                 while (i + 1 < length && !(source.charAt(i) == '*' && source.charAt(i + 1) == '/')) {
                     i++;
                 }
+
                 if (i + 1 >= length) {
                     throw new IllegalArgumentException("Unterminated block comment in " + EN_US_PATH);
                 }
+
                 i += 2;
             } else {
                 withoutComments.append(c);
@@ -175,6 +181,7 @@ public final class LangAssertions {
                     i++;
                     continue;
                 }
+
                 if (c == quote) {
                     inString = false;
                 }
@@ -187,14 +194,15 @@ public final class LangAssertions {
                 while (j < n && Character.isWhitespace(withoutComments.charAt(j))) {
                     j++;
                 }
-                if (j < n && (withoutComments.charAt(j) == '}' || withoutComments.charAt(j) == ']')) {
-                    continue;
-                }
+
+                if (j < n && (withoutComments.charAt(j) == '}' || withoutComments.charAt(j) == ']')) continue;
+
                 cleaned.append(c);
             } else {
                 cleaned.append(c);
             }
         }
+
         return cleaned.toString();
     }
 

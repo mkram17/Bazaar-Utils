@@ -3,11 +3,11 @@ package com.github.mkram17.bazaarutils.processor;
 import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
 
-import javax.annotation.processing.Processor;
-import javax.tools.JavaFileObject;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import javax.annotation.processing.Processor;
+import javax.tools.JavaFileObject;
 
 import static com.google.testing.compile.Compiler.javac;
 
@@ -18,6 +18,7 @@ public final class ProcessorTestStubs {
     public static Compilation compileWith(Processor processor, List<JavaFileObject> baseStubs, JavaFileObject... extra) {
         List<JavaFileObject> sources = new ArrayList<>(baseStubs);
         sources.addAll(List.of(extra));
+
         return javac().withProcessors(processor).compile(sources);
     }
 

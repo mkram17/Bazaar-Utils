@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import com.google.common.collect.ComparisonChain;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
@@ -94,13 +95,17 @@ public final class OrdersPageGrid {
         int sellCount = 0;
         for (Order order : activeOrders) {
             if (!isLayoutAnchored(order) || order.id().equals(target.id())) continue;
-            if (order.isSellOffer()) sellCount++;
+            if (order.isSellOffer()) {
+                sellCount++;
+            }
+
             if (order.side() == target.side() && BY_DISPLAY_ORDER.compare(order, target) < 0) {
                 sameSideAhead++;
             }
         }
 
         int sideOffset = target.isBuyOrder() ? sellRowsFor(sellCount) * COLS : 0;
+
         return sideOffset + sameSideAhead;
     }
 
@@ -136,8 +141,10 @@ public final class OrdersPageGrid {
         if (logicalPos < 0) {
             throw new IllegalArgumentException("logicalPos must be >= 0: " + logicalPos);
         }
+
         int row = FIRST_ROW + (logicalPos / COLS);
         int col = FIRST_COL + (logicalPos % COLS);
+
         return row * ROW_STRIDE + col;
     }
 
@@ -153,28 +160,35 @@ public final class OrdersPageGrid {
 
         for (Order order : orders) {
             if (!isLayoutAnchored(order)) continue;
-            if (order.isSellOffer()) sells.add(order);
-            else buys.add(order);
+            if (order.isSellOffer()) {
+                sells.add(order);
+            }
+            else {
+                buys.add(order);
+            }
         }
 
         sells.sort(BY_DISPLAY_ORDER);
         buys.sort(BY_DISPLAY_ORDER);
 
-        int sellCapacity = MAX_SIDE_CAPACITY;
         int buyOffset = sellRowsFor(sells.size()) * COLS;
 
         Map<UUID, OrderSlotPosition> computedById = HashMap.newHashMap(sells.size() + buys.size());
         for (int i = 0; i < sells.size(); i++) {
-            OrderSlotPosition pos = i < sellCapacity
+            OrderSlotPosition pos = i < MAX_SIDE_CAPACITY
                     ? new OrderSlotPosition.OnScreen(toScreenSlot(i))
                     : new OrderSlotPosition.OffScreen(i);
+
             computedById.put(sells.get(i).id(), pos);
         }
+
         for (int i = 0; i < buys.size(); i++) {
             int logical = buyOffset + i;
+
             OrderSlotPosition pos = logical < SCREEN_CAPACITY
                     ? new OrderSlotPosition.OnScreen(toScreenSlot(logical))
                     : new OrderSlotPosition.OffScreen(logical);
+
             computedById.put(buys.get(i).id(), pos);
         }
 
@@ -183,13 +197,14 @@ public final class OrdersPageGrid {
         for (Order order : orders) {
             if (order.isTerminal()) {
                 result.add(order);
+
                 continue;
             }
 
             OrderSlotPosition computed = computedById.getOrDefault(order.id(), OrderSlotPosition.Unknown.INSTANCE);
-
             if (!computed.equals(order.slotPosition())) {
                 movedCount++;
+
                 LOG.debug("reindex {} {} @{} filled={} {} → {}",
                         order.productId(), order.side(), order.price(),
                         order.isFilled(), order.slotPosition(), computed);
@@ -221,7 +236,10 @@ public final class OrdersPageGrid {
             int slot = slotOpt.getAsInt();
             Order previous = map.put(slot, order);
             if (previous != null) {
-                if (collisions == null) collisions = new ArrayList<>();
+                if (collisions == null) {
+                    collisions = new ArrayList<>();
+                }
+
                 collisions.add(new SlotCollision(slot, previous, order));
             }
         }
@@ -256,8 +274,13 @@ public final class OrdersPageGrid {
      * </ol>
      */
     public static OrderSlotPosition computeScreenSlot(
-            String productId, TransactionType transaction, PriceInfo price,
-            long placedAt, boolean filled, List<Order> activeOthers) {
+            String productId,
+            TransactionType transaction,
+            PriceInfo price,
+            long placedAt,
+            boolean filled,
+            List<Order> activeOthers
+    ) {
         if (price instanceof PriceInfo.Unknown) return OrderSlotPosition.Unknown.INSTANCE;
 
         double pricePerItem = price.pricePerItem();
@@ -292,23 +315,26 @@ public final class OrdersPageGrid {
                             side,
                             order.productId(), order.pricePerItem(), order.isFilled(),
                             productId, pricePerItem, filled);
+
                     return keyCmp < 0 || (keyCmp == 0 && order.placedAt() < placedAt);
                 })
                 .count();
 
         int logicalPos = sideOffset + intraSideAhead;
-
-        if (logicalPos >= sideCapacity) {
-            return new OrderSlotPosition.OffScreen(logicalPos);
-        }
+        if (logicalPos >= sideCapacity) return new OrderSlotPosition.OffScreen(logicalPos);
 
         return new OrderSlotPosition.OnScreen(toScreenSlot(logicalPos));
     }
 
     private static int compareDisplayKey(
             TransactionType.Side side,
-            String productA, double priceA, boolean filledA,
-            String productB, double priceB, boolean filledB) {
+            String productA,
+            double priceA,
+            boolean filledA,
+            String productB,
+            double priceB,
+            boolean filledB
+    ) {
         int byProduct = productA.compareTo(productB);
         if (byProduct != 0) return byProduct;
 
@@ -364,25 +390,6 @@ public final class OrdersPageGrid {
             };
         }
 
-        static <T> RenderScope of(
-                TransactionType.Side side,
-                boolean reliable,
-                Collection<T> visible,
-                int otherSideCount,
-                Function<T, @Nullable UpTo> boundaryOf) {
-            if (!reliable) return None.INSTANCE;
-            if (visible.isEmpty() || isSideExhaustive(side, visible.size(), otherSideCount)) {
-                return Full.INSTANCE;
-            }
-
-            return visible.stream()
-                    .map(boundaryOf)
-                    .filter(Objects::nonNull)
-                    .max(Comparator.naturalOrder())
-                    .<RenderScope>map(upTo -> upTo)
-                    .orElse(None.INSTANCE);
-        }
-
         static RenderScope of(
                 TransactionType.Side side,
                 boolean reliable,
@@ -392,6 +399,23 @@ public final class OrdersPageGrid {
                     order -> isLayoutAnchored(order)
                             ? new UpTo(side, order.productId(), order.pricePerItem(), order.isFilled())
                             : null);
+        }
+
+        static <T> RenderScope of(
+                TransactionType.Side side,
+                boolean reliable,
+                Collection<T> visible,
+                int otherSideCount,
+                Function<T, @Nullable UpTo> boundaryOf) {
+            if (!reliable) return None.INSTANCE;
+            if (visible.isEmpty() || isSideExhaustive(side, visible.size(), otherSideCount)) return Full.INSTANCE;
+
+            return visible.stream()
+                    .map(boundaryOf)
+                    .filter(Objects::nonNull)
+                    .max(Comparator.naturalOrder())
+                    .<RenderScope>map(upTo -> upTo)
+                    .orElse(None.INSTANCE);
         }
 
         record None() implements RenderScope {

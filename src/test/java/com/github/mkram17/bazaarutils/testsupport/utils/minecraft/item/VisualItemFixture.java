@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item;
 
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
+
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
 import net.minecraft.core.component.DataComponentPatch;
@@ -60,6 +61,7 @@ public final class VisualItemFixture implements AutoCloseable, BeforeEachCallbac
     @SuppressWarnings("unchecked")
     public void start() {
         if (visualItemMock != null) return;
+
         clear();
         MockedStatic<VisualItemAccessorKt> mock = Mockito.mockStatic(
                 VisualItemAccessorKt.class,
@@ -79,6 +81,7 @@ public final class VisualItemFixture implements AutoCloseable, BeforeEachCallbac
                         } else {
                             visualByOriginal.put(original, visual);
                         }
+
                         return null;
                     });
             mock.when(() -> VisualItemAccessorKt.replaceVisually(any(ItemStack.class), any(Function1.class)))
@@ -86,11 +89,15 @@ public final class VisualItemFixture implements AutoCloseable, BeforeEachCallbac
                         ItemStack original = invocation.getArgument(0, ItemStack.class);
                         Function1<ItemBuilder, Unit> init = invocation.getArgument(1, Function1.class);
                         recordBuilderReplacement(original, init);
+
                         return null;
                     });
         } catch (Throwable failure) {
             this.visualItemMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -101,6 +108,7 @@ public final class VisualItemFixture implements AutoCloseable, BeforeEachCallbac
         } else {
             visualByOriginal.put(original, visual);
         }
+
         return this;
     }
 
@@ -191,6 +199,7 @@ public final class VisualItemFixture implements AutoCloseable, BeforeEachCallbac
         try {
             Field field = owner.getDeclaredField(name);
             field.setAccessible(true);
+
             return field;
         } catch (NoSuchFieldException exception) {
             throw new IllegalStateException("Missing field " + owner.getSimpleName() + "." + name, exception);

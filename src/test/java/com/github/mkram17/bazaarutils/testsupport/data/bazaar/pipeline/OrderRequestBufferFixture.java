@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.testsupport.data.stored.InMemoryOrderStore;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -98,7 +99,10 @@ public final class OrderRequestBufferFixture implements AutoCloseable, BeforeEac
                     .thenAnswer(AdditionalAnswers.answer(this::abortByType));
         } catch (Throwable failure) {
             this.orderRequestApiMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -145,6 +149,7 @@ public final class OrderRequestBufferFixture implements AutoCloseable, BeforeEac
                         .isEmpty()) {
             return false;
         }
+
         return buffer.submit(key, request);
     }
 

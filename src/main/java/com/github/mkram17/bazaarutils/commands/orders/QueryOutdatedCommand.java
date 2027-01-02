@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import lombok.Getter;
@@ -41,7 +42,6 @@ public final class QueryOutdatedCommand implements OrdersCommands.Child {
         if (key == null) return 0;
 
         var storage = UserOrdersStorage.orders(key);
-
         if (storage.isEmpty()) {
             PlayerChat.info("No orders loaded for the active profile.");
 

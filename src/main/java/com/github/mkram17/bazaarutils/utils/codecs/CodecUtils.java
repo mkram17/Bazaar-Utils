@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.codecs;
 
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
+
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
 import com.mojang.datafixers.util.Either;
@@ -92,6 +93,7 @@ public final class CodecUtils {
         for (E constant : enumClass.getEnumConstants()) {
             builder.put(constant.name(), constant);
         }
+
         ImmutableMap<String, E> byName = builder.buildOrThrow();
 
         return Codec.STRING.comapFlatMap(
@@ -117,6 +119,7 @@ public final class CodecUtils {
         for (E constant : constants) {
             builder.put(constant.getSerializedName().toLowerCase(Locale.ROOT), constant);
         }
+
         ImmutableMap<String, E> byNormalizedName;
         try {
             byNormalizedName = builder.buildOrThrow();
@@ -127,6 +130,7 @@ public final class CodecUtils {
                             + ": " + exception.getMessage(),
                     exception);
         }
+
         return new StringRepresentable.EnumCodec<>(
                 constants,
                 raw -> raw == null ? null : byNormalizedName.get(raw.toLowerCase(Locale.ROOT))

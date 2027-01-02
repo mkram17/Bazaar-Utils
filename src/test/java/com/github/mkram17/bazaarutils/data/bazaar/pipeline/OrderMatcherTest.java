@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPositio
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -250,15 +251,25 @@ class OrderMatcherTest {
         }
 
         static FillCase matched(
-                String label, List<Order> storage, String productId, TransactionType tx,
-                int volume, OrderAttribution attribution, UUID expectedOrderId, int expectedCount
+                String label,
+                List<Order> storage,
+                String productId,
+                TransactionType tx,
+                int volume,
+                OrderAttribution attribution,
+                UUID expectedOrderId,
+                int expectedCount
         ) {
             return new FillCase(label, storage, productId, tx, volume, attribution, expectedOrderId, expectedCount);
         }
 
         static FillCase noMatch(
-                String label, List<Order> storage, String productId, TransactionType tx,
-                int volume, OrderAttribution attribution
+                String label,
+                List<Order> storage,
+                String productId,
+                TransactionType tx,
+                int volume,
+                OrderAttribution attribution
         ) {
             return new FillCase(label, storage, productId, tx, volume, attribution, null, 0);
         }

@@ -15,15 +15,16 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
-import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -141,16 +142,23 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
                         || downloadUrlElement == null || !downloadUrlElement.isJsonPrimitive()) {
                     throw new IOException("GitHub API response missing expected 'sha' or 'download_url' fields");
                 }
+
                 String latestSha = shaElement.getAsString();
                 String downloadUrl = downloadUrlElement.getAsString();
 
                 if (!latestSha.equals(currentSha)) {
-                    if (manual) PlayerChat.info("New resources found, downloading...");
+                    if (manual) {
+                        PlayerChat.info("New resources found, downloading...");
+                    }
+
                     LOG.info("Resource update available — downloading (sha={})", latestSha);
 
                     downloadAndReplace(downloadUrl, latestSha, manual);
                 } else {
-                    if (manual) PlayerChat.info("Resources are already up-to-date.");
+                    if (manual) {
+                        PlayerChat.info("Resources are already up-to-date.");
+                    }
+
                     LOG.debug("Resources up to date (sha={})", latestSha);
                 }
             } catch (InterruptedException interrupted) {
@@ -213,7 +221,10 @@ public final class BazaarConversionsUpdater implements OnModuleInit {
             scheduleMetadataSave(latestSha);
             BazaarConversions.load(parsed);
 
-            if (manual) PlayerChat.info("Successfully updated Bazaar resources!");
+            if (manual) {
+                PlayerChat.info("Successfully updated Bazaar resources!");
+            }
+
             LOG.info("Resources updated successfully — sha={}", latestSha);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();

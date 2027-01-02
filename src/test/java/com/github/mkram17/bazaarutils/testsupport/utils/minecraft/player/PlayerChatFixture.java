@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.NotNull;
@@ -59,6 +60,7 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
 
     public void start() {
         if (chatMock != null) return;
+
         clear();
         MockedStatic<PlayerChat> mock = Mockito.mockStatic(
                 PlayerChat.class,
@@ -68,7 +70,10 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
             wireRecordingAnswers(mock);
         } catch (Throwable failure) {
             this.chatMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -142,6 +147,7 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
         if (chatMock == null) {
             throw new IllegalStateException("PlayerChatFixture is not started");
         }
+
         return chatMock;
     }
 
@@ -171,22 +177,26 @@ public final class PlayerChatFixture implements AutoCloseable, BeforeEachCallbac
         mock.when(() -> PlayerChat.info(anyString())).thenAnswer(invocation -> {
             String message = invocation.getArgument(0, String.class);
             infoMessages.add(new InfoCall(message, null));
+
             return null;
         });
         mock.when(() -> PlayerChat.info(any(Component.class))).thenAnswer(invocation -> {
             Component component = invocation.getArgument(0, Component.class);
             infoMessages.add(new InfoCall(component.getString(), component));
+
             return null;
         });
 
         mock.when(() -> PlayerChat.warn(anyString())).thenAnswer(invocation -> {
             String message = invocation.getArgument(0, String.class);
             warnMessages.add(new WarnCall(message, null));
+
             return null;
         });
         mock.when(() -> PlayerChat.warn(any(Component.class))).thenAnswer(invocation -> {
             Component component = invocation.getArgument(0, Component.class);
             warnMessages.add(new WarnCall(component.getString(), component));
+
             return null;
         });
 

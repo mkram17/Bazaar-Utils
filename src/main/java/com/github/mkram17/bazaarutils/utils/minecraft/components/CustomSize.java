@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.components;
 
 import com.github.mkram17.bazaarutils.utils.NumberScale;
+
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -35,7 +36,9 @@ public record CustomSize(String display) {
 
     public static @Nullable String resolve(ItemStack stack, @Nullable String fallback) {
         ItemStack effective = VisualItemAccessorKt.getVisualItem(stack);
-        if (effective == null) effective = stack;
+        if (effective == null) {
+            effective = stack;
+        }
 
         CustomSize size = effective.get(CustomDataComponents.CUSTOM_SIZE);
 

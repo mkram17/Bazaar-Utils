@@ -1,11 +1,11 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.components;
 
+import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
-import com.github.mkram17.bazaarutils.data.TaxAPI;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
@@ -14,6 +14,7 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 
@@ -84,9 +85,7 @@ public final class InstantSellParser {
         List<Component> lines = LoreParser.lines(sellInstantlyItem.itemStack());
 
         String product = lines.isEmpty() ? null : Util.stripFormatCodes(lines.getFirst().getString()).trim();
-        if (product == null || product.isEmpty()) {
-            return Optional.empty();
-        }
+        if (product == null || product.isEmpty()) return Optional.empty();
 
         String amountStr = null;
         String priceStr = null;
@@ -103,7 +102,7 @@ public final class InstantSellParser {
                 break;
             }
 
-            if (!noInventory && (matcher = INVENTORY_PATTERN.matcher(plain)).find()) {
+            if ((matcher = INVENTORY_PATTERN.matcher(plain)).find()) {
                 noInventory = matcher.group("inv").trim().startsWith("None");
                 if (noInventory) break;
             } else if (amountStr == null && (matcher = AMOUNT_PATTERN.matcher(plain)).find()) {
@@ -155,7 +154,6 @@ public final class InstantSellParser {
             double pricePerUnit = PriceInfo.truncateNum(totalPrice / volume);
 
             Optional<OrderInfo> result = OrderInfo.of(product, TransactionType.Side.BUY, pricePerUnit, volume, false);
-
             if (result.isEmpty()) {
                 BazaarConversions.reportUnresolvedProduct(LOG, product);
 

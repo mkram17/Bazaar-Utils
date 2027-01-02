@@ -1,11 +1,18 @@
 package com.github.mkram17.bazaarutils.processor.compat;
 
 import com.github.mkram17.bazaarutils.processor.common.AptUtils;
+
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
+import java.io.Writer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.Filer;
 import javax.annotation.processing.Messager;
@@ -28,13 +35,6 @@ import javax.tools.FileObject;
 import javax.tools.JavaFileObject;
 import javax.tools.StandardLocation;
 
-import java.io.IOException;
-import java.io.Writer;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
-
 /**
  * Validates {@code @CompatProvider} declarations (including compile-time {@link VersionPredicate}
  * parsing) and emits per-provider {@code CompatEntry} classes across rounds, writing the merged
@@ -49,16 +49,21 @@ public final class CompatProviderProcessor extends AbstractProcessor {
     private static final String COMPAT_PREDICATES_CLASS = "com.github.mkram17.bazaarutils.core.compat.CompatVersionPredicates";
     private static final String COMPAT_SERVICE_FILE = "META-INF/services/" + COMPAT_ENTRY_INTERFACE;
 
-    @SuppressWarnings("NotNullFieldNotInitialized")
-    private Elements elements;
-    @SuppressWarnings("NotNullFieldNotInitialized")
-    private Types types;
-    @SuppressWarnings("NotNullFieldNotInitialized")
-    private Filer filer;
-    @SuppressWarnings("NotNullFieldNotInitialized")
-    private Messager messager;
     private final Set<String> generatedEntryFqcns = new TreeSet<>();
     private final List<Element> originatingElements = new ArrayList<>();
+
+    @SuppressWarnings("NotNullFieldNotInitialized")
+    private Elements elements;
+
+    @SuppressWarnings("NotNullFieldNotInitialized")
+    private Types types;
+
+    @SuppressWarnings("NotNullFieldNotInitialized")
+    private Filer filer;
+
+    @SuppressWarnings("NotNullFieldNotInitialized")
+    private Messager messager;
+
     private boolean hasErrors;
 
     @Override
@@ -83,16 +88,13 @@ public final class CompatProviderProcessor extends AbstractProcessor {
         }
 
         TypeElement compatAnnType = elements.getTypeElement(COMPAT_ANNOTATION);
-        if (compatAnnType == null) {
-            return false;
-        }
+        if (compatAnnType == null) return false;
 
         Set<? extends Element> annotatedCompat = roundEnv.getElementsAnnotatedWith(compatAnnType);
-        if (annotatedCompat.isEmpty()) {
-            return false;
-        }
+        if (annotatedCompat.isEmpty()) return false;
 
         processCompatProviders(annotatedCompat);
+
         return false;
     }
 
@@ -118,9 +120,7 @@ public final class CompatProviderProcessor extends AbstractProcessor {
     }
 
     private void emitServiceFileIfReady() {
-        if (hasErrors || generatedEntryFqcns.isEmpty()) {
-            return;
-        }
+        if (hasErrors || generatedEntryFqcns.isEmpty()) return;
 
         try {
             FileObject serviceFile = filer.createResource(

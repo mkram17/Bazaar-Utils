@@ -1,9 +1,8 @@
 package com.github.mkram17.bazaarutils.config.features.gui;
 
-import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
+import com.github.mkram17.bazaarutils.config.util.api.conditions.AdvancedConfigurationMode;
 import com.github.mkram17.bazaarutils.data.stored.BookmarksStorage;
-import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.BookmarkUtil;
 import com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.amount.BuyOrderAmountHelper;
 import com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.amount.InstantBuyAmountHelper;
 import com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.amount.SellOfferAmountHelper;
@@ -12,12 +11,18 @@ import com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.price.Fli
 import com.github.mkram17.bazaarutils.features.gui.buttons.inputhelper.price.SellOfferPriceHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.SignInputHelper;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
-import com.teamresourceful.resourcefulconfig.api.annotations.*;
+
+import com.teamresourceful.resourcefulconfig.api.annotations.Category;
+import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigButton;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigInfo;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
+import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -119,7 +124,8 @@ public final class ButtonsConfig {
                 value = "bazaarutils.config.buttons.helpers.buy.separator.label",
                 description = "bazaarutils.config.buttons.helpers.buy.separator.hint"
         )
-        public static final List<InstantBuyAmountHelper> HELPERS_INSTANT_BUY_AMOUNT_BUTTONS = new ArrayList<>(List.of(new InstantBuyAmountHelper(17)));
+        public static final List<InstantBuyAmountHelper> HELPERS_INSTANT_BUY_AMOUNT_BUTTONS =
+                new ArrayList<>(List.of(new InstantBuyAmountHelper(17)));
 
         @ConfigEntry(
                 id = "buy_order_amount",
@@ -131,7 +137,8 @@ public final class ButtonsConfig {
                 id = "buy_order_price",
                 translation = "bazaarutils.config.buttons.helpers.buy.buy_order_price.label"
         )
-        public static final List<BuyOrderPriceHelper> HELPERS_BUY_ORDER_PRICE_BUTTONS = new ArrayList<>(List.of(new BuyOrderPriceHelper(17, PricingPosition.COMPETITIVE)));
+        public static final List<BuyOrderPriceHelper> HELPERS_BUY_ORDER_PRICE_BUTTONS =
+                new ArrayList<>(List.of(new BuyOrderPriceHelper(17, PricingPosition.COMPETITIVE)));
 
         @ConfigEntry(
                 id = "flip_order_price",
@@ -141,19 +148,22 @@ public final class ButtonsConfig {
                 value = "bazaarutils.config.buttons.helpers.sell.separator.label",
                 description = "bazaarutils.config.buttons.helpers.sell.separator.hint"
         )
-        public static final List<FlipOrderPriceHelper> HELPERS_FLIP_ORDER_PRICE_BUTTONS = new ArrayList<>(List.of(new FlipOrderPriceHelper(17, PricingPosition.COMPETITIVE)));
+        public static final List<FlipOrderPriceHelper> HELPERS_FLIP_ORDER_PRICE_BUTTONS =
+                new ArrayList<>(List.of(new FlipOrderPriceHelper(17, PricingPosition.COMPETITIVE)));
 
         @ConfigEntry(
                 id = "sell_offer_amount",
                 translation = "bazaarutils.config.buttons.helpers.sell.sell_offer_amount.label"
         )
-        public static final List<SellOfferAmountHelper> HELPERS_SELL_OFFER_AMOUNT_BUTTONS = new ArrayList<>(List.of(new SellOfferAmountHelper(17)));
+        public static final List<SellOfferAmountHelper> HELPERS_SELL_OFFER_AMOUNT_BUTTONS =
+                new ArrayList<>(List.of(new SellOfferAmountHelper(17)));
 
         @ConfigEntry(
                 id = "sell_offer_price",
                 translation = "bazaarutils.config.buttons.helpers.sell.sell_offer_price.label"
         )
-        public static final List<SellOfferPriceHelper> HELPERS_SELL_OFFER_PRICE_BUTTONS = new ArrayList<>(List.of(new SellOfferPriceHelper(17, PricingPosition.COMPETITIVE)));
+        public static final List<SellOfferPriceHelper> HELPERS_SELL_OFFER_PRICE_BUTTONS =
+                new ArrayList<>(List.of(new SellOfferPriceHelper(17, PricingPosition.COMPETITIVE)));
 
         public static List<SignInputHelper.TransactionAmount> amountHelpers() {
             return Stream.of(HELPERS_INSTANT_BUY_AMOUNT_BUTTONS, HELPERS_BUY_ORDER_AMOUNT_BUTTONS, HELPERS_SELL_OFFER_AMOUNT_BUTTONS)

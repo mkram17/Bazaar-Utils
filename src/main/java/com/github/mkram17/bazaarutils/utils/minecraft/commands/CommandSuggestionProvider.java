@@ -24,7 +24,6 @@ public interface CommandSuggestionProvider extends SuggestionProvider<FabricClie
 
     default String normalizedRemaining(SuggestionsBuilder builder) {
         String remaining = builder.getRemaining();
-
         if (remaining.startsWith("\"")) {
             remaining = remaining.substring(1);
         }

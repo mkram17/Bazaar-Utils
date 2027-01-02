@@ -1,10 +1,11 @@
 package com.github.mkram17.bazaarutils.commands.debug.developer;
 
-import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.data.TaxAPI;
+import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.logging.DefaultBazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
@@ -38,6 +39,7 @@ class DevEntryArgumentTest {
         if (PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.get()) {
             PlayerChat.DISABLE_ERRORS_NOTIFICATIONS.toggle();
         }
+
         TaxAPI.QUAD_TAXES_OVERRIDE.reset();
         DefaultBazaarUtilsLogger.PROMOTED_LEVELS.reset();
     }
@@ -91,13 +93,13 @@ class DevEntryArgumentTest {
         }
 
         @ParameterizedTest(name = "stripQuotes({0}) -> {1}")
-        @DisplayName("removes only matched outer double quotes")
         @CsvSource(delimiter = '|', value = {
                 "\"hello\" | hello",
                 "\"\"      | ''",
                 "\"unclosed | \"unclosed",
                 "plain     | plain"
         })
+        @DisplayName("removes only matched outer double quotes")
         void stripsOnlyMatchedOuterQuotes(String input, String expected) {
             assertEquals(expected, DevEntryArgument.stripQuotes(input));
         }

@@ -46,16 +46,14 @@ public enum SlotZone {
         if (containerSlot >= 9 && containerSlot <= 35) return PLAYER_MAIN;
         if (containerSlot >= 36 && containerSlot <= 39) return PLAYER_ARMOR;
         if (containerSlot == Inventory.SLOT_OFFHAND) return PLAYER_OFFHAND;
+
         return BORDER;
     }
 
     public static SlotZone of(@Nullable Slot slot, int slotId) {
-        if (slot == null) {
-            return slotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE ? OUTSIDE : BORDER;
-        }
-        if (!(slot.container instanceof Inventory)) {
-            return TOP_CONTAINER;
-        }
+        if (slot == null) return slotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE ? OUTSIDE : BORDER;
+        if (!(slot.container instanceof Inventory)) return TOP_CONTAINER;
+
         return ofPlayerInventoryIndex(slot.getContainerSlot());
     }
 }

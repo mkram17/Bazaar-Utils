@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Describable;
+
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
@@ -76,9 +77,7 @@ public final class FabricEnvironment {
         Optional<String> relativeToGameDir = getGameDir()
                 .filter(normalized::startsWith)
                 .map(dir -> "<gameDir>/" + dir.relativize(normalized).toString().replace('\\', '/'));
-        if (relativeToGameDir.isPresent()) {
-            return relativeToGameDir.get();
-        }
+        if (relativeToGameDir.isPresent()) return relativeToGameDir.get();
 
         String userHome = System.getProperty("user.home");
         if (userHome != null && !userHome.isBlank()) {

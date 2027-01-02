@@ -69,7 +69,6 @@ public final class ResolvedStringOptionWidget extends StringOptionWidget impleme
     public void updateIfFocused() {
         if (!isFocused()) {
             String rawId = getter.get();
-
             if (!Objects.equals(rawId, lastResolvedId)) {
                 lastResolvedId = rawId;
                 lastDisplayValue = (rawId == null || rawId.isBlank()) ? "" : displayFormatter.apply(rawId);

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.core;
 
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
+
 import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;

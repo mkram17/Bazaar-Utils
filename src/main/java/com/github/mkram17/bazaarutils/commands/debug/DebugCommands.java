@@ -1,5 +1,6 @@
 package com.github.mkram17.bazaarutils.commands.debug;
 
+import com.github.mkram17.bazaarutils.commands.RootCommand;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
@@ -11,7 +12,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IdentifierArgument;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IterableSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
-import com.github.mkram17.bazaarutils.commands.RootCommand;
+
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -60,6 +61,7 @@ public final class DebugCommands implements RootCommand.Child {
                     .toList();
 
             debugDumps.send(DiagnosticKey.BUNDLE, DebugDocument.bundle("Bazaar Utils - Debug Bundle", bundled));
+
             return 1;
         });
 
@@ -67,10 +69,12 @@ public final class DebugCommands implements RootCommand.Child {
         base.then(ClientCommands.argument("target", TargetArgument.of(debugDumps))
                 .executes(context -> {
                     Target target = TargetArgument.get(context, "target");
+
                     switch (target) {
                         case Target.Entry(var entry) -> debugDumps.sendTopic(entry.topic());
                         case Target.Group(var group) -> debugDumps.sendGroup(group.id());
                     }
+
                     return 1;
                 })
                 .then(ClientCommands.argument("screenId", StringArgumentType.word())
@@ -80,17 +84,21 @@ public final class DebugCommands implements RootCommand.Child {
                                     && entry instanceof DebugDumpEntry.KeyedScreen<?> keyed) {
                                 return suggestScreenIds(keyed, context, builder);
                             }
+
                             return builder.buildFuture();
                         })
                         .executes(context -> {
                             Target target = TargetArgument.get(context, "target");
-                            String screenId = StringArgumentType.getString(context, "screenId");
                             if (target instanceof Target.Entry(var entry)
                                     && entry instanceof DebugDumpEntry.KeyedScreen<?> keyed) {
+                                String screenId = StringArgumentType.getString(context, "screenId");
                                 debugDumps.sendScreenId(keyed, screenId);
+
                                 return 1;
                             }
+
                             PlayerChat.warn("Debug topic '" + target.key().id() + "' does not accept a screen ID.");
+
                             return 0;
                         })));
 
@@ -103,11 +111,13 @@ public final class DebugCommands implements RootCommand.Child {
             SuggestionsBuilder builder
     ) {
         long nowMs = System.currentTimeMillis();
+
         return IterableSuggestionProvider.of(
                 keyed.history()::snapshot,
                 keyed.history()::keyOf,
                 snapshot -> {
                     String tooltip = snapshot.suggestionSummary() + " · " + TimeUtil.formatAge(nowMs, snapshot.capturedAtMs());
+
                     return () -> tooltip;
                 }
         ).getSuggestions(context, builder);
@@ -120,6 +130,7 @@ public final class DebugCommands implements RootCommand.Child {
                             debugDumps::copyCapturedDump,
                             () -> PlayerChat.warn("No captured dumps available yet.")
                     );
+
                     return 1;
                 })
                 .then(ClientCommands.argument("id", StringArgumentType.word())
@@ -131,10 +142,12 @@ public final class DebugCommands implements RootCommand.Child {
                         ))
                         .executes(context -> {
                             String id = StringArgumentType.getString(context, "id");
+
                             debugDumps.findCapturedDump(id).ifPresentOrElse(
                                     debugDumps::copyCapturedDump,
                                     () -> PlayerChat.warn("Captured dump '" + id + "' was not found.")
                             );
+
                             return 1;
                         }));
     }
@@ -167,13 +180,13 @@ public final class DebugCommands implements RootCommand.Child {
 
             @Override
             public String tooltip() {
-                if (group.bundledEntries().isEmpty()) {
-                    return group.displayTitle() + " (no bundled topics)";
-                }
+                if (group.bundledEntries().isEmpty()) return group.displayTitle() + " (no bundled topics)";
+
                 String bundledLeaves = group.bundledEntries().stream()
                         .map(DebugDumpEntry::topic)
                         .map(DebugDumpTopic::leaf)
                         .collect(Collectors.joining(", "));
+
                 return group.displayTitle() + " (" + bundledLeaves + ")";
             }
         }
@@ -234,13 +247,17 @@ public final class DebugCommands implements RootCommand.Child {
 
         private static List<Target> buildAllTargets(DebugDumps debugDumps) {
             List<Target> targets = new ArrayList<>();
+
             for (DebugDumps.DebugGroup group : debugDumps.groups()) {
                 targets.add(new Target.Group(group));
             }
+
             for (DebugDumpEntry entry : debugDumps.all()) {
                 targets.add(new Target.Entry(entry));
             }
+
             targets.sort(Comparator.comparing(target -> target.key().id().toString()));
+
             return List.copyOf(targets);
         }
     }

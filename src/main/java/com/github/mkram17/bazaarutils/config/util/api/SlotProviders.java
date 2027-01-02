@@ -2,15 +2,20 @@ package com.github.mkram17.bazaarutils.config.util.api;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemButton;
+
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Unit;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.util.Unit;
 import net.minecraft.world.item.component.TooltipDisplay;
-import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 import org.jspecify.annotations.NullMarked;
+import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 @NullMarked
@@ -53,17 +58,16 @@ public final class SlotProviders {
         return REGISTRY.getOrDefault(key, (slotIndex, selectedSlotIndex) -> ItemStack.EMPTY);
     }
 
-
     public static StackBuilder stack(Item item) {
         return new StackBuilder(item, 1, null);
     }
 
-    public static StackBuilder stack(Item item, int count) {
-        return new StackBuilder(item, count, null);
-    }
-
     public static StackBuilder stack(ItemStack source) {
         return new StackBuilder(null, 1, source);
+    }
+
+    public static StackBuilder stack(Item item, int count) {
+        return new StackBuilder(item, count, null);
     }
 
     public static final class StackBuilder {
@@ -99,15 +103,27 @@ public final class SlotProviders {
             Item resolvedItem = source != null ? source.getItem() : item;
 
             return ItemBuilder.Companion.invoke(resolvedItem, builder -> {
-                if (source != null) builder.applyFrom(source);
+                if (source != null) {
+                    builder.applyFrom(source);
+                }
 
                 builder.setCount(count);
 
-                if (name != null) builder.name(name);
-                if (locked) builder.set(CustomDataComponents.SLOT_SELECTOR_LOCKED, Unit.INSTANCE);
+                if (name != null) {
+                    builder.name(name);
+                }
+
+                if (locked) {
+                    builder.set(CustomDataComponents.SLOT_SELECTOR_LOCKED, Unit.INSTANCE);
+                }
+
                 if (hideTooltip) {
                     TooltipDisplay existing = source != null ? source.get(DataComponents.TOOLTIP_DISPLAY) : null;
-                    builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, existing != null ? existing.hiddenComponents() : new LinkedHashSet<>()));
+                    builder.set(
+                            DataComponents.TOOLTIP_DISPLAY,
+                            new TooltipDisplay(
+                                    true,
+                                    existing != null ? existing.hiddenComponents() : new LinkedHashSet<>()));
                 }
 
                 return kotlin.Unit.INSTANCE;

@@ -25,6 +25,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.sign.SignManager;
+
 import lombok.Getter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -167,9 +168,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
         }
 
         public Optional<ResolvedInput> get() {
-            if (stamp != UNSET && generation.isCurrent(stamp)) {
-                return cached;
-            }
+            if (stamp != UNSET && generation.isCurrent(stamp)) return cached;
 
             Object nextStamp = generation.capture();
             Optional<ResolvedInput> value = resolveInput(state);
@@ -284,10 +283,8 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
             Optional<ItemInfo> inputSign = layout.resolveSignTrigger(context);
             if (inputSign.isEmpty()) return Optional.empty();
 
-            Optional<ProductInfo> productInfo = getItemProductInfo();
-            if (productInfo.isEmpty()) return Optional.empty();
-
-            return Optional.of(new TransactionState(key, productInfo.get(), inputSign.get(), context));
+            return getItemProductInfo()
+                    .map(productInfo -> new TransactionState(key, productInfo, inputSign.get(), context));
         }
 
         @Override
@@ -315,9 +312,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
 
             if (price.isEmpty()) {
                 // Before the first API snapshot lands, defer rather than caching emptyMarketPrice.
-                if (!ApiSnapshotDataSource.hasAppliedSnapshot()) {
-                    return Optional.empty();
-                }
+                if (!ApiSnapshotDataSource.hasAppliedSnapshot()) return Optional.empty();
 
                 double market = Math.max(PriceInfo.MINIMUM_PRICE, getEmptyMarketPrice());
                 double fallback = getPricingPosition().adjust(market, getTransactionType());
@@ -367,7 +362,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
                 @Override
                 @SuppressWarnings("unchecked")
                 protected Class<? extends ConfigCondition>[] conditions() {
-                    return new Class[] {
+                    return (Class<? extends ConfigCondition>[]) new Class<?>[] {
                             WhenCompetitivePosition.class,
                             AdvancedConfigurationMode.class
                     };
@@ -391,7 +386,9 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
             var result = HandledOrderAPI.getAsInfo()
                     .map(ProductInfo.class::cast);
 
-            if (result.isEmpty()) LOG.warn("Flip helper found no current order selected in data layer — price will be unavailable");
+            if (result.isEmpty()) {
+                LOG.warn("Flip helper found no current order selected in data layer — price will be unavailable");
+            }
 
             return result;
         }

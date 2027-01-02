@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPositio
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -211,6 +212,7 @@ public final class OrderFixtures {
             this.filled = progress.filled();
             this.claimed = progress.claimed();
             this.predictedFill = progress.predictedFill();
+
             return this;
         }
 
@@ -221,6 +223,7 @@ public final class OrderFixtures {
         public @NotNull Builder slot(@NotNull OrderSlotPosition slotPosition) {
             this.slotPosition = slotPosition;
             this.slotExplicitlySet = true;
+
             return this;
         }
 
@@ -231,12 +234,14 @@ public final class OrderFixtures {
         public @NotNull Builder status(@NotNull OrderStatus status) {
             this.status = status;
             this.lifecycleMode = LifecycleMode.EXPLICIT;
+
             return this;
         }
 
         public @NotNull Builder filledAt(long filledAt) {
             this.lifecycleMode = LifecycleMode.FILLED_AT;
             this.lifecycleTimestamp = filledAt;
+
             return this;
         }
 
@@ -244,12 +249,14 @@ public final class OrderFixtures {
             this.filled = UnitCount.exact(filledAmount);
             this.lifecycleMode = LifecycleMode.PARTIALLY_FILLED;
             this.lifecycleTimestamp = filledAt;
+
             return this;
         }
 
         public @NotNull Builder expiredAt(long expiredAt) {
             this.lifecycleMode = LifecycleMode.EXPIRED_AT;
             this.lifecycleTimestamp = expiredAt;
+
             return this;
         }
 
@@ -317,6 +324,7 @@ public final class OrderFixtures {
             OrderSlotPosition resolvedSlot = !slotExplicitlySet && resolvedStatus instanceof OrderStatus.Terminal
                     ? OrderSlotPosition.Terminal.INSTANCE
                     : slotPosition;
+
             return new Order(
                     id,
                     productId,

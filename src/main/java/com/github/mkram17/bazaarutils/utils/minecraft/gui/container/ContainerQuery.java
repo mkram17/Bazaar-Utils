@@ -2,7 +2,8 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.container;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
-import net.minecraft.advancements.predicates.MinMaxBounds.Ints;
+
+import net.minecraft.advancements.predicates.MinMaxBounds;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
@@ -17,20 +18,20 @@ import java.util.function.Predicate;
 
 @NullMarked
 public class ContainerQuery {
-    private final Ints slotRange;
+    private final MinMaxBounds.Ints slotRange;
     private final Predicate<ItemStack> filter;
 
-    private ContainerQuery(Ints slotRange, Predicate<ItemStack> filter) {
+    private ContainerQuery(MinMaxBounds.Ints slotRange, Predicate<ItemStack> filter) {
         this.slotRange = slotRange;
         this.filter = filter;
     }
 
     public static ContainerQuery at(int slot) {
-        return new ContainerQuery(Ints.exactly(slot), item -> true);
+        return new ContainerQuery(MinMaxBounds.Ints.exactly(slot), item -> true);
     }
 
     public static ContainerQuery range(int minInclusive, int maxInclusive) {
-        return new ContainerQuery(Ints.between(minInclusive, maxInclusive), item -> true);
+        return new ContainerQuery(MinMaxBounds.Ints.between(minInclusive, maxInclusive), item -> true);
     }
 
     public ContainerQuery itemType(Item... wanted) {
@@ -48,7 +49,6 @@ public class ContainerQuery {
     public ContainerQuery withCustomName(String... allowed) {
         return chain(filter.and(stack -> {
             Component data = stack.get(DataComponents.CUSTOM_NAME);
-
             if (data != null) {
                 for (String name : allowed) {
                     if (data.getString().contains(name)) return true;
@@ -72,13 +72,9 @@ public class ContainerQuery {
         int invSize = inventory.getContainerSize();
         int min = Math.max(0, slotRange.min().orElse(0));
         int max = Math.min(invSize - 1, slotRange.max().orElse(invSize - 1));
-
         for (int i = min; i <= max; i++) {
             ItemInfo item = new ItemInfo(i, inventory.getItem(i));
-
-            if (!item.itemStack().isEmpty() && filter.test(item.itemStack())) {
-                return Optional.of(item);
-            }
+            if (!item.itemStack().isEmpty() && filter.test(item.itemStack())) return Optional.of(item);
         }
 
         return Optional.empty();

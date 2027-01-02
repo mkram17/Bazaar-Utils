@@ -41,8 +41,10 @@ import java.util.NoSuchElementException;
 public final class ImmutableDoubleSortedMap<V> extends AbstractDouble2ObjectSortedMap<V> {
     private static final double[] EMPTY_KEYS = new double[0];
 
-    private static final ImmutableDoubleSortedMap<?> EMPTY_ASC = new ImmutableDoubleSortedMap<>(EMPTY_KEYS, 0, 0, ImmutableList.of(), DoubleComparators.NATURAL_COMPARATOR);
-    private static final ImmutableDoubleSortedMap<?> EMPTY_DESC = new ImmutableDoubleSortedMap<>(EMPTY_KEYS, 0, 0, ImmutableList.of(), DoubleComparators.OPPOSITE_COMPARATOR);
+    private static final ImmutableDoubleSortedMap<?> EMPTY_ASC = new ImmutableDoubleSortedMap<>(
+            EMPTY_KEYS, 0, 0, ImmutableList.of(), DoubleComparators.NATURAL_COMPARATOR);
+    private static final ImmutableDoubleSortedMap<?> EMPTY_DESC = new ImmutableDoubleSortedMap<>(
+            EMPTY_KEYS, 0, 0, ImmutableList.of(), DoubleComparators.OPPOSITE_COMPARATOR);
 
     private final double[] keys;
     private final int from;
@@ -97,7 +99,9 @@ public final class ImmutableDoubleSortedMap<V> extends AbstractDouble2ObjectSort
         }
 
         DoubleComparator cmp = sorted.comparator();
-        if (cmp == null) cmp = DoubleComparators.NATURAL_COMPARATOR;
+        if (cmp == null) {
+            cmp = DoubleComparators.NATURAL_COMPARATOR;
+        }
 
         int len = sorted.size();
         if (len == 0) return empty(cmp);
@@ -362,10 +366,12 @@ public final class ImmutableDoubleSortedMap<V> extends AbstractDouble2ObjectSort
                 int idx = binarySearch(entry.getDoubleKey());
                 return idx >= 0 && values.get(idx).equals(entry.getValue());
             }
+
             if (o instanceof Map.Entry<?, ?> entry && entry.getKey() instanceof Double key) {
                 int idx = binarySearch(key);
                 return idx >= 0 && values.get(idx).equals(entry.getValue());
             }
+
             return false;
         }
 
@@ -424,9 +430,8 @@ public final class ImmutableDoubleSortedMap<V> extends AbstractDouble2ObjectSort
     }
 
     private final class EntryIterator implements ObjectBidirectionalIterator<Double2ObjectMap.Entry<V>> {
-        private int cursor;
-
         private final @Nullable ReusableEntry<V> reusable;
+        private int cursor;
 
         EntryIterator(int startIndex, boolean fast) {
             this.cursor = startIndex;

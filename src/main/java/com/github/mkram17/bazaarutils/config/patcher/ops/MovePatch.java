@@ -1,9 +1,10 @@
 package com.github.mkram17.bazaarutils.config.patcher.ops;
 
 import com.github.mkram17.bazaarutils.config.patcher.Patch;
-import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecKey;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+import com.github.mkram17.bazaarutils.utils.io.JsonIO;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
@@ -22,17 +23,11 @@ public record MovePatch(String from, String to) implements Patch {
     @Override
     public void patch(JsonObject json) {
         JsonElement fromParent = JsonIO.getPath(json, from.contains(".") ? from.substring(0, from.lastIndexOf('.')) : "");
-
-        if (fromParent == null || !fromParent.isJsonObject()) {
-            return;
-        }
+        if (fromParent == null || !fromParent.isJsonObject()) return;
 
         String fromKey = from.substring(from.lastIndexOf('.') + 1);
         JsonElement value = fromParent.getAsJsonObject().remove(fromKey);
-
-        if (value == null) {
-            return;
-        }
+        if (value == null) return;
 
         JsonObject toParent = JsonIO.getOrCreatePath(json, to.contains(".") ? to.substring(0, to.lastIndexOf('.')) : "");
         String toKey = to.substring(to.lastIndexOf('.') + 1);

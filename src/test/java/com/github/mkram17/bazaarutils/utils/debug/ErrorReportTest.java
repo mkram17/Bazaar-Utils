@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -134,6 +135,7 @@ class ErrorReportTest {
                 ItemStack copy = mock(ItemStack.class);
                 when(copy.getHoverName()).thenReturn(Component.literal(snapName));
                 when(copy.getComponents()).thenReturn(componentsWithLore(snapLore));
+
                 return copy;
             });
 
@@ -213,12 +215,15 @@ class ErrorReportTest {
                     if (topicId.equals(API_TOPIC.id())) {
                         return Optional.of(DebugBuilder.build("API State", dump -> dump.field("ok", true)));
                     }
+
                     if (topicId.equals(GENERAL_TOPIC.id())) {
                         return Optional.of(DebugBuilder.build("General State", dump -> dump.field("version", "2.0")));
                     }
+
                     if (topicId.equals(TAX_TOPIC.id())) {
                         throw new IllegalStateException("tax broken");
                     }
+
                     return Optional.empty();
                 }
 

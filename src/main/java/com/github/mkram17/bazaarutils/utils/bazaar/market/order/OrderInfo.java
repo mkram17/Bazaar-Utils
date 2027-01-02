@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
@@ -22,6 +23,11 @@ public record OrderInfo(
         PriceInfo price,
         int volume
 ) implements ProductInfo, Describable {
+
+    public static Optional<OrderInfo> of(Order order) {
+        return ProductInfo.fromProductId(order.productId())
+                .map(info -> new OrderInfo(info.getName(), order.productId(), order.side(), order.price(), order.originalAmount()));
+    }
 
     /**
      * Resolves {@code productDisplayName} to a product ID via {@link ProductInfo#fromDisplayName}
@@ -46,11 +52,6 @@ public record OrderInfo(
             int volume,
             boolean priceExact) {
         return new OrderInfo(name, productId, side, PriceInfo.of(pricePerItem, volume, priceExact), volume);
-    }
-
-    public static Optional<OrderInfo> of(Order order) {
-        return ProductInfo.fromProductId(order.productId())
-                .map(info -> new OrderInfo(info.getName(), order.productId(), order.side(), order.price(), order.originalAmount()));
     }
 
     @Override

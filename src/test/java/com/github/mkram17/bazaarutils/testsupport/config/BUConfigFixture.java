@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.testsupport.config;
 import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
 import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
+
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
@@ -40,9 +41,8 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
     // ── Public API ────────────────────────────────────────────────────────
 
     public void start() {
-        if (captured) {
-            return;
-        }
+        if (captured) return;
+
         this.prevAdvancedMode = BUConfig.ADVANCED_CONFIGURATION_TOGGLE.get();
         this.prevDeveloperMode = BUConfig.DEVELOPER_MODE_TOGGLE.get();
         this.prevAutomaticUpdates = BUConfig.AUTOMATIC_UPDATES_TOGGLE;
@@ -90,9 +90,8 @@ public final class BUConfigFixture implements AutoCloseable, BeforeEachCallback,
 
     @Override
     public void close() {
-        if (!captured) {
-            return;
-        }
+        if (!captured) return;
+
         captured = false;
         BUConfig.ADVANCED_CONFIGURATION_TOGGLE.accept(prevAdvancedMode);
         BUConfig.DEVELOPER_MODE_TOGGLE.accept(prevDeveloperMode);

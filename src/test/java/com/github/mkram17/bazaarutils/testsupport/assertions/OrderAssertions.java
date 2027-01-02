@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderRequest;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -73,6 +74,7 @@ public final class OrderAssertions {
         assertEquals(expectedProjection, claim.projectedClaim(), "Unexpected projectedClaim");
         assertEquals(expectedDestination, claim.destination(), "Unexpected claim destination");
         assertEquals(expectedHint, claim.rejectionHint(), "Unexpected claim rejectionHint");
+
         return claim;
     }
 
@@ -85,6 +87,7 @@ public final class OrderAssertions {
         assertEquals(expectedTarget.id(), cancel.target().id(), "Unexpected cancel target order ID");
         assertEquals(expectedHint, cancel.rejectionHint(), "Unexpected cancel rejectionHint");
         assertEquals(expectedHint != null, cancel.expectsRejection(), "Unexpected expectsRejection flag");
+
         return cancel;
     }
 }

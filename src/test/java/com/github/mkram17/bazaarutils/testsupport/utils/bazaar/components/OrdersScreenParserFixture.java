@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.PageOrderParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -48,7 +49,10 @@ public final class OrdersScreenParserFixture implements AutoCloseable, BeforeEac
             stubEmpty();
         } catch (Throwable failure) {
             this.parserMock = null;
-            if (!mock.isClosed()) mock.close();
+            if (!mock.isClosed()) {
+                mock.close();
+            }
+
             throw failure;
         }
     }
@@ -71,6 +75,7 @@ public final class OrdersScreenParserFixture implements AutoCloseable, BeforeEac
                         Mockito.anyBoolean(),
                         Mockito.any(BazaarDataOrigin.OrdersScreen.class)))
                 .thenReturn(snapshot);
+
         return this;
     }
 
@@ -99,6 +104,7 @@ public final class OrdersScreenParserFixture implements AutoCloseable, BeforeEac
         if (parserMock == null) {
             throw new IllegalStateException("OrdersScreenParserFixture is not started");
         }
+
         return parserMock;
     }
 }

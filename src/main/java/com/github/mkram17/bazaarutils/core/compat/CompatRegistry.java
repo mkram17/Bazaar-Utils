@@ -1,9 +1,10 @@
 package com.github.mkram17.bazaarutils.core.compat;
 
-import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.ImmutableMap;
@@ -33,8 +34,8 @@ public final class CompatRegistry implements OnModuleInit {
             .thenComparing(CompatEntry::modId)
             .thenComparing(CompatEntry::implementationName);
 
-    private final Function<String, Optional<Version>> versionLookup;
     private final @Nullable Iterable<CompatEntry<?>> preloadedEntries;
+    private final Function<String, Optional<Version>> versionLookup;
     private ImmutableListMultimap<Class<?>, Object> activeByService = ImmutableListMultimap.of();
     private ImmutableMap<String, CompatStatus> statuses = ImmutableMap.of();
 
@@ -62,7 +63,6 @@ public final class CompatRegistry implements OnModuleInit {
         for (CompatEntry<?> entry : sorted) {
             String statusKey = entry.modId() + "/" + simpleName(entry.implementationName());
             Optional<Version> detectedOpt = versionLookup.apply(entry.modId());
-
             if (detectedOpt.isEmpty()) {
                 statusBuilder.put(statusKey, new CompatStatus.ModAbsent(entry.modId()));
                 continue;
@@ -97,18 +97,14 @@ public final class CompatRegistry implements OnModuleInit {
 
     public <S> Optional<S> get(Class<S> serviceType) {
         List<Object> providers = activeByService.get(serviceType);
-        if (providers.isEmpty()) {
-            return Optional.empty();
-        }
+        if (providers.isEmpty()) return Optional.empty();
 
         return Optional.of(serviceType.cast(providers.getFirst()));
     }
 
     public <S> List<S> all(Class<S> serviceType) {
         List<Object> providers = activeByService.get(serviceType);
-        if (providers.isEmpty()) {
-            return List.of();
-        }
+        if (providers.isEmpty()) return List.of();
 
         ImmutableList.Builder<S> result = ImmutableList.builderWithExpectedSize(providers.size());
         for (Object provider : providers) {

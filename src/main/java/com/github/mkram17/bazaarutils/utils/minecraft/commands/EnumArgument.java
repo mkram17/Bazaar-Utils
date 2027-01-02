@@ -63,9 +63,7 @@ public final class EnumArgument<E extends Enum<E> & StringRepresentable> extends
             CommandContext<S> context,
             SuggestionsBuilder builder
     ) {
-        if (tooltipMapper == null) {
-            return super.listSuggestions(context, builder);
-        }
+        if (tooltipMapper == null) return super.listSuggestions(context, builder);
 
         String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
         for (E constant : valuesSupplier.get()) {
@@ -79,6 +77,7 @@ public final class EnumArgument<E extends Enum<E> & StringRepresentable> extends
                 }
             }
         }
+
         return builder.buildFuture();
     }
 }

@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.config.patcher.ops.CompoundPatch;
 import com.github.mkram17.bazaarutils.config.patcher.ops.MovePatch;
 import com.github.mkram17.bazaarutils.config.patcher.ops.RemovePatch;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateDispatchCodec;
+
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import net.minecraft.resources.Identifier;

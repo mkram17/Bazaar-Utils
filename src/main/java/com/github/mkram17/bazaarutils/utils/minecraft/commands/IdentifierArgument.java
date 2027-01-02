@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.commands;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+
 import com.mojang.brigadier.Message;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
@@ -93,7 +94,9 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
     }
 
     public IdentifierArgument<T> withExamples(Collection<String> examples) {
-        return new IdentifierArgument<>(defaultNamespace, resolver, candidates, idExtractor, tooltipMapper, unknownException, List.copyOf(examples));
+        return new IdentifierArgument<>(
+                defaultNamespace, resolver, candidates, idExtractor,
+                tooltipMapper, unknownException, List.copyOf(examples));
     }
 
     @Override
@@ -107,6 +110,7 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
         String raw = reader.getString().substring(start, reader.getCursor());
         if (raw.isEmpty()) {
             reader.setCursor(start);
+
             throw Identifier.ERROR_INVALID.createWithContext(reader);
         }
 
@@ -120,12 +124,14 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
 
         if (id == null) {
             reader.setCursor(start);
+
             throw Identifier.ERROR_INVALID.createWithContext(reader);
         }
 
         Optional<T> resolved = resolver.apply(id);
         if (resolved.isEmpty()) {
             reader.setCursor(start);
+
             throw unknownException.createWithContext(reader, id);
         }
 
@@ -143,7 +149,6 @@ public final class IdentifierArgument<T> implements ArgumentType<T> {
             Identifier id = idExtractor.apply(candidate);
             String full = id.toString();
             String path = id.getPath();
-
             if (SharedSuggestionProvider.matchesSubStr(remaining, full.toLowerCase(Locale.ROOT))
                     || SharedSuggestionProvider.matchesSubStr(remaining, path.toLowerCase(Locale.ROOT))) {
                 Message tooltip = tooltipMapper != null ? tooltipMapper.apply(candidate) : null;

@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.InteractionSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
+
 import lombok.Getter;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -108,6 +109,11 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
             this.interaction = this.interaction.withAction(newAction);
         }
 
+        public void remap(int newMenuSlotId, ContainerAction newAction) {
+            remapSlot(newMenuSlotId);
+            remap(newAction);
+        }
+
         /**
          * Atomically remaps the target {@link Slot}, menu slot ID, and {@link SlotZone} so
          * vanilla's {@code if (slot != null) slotId = slot.index;} cannot clobber the remap.
@@ -116,24 +122,15 @@ public abstract sealed class ContainerActionEvent extends SkyBlockEvent implemen
             this.interaction = this.interaction.withSlot(resolveSlot(screen, newMenuSlotId), newMenuSlotId);
         }
 
-        public void remap(int newMenuSlotId, ContainerAction newAction) {
-            remapSlot(newMenuSlotId);
-            remap(newAction);
-        }
-
         public boolean isRemapped() {
             return !this.interaction.equals(this.original);
         }
 
         private static @Nullable Slot resolveSlot(AbstractContainerScreen<?> screen, int menuSlotId) {
-            if (menuSlotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE) {
-                return null;
-            }
+            if (menuSlotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE) return null;
 
             AbstractContainerMenu menu = screen.getMenu();
-            if (menuSlotId < 0 || menuSlotId >= menu.slots.size()) {
-                return null;
-            }
+            if (menuSlotId < 0 || menuSlotId >= menu.slots.size()) return null;
 
             return menu.getSlot(menuSlotId);
         }

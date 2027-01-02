@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.layout;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
+
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
 

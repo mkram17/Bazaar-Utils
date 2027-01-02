@@ -9,9 +9,9 @@ import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerActionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
+import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.mixins.accessors.AbstractContainerScreenAccessor;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
-import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
@@ -22,6 +22,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItem
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ItemModifierSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.MapMaker;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -38,6 +39,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.TooltipDisplay;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.MustBeContainer;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
@@ -52,8 +55,6 @@ import tech.thatgravyboat.skyblockapi.api.events.screen.ScreenInitializedEvent;
 import tech.thatgravyboat.skyblockapi.api.item.VisualItemAccessorKt;
 import tech.thatgravyboat.skyblockapi.utils.builders.ItemBuilder;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -211,7 +212,10 @@ public class ItemModifiers implements OnModuleInit {
             if (!modifier.appliesTo(target.canonicalStack(), target.slot(), context)) continue;
 
             result = modifier.modifyLore(target.canonicalStack(), lines, result, target.slot(), context);
-            if (result.acted()) applied.add(modifier);
+            if (result.acted()) {
+                applied.add(modifier);
+            }
+
             if (!result.propagate()) break;
         }
 
@@ -251,8 +255,13 @@ public class ItemModifiers implements OnModuleInit {
             if (modifier instanceof DebuggableItemModifier debuggable) {
                 boolean wantDebug = debuggable.isDebugEnabled();
                 if ((showPipeline || wantDebug) && debuggable.appliesToDebug(target.canonicalStack(), target.slot(), context)) {
-                    if (showPipeline) active.add(modifier);
-                    if (wantDebug) matchingDebuggables.add(debuggable);
+                    if (showPipeline) {
+                        active.add(modifier);
+                    }
+
+                    if (wantDebug) {
+                        matchingDebuggables.add(debuggable);
+                    }
                 }
             } else if (showPipeline && modifier.appliesTo(target.canonicalStack(), target.slot(), context)) {
                 active.add(modifier);
@@ -306,7 +315,9 @@ public class ItemModifiers implements OnModuleInit {
         MODIFIED_ITEMS.remove(stack);
 
         ItemStack visual = VisualItemAccessorKt.getVisualItem(stack);
-        if (visual != null) MODIFIED_ITEMS.remove(visual);
+        if (visual != null) {
+            MODIFIED_ITEMS.remove(visual);
+        }
 
         VisualItemAccessorKt.replaceVisually(stack, (ItemStack) null);
     }
@@ -366,7 +377,9 @@ public class ItemModifiers implements OnModuleInit {
             builder.copyFrom(stack);
 
             TooltipDisplay existing = stack.get(DataComponents.TOOLTIP_DISPLAY);
-            if (existing != null) builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(false, existing.hiddenComponents()));
+            if (existing != null) {
+                builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(false, existing.hiddenComponents()));
+            }
 
             init.accept(builder);
 
@@ -410,7 +423,9 @@ public class ItemModifiers implements OnModuleInit {
                     }))
             );
 
-            if (props.size() > sizeBefore) applied.add(modifier);
+            if (props.size() > sizeBefore) {
+                applied.add(modifier);
+            }
         }
 
         replace(stack, builder -> {
@@ -439,9 +454,7 @@ public class ItemModifiers implements OnModuleInit {
     }
 
     static void dispatchClick(ContainerActionEvent.Pre event, List<AbstractItemModifier> modifiers) {
-        if (event.getSource() != InteractionSource.USER || event.isDoubleClickBurst()) {
-            return;
-        }
+        if (event.getSource() != InteractionSource.USER || event.isDoubleClickBurst()) return;
 
         ScreenContext context = event.getScreenContext();
 
@@ -449,10 +462,7 @@ public class ItemModifiers implements OnModuleInit {
             Slot slot = event.getSlot();
             SlotZone zone = event.getZone();
             ItemStack canonicalStack = event.getItem();
-            if (slot == null || !zone.isSlot() || canonicalStack.isEmpty()) {
-                return;
-            }
-
+            if (slot == null || !zone.isSlot() || canonicalStack.isEmpty()) return;
             if (!modifier.isEnabled() || !modifier.getSlotZones().contains(zone)) continue;
             if (!modifier.appliesToScreen(context)) continue;
             if (!modifier.appliesTo(canonicalStack, slot, context)) continue;
@@ -462,9 +472,8 @@ public class ItemModifiers implements OnModuleInit {
                 event.cancel();
                 return;
             }
-            if (event.isCancelled()) {
-                return;
-            }
+
+            if (event.isCancelled()) return;
         }
     }
 
@@ -480,6 +489,7 @@ public class ItemModifiers implements OnModuleInit {
 
         ModifierSnapshot rebuilt = ModifierSnapshot.build(modifiers, dynamicSources);
         snapshot = rebuilt;
+
         return rebuilt.sorted();
     }
 
@@ -494,6 +504,7 @@ public class ItemModifiers implements OnModuleInit {
             for (int i = 0; i < tokens.length; i++) {
                 if (tokens[i] != sources.get(i).getGeneration()) return false;
             }
+
             return true;
         }
 
@@ -529,7 +540,6 @@ public class ItemModifiers implements OnModuleInit {
         }
 
         var inventory = player.getInventory();
-
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
             if (stack.isEmpty()) continue;
@@ -585,9 +595,7 @@ public class ItemModifiers implements OnModuleInit {
                     ItemStack item = hovered.getItem();
                     if (item == stack || VisualItemAccessorKt.getVisualItem(item) == stack) {
                         SlotZone zone = SlotZone.of(hovered, hovered.index);
-                        if (zone.isSlot()) {
-                            return new TooltipTarget(zone, hovered, item);
-                        }
+                        if (zone.isSlot()) return new TooltipTarget(zone, hovered, item);
                     }
                 }
             }
@@ -599,9 +607,7 @@ public class ItemModifiers implements OnModuleInit {
                 if (item != stack && VisualItemAccessorKt.getVisualItem(item) != stack) continue;
 
                 SlotZone zone = SlotZone.of(slot, slot.index);
-                if (zone.isSlot()) {
-                    return new TooltipTarget(zone, slot, item);
-                }
+                if (zone.isSlot()) return new TooltipTarget(zone, slot, item);
             }
         }
 
@@ -610,7 +616,6 @@ public class ItemModifiers implements OnModuleInit {
             var inventory = player.getInventory();
             for (int i = 0; i < inventory.getContainerSize(); i++) {
                 ItemStack item = inventory.getItem(i);
-
                 if (item == stack || VisualItemAccessorKt.getVisualItem(item) == stack) {
                     SlotZone zone = SlotZone.ofPlayerInventoryIndex(i);
                     return new TooltipTarget(zone.isSlot() ? zone : SlotZone.PLAYER_MAIN, null, item);

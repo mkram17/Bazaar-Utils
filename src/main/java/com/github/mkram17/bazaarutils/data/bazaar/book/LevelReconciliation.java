@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.data.bazaar.book;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -24,10 +25,12 @@ public record LevelReconciliation(
         if (base == null && overlay == null) {
             throw new IllegalArgumentException("LevelReconciliation requires at least one of base/overlay, at price " + pricePerUnit);
         }
+
         if (base != null && Double.compare(base.pricePerUnit(), pricePerUnit) != 0) {
             throw new IllegalArgumentException(
                     "LevelReconciliation base price (%s) does not match pricePerUnit (%s)".formatted(base.pricePerUnit(), pricePerUnit));
         }
+
         if (overlay != null && Double.compare(overlay.pricePerUnit(), pricePerUnit) != 0) {
             throw new IllegalArgumentException(
                     "LevelReconciliation overlay price (%s) does not match pricePerUnit (%s)".formatted(overlay.pricePerUnit(), pricePerUnit));
@@ -36,6 +39,15 @@ public record LevelReconciliation(
 
     /** Tags whichever of the two layers {@link #prevailing()} resolves to. */
     public enum Layer { BASE, OVERLAY }
+
+    /**
+     * The layer currently speaking for {@link #pricePerUnit}. Never
+     * {@code null}: the canonical constructor already rules out the one
+     * combination that would leave neither layer with an answer.
+     */
+    public PriceLevel<?> prevailing() {
+        return Objects.requireNonNull(prevailing(base, overlay));
+    }
 
     /**
      * Returns whichever of {@code base}/{@code overlay} currently has
@@ -59,13 +71,9 @@ public record LevelReconciliation(
         return base.origin().outranks(overlay.origin()) ? base : overlay;
     }
 
-    /**
-     * The layer currently speaking for {@link #pricePerUnit}. Never
-     * {@code null}: the canonical constructor already rules out the one
-     * combination that would leave neither layer with an answer.
-     */
-    public PriceLevel<?> prevailing() {
-        return Objects.requireNonNull(prevailing(base, overlay));
+    /** @see #prevailingLayer(PriceLevel) */
+    public Layer prevailingLayer() {
+        return prevailingLayer(prevailing());
     }
 
     /** Which layer {@code level} was drawn from. */
@@ -74,11 +82,6 @@ public record LevelReconciliation(
         if (level == overlay) return Layer.OVERLAY;
 
         throw new IllegalArgumentException("PriceLevel does not belong to this LevelReconciliation at price " + pricePerUnit);
-    }
-
-    /** @see #prevailingLayer(PriceLevel) */
-    public Layer prevailingLayer() {
-        return prevailingLayer(prevailing());
     }
 
     /** Returns {@code true} when the prevailing level carries volume worth trading against. */
@@ -96,6 +99,11 @@ public record LevelReconciliation(
         return Optional.ofNullable(tradableOrNull());
     }
 
+    /** @see #isVacated(PriceLevel) */
+    public boolean isVacated() {
+        return isVacated(prevailing());
+    }
+
     /**
      * Returns {@code true} when this price has been deliberately emptied by
      * the player's own confirmed activity: overlay currently prevails and
@@ -105,11 +113,6 @@ public record LevelReconciliation(
      */
     public boolean isVacated(PriceLevel<?> level) {
         return prevailingLayer(level) == Layer.OVERLAY && !level.hasLiquidity();
-    }
-
-    /** @see #isVacated(PriceLevel) */
-    public boolean isVacated() {
-        return isVacated(prevailing());
     }
 
     /**

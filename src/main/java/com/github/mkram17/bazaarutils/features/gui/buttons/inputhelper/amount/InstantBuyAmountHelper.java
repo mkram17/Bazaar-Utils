@@ -15,6 +15,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.CustomDataComponents;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
+
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
@@ -118,10 +119,9 @@ public class InstantBuyAmountHelper extends SignInputHelper.TransactionAmount im
         ItemInfo sign = InstantLayouts.Buy.INSTANCE.resolve(state.context(), InstantLayouts.Buy.FILL_INVENTORY_SIGN).orElse(null);
         if (sign != null) {
             var optionAmount = TransactionOptionParser.findOptionAmount(sign.itemStack());
-            if (optionAmount.isPresent()) {
-                return OptionalInt.of((int) Math.floor(optionAmount.getAsDouble()));
-            }
+            if (optionAmount.isPresent()) return OptionalInt.of((int) Math.floor(optionAmount.getAsDouble()));
         }
+
         return OptionalInt.of(BazaarInventoryLookup.remainingInventoryCapacity(
                 state.playerInventory(),
                 state.productItem().itemStack(),

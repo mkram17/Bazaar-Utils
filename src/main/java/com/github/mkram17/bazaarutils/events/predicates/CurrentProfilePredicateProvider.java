@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.events.predicates;
 
 import com.github.mkram17.bazaarutils.data.stored.ProfileScoped;
+
 import kotlin.jvm.functions.Function2;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;

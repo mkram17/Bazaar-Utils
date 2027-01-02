@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.item.modifier;
 
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsBinding;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.lang.annotation.ElementType;

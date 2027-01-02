@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
+
 import org.jspecify.annotations.NullMarked;
 
 /**

@@ -60,7 +60,7 @@ public class SoundCategoryHeader extends BaseWidget implements ListWidget.Item {
         renderHeader(graphics, getX(), getY(), getWidth(), getHeight(), effectivelyHovered, false);
 
         if (effectivelyHovered) {
-            this.applyCursor(graphics);
+            applyCursor(graphics);
         }
     }
 
@@ -117,7 +117,7 @@ public class SoundCategoryHeader extends BaseWidget implements ListWidget.Item {
 
     @Override
     public void setItemWidth(int width) {
-        this.setWidth(width);
+        setWidth(width);
     }
 
     public interface SoundListViewport {

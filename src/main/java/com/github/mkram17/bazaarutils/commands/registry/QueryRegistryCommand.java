@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceTypeCodec;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.EnumArgument;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IterableSuggestionProvider;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -104,8 +105,10 @@ public final class QueryRegistryCommand implements RegistryCommands.Child {
                     if (buyPrice.isEmpty() && sellPrice.isEmpty()) {
                         return Component.literal(displayName).withStyle(ChatFormatting.GRAY);
                     }
+
                     String buyText = buyPrice.isPresent() ? Describable.formatPrice(buyPrice.getAsDouble()) : "—";
                     String sellText = sellPrice.isPresent() ? Describable.formatPrice(sellPrice.getAsDouble()) : "—";
+
                     return Component.literal(displayName + " · Buy " + buyText + " / Sell " + sellText)
                             .withStyle(ChatFormatting.GRAY);
                 })
@@ -185,7 +188,9 @@ public final class QueryRegistryCommand implements RegistryCommands.Child {
             if (other != null) {
                 String otherVolume = String.format(Locale.US, "%,d", other.totalVolume());
 
-                return line.append(Component.literal(" (other: " + otherVolume + "x [" + other.origin().describe() + "])").withStyle(ChatFormatting.YELLOW));
+                return line.append(
+                        Component.literal(" (other: " + otherVolume + "x [" + other.origin().describe() + "])")
+                                .withStyle(ChatFormatting.YELLOW));
             }
         }
 
@@ -211,6 +216,7 @@ public final class QueryRegistryCommand implements RegistryCommands.Child {
             }
 
             int level = Math.clamp(Integer.parseInt(raw), 1, MAX_LEVELS);
+
             return Optional.of(new LevelRange(level, level));
         } catch (NumberFormatException ignored) {
             return Optional.empty();

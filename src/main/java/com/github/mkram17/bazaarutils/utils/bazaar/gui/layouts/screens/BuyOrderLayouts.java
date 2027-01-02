@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.gui.layouts.capabilities.Sign
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
+
 import lombok.Getter;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.NullMarked;
@@ -34,7 +35,7 @@ public final class BuyOrderLayouts {
          * Essence {@code Buy 50!}).
          */
         public static final SlotSpec SMALL_PRESET = BazaarContainerLayout.button(
-                "SMALL_PRESET", SlotAddress.fixed(10), q -> q);
+                "SMALL_PRESET", SlotAddress.fixed(10), query -> query);
 
         /**
          * Middle preset slot (tier-dependent: 64-stackable {@code Buy a big stack!},
@@ -42,7 +43,7 @@ public final class BuyOrderLayouts {
          * books {@code Buy 4!}, Essence {@code Buy 100!}).
          */
         public static final SlotSpec MEDIUM_PRESET = BazaarContainerLayout.button(
-                "MEDIUM_PRESET", SlotAddress.fixed(12), q -> q);
+                "MEDIUM_PRESET", SlotAddress.fixed(12), query -> query);
 
         /**
          * Largest preset slot (tier-dependent: 64-stackable {@code Buy a thousand!},
@@ -50,7 +51,7 @@ public final class BuyOrderLayouts {
          * books {@code Buy 32!}, Essence {@code Buy 500!}).
          */
         public static final SlotSpec LARGE_PRESET = BazaarContainerLayout.button(
-                "LARGE_PRESET", SlotAddress.fixed(14), q -> q);
+                "LARGE_PRESET", SlotAddress.fixed(14), query -> query);
 
         public static final SlotSpec CUSTOM_AMOUNT = BazaarContainerLayout.customAmount("CUSTOM_AMOUNT", SlotAddress.fixed(16));
         public static final SlotSpec GO_BACK = BazaarContainerLayout.GO_BACK;

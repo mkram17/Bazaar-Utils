@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.assertions;
 
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,6 +34,7 @@ public final class AuditAssertions {
             assertNotNull(entry.order(), "Expected order on audit entry");
             assertEquals(expectedOrderId, entry.order().id(), "Unexpected audit order ID");
         }
+
         return entry;
     }
 
@@ -45,6 +47,7 @@ public final class AuditAssertions {
         OrderResolutionAudit.Entry entry = entries.getFirst();
         assertEquals(expectedPath, entry.path(), "Unexpected audit path");
         assertEquals(expectedSummary, entry.summary(), "Unexpected audit summary");
+
         return entry;
     }
 
@@ -108,6 +111,7 @@ public final class AuditAssertions {
         assertEquals(expectedSource, entry.source(), "Unexpected flip audit source");
         assertEquals(expectedSummary, entry.summary(), "Unexpected flip audit summary");
         assertFlipEntry(entry, expectedPath, expectedBuyId, expectedNewSellId);
+
         return entry;
     }
 

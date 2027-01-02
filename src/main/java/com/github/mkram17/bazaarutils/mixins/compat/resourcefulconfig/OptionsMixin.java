@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.mixins.compat.resourcefulconfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigElementFieldStore;
 import com.github.mkram17.bazaarutils.config.util.api.annotations.ShowIf;
 import com.github.mkram17.bazaarutils.config.util.api.conditions.ConfigCondition;
+
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
@@ -14,10 +15,10 @@ import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfi
 import com.teamresourceful.resourcefulconfig.api.types.elements.ResourcefulConfigSeparatorElement;
 import com.teamresourceful.resourcefulconfig.api.types.entries.ResourcefulConfigFieldBackedValueEntry;
 import com.teamresourceful.resourcefulconfig.client.components.options.Options;
+import org.jspecify.annotations.NullMarked;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.jspecify.annotations.NullMarked;
 
 import java.lang.reflect.Field;
 import java.util.Optional;
@@ -51,6 +52,7 @@ public abstract class OptionsMixin {
         }
 
         if (!(element instanceof ResourcefulConfigEntryElement entry)) return false;
+
         if (entry.entry() instanceof ResourcefulConfigFieldBackedValueEntry backed) {
             return bazaarutils$hiddenByCondition(backed.field(), Optional.ofNullable(backed.instance()));
         }

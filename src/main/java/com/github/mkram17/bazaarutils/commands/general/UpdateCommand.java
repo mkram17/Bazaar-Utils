@@ -1,10 +1,11 @@
 package com.github.mkram17.bazaarutils.commands.general;
 
+import com.github.mkram17.bazaarutils.commands.RootCommand;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
 import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
-import com.github.mkram17.bazaarutils.commands.RootCommand;
+
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -44,13 +45,17 @@ public final class UpdateCommand implements RootCommand.Child {
 
     private int runCheck() {
         PlayerChat.info("Checking for Bazaar Utils updates...");
+
         updateManager.checkForUpdates(true, false);
+
         return 1;
     }
 
     private int runInstall() {
         PlayerChat.info("Checking and preparing update...");
+
         updateManager.installAvailableUpdate();
+
         return 1;
     }
 
@@ -79,6 +84,7 @@ public final class UpdateCommand implements RootCommand.Child {
         }
 
         PlayerChat.info(message);
+
         return 1;
     }
 }

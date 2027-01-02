@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtures;
+
 import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -111,6 +112,7 @@ class StackStateCacheTest {
                 assertEquals(Optional.empty(), cache.peek(candidate));
                 assertDoesNotThrow(() -> cache.invalidate(candidate));
             }
+
             assertEquals(0, calls.get());
         }
 
@@ -150,15 +152,15 @@ class StackStateCacheTest {
             var calls = new AtomicInteger();
             ItemStack stack = realStack("Generated");
 
-            assertEquals(Optional.of("v1"), cache.get(stack, s -> Optional.of("v" + calls.incrementAndGet())));
+            assertEquals(Optional.of("v1"), cache.get(stack, itemStack -> Optional.of("v" + calls.incrementAndGet())));
             assertTrue(cache.isCached(stack));
-            assertEquals(Optional.of("v1"), cache.get(stack, s -> Optional.of("v" + calls.incrementAndGet())));
+            assertEquals(Optional.of("v1"), cache.get(stack, itemStack -> Optional.of("v" + calls.incrementAndGet())));
             assertEquals(1, calls.get());
 
             counter.bump();
             assertFalse(cache.isCached(stack));
             assertEquals(Optional.empty(), cache.peek(stack));
-            assertEquals(Optional.of("v2"), cache.get(stack, s -> Optional.of("v" + calls.incrementAndGet())));
+            assertEquals(Optional.of("v2"), cache.get(stack, itemStack -> Optional.of("v" + calls.incrementAndGet())));
             assertEquals(2, calls.get());
         }
 
@@ -223,6 +225,7 @@ class StackStateCacheTest {
                 if (run == 1) {
                     counter.bump();
                 }
+
                 return Optional.of("v" + run);
             }));
             assertEquals(1, calls.get());

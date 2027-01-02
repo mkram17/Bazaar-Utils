@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
 import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.Util;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -76,9 +77,7 @@ public final class BazaarNumberFormat {
 
     /** Formats {@code exactValue} using Bazaar's 1-decimal {@code k/M/B} wire rule at or above {@code threshold}. */
     public static String format(double exactValue, double threshold) {
-        if (exactValue < threshold) {
-            return Long.toString(Math.round(exactValue));
-        }
+        if (exactValue < threshold) return Long.toString(Math.round(exactValue));
 
         NumberScale scale = NumberScale.forMagnitude(exactValue);
         long scaledTenths = Math.round((exactValue * 10.0) / scale.divisor());
@@ -91,6 +90,7 @@ public final class BazaarNumberFormat {
 
         long whole = scaledTenths / 10L;
         long tenths = scaledTenths % 10L;
+
         return tenths == 0L
                 ? Long.toString(whole) + scale.suffix()
                 : whole + "." + tenths + scale.suffix();

@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.bazaar.market.OrderFixtu
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -334,6 +335,7 @@ class OrderLifecycleTest {
             OrderAttribution alice = OrderAttribution.CoopPeer.of("Alice");
             OrderAttribution aliceLower = OrderAttribution.CoopPeer.of("alice");
             OrderAttribution charlie = OrderAttribution.CoopPeer.of("Charlie");
+
             return Stream.of(
                     new CompatibilityCase("Self <-> SelfInCoop", self, selfInCoop, true),
                     new CompatibilityCase("SelfInCoop <-> Self", selfInCoop, self, true),
@@ -350,6 +352,7 @@ class OrderLifecycleTest {
             OrderAttribution selfInCoop = OrderAttribution.SelfInCoop.INSTANCE;
             OrderAttribution unknownPeer = OrderAttribution.CoopPeer.UNKNOWN;
             OrderAttribution alice = OrderAttribution.CoopPeer.of("Alice");
+
             return Stream.of(
                     new ReconciliationCase("Self + SelfInCoop -> SelfInCoop", self, selfInCoop, selfInCoop),
                     new ReconciliationCase("SelfInCoop + Self -> SelfInCoop", selfInCoop, self, selfInCoop),

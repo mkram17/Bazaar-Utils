@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.DefaultInt;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -104,9 +105,8 @@ public record OrderProgress(
      * {@code X - X = 0} when {@code claimed} and {@code filled} share the same truncated reading.
      */
     public UnitCount confirmedUnclaimed() {
-        if (claimed.equals(filled) || claimed.min() >= filled.max()) {
-            return UnitCount.ZERO;
-        }
+        if (claimed.equals(filled) || claimed.min() >= filled.max()) return UnitCount.ZERO;
+
         return filled.minus(claimed);
     }
 
@@ -154,12 +154,12 @@ public record OrderProgress(
             if (narrowed != null) {
                 nextFill = narrowed;
             }
+
             nextClaimed = nextFill;
         } else {
             UnitCount clampedClaimable = observedClaimable.clampMax(nextFill.max());
             UnitCount screenClaimed = nextFill.minus(clampedClaimable).clampMax(nextFill.amount());
             UnitCount narrowed = claimed.intersect(screenClaimed);
-
             if (narrowed != null) {
                 nextClaimed = narrowed;
             } else if (allowDownwardCorrection || screenClaimed.amount() > claimed.amount()) {
@@ -167,6 +167,7 @@ public record OrderProgress(
             } else {
                 nextClaimed = claimed;
             }
+
             nextClaimed = nextClaimed.clampMax(nextFill.amount());
         }
 
@@ -180,9 +181,8 @@ public record OrderProgress(
                 ? predictedFill
                 : 0;
 
-        if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) {
-            return this;
-        }
+        if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) return this;
+
         return new OrderProgress(nextFill, nextClaimed, nextPredicted);
     }
 
@@ -208,7 +208,6 @@ public record OrderProgress(
         boolean drainedAll = drain == ClaimDrain.FULL;
         UnitCount nextClaimed = claimed.plus(exactDelta, capacity);
         UnitCount nextFill = filled;
-
         if (drainedAll && nextClaimed.isExact() && nextFill.contains(nextClaimed.amount())) {
             nextFill = nextClaimed;
         } else if (nextClaimed.amount() > nextFill.amount()) {
@@ -220,9 +219,7 @@ public record OrderProgress(
         }
 
         int nextPredicted = predictedFill > nextFill.amount() ? predictedFill : 0;
-        if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) {
-            return this;
-        }
+        if (nextFill.equals(filled) && nextClaimed.equals(claimed) && nextPredicted == predictedFill) return this;
 
         return new OrderProgress(nextFill, nextClaimed, nextPredicted);
     }
@@ -237,9 +234,7 @@ public record OrderProgress(
         }
 
         int nextPredicted = predictedFill > nextFill.amount() ? predictedFill : 0;
-        if (nextFill.equals(filled) && nextPredicted == predictedFill) {
-            return this;
-        }
+        if (nextFill.equals(filled) && nextPredicted == predictedFill) return this;
 
         return new OrderProgress(nextFill, claimed, nextPredicted);
     }
@@ -249,9 +244,7 @@ public record OrderProgress(
         if (estimatedDelta <= 0) return this;
 
         int nextPredicted = (int) Math.min((long) filledAmount() + estimatedDelta, capacity);
-        if (nextPredicted <= filled.amount() || nextPredicted == predictedFill) {
-            return this;
-        }
+        if (nextPredicted <= filled.amount() || nextPredicted == predictedFill) return this;
 
         return new OrderProgress(filled, claimed, nextPredicted);
     }

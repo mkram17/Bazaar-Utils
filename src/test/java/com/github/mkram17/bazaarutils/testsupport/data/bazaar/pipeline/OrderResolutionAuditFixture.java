@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.testsupport.data.bazaar.pipeline;
 
 import com.github.mkram17.bazaarutils.data.bazaar.pipeline.OrderResolutionAudit;
 import com.github.mkram17.bazaarutils.features.debug.DebugDumps;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -48,9 +49,8 @@ public final class OrderResolutionAuditFixture
 
     public @NotNull String plainBody() {
         OrderResolutionAudit active = current;
-        if (active == null) {
-            return RESOLUTION_DUMPS.build(OrderResolutionAudit.DUMP).toPlainBody();
-        }
+        if (active == null) return RESOLUTION_DUMPS.build(OrderResolutionAudit.DUMP).toPlainBody();
+
         return OrderResolutionAudit.callWith(active, () -> RESOLUTION_DUMPS.build(OrderResolutionAudit.DUMP).toPlainBody());
     }
 
@@ -121,9 +121,8 @@ public final class OrderResolutionAuditFixture
 
     private <T> T runScoped(Invocation<T> invocation) throws Throwable {
         OrderResolutionAudit active = current;
-        if (active == null) {
-            return invocation.proceed();
-        }
+        if (active == null) return invocation.proceed();
+
         return OrderResolutionAudit.callWith(active, invocation::proceed);
     }
 }

@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.testsupport.assertions;
 import com.github.mkram17.bazaarutils.data.bazaar.book.PriceLevel;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
+
 import com.google.common.collect.ImmutableSortedMap;
 import org.jetbrains.annotations.NotNull;
 
@@ -35,6 +36,7 @@ public final class BookAssertions {
         PriceLevel<?> bestAsk = asks.firstEntry().getValue();
         assertEquals(expectedPrice, bestAsk.pricePerUnit(), 1e-6, "Unexpected bestAsk price");
         assertEquals(expectedTotalVolume, bestAsk.occupancy().totalVolume(), "Unexpected bestAsk totalVolume");
+
         return bestAsk;
     }
 
@@ -48,6 +50,7 @@ public final class BookAssertions {
         PriceLevel<?> bestBid = bids.firstEntry().getValue();
         assertEquals(expectedPrice, bestBid.pricePerUnit(), 1e-6, "Unexpected bestBid price");
         assertEquals(expectedTotalVolume, bestBid.occupancy().totalVolume(), "Unexpected bestBid totalVolume");
+
         return bestBid;
     }
 }

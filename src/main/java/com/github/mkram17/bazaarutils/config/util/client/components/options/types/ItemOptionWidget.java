@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.config.util.client.components.options.Sele
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.selector.ContainerCell;
 import com.github.mkram17.bazaarutils.config.util.client.components.options.types.selector.ItemCell;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
+
 import com.teamresourceful.resourcefulconfig.client.UIConstants;
 import com.teamresourceful.resourcefulconfig.client.components.ModSprites;
 import com.teamresourceful.resourcefulconfig.client.components.base.ContainerWidget;
@@ -243,7 +244,7 @@ public class ItemOptionWidget extends SelectorOptionWidget {
 
         @Override
         public void setItemWidth(int width) {
-            this.setWidth(width);
+            setWidth(width);
         }
     }
 }

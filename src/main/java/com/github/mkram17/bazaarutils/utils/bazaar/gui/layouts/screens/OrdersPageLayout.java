@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInt
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotAddress;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotRegion;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
+
 import lombok.Getter;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.NullMarked;
@@ -77,19 +78,13 @@ public final class OrdersPageLayout implements BazaarContainerLayout {
     public static @Nullable ClickAction classifyClick(
             Order order,
             ContainerInteraction interaction) {
-        if (!order.isVisible() || !ORDER_GRID.accepts(interaction)) {
-            return null;
-        }
-
-        if (!order.isClaimable()) {
-            return order.canOpenOptions() ? ClickAction.OPTIONS : null;
-        }
+        if (!order.isVisible() || !ORDER_GRID.accepts(interaction)) return null;
+        if (!order.isClaimable()) return order.canOpenOptions() ? ClickAction.OPTIONS : null;
 
         ContainerAction action = interaction.action();
         if (order.isBuyOrder()) {
-            if (order.isFilled() && (action.isRightClick() || action.isShiftRightClick())) {
-                return ClickAction.OPTIONS;
-            }
+            if (order.isFilled() && (action.isRightClick() || action.isShiftRightClick())) return ClickAction.OPTIONS;
+
             if (action.isShiftLeftClick() && PageOrderParser.isSackClaimable(interaction.item())) {
                 return ClickAction.CLAIM_TO_SACKS;
             }

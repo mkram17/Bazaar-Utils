@@ -4,10 +4,11 @@ import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.core.Result;
 import com.github.mkram17.bazaarutils.utils.ListMerger;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.TextSearch;
+
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;
-import tech.thatgravyboat.skyblockapi.api.data.SkyBlockRarity;
 import org.jspecify.annotations.NullMarked;
+import tech.thatgravyboat.skyblockapi.api.data.SkyBlockRarity;
 
 import java.util.List;
 import java.util.function.Function;
@@ -85,7 +86,9 @@ public interface LoreModifier extends AbstractItemModifier {
     default void addUntilAfter(ListMerger<Component> merger, Predicate<Component> predicate) {
         merger.addUntil(predicate);
 
-        if (merger.canRead()) merger.read();
+        if (merger.canRead()) {
+            merger.read();
+        }
     }
 
     /**
@@ -97,7 +100,9 @@ public interface LoreModifier extends AbstractItemModifier {
             merger.read();
         }
 
-        if (merger.cursor() + 1 < merger.source().size()) merger.read();
+        if (merger.cursor() + 1 < merger.source().size()) {
+            merger.read();
+        }
     }
 
     /**
@@ -130,7 +135,6 @@ public interface LoreModifier extends AbstractItemModifier {
      */
     default boolean copyThrough(ListMerger<Component> merger, String marker) {
         int index = TextSearch.indexOf(merger.source(), marker);
-
         if (index == -1) return false;
 
         merger.copyTo(index);
@@ -144,7 +148,6 @@ public interface LoreModifier extends AbstractItemModifier {
      */
     default boolean copyThroughLast(ListMerger<Component> merger, String marker) {
         int index = TextSearch.lastIndexOf(merger.source(), marker);
-
         if (index == -1) return false;
 
         merger.copyTo(index);

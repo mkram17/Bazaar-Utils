@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -88,7 +89,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
         if (LOG.isDebugEnabled()) {
             List<String> restricted = bySlot.values().stream()
                     .filter(TrackedItem::isRestricted)
-                    .map(t -> "slot " + t.item.slotIndex() + " -> " + t.triggeredRestrictors.stream()
+                    .map(tracked -> "slot " + tracked.item.slotIndex() + " -> " + tracked.triggeredRestrictors.stream()
                             .map(RestrictionControl::describeRule).toList())
                     .toList();
             LOG.debug("{}: loaded {} tracked slot(s), {} restricted{}",
@@ -105,7 +106,6 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
 
         TrackedItem tracked = trackedOpt.get();
         int threshold = getClicksOverride();
-
         if (tracked.isRestricted() && tracked.clicks < threshold) {
             tracked.clicks++;
             ItemModifiers.refresh(this);
@@ -127,6 +127,7 @@ public abstract class MultiRestrictionHelper<T> extends RestrictionHelper<T> {
             LOG.debug("{}: unrestricted interaction on slot {} — action proceeding",
                     name, tracked.item.slotIndex());
         }
+
         return Result.UNMODIFIED;
     }
 

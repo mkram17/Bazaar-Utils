@@ -2,10 +2,11 @@ package com.github.mkram17.bazaarutils.data.bazaar.book;
 
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
-import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
+import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
@@ -44,9 +45,11 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         if (!Double.isFinite(pricePerUnit) || pricePerUnit < 0.0) {
             throw new IllegalArgumentException("PriceLevel pricePerUnit must be finite and non-negative: " + pricePerUnit);
         }
+
         if (totalVolume < 0) {
             throw new IllegalArgumentException("PriceLevel totalVolume must be non-negative: " + totalVolume);
         }
+
         if (orderCount < 0) {
             throw new IllegalArgumentException("PriceLevel orderCount must be non-negative: " + orderCount);
         }
@@ -73,14 +76,17 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             if (minVolume < 0L) {
                 throw new IllegalArgumentException("Occupancy minVolume must be non-negative: " + minVolume);
             }
+
             if (totalVolume < minVolume) {
                 throw new IllegalArgumentException(
                         "Occupancy totalVolume (%d) must be >= minVolume (%d)".formatted(totalVolume, minVolume));
             }
+
             if (maxVolume < totalVolume) {
                 throw new IllegalArgumentException(
                         "Occupancy maxVolume (%d) must be >= totalVolume (%d)".formatted(maxVolume, totalVolume));
             }
+
             if (orderCount < 0) {
                 throw new IllegalArgumentException("Occupancy orderCount must be non-negative: " + orderCount);
             }
@@ -94,14 +100,14 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             return of(totalVolume, totalVolume, totalVolume, orderCount);
         }
 
+        public static Occupancy of(UnitCount volume, int orderCount) {
+            return of(volume.min(), volume.amount(), volume.max(), orderCount);
+        }
+
         public static Occupancy of(long minVolume, long totalVolume, long maxVolume, int orderCount) {
             return (minVolume == 0L && totalVolume == 0L && maxVolume == 0L && orderCount == 0)
                     ? EMPTY
                     : new Occupancy(minVolume, totalVolume, maxVolume, orderCount);
-        }
-
-        public static Occupancy of(UnitCount volume, int orderCount) {
-            return of(volume.min(), volume.amount(), volume.max(), orderCount);
         }
 
         public boolean hasVolume() {
@@ -137,8 +143,9 @@ public record PriceLevel<O extends BazaarDataOrigin>(
             if (other.equals(EMPTY)) return this;
 
             long newTotal = Math.max(0L, totalVolume - other.totalVolume);
-            long newMin = Math.min(newTotal, Math.max(0L, minVolume - other.maxVolume));
+            long newMin = Math.clamp(minVolume - other.maxVolume, 0L, newTotal);
             long newMax = Math.max(newTotal, maxVolume - other.minVolume);
+
             return of(newMin, newTotal, newMax, Math.max(0, orderCount - other.orderCount));
         }
 
@@ -154,6 +161,11 @@ public record PriceLevel<O extends BazaarDataOrigin>(
                     Math.max(orderCount, other.orderCount));
         }
 
+        /** Componentwise {@code >=} check across both volume and order count. */
+        public boolean covers(Occupancy floor) {
+            return covers(floor, Basis.VOLUME_AND_COUNT);
+        }
+
         /** {@code true} when {@code this}'s upper envelope covers {@code floor} along every coordinate observed by {@code basis}. */
         public boolean covers(Occupancy floor, Basis basis) {
             return maxVolume >= floor.totalVolume
@@ -164,11 +176,6 @@ public record PriceLevel<O extends BazaarDataOrigin>(
         public boolean covers(PriceLevel<?> level, Basis basis) {
             return maxVolume >= level.totalVolume()
                     && (basis == Basis.VOLUME_ONLY || orderCount >= level.orderCount());
-        }
-
-        /** Componentwise {@code >=} check across both volume and order count. */
-        public boolean covers(Occupancy floor) {
-            return covers(floor, Basis.VOLUME_AND_COUNT);
         }
 
         /** Folds {@code items} into a single {@link Occupancy} using the additive monoid. */

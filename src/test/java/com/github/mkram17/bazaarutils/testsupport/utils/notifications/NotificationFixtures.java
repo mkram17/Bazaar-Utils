@@ -12,6 +12,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationSubject;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationTopic;
+
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
@@ -48,6 +49,7 @@ public final class NotificationFixtures {
     ) {
         PriceLevel.Occupancy total = PriceLevel.Occupancy.of(totalVolume, totalOrders);
         PriceLevel.Occupancy self = PriceLevel.Occupancy.of(subjectVolume, 1);
+
         return new PricingPosition.PositionContext(0, total, total, self);
     }
 
@@ -58,6 +60,7 @@ public final class NotificationFixtures {
     ) {
         PriceLevel.Occupancy total = PriceLevel.Occupancy.of(totalVolume, totalOrders);
         PriceLevel.Occupancy self = PriceLevel.Occupancy.of(subjectVolume, 1);
+
         return new PricingPosition.PositionContext(0, total, self, self);
     }
 
@@ -104,6 +107,7 @@ public final class NotificationFixtures {
                         this.count + next.count
                 );
             }
+
             return incoming;
         }
 
@@ -208,13 +212,13 @@ public final class NotificationFixtures {
             return this;
         }
 
-        public @NotNull OrderRuleBuilder disabled() {
-            rule.enabled = false;
+        public @NotNull OrderRuleBuilder enabled(boolean enabled) {
+            rule.enabled = enabled;
             return this;
         }
 
-        public @NotNull OrderRuleBuilder enabled(boolean enabled) {
-            rule.enabled = enabled;
+        public @NotNull OrderRuleBuilder disabled() {
+            rule.enabled = false;
             return this;
         }
 
@@ -257,6 +261,7 @@ public final class NotificationFixtures {
             rule.soundId = id;
             rule.soundVolume = volume;
             rule.soundPitch = pitch;
+
             return this;
         }
 

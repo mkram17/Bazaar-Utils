@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.utils.BoundedHistory;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+
 import com.mojang.serialization.Codec;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -28,11 +29,11 @@ public sealed interface DebugDumpEntry permits DebugDumpEntry.Live, DebugDumpEnt
         return subtitle.isBlank() ? this : withTitle(title() + " " + subtitle);
     }
 
-    DebugDumpEntry includeInErrorReports(boolean include);
-
     default DebugDumpEntry includeInErrorReports() {
         return includeInErrorReports(true);
     }
+
+    DebugDumpEntry includeInErrorReports(boolean include);
 
     // ── Factories ─────────────────────────────────────────────────────────────
 
@@ -91,13 +92,13 @@ public sealed interface DebugDumpEntry permits DebugDumpEntry.Live, DebugDumpEnt
         }
 
         @Override
-        public Live includeInErrorReports(boolean include) {
-            return new Live(topic, title, writer, include);
+        public Live includeInErrorReports() {
+            return includeInErrorReports(true);
         }
 
         @Override
-        public Live includeInErrorReports() {
-            return includeInErrorReports(true);
+        public Live includeInErrorReports(boolean include) {
+            return new Live(topic, title, writer, include);
         }
 
         @Override
@@ -125,13 +126,13 @@ public sealed interface DebugDumpEntry permits DebugDumpEntry.Live, DebugDumpEnt
         }
 
         @Override
-        public KeyedScreen<S> includeInErrorReports(boolean include) {
-            return new KeyedScreen<>(topic, title, history, activeSnapshot, export, include);
+        public KeyedScreen<S> includeInErrorReports() {
+            return includeInErrorReports(true);
         }
 
         @Override
-        public KeyedScreen<S> includeInErrorReports() {
-            return includeInErrorReports(true);
+        public KeyedScreen<S> includeInErrorReports(boolean include) {
+            return new KeyedScreen<>(topic, title, history, activeSnapshot, export, include);
         }
 
         public KeyedScreen<S> withSnapshotExport(

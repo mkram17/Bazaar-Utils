@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassBinding
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.ClassMapBinding;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.EdgeKind;
 import com.github.mkram17.bazaarutils.processor.module.BindingModel.ParamBinding;
+
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.Multimaps;
@@ -20,11 +21,6 @@ import com.google.common.graph.MutableGraph;
 import com.google.common.graph.ValueGraph;
 import org.jspecify.annotations.NullMarked;
 
-import javax.annotation.processing.Messager;
-import javax.lang.model.type.DeclaredType;
-import javax.lang.model.util.Types;
-import javax.tools.Diagnostic;
-
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -36,6 +32,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Set;
+import javax.annotation.processing.Messager;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.util.Types;
+import javax.tools.Diagnostic;
 
 /** Guava {@link ValueGraph} validation (reifiability, unified Kahn/Tarjan SCC, phase monotonicity, warnings). */
 @NullMarked

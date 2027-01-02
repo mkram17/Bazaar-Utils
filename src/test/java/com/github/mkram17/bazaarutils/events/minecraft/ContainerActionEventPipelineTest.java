@@ -13,6 +13,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.InteractionSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
+
 import kotlin.Unit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -174,6 +175,7 @@ class ContainerActionEventPipelineTest {
                             assertEquals(InteractionSource.PROGRAMMATIC, ContainerActionDispatcher.currentSource(InteractionSource.EXTERNAL));
                             assertFalse(ContainerActionDispatcher.isInDoubleClickBurst());
                             innerChecked.set(true);
+
                             throw new IllegalStateException("boom");
                         }));
 
@@ -508,6 +510,7 @@ class ContainerActionEventPipelineTest {
     private static LocalPlayer mockPlayer(AbstractContainerMenu menu) {
         LocalPlayer player = mock(LocalPlayer.class, Mockito.withSettings().stubOnly());
         player.containerMenu = menu;
+
         return player;
     }
 }

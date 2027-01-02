@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.testsupport.data.bazaar.conversions;
 
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversionsTestBridge;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -53,6 +54,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
         ensureStarted();
         BazaarConversionsTestBridge.seedDefaults(extras);
         current = new LinkedHashMap<>(BazaarConversions.getProductIdToNameCache());
+
         return this;
     }
 
@@ -60,6 +62,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
         ensureStarted();
         current.put(productId, displayName);
         BazaarConversionsTestBridge.load(current);
+
         return this;
     }
 
@@ -67,6 +70,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
         ensureStarted();
         current = new LinkedHashMap<>(idToDisplayName);
         BazaarConversionsTestBridge.load(current);
+
         return this;
     }
 
@@ -74,6 +78,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
         ensureStarted();
         current.clear();
         BazaarConversionsTestBridge.load(Map.of());
+
         return this;
     }
 
@@ -92,6 +97,7 @@ public final class BazaarConversionsFixture implements AutoCloseable, BeforeEach
     @Override
     public void close() {
         if (!active) return;
+
         Map<String, String> toRestore = snapshot != null ? snapshot : Map.of();
         snapshot = null;
         current = new LinkedHashMap<>();

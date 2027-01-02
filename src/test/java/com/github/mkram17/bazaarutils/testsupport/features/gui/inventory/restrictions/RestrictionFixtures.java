@@ -8,6 +8,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.ItemInfoFixtur
 import com.github.mkram17.bazaarutils.utils.bazaar.components.SellableItemList;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -69,6 +70,7 @@ public final class RestrictionFixtures {
         for (String line : lines) {
             lore.add(Component.literal(line));
         }
+
         return lore;
     }
 
@@ -95,6 +97,7 @@ public final class RestrictionFixtures {
             if (targets != null) {
                 control.setTargets(targets.clone());
             }
+
             return control;
         }
     }
@@ -118,6 +121,7 @@ public final class RestrictionFixtures {
             if (targets != null) {
                 control.setTargets(targets.clone());
             }
+
             return control;
         }
     }

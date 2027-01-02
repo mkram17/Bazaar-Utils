@@ -1,10 +1,10 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.update;
 
 import com.github.mkram17.bazaarutils.utils.update.UpdateChannel;
-import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.UpdateReleaseSource;
 import com.github.mkram17.bazaarutils.utils.update.VersionSupport;
+
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.ModOrigin;
@@ -21,12 +21,14 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -113,6 +115,7 @@ public final class UpdateFixtures {
                 zip.closeEntry();
             }
         }
+
         return jarPath;
     }
 
@@ -123,6 +126,7 @@ public final class UpdateFixtures {
             zip.write("sources only".getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
         }
+
         return jarPath;
     }
 
@@ -139,6 +143,7 @@ public final class UpdateFixtures {
                     digest.update(buffer, 0, read);
                 }
             }
+
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException exception) {
             throw new AssertionError(exception);
@@ -191,6 +196,7 @@ public final class UpdateFixtures {
             zip.write(json.getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
         }
+
         return buffer.toByteArray();
     }
 
@@ -211,18 +217,26 @@ public final class UpdateFixtures {
         if (!depends.isEmpty()) {
             sb.append(",\n  \"depends\": ").append(jsonObject(depends));
         }
+
         if (!breaks.isEmpty()) {
             sb.append(",\n  \"breaks\": ").append(jsonObject(breaks));
         }
+
         if (!jars.isEmpty()) {
             sb.append(",\n  \"jars\": [");
             for (int i = 0; i < jars.size(); i++) {
-                if (i > 0) sb.append(", ");
+                if (i > 0) {
+                    sb.append(", ");
+                }
+
                 sb.append("{\"file\": \"").append(jars.get(i)).append("\"}");
             }
+
             sb.append("]");
         }
+
         sb.append("\n}");
+
         return sb.toString();
     }
 
@@ -230,9 +244,13 @@ public final class UpdateFixtures {
         StringBuilder sb = new StringBuilder("{");
         int i = 0;
         for (Map.Entry<String, String> entry : entries.entrySet()) {
-            if (i++ > 0) sb.append(", ");
+            if (i++ > 0) {
+                sb.append(", ");
+            }
+
             sb.append("\"").append(entry.getKey()).append("\": \"").append(entry.getValue()).append("\"");
         }
+
         return sb.append("}").toString();
     }
 
@@ -266,9 +284,9 @@ public final class UpdateFixtures {
         }
 
         public @NotNull ReleaseBuilder mcVersions(@NotNull String... mcVersions) {
-            this.mcVersions = java.util.Arrays.stream(mcVersions)
+            this.mcVersions = Arrays.stream(mcVersions)
                     .map(UpdateFixtures::semver)
-                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                    .collect(Collectors.toUnmodifiableSet());
             return this;
         }
 

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui.toast;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -36,20 +37,27 @@ import java.util.Objects;
 @NullMarked
 public final class ToastBanner implements Toast {
     private static final int ICON_GAP = 6;
+
     private static final int PADDING_X = 8;
     private static final int PADDING_Y = 6;
+
     private static final int LINE_STEP = 11;
+
     private static final float BADGE_SCALE = 0.6f;
     private static final int BADGE_X = 3;
     private static final int BADGE_Y = 3;
+
     private static final int INITIAL_MAX_BODY_LINES = 2;
+
     private static final String ELLIPSIS = "...";
 
     private static final int PROGRESS_BAR_INSET_X = 3;
     private static final int PROGRESS_BAR_OFFSET_BOTTOM = 4;
     private static final int PROGRESS_BAR_HEIGHT = 1;
     private static final int PROGRESS_BAR_CLEARANCE = 2;
+
     private static final int CONTENT_BOTTOM_PADDING = Math.max(PADDING_Y, PROGRESS_BAR_OFFSET_BOTTOM + PROGRESS_BAR_CLEARANCE);
+
     private static final int PROGRESS_TRACK_COLOR = 0x66000000;
     private static final double PROGRESS_SMOOTHING_TAU_MS = 100.0;
 
@@ -61,6 +69,7 @@ public final class ToastBanner implements Toast {
 
     private ToastHolder holder;
     private BannerGeometry geometry;
+
     private CachedTitle cachedTitle = CachedTitle.EMPTY;
     private CachedBody cachedBody = CachedBody.EMPTY;
     private CachedIcon cachedIcon = CachedIcon.EMPTY;
@@ -73,7 +82,6 @@ public final class ToastBanner implements Toast {
     private boolean timerInitialized;
     private boolean resetTimer;
     private volatile LifecycleState state = LifecycleState.ACTIVE;
-
 
     public ToastBanner(ToastHolder initialHolder) {
         this(initialHolder, currentFont());
@@ -104,16 +112,13 @@ public final class ToastBanner implements Toast {
         return state == LifecycleState.ACTIVE;
     }
 
-
     /**
      * Replaces the active toast content in place, bounded by the initial slot ceiling.
      *
      * @return {@code true} if applied, or {@code false} if this banner is no longer active
      */
     public boolean apply(ToastHolder updatedHolder, boolean shouldResetTimer) {
-        if (state != LifecycleState.ACTIVE) {
-            return false;
-        }
+        if (state != LifecycleState.ACTIVE) return false;
 
         long layoutElapsed = shouldResetTimer ? 0L : this.lastElapsedMs;
         double nextDurationMs = safeDurationMs(updatedHolder, lastDisplayTimeMultiplier);
@@ -130,6 +135,7 @@ public final class ToastBanner implements Toast {
         } else {
             this.progressSmoother.syncType(updatedHolder.getProgress());
         }
+
         return true;
     }
 
@@ -180,9 +186,7 @@ public final class ToastBanner implements Toast {
 
     @Override
     public void update(ToastManager manager, long fullyVisibleForMs) {
-        if (state != LifecycleState.ACTIVE) {
-            return;
-        }
+        if (state != LifecycleState.ACTIVE) return;
 
         long visibleMs = Math.max(0L, fullyVisibleForMs);
         if (!timerInitialized || resetTimer) {
@@ -201,6 +205,7 @@ public final class ToastBanner implements Toast {
             this.state = LifecycleState.CLOSING;
             return;
         }
+
         this.progressSmoother.update(holder.getProgress(), elapsed, effectiveDurationMs);
     }
 
@@ -233,9 +238,9 @@ public final class ToastBanner implements Toast {
             this.cachedBadge = renderIconSlot(graphics, badge, BADGE_X, BADGE_Y, this.cachedBadge);
             graphics.pose().popMatrix();
         }
-        if (!icon.isPresent()) {
-            return;
-        }
+
+        if (!icon.isPresent()) return;
+
         int height = geometry.height();
         int usableHeight = progress.isVisible() && icon.height() > height - PROGRESS_BAR_OFFSET_BOTTOM * 2
                 ? (height - PROGRESS_BAR_OFFSET_BOTTOM)
@@ -256,9 +261,12 @@ public final class ToastBanner implements Toast {
             if (!resolved.stack().isEmpty()) {
                 graphics.fakeItem(resolved.stack(), x, y);
             }
+
             return resolved;
         }
+
         icon.render(graphics, x, y, lastElapsedMs);
+
         return cached;
     }
 
@@ -276,6 +284,7 @@ public final class ToastBanner implements Toast {
         if (cachedBody.lines().isEmpty()) {
             int titleY = (geometry.height() - font.lineHeight) / 2;
             graphics.text(font, cachedTitle.formatted(), textLeft, titleY, theme.titleColor(), false);
+
             return;
         }
 
@@ -288,15 +297,12 @@ public final class ToastBanner implements Toast {
     }
 
     private void renderProgressBar(GuiGraphicsExtractor graphics, ToastProgress progress) {
-        if (!progress.isVisible()) {
-            return;
-        }
+        if (!progress.isVisible()) return;
+
         int barLeft = PROGRESS_BAR_INSET_X;
         int barRight = geometry.width() - PROGRESS_BAR_INSET_X;
         int barWidth = barRight - barLeft;
-        if (barWidth <= 0) {
-            return;
-        }
+        if (barWidth <= 0) return;
 
         float fraction = progressSmoother.currentFraction(progress, lastElapsedMs, effectiveDurationMs);
         int barTop = geometry.height() - PROGRESS_BAR_OFFSET_BOTTOM;
@@ -312,6 +318,7 @@ public final class ToastBanner implements Toast {
     private MeasuredLayout measureWithinSlots(ToastHolder target, @Nullable Font font, long elapsedMs) {
         int maxHeight = maxSlots * SLOT_HEIGHT;
         int maxBodyLines = font != null ? maxBodyLinesForHeight(maxHeight, font.lineHeight) : INITIAL_MAX_BODY_LINES;
+
         return measureLayout(target, font, elapsedMs, maxBodyLines, maxHeight);
     }
 
@@ -360,6 +367,7 @@ public final class ToastBanner implements Toast {
         BannerGeometry measuredGeometry = new BannerGeometry(textLeft, width, height, true);
         int finalTextWidth = measuredGeometry.availableTextWidth();
         int finalMaxBodyLines = maxBodyLinesForHeight(height, font.lineHeight);
+
         return new MeasuredLayout(
                 measuredGeometry,
                 new CachedTitle(sourceTitle, finalTextWidth, title),
@@ -373,12 +381,9 @@ public final class ToastBanner implements Toast {
     }
 
     private static int contentLeft(ToastIcon icon, ToastIcon badge) {
-        if (icon.isPresent()) {
-            return PADDING_X + icon.width() + ICON_GAP;
-        }
-        if (badge.isPresent()) {
-            return Math.round((BADGE_X + badge.width()) * BADGE_SCALE) + ICON_GAP;
-        }
+        if (icon.isPresent()) return PADDING_X + icon.width() + ICON_GAP;
+        if (badge.isPresent()) return Math.round((BADGE_X + badge.width()) * BADGE_SCALE) + ICON_GAP;
+
         return PADDING_X;
     }
 
@@ -392,14 +397,13 @@ public final class ToastBanner implements Toast {
     }
 
     private static FormattedCharSequence truncateLine(Font font, Component text, int maxWidth) {
-        if (text.getString().indexOf('\n') < 0 && font.width(text) <= maxWidth) {
-            return text.getVisualOrderText();
-        }
+        if (text.getString().indexOf('\n') < 0 && font.width(text) <= maxWidth) return text.getVisualOrderText();
+
         int ellipsisWidth = font.width(ELLIPSIS);
-        if (maxWidth <= ellipsisWidth) {
-            return Language.getInstance().getVisualOrder(font.substrByWidth(text, maxWidth));
-        }
+        if (maxWidth <= ellipsisWidth) return Language.getInstance().getVisualOrder(font.substrByWidth(text, maxWidth));
+
         FormattedText head = font.substrByWidth(text, maxWidth - ellipsisWidth);
+
         return Language.getInstance().getVisualOrder(FormattedText.composite(head, FormattedText.of(ELLIPSIS)));
     }
 
@@ -409,22 +413,20 @@ public final class ToastBanner implements Toast {
             int maxWidth,
             int maxLines
     ) {
-        if (maxLines <= 0 || body == null || body.getString().isEmpty()) {
-            return List.of();
-        }
+        if (maxLines <= 0 || body == null || body.getString().isEmpty()) return List.of();
+
         List<FormattedCharSequence> split = font.split(body, maxWidth);
+
         return split.size() > maxLines ? List.copyOf(split.subList(0, maxLines)) : List.copyOf(split);
     }
 
     private static double safeDurationMs(ToastHolder target, double multiplier) {
         Duration duration = target.getDuration();
-        if (duration.isNegative() || duration.isZero()) {
-            return 0.0;
-        }
+        if (duration.isNegative() || duration.isZero()) return 0.0;
+
         double safeMultiplier = (Double.isFinite(multiplier) && multiplier >= 0.0) ? multiplier : 1.0;
-        if (safeMultiplier == 0.0) {
-            return 0.0;
-        }
+        if (safeMultiplier == 0.0) return 0.0;
+
         try {
             return duration.toMillis() * safeMultiplier;
         } catch (ArithmeticException overflow) {
@@ -442,9 +444,8 @@ public final class ToastBanner implements Toast {
         static final CachedTitle EMPTY = new CachedTitle(null, -1, FormattedCharSequence.EMPTY);
 
         CachedTitle resolve(Font font, Component nextSource, int nextMaxWidth) {
-            if (nextSource.equals(source) && nextMaxWidth == maxWidth) {
-                return this;
-            }
+            if (nextSource.equals(source) && nextMaxWidth == maxWidth) return this;
+
             return new CachedTitle(nextSource, nextMaxWidth, truncateLine(font, nextSource, nextMaxWidth));
         }
     }
@@ -462,9 +463,8 @@ public final class ToastBanner implements Toast {
         }
 
         CachedBody resolve(Font font, @Nullable Component nextSource, int nextMaxWidth, int nextMaxLines) {
-            if (Objects.equals(nextSource, source) && nextMaxWidth == maxWidth && nextMaxLines == maxLines) {
-                return this;
-            }
+            if (Objects.equals(nextSource, source) && nextMaxWidth == maxWidth && nextMaxLines == maxLines) return this;
+
             return new CachedBody(nextSource, nextMaxWidth, nextMaxLines, wrapBodyLines(font, nextSource, nextMaxWidth, nextMaxLines));
         }
     }
@@ -474,12 +474,9 @@ public final class ToastBanner implements Toast {
 
         CachedIcon resolve(ItemRef ref) {
             ItemStackTemplate nextTemplate = ref.resolveTemplate().orElse(null);
-            if (nextTemplate == null) {
-                return EMPTY;
-            }
-            if (nextTemplate == template) {
-                return this;
-            }
+            if (nextTemplate == null) return EMPTY;
+            if (nextTemplate == template) return this;
+
             return new CachedIcon(nextTemplate, nextTemplate.create());
         }
     }
@@ -515,6 +512,7 @@ public final class ToastBanner implements Toast {
                     if (lastType != ToastProgress.Countdown.class) {
                         reset(ToastProgress.Countdown.class);
                     }
+
                     value = sampleClamped(countdown, elapsedMs, durationMs);
                     lastSampleMs = Util.getMillis();
                 }
@@ -529,6 +527,7 @@ public final class ToastBanner implements Toast {
                         float alpha = 1.0f - (float) Math.exp(-deltaMs / PROGRESS_SMOOTHING_TAU_MS);
                         value = Mth.clampedLerp(alpha, value, target);
                     }
+
                     lastSampleMs = nowMs;
                 }
             }

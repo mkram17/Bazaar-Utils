@@ -12,7 +12,6 @@ import com.github.mkram17.bazaarutils.events.bazaar.chat.order.FlipAllowedUnitPr
 import com.github.mkram17.bazaarutils.events.bazaar.chat.order.OrderRejectionEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedFlipPrice;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -22,9 +21,10 @@ import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
+
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.base.predicates.OnlyOnSkyBlock;
-import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -50,21 +50,21 @@ public final class OrderFlipCapture implements ScreenConstrained {
         return SCREENS;
     }
 
-    @Subscription(priority = Priority.NORMAL)
+    @Subscription
     @OnlyOnSkyBlock
     @OnlyBazaarScreen(useConstraintsInterface = true, previous = true)
     private void onFlipPriceInputClosed(ScreenChangeEvent.Pre event) {
         ScreenContext context = ScreenManager.getInstance().find(event.getOldScreen()).orElse(null);
 
-        ParsedFlipPrice parsedPrice = Optional.ofNullable(context)
+        TransactionConfirmationParser.ParsedFlipPrice parsedPrice = Optional.ofNullable(context)
                 .flatMap(OrderOptionsLayouts.FlipPriceSign.INSTANCE::readLines)
                 .map(TransactionConfirmationParser::parseFlipPrice)
-                .orElse(ParsedFlipPrice.Empty.INSTANCE);
+                .orElse(TransactionConfirmationParser.ParsedFlipPrice.Empty.INSTANCE);
 
         Optional<Order> matchedBuy = HandledOrderAPI.get()
                 .filter(Order::isFlippable);
 
-        if (!(parsedPrice instanceof ParsedFlipPrice.Submitted submittedPrice) || matchedBuy.isEmpty()) {
+        if (!(parsedPrice instanceof TransactionConfirmationParser.ParsedFlipPrice.Submitted submittedPrice) || matchedBuy.isEmpty()) {
             LOG.debug("Flip price sign closed without submission (price={} matchedBuy={})",
                     parsedPrice.describe(), matchedBuy);
             return;

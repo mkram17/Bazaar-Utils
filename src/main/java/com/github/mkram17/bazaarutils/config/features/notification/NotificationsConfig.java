@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationTopic;
+
 import com.teamresourceful.resourcefulconfig.api.annotations.Category;
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
@@ -193,16 +194,17 @@ public final class NotificationsConfig {
         for (NotificationBusType muted : MUTED_CHANNELS) {
             if (muted == target) return true;
         }
+
         return false;
     }
 
     public static NotificationRoute.BatchPolicy batchPolicy() {
-        if (!BATCHING_ENABLED) {
-            return NotificationRoute.BatchPolicy.immediate();
-        }
+        if (!BATCHING_ENABLED) return NotificationRoute.BatchPolicy.immediate();
+
         int safeWindowMs = Math.max(100, BATCH_WINDOW_MS);
         int safeMaxWaitMs = Math.max(safeWindowMs, BATCH_MAX_WAIT_MS);
         int safeMaxBatch = Math.max(2, BATCH_MAX_SIZE);
+
         return NotificationRoute.BatchPolicy.windowed(
                 Duration.ofMillis(safeWindowMs),
                 Duration.ofMillis(safeMaxWaitMs),

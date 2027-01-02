@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.compat.skyblocker;
 
 import com.github.mkram17.bazaarutils.core.compat.CompatProvider;
 import com.github.mkram17.bazaarutils.core.compat.interfaces.ContainerTopClearanceCompat;
+
 import de.hysky.skyblocker.config.SkyblockerConfigManager;
 import org.jspecify.annotations.NullMarked;
 

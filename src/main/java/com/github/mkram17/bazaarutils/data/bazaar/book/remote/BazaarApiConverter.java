@@ -9,6 +9,7 @@ import com.github.mkram17.bazaarutils.mixins.accessors.SkyBlockBazaarReplyAccess
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
@@ -75,7 +76,10 @@ public final class BazaarApiConverter {
         return builder.buildOrThrow();
     }
 
-    private static ProductData.@Nullable Summary toAskSummary(SkyBlockBazaarReply.Product.@Nullable Status status, BazaarDataOrigin.ApiSnapshot origin) {
+    private static ProductData.@Nullable Summary toAskSummary(
+            SkyBlockBazaarReply.Product.@Nullable Status status,
+            BazaarDataOrigin.ApiSnapshot origin
+    ) {
         if (status == null) return null;
 
         return new ProductData.Summary(
@@ -87,7 +91,10 @@ public final class BazaarApiConverter {
         );
     }
 
-    private static ProductData.@Nullable Summary toBidSummary(SkyBlockBazaarReply.Product.@Nullable Status status, BazaarDataOrigin.ApiSnapshot origin) {
+    private static ProductData.@Nullable Summary toBidSummary(
+            SkyBlockBazaarReply.Product.@Nullable Status status,
+            BazaarDataOrigin.ApiSnapshot origin
+    ) {
         if (status == null) return null;
 
         return new ProductData.Summary(
@@ -113,6 +120,7 @@ public final class BazaarApiConverter {
 
         for (var summary : summaries) {
             if (summary == null) continue;
+
             double price = summary.getPricePerUnit();
             long amount = summary.getAmount();
             long orders = summary.getOrders();
@@ -129,6 +137,7 @@ public final class BazaarApiConverter {
                     sorted = false;
                 }
             }
+
             prevPrice = price;
 
             valid.add(new PriceLevel<>(

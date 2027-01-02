@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar;
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+
 import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 

@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.io;
 
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.testsupport.core.DirectWorkerExecutorFixture;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import org.junit.jupiter.api.DisplayName;
@@ -10,7 +11,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
-
 import org.mockito.Mockito;
 
 import java.io.IOException;
@@ -195,6 +195,7 @@ class AsyncWriterTest {
                     .thenAnswer(inv -> {
                         scheduleCalls.incrementAndGet();
                         debounceTask.set(inv.getArgument(0, Runnable.class));
+
                         return scheduled;
                     });
 
@@ -227,6 +228,7 @@ class AsyncWriterTest {
                         if (injected.compareAndSet(false, true)) {
                             writerRef.get().stage(target, "v2");
                         }
+
                         return Optional.of(value);
                     },
                     Duration.ofSeconds(5),
@@ -269,6 +271,7 @@ class AsyncWriterTest {
                             Thread.currentThread().interrupt();
                             fail(e);
                         }
+
                         return Optional.of(value);
                     },
                     Duration.ofSeconds(5),
@@ -286,6 +289,7 @@ class AsyncWriterTest {
             CompletableFuture<Optional<String>> reader = CompletableFuture.supplyAsync(() -> {
                 Optional<String> result = writer.readThroughPending(target);
                 readerReturned.set(true);
+
                 return result;
             });
             // Release after brief spin on reader future? No Thread.sleep: check reader is not done immediately,

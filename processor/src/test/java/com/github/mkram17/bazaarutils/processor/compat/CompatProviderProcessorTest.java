@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.processor.compat;
 
 import com.github.mkram17.bazaarutils.processor.ProcessorTestStubs;
+
 import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
 import org.junit.jupiter.api.DisplayName;
@@ -74,9 +75,7 @@ class CompatProviderProcessorTest {
 
                 @Override
                 public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
-                    if (generated || roundEnv.processingOver()) {
-                        return false;
-                    }
+                    if (generated || roundEnv.processingOver()) return false;
 
                     generated = true;
                     try {

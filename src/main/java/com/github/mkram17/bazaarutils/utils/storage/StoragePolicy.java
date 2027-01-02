@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.storage;
 
 import com.github.mkram17.bazaarutils.utils.io.FileIO;
+
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.NullMarked;
 
@@ -57,6 +58,7 @@ public record StoragePolicy(
                 if (maxEntries > Integer.MAX_VALUE) {
                     throw new IllegalArgumentException("Bounded retention maxEntries exceeds int range: " + maxEntries);
                 }
+
                 return (int) maxEntries;
             }
         }

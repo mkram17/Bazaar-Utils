@@ -2,13 +2,14 @@ package com.github.mkram17.bazaarutils.config.patcher;
 
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import org.jspecify.annotations.Nullable;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,10 +30,7 @@ public final class ConfigPatches {
 
     public static @Nullable Map<Integer, UnaryOperator<JsonObject>> loadPatches() {
         Path patchDir = FabricEnvironment.self().findPath("repo/patches").orElse(null);
-
-        if (patchDir == null || !Files.exists(patchDir)) {
-            return Map.of();
-        }
+        if (patchDir == null || !Files.exists(patchDir)) return Map.of();
 
         List<Map.Entry<Integer, UnaryOperator<JsonObject>>> patches = new ArrayList<>();
 

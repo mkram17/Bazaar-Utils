@@ -1,7 +1,8 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
-import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
+import com.github.mkram17.bazaarutils.utils.Util;
+
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
@@ -10,7 +11,6 @@ import tech.thatgravyboat.skyblockapi.api.datatype.DataTypeItemStackKt;
 import tech.thatgravyboat.skyblockapi.api.datatype.DataTypes;
 
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -38,6 +38,7 @@ public interface ProductInfo {
         if (productId == null) return false;
 
         BazaarConversions.ensureLoaded();
+
         return BazaarConversions.getProductIdToNameCache().containsKey(productId);
     }
 
@@ -45,6 +46,7 @@ public interface ProductInfo {
         if (name == null) return false;
 
         BazaarConversions.ensureLoaded();
+
         return BazaarConversions.getNameToProductIdCache().containsKey(name.toLowerCase(Locale.ROOT));
     }
 
@@ -72,6 +74,7 @@ public interface ProductInfo {
     /** Resolves an {@link ItemStack} to its Bazaar product ID. */
     static Optional<ProductInfo> fromItemStack(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty()) return Optional.empty();
+
         BazaarConversions.ensureLoaded();
 
         String cleanName = DataTypeItemStackKt.getData(stack, DataTypes.INSTANCE.getCLEAN_NAME());
@@ -84,9 +87,7 @@ public interface ProductInfo {
             for (var line : lore.lines()) {
                 String loreLine = Util.stripFormatCodes(line.getString()).trim();
                 Optional<ProductInfo> resolved = fromDisplayName(loreLine);
-                if (resolved.isPresent()) {
-                    return resolved;
-                }
+                if (resolved.isPresent()) return resolved;
             }
 
             return Optional.empty();

@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerQuery;
+
 import net.minecraft.world.Container;
 import org.jspecify.annotations.NullMarked;
 
@@ -43,8 +44,14 @@ public record SlotSpec(
         if (!interaction.zone().isTopContainer() || interaction.slot() == null) return false;
         Container container = interaction.slot().container;
         int slotIndex = interaction.slot().getContainerSlot();
+
         return address.contains(slotIndex, container.getContainerSize())
                 && query(container).matchesStack(interaction.item());
+    }
+
+    public boolean matches(Container container, int slotIndex) {
+        return address.contains(slotIndex, container.getContainerSize())
+                && query(container).matchesStack(container.getItem(slotIndex));
     }
 
     public ContainerQuery query(Container container) {
@@ -53,10 +60,5 @@ public record SlotSpec(
 
     public Optional<ItemInfo> resolve(Container container) {
         return query(container).first(container).filter(info -> !info.isEmpty());
-    }
-
-    public boolean matches(Container container, int slotIndex) {
-        return address.contains(slotIndex, container.getContainerSize())
-                && query(container).matchesStack(container.getItem(slotIndex));
     }
 }

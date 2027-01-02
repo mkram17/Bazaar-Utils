@@ -10,6 +10,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.InteractionSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
+
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.entity.player.Inventory;
@@ -209,6 +210,7 @@ class SlotAddressAndTargetTest {
                 assertEquals(expectedSlot, orderGrid.toScreenSlot(logical));
                 assertEquals(logical, orderGrid.toLogicalIndex(expectedSlot, containerSize).orElseThrow());
             }
+
             assertTrue(orderGrid.toLogicalIndex(0, containerSize).isEmpty());
             assertTrue(orderGrid.toLogicalIndex(containerSize - 1, containerSize).isEmpty());
             assertThrows(IllegalArgumentException.class, () -> orderGrid.toScreenSlot(-1));

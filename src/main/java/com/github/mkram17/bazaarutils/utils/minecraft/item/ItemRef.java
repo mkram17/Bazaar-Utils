@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item;
 
 import com.github.mkram17.bazaarutils.utils.minecraft.item.groups.StateItemGroup;
+
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.NullMarked;
@@ -13,7 +14,9 @@ import java.util.function.Supplier;
 @NullMarked
 public sealed interface ItemRef {
     record Direct(ItemStackTemplate template) implements ItemRef {}
+
     record ById(Supplier<@Nullable String> id) implements ItemRef {}
+
     record Stateful<S>(
             Optional<ItemRef> source,
             Supplier<S> state,
@@ -48,6 +51,7 @@ public sealed interface ItemRef {
     private static @Nullable ItemStackTemplate resolveId(@Nullable String rawId, @Nullable ItemStackTemplate fallback) {
         if (rawId == null || rawId.isBlank()) return fallback;
         ItemStackTemplate resolved = ItemsRepo.resolveTemplate(rawId);
+
         return resolved != null ? resolved : fallback;
     }
 
@@ -69,6 +73,7 @@ public sealed interface ItemRef {
         for (StateItemGroup<S> group : stateful.groups()) {
             if (group.contains(resolved)) return group.forState(state, resolved);
         }
+
         return resolved;
     }
 
@@ -88,15 +93,6 @@ public sealed interface ItemRef {
         return new ById(id);
     }
 
-    @SafeVarargs
-    static <S> ItemRef of(
-            ItemRef source,
-            Supplier<S> state,
-            StateItemGroup<S>... groups
-    ) {
-        return new Stateful<>(Optional.of(source), state, List.of(groups));
-    }
-
     static <S> ItemRef of(Supplier<S> state, StateItemGroup<S> group) {
         return Stateful.of(state, List.of(group));
     }
@@ -104,5 +100,14 @@ public sealed interface ItemRef {
     @SafeVarargs
     static <S> ItemRef of(Supplier<S> state, StateItemGroup<S>... groups) {
         return Stateful.of(state, List.of(groups));
+    }
+
+    @SafeVarargs
+    static <S> ItemRef of(
+            ItemRef source,
+            Supplier<S> state,
+            StateItemGroup<S>... groups
+    ) {
+        return new Stateful<>(Optional.of(source), state, List.of(groups));
     }
 }

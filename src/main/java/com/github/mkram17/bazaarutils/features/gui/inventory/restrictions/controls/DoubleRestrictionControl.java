@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.contr
 
 import com.github.mkram17.bazaarutils.features.gui.inventory.restrictions.RestrictionTarget;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
+
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigEntry;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigObject;
@@ -11,9 +12,6 @@ import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
-
-import java.util.Arrays;
-import java.util.Locale;
 
 @NullMarked
 @Getter

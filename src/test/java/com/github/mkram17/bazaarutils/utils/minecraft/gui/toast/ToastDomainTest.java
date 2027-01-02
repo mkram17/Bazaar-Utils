@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.utils.minecraft.gui.toast;
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.item.ItemsRepoFixture;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemRef;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
@@ -115,9 +116,9 @@ class ToastDomainTest {
     @DisplayName("ToastIcon")
     class ToastIcons {
         @ParameterizedTest(name = "id=\"{0}\"")
-        @NullAndEmptySource
         @ValueSource(strings = {" ", "\t"})
         @DisplayName("returns NONE for null, empty, or blank factory inputs")
+        @NullAndEmptySource
         void returnsNoneForEmptyInputs(String blankId) {
             assertSame(ToastIcon.NONE, ToastIcon.none());
             assertSame(ToastIcon.NONE, ToastIcon.of((ItemRef) null));
@@ -152,7 +153,7 @@ class ToastDomainTest {
 
             assertThrows(IllegalArgumentException.class, () -> ToastIcon.sprite(logo, 0, 16));
             assertThrows(IllegalArgumentException.class, () -> ToastIcon.sprite(logo, 16, -1));
-            assertThrows(IllegalArgumentException.class, () -> ToastIcon.custom("bad", 0, 8, (g, x, y, e) -> {}));
+            assertThrows(IllegalArgumentException.class, () -> ToastIcon.custom("bad", 0, 8, (graphics, x, y, elapsed) -> {}));
         }
 
         @Test
@@ -364,6 +365,7 @@ class ToastDomainTest {
             if (elapsedMs > 0L) {
                 banner.update(manager, elapsedMs);
             }
+
             assertEquals(expectedActive, banner.isActive());
         }
 

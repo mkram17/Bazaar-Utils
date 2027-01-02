@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.core.module;
 
 import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.testsupport.core.module.BootstrapPlanFixtures;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
@@ -38,11 +39,13 @@ class BazaarUtilsModuleManagerTest {
                     .onPhase(InitPhase.PRE_INIT, () -> {
                         events.add("create:PRE_INIT");
                         OnModuleInit init = () -> events.add("init:PRE_INIT");
+
                         return List.of(new ModuleEntry(preInitInstance, init, true));
                     })
                     .onPhase(InitPhase.MAIN, () -> {
                         events.add("create:MAIN");
                         OnModuleInit init = () -> events.add("init:MAIN");
+
                         return List.of(new ModuleEntry(mainInstance, init, false));
                     })
                     .onPhase(InitPhase.LATE_INIT, () -> {
@@ -217,9 +220,8 @@ class BazaarUtilsModuleManagerTest {
             Mockito.doAnswer(invocation -> {
                 Object target = invocation.getArgument(0);
                 unregisterAttempts.add(target);
-                if (target == second) {
-                    throw rollbackFailure;
-                }
+                if (target == second) throw rollbackFailure;
+
                 return null;
             }).when(eventBus).unregister(Mockito.any());
 

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.events.bazaar.data;
 
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
+
 import com.google.common.collect.ImmutableSet;
 import lombok.Getter;
 import org.jspecify.annotations.NullMarked;

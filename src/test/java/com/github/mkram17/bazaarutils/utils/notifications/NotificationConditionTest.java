@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.gui.BazaarScre
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.sound.SoundCue;
+
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;

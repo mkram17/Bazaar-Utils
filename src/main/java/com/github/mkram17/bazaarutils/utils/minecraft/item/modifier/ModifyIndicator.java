@@ -1,7 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.item.modifier;
 
-import com.github.mkram17.bazaarutils.config.BUConfig;
 import com.github.mkram17.bazaarutils.config.util.api.TranslatableEnum;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
@@ -32,9 +32,13 @@ public enum ModifyIndicator implements TranslatableEnum {
                 this(true);
             }
         }
+
         record NamePrefix() implements IndicatorPlacement {}
+
         record NameSuffix() implements IndicatorPlacement {}
+
         record LoreLine() implements IndicatorPlacement {}
+
         record Disabled() implements IndicatorPlacement {}
 
         AtModification AT_MODIFICATION = new AtModification();

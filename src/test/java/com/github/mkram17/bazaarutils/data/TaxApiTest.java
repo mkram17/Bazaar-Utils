@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerC
 import com.github.mkram17.bazaarutils.utils.bazaar.PlayerAccountUpgrades;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.tax.TaxRate;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDocument;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -213,6 +214,7 @@ class TaxApiTest {
         private static MayorChangeEvent mayorEvent(Set<MayorPerk> activePerks) {
             MayorCandidate candidate = Mockito.mock(MayorCandidate.class);
             Mockito.when(candidate.getActivePerks()).thenReturn(activePerks);
+
             return new MayorChangeEvent(candidate, null);
         }
     }

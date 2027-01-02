@@ -33,6 +33,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenType;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
+
 import com.google.common.collect.MapMaker;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
@@ -179,6 +180,7 @@ public final class SellableAPI implements ScreenConstrained {
 
         String screenType = context.type().map(ScreenType::name).orElse(null);
         String title = Util.stripFormatCodes(ContainerManager.getTitle().orElse(""));
+
         return Optional.of(STATE.get().toSnapshot(context.id(), screenType, title));
     }
 
@@ -208,6 +210,7 @@ public final class SellableAPI implements ScreenConstrained {
             if (parsed.observedTax() != null) {
                 keyOpt.ifPresent(key -> TaxAPI.reconcileObservedTax(parsed.observedTax(), key));
             }
+
             STATE.updateAndGet(data -> data.withInstantSell(
                     parsed.items(), parsed.observedTax(), layout.scansOtherItemsTargets()));
         }
@@ -300,6 +303,7 @@ public final class SellableAPI implements ScreenConstrained {
             if (topPrice.isEmpty() || topPrice.getAsDouble() == 0.0) return false;
 
             OptionalInt orderCount = PriceInfo.orderCount(productInfo.getProductId(), TransactionType.BUY_ORDER, topPrice.getAsDouble());
+
             return orderCount.isPresent() && orderCount.getAsInt() > 0;
         }
     }
@@ -499,7 +503,6 @@ record SellableScreenSnapshot(
             var inventory = player.getInventory();
             for (int i = 0; i < inventory.getContainerSize(); i++) {
                 ItemStack stack = inventory.getItem(i);
-
                 if (!stack.isEmpty()) {
                     slotByStack.putIfAbsent(stack, i);
                 }

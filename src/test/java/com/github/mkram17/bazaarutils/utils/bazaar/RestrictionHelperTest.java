@@ -21,6 +21,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -58,7 +59,6 @@ class RestrictionHelperTest {
 
     @RegisterExtension
     final ItemModifiersFixture itemModifiers = ItemModifiersFixture.extension();
-
 
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
@@ -300,6 +300,7 @@ class RestrictionHelperTest {
                     ContainerAction.DROP_ONE)) {
                 assertEquals(Result.CANCELLED, helper.onClick(stack, container.action(topSlot).screen(screen).context(context).click(gated).pre()));
             }
+
             assertEquals(4, helper.handledCalls);
 
             assertEquals(Result.UNMODIFIED, helper.onClick(stack, container.action(playerSlot).screen(screen).context(context).click(ContainerAction.LEFT).pre()));
@@ -313,6 +314,7 @@ class RestrictionHelperTest {
                     ContainerAction.PICKUP_ALL)) {
                 assertEquals(Result.UNMODIFIED, helper.onClick(stack, container.action(topSlot).screen(screen).context(context).click(ignored).pre()));
             }
+
             assertEquals(4, helper.handledCalls);
         }
     }

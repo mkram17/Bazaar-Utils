@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.bazaar.gui;
 
 import com.github.mkram17.bazaarutils.utils.bazaar.market.ProductInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.entity.player.Inventory;
@@ -29,9 +30,9 @@ public final class BazaarInventoryLookup {
         var client = Minecraft.getInstance();
         var player = client.player;
         if (player == null) return OptionalInt.empty();
+
         int containerSize = screen.getMenu().getContainer().getContainerSize();
         List<ItemStack> mainStacks = player.getInventory().getNonEquipmentItems();
-
         for (int i = 0; i < mainStacks.size(); i++) {
             ItemStack stack = mainStacks.get(i);
 

@@ -13,14 +13,15 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SignLayout;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.location.ServerDisconnectEvent;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -149,9 +150,7 @@ public final class SignManager {
     @Subscription(priority = Priority.FIRST)
     private void onSignOpen(SignOpenEvent event) {
         PendingSign pending = PENDING.getAndSet(null);
-        if (pending == null || pending.isExpired()) {
-            return;
-        }
+        if (pending == null || pending.isExpired()) return;
 
         ScreenContext context = event.getScreenContext();
         if (context == null) {

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
+
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

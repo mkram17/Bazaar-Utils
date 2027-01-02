@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.utils.io.FileIO;
 import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import com.mojang.serialization.Codec;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -49,38 +50,13 @@ public class DataStorage<T> implements FlushableIO {
     public static final FlushableIO ON_STOPPING = FlushableIO.of("DataStorage", DataStorage::flushAll);
 
     private final GenerationKeyed.Counter generation = GenerationKeyed.counter();
-
     private final int version;
     private final Function<Integer, Codec<T>> codec;
     private final Path path;
     private final StoragePolicy policy;
-
     private final AsyncWriter<T> writer;
-
-    private volatile T data;
-
     private final Object updateLock = new Object();
-
-    private DataStorage(
-            int version,
-            Function<Integer, Codec<T>> codec,
-            Path path,
-            StoragePolicy policy,
-            T data
-    ) {
-        this.version = version;
-        this.codec = codec;
-        this.path = path;
-        this.policy = policy;
-        this.writer = JsonIO.asyncVersionedWriter(
-                version,
-                codec.apply(version),
-                savedPath -> LOG.debug("Saved {} (v{})", DataStorage.DEFAULT_PATH.relativize(savedPath), version),
-                this::reportSaveFailure
-        );
-        this.data = data;
-        INSTANCES.add(this);
-    }
+    private volatile T data;
 
     public DataStorage(
             int version,
@@ -115,6 +91,27 @@ public class DataStorage<T> implements FlushableIO {
         this(0, defaultData, fileName, ignoredVersion -> codec, StoragePolicy.DEFAULT);
     }
 
+    private DataStorage(
+            int version,
+            Function<Integer, Codec<T>> codec,
+            Path path,
+            StoragePolicy policy,
+            T data
+    ) {
+        this.version = version;
+        this.codec = codec;
+        this.path = path;
+        this.policy = policy;
+        this.writer = JsonIO.asyncVersionedWriter(
+                version,
+                codec.apply(version),
+                savedPath -> LOG.debug("Saved {} (v{})", DataStorage.DEFAULT_PATH.relativize(savedPath), version),
+                this::reportSaveFailure
+        );
+        this.data = data;
+        INSTANCES.add(this);
+    }
+
     @Override
     public String ioName() {
         return DEFAULT_PATH.relativize(path).toString();
@@ -139,7 +136,9 @@ public class DataStorage<T> implements FlushableIO {
         try {
             var result = JsonIO.readAndMigrate(path, version, codec);
             DataStorage<T> storage = new DataStorage<>(version, codec, path, StoragePolicy.DEFAULT, result.value());
-            if (result.migrated()) storage.save();
+            if (result.migrated()) {
+                storage.save();
+            }
 
             LOG.debug("Loaded {} (v{})", DEFAULT_PATH.relativize(path), version);
 
@@ -226,6 +225,7 @@ public class DataStorage<T> implements FlushableIO {
                         e,
                         ErrorReport.create().field("path", path.getParent()));
             }
+
             LOG.debug("No existing data at {} — initialising defaults", path);
 
             return defaultData.get();

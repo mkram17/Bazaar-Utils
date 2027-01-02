@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.features.notification.order.OrderNotificat
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.data.bazaar.RequestFixtures;
 import com.github.mkram17.bazaarutils.testsupport.utils.notifications.NotificationFixtures;
+
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -77,9 +78,9 @@ class NotificationPayloadAndArtifactTest {
         assertEquals(expectedDeliverable, payload.isDeliverable());
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
     @Test
     @DisplayName("enforces artifact batchSize >= 1, tracks presentKeys, and rejects key mismatch")
-    @SuppressWarnings({"unchecked", "rawtypes"})
     void artifactEnforcesBatchSizeAndKeyConsistency() {
         NotificationSubject sub = NotificationFixtures.subject(OrderNotificationTopic.OUTBID)
                 .batchKey("k1")
@@ -110,6 +111,7 @@ class NotificationPayloadAndArtifactTest {
         for (OrderNotificationTopic topic : OrderNotificationTopic.values()) {
             assertEquals("Always", topic.condition().describe());
         }
+
         NotificationRoute filledRoute = NotificationRoute.builder(OrderNotificationTopic.FILLED)
                 .enableBus(NotificationBusType.CHAT)
                 .build();

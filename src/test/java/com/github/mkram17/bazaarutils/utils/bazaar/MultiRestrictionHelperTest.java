@@ -13,6 +13,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenContext;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAction;
+
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -240,6 +241,7 @@ class MultiRestrictionHelperTest extends RestrictionHelperContractTest {
                         Map<ItemInfo, List<RestrictionControl<?>>> map = new LinkedHashMap<>();
                         map.put(null, List.of(PRICE_RULE));
                         map.put(infoA, null);
+
                         return map;
                     }, 1, true));
         }
@@ -550,9 +552,8 @@ class MultiRestrictionHelperTest extends RestrictionHelperContractTest {
                 @NotNull List<RestrictionControl<?>> triggeredRestrictors,
                 int remainingClicks
         ) {
-            if (messageHook != null) {
-                return messageHook.format(state, item, triggeredRestrictors, remainingClicks);
-            }
+            if (messageHook != null) return messageHook.format(state, item, triggeredRestrictors, remainingClicks);
+
             return super.getMessage(state, item, triggeredRestrictors, remainingClicks);
         }
 

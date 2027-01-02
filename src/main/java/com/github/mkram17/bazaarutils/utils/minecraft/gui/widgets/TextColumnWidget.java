@@ -51,8 +51,8 @@ public class TextColumnWidget extends AbstractWidget implements BazaarUtilsWidge
                 ? (this.cachedWidths = this.cachedWidths.resolve(textRenderer, current)).widths()
                 : null;
 
-        int baseX = this.getX();
-        int baseY = this.getY();
+        int baseX = getX();
+        int baseY = getY();
         int yOffset = (lineHeight - textRenderer.lineHeight) / 2;
 
         for (int i = 0; i < current.size(); i++) {
@@ -71,13 +71,13 @@ public class TextColumnWidget extends AbstractWidget implements BazaarUtilsWidge
         static final CachedWidths EMPTY = new CachedWidths(null, null, EMPTY_WIDTHS);
 
         CachedWidths resolve(Font nextFont, List<Component> nextSource) {
-            if (nextSource == source && nextFont == font) {
-                return this;
-            }
+            if (nextSource == source && nextFont == font) return this;
+
             int[] measured = new int[nextSource.size()];
             for (int i = 0; i < nextSource.size(); i++) {
                 measured[i] = nextFont.width(nextSource.get(i));
             }
+
             return new CachedWidths(nextSource, nextFont, measured);
         }
     }

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.core.api;
 
 import com.github.mkram17.bazaarutils.core.Describable;
+
 import org.jspecify.annotations.NullMarked;
 
 /** Algebraic status of a discovered {@code "bazaarutils:v1"} extension for diagnostics and {@code /bu debug bazaarutils:system/general}. */

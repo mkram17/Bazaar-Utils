@@ -15,7 +15,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerAct
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerInteraction;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.InteractionSource;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.SlotZone;
-import net.minecraft.world.SimpleContainer;
+
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -24,7 +24,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -38,7 +37,6 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("OrdersPageLayout")
 class OrdersPageLayoutTest {
     private static final Set<Integer> EXPECTED_CONTENT_SLOTS = Set.of(
@@ -51,18 +49,16 @@ class OrdersPageLayoutTest {
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeAll
-    void bootstrap() {
+    static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Grid geometry")
     class GridGeometry {
         @ParameterizedTest(name = "logical {0} -> screen slot {1}")
-        @DisplayName("maps logical rank to 54-slot screen index")
         @CsvSource({
                 "0, 10",
                 "6, 16",
@@ -73,6 +69,7 @@ class OrdersPageLayoutTest {
                 "21, 37",
                 "27, 43"
         })
+        @DisplayName("maps logical rank to 54-slot screen index")
         void mapsLogicalRankToFiftyFourSlotScreenIndex(int logicalPos, int expectedScreenSlot) {
             assertEquals(expectedScreenSlot, OrdersPageGrid.toScreenSlot(logicalPos));
         }
@@ -88,11 +85,9 @@ class OrdersPageLayoutTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Side capacity and exhaustiveness")
     class SideCapacityAndExhaustiveness {
         @ParameterizedTest(name = "{0} with {1} opposite orders -> capacity {2}")
-        @DisplayName("reserves at least one row per side across all opposite-side counts")
         @CsvSource({
                 "BUY, 0, 21",
                 "BUY, 6, 21",
@@ -117,6 +112,7 @@ class OrdersPageLayoutTest {
                 "SELL, 22, 21",
                 "SELL, 28, 21"
         })
+        @DisplayName("reserves at least one row per side across all opposite-side counts")
         void reservesAtLeastOneRowPerSideAcrossAllOtherSideCounts(
                 TransactionType.Side side, int otherSideCount, int expectedCapacity
         ) {
@@ -127,11 +123,9 @@ class OrdersPageLayoutTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Row reservation, sorting, and unknown slots")
     class RowReservationSortingAndUnknown {
         @ParameterizedTest(name = "{0} sell offers -> first buy slot {1}")
-        @DisplayName("shifts buy starting row based on sell offer count")
         @CsvSource({
                 "0, 19",
                 "1, 19",
@@ -141,11 +135,13 @@ class OrdersPageLayoutTest {
                 "15, 37",
                 "21, 37"
         })
+        @DisplayName("shifts buy starting row based on sell offer count")
         void shiftsBuyStartingRowBasedOnSellOfferCount(int sellCount, int expectedFirstBuySlot) {
             List<Order> active = new ArrayList<>();
             for (int index = 0; index < sellCount; index++) {
                 active.add(OrderFixtures.sellOrder("ENCHANTED_COAL", 10.0, 64, 1_000L + index));
             }
+
             Order buy = OrderFixtures.buyOrder("BOOSTER_COOKIE", 100.0, 1, 2_000L);
             active.add(buy);
 
@@ -166,6 +162,7 @@ class OrdersPageLayoutTest {
             for (int index = 0; index < 22; index++) {
                 active.add(OrderFixtures.sellOrder("ENCHANTED_COAL", 10.0, 64, 1_000L + index));
             }
+
             Order lastSell = active.get(21);
             Order buy = OrderFixtures.buyOrder("BOOSTER_COOKIE", 100.0, 1, 5_000L);
             active.add(buy);
@@ -249,7 +246,6 @@ class OrdersPageLayoutTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Render scope boundaries")
     class RenderScopeBoundaries {
         @Test
@@ -333,7 +329,6 @@ class OrdersPageLayoutTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Click classification and sack claimability")
     class ClickClassificationAndSackClaimable {
         @ParameterizedTest(name = "{0}")
@@ -377,7 +372,7 @@ class OrdersPageLayoutTest {
             assertFalse(PageOrderParser.isSackClaimable(regularClaimStack));
         }
 
-        Stream<ClickCase> clickCases() {
+        static Stream<ClickCase> clickCases() {
             Order offScreenBuy = OrderFixtures.withSlot(
                     OrderFixtures.buy("MITHRIL").price(10.0).amount(64).placedAt(1L).filledAt(2L).build(),
                     new OrderSlotPosition.OffScreen(21));
@@ -433,8 +428,13 @@ class OrdersPageLayoutTest {
         ) {
             @Override public String toString() { return label; }
 
-            static ClickCase of(String label, Order order, ContainerAction action, boolean toSacks,
-                                @Nullable OrdersPageLayout.ClickAction expected) {
+            static ClickCase of(
+                    String label,
+                    Order order,
+                    ContainerAction action,
+                    boolean toSacks,
+                    @Nullable OrdersPageLayout.ClickAction expected
+            ) {
                 return new ClickCase(label, order, action, SlotZone.TOP_CONTAINER, 10, false, toSacks, false, expected);
             }
         }

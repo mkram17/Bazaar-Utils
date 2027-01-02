@@ -10,8 +10,10 @@ import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.thatgravyboat.skyblockapi.utils.devutils.DevUtils;
@@ -19,7 +21,6 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugEntry;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugMultiSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
-import org.jspecify.annotations.NullMarked;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -66,7 +67,6 @@ public final class DeveloperTools extends DevUtils {
 
         for (DebugEntry entry : entries) {
             Identifier location = entry.getLocation();
-
             if (!seen.add(location)) {
                 throw new IllegalStateException("Duplicate @DeveloperTool entry registered for " + location);
             }
@@ -138,7 +138,13 @@ public final class DeveloperTools extends DevUtils {
             String description,
             Class<T> enumClass
     ) {
-        return new DebugSelect<>(id(path), description, INSTANCE, null, value -> value == null ? "null" : value.name(), List.of(enumClass.getEnumConstants()));
+        return new DebugSelect<>(
+                id(path),
+                description,
+                INSTANCE,
+                null,
+                value -> value == null ? "null" : value.name(),
+                List.of(enumClass.getEnumConstants()));
     }
 
     public static <T> DebugSelect<T> nullableSelect(
@@ -186,9 +192,7 @@ public final class DeveloperTools extends DevUtils {
 
     private static Path resolvePath() {
         String specifiedPath = System.getProperty("bazaarutils.property_path");
-        if (specifiedPath != null && !specifiedPath.isBlank()) {
-            return Path.of(specifiedPath);
-        }
+        if (specifiedPath != null && !specifiedPath.isBlank()) return Path.of(specifiedPath);
 
         return FabricEnvironment.getConfigDirOrTemp().resolve("bazaarutils-dev.properties");
     }
@@ -238,8 +242,10 @@ public final class DeveloperTools extends DevUtils {
                         String.valueOf(toggle.get()),
                         toggle.get() ? "[ON]" : "[OFF]",
                         toggle.get()));
+
                 case DebugSelect<?> select -> {
                     String value = Objects.requireNonNullElse(select.stateName(), "null");
+
                     yield Optional.of(new EntryState(
                             select.getLocation(),
                             select,
@@ -247,8 +253,10 @@ public final class DeveloperTools extends DevUtils {
                             "[current: " + value + "]",
                             !select.isDefaultState()));
                 }
+
                 case DebugMultiSelect<?> multi -> {
                     String serialized = multi.serialized();
+
                     yield Optional.of(new EntryState(
                             multi.getLocation(),
                             multi,
@@ -256,6 +264,7 @@ public final class DeveloperTools extends DevUtils {
                             "[active: " + (serialized.isEmpty() ? "none" : serialized) + "]",
                             !multi.isDefaultState()));
                 }
+
                 default -> Optional.empty();
             };
         }

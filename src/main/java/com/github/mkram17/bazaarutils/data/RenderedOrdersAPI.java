@@ -20,11 +20,11 @@ import com.github.mkram17.bazaarutils.utils.Util;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.order.ParsedPageOrder;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderAttribution;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.DefaultEmpty;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
@@ -39,6 +39,7 @@ import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.player.PlayerChat;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -233,18 +234,16 @@ public final class RenderedOrdersAPI implements ScreenConstrained {
             @Override
             public Object capture() {
                 GenerationKeyed.Token frozenToken = frozenGeneration.getGeneration();
-                if (frozen.get() != null) {
-                    return frozenToken;
-                }
+                if (frozen.get() != null) return frozenToken;
+
                 return new LiveStamp(frozenToken, liveGeneration.capture());
             }
 
             @Override
             public boolean isCurrent(@Nullable Object captured) {
                 GenerationKeyed.Token frozenToken = frozenGeneration.getGeneration();
-                if (frozen.get() != null) {
-                    return captured == frozenToken;
-                }
+                if (frozen.get() != null) return captured == frozenToken;
+
                 return captured instanceof LiveStamp(var ft, var lt)
                         && ft == frozenToken
                         && liveGeneration.isCurrent(lt);

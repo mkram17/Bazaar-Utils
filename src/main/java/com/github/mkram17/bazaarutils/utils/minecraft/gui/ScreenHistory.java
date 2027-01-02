@@ -18,7 +18,9 @@ public final class ScreenHistory {
     void push(ScreenContext context) {
         head = (head - 1 + CAPACITY) % CAPACITY;
         slots[head] = context;
-        if (size < CAPACITY) size++;
+        if (size < CAPACITY) {
+            size++;
+        }
     }
 
     @Nullable ScreenContext peek() {
@@ -64,7 +66,9 @@ public final class ScreenHistory {
     void forEachFrom(Consumer<ScreenContext> action) {
         for (int i = 1; i < size; i++) {
             ScreenContext ctx = get(i);
-            if (ctx != null) action.accept(ctx);
+            if (ctx != null) {
+                action.accept(ctx);
+            }
         }
     }
 }

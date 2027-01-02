@@ -27,6 +27,7 @@ import com.github.mkram17.bazaarutils.utils.notifications.NotificationArtifact;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationCondition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationRoute;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.BeforeAll;
@@ -201,6 +202,7 @@ class OrderNotificationRenderingTest {
                 for (int i = start; i < end; i++) {
                     chunkIds.add(orders.get(i).id());
                 }
+
                 OrderToastHolder incoming = new OrderToastHolder(
                         NotificationFixtures.orderSubject(orders.get(end - 1))
                                 .topic(OrderNotificationTopic.OUTBID)
@@ -391,7 +393,7 @@ class OrderNotificationRenderingTest {
         @Test
         @DisplayName("formats peer attribution, clickable commands, and preserves Locale.US formatting")
         void rendersPeerAttributionClickAndLocaleInvariance() {
-            try (LocaleFixture ignored = LocaleFixture.using(Locale.GERMANY)) {
+            try (LocaleFixture _ = LocaleFixture.using(Locale.GERMANY)) {
                 ProfileKey main = profile.requireActiveProfile();
                 OrderNotificationRule rule = NotificationFixtures.orderRule()
                         .allChannels()

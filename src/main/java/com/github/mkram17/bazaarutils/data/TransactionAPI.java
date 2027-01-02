@@ -6,7 +6,6 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.events.minecraft.ContainerLoadedEvent;
 import com.github.mkram17.bazaarutils.events.minecraft.ScreenChangeEvent;
 import com.github.mkram17.bazaarutils.events.predicates.OnlyBazaarScreen;
-import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser.ParsedConfirmation;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarLayouts;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
@@ -17,6 +16,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
 import com.github.mkram17.bazaarutils.utils.minecraft.components.LoreParser;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenMatcher;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.layout.SlotSpec;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
- * Pre-submit Order Ticket module holding the {@link ParsedConfirmation.Submitted} currently staged
+ * Pre-submit Order Ticket module holding the {@link TransactionConfirmationParser.ParsedConfirmation.Submitted} currently staged
  * on an open buy-order or sell-offer confirmation screen (including drafts carrying client UI
  * rejection hints).
  *
@@ -50,7 +50,7 @@ public final class TransactionAPI implements ScreenConstrained {
 
     private static final ScreenMatcher<BazaarScreenType> CONFIRM_FLOW = BazaarLayouts.screensOf(OrderConfirmLayout.class);
 
-    private static final AtomicReference<ParsedConfirmation.@Nullable Submitted> PENDING = new AtomicReference<>();
+    private static final AtomicReference<TransactionConfirmationParser.ParsedConfirmation.@Nullable Submitted> PENDING = new AtomicReference<>();
 
     @Override
     public ScreenMatcher<BazaarScreenType> screenConstraints() {
@@ -77,7 +77,6 @@ public final class TransactionAPI implements ScreenConstrained {
         SlotSpec expectedSlot = layout.getConfirmSpec();
         Container container = event.getContainer();
         ItemInfo confirmItem = layout.resolveConfirm(event.asContext()).orElse(null);
-
         if (confirmItem == null) {
             clear();
             reportMissingConfirmSlot(side, expectedSlot, container);
@@ -86,11 +85,11 @@ public final class TransactionAPI implements ScreenConstrained {
         }
 
         switch (TransactionConfirmationParser.parse(side, confirmItem)) {
-            case ParsedConfirmation.Submitted submitted -> {
+            case TransactionConfirmationParser.ParsedConfirmation.Submitted submitted -> {
                 PENDING.set(submitted);
                 LOG.debug("{} confirmation captured: {}", side, submitted.describe());
             }
-            case ParsedConfirmation.Malformed ignored -> clear();
+            case TransactionConfirmationParser.ParsedConfirmation.Malformed ignored -> clear();
         }
     }
 
@@ -111,14 +110,13 @@ public final class TransactionAPI implements ScreenConstrained {
         clear();
     }
 
-    /** Returns the {@link ParsedConfirmation.Submitted} staged on the open confirmation screen, if any. */
-    public static Optional<ParsedConfirmation.Submitted> get() {
+    /** Returns the {@link TransactionConfirmationParser.ParsedConfirmation.Submitted} staged on the open confirmation screen, if any. */
+    public static Optional<TransactionConfirmationParser.ParsedConfirmation.Submitted> get() {
         return Optional.ofNullable(PENDING.get());
     }
 
     private static void clear() {
-        ParsedConfirmation.Submitted value = PENDING.getAndSet(null);
-
+        TransactionConfirmationParser.ParsedConfirmation.Submitted value = PENDING.getAndSet(null);
         if (value != null) {
             LOG.debug("Pending transaction cleared: {}", value.name());
         }

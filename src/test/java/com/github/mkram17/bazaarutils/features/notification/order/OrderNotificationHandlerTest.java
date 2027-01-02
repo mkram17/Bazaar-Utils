@@ -17,6 +17,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPositio
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PricingPosition;
 import com.github.mkram17.bazaarutils.utils.notifications.NotificationBusType;
+
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -389,9 +390,9 @@ class OrderNotificationHandlerTest {
 
             return Stream.of(
                     new EvictionCase("Cancelled evicts open-order topics", cancelled, UserOrderEvent.Cancelled::new, openTopics),
-                    new EvictionCase("Non-terminal Claimed evicts nothing", partialClaim, (o, k) -> new UserOrderEvent.Claimed(o, 16, k), Set.of()),
-                    new EvictionCase("Terminal Claimed evicts all topics", terminalClaim, (o, k) -> new UserOrderEvent.Claimed(o, 64, k), allTopics),
-                    new EvictionCase("Flipped evicts all topics", flippedOrder, (o, k) -> new UserOrderEvent.Flipped(o, newSell, k), allTopics)
+                    new EvictionCase("Non-terminal Claimed evicts nothing", partialClaim, (order, key) -> new UserOrderEvent.Claimed(order, 16, key), Set.of()),
+                    new EvictionCase("Terminal Claimed evicts all topics", terminalClaim, (order, key) -> new UserOrderEvent.Claimed(order, 64, key), allTopics),
+                    new EvictionCase("Flipped evicts all topics", flippedOrder, (order, key) -> new UserOrderEvent.Flipped(order, newSell, key), allTopics)
             );
         }
 

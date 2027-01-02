@@ -2,7 +2,6 @@ package com.github.mkram17.bazaarutils;
 
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.config.util.ConfigUtil;
-import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.core.Priority;
 import com.github.mkram17.bazaarutils.core.api.BazaarUtilsApiProvider;
@@ -15,11 +14,13 @@ import com.github.mkram17.bazaarutils.core.module.generated.BazaarUtilsBootstrap
 import com.github.mkram17.bazaarutils.data.bazaar.conversions.BazaarConversions;
 import com.github.mkram17.bazaarutils.data.stored.ProfileKey;
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
+import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDump;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpTopic;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.ItemsRepo;
+
 import com.teamresourceful.resourcefulconfig.api.loader.Configurator;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfig;
 import net.fabricmc.api.ClientModInitializer;
@@ -82,7 +83,10 @@ public class BazaarUtils implements ClientModInitializer {
             String sbapiVersion = FabricEnvironment.getMod("skyblock-api").versionString();
 
             String playerName = McPlayer.INSTANCE.getName();
-            if (playerName.isBlank()) playerName = "<none>";
+            if (playerName.isBlank()) {
+                playerName = "<none>";
+            }
+
             String profileName = ProfileKey.current().map(ProfileKey::profileName).orElse("<none>");
 
             String conversionsSummary = BazaarConversions.isLoaded()

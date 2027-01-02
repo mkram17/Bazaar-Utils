@@ -6,6 +6,7 @@ import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductSnapshot;
 import com.github.mkram17.bazaarutils.events.bazaar.remote.ApiSnapshotEvent;
 import com.github.mkram17.bazaarutils.mixins.accessors.SkyBlockBazaarReplyAccessor;
+
 import net.hypixel.api.reply.skyblock.SkyBlockBazaarReply;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -221,6 +222,7 @@ class BazaarApiConverterTest {
         ApiSnapshotEvent event = BazaarApiConverter.convert(replyWith(SNAPSHOT_TS, Map.of(productId, product)));
         ProductSnapshot<BazaarDataOrigin.ApiSnapshot> snapshot = event.getSnapshot().get(productId);
         assertNotNull(snapshot);
+
         return snapshot;
     }
 
@@ -230,6 +232,7 @@ class BazaarApiConverterTest {
                 Mockito.withSettings().extraInterfaces(SkyBlockBazaarReplyAccessor.class));
         when(((SkyBlockBazaarReplyAccessor) reply).bazaarutils$getLastUpdated()).thenReturn(lastUpdated);
         when(reply.getProducts()).thenReturn(products);
+
         return reply;
     }
 
@@ -242,6 +245,7 @@ class BazaarApiConverterTest {
         when(product.getBuySummary()).thenReturn(buySummary);
         when(product.getSellSummary()).thenReturn(sellSummary);
         when(product.getQuickStatus()).thenReturn(quickStatus);
+
         return product;
     }
 
@@ -250,12 +254,19 @@ class BazaarApiConverterTest {
         when(entry.getPricePerUnit()).thenReturn(price);
         when(entry.getAmount()).thenReturn(amount);
         when(entry.getOrders()).thenReturn(orders);
+
         return entry;
     }
 
     private static SkyBlockBazaarReply.Product.Status status(
-            double buyPrice, long buyVolume, long buyMovingWeek, long buyOrders,
-            double sellPrice, long sellVolume, long sellMovingWeek, long sellOrders
+            double buyPrice,
+            long buyVolume,
+            long buyMovingWeek,
+            long buyOrders,
+            double sellPrice,
+            long sellVolume,
+            long sellMovingWeek,
+            long sellOrders
     ) {
         SkyBlockBazaarReply.Product.Status status = mock(SkyBlockBazaarReply.Product.Status.class);
         when(status.getBuyPrice()).thenReturn(buyPrice);
@@ -266,6 +277,7 @@ class BazaarApiConverterTest {
         when(status.getSellVolume()).thenReturn(sellVolume);
         when(status.getSellMovingWeek()).thenReturn(sellMovingWeek);
         when(status.getSellOrders()).thenReturn(sellOrders);
+
         return status;
     }
 }

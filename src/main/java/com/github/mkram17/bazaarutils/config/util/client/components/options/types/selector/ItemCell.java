@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.config.util.client.components.options.types.selector;
 
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NullMarked;
 

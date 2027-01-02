@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.commands.debug.developer;
 
 import com.github.mkram17.bazaarutils.features.debug.DeveloperTools;
 import com.github.mkram17.bazaarutils.utils.minecraft.commands.IdentifierArgument;
+
 import com.mojang.brigadier.Message;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
@@ -32,7 +33,7 @@ public final class DevEntryArgument<E extends DebugEntry> implements ArgumentTyp
     private final IdentifierArgument<E> delegate;
 
     private DevEntryArgument(Supplier<Map<Identifier, E>> entriesSupplier) {
-        this.delegate = IdentifierArgument.<E>of(
+        this.delegate = IdentifierArgument.of(
                         id -> Optional.ofNullable(entriesSupplier.get().get(id)),
                         () -> entriesSupplier.get().values(),
                         DebugEntry::getLocation)
@@ -87,6 +88,7 @@ public final class DevEntryArgument<E extends DebugEntry> implements ArgumentTyp
         String text = DeveloperTools.EntryState.inspect(entry)
                 .map(DeveloperTools.EntryState::tooltip)
                 .orElseGet(() -> entry.hasDescription() ? entry.getDescription() : "");
+
         return text.isEmpty() ? null : () -> text;
     }
 

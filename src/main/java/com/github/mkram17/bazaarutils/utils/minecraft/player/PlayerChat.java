@@ -11,6 +11,7 @@ import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.debug.ErrorReport;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.minecraft.TickScheduler;
+
 import com.google.common.base.Ticker;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -54,9 +55,10 @@ public final class PlayerChat {
                     .withClickEvent(new ClickEvent.OpenUrl(CHANGELOG_URI))
                     .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to see the changelog"))));
 
-    private static final int RETRY_DELAY_TICKS = 100;
     private static final Duration ERROR_BANNER_COOLDOWN = Duration.ofSeconds(10);
     private static final Duration ERROR_REPORT_WINDOW = Duration.ofSeconds(30);
+
+    private static final int RETRY_DELAY_TICKS = 100;
     private static final int MAX_REPORTS_PER_KEY_PER_WINDOW = 4;
     private static final int MAX_TRACKED_COOLDOWNS = 256;
     private static final int MAX_PENDING_ERRORS = 64;
@@ -189,14 +191,18 @@ public final class PlayerChat {
 
     static final class Dispatcher {
         private final Ticker ticker;
+
         private final KeyedThrottle<String> chatThrottles;
         private final KeyedThrottle<DiagnosticKey.Of<DiagnosticKey.Role.Error>> errorThrottles;
-        private final LoadingCache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, ReportCaptureWindow> reportCaptureWindows = CacheBuilder.newBuilder()
+
+        private final LoadingCache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, ReportCaptureWindow>
+                reportCaptureWindows = CacheBuilder.newBuilder()
                 .maximumSize(MAX_TRACKED_COOLDOWNS)
                 .build(CacheLoader.from(ignored -> new ReportCaptureWindow()));
 
         // Accessed strictly inside client.execute(...) / tick callbacks on the client thread.
         private final Cache<DiagnosticKey.Of<DiagnosticKey.Role.Error>, Boolean> errorCooldowns;
+
         private final Map<DiagnosticKey.Of<DiagnosticKey.Role.Error>, PendingError> pendingErrors =
                 new LinkedHashMap<>(MAX_PENDING_ERRORS + 1, 0.75f, false) {
                     @Override
@@ -204,6 +210,7 @@ public final class PlayerChat {
                         return size() > MAX_PENDING_ERRORS;
                     }
                 };
+
         private boolean errorRetryScheduled;
 
         Dispatcher(Ticker ticker) {
@@ -430,6 +437,7 @@ public final class PlayerChat {
                 if (client.player != null) {
                     pendingErrors.remove(sourceKey);
                     client.player.sendSystemMessage(banner);
+
                     return;
                 }
 
@@ -511,10 +519,10 @@ public final class PlayerChat {
     }
 
     private static final class ReportCaptureWindow {
+        private final Set<String> seenSignatures = new HashSet<>();
         private long windowStartNanos;
         private boolean initialized;
         private int capturedCount;
-        private final Set<String> seenSignatures = new HashSet<>();
         private @Nullable String lastDumpId;
 
         synchronized boolean tryAcquire(long nowNanos, long windowNanos, String signature) {
@@ -525,13 +533,12 @@ public final class PlayerChat {
                 seenSignatures.clear();
                 lastDumpId = null;
             }
-            if (capturedCount >= MAX_REPORTS_PER_KEY_PER_WINDOW) {
-                return false;
-            }
-            if (!seenSignatures.add(signature)) {
-                return false;
-            }
+
+            if (capturedCount >= MAX_REPORTS_PER_KEY_PER_WINDOW) return false;
+            if (!seenSignatures.add(signature)) return false;
+
             capturedCount++;
+
             return true;
         }
 

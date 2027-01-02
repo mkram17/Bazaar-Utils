@@ -7,6 +7,7 @@ import com.github.mkram17.bazaarutils.testsupport.utils.minecraft.player.PlayerC
 import com.github.mkram17.bazaarutils.utils.debug.ErrorSource;
 import com.github.mkram17.bazaarutils.utils.io.JsonIO;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.jspecify.annotations.Nullable;
@@ -77,6 +78,7 @@ class ProfileStorageTest {
         for (UUID playerUuid : createdPlayerUuids) {
             deleteRecursively(DataStorage.DEFAULT_PATH.resolve(playerUuid.toString()));
         }
+
         createdPlayerUuids.clear();
     }
 
@@ -318,12 +320,14 @@ class ProfileStorageTest {
         List<String> next = new ArrayList<>(existing.size() + 1);
         next.addAll(existing);
         next.add(item);
+
         return List.copyOf(next);
     }
 
     private UUID newPlayerUuid() {
         UUID playerUuid = UUID.randomUUID();
         createdPlayerUuids.add(playerUuid);
+
         return playerUuid;
     }
 

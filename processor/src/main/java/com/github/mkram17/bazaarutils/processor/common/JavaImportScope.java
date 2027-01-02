@@ -4,6 +4,14 @@ import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import org.jspecify.annotations.NullMarked;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.ArrayType;
@@ -13,15 +21,6 @@ import javax.lang.model.type.TypeVariable;
 import javax.lang.model.type.WildcardType;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * Two-pass Java import manager and type renderer scoped to a single generated source file.
@@ -175,13 +174,8 @@ public final class JavaImportScope {
             throw new IllegalStateException("Unregistered type rendered after freeze: " + topLevelFqcn);
         }
 
-        if (!shortRenderableFqcns.contains(topLevelFqcn)) {
-            return element.getQualifiedName().toString();
-        }
-
-        if (chain.size() == 1) {
-            return topLevel.getSimpleName().toString();
-        }
+        if (!shortRenderableFqcns.contains(topLevelFqcn)) return element.getQualifiedName().toString();
+        if (chain.size() == 1) return topLevel.getSimpleName().toString();
 
         StringBuilder out = new StringBuilder();
         for (int index = 0; index < chain.size(); index++) {
@@ -265,13 +259,8 @@ public final class JavaImportScope {
             return renderTypeElement(typeElement);
         }
 
-        if (erased instanceof ArrayType array) {
-            return renderErasedType(array.getComponentType()) + "[]";
-        }
-
-        if (erased.getKind().isPrimitive()) {
-            return erased.getKind().name().toLowerCase(Locale.ROOT);
-        }
+        if (erased instanceof ArrayType array) return renderErasedType(array.getComponentType()) + "[]";
+        if (erased.getKind().isPrimitive()) return erased.getKind().name().toLowerCase(Locale.ROOT);
 
         return renderFqcn(JAVA_LANG_OBJECT);
     }
@@ -284,6 +273,7 @@ public final class JavaImportScope {
     public String renderNullableType(TypeMirror type, String nullableAnnFqcn) {
         requireFrozen();
         String ann = "@" + renderFqcn(nullableAnnFqcn);
+
         return renderNullableType(type, ann, new HashSet<>());
     }
 
@@ -339,9 +329,7 @@ public final class JavaImportScope {
 
     public String emitImports() {
         requireFrozen();
-        if (explicitImports.isEmpty()) {
-            return "";
-        }
+        if (explicitImports.isEmpty()) return "";
 
         List<String> nonJava = new ArrayList<>();
         List<String> javaImports = new ArrayList<>();

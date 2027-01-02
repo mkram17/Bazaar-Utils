@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.bazaar.market;
 
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+
 import com.mojang.serialization.Codec;
 import lombok.Getter;
 import net.minecraft.util.StringRepresentable;
@@ -66,8 +67,12 @@ public final class TransactionType implements StringRepresentable {
      * Instant transactions use the same side; orders use the opposite side.
      */
     public static PriceType resolvePriceType(Side side, Method method) {
-        if (method == Method.INSTANT) return side.asPriceType();
-        else return side.asPriceType().opposite();
+        if (method == Method.INSTANT) {
+            return side.asPriceType();
+        }
+        else {
+            return side.asPriceType().opposite();
+        }
     }
 
     public boolean higherIsBetter() {

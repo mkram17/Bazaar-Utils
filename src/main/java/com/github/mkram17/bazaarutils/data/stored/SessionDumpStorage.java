@@ -6,9 +6,9 @@ import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.core.module.InitPhase;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.debug.CapturedDump;
-import com.github.mkram17.bazaarutils.utils.debug.CapturedDump.Kind;
 import com.github.mkram17.bazaarutils.utils.debug.DiagnosticKey;
 import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
+
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.NullMarked;
 
@@ -19,8 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Pure ephemeral off-heap storage for in-session {@link Kind#DEBUG} markdown dumps and
- * {@link Kind#SNAPSHOT} JSON snapshots under {@code config/bazaarutils/dumps/}.
+ * Pure ephemeral off-heap storage for in-session {@link CapturedDump.Kind#DEBUG} markdown dumps and
+ * {@link CapturedDump.Kind#SNAPSHOT} JSON snapshots under {@code config/bazaarutils/dumps/}.
  *
  * <p>Only bounded entry metadata stays in memory; payloads live on disk until copied on demand
  * and are wiped at client startup and shutdown.
@@ -59,7 +59,7 @@ public final class SessionDumpStorage implements OnModuleInit, OnClientStopping 
             String summary,
             String fencedMarkdown
     ) {
-        return store(Kind.DEBUG, sourceKey, summary, fencedMarkdown);
+        return store(CapturedDump.Kind.DEBUG, sourceKey, summary, fencedMarkdown);
     }
 
     public static CapturedDump storeSnapshot(
@@ -67,7 +67,7 @@ public final class SessionDumpStorage implements OnModuleInit, OnClientStopping 
             String summary,
             String prettyJson
     ) {
-        return store(Kind.SNAPSHOT, sourceKey, summary, prettyJson);
+        return store(CapturedDump.Kind.SNAPSHOT, sourceKey, summary, prettyJson);
     }
 
     public static Optional<CapturedDump> get(String id) {
@@ -93,7 +93,7 @@ public final class SessionDumpStorage implements OnModuleInit, OnClientStopping 
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
     private static CapturedDump store(
-            Kind kind,
+            CapturedDump.Kind kind,
             DiagnosticKey.Of<DiagnosticKey.Role.Dump> sourceKey,
             String summary,
             String content

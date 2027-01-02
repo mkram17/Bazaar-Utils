@@ -35,6 +35,7 @@ import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.AbstractItem
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.DebuggableItemModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.LoreModifier;
 import com.github.mkram17.bazaarutils.utils.minecraft.item.modifier.ModifyIndicator;
+
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -104,7 +105,6 @@ class ItemModifiersTest {
 
     @RegisterExtension
     final ItemModifiersRegistryFixture registry = ItemModifiersRegistryFixture.extension();
-
 
     @RegisterExtension
     final DebugTooltipFixture debugTooltip = DebugTooltipFixture.extension();
@@ -569,7 +569,10 @@ class ItemModifiersTest {
             AbstractItemModifier halter = StubModifier.builder()
                     .priority(Priority.HIGH)
                     .onClick(event -> {
-                        if (testCase.cancelEvent()) event.cancel();
+                        if (testCase.cancelEvent()) {
+                            event.cancel();
+                        }
+
                         return testCase.result();
                     })
                     .build();
@@ -616,6 +619,7 @@ class ItemModifiersTest {
                     .onClick(event -> {
                         seenSlot.set(event.getSlot());
                         seenZone.set(event.getZone());
+
                         return Result.UNMODIFIED;
                     })
                     .build();
@@ -702,18 +706,25 @@ class ItemModifiersTest {
 
             MultiRestrictionHelper<ItemInfo> restriction = eventBus.register(new MultiRestrictionHelper<>("Test coop restriction") {
                 @Override protected int getClicksOverride() { return 3; }
+
                 @Override protected String getMessagePrefix() { return "Protected:"; }
+
                 @Override protected List<RestrictionControl<?>> getRestrictors() { return List.of(); }
+
                 @Override protected boolean isActionGated(@NotNull ContainerAction action) {
                     return OrdersPageLayout.ORDER_GRID.acceptsAction(action);
                 }
+
                 @Override protected Optional<ItemInfo> makeState(ContainerLoadedEvent event) {
                     return Optional.of(new ItemInfo(11, orderStack));
                 }
+
                 @Override protected Map<ItemInfo, List<RestrictionControl<?>>> computeRestrictions(@NotNull ItemInfo state) {
                     return Map.of(state, List.of(new DoubleRestrictionControl(NumericRestrictBy.PRICE, 100)));
                 }
+
                 @Override public boolean isEnabled() { return true; }
+
                 @Override public ScreenMatcher<BazaarScreenType> screenConstraints() {
                     return BazaarScreenMatcher.of(BazaarScreenType.ORDERS_PAGE);
                 }
@@ -760,10 +771,13 @@ class ItemModifiersTest {
             AtomicInteger colorCalls = new AtomicInteger();
             AbstractItemModifier tracked = new AbstractItemModifier() {
                 @Override public boolean isEnabled() { return true; }
+
                 @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
+
                 @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
                     return slot != null && slot.getContainerSlot() == 11 && matchTarget.get();
                 }
+
                 @Override public @NotNull OptionalInt backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
                     colorCalls.incrementAndGet();
                     return OptionalInt.of(color.get());
@@ -817,12 +831,17 @@ class ItemModifiersTest {
             AtomicBoolean matchSlot12 = new AtomicBoolean(false);
             AbstractItemModifier tracked = new AbstractItemModifier() {
                 @Override public boolean isEnabled() { return trackedEnabled.get(); }
+
                 @Override public int getPriority() { return Priority.HIGH; }
+
                 @Override public Collection<SlotZone> getSlotZones() { return EnumSet.of(SlotZone.TOP_CONTAINER); }
+
                 @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
+
                 @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) {
                     return slot != null && (slot.getContainerSlot() == 11 || (matchSlot12.get() && slot.getContainerSlot() == 12));
                 }
+
                 @Override public @NotNull OptionalInt backgroundColor(@NotNull ItemStack stack, @Nullable Slot slot) {
                     return OptionalInt.of(0xFF111111);
                 }
@@ -983,10 +1002,15 @@ class ItemModifiersTest {
         }
 
         @Override public boolean isEnabled() { return true; }
+
         @Override public boolean isDebugEnabled() { return true; }
+
         @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
+
         @Override public boolean appliesToScreen(@Nullable ScreenContext context) { return true; }
+
         @Override public Collection<SlotZone> getSlotZones() { return allowedZones; }
+
         @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) { return true; }
 
         @Override
@@ -1022,10 +1046,15 @@ class ItemModifiersTest {
         }
 
         @Override public boolean isEnabled() { return true; }
+
         @Override public int getPriority() { return priority; }
+
         @Override public boolean isDebugEnabled() { return debugEnabled; }
+
         @Override public ScreenMatcher<BazaarScreenType> screenConstraints() { return BazaarScreenMatcher.any(); }
+
         @Override public boolean appliesToScreen(@Nullable ScreenContext context) { return true; }
+
         @Override public boolean appliesTo(@NotNull ItemStack stack, @Nullable Slot slot, @Nullable ScreenContext context) { return true; }
 
         @Override
@@ -1038,6 +1067,7 @@ class ItemModifiersTest {
         public Result appendDebugTooltip(@NotNull ItemStack stack, @NotNull List<Component> tooltip, @Nullable Slot slot, @Nullable ScreenContext context) {
             appendCalls.incrementAndGet();
             tooltip.add(Component.literal("debug-line"));
+
             return debugResult;
         }
     }

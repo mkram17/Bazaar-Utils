@@ -8,14 +8,15 @@ import com.github.mkram17.bazaarutils.core.lifecycle.OnModuleInit;
 import com.github.mkram17.bazaarutils.core.lifecycle.OnRegisterHudWidgets;
 import com.github.mkram17.bazaarutils.core.module.BazaarUtilsModule;
 import com.github.mkram17.bazaarutils.data.stored.BazaarLimitsStorage;
+import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
 import com.github.mkram17.bazaarutils.utils.bazaar.gui.BazaarScreenType;
-import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.ScreenManager;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextAlignment;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.TextDisplayWidget;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
+
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -52,9 +53,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
     @Override
     public void onModuleInit() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!ScreenManager.getInstance().isCurrent(BazaarScreenType.values())) {
-                return;
-            }
+            if (!ScreenManager.getInstance().isCurrent(BazaarScreenType.values())) return;
 
             BazaarLimitsVisualizer.removeOldEntries();
         });
@@ -62,9 +61,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
 
     @Override
     public List<? extends AbstractWidget> createWidgets() {
-        if (!this.isEnabled()) {
-            return Collections.emptyList();
-        }
+        if (!isEnabled()) return Collections.emptyList();
 
         var dimensions = WidgetManager.getScreenDimensions(BazaarScreenType.MAIN_PAGE);
         if (dimensions.isEmpty()) return Collections.emptyList();
@@ -106,6 +103,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
             List<OrderLimitEntry> next = new ArrayList<>(limits.size() + 1);
             next.addAll(limits);
             next.add(new OrderLimitEntry(cappedPrice, ZonedDateTime.now()));
+
             return next;
         });
     }
@@ -116,6 +114,7 @@ public class BazaarLimitsVisualizer implements ToggleableFeature, OnModuleInit, 
             List<OrderLimitEntry> next = limits.stream()
                     .filter(entry -> !entry.time().isBefore(lastReset))
                     .toList();
+
             return next.size() == limits.size() ? limits : new ArrayList<>(next);
         });
     }

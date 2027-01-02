@@ -23,6 +23,7 @@ import com.github.mkram17.bazaarutils.utils.storage.OffHeapFolderStorage;
 import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
 import com.github.mkram17.bazaarutils.utils.update.UpdateRelease;
 import com.github.mkram17.bazaarutils.utils.update.UpdateReleaseSource;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -48,13 +49,14 @@ class BootstrapPlanContractTest {
         // Instantiate real BazaarUtilsBootstrapPlan BEFORE FabricRuntimeFixture installs mockConstruction.
         BazaarUtilsBootstrapPlan realPlan = new BazaarUtilsBootstrapPlan();
 
-        try (FabricRuntimeFixture fabric = new FabricRuntimeFixture();
-             TestEventBusFixture eventBus = new TestEventBusFixture()) {
+        try (FabricRuntimeFixture _ = new FabricRuntimeFixture();
+             TestEventBusFixture _ = new TestEventBusFixture()) {
             BootstrapSummary summary = realPlan.summary();
             for (InitPhase phase : InitPhase.values()) {
                 int phaseBindings = summary.bindingsByPhase().getOrDefault(phase, 0);
                 assertTrue(phaseBindings > 0, () -> "Expected non-empty bindings for phase " + phase);
             }
+
             assertEquals(
                     summary.bindingsByPhase().values().stream().mapToInt(Integer::intValue).sum(),
                     summary.totalBindings()
@@ -121,6 +123,7 @@ class BootstrapPlanContractTest {
                         .mapToInt(Map.Entry::getValue)
                         .sum();
             }
+
             assertTrue(dataSources > 0, () -> "Expected BazaarDataSource.Source bindings in summary: " + summary.stereotypeCounts());
 
             // OnClientStopping.Dispatcher reverses stopHooks so OffHeapFolderStorage.ON_STOPPING runs strictly last.

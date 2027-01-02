@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.testsupport.config;
 
 import com.github.mkram17.bazaarutils.config.hidden.MetadataConfig;
 import com.github.mkram17.bazaarutils.utils.update.UpdateManager;
+
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
@@ -38,9 +39,8 @@ public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallb
     // ── Public API ────────────────────────────────────────────────────────
 
     public void start() {
-        if (captured) {
-            return;
-        }
+        if (captured) return;
+
         configFixture.start();
         this.prevModVersion = MetadataConfig.MOD_VERSION;
         this.prevUpdateNotes = MetadataConfig.UPDATE_NOTES;
@@ -77,9 +77,8 @@ public final class UpdateConfigFixture implements AutoCloseable, BeforeEachCallb
 
     @Override
     public void close() {
-        if (!captured) {
-            return;
-        }
+        if (!captured) return;
+
         captured = false;
         try {
             MetadataConfig.MOD_VERSION = prevModVersion;

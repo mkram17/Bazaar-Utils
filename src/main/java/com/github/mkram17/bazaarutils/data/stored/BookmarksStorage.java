@@ -4,6 +4,7 @@ import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.BookmarkCodec;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.widgets.WidgetManager;
 import com.github.mkram17.bazaarutils.utils.storage.DataStorage;
+
 import com.google.common.collect.ImmutableList;
 import org.jspecify.annotations.NullMarked;
 

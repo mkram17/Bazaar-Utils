@@ -58,7 +58,9 @@ public final class ListMerger<T> {
 
     public void addUntilAfter(Predicate<T> predicate) {
         addUntil(predicate);
-        if (canRead()) copy();
+        if (canRead()) {
+            copy();
+        }
     }
 
     public void addRemaining() {

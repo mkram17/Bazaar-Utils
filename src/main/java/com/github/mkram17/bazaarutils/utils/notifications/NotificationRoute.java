@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.notifications;
 
 import com.github.mkram17.bazaarutils.core.Describable;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.time.Duration;
@@ -29,6 +30,7 @@ public final class NotificationRoute implements Describable {
             if (window.isNegative()) throw new IllegalArgumentException("window must not be negative");
             if (maxWait.isNegative()) throw new IllegalArgumentException("maxWait must not be negative");
             if (maxBatchSize < 1) throw new IllegalArgumentException("maxBatchSize must be >= 1");
+
             if (enabled) {
                 if (maxBatchSize == 1 || (window.isZero() && maxWait.isZero())) {
                     enabled = false;
@@ -138,11 +140,11 @@ public final class NotificationRoute implements Describable {
 
     public static final class Builder {
         private final NotificationTopic topic;
+        private final EnumSet<NotificationBusType> enabledBuses = EnumSet.noneOf(NotificationBusType.class);
+        private final Map<BusPayload.Key<?>, NotificationCondition<?>> busConditions = new LinkedHashMap<>();
         private Object routeKey;
         private BatchPolicy batchPolicy = BatchPolicy.immediate();
-        private final EnumSet<NotificationBusType> enabledBuses = EnumSet.noneOf(NotificationBusType.class);
         private NotificationCondition<BusPayload> routeCondition;
-        private final Map<BusPayload.Key<?>, NotificationCondition<?>> busConditions = new LinkedHashMap<>();
 
         private Builder(NotificationTopic topic) {
             this.topic = topic;
@@ -182,6 +184,7 @@ public final class NotificationRoute implements Describable {
         ) {
             NotificationCondition<P> existing = (NotificationCondition<P>) this.busConditions.get(key);
             this.busConditions.put(key, existing == null ? condition : existing.and(condition));
+
             return this;
         }
 

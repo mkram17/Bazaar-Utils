@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.io;
 
 import com.github.mkram17.bazaarutils.core.BazaarUtilsWorkerExecutor;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -66,15 +67,6 @@ public final class AsyncWriter<T> {
     public AsyncWriter(
             FileIO io,
             Encoder<T> encoder,
-            Consumer<Path> onWriteSuccess,
-            BiConsumer<Path, Exception> onWriteFailure
-    ) {
-        this(io, encoder, DEFAULT_DEBOUNCE, onWriteSuccess, onWriteFailure);
-    }
-
-    public AsyncWriter(
-            FileIO io,
-            Encoder<T> encoder,
             Duration debounce,
             Consumer<Path> onWriteSuccess,
             BiConsumer<Path, Exception> onWriteFailure
@@ -85,6 +77,15 @@ public final class AsyncWriter<T> {
         this.sequentialLane = BazaarUtilsWorkerExecutor.newSequentialIo();
         this.onWriteSuccess = onWriteSuccess;
         this.onWriteFailure = onWriteFailure;
+    }
+
+    public AsyncWriter(
+            FileIO io,
+            Encoder<T> encoder,
+            Consumer<Path> onWriteSuccess,
+            BiConsumer<Path, Exception> onWriteFailure
+    ) {
+        this(io, encoder, DEFAULT_DEBOUNCE, onWriteSuccess, onWriteFailure);
     }
 
     /** Returns the backing {@link FileIO} format implementation. */
@@ -131,19 +132,14 @@ public final class AsyncWriter<T> {
      */
     public Optional<T> readThroughPending(Path path) {
         StagedWrite<T> staged = pendingSnapshots.get(path);
-        if (staged != null) {
-            return Optional.of(staged.value());
-        }
+        if (staged != null) return Optional.of(staged.value());
 
         CompletableFuture<@Nullable Void> inFlight = pendingWrites.get(path);
         if (inFlight != null) {
             awaitBounded(inFlight, TimeUnit.SECONDS.toNanos(READ_THROUGH_WAIT_SECONDS), "read-through " + path);
 
             StagedWrite<T> afterWait = pendingSnapshots.get(path);
-
-            if (afterWait != null) {
-                return Optional.of(afterWait.value());
-            }
+            if (afterWait != null) return Optional.of(afterWait.value());
         }
 
         return Optional.empty();
@@ -181,9 +177,7 @@ public final class AsyncWriter<T> {
     /** Flushes every currently staged path asynchronously on the sequential I/O lane. */
     public CompletableFuture<@Nullable Void> flushAllAsync() {
         Set<Path> paths = Set.copyOf(pendingSnapshots.keySet());
-        if (paths.isEmpty()) {
-            return CompletableFuture.completedFuture(null);
-        }
+        if (paths.isEmpty()) return CompletableFuture.completedFuture(null);
 
         List<CompletableFuture<@Nullable Void>> futures = new ArrayList<>(paths.size());
         for (Path path : paths) {
@@ -235,22 +229,21 @@ public final class AsyncWriter<T> {
             if (!pendingSnapshots.isEmpty() && currentSeq != lastObservedSeq) {
                 lastObservedSeq = currentSeq;
                 CompletableFuture<@Nullable Void> batch = flushAllAsync();
-
-                if (!awaitBounded(batch, remainingNanos(deadlineNanos), "draining staged writes")) {
-                    return;
-                }
+                if (!awaitBounded(batch, remainingNanos(deadlineNanos), "draining staged writes")) return;
             }
 
             if (!pendingWrites.isEmpty()) {
                 CompletableFuture<?>[] inFlight = pendingWrites.values().toArray(CompletableFuture[]::new);
-
                 if (!awaitBounded(CompletableFuture.allOf(inFlight), remainingNanos(deadlineNanos), "awaiting in-flight writes")) {
                     return;
                 }
             }
 
             try {
-                if (!awaitBounded(CompletableFuture.runAsync(() -> {}, sequentialLane), remainingNanos(deadlineNanos), "draining sequential lane")) {
+                if (!awaitBounded(
+                        CompletableFuture.runAsync(() -> {}, sequentialLane),
+                        remainingNanos(deadlineNanos),
+                        "draining sequential lane")) {
                     return;
                 }
             } catch (RejectedExecutionException ignored) {
@@ -303,7 +296,10 @@ public final class AsyncWriter<T> {
         try {
             Optional<String> encoded = encoder.encode(staged.value());
             if (encoded.isEmpty()) {
-                onWriteFailure.accept(path, new IllegalStateException("Failed to encode " + io.format().extension() + " payload for " + path.getFileName()));
+                onWriteFailure.accept(
+                        path,
+                        new IllegalStateException(
+                                "Failed to encode " + io.format().extension() + " payload for " + path.getFileName()));
 
                 return;
             }

@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.testsupport.utils.minecraft;
 
 import com.github.mkram17.bazaarutils.testsupport.FixtureCleanup;
+
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -104,6 +105,7 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
         if (clientMock == null) {
             throw new IllegalStateException("MinecraftClientFixture is not started");
         }
+
         return clientMock;
     }
 
@@ -128,6 +130,7 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
             next.run();
             ran++;
         }
+
         return ran;
     }
 
@@ -142,6 +145,7 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
     ) {
         this.profileIdSupplier = idSupplier;
         this.profileNameSupplier = nameSupplier;
+
         return this;
     }
 
@@ -176,7 +180,9 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
             gui = Mockito.mock(Gui.class);
             withGui(gui);
         }
+
         Mockito.lenient().when(gui.toastManager()).thenReturn(toastManager);
+
         return this;
     }
 
@@ -191,7 +197,9 @@ public final class MinecraftClientFixture implements AutoCloseable, BeforeEachCa
             gui = Mockito.mock(Gui.class);
             withGui(gui);
         }
+
         Mockito.lenient().when(gui.screen()).thenReturn(screen);
+
         return this;
     }
 

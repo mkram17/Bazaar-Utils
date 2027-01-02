@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderInfo;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.UnitCount;
 import com.github.mkram17.bazaarutils.utils.minecraft.ItemInfo;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
@@ -82,7 +83,7 @@ public record ParsedPageOrder(
     public record ExpiryObservation(long expiresAt, ExpiryPrecision precision) {}
 
     public OptionalLong expiresAt() {
-        return expiry.isPresent() ? OptionalLong.of(expiry.get().expiresAt()) : OptionalLong.empty();
+        return expiry.map(obs -> OptionalLong.of(obs.expiresAt())).orElseGet(OptionalLong::empty);
     }
 
     public int filledAmount() {
@@ -93,16 +94,17 @@ public record ParsedPageOrder(
         return claimable.amount();
     }
 
+    /** Filled − claimable, on the screen's own basis using this entry's parsed volume. */
+    public int screenClaimed() {
+        return screenClaimed(info.getVolume());
+    }
+
     /** Filled − claimable, on the screen's own basis clamped to {@code originalAmount}. */
     public int screenClaimed(int originalAmount) {
         int clampedFill = Math.min(fill.amount(), originalAmount);
         int clampedClaimable = Math.clamp(claimable.amount(), 0, clampedFill);
-        return Math.max(0, clampedFill - clampedClaimable);
-    }
 
-    /** Filled − claimable, on the screen's own basis using this entry's parsed volume. */
-    public int screenClaimed() {
-        return screenClaimed(info.getVolume());
+        return Math.max(0, clampedFill - clampedClaimable);
     }
 
     /**
@@ -110,9 +112,8 @@ public record ParsedPageOrder(
      * claimable) in debug logs while still reporting genuine partial-claim differences.
      */
     public int displayScreenClaimed() {
-        if (!claimIsExact() && claimable.contains(fill.amount(), fill.upperSlack())) {
-            return 0;
-        }
+        if (!claimIsExact() && claimable.contains(fill.amount(), fill.upperSlack())) return 0;
+
         return screenClaimed();
     }
 

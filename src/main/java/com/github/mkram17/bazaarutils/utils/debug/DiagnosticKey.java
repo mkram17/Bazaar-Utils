@@ -2,6 +2,7 @@ package com.github.mkram17.bazaarutils.utils.debug;
 
 import com.github.mkram17.bazaarutils.BazaarUtils;
 import com.github.mkram17.bazaarutils.core.Describable;
+
 import com.google.common.base.CharMatcher;
 import com.google.common.base.Joiner;
 import net.minecraft.resources.Identifier;
@@ -51,15 +52,12 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
                 : id().getNamespace() + "-" + id().getPath().replace('/', '-');
         String base = sanitizeSegment(rawBase, "dump");
         List<String> parts = qualifiers();
-        if (parts.isEmpty()) {
-            return ensurePortable(base);
-        }
+        if (parts.isEmpty()) return ensurePortable(base);
 
         List<String> segments = new ArrayList<>(parts.size() + 1);
         segments.add(base);
         for (String part : parts) {
             String clean = sanitizeSegment(part, "");
-
             if (!clean.isEmpty()) {
                 segments.add(clean);
             }
@@ -105,7 +103,6 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
     /** Validates non-empty paths without leading, trailing, or consecutive slashes (single-segment allowed). */
     static Identifier validatePath(Identifier id) {
         String path = id.getPath();
-
         if (path.isEmpty() || path.startsWith("/") || path.endsWith("/") || path.contains("//")) {
             throw new IllegalArgumentException("Invalid diagnostic key path: " + id);
         }
@@ -125,9 +122,7 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
     }
 
     static String sanitizeSegment(@Nullable String raw, String fallback) {
-        if (raw == null || raw.isBlank()) {
-            return fallback;
-        }
+        if (raw == null || raw.isBlank()) return fallback;
 
         String collapsed = DiagnosticKeyFormat.UNSAFE_FILENAME_CHARS.collapseFrom(raw.toLowerCase(Locale.ROOT), '-');
         String trimmed = DiagnosticKeyFormat.DASH.trimFrom(collapsed);
@@ -144,7 +139,6 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
 
         for (String part : parts) {
             String trimmed = part.trim();
-
             if (!trimmed.isEmpty()) {
                 cleaned.add(trimmed);
             }
@@ -171,13 +165,8 @@ public sealed interface DiagnosticKey extends Describable permits DiagnosticKey.
         @Override
         default Of<R> qualified(String... parts) {
             List<String> cleaned = cleanQualifiers(parts);
-            if (cleaned.isEmpty()) {
-                return this;
-            }
-
-            if (this instanceof QualifiedDiagnosticKey<R, ?> existing) {
-                return existing.append(cleaned);
-            }
+            if (cleaned.isEmpty()) return this;
+            if (this instanceof QualifiedDiagnosticKey<R, ?> existing) return existing.append(cleaned);
 
             return new QualifiedDiagnosticKey<>(this, cleaned);
         }
@@ -235,9 +224,7 @@ record QualifiedDiagnosticKey<R extends DiagnosticKey.Role, B extends Diagnostic
     }
 
     QualifiedDiagnosticKey<R, B> append(List<String> extra) {
-        if (extra.isEmpty()) {
-            return this;
-        }
+        if (extra.isEmpty()) return this;
 
         List<String> combined = new ArrayList<>(qualifiers.size() + extra.size());
 

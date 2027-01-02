@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.data.bazaar;
 import com.github.mkram17.bazaarutils.core.Generation;
 import com.github.mkram17.bazaarutils.core.GenerationKeyed;
 import com.github.mkram17.bazaarutils.data.bazaar.book.ProductData;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 

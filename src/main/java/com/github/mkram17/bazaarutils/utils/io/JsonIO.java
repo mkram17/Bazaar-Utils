@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.io;
 
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import com.google.common.base.Splitter;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -67,6 +68,7 @@ public final class JsonIO implements FileIO {
             if (!current.has(part) || !current.get(part).isJsonObject()) {
                 current.add(part, new JsonObject());
             }
+
             current = current.getAsJsonObject(part);
         }
 
@@ -126,9 +128,11 @@ public final class JsonIO implements FileIO {
         for (int v = fileVersion; v < targetVersion; v++) {
             int currentVersion = v;
             int nextVersion = v + 1;
+
             T intermediate = codec.apply(currentVersion).parse(JsonOps.INSTANCE, dataEl)
                     .getOrThrow(err -> new IllegalStateException(
                             "Failed to decode " + path.getFileName() + " at v" + currentVersion + ": " + err));
+
             dataEl = codec.apply(nextVersion).encodeStart(JsonOps.INSTANCE, intermediate)
                     .getOrThrow(err -> new IllegalStateException(
                             "Failed to migrate " + path.getFileName() + " to v" + nextVersion + ": " + err));

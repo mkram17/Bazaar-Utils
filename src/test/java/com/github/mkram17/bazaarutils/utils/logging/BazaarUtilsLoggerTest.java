@@ -5,6 +5,7 @@ import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
 import com.github.mkram17.bazaarutils.testsupport.utils.MutableClock;
 import com.github.mkram17.bazaarutils.utils.FabricEnvironment;
 import com.github.mkram17.bazaarutils.utils.TimeUtil;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.AfterEach;
@@ -63,7 +64,6 @@ class BazaarUtilsLoggerTest {
     @DisplayName("Scope and environment prefixing")
     class Prefixing {
         @ParameterizedTest(name = "devEnv={0}, scope=\"{1}\" -> \"{2}\"")
-        @DisplayName("formats root and scoped prefixes for dev and prod")
         @CsvSource(delimiter = '|', value = {
                 "true  | ''         | ''",
                 "false | ''         | '[BazaarUtils] '",
@@ -71,6 +71,7 @@ class BazaarUtilsLoggerTest {
                 "false | Book       | '[BazaarUtils/Book] '",
                 "true  | '  Book  ' | '<Book> '"
         })
+        @DisplayName("formats root and scoped prefixes for dev and prod")
         void formatsRootAndScopedPrefixes(boolean devEnv, String scope, String expectedPrefix) {
             when(delegate.isInfoEnabled()).thenReturn(true);
             var log = logger(scope, devEnv, new AtomicBoolean(false));

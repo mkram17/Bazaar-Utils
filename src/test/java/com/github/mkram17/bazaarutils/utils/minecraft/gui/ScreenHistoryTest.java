@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.gui;
 
 import com.github.mkram17.bazaarutils.testsupport.MinecraftTestSupport;
+
 import net.minecraft.client.gui.screens.Screen;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,8 +59,8 @@ class ScreenHistoryTest {
     }
 
     @Nested
-    @DisplayName("When wrapping beyond capacity")
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @DisplayName("When wrapping beyond capacity")
     class WhenWrappingBeyondCapacity {
         private final ScreenHistory history = new ScreenHistory();
         private final List<ScreenContext> pushed = new ArrayList<>();

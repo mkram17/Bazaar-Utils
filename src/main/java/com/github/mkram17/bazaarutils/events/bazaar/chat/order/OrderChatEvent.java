@@ -1,9 +1,9 @@
 package com.github.mkram17.bazaarutils.events.bazaar.chat.order;
 
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch;
-import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatDispatch.ChatMatch;
 import com.github.mkram17.bazaarutils.events.bazaar.chat.BazaarChatEvent;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+
 import org.jspecify.annotations.NullMarked;
 
 import java.util.regex.Pattern;
@@ -80,7 +80,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.amount = amount;
         }
 
-        private BuyOrderCreated(ChatMatch match) {
+        private BuyOrderCreated(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.decimal("price"), match.integer("amount"));
         }
     }
@@ -112,7 +112,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.amount = amount;
         }
 
-        private SellOfferCreated(ChatMatch match) {
+        private SellOfferCreated(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.decimal("price"), match.integer("amount"));
         }
     }
@@ -132,7 +132,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.refundedCoins = refundedCoins;
         }
 
-        private BuyOrderCancelled(ChatMatch match) {
+        private BuyOrderCancelled(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.decimal("coins"));
         }
     }
@@ -156,7 +156,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.amount = amount;
         }
 
-        private SellOfferCancelled(ChatMatch match) {
+        private SellOfferCancelled(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"));
         }
     }
@@ -184,7 +184,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.coopPeer = coopPeer;
         }
 
-        private BuyOrderFilled(ChatMatch match) {
+        private BuyOrderFilled(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.flag("coop"));
         }
     }
@@ -212,7 +212,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.coopPeer = coopPeer;
         }
 
-        private SellOfferFilled(ChatMatch match) {
+        private SellOfferFilled(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.flag("coop"));
         }
     }
@@ -245,7 +245,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.pricePerUnit = pricePerUnit;
         }
 
-        private BuyOrderClaimed(ChatMatch match) {
+        private BuyOrderClaimed(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.decimal("coins"), match.decimal("price"));
         }
     }
@@ -279,7 +279,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.pricePerUnit = pricePerUnit;
         }
 
-        private SellOfferClaimed(ChatMatch match) {
+        private SellOfferClaimed(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.decimal("coins"), match.decimal("price"));
         }
     }
@@ -313,7 +313,7 @@ public abstract sealed class OrderChatEvent extends BazaarChatEvent
             this.totalProfit = totalProfit;
         }
 
-        private BuyOrderFlipped(ChatMatch match) {
+        private BuyOrderFlipped(BazaarChatDispatch.ChatMatch match) {
             this(match.receivedAt(), match.text("item"), match.integer("amount"), match.decimal("profit"));
         }
     }

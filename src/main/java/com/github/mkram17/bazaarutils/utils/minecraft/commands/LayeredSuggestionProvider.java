@@ -46,9 +46,11 @@ public final class LayeredSuggestionProvider implements CommandSuggestionProvide
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
                 .thenApply(ignored -> {
                     List<Suggestions> results = new ArrayList<>(futures.size());
+
                     for (CompletableFuture<Suggestions> future : futures) {
                         results.add(future.join());
                     }
+
                     return Suggestions.merge(builder.getInput(), results);
                 });
     }

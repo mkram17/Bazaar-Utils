@@ -4,7 +4,6 @@ import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.data.bazaar.BazaarDataOrigin;
 import com.github.mkram17.bazaarutils.data.bazaar.query.ProductBook;
 import com.github.mkram17.bazaarutils.utils.bazaar.components.TransactionConfirmationParser;
-import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.PriceType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.Order;
@@ -14,7 +13,9 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderProgress;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderRefund;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderSlotPosition;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrderStatus;
+import com.github.mkram17.bazaarutils.utils.bazaar.market.order.OrdersPageGrid;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.price.PriceInfo;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -233,6 +234,17 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     && info.volume() == volume;
         }
 
+        /** Screen-side composer for an observed newly placed order matching a pending placement request. */
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Place<O> compose(Order placedOrder) {
+            if (!placedOrder.hasKnownPrice()) return new OrderDelta.Place<>(placedOrder, BookMutation.none());
+
+            var type = TransactionType.of(placedOrder.side(), TransactionType.Method.ORDER).getPriceType();
+            var mutation = BookMutation.<O>place(type, placedOrder.pricePerItem(), placedOrder.unfilledAmount())
+                    .then(BookMutation.walkUpTo(type.opposite(), placedOrder.filledAmount(), placedOrder.pricePerItem()));
+
+            return new OrderDelta.Place<>(placedOrder, mutation);
+        }
+
         /**
          * Composes the initial {@link OrderDelta.Place} for a new order, estimating any
          * immediate crossed fill against the opposite book side and composing the matching
@@ -283,19 +295,6 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     : BookMutation.none();
 
             return new OrderDelta.Place<>(order, mutation);
-        }
-
-        /** Screen-side composer for an observed newly placed order matching a pending placement request. */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Place<O> compose(Order placedOrder) {
-            if (!placedOrder.hasKnownPrice()) {
-                return new OrderDelta.Place<>(placedOrder, BookMutation.none());
-            }
-
-            var type = TransactionType.of(placedOrder.side(), TransactionType.Method.ORDER).getPriceType();
-            var mutation = BookMutation.<O>place(type, placedOrder.pricePerItem(), placedOrder.unfilledAmount())
-                    .then(BookMutation.walkUpTo(type.opposite(), placedOrder.filledAmount(), placedOrder.pricePerItem()));
-
-            return new OrderDelta.Place<>(placedOrder, mutation);
         }
     }
 
@@ -369,7 +368,6 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                 O origin) {
             int targetClaimed = (int) Math.min(liveTarget.originalAmount(), (long) liveTarget.claimedAmount() + claimedVolume);
             int fillGap = Math.max(0, targetClaimed - liveTarget.filledAmount());
-
             if (fillGap > 0) {
                 int confirmedGap = Math.max(0, targetClaimed - liveTarget.progress().confirmedFilledAmount());
                 var filled = liveTarget.withConfirmedFill(confirmedGap, origin);
@@ -399,6 +397,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
             }
 
             Order confirmed = liveTarget.confirmFill(origin);
+
             return OrderDelta.Update.claim(liveTarget, confirmed.withClaim(0, OrderProgress.ClaimDrain.FULL, origin));
         }
     }
@@ -418,6 +417,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         public boolean expectsRejection() {
             return rejectionHint != null;
         }
+
         @Override
         public boolean isTargetValid(Order live) {
             return live.isCancellable();
@@ -490,6 +490,7 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
         public boolean expectsRejection() {
             return priceInput.expectsRejection();
         }
+
         @Override
         public boolean isTargetValid(Order live) {
             return live.isFlippable();
@@ -539,7 +540,28 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     ? new OrderSlotPosition.OffScreen(OrdersPageGrid.MAX_SIDE_CAPACITY)
                     : computed;
 
-            return compose(liveBuy, buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution), origin);
+            return compose(
+                    liveBuy,
+                    buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution),
+                    origin);
+        }
+
+        /**
+         * Screen-side composer: claims {@code liveBuy} in full and composes the resting
+         * ask + crossed-bid book mutations for {@code newSell}.
+         */
+        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Swap<O> compose(
+                Order liveBuy,
+                Order newSell,
+                O origin) {
+            var claimedBuy = liveBuy.withClaim(liveBuy.unclaimedFilled(), origin);
+
+            BookMutation<O> mutation = newSell.hasKnownPrice()
+                    ? BookMutation.<O>place(PriceType.INSTABUY, newSell.pricePerItem(), newSell.unfilledAmount())
+                            .then(BookMutation.walkUpTo(PriceType.INSTASELL, newSell.filledAmount(), newSell.pricePerItem()))
+                    : BookMutation.none();
+
+            return new OrderDelta.Swap<>(liveBuy, claimedBuy, newSell, mutation);
         }
 
         /**
@@ -562,7 +584,10 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     liveBuy.productId(), TransactionType.SELL_OFFER, sellPrice, origin.timestamp(),
                     initialStatus instanceof OrderStatus.Filled, storage);
 
-            return compose(liveBuy, buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution), origin);
+            return compose(
+                    liveBuy,
+                    buildNewSell(liveBuy, flipVolume, sellPrice, crossed, initialStatus, slotPosition, origin, attribution),
+                    origin);
         }
 
         private static Order buildNewSell(
@@ -590,24 +615,6 @@ public sealed interface OrderRequest<O extends BazaarDataOrigin.OrderAction> ext
                     origin.timestamp(),
                     attribution,
                     OptionalLong.of(expiresAt));
-        }
-
-        /**
-         * Screen-side composer: claims {@code liveBuy} in full and composes the resting
-         * ask + crossed-bid book mutations for {@code newSell}.
-         */
-        public static <O extends BazaarDataOrigin.UserPositionEvent> OrderDelta.Swap<O> compose(
-                Order liveBuy,
-                Order newSell,
-                O origin) {
-            var claimedBuy = liveBuy.withClaim(liveBuy.unclaimedFilled(), origin);
-
-            BookMutation<O> mutation = newSell.hasKnownPrice()
-                    ? BookMutation.<O>place(PriceType.INSTABUY, newSell.pricePerItem(), newSell.unfilledAmount())
-                            .then(BookMutation.walkUpTo(PriceType.INSTASELL, newSell.filledAmount(), newSell.pricePerItem()))
-                    : BookMutation.none();
-
-            return new OrderDelta.Swap<>(liveBuy, claimedBuy, newSell, mutation);
         }
     }
 }

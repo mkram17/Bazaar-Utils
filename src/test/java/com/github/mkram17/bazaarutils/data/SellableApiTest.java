@@ -20,6 +20,7 @@ import com.github.mkram17.bazaarutils.utils.bazaar.market.TransactionType;
 import com.github.mkram17.bazaarutils.utils.debug.DebugBuilder;
 import com.github.mkram17.bazaarutils.utils.debug.DebugDumpEntry;
 import com.github.mkram17.bazaarutils.utils.minecraft.gui.container.ContainerManager;
+
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -268,6 +269,7 @@ class SellableApiTest {
                 snapshot = keyed.activeSnapshot().get().orElseThrow();
                 body = DebugBuilder.build("Sellable", snapshot).toPlainBody();
             }
+
             AuditAssertions.assertDumpContains(
                     body,
                     "PRODUCT_PAGE",

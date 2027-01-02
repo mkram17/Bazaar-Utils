@@ -14,12 +14,13 @@ import com.github.mkram17.bazaarutils.utils.debug.DeveloperTool;
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
 import com.github.mkram17.bazaarutils.utils.storage.StoragePolicy;
 import com.github.mkram17.bazaarutils.utils.storage.profile.PagedProfileStorage;
+
+import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.api.events.base.Subscription;
 import tech.thatgravyboat.skyblockapi.api.events.profile.ProfileChangeEvent;
 import tech.thatgravyboat.skyblockapi.api.profile.profile.ProfileAPI;
 import tech.thatgravyboat.skyblockapi.helpers.McPlayer;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
-import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
@@ -60,8 +61,8 @@ public final class ProfileFlagsStorage {
     public static boolean isKnownCoop(ProfileKey key) {
         Boolean override = FORCE_COOP.get();
         if (override != null) return override;
-
         if (get(key).isCoop()) return true;
+
         return ProfileAPI.INSTANCE.getCoop() && ProfileKey.current().filter(key::equals).isPresent();
     }
 
@@ -138,11 +139,12 @@ public final class ProfileFlagsStorage {
     @DebugDump
     public static final DebugDumpEntry DUMP = DebugDumpEntry.live(TOPIC, dump -> {
         String playerName = McPlayer.INSTANCE.getName();
-        if (playerName == null || playerName.isBlank()) playerName = "<none>";
+        if (playerName == null || playerName.isBlank()) {
+            playerName = "<none>";
+        }
 
         Optional<ProfileKey> keyOpt = ProfileKey.current();
         String profileLabel = playerName + " / " + keyOpt.map(ProfileKey::profileName).orElse("<none>");
-        Optional<Data> storedOpt = keyOpt.flatMap(ProfileFlagsStorage::peek);
 
         Boolean rawCoopOverride = FORCE_COOP.get();
         PlayerAccountUpgrades.BazaarFlipper rawTierOverride = FORCE_FLIPPER_TIER.get();
@@ -152,20 +154,23 @@ public final class ProfileFlagsStorage {
         dump.field("Profile", profileLabel);
         if (keyOpt.isEmpty()) {
             dump.field("Profile Data", "not loaded");
+
             if (rawCoopOverride != null || rawTierOverride != null) {
                 dump.field("Profile Overrides", "coop=%s, flipperTier=%s".formatted(coopOverride, tierOverride));
             }
+
             return;
         }
 
+        ProfileKey key = keyOpt.get();
+        Optional<Data> storedOpt = peek(key);
         boolean coopLive = ProfileAPI.INSTANCE.getCoop();
         Data stored = storedOpt.orElse(Data.DEFAULT);
-        String storedTag = storedOpt.isPresent() ? String.valueOf(stored.isCoop()) : "unloaded";
         boolean coopEffective = rawCoopOverride != null ? rawCoopOverride : (stored.isCoop() || coopLive);
-        PlayerAccountUpgrades.BazaarFlipper effectiveTier = rawTierOverride != null ? rawTierOverride : stored.bazaarFlipperTier();
+        PlayerAccountUpgrades.BazaarFlipper effectiveTier = peekEffectiveBazaarFlipperTier(key).orElse(Data.DEFAULT.bazaarFlipperTier());
 
         dump.field("Co-op", "effective=%s (stored=%s, live=%s, override=%s)"
-                        .formatted(coopEffective, storedTag, coopLive, coopOverride))
+                        .formatted(coopEffective, storedOpt.isPresent() ? stored.isCoop() : "unloaded", coopLive, coopOverride))
                 .field("Bazaar Flipper", "effective=%s [%s, %d orders] (stored=%s, override=%s)".formatted(
                         effectiveTier.name(),
                         effectiveTier.getBaseTax().format(),

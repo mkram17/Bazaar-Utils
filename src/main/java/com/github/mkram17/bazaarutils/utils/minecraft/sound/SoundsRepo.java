@@ -1,6 +1,7 @@
 package com.github.mkram17.bazaarutils.utils.minecraft.sound;
 
 import com.github.mkram17.bazaarutils.utils.logging.BazaarUtilsLogger;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
@@ -92,6 +93,7 @@ public final class SoundsRepo {
                 for (SoundFilter filter : filters) {
                     if (filter.matches(id)) return true;
                 }
+
                 return false;
             }
         }
@@ -129,9 +131,7 @@ public final class SoundsRepo {
                     return null;
                 }
 
-                if (path.isEmpty() || "*".equals(path)) {
-                    return new Namespace(namespace);
-                }
+                if (path.isEmpty() || "*".equals(path)) return new Namespace(namespace);
 
                 if (!Identifier.isValidPath(path)) {
                     LOG.warn("Unparseable @SoundTag path '{}', skipping", normalized);
@@ -214,6 +214,7 @@ public final class SoundsRepo {
                 rawId,
                 fallback
         );
+
         return fallback;
     }
 
@@ -251,14 +252,14 @@ public final class SoundsRepo {
                     && (current.sampleId() == null || soundManager.getSoundEvent(current.sampleId()) == current.sampleEvents())) {
                 return current;
             }
+
             Snapshot rebuilt = buildFromSoundManager(soundManager, available, currentLanguage);
             cachedSnapshot = rebuilt;
+
             return rebuilt;
         }
 
-        if (current != null && !current.fromSoundManager()) {
-            return current;
-        }
+        if (current != null && !current.fromSoundManager()) return current;
 
         Snapshot fallback = buildFromRegistry();
         cachedSnapshot = fallback;

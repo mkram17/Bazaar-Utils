@@ -3,6 +3,7 @@ package com.github.mkram17.bazaarutils.config.patcher.ops;
 import com.github.mkram17.bazaarutils.config.patcher.Patch;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.CodecKey;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
+
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
