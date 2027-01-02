@@ -3,9 +3,9 @@ package com.github.mkram17.bazaarutils.utils.bazaar.market.order;
 import com.github.mkram17.bazaarutils.core.Describable;
 import com.github.mkram17.bazaarutils.utils.NumberScale;
 import com.github.mkram17.bazaarutils.utils.bazaar.market.BazaarNumberFormat;
+import com.github.mkram17.bazaarutils.utils.codecs.CodecUtils;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.GenerateCodec;
 import com.github.mkram17.bazaarutils.utils.codecs.annotations.IncludedCodec;
-import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import net.minecraft.util.InclusiveRange;
 import org.jspecify.annotations.NullMarked;
@@ -31,14 +31,14 @@ public record UnitCount(int amount, InclusiveRange<Integer> bounds) implements D
 
     /** Encodes exact counts as a plain JSON int and bounded counts as {@code {amount, bounds}}. */
     @IncludedCodec
-    public static final Codec<UnitCount> CODEC = Codec.either(Codec.INT, UnitCountCodec.CODEC).xmap(
-            either -> either.map(UnitCount::exact, bounded -> bounded),
-            unit -> unit.isExact() ? Either.left(unit.amount()) : Either.right(unit)
-    );
+    public static final Codec<UnitCount> CODEC = CodecUtils.catching(CodecUtils.withShorthand(
+            Codec.INT, UnitCountCodec.CODEC, UnitCount::exact, UnitCount::isExact, UnitCount::amount
+    ));
 
     public UnitCount {
         int min = bounds.minInclusive();
         int max = bounds.maxInclusive();
+
         if (min < 0 || amount < min || amount > max) {
             throw new IllegalArgumentException(
                     "Invalid UnitCount: amount=%d [%d, %d]".formatted(amount, min, max));
@@ -51,6 +51,7 @@ public record UnitCount(int amount, InclusiveRange<Integer> bounds) implements D
         if (amount < 0) {
             throw new IllegalArgumentException("Exact UnitCount must be non-negative: " + amount);
         }
+
         return amount == 0 ? ZERO : new UnitCount(amount, new InclusiveRange<>(amount));
     }
 
@@ -69,6 +70,7 @@ public record UnitCount(int amount, InclusiveRange<Integer> bounds) implements D
         }
 
         int nominal = wireNominal(amount, wireToken);
+
         NumberScale scale = scaleFor(nominal, wireToken);
         int min = Math.min(amount, clampSub(nominal, BazaarNumberFormat.halfStep(scale)));
         int max = Math.max(amount, clampAdd(nominal, Math.max(0L, BazaarNumberFormat.step(scale) - 1L)));
@@ -225,6 +227,7 @@ public record UnitCount(int amount, InclusiveRange<Integer> bounds) implements D
 
     private static NumberScale scaleFor(int amount, @Nullable String wireToken) {
         NumberScale fromToken = NumberScale.fromSuffix(wireToken);
+
         return fromToken != null ? fromToken : NumberScale.forMagnitude(amount);
     }
 
