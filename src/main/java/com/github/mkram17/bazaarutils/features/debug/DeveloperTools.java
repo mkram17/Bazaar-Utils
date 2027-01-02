@@ -41,6 +41,7 @@ import java.util.stream.Stream;
 @NullMarked
 public final class DeveloperTools extends DevUtils {
     public static final boolean IS_DEV = FabricEnvironment.isDevelopmentEnvironment();
+
     // Raw SLF4J logger avoids a <clinit> cycle with DefaultBazaarUtilsLogger's dev entry.
     private static final Logger LOG = LoggerFactory.getLogger("BazaarUtils");
 
@@ -62,12 +63,15 @@ public final class DeveloperTools extends DevUtils {
     @BazaarUtilsBinding(phase = InitPhase.PRE_INIT, priority = Priority.LAST)
     public static OnModuleInit registerAll(List<DebugEntry> entries) {
         Set<Identifier> seen = new HashSet<>(entries.size());
+
         for (DebugEntry entry : entries) {
             Identifier location = entry.getLocation();
+
             if (!seen.add(location)) {
                 throw new IllegalStateException("Duplicate @DeveloperTool entry registered for " + location);
             }
         }
+
         int count = entries.size();
 
         return () -> LOG.info("DeveloperTools initialized — {} entries registered", count);
@@ -134,7 +138,7 @@ public final class DeveloperTools extends DevUtils {
             String description,
             Class<T> enumClass
     ) {
-        return new DebugSelect<>(id(path), description, INSTANCE, null, Enum::name, List.of(enumClass.getEnumConstants()));
+        return new DebugSelect<>(id(path), description, INSTANCE, null, value -> value == null ? "null" : value.name(), List.of(enumClass.getEnumConstants()));
     }
 
     public static <T> DebugSelect<T> nullableSelect(
