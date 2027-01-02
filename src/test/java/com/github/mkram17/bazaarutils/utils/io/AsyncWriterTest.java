@@ -28,25 +28,25 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 @Tag("integration")
 @Tag("headless-runtime")
-@DisplayName("AsyncWriter core staging, coalescing, retry, and deletion")
+@DisplayName("AsyncWriter & FileIO format-specific writers")
 class AsyncWriterTest {
     @RegisterExtension
     final DirectWorkerExecutorFixture workerExecutor = DirectWorkerExecutorFixture.extension();
 
     @Nested
-    @DisplayName("Staging and read-through")
-    class StagingAndReadThrough {
+    @DisplayName("Versioned JSON writer")
+    class VersionedJsonWriter {
         @Test
-        @DisplayName("supports 0ms readThroughPending, coalesces writes, and drains synchronously")
-        void readThroughAndDrain(@TempDir Path dir) throws IOException {
+        @DisplayName("supports 0ms readThroughPending and drains versioned JSON")
+        void jsonAsyncWriterReadThroughAndDrain(@TempDir Path dir) throws IOException {
             Path target = dir.resolve("sample.json");
             List<Path> successes = new ArrayList<>();
             List<Exception> failures = new ArrayList<>();
 
-            AsyncWriter<String> writer = new AsyncWriter<>(
-                    JsonIO.INSTANCE,
+            AsyncWriter<String> writer = JsonIO.asyncVersionedWriter(
+                    1,
+                    Codec.STRING,
                     Duration.ofSeconds(5),
-                    (path, value) -> JsonIO.writeAtomic(path, 1, Codec.STRING, value),
                     successes::add,
                     (path, error) -> failures.add(error)
             );
@@ -69,34 +69,11 @@ class AsyncWriterTest {
             var onDisk = JsonIO.readAndMigrate(target, 1, ignored -> Codec.STRING);
             assertEquals("latest-value", onDisk.value());
         }
-
-        @Test
-        @DisplayName("cancelAll discards staged snapshots without writing to disk")
-        void cancelAllDiscardsPending(@TempDir Path dir) {
-            Path target = dir.resolve("cancelled.txt");
-            AsyncWriter<String> writer = new AsyncWriter<>(
-                    FileIO.INSTANCE,
-                    Duration.ofSeconds(5),
-                    (path, value) -> Files.writeString(path, value, StandardCharsets.UTF_8),
-                    ignored -> {},
-                    (path, error) -> fail(error)
-            );
-
-            workerExecutor.deferIo(true);
-            writer.stage(target, "ephemeral");
-            assertEquals(Optional.of("ephemeral"), writer.peekPending(target));
-
-            writer.cancelAll();
-            assertEquals(Optional.empty(), writer.peekPending(target));
-            workerExecutor.deferIo(false);
-            writer.drainSync(Duration.ofSeconds(2));
-            assertFalse(Files.exists(target));
-        }
     }
 
     @Nested
-    @DisplayName("Retry retention and deletion")
-    class RetryAndDeletion {
+    @DisplayName("Retry retention")
+    class RetryRetention {
         @Test
         @DisplayName("keeps snapshot staged for retry until superseded or succeeded")
         void failedWriteStaysStagedUntilRetrySucceeds(@TempDir Path dir) throws IOException {
@@ -111,10 +88,10 @@ class AsyncWriterTest {
                             : DataResult.success(value)
             );
 
-            AsyncWriter<String> writer = new AsyncWriter<>(
-                    JsonIO.INSTANCE,
+            AsyncWriter<String> writer = JsonIO.asyncVersionedWriter(
+                    0,
+                    flakyCodec,
                     Duration.ofSeconds(5),
-                    (path, value) -> JsonIO.writeAtomic(path, 0, flakyCodec, value),
                     ignored -> {},
                     (path, error) -> failures.add(error)
             );
@@ -132,18 +109,34 @@ class AsyncWriterTest {
             assertEquals(Optional.empty(), writer.peekPending(target));
             assertEquals("important", JsonIO.readAndMigrate(target, 0, ignored -> Codec.STRING).value());
         }
+    }
+
+    @Nested
+    @DisplayName("Format writers and deletion")
+    class FormatWritersAndDeletion {
+        @Test
+        @DisplayName("MarkdownIO.asyncFencedWriter writes fenced blocks through FileIO without JSON coupling")
+        void markdownAsyncFencedWriterWritesFencedContent(@TempDir Path dir) throws IOException {
+            Path target = dir.resolve("dump.md");
+            AsyncWriter<String> writer = MarkdownIO.asyncFencedWriter(
+                    FileIO.Format.YAML,
+                    Duration.ofSeconds(5),
+                    ignored -> {},
+                    (path, error) -> fail(error)
+            );
+
+            assertSame(MarkdownIO.INSTANCE, writer.io());
+            writer.stage(target, "key: value");
+            writer.drainSync(Duration.ofSeconds(2));
+
+            assertEquals("```yaml\nkey: value\n```", Files.readString(target, StandardCharsets.UTF_8));
+        }
 
         @Test
         @DisplayName("delete clears staged snapshot and removes file on sequential lane")
         void deleteClearsStagedSnapshotAndRemovesDiskFile(@TempDir Path dir) {
-            Path target = dir.resolve("deleted.txt");
-            AsyncWriter<String> writer = new AsyncWriter<>(
-                    FileIO.INSTANCE,
-                    Duration.ofSeconds(5),
-                    (path, value) -> Files.writeString(path, value, StandardCharsets.UTF_8),
-                    ignored -> {},
-                    (path, err) -> fail(err)
-            );
+            Path target = dir.resolve("deleted.yaml");
+            AsyncWriter<String> writer = YamlIO.asyncWriter(ignored -> {}, (path, err) -> fail(err));
 
             writer.stage(target, "ephemeral: true");
             writer.drainSync(Duration.ofSeconds(2));

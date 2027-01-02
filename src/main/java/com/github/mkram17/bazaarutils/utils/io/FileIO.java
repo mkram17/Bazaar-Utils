@@ -15,7 +15,10 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.util.Optional;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * Sealed format-aware file IO contract paired with its {@link Format} enumeration and
@@ -48,6 +51,25 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
 
     default void quarantine(Path path) {
         quarantineFile(path);
+    }
+
+    /** Creates a debounced {@link AsyncWriter} writing encoded payloads atomically through this {@link FileIO}. */
+    default <T> AsyncWriter<T> asyncWriter(
+            AsyncWriter.Encoder<T> encoder,
+            Consumer<Path> onWriteSuccess,
+            BiConsumer<Path, Exception> onWriteFailure
+    ) {
+        return new AsyncWriter<>(this, encoder, onWriteSuccess, onWriteFailure);
+    }
+
+    /** Creates an {@link AsyncWriter} with a custom debounce interval backed by this {@link FileIO}. */
+    default <T> AsyncWriter<T> asyncWriter(
+            AsyncWriter.Encoder<T> encoder,
+            Duration debounce,
+            Consumer<Path> onWriteSuccess,
+            BiConsumer<Path, Exception> onWriteFailure
+    ) {
+        return new AsyncWriter<>(this, encoder, debounce, onWriteSuccess, onWriteFailure);
     }
 
     /** Creates {@code dir} (and missing parents) safely via Minecraft's {@link FileUtil#createDirectoriesSafe(Path)}. */
@@ -104,9 +126,11 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
             if (!Files.isRegularFile(path)) {
                 return Optional.empty();
             }
+
             return Optional.of(Files.readString(path, StandardCharsets.UTF_8));
         } catch (IOException exception) {
             LogHolder.LOG.warn("Failed to read file {}", path, exception);
+
             return Optional.empty();
         }
     }
@@ -204,6 +228,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
 
         public boolean matches(Path path) {
             Path fileName = path.getFileName();
+
             return fileName != null && fileName.toString().endsWith(dotExtension);
         }
 
@@ -227,6 +252,7 @@ public sealed interface FileIO permits JsonIO, MarkdownIO, YamlIO {
                     return Optional.of(format);
                 }
             }
+
             return Optional.empty();
         }
     }
