@@ -9,7 +9,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,18 +18,16 @@ import java.util.OptionalLong;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("ParsedPageOrder")
 class ParsedPageOrderTest {
     @BeforeAll
-    void bootstrap() {
+    static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Claimed arithmetic")
     class ClaimedArithmetic {
         @Test
@@ -61,7 +58,6 @@ class ParsedPageOrderTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Fill precision and ceiling")
     class FillPrecisionAndCeiling {
         @Test
@@ -87,7 +83,6 @@ class ParsedPageOrderTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Contributor breakdown totals")
     class ContributorBreakdownTotals {
         @Test

@@ -23,7 +23,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -37,7 +36,6 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("unit")
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("OrdersPageLayout")
 class OrdersPageLayoutTest {
     private static final Set<Integer> EXPECTED_CONTENT_SLOTS = Set.of(
@@ -50,14 +48,13 @@ class OrdersPageLayoutTest {
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
     @BeforeAll
-    void bootstrap() {
+    static void bootstrap() {
         MinecraftTestSupport.bootstrap();
     }
 
     // ── Tests ─────────────────────────────────────────────────────────────
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Grid geometry")
     class GridGeometry {
         @ParameterizedTest(name = "logical {0} -> screen slot {1}")
@@ -87,7 +84,6 @@ class OrdersPageLayoutTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Side capacity and exhaustiveness")
     class SideCapacityAndExhaustiveness {
         @ParameterizedTest(name = "{0} with {1} opposite orders -> capacity {2}")
@@ -126,7 +122,6 @@ class OrdersPageLayoutTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Row reservation, sorting, and unknown slots")
     class RowReservationSortingAndUnknown {
         @ParameterizedTest(name = "{0} sell offers -> first buy slot {1}")
@@ -248,7 +243,6 @@ class OrdersPageLayoutTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Render scope boundaries")
     class RenderScopeBoundaries {
         @Test
@@ -332,7 +326,6 @@ class OrdersPageLayoutTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     @DisplayName("Click classification and sack claimability")
     class ClickClassificationAndSackClaimable {
         @ParameterizedTest(name = "{0}")
@@ -376,7 +369,7 @@ class OrdersPageLayoutTest {
             assertFalse(PageOrderParser.isSackClaimable(regularClaimStack));
         }
 
-        Stream<ClickCase> clickCases() {
+        static Stream<ClickCase> clickCases() {
             Order offScreenBuy = OrderFixtures.withSlot(
                     OrderFixtures.buy("MITHRIL").price(10.0).amount(64).placedAt(1L).filledAt(2L).build(),
                     new OrderSlotPosition.OffScreen(21));
