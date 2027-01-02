@@ -1,6 +1,5 @@
 package com.github.mkram17.bazaarutils.utils.codecs;
 
-
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorage;
 import com.github.mkram17.bazaarutils.data.stored.ProfileFlagsStorageCodec;
 import com.github.mkram17.bazaarutils.features.gui.buttons.bookmarks.Bookmark;
@@ -48,7 +47,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -202,7 +200,6 @@ class BazaarUtilsCodecsTest {
             assertTrue(ItemStack.isSameItemSameComponents(bookmark.itemStack(), decoded.itemStack()));
             assertEquals(3, decoded.itemStack().getCount());
         }
-
 
         @Test
         void roundTripsSellableItemListWithAndWithoutOtherItems() {

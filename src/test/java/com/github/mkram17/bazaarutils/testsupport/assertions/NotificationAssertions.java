@@ -84,6 +84,6 @@ public final class NotificationAssertions {
     }
 
     public static void assertDumpContains(@NotNull String dumpBody, @NotNull String... expectedSnippets) {
-        DebugDumpAssertions.assertDumpContains("notifications", dumpBody, expectedSnippets);
+        DebugDumpAssertions.assertLabeledDumpContains("notifications", dumpBody, expectedSnippets);
     }
 }

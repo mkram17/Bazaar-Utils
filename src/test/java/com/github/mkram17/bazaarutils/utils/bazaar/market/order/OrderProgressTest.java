@@ -219,8 +219,8 @@ class OrderProgressTest {
         }
 
         @Test
-        @DisplayName("Bug 1B: exact claim inside truncated fill band snaps filled to exact only when ClaimDrain.FULL")
-        void bug1BSnapsTruncatedFillWhenDrainedAll() {
+        @DisplayName("exact claim inside truncated fill band snaps filled to exact only when ClaimDrain.FULL")
+        void snapsTruncatedFillWhenDrainedAll() {
             OrderProgress base = new OrderProgress(trunc1400, UnitCount.ZERO, 0);
 
             OrderProgress drained = base.withChatClaim(1_380, OrderProgress.ClaimDrain.FULL, 2_000);
@@ -232,13 +232,18 @@ class OrderProgressTest {
         }
 
         @Test
-        @DisplayName("Bug 1A: truncated claim reaching exact fill snaps claimed to exact when ClaimDrain.FULL")
-        void bug1ASnapsTruncatedClaimWhenDrainedAll() {
+        @DisplayName("truncated claim reaching exact fill snaps claimed to exact only when ClaimDrain.FULL")
+        void snapsTruncatedClaimWhenDrainedAll() {
             UnitCount truncClaimed = UnitCount.of(1_400, 1_350, 1_499);
             OrderProgress base = new OrderProgress(UnitCount.exact(1_450), truncClaimed, 0);
 
             OrderProgress drained = base.withChatClaim(50, OrderProgress.ClaimDrain.FULL, 2_000);
             assertEquals(OrderProgress.exact(1_450, 1_450), drained);
+
+            OrderProgress partial = base.withChatClaim(50, OrderProgress.ClaimDrain.PARTIAL, 2_000);
+            assertEquals(UnitCount.exact(1_450), partial.filled());
+            assertEquals(UnitCount.of(1_450, 1_400, 1_549), partial.claimed());
+            assertFalse(partial.isClaimedExact());
         }
 
         @Test
