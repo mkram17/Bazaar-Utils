@@ -272,6 +272,33 @@ class OrderCoopRestrictionsTest {
             assertEquals(testCase.expectAliceRestricted() ? Result.CANCELLED : Result.UNMODIFIED, clickResult);
         }
 
+        @Test
+        @DisplayName("builds tracked restrictions from event authoritative container even when live slots are emptied")
+        void readsSnapshotWhenLiveSlotsAreEmptied() {
+            config.setRestrictionsEnabled(true)
+                    .enableFeatures(RestrictionFeature.COOP_ORDERS)
+                    .setClicksOverride(2);
+
+            ItemStack aliceStack = ItemInfoFixtures.itemStack("SELL Mithril");
+            StubContainer authoritative = StubContainer.chest(4).put(ALICE_SLOT, aliceStack);
+            StubContainer live = StubContainer.chest(4).put(ALICE_SLOT, aliceStack.copy());
+            ContainerScreen screen = live.asContainerScreen();
+
+            live.setItem(ALICE_SLOT, ItemStack.EMPTY);
+
+            screenFixture.setCurrentScreen(screen, BazaarScreenType.ORDERS_PAGE);
+            Order alice = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).slot(ALICE_SLOT).placedAt(1_000L).coopPeer("Alice").build();
+            screenFixture.bindRenderedOrders(Map.of(ALICE_SLOT, alice));
+
+            var restrictions = eventBus.register(new OrderCoopRestrictions());
+            eventBus.post(live.loadedEvent(screen, BazaarScreenType.ORDERS_PAGE, authoritative, "Co-op Bazaar Orders"));
+
+            assertTrue(restrictions.getState().isPresent());
+            var tracked = restrictions.getState().orElseThrow().ordersByItem();
+            assertEquals(1, tracked.size());
+            assertEquals("SELL Mithril", tracked.keySet().iterator().next().itemStack().getHoverName().getString());
+        }
+
         static Stream<LoadGuardCase> loadGuardCases() {
             Order alice = OrderFixtures.sell("MITHRIL").price(10.0).amount(64).slot(ALICE_SLOT).placedAt(1_000L).coopPeer("Alice").build();
             Order unknown = OrderFixtures.sell("GOLD").price(5.0).amount(64).slot(UNKNOWN_PEER_SLOT).placedAt(1_000L).unknownCoopPeer().build();

@@ -132,12 +132,11 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
         boolean isTitleCoop = event.getTitle().equals("Co-op Bazaar Orders");
         boolean isKnownCoop = previouslyKnownCoop || isTitleCoop;
 
-        List<ItemInfo> items = event.getContainerSlots().stream()
-                .map(slot -> new ItemInfo(slot.getContainerSlot(), slot.getItem()))
-                .toList();
+        int containerSize = event.getContainer().getContainerSize();
+        List<ItemInfo> items = event.getContainerItems();
 
         List<ParsedPageOrder> parsed = PageOrderParser.parse(
-                items, event.getContainerSlots().size(), key, McPlayer.INSTANCE.getName(), isKnownCoop, origin);
+                items, containerSize, key, McPlayer.INSTANCE.getName(), isKnownCoop, origin);
 
         boolean observedCoop = isTitleCoop || parsed.stream().anyMatch(entry -> entry.attribution().isCoopContext());
         if (!previouslyKnownCoop && observedCoop) {
@@ -148,7 +147,7 @@ public final class OrdersScreenDataSource implements BazaarDataSource {
 
         long unparsedOccupied = items.stream()
                 .filter(item -> !item.isEmpty())
-                .filter(item -> OrdersPageLayout.isOrderSlot(item.slotIndex(), event.getContainerSlots().size()))
+                .filter(item -> OrdersPageLayout.isOrderSlot(item.slotIndex(), containerSize))
                 .count() - parsed.size();
 
         if (unparsedOccupied > 0) {

@@ -183,8 +183,8 @@ public class ItemModifiers implements OnModuleInit {
     @OnlyOnSkyBlock
     private void onContainerLoaded(ContainerLoadedEvent event) {
         ScreenContext context = event.asContext();
-        reapplySlots(event.getContainerSlots(), context);
-        reapplySlots(event.getPlayerSlots(), context);
+        reapplySlots(event.getLiveContainerSlots(), context);
+        reapplySlots(event.getLivePlayerSlots(), context);
     }
 
     @Subscription(priority = Priority.HIGH)

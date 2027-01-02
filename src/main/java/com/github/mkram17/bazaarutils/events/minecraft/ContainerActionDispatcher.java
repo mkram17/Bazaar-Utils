@@ -63,7 +63,7 @@ public final class ContainerActionDispatcher {
         boolean burst = isInDoubleClickBurst();
 
         ContainerInteraction interaction = ContainerInteraction.of(
-                slot, effectiveSlotId, ContainerAction.fromVanilla(input, button), source, burst);
+                screen.getMenu(), slot, effectiveSlotId, ContainerAction.fromVanilla(input, button), source, burst);
         ContainerActionEvent.Pre pre = new ContainerActionEvent.Pre(
                 screen, ScreenManager.getInstance().currentOrNull(), interaction);
         if (pre.post(bus)) return;
@@ -93,6 +93,7 @@ public final class ContainerActionDispatcher {
         AbstractContainerMenu menu = player.containerMenu;
         Slot slot = (slotNum >= 0 && slotNum < menu.slots.size()) ? menu.getSlot(slotNum) : null;
         ContainerInteraction interaction = ContainerInteraction.of(
+                menu,
                 slot,
                 slotNum,
                 ContainerAction.fromVanilla(input, buttonNum),

@@ -12,6 +12,7 @@
     "accessors.ScreenAccessor",
     "accessors.ToastInstanceAccessor",
     "compat.resourcefulconfig.OptionsMixin",
+    "events.AbstractContainerMenuMixin",
     "events.AbstractContainerScreenMixin",
     "events.GuiMixin",
     "events.MultiPlayerGameModeMixin",

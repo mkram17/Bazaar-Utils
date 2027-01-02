@@ -129,8 +129,8 @@ public final class ScreenHistoryAudit {
         String containerText = ContainerManager.getTitle()
                 .map(title -> "\"%s\" (%d container, %d player)".formatted(
                         title,
-                        ContainerManager.getContainerSlots().size(),
-                        ContainerManager.getPlayerSlots().size()))
+                        ContainerManager.getLiveContainerSlots().size(),
+                        ContainerManager.getLivePlayerSlots().size()))
                 .orElse("none");
 
         if (lastClosed != null) {
