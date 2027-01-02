@@ -198,11 +198,12 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
         initialize();
 
         CompletableFuture<Boolean> writeFuture = new CompletableFuture<>();
+        E previous;
         List<Path> evictedPaths;
         synchronized (indexLock) {
             // Register pendingWrites before exposing entry in index so get() -> readContent() always observes it.
             pendingWrites.put(entry.id(), writeFuture);
-            E previous = index.put(entry.id(), entry);
+            previous = index.put(entry.id(), entry);
             List<Path> overflow = collectOverflowEvictions();
             if (previous != null && !previous.filePath().equals(entry.filePath())) {
                 List<Path> combined = new ArrayList<>(overflow.size() + 1);
@@ -226,6 +227,15 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
                 }
             });
         } catch (RuntimeException submissionFailure) {
+            synchronized (indexLock) {
+                if (index.get(entry.id()) == entry) {
+                    if (previous != null) {
+                        index.put(entry.id(), previous);
+                    } else {
+                        index.remove(entry.id(), entry);
+                    }
+                }
+            }
             writeFuture.complete(false);
             pendingWrites.remove(entry.id(), writeFuture);
             throw submissionFailure;
@@ -319,10 +329,14 @@ public final class OffHeapFolderStorage<E extends OffHeapFolderStorage.Entry> im
             index.clear();
         }
 
-        awaitBounded(
-                CompletableFuture.runAsync(() -> clearDiskFiles(indexedPaths), executor),
-                TimeUnit.SECONDS.toNanos(PENDING_IO_WAIT_SECONDS),
-                "clearing files in " + directory);
+        try {
+            awaitBounded(
+                    CompletableFuture.runAsync(() -> clearDiskFiles(indexedPaths), executor),
+                    TimeUnit.SECONDS.toNanos(PENDING_IO_WAIT_SECONDS),
+                    "clearing files in " + directory);
+        } catch (RejectedExecutionException ignored) {
+            LOG.debug("Skipping async clear for {} because executor is shut down", label);
+        }
     }
 
     private static long remainingNanos(long deadlineNanos) {
