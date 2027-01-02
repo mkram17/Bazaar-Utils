@@ -14,10 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Lists all registered {@code /bu} commands. */
-@Command
 @NullMarked
+@Command
 public final class HelpCommand implements BazaarUtilsCommand {
     private static final String COMMAND_NAME = "help";
+
     private static final Component DESCRIPTION = Component.literal("Lists all available commands.").withStyle(ChatFormatting.GRAY);
 
     private final List<BazaarUtilsCommand> topLevelCommands;

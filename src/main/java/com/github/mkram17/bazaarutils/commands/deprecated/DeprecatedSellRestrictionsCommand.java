@@ -8,9 +8,9 @@ import lombok.Getter;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import org.jspecify.annotations.NullMarked;
 
-@Command
-@Deprecated
 @NullMarked
+@Deprecated
+@Command
 public final class DeprecatedSellRestrictionsCommand implements BazaarUtilsCommand {
 
     @Getter

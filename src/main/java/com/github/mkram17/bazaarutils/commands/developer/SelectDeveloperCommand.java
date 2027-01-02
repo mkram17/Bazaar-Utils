@@ -20,8 +20,8 @@ import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugSelect;
 import java.util.List;
 import java.util.Objects;
 
-@Command(parent = DeveloperCommands.class)
 @NullMarked
+@Command(parent = DeveloperCommands.class)
 public final class SelectDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter

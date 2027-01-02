@@ -13,6 +13,6 @@ import java.lang.annotation.Target;
  * currently active.
  */
 @NullMarked
-@Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
+@Retention(RetentionPolicy.RUNTIME)
 public @interface OnlyCurrentProfile {}

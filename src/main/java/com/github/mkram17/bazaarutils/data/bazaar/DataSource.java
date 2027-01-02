@@ -11,8 +11,8 @@ import java.lang.annotation.Target;
 /** Marks a {@link BazaarDataSource} implementation contributing Bazaar data to {@link BazaarDataRegistry}. */
 @NullMarked
 @BazaarUtilsBinding(contract = BazaarDataSource.class)
-@Retention(RetentionPolicy.CLASS)
 @Target(ElementType.TYPE)
+@Retention(RetentionPolicy.CLASS)
 public @interface DataSource {
     int priority() default 0;
 }

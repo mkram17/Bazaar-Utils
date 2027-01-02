@@ -9,8 +9,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 
-@Command
 @NullMarked
+@Command
 public final class UpdateResourcesCommand implements BazaarUtilsCommand {
 
     @Getter

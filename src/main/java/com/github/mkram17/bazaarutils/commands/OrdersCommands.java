@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-@Command
 @NullMarked
+@Command
 public final class OrdersCommands implements BazaarUtilsCommand {
 
     @Getter

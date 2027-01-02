@@ -12,8 +12,8 @@ import java.lang.annotation.Target;
 /** Registers a {@link DebugDumpEntry} field or factory method with {@code DebugDumps}. */
 @NullMarked
 @BazaarUtilsBinding(contract = DebugDumpEntry.class)
-@Retention(RetentionPolicy.CLASS)
 @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD})
+@Retention(RetentionPolicy.CLASS)
 public @interface DebugDump {
     InitPhase phase() default InitPhase.MAIN;
 

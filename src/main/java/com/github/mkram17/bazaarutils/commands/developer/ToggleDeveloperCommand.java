@@ -14,8 +14,8 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NullMarked;
 import tech.thatgravyboat.skyblockapi.utils.devutils.entries.DebugToggle;
 
-@Command(parent = DeveloperCommands.class)
 @NullMarked
+@Command(parent = DeveloperCommands.class)
 public final class ToggleDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter

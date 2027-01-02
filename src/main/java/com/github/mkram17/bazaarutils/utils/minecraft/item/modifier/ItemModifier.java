@@ -11,8 +11,8 @@ import java.lang.annotation.Target;
 /** Registers an {@link AbstractItemModifier} class, field, or factory method with {@code ItemModifiers}. */
 @NullMarked
 @BazaarUtilsBinding(contract = AbstractItemModifier.class)
-@Retention(RetentionPolicy.CLASS)
 @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD})
+@Retention(RetentionPolicy.CLASS)
 public @interface ItemModifier {
     int priority() default 0;
 }

@@ -24,8 +24,8 @@ public interface UpdateReleaseSource {
 
     /** Registers an {@link UpdateReleaseSource} implementation ordered by priority (lower runs first). */
     @BazaarUtilsBinding(contract = UpdateReleaseSource.class)
-    @Retention(RetentionPolicy.CLASS)
     @Target(ElementType.TYPE)
+    @Retention(RetentionPolicy.CLASS)
     @interface UpdateSource {
         int priority() default 0;
     }

@@ -15,8 +15,8 @@ import java.lang.annotation.Target;
  * {@link CompatEntry} plus {@code META-INF/services} registration.
  */
 @NullMarked
-@Retention(RetentionPolicy.SOURCE)
 @Target(ElementType.TYPE)
+@Retention(RetentionPolicy.SOURCE)
 public @interface CompatProvider {
     String modId();
 

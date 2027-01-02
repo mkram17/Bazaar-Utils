@@ -19,8 +19,8 @@ import org.jspecify.annotations.NullMarked;
 
 import java.util.Map;
 
-@Command(parent = DeveloperCommands.class)
 @NullMarked
+@Command(parent = DeveloperCommands.class)
 public final class ConvertNameDeveloperCommand implements BazaarUtilsCommand {
 
     @Getter

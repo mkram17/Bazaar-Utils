@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Root {@code /bazaarutils} ({@code /bu}) command mounting every injected {@link BazaarUtilsCommand}. */
-@BazaarUtilsModule
 @NullMarked
+@BazaarUtilsModule
 public final class RootCommand implements OnModuleInit {
     private static final String COMMAND_NAME = "bazaarutils";
     private static final List<String> ALIASES = List.of("bu");

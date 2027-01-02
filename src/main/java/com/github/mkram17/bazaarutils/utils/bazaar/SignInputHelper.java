@@ -44,8 +44,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
     @Getter
     protected final transient SignTriggerLayout layout;
 
-    @Nullable
-    private transient WorkingValue workingValue;
+    private transient @Nullable WorkingValue workingValue;
 
     protected SignInputHelper(String name, SignTriggerLayout layout) {
         super(name);
@@ -148,8 +147,7 @@ public abstract class SignInputHelper<T extends SignInputHelper.SignInputState> 
     protected class WorkingValue {
         private final T state;
 
-        @Nullable
-        private ResolvedInput resolved;
+        private @Nullable ResolvedInput resolved;
 
         WorkingValue(T state) {
             this.state = state;

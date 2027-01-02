@@ -22,8 +22,8 @@ import java.util.Optional;
  * and no recognised Loading markers. Polling stops after 50 retries or a screen change.
  * Slot lists retain empty slots and separate container slots from player-inventory slots.
  */
-@Getter
 @NullMarked
+@Getter
 public final class ContainerLoadedEvent extends SkyBlockEvent implements ScreenScoped {
     /**
      * The container that is being displayed.

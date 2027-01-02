@@ -11,8 +11,8 @@ import java.lang.annotation.Target;
 /** Registers a {@link NotificationBus} delivery channel with {@link com.github.mkram17.bazaarutils.features.notification.NotificationEngine}. */
 @NullMarked
 @BazaarUtilsBinding(contract = NotificationBus.class)
-@Retention(RetentionPolicy.CLASS)
 @Target({ElementType.TYPE, ElementType.FIELD, ElementType.METHOD})
+@Retention(RetentionPolicy.CLASS)
 public @interface NotificationChannel {
     int priority() default 0;
 }

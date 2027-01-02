@@ -18,8 +18,8 @@ import org.jspecify.annotations.NullMarked;
 
 import java.util.Optional;
 
-@Command(parent = OrdersCommands.class)
 @NullMarked
+@Command(parent = OrdersCommands.class)
 public final class QueryOrderCommand implements BazaarUtilsCommand {
 
     @Getter
